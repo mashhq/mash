@@ -28,14 +28,26 @@ HARNESS = """
 const plugin = (await import(process.argv[2])).default;
 const hooks = {};
 const added = [];
+const editor = { get: () => undefined, add: (skill) => added.push(skill) };
+const register = (prefix) => async (name, callback) => {
+  hooks[prefix + name] = callback;
+};
 const context = {
   location: { directory: process.argv[3] },
-  skill: { transform: async (edit) => edit({ get: () => undefined, add: (skill) => added.push(skill) }) },
-  session: { hook: async (name, callback) => { hooks[name] = callback; } },
-  tool: { hook: async (name, callback) => { hooks[`tool.${name}`] = callback; } },
+  skill: { transform: async (edit) => edit(editor) },
+  session: { hook: register("") },
+  tool: { hook: register("tool.") },
 };
 await plugin.setup(context);
-const prompt = { sessionID: "ses_1", messageID: "msg_1", prompt: { text: "what did we decide?" } };
+const after = hooks["tool.execute.after"];
+const done = (tool, path, content) => ({
+  tool,
+  status: "completed",
+  sessionID: "ses_1",
+  input: { path },
+  result: { content },
+});
+const prompt = { sessionID: "ses_1", prompt: { text: "what did we decide?" } };
 await hooks.prompt(prompt);
 const first = { sessionID: "ses_1", system: [{ type: "text", text: "core" }] };
 await hooks.context(first);
@@ -43,18 +55,20 @@ const again = { sessionID: "ses_1", system: [] };
 await hooks.context(again);
 const other = { sessionID: "ses_2", system: [] };
 await hooks.context(other);
-await hooks.prompt({ sessionID: "ses_1", messageID: "msg_2", prompt: { text: "and then?" } });
+await hooks.prompt({ sessionID: "ses_1", prompt: { text: "and then?" } });
 const second = { sessionID: "ses_1", system: [] };
 await hooks.context(second);
-const read = { tool: "read", status: "completed", sessionID: "ses_1", input: { path: "notes.md" }, result: { content: "file text" } };
-await hooks["tool.execute.after"](read);
-const parts = { tool: "read", status: "completed", sessionID: "ses_1", input: { path: "/abs/notes.md" }, result: { content: [{ type: "text", text: "x" }] } };
-await hooks["tool.execute.after"](parts);
-const failed = { tool: "read", status: "error", sessionID: "ses_1", input: { path: "notes.md" }, error: { message: "no" } };
-await hooks["tool.execute.after"](failed);
-const shell = { tool: "shell", status: "completed", sessionID: "ses_1", input: { path: "notes.md" }, result: { content: "out" } };
-await hooks["tool.execute.after"](shell);
-console.log(JSON.stringify({ id: plugin.id, added, prompt, first, again, other, second, read, parts, failed, shell }));
+const read = done("read", "notes.md", "file text");
+await after(read);
+const parts = done("read", "/abs/notes.md", [{ type: "text", text: "x" }]);
+await after(parts);
+const failed = { ...done("read", "notes.md"), status: "error" };
+delete failed.result;
+await after(failed);
+const shell = done("shell", "notes.md", "out");
+await after(shell);
+const seen = { id: plugin.id, added, prompt, first, again, other, second };
+console.log(JSON.stringify({ ...seen, read, parts, failed, shell }));
 """
 
 
