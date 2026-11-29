@@ -324,9 +324,18 @@ OpenCode differs from the other three in ways that shape the integration:
   `installation/opencode.rs` reads both config shapes and takes a `plugins`
   entry ending in `::path:plugins/mash/opencode2` as the plugin, checked
   through the folder. `tests/test_opencode2.py` runs the package in Node.
+  Checked live (2026-11-29, 2.4.1, scripted model): `mash init` connected
+  both steps and a second run changed nothing; the model's requests carried
+  the session recall and prompt nudge as system text, the 13 skills, and the
+  file note on the `read` result; the stored prompt was unchanged; the
+  `mash` server showed as connected (2.x offers MCP tools through its
+  `execute` tool). A leftover V1 folder entry only logs a load warning.
+  History: 2.4 keeps an assistant message's parts in `session_part` and may
+  leave `session_v2.title` null; `mash-silver`'s `opencode/stored.rs` reads
+  the parts, and before that `mash index` stopped on such a database.
   Not handled: a V1 config kept across an upgrade to V2 still looks fully
   connected until `mash init` is rerun, because the report runs no agent
-  CLI.
+  CLI. Windows is untested.
 
 ## Antigravity plugin
 
