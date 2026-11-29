@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod antigravity;
 mod opencode;
 
 /// A home with Claude Code history and stand-in agent CLIs that log calls.

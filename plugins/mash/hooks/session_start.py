@@ -217,13 +217,16 @@ def context(payload: Any, end: float) -> str:
 
 def main() -> int:
     end = time.monotonic() + DEADLINE
+    payload: Any = None
     try:
         payload = common.from_host(json.loads(sys.stdin.buffer.read(1 << 20)))
         text = context(payload, end)
     except Exception:  # Fail open: recall must never block or break a session.
-        return 0
+        text = ""
     if text and time.monotonic() < end:
         sys.stdout.write(common.reply("SessionStart", text, payload))
+    else:
+        sys.stdout.write(common.silence(payload))
     return 0
 
 

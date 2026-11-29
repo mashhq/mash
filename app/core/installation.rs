@@ -1,5 +1,7 @@
 //! Read-only setup diagnostics that tolerate a broken index or configuration.
 //! Client settings are observations, never proof of what an already running agent loaded.
+mod advice;
+mod antigravity;
 mod clients;
 mod copilot;
 mod environment;
@@ -13,6 +15,7 @@ use std::path::{Path, PathBuf};
 
 pub use crate::config::Agent;
 use crate::config::PluginSource;
+use advice::install_cli;
 use environment::Environment;
 
 /// Why an integration is expected for an agent, strongest reason first.
@@ -353,13 +356,6 @@ impl Report {
     }
 }
 
-fn install_cli(agent: Agent) -> String {
-    let command = agent.program();
-    format!(
-        "Install the {command} CLI and make `{command}` available on PATH, then run `mash init`. CLI search and the dashboard work without this integration."
-    )
-}
-
 impl Client {
     /// One agent's repair: its CLI first, then its MCP registration, then
     /// the plugin, then anything else needing attention.
@@ -471,16 +467,11 @@ fn collect(environment: Option<&Environment>, agents: &[Agent], recorded: &[Agen
         },
         clients: vec![],
         resources: None,
-        scope: "Local Codex, Claude Code, GitHub Copilot CLI and OpenCode user settings and current-project override detection. Managed settings, profiles, remote hosts and other clients are not certified.",
+        scope: "Local Codex, Claude Code, GitHub Copilot CLI, OpenCode and Antigravity CLI user settings and current-project override detection. Managed settings, profiles, remote hosts and other clients are not certified.",
         runtime: "Existing agent sessions, loaded plugins and live hook execution are unverified. Restart the agent after repairs. A probe tests a new process only.",
     };
     if let Some(environment) = environment {
-        for agent in [
-            Agent::Codex,
-            Agent::ClaudeCode,
-            Agent::Copilot,
-            Agent::Opencode,
-        ] {
+        for agent in environment::REPORTED {
             if agents.is_empty() || agents.contains(&agent) {
                 report.clients.push(clients::inspect(
                     environment,
@@ -513,6 +504,11 @@ pub(super) fn plugin_current(agent: Agent) -> bool {
                 ) || !(finding.state.needs_attention() || finding.state == State::Unverified)
             })
     })
+}
+
+/// Antigravity's installed copy of the plugin is the one this binary writes.
+pub(super) fn antigravity_plugin_current() -> bool {
+    Environment::discover().is_some_and(|found| antigravity::plugin_current(&found))
 }
 
 /// The user-level Mash MCP registration `mash init` finds for an agent.

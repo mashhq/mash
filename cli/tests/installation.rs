@@ -359,7 +359,7 @@ fn installation_names_the_repair_and_fails_for_a_required_agent_that_is_not_conn
 #[test]
 fn installation_probe_fails_for_missing_required_agent_integrations() {
     let root = tempfile::tempdir().unwrap();
-    for agent in ["claude-code", "codex", "copilot", "opencode"] {
+    for agent in ["claude-code", "codex", "copilot", "opencode", "antigravity"] {
         let (code, value) = report(isolated(root.path()).args([
             "status",
             "--installation",
@@ -601,4 +601,52 @@ fn installation_reads_opencode_config_under_the_xdg_config_home() {
     .unwrap();
     let value = json(isolated(root.path()).args(["status", "--installation"]));
     assert_eq!(value["summary"]["clients"][3]["expected"], false, "{value}");
+}
+
+/// Antigravity's `agy` CLI keeps everything under `~/.gemini/config`.
+#[cfg(unix)]
+#[test]
+fn installation_reads_antigravity_settings_under_the_gemini_directory() {
+    let root = tempfile::tempdir().unwrap();
+    let config = root.path().join(".gemini/config/mcp_config.json");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    std::fs::write(
+        &config,
+        r#"{"mcpServers":{"mash":{"args":["mcp"],"command":"/bin/true","disabled":false}}}"#,
+    )
+    .unwrap();
+    // Unnamed, the registration alone makes Antigravity expected.
+    let (code, value) = report(
+        isolated(root.path())
+            .env("PATH", agent_path(root.path(), "agy"))
+            .args(["status", "--installation"]),
+    );
+    assert_eq!(code, 1, "{value}");
+    let summary = &value["summary"]["clients"][4];
+    assert_eq!(summary["agent"], "antigravity", "{value}");
+    assert_eq!(summary["expected"], true, "{value}");
+    assert_eq!(summary["connection"], "mcp-only", "{value}");
+    assert_eq!(summary["missing"], serde_json::json!(["plugin"]), "{value}");
+    let findings = value["clients"][4]["findings"].as_array().unwrap();
+    let mcp = findings
+        .iter()
+        .find(|finding| finding["component"] == "mcp")
+        .unwrap();
+    assert_eq!(mcp["state"], "present", "{value}");
+    assert_eq!(mcp["path"], serde_json::json!(config), "{value}");
+    // The plugin is a folder `mash init` writes, not a marketplace install.
+    assert_eq!(value["summary"]["next_action"], "mash init", "{value}");
+
+    // Without the `agy` CLI the repair starts with installing it.
+    let (code, value) = report(
+        isolated(root.path())
+            .env("PATH", root.path().join("no-cli"))
+            .args(["status", "--installation", "--agent", "antigravity"]),
+    );
+    assert_eq!(code, 1, "{value}");
+    let action = value["summary"]["next_action"].as_str().unwrap();
+    assert!(
+        action.contains("Install the Antigravity CLI and make `agy` available on PATH"),
+        "{value}"
+    );
 }

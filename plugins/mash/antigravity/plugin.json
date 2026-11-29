@@ -1,0 +1,6 @@
+{
+  "name": "mash",
+  "version": "0.0.0",
+  "description": "Mash for Antigravity: skills for searching and saving agent history, and session recall. Written by `mash init`; edits here are replaced.",
+  "logo": "assets/logo.svg"
+}

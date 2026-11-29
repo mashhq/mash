@@ -10,6 +10,8 @@ fn environment(root: &Path) -> Environment {
         copilot: root.join(".copilot"),
         opencode: root.join(".config/opencode"),
         bundle: root.join(".mash/plugin/opencode"),
+        antigravity: root.join(".gemini/config"),
+        antigravity_bundle: root.join(".mash/plugin/antigravity"),
         cwd: root.join("project"),
         path: std::ffi::OsString::new(),
     }
@@ -470,7 +472,7 @@ fn installation_multiple_codex_copies_are_ambiguous() {
 fn with_agent_clis(root: &Path) -> Environment {
     let mut environment = environment(root);
     let bin = root.join("bin");
-    for agent in ["claude", "codex", "copilot", "opencode"] {
+    for agent in ["claude", "codex", "copilot", "opencode", "agy"] {
         write(&bin.join(agent), "discovery-only test fixture");
         #[cfg(unix)]
         {

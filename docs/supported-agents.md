@@ -19,7 +19,7 @@ search any history you've indexed, including chats from other agents.
 | GitHub Copilot Chat in VS Code | Chats saved by VS Code on your computer | — |
 | OpenCode | Conversations in the local OpenCode database | Yes, through the OpenCode CLI, in releases after 0.3.2. [What differs](plugin.md#opencode) |
 | Cursor | Command-line chats and supported editor chat formats | — |
-| Antigravity | Conversations saved in local app and IDE databases | — |
+| Antigravity | Conversations saved in local app and IDE databases | Yes, through the Antigravity CLI (`agy`), in releases after 0.3.2. [What differs](plugin.md#antigravity) |
 
 For clients that support local MCP servers over standard input and output,
 see [how to connect manually](mcp.md#connect-another-mcp-client).

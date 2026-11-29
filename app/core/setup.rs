@@ -9,7 +9,9 @@ use super::installation::Agent;
 use super::models::{IndexMode, IndexRequest, Operation, Paths, Response};
 use crate::AppError;
 mod agents;
+mod antigravity;
 pub(super) mod bundle;
+mod connect;
 mod guidance;
 mod marketplace;
 mod opencode;
@@ -299,7 +301,7 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
         Vec::new()
     };
     if agents.is_empty() && request.agents {
-        next.push("No Claude Code, Codex, GitHub Copilot or OpenCode CLI was found on this machine. CLI search and the dashboard still work; to connect an agent, see https://getmash.io/agents/".to_owned());
+        next.push("No Claude Code, Codex, GitHub Copilot, OpenCode or Antigravity CLI was found on this machine. CLI search and the dashboard still work; to connect an agent, see https://getmash.io/agents/".to_owned());
     }
     record_agents(&mut config, &agents, &mut next).await;
     let retention = crate::blocking(|| Ok(super::doctor::claude_cleanup_advice()))
@@ -433,13 +435,7 @@ async fn register(
         let Some(program) = agents::find(kind.program(), only).await else {
             continue;
         };
-        // Each agent is connected the way its own CLI allows.
-        let (mcp, plugin) = match kind {
-            Agent::ClaudeCode | Agent::Codex | Agent::Copilot => {
-                marketplace::connect(&program, kind, command, marketplace).await
-            }
-            Agent::Opencode => opencode::connect(&program, command).await,
-        };
+        let (mcp, plugin) = connect::connect(kind, &program, command, marketplace).await;
         let files = crate::blocking(move || Ok(super::installation::edited_files(kind)))
             .await
             .unwrap_or_default();

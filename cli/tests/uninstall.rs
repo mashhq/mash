@@ -323,3 +323,58 @@ fn uninstall_names_the_opencode_entries_it_cannot_remove() {
     assert_eq!(std::fs::read_to_string(&config).unwrap(), text);
     assert!(!home.join("calls.log").exists());
 }
+
+#[test]
+fn uninstall_disconnects_antigravity_through_agy() {
+    let (root, env) = fixture(0);
+    let home = root.path();
+    // Antigravity alone, connected as `mash init` leaves it.
+    std::fs::remove_file(home.join(".claude.json")).unwrap();
+    std::fs::remove_dir_all(home.join(".claude/plugins")).unwrap();
+    std::fs::remove_dir_all(home.join(".codex")).unwrap();
+    std::fs::remove_dir_all(home.join(".copilot")).unwrap();
+    let bundle = home.join(".mash/plugin/antigravity");
+    let settings = home.join(".gemini/config");
+    let installed = settings.join("plugins/mash");
+    for folder in [&bundle, &installed] {
+        std::fs::create_dir_all(folder.join(".antigravity-plugin")).unwrap();
+        std::fs::write(
+            folder.join(".antigravity-plugin/plugin.json"),
+            r#"{"name":"mash"}"#,
+        )
+        .unwrap();
+    }
+    let registration =
+        r#"{"mcpServers":{"mash":{"args":["mcp"],"command":"mash","disabled":false}}}"#;
+    std::fs::write(settings.join("mcp_config.json"), registration).unwrap();
+    std::fs::copy(home.join("bin/copilot"), home.join("bin/agy")).unwrap();
+
+    let (code, plan) = uninstall(&env, &[]);
+    assert_eq!(code, Some(0), "{plan}");
+    let expected = serde_json::json!({
+        "agent": "antigravity",
+        "mcp": {"command": "agy mcp remove mash", "outcome": {"state": "planned"}},
+        "plugin": {"command": "agy plugin uninstall mash", "outcome": {"state": "planned"}},
+    });
+    assert_eq!(plan["agents"], serde_json::json!([expected]), "{plan}");
+    assert!(!home.join("calls.log").exists());
+
+    let (code, done) = uninstall(&env, &["--yes"]);
+    assert_eq!(code, Some(0), "{done}");
+    assert_eq!(done["agents"][0]["mcp"]["outcome"]["state"], "removed");
+    assert_eq!(done["agents"][0]["plugin"]["outcome"]["state"], "removed");
+    // The stand-in logs under Copilot's name; what matters is the arguments.
+    assert_eq!(
+        std::fs::read_to_string(home.join("calls.log")).unwrap(),
+        "copilot mcp remove mash\ncopilot plugin uninstall mash\n"
+    );
+    // Mash removes the folder it wrote; Antigravity's own files are left to
+    // its CLI.
+    assert!(!bundle.exists());
+    assert!(!home.join(".mash").exists(), "{done}");
+    assert!(installed.exists());
+    assert_eq!(
+        std::fs::read_to_string(settings.join("mcp_config.json")).unwrap(),
+        registration
+    );
+}

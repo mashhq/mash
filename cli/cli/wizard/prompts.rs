@@ -227,8 +227,8 @@ fn select_backfill(
     choices: &mut config::init::Choices,
 ) -> Result<(), Failure> {
     if init.backfill_memory.is_none() {
-        // GitHub Copilot and OpenCode are not offered: a headless review would
-        // spend the user's requests (see `setup::backfill::supported`).
+        // GitHub Copilot, OpenCode and Antigravity are not offered: a headless
+        // review would spend the user's requests (`setup::backfill::supported`).
         let available: Vec<_> = [
             ("Codex", "codex", Agent::Codex),
             ("Claude Code", "claude", Agent::ClaudeCode),
@@ -278,7 +278,7 @@ fn select_agents(init: &mut InitRequest) -> Result<(), Failure> {
         let defaults: Vec<_> = (0..labels.len()).collect();
         let selected = if labels.is_empty() {
             eprintln!(
-                "No Claude Code, Codex, GitHub Copilot or OpenCode CLI found. You can connect an agent later."
+                "No Claude Code, Codex, GitHub Copilot, OpenCode or Antigravity CLI found. You can connect an agent later."
             );
             Vec::new()
         } else {

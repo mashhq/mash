@@ -1,6 +1,6 @@
-"""The hooks under Copilot CLI's own events and under Mash's OpenCode plugin:
-each host's payload shape, the output it honours, and saving only when the
-binary can cite its sessions."""
+"""The hooks under Copilot CLI's own events, under Mash's OpenCode plugin and
+under Antigravity's events: each host's payload shape, the output it honours,
+and saving only when the binary can cite its sessions."""
 
 from __future__ import annotations
 
@@ -76,6 +76,46 @@ class Shapes(unittest.TestCase):
             wrapped["hookSpecificOutput"],
             {"hookEventName": "SessionStart", "additionalContext": "text"},
         )
+        antigravity = common.from_host({"conversationId": "c1"})
+        self.assertEqual(
+            json.loads(common.reply("SessionStart", "text", antigravity)),
+            {"injectSteps": [{"systemMessage": {"systemMessage": "text"}}]},
+        )
+        # With nothing to add, only Antigravity is still owed JSON.
+        self.assertEqual(common.silence(antigravity), "{}")
+        self.assertEqual(common.silence(copilot), "")
+        self.assertEqual(common.silence(None), "")
+
+    def test_antigravity_payload_is_read_like_the_others(self) -> None:
+        # The fields Google documents for hook input.
+        native = {
+            "conversationId": "c1",
+            "workspacePaths": ["/work", "/other"],
+            "transcriptPath": "/tmp/transcript.jsonl",
+            "lastUserInput": "what did we decide yesterday?",
+            "invocationNum": 0,
+        }
+        payload = common.from_host(native)
+        self.assertEqual(payload["session_id"], "c1")
+        self.assertEqual(payload["cwd"], "/work")
+        self.assertEqual(payload["prompt"], native["lastUserInput"])
+        self.assertEqual(payload[common.HOST], common.ANTIGRAVITY)
+        # PreInvocation fires before every model call: only a turn's first
+        # carries the prompt, and a missing or odd count is not the first.
+        for count in (1, 7, None, "0", False):
+            later = common.from_host({**native, "invocationNum": count})
+            self.assertNotIn("prompt", later, count)
+        missing = {key: native[key] for key in ("conversationId", "lastUserInput")}
+        self.assertNotIn("prompt", common.from_host(missing))
+        # A workspace named as a file URL, and none at all.
+        url = common.from_host({**native, "workspacePaths": ["file:///work"]})
+        self.assertEqual(url["cwd"], "/work")
+        for paths in ([], None, [7], "/work"):
+            bare = common.from_host({**native, "workspacePaths": paths})
+            self.assertNotIn("cwd", bare, paths)
+        odd = common.from_host({"conversationId": 7, "lastUserInput": ["x"]})
+        self.assertNotIn("session_id", odd)
+        self.assertEqual(odd[common.HOST], common.ANTIGRAVITY)
 
 
 class Hosted(unittest.TestCase):
@@ -102,12 +142,15 @@ class Hosted(unittest.TestCase):
         self.env["MASH_RECALL_STATE_DIR"] = str(self.root / "state")
         self.env.pop("FAKE_SESSIONS", None)
 
-    def run_hook(self, script: str, payload: dict[str, Any]) -> dict[str, Any]:
+    def run_raw(self, script: str, stdin: bytes) -> bytes:
         command = [sys.executable, str(HOOKS / script)]
-        stdin = json.dumps(payload).encode()
         result = subprocess.run(command, input=stdin, capture_output=True, env=self.env)
         self.assertEqual(result.returncode, 0)
-        return json.loads(result.stdout) if result.stdout else {}
+        return result.stdout
+
+    def run_hook(self, script: str, payload: dict[str, Any]) -> dict[str, Any]:
+        output = self.run_raw(script, json.dumps(payload).encode())
+        return json.loads(output) if output else {}
 
 
 class UnderCopilot(Hosted):
@@ -204,6 +247,79 @@ class UnderOpencode(Hosted):
         self.assertIn('"session_id":"ses_current"', context)
         output = self.run_hook("session_start.py", start)
         self.assertIn("Mash memory:", output["hookSpecificOutput"]["additionalContext"])
+
+
+class UnderAntigravity(Hosted):
+    """Antigravity's own events, built from the shapes Google documents; no
+    live session has run these hooks."""
+
+    def payload(self, **fields: Any) -> dict[str, Any]:
+        return {
+            "conversationId": "conv-current",
+            "workspacePaths": [str(self.repo)],
+            "transcriptPath": str(self.root / "transcript.jsonl"),
+            **fields,
+        }
+
+    def message(self, output: dict[str, Any]) -> str:
+        self.assertEqual(list(output), ["injectSteps"])
+        (step,) = output["injectSteps"]
+        self.assertEqual(list(step), ["systemMessage"])
+        return step["systemMessage"]["systemMessage"]
+
+    def test_a_turns_first_model_call_gets_the_history_nudge(self) -> None:
+        prompt = "what did we decide about the schema last week?"
+        first = self.payload(lastUserInput=prompt, invocationNum=0)
+        self.assertIn(
+            "search Mash history",
+            self.message(self.run_hook("prompt_recall.py", first)),
+        )
+        # Later calls of the same turn, and a prompt needing no nudge, get
+        # the empty object: Antigravity expects JSON either way.
+        later = self.payload(lastUserInput=prompt, invocationNum=3)
+        self.assertEqual(
+            self.run_raw("prompt_recall.py", json.dumps(later).encode()), b"{}"
+        )
+        plain = self.payload(lastUserInput="add a test", invocationNum=0)
+        self.assertEqual(
+            self.run_raw("prompt_recall.py", json.dumps(plain).encode()), b"{}"
+        )
+
+    def test_saving_is_never_offered_for_a_session_mash_cannot_check(self) -> None:
+        # Even a binary that cites every other host does not read
+        # Antigravity's sessions, so no hook asks for a citation of one.
+        self.env["FAKE_SESSIONS"] = "claude-code,codex,copilot,opencode"
+        lasting = self.payload(
+            lastUserInput="From now on, always run the linter first.", invocationNum=0
+        )
+        self.assertEqual(self.run_hook("prompt_recall.py", lasting), {})
+        self.assertEqual(self.run_hook("session_start.py", self.payload()), {})
+        # A binary that lists Antigravity would be asked, as for the others.
+        self.env["FAKE_SESSIONS"] = "antigravity"
+        text = self.message(self.run_hook("prompt_recall.py", lasting))
+        self.assertIn('"session_id":"conv-current"', text)
+        self.assertIn(
+            "Mash memory:",
+            self.message(self.run_hook("session_start.py", self.payload())),
+        )
+
+    def test_hooks_fail_open_on_payloads_the_documentation_does_not_promise(
+        self,
+    ) -> None:
+        for script in ("session_start.py", "prompt_recall.py"):
+            # No workspace, no conversation, wrong types: still exit 0 with
+            # JSON, because the payload is recognisably Antigravity's.
+            for payload in (
+                {"conversationId": "c"},
+                {"conversationId": None, "workspacePaths": "nowhere"},
+                self.payload(workspacePaths=[str(self.root / "missing")]),
+                self.payload(lastUserInput={"text": "remember when"}, invocationNum=0),
+            ):
+                output = self.run_raw(script, json.dumps(payload).encode())
+                self.assertEqual(output, b"{}", (script, payload))
+            # Input that is not a payload at all gets no output.
+            for stdin in (b"", b"not json", b"[1, 2]", b"null"):
+                self.assertEqual(self.run_raw(script, stdin), b"", (script, stdin))
 
 
 if __name__ == "__main__":

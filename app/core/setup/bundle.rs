@@ -3,11 +3,33 @@
 //! directory (`~/.mash/plugin/<agent>`); the agent's CLI is then told where
 //! the folder is, so Mash still never edits the agent's settings.
 //!
-//! `OpenCode` is the one such agent so far. Its folder holds a small module
-//! (`plugins/mash/opencode`), the hook scripts every agent runs, and the
-//! skills. `OpenCode` has no plugin namespace, so each skill is written as
+//! `OpenCode`'s folder holds a small module (`plugins/mash/opencode`), the
+//! hook scripts every agent runs, and the skills; `opencode plugin -g` is
+//! given the folder itself. Antigravity's holds a manifest and hook
+//! definitions (`plugins/mash/antigravity`), the scripts those hooks run,
+//! and the skills; `agy plugin install` copies it into Antigravity's own
+//! directory, marker included, so the copy can be judged the same way.
+//! Neither agent has a plugin namespace, so each skill is written as
 //! `mash-NAME` where Claude Code shows `/mash:NAME`.
 use std::path::{Path, PathBuf};
+
+/// The agent a bundle is written for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::core) enum Kind {
+    Opencode,
+    Antigravity,
+}
+
+impl Kind {
+    /// The folder below `~/.mash/plugin`, and the area of `plugins/mash`
+    /// holding the files only this agent gets.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Opencode => "opencode",
+            Self::Antigravity => "antigravity",
+        }
+    }
+}
 
 /// One file of `plugins/mash`, built into the binary.
 struct Source {
@@ -25,10 +47,12 @@ macro_rules! source {
     };
 }
 
-/// Every file an `OpenCode` bundle is made from. A test compares this table
-/// with the folders it names, so a new skill or hook script cannot be left
-/// out.
+/// Every file a bundle is made from. A test compares this table with the
+/// folders it names, so a new skill or hook script cannot be left out.
 const SOURCES: &[Source] = &[
+    source!("antigravity/assets/logo.svg"),
+    source!("antigravity/hooks.json"),
+    source!("antigravity/plugin.json"),
     source!("opencode/index.js"),
     source!("opencode/package.json"),
     source!("hooks/file_context.py"),
@@ -56,9 +80,13 @@ const SOURCES: &[Source] = &[
 
 /// Names the contents: written last, so an interrupted write reads as stale.
 const MARKER: &str = "version";
-/// The version `plugins/mash/opencode/package.json` carries in the source
-/// tree; a written bundle carries the plugin's.
+/// The version a manifest (`opencode/package.json`,
+/// `antigravity/plugin.json`) carries in the source tree; a written bundle
+/// carries the plugin's.
 const UNSTAMPED: &str = "\"version\": \"0.0.0\"";
+/// Antigravity has no hook that can add context after a file is read, so
+/// its bundle leaves the file-read script out.
+const FILE_READ: &str = "file_context.py";
 
 /// How a written bundle compares with the one this binary would write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,14 +99,15 @@ pub(in crate::core) enum Condition {
     Missing,
 }
 
-/// `~/.mash/plugin/opencode`, the folder `opencode plugin -g` is given.
-pub(in crate::core) fn opencode_directory() -> Option<PathBuf> {
-    crate::platform::mash_home().map(|home| home.join("plugin").join("opencode"))
+/// `~/.mash/plugin/opencode`, the folder `opencode plugin -g` is given, or
+/// `~/.mash/plugin/antigravity`, the one `agy plugin install` copies.
+pub(in crate::core) fn directory(kind: Kind) -> Option<PathBuf> {
+    crate::platform::mash_home().map(|home| home.join("plugin").join(kind.name()))
 }
 
-/// The folder a skill is written to for `OpenCode`, which lists skills by
-/// bare name: `note` becomes `mash-note`, and `mash-history` stays.
-fn opencode_skill_name(name: &str) -> String {
+/// The folder a skill is written to for an agent that lists skills by bare
+/// name: `note` becomes `mash-note`, and `mash-history` stays.
+fn skill_name(name: &str) -> String {
     if name.starts_with("mash-") {
         name.to_owned()
     } else {
@@ -86,10 +115,10 @@ fn opencode_skill_name(name: &str) -> String {
     }
 }
 
-/// A skill's text for `OpenCode`: its frontmatter `name` matches the folder,
-/// as `OpenCode` requires, and `/mash:NAME` reads `/mash-NAME`.
-fn opencode_skill(name: &str, text: &str) -> String {
-    let renamed = opencode_skill_name(name);
+/// A skill's text for such an agent: its frontmatter `name` matches the
+/// folder, as `OpenCode` requires, and `/mash:NAME` reads `/mash-NAME`.
+fn skill(name: &str, text: &str) -> String {
+    let renamed = skill_name(name);
     let declared = format!("name: {name}");
     let mut frontmatter = 0;
     let mut output = String::with_capacity(text.len() + 64);
@@ -122,28 +151,36 @@ fn plugin_version() -> String {
         .map_or_else(|| "0.0.0".to_owned(), |stamp| stamp.plugin_version)
 }
 
-/// The files of an `OpenCode` bundle: path inside the folder, and contents.
-fn opencode_files() -> Vec<(String, String)> {
+/// The files of a bundle: path inside the folder, and contents.
+fn files(kind: Kind) -> Vec<(String, String)> {
+    let stamped =
+        |text: &str| text.replace(UNSTAMPED, &format!("\"version\": \"{}\"", plugin_version()));
     let mut files: Vec<(String, String)> = SOURCES
         .iter()
         .filter_map(|source| {
             let (area, rest) = source.path.split_once('/')?;
-            Some(match area {
-                "opencode" if rest == "package.json" => (
-                    rest.to_owned(),
-                    source
-                        .text
-                        .replace(UNSTAMPED, &format!("\"version\": \"{}\"", plugin_version())),
-                ),
-                "opencode" => (rest.to_owned(), source.text.to_owned()),
-                "skills" => {
+            Some(match (area, kind) {
+                ("opencode", Kind::Opencode) if rest == "package.json" => {
+                    (rest.to_owned(), stamped(source.text))
+                }
+                // Antigravity reads the manifest from its own folder and
+                // the hook definitions from the plugin's root.
+                ("antigravity", Kind::Antigravity) if rest == "plugin.json" => {
+                    (format!(".antigravity-plugin/{rest}"), stamped(source.text))
+                }
+                ("opencode", Kind::Opencode) | ("antigravity", Kind::Antigravity) => {
+                    (rest.to_owned(), source.text.to_owned())
+                }
+                ("opencode" | "antigravity", _) => return None,
+                ("hooks", Kind::Antigravity) if rest == FILE_READ => return None,
+                ("skills", _) => {
                     let (name, file) = rest.split_once('/')?;
                     let text = if file == "SKILL.md" {
-                        opencode_skill(name, source.text)
+                        skill(name, source.text)
                     } else {
                         source.text.to_owned()
                     };
-                    (format!("skills/{}/{file}", opencode_skill_name(name)), text)
+                    (format!("skills/{}/{file}", skill_name(name)), text)
                 }
                 _ => (source.path.to_owned(), source.text.to_owned()),
             })
@@ -167,10 +204,10 @@ fn digest(files: &[(String, String)]) -> String {
     hasher.finalize().to_hex().to_string()
 }
 
-/// Write the `OpenCode` bundle into `directory`, replacing an earlier one:
-/// skills and scripts this binary no longer has are removed.
-pub(in crate::core) fn write_opencode(directory: &Path) -> std::io::Result<()> {
-    let files = opencode_files();
+/// Write `kind`'s bundle into `directory`, replacing an earlier one: skills
+/// and scripts this binary no longer has are removed.
+pub(in crate::core) fn write(kind: Kind, directory: &Path) -> std::io::Result<()> {
+    let files = files(kind);
     std::fs::create_dir_all(directory)?;
     remove(&directory.join(MARKER))?;
     for owned in ["skills", "hooks"] {
@@ -198,8 +235,9 @@ fn remove(path: &Path) -> std::io::Result<()> {
     }
 }
 
-/// Compare the bundle in `directory` with the one this binary writes.
-pub(in crate::core) fn opencode_condition(directory: &Path) -> Condition {
+/// Compare the bundle in `directory` with the one this binary writes for
+/// `kind`.
+pub(in crate::core) fn condition(kind: Kind, directory: &Path) -> Condition {
     let Ok(marker) = std::fs::read_to_string(directory.join(MARKER)) else {
         return if directory.exists() {
             Condition::Stale
@@ -207,7 +245,7 @@ pub(in crate::core) fn opencode_condition(directory: &Path) -> Condition {
             Condition::Missing
         };
     };
-    let files = opencode_files();
+    let files = files(kind);
     if marker.trim() != digest(&files) {
         return Condition::Stale;
     }
