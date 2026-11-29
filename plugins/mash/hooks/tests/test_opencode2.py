@@ -87,7 +87,8 @@ class OpenCodeTwo(unittest.TestCase):
         skill = self.bundle / "skills" / "mash-recall"
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text(
-            "---\nname: mash-recall\ndescription: Show what Mash holds.\n---\n\n# Recall\n"
+            "---\nname: mash-recall\ndescription: Show what Mash holds.\n---\n"
+            "\n# Recall\n"
         )
         (self.root / "harness.mjs").write_text(HARNESS)
 
