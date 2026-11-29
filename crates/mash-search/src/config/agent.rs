@@ -128,7 +128,7 @@ impl Agent {
             Self::Copilot => Removal::Command("copilot mcp remove mash"),
             // OpenCode can add a server but has no command that removes one.
             Self::Opencode => Removal::ByHand(
-                "Delete the \"mash\" entry under \"mcp\" (in OpenCode 2, under \"servers\" there) in OpenCode's global config (~/.config/opencode/opencode.json or opencode.jsonc)",
+                "Delete the \"mash\" entry under \"mcp\", \"servers\" in OpenCode's global config (~/.config/opencode/opencode.json or opencode.jsonc)",
             ),
             Self::Antigravity => Removal::Command("agy mcp remove mash"),
             Self::Cursor => Removal::ByMash(
@@ -145,7 +145,7 @@ impl Agent {
             Self::ClaudeCode => format!("claude mcp add --scope user mash -- {executable} mcp"),
             Self::Copilot => format!("copilot mcp add mash -- {executable} mcp"),
             // Adding again replaces the entry.
-            Self::Opencode => format!("opencode mcp add mash -- {executable} mcp"),
+            Self::Opencode => format!("opencode mcp add --global mash -- {executable} mcp"),
             // "Add or update": adding again replaces the entry here too.
             Self::Antigravity => format!("agy mcp add mash -- {executable} mcp"),
             Self::Cursor => format!(
@@ -176,10 +176,9 @@ impl Agent {
             Self::Codex => Removal::Command("codex plugin remove mash@mash"),
             Self::ClaudeCode => Removal::Command("claude plugin uninstall mash@mash"),
             Self::Copilot => Removal::Command("copilot plugin uninstall mash@mash"),
-            // OpenCode 1 can add a plugin but has no command that removes
-            // one; OpenCode 2 has, for the package it installed.
+            // The package's name depends on where it was installed from.
             Self::Opencode => Removal::ByHand(
-                "Delete the line naming ~/.mash/plugin/opencode under \"plugin\" in OpenCode's global config (~/.config/opencode/opencode.json or opencode.jsonc); in OpenCode 2, run `opencode plugin list` and `opencode plugin remove` with the mash package it names",
+                "Run `opencode plugin list`, then `opencode plugin remove` with the source it shows for mash",
             ),
             Self::Antigravity => Removal::Command("agy plugin uninstall mash"),
             Self::Cursor => Removal::ByMash("Delete the folder ~/.cursor/plugins/local/mash"),
@@ -237,11 +236,11 @@ mod tests {
         );
         assert_eq!(
             agent.add_mcp("/bin/mash"),
-            "opencode mcp add mash -- /bin/mash mcp"
+            "opencode mcp add --global mash -- /bin/mash mcp"
         );
-        // Mash writes the plugin itself; nothing is fetched from a marketplace.
+        // `mash init` installs it: there is no marketplace command to offer.
         assert_eq!(agent.install_plugin(), PluginSource::Bundled);
-        // OpenCode has no remove commands, so neither is offered as one.
+        // Neither removal is a command Mash can name ahead of time.
         assert!(matches!(agent.remove_mcp(), Removal::ByHand(_)));
         assert!(matches!(agent.remove_plugin(), Removal::ByHand(_)));
     }

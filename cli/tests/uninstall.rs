@@ -281,12 +281,12 @@ fn uninstall_names_the_opencode_entries_it_cannot_remove() {
     std::fs::remove_dir_all(home.join(".copilot")).unwrap();
     let bundle = home.join(".mash/plugin/opencode");
     std::fs::create_dir_all(&bundle).unwrap();
-    std::fs::write(bundle.join("index.js"), "export default async () => ({})").unwrap();
+    std::fs::write(bundle.join("version"), "a build").unwrap();
     let config = home.join(".config/opencode/opencode.jsonc");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     let text = format!(
-        "{{\n  // OpenCode's own file\n  \"mcp\": {{ \"mash\": {{ \"type\": \"local\", \"command\": [\"mash\", \"mcp\"], }} }},\n  \"plugin\": [{}],\n}}\n",
-        serde_json::json!(bundle)
+        "{{\n  // OpenCode's own file\n  \"mcp\": {{ \"servers\": {{ \"mash\": {{ \"type\": \"local\", \"command\": [\"mash\", \"mcp\"], }} }} }},\n  \"plugins\": [{}],\n}}\n",
+        serde_json::json!("github:mashhq/mash#main::path:plugins/mash/opencode")
     );
     std::fs::write(&config, &text).unwrap();
     // A stand-in that would log any call: there is none to make.
@@ -297,7 +297,7 @@ fn uninstall_names_the_opencode_entries_it_cannot_remove() {
     assert_eq!(code, Some(0), "{plan}");
     let agent = &plan["agents"][0];
     assert_eq!(agent["agent"], "opencode", "{plan}");
-    for (step, entry) in [("mcp", "\"mcp\""), ("plugin", "\"plugin\"")] {
+    for (step, entry) in [("mcp", "\"mcp\""), ("plugin", "opencode plugin remove")] {
         assert_eq!(agent[step]["outcome"]["state"], "by-hand", "{plan}");
         assert!(agent[step].get("command").is_none(), "{plan}");
         let instruction = agent[step]["by_hand"].as_str().unwrap();

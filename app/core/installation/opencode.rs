@@ -3,13 +3,13 @@
 //! The config is `opencode.json` or `opencode.jsonc` (JSON with comments and
 //! trailing commas) under `$XDG_CONFIG_HOME/opencode`, `~/.config/opencode`
 //! by default. `OpenCode` reads both, the `.jsonc` over the `.json`, and joins
-//! their `plugin` lists. `opencode mcp add` writes `mcp.mash` and
-//! `opencode plugin -g` appends the folder to `plugin`; Mash only reads them.
+//! their `plugins` lists. `opencode mcp add --global` writes
+//! `mcp.servers.mash`, and `opencode plugin add` installs Mash's package from
+//! the repository and names it under `plugins`; Mash only reads them. That
+//! package runs the skills and scripts of the folder Mash writes.
 //!
-//! `OpenCode` 2 still reads that config, and its own `mcp add --global`
-//! writes `mcp.servers.mash`. Its plugins are packages: `opencode plugin add`
-//! installs Mash's from the repository and names it under `plugins`. That
-//! package runs the skills and scripts of the same folder Mash writes.
+//! `OpenCode` 1 wrote `mcp.mash`, which 2 still reads, and so does this. Its
+//! `plugin` list, of folders for another plugin API, is not looked at.
 use super::clients::{Server, inspect_server, project_override};
 use super::{Client, Component, Environment, State, plugin, read_bytes};
 use crate::core::setup::bundle::{self, Condition, Kind};
@@ -29,9 +29,7 @@ const REPAIR: &str = "Run `mash init`, then restart OpenCode.";
 struct Config {
     #[serde(default)]
     mcp: Mcp,
-    #[serde(default)]
-    plugin: Vec<Plugin>,
-    /// `OpenCode` 2's list, of packages and folders.
+    /// Packages and folders.
     #[serde(default)]
     plugins: Vec<Plugin>,
 }
@@ -86,8 +84,8 @@ struct McpServer {
     url: Option<String>,
 }
 
-/// A plugin is named by a package or a path; `OpenCode` 1 allows a pair with
-/// options and `OpenCode` 2 an object holding the package and its options.
+/// A plugin is named by a package or a path, or by an object holding the
+/// package and its options.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Plugin {
@@ -105,9 +103,9 @@ impl Plugin {
     }
 }
 
-/// Where Mash's `OpenCode` 2 package is in a repository, as the end of the
+/// Where Mash's `OpenCode` package is in a repository, as the end of the
 /// specification `opencode plugin add` is given and then lists.
-pub(in crate::core) const PACKAGE: &str = "::path:plugins/mash/opencode2";
+pub(in crate::core) const PACKAGE: &str = "::path:plugins/mash/opencode";
 
 impl McpServer {
     fn into_server(self) -> Server {
@@ -128,11 +126,9 @@ impl McpServer {
 struct Global {
     /// The Mash registration and the file holding it.
     server: Option<(McpServer, PathBuf)>,
-    /// Whether `plugin` names Mash's folder.
+    /// Whether `plugins` names Mash's package.
     listed: bool,
-    /// Whether `plugins` names Mash's `OpenCode` 2 package.
-    packaged: bool,
-    /// The file `opencode mcp add` and `opencode plugin -g` write to.
+    /// The file `opencode mcp add --global` and `opencode plugin add` write to.
     path: PathBuf,
     /// Files that could not be read, and why.
     unreadable: Vec<(PathBuf, &'static str)>,
@@ -148,20 +144,12 @@ fn read_config(path: &Path) -> Result<Option<Config>, &'static str> {
         .map_err(|_| "Invalid or unsupported JSON settings; inspect the file in the agent client.")
 }
 
-/// Whether a `plugin` entry names `folder`, as a path or a `file://` URL.
-fn names(entry: &str, folder: &Path) -> bool {
-    let entry = Path::new(entry.strip_prefix("file://").unwrap_or(entry));
-    let resolved = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    entry.is_absolute() && (entry == folder || resolved(entry) == resolved(folder))
-}
-
 fn global(environment: &Environment) -> Global {
     let mut found = Global {
         server: None,
         listed: false,
-        packaged: false,
-        // With no config yet, OpenCode creates `opencode.jsonc`.
-        path: environment.opencode.join(FILES[1]),
+        // With no config yet, OpenCode creates `opencode.json`.
+        path: environment.opencode.join(FILES[0]),
         unreadable: Vec::new(),
     };
     let mut existing = None;
@@ -170,10 +158,7 @@ fn global(environment: &Environment) -> Global {
         match read_config(&path) {
             Ok(Some(mut config)) => {
                 existing.get_or_insert_with(|| path.clone());
-                found.listed |= config.plugin.iter().any(|entry| {
-                    matches!(entry, Plugin::Named(entry) if names(entry, &environment.bundle))
-                });
-                found.packaged |= config
+                found.listed |= config
                     .plugins
                     .iter()
                     .any(|entry| entry.name().is_some_and(|name| name.ends_with(PACKAGE)));
@@ -205,15 +190,15 @@ pub(super) fn inspect(client: &mut Client, environment: &Environment) {
             Some("Repair the agent settings file, then rerun mash status --installation."),
         );
     }
-    client.expected |= global.server.is_some() || global.listed || global.packaged;
-    if global.listed || global.packaged {
-        inspect_bundle(client, environment, global.packaged && !global.listed);
+    client.expected |= global.server.is_some() || global.listed;
+    if global.listed {
+        inspect_bundle(client, environment);
     } else {
         client.add(
             Component::Plugin,
             State::Missing,
             Some(&global.path),
-            "OpenCode's config lists neither Mash's plugin folder nor its OpenCode 2 package.",
+            "OpenCode's config does not list Mash's package.",
             Some(&plugin::remedy(client.agent)),
         );
     }
@@ -248,16 +233,12 @@ pub(super) fn inspect(client: &mut Client, environment: &Environment) {
 
 /// The folder `OpenCode` loads: whether this binary wrote it, and whether the
 /// skills and the scripts its hooks run are there.
-fn inspect_bundle(client: &mut Client, environment: &Environment, packaged: bool) {
+fn inspect_bundle(client: &mut Client, environment: &Environment) {
     let root = &environment.bundle;
     let (state, message) = match bundle::condition(Kind::Opencode, root) {
-        Condition::Current if packaged => (
-            State::Present,
-            "OpenCode's config lists Mash's OpenCode 2 package, and the folder of skills and scripts it runs matches this CLI.",
-        ),
         Condition::Current => (
             State::Present,
-            "Mash's plugin folder is listed in OpenCode's config and matches this CLI.",
+            "OpenCode's config lists Mash's package, and the folder of skills and scripts it runs matches this CLI.",
         ),
         Condition::Stale => (
             State::Outdated,
@@ -269,7 +250,7 @@ fn inspect_bundle(client: &mut Client, environment: &Environment, packaged: bool
         ),
         Condition::Missing => (
             State::Missing,
-            "OpenCode's config lists Mash's plugin, but the folder Mash writes for it is gone.",
+            "OpenCode's config lists Mash's package, but the folder Mash writes for it is gone.",
         ),
     };
     let attention = state != State::Present;
@@ -297,17 +278,15 @@ fn inspect_bundle(client: &mut Client, environment: &Environment, packaged: bool
         },
         (!readable).then_some(REPAIR),
     );
-    let module = root.join("index.js");
-    plugin::hook_dependencies(client, root, environment, &module);
-    // The events of `OpenCode` 1's plugin; the package for 2 runs the same
-    // scripts from its prompt and tool hooks.
+    plugin::hook_dependencies(client, root, environment, &root.join("hooks"));
+    // The package's hooks, and the script each runs.
     for (event, script) in [
-        ("session.created", "session_start.py"),
-        ("chat.message", "prompt_recall.py"),
-        ("tool.execute.after", "file_context.py"),
+        ("session prompt (first)", "session_start.py"),
+        ("session prompt", "prompt_recall.py"),
+        ("tool execute.after", "file_context.py"),
     ] {
         let path = root.join("hooks").join(script);
-        if plugin::readable_file(&module) && plugin::readable_file(&path) {
+        if plugin::readable_file(&path) {
             client.add(
                 Component::Hooks,
                 State::Present,
@@ -320,30 +299,24 @@ fn inspect_bundle(client: &mut Client, environment: &Environment, packaged: bool
                 Component::Hooks,
                 State::Missing,
                 Some(&path),
-                &format!("{event} script or the plugin module is missing."),
+                &format!("{event} script is missing."),
                 Some(REPAIR),
             );
         }
     }
 }
 
-/// `OpenCode`'s config file, which its own CLI edits, and the plugin folder
+/// `OpenCode`'s config file, which its own CLI edits, and the folder
 /// `mash init` writes.
 pub(super) fn edited_files(environment: &Environment) -> Vec<PathBuf> {
     vec![global(environment).path, environment.bundle.clone()]
 }
 
 /// Whether the global config holds a Mash MCP registration and lists Mash's
-/// plugin folder.
+/// package.
 pub(super) fn connection(environment: &Environment) -> (bool, bool) {
     let global = global(environment);
     (global.server.is_some(), global.listed)
-}
-
-/// Whether the global config on this machine lists Mash's `OpenCode` 2
-/// package.
-pub(in crate::core) fn package_listed() -> bool {
-    Environment::discover().is_some_and(|environment| global(&environment).packaged)
 }
 
 /// The user-level Mash MCP registration.

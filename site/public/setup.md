@@ -197,10 +197,10 @@ OpenCode or Antigravity (`agy`) CLIs, or Cursor, as well, run `mash init --yes`.
 [interactive setup guide](https://getmash.io/installation/#connect-your-histories).
 If they chose Copilot CLI and installed v0.1.1-alpha or earlier, follow the
 [manual Copilot connection](https://getmash.io/plugin/#github-copilot-cli).
-OpenCode is connected by releases after 0.3.2; its skills are named
-`mash-…` and [removal is by hand](https://getmash.io/plugin/#opencode).
-On [OpenCode 2](https://getmash.io/plugin/#opencode-2) the plugin step needs
-network access, because OpenCode installs it as a package from GitHub.
+OpenCode 2 or later is connected by releases after 0.3.2; its skills are
+named `mash-…`. The plugin step needs network access, because
+[OpenCode installs it as a package from GitHub](https://getmash.io/plugin/#opencode).
+OpenCode 1 gets the search tools only.
 Antigravity is connected by releases after 0.3.2 too, and only where its
 `agy` CLI is installed; its skills are named `mash-…`, and its
 [recall is checked in the CLI only](https://getmash.io/plugin/#antigravity).

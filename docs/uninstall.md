@@ -35,8 +35,8 @@ stops and removes the services it set up, including its search service and that
 service's data. It removes both the search tools and the plugin from connected
 [agents](agents.md#disconnect-an-agent) through the agents' own commands
 (`agy` for Antigravity).
-OpenCode has no such commands: the report names the two entries to
-[delete from its config yourself](plugin.md#opencode).
+For OpenCode the report names the two steps to
+[take yourself](plugin.md#opencode): one command and one entry to delete.
 Cursor has none either, and there Mash wrote the two entries itself, so it
 deletes them: its `mash` entry in `~/.cursor/mcp.json`, leaving the rest of
 the file, and the folder `~/.cursor/plugins/local/mash`.

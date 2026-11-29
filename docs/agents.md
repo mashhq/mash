@@ -79,8 +79,9 @@ Those commands edit the agent's user settings: `~/.claude.json`,
 `~/.codex/config.toml` and `~/.codex/plugins` for Codex; and
 `~/.copilot/mcp-config.json`, `~/.copilot/config.json` and
 `~/.copilot/installed-plugins` for GitHub Copilot CLI; and
-`~/.config/opencode/opencode.json` or `opencode.jsonc` for OpenCode, whose
-plugin is a folder Mash writes itself, `~/.mash/plugin/opencode`; and
+`~/.config/opencode/opencode.json` or `opencode.jsonc` for OpenCode, which
+installs a small package that runs the skills and scripts Mash writes to
+`~/.mash/plugin/opencode`; and
 `~/.gemini/config` for Antigravity, where `agy` keeps a copy of the folder
 Mash writes for it, `~/.mash/plugin/antigravity`. For Cursor, Mash itself
 adds a `mash` entry under `mcpServers` in `~/.cursor/mcp.json`, leaving the
@@ -93,8 +94,8 @@ later loses its connection.
 
 Requirements for the plugin:
 
-- Installing it needs network access, except for OpenCode, Antigravity and
-  Cursor, whose plugin comes with `mash` itself.
+- Installing it needs network access, except for Antigravity and Cursor,
+  whose plugin comes with `mash` itself.
 - Its hooks need Python 3.9+ (`python3`, `python`, or the Windows `py`
   launcher).
 
@@ -208,10 +209,11 @@ agy mcp remove mash
 agy plugin uninstall mash
 ```
 
-OpenCode has no removal commands. Open its config file
-(`~/.config/opencode/opencode.json` or `opencode.jsonc`) and delete the
-`"mash"` entry under `"mcp"` and the line naming `~/.mash/plugin/opencode`
-under `"plugin"`. Mash never edits that file itself.
+OpenCode removes the plugin with `opencode plugin remove`, given the source
+`opencode plugin list` shows for `mash`. It has no command that removes a
+server: open its config file (`~/.config/opencode/opencode.json` or
+`opencode.jsonc`) and delete the `"mash"` entry under `"mcp"`, `"servers"`.
+Mash never edits that file itself.
 
 Cursor has no removal commands either. Delete the `"mash"` entry under
 `"mcpServers"` in `~/.cursor/mcp.json` and the folder
