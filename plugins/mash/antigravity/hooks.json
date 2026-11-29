@@ -13,6 +13,18 @@
         "command": "sh ./hooks/python.sh ./hooks/prompt_recall.py",
         "timeout": 5
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "read_file|view_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./hooks/python.sh ./hooks/file_context.py",
+            "timeout": 3
+          }
+        ]
+      }
     ]
   }
 }

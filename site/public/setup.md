@@ -201,7 +201,7 @@ OpenCode is connected by releases after 0.3.2; its skills are named
 `mash-…` and [removal is by hand](https://getmash.io/plugin/#opencode).
 Antigravity is connected by releases after 0.3.2 too, and only where its
 `agy` CLI is installed; its skills are named `mash-…`, and its
-[session and prompt recall are experimental](https://getmash.io/plugin/#antigravity).
+[recall is checked in the CLI only](https://getmash.io/plugin/#antigravity).
 Cursor is connected by releases after 0.3.2 as well, wherever Cursor is
 installed, with or without its CLI. Tell the person first that for Cursor
 alone Mash writes into the agent's own files, because Cursor has no command

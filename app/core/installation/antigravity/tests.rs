@@ -82,7 +82,7 @@ fn installation_complete_antigravity_setup_has_no_attention_findings() {
     assert!(client.launch.is_some());
     assert_eq!(states(client, Component::Plugin), [State::Present]);
     assert_eq!(states(client, Component::Skill), [State::Present]);
-    assert_eq!(states(client, Component::Hooks), [State::Present; 2]);
+    assert_eq!(states(client, Component::Hooks), [State::Present; 3]);
     assert_eq!(states(client, Component::Mcp), [State::Present]);
     assert_eq!(report.summary.clients[LAST].connection, Connection::Full);
     // Other servers in the same file are never reported.
@@ -175,14 +175,14 @@ fn installation_antigravity_plugin_disabled_stale_or_incomplete_is_reported() {
     assert_eq!(states(client, Component::Plugin), [State::Missing]);
     assert_eq!(
         states(client, Component::Hooks),
-        [State::Present, State::Missing]
+        [State::Present, State::Missing, State::Present]
     );
     bundle::write(Kind::Antigravity, &installed).unwrap();
     write(&installed.join("hooks.json"), r#"{"mash":{"Stop":[]}}"#);
     let report = collect(Some(&environment), &[Agent::Antigravity], &[]);
     assert_eq!(
         states(&report.clients[0], Component::Hooks),
-        [State::Missing; 2]
+        [State::Missing; 3]
     );
     write(&installed.join("hooks.json"), "not json");
     let report = collect(Some(&environment), &[Agent::Antigravity], &[]);
