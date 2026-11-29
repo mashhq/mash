@@ -283,10 +283,11 @@ What to expect:
 - Skills have a `mash-` prefix: `mash-remember`, `mash-recall`,
   `mash-status`, and `mash-history` as elsewhere. Pick one or ask in plain
   words.
-- Session and file-read recall are experimental. They follow Cursor's hook
-  documentation and have not been run in a live Cursor session yet, so they
-  may add nothing; the same goes for Cursor loading the folder's skills. The
-  search tools do not depend on either. The hooks need Python 3.9 or later.
+- Session and file-read recall work in Cursor's CLI (`cursor-agent`), where
+  they and the skills were checked in live sessions. The same folder is
+  where the Cursor editor looks for a local plugin, but the editor itself
+  has not been checked. The search tools do not depend on either. The hooks
+  need Python 3.9 or later.
 - There are no reminders with your messages: Cursor's hook for a submitted
   prompt cannot add anything to it.
 - The plugin does not ask Cursor to save to [memory](records.md) unprompted:

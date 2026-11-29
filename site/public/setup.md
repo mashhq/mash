@@ -207,8 +207,8 @@ installed, with or without its CLI. Tell the person first that for Cursor
 alone Mash writes into the agent's own files, because Cursor has no command
 for it: a `mash` entry in `~/.cursor/mcp.json` and the folder
 `~/.cursor/plugins/local/mash`. Its skills are named `mash-…`, Cursor may ask
-them to approve the `mash` server, and its
-[session and file-read recall are experimental](https://getmash.io/plugin/#cursor).
+them to approve the `mash` server, and its session and file-read recall were
+[checked in Cursor's CLI, not yet in the editor](https://getmash.io/plugin/#cursor).
 On a fresh setup, both commands find saved chats in their usual locations and
 use the default range described in the setup review. Both check Qdrant before
 applying settings.
