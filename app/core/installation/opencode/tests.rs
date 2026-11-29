@@ -302,3 +302,51 @@ fn installation_opencode_plugin_entry_names_the_folder_as_a_path_or_url() {
     assert!(!names("opencode-other-plugin@1.0.0", &folder));
     assert!(!names(&root.path().to_string_lossy(), &folder));
 }
+
+#[cfg(unix)]
+#[test]
+fn installation_opencode_2_registration_is_found_and_no_plugin_is_due() {
+    let root = tempfile::tempdir().unwrap();
+    let environment = environment(root.path());
+    // As `opencode mcp add --global` of OpenCode 2 writes it, beside that
+    // version's own `mcp` settings.
+    let path = environment.opencode.join("opencode.json");
+    write(
+        &path,
+        r#"{ "mcp": { "timeout": { "catalog": 30000 }, "servers": {
+            "mash": { "type": "local", "command": ["/bin/true", "mcp"], "disabled": false }
+        } } }"#,
+    );
+    let report = collect(Some(&environment), &[], &[]);
+    let client = &report.clients[3];
+    assert!(client.expected);
+    assert_eq!(states(client, Component::Mcp), [State::Present]);
+    // The plugin is not written for this version: said once, with nothing
+    // to repair, and not counted against the connection.
+    assert_eq!(states(client, Component::Plugin), [State::Unverified]);
+    let plugin = client
+        .findings
+        .iter()
+        .find(|finding| finding.component == Component::Plugin)
+        .unwrap();
+    assert!(plugin.message.contains("OpenCode 2"), "{}", plugin.message);
+    assert_eq!(plugin.remediation, None);
+    let summary = &report.summary.clients[3];
+    assert_eq!((summary.attention, summary.missing.len()), (0, 0));
+    assert_eq!(connection(&environment), (true, false));
+    assert!(server(&environment).is_some());
+
+    // Switched off there, it is reported as a disabled registration.
+    write(
+        &path,
+        r#"{ "mcp": { "servers": { "mash": { "command": ["/bin/true", "mcp"], "disabled": true } } } }"#,
+    );
+    assert_eq!(server(&environment).unwrap().enabled, Some(false));
+    // The same name in a project's config is still an override.
+    write(
+        &environment.cwd.join("opencode.json"),
+        r#"{ "mcp": { "servers": { "mash": { "command": ["/bin/false"] } } } }"#,
+    );
+    let report = collect(Some(&environment), &[], &[]);
+    assert!(report.clients[3].launch.is_none());
+}

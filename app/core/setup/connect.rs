@@ -82,11 +82,14 @@ pub(super) async fn register_by_adding(
     command: &[OsString],
     registered: bool,
     home: Option<&Path>,
+    flags: &[&str],
 ) -> Step {
     let registration = crate::blocking(move || Ok(installation::registration(kind)))
         .await
         .unwrap_or(Registration::Unknown);
-    let mut add: Vec<OsString> = ["mcp", "add", "mash", "--"].map(OsString::from).to_vec();
+    let mut add: Vec<OsString> = ["mcp", "add"].map(OsString::from).to_vec();
+    add.extend(flags.iter().map(OsString::from));
+    add.extend(["mash", "--"].map(OsString::from));
     add.extend(command.iter().cloned());
     match registration {
         // `mcp add` replaces the entry, so there is nothing to remove first.

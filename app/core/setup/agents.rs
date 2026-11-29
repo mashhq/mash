@@ -242,6 +242,20 @@ pub(super) async fn step_in(
     }
 }
 
+/// What an agent CLI prints for `arguments`, or nothing when it cannot be
+/// run or fails: for a question such as its version.
+pub(super) async fn answer(program: &Path, arguments: &[&str]) -> Option<String> {
+    let path = child_path(program);
+    let limit = Duration::from_secs(20);
+    let output = crate::service::output_with_path(program, arguments, limit, &path, None)
+        .await
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
 /// Run an agent CLI with the search path as its PATH.
 pub(crate) async fn run(program: &Path, arguments: &[impl AsRef<OsStr>]) -> Result<(), String> {
     run_in(program, arguments, None).await

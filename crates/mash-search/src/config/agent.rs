@@ -128,7 +128,7 @@ impl Agent {
             Self::Copilot => Removal::Command("copilot mcp remove mash"),
             // OpenCode can add a server but has no command that removes one.
             Self::Opencode => Removal::ByHand(
-                "Delete the \"mash\" entry under \"mcp\" in OpenCode's global config (~/.config/opencode/opencode.json or opencode.jsonc)",
+                "Delete the \"mash\" entry under \"mcp\" (in OpenCode 2, under \"servers\" there) in OpenCode's global config (~/.config/opencode/opencode.json or opencode.jsonc)",
             ),
             Self::Antigravity => Removal::Command("agy mcp remove mash"),
             Self::Cursor => Removal::ByMash(
