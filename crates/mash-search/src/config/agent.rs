@@ -17,6 +17,10 @@ pub enum Agent {
     // Google Antigravity, through its `agy` CLI; spelled as the history
     // provider is.
     Antigravity,
+    // Cursor, spelled as the history provider is. Its CLI registers no MCP
+    // server and installs no plugin, so `mash init` writes Mash's own
+    // entries into Cursor's user files: the one agent it does that for.
+    Cursor,
 }
 
 /// How Mash's plugin (skills and session hooks) reaches an agent.
@@ -27,7 +31,8 @@ pub enum PluginSource {
     Marketplace(&'static str),
     /// The agent has no marketplace Mash is in. `mash init` writes the
     /// plugin into Mash's own folder and registers that folder through the
-    /// agent's CLI, offline.
+    /// agent's CLI, offline. For Cursor, whose CLI has no command for it,
+    /// Mash copies the folder into Cursor's local plugins itself.
     Bundled,
 }
 
@@ -41,25 +46,30 @@ pub enum Removal {
     /// The agent's CLI has no command for it: the entry to delete from the
     /// agent's own settings, which Mash never edits.
     ByHand(&'static str),
+    /// Cursor only: Mash wrote this entry into the agent's own files, so
+    /// `mash uninstall` deletes it. The text says what that is, for doing
+    /// it by hand.
+    ByMash(&'static str),
 }
 
 impl Removal {
     /// The command, or the instruction for doing it by hand.
     pub const fn text(self) -> &'static str {
         match self {
-            Self::Command(text) | Self::ByHand(text) => text,
+            Self::Command(text) | Self::ByHand(text) | Self::ByMash(text) => text,
         }
     }
 }
 
 impl Agent {
     /// Every agent `mash init` can connect, in the order it offers them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::ClaudeCode,
         Self::Codex,
         Self::Copilot,
         Self::Opencode,
         Self::Antigravity,
+        Self::Cursor,
     ];
 
     pub const fn display_name(self) -> &'static str {
@@ -69,6 +79,7 @@ impl Agent {
             Self::Copilot => "GitHub Copilot",
             Self::Opencode => "OpenCode",
             Self::Antigravity => "Antigravity",
+            Self::Cursor => "Cursor",
         }
     }
 
@@ -80,6 +91,7 @@ impl Agent {
             Self::Copilot => "copilot",
             Self::Opencode => "opencode",
             Self::Antigravity => "antigravity",
+            Self::Cursor => "cursor",
         }
     }
 
@@ -93,7 +105,18 @@ impl Agent {
             // The Antigravity CLI. The app and the IDE are separate
             // products that may be installed without it.
             Self::Antigravity => "agy",
+            // The Cursor CLI. The same program may also be installed as
+            // `agent`, too generic a name to take for Cursor's.
+            Self::Cursor => "cursor-agent",
         }
+    }
+
+    /// Whether `mash init` connects the agent through its CLI, and so
+    /// cannot without it. Cursor's has no command for either step: Mash
+    /// writes its own entries into Cursor's files, and the CLI only
+    /// approves the server.
+    pub const fn connects_through_cli(self) -> bool {
+        !matches!(self, Self::Cursor)
     }
 
     /// How Mash's user-level MCP registration is removed.
@@ -108,10 +131,14 @@ impl Agent {
                 "Delete the \"mash\" entry under \"mcp\" in OpenCode's global config (~/.config/opencode/opencode.json or opencode.jsonc)",
             ),
             Self::Antigravity => Removal::Command("agy mcp remove mash"),
+            Self::Cursor => Removal::ByMash(
+                "Delete the \"mash\" entry under \"mcpServers\" in ~/.cursor/mcp.json",
+            ),
         }
     }
 
-    /// The agent CLI command that registers `executable` as Mash's MCP server.
+    /// What registers `executable` as Mash's MCP server: the agent CLI's
+    /// command or, for Cursor, which has none, the entry to write.
     pub fn add_mcp(self, executable: &str) -> String {
         match self {
             Self::Codex => format!("codex mcp add mash -- {executable} mcp"),
@@ -121,6 +148,9 @@ impl Agent {
             Self::Opencode => format!("opencode mcp add mash -- {executable} mcp"),
             // "Add or update": adding again replaces the entry here too.
             Self::Antigravity => format!("agy mcp add mash -- {executable} mcp"),
+            Self::Cursor => format!(
+                "\"mash\": {{\"type\": \"stdio\", \"command\": \"{executable}\", \"args\": [\"mcp\"]}} under \"mcpServers\" in ~/.cursor/mcp.json"
+            ),
         }
     }
 
@@ -136,7 +166,7 @@ impl Agent {
             Self::Copilot => PluginSource::Marketplace(
                 "copilot plugin marketplace add mashhq/mash && copilot plugin install mash@mash",
             ),
-            Self::Opencode | Self::Antigravity => PluginSource::Bundled,
+            Self::Opencode | Self::Antigravity | Self::Cursor => PluginSource::Bundled,
         }
     }
 
@@ -151,6 +181,7 @@ impl Agent {
                 "Delete the line naming ~/.mash/plugin/opencode under \"plugin\" in OpenCode's global config (~/.config/opencode/opencode.json or opencode.jsonc)",
             ),
             Self::Antigravity => Removal::Command("agy plugin uninstall mash"),
+            Self::Cursor => Removal::ByMash("Delete the folder ~/.cursor/plugins/local/mash"),
         }
     }
 }
@@ -236,6 +267,33 @@ mod tests {
             agent.remove_plugin(),
             Removal::Command("agy plugin uninstall mash")
         );
+    }
+
+    #[test]
+    fn agent_cursor_needs_no_cli_and_names_the_entries_mash_writes() {
+        let agent = Agent::Cursor;
+        assert_eq!(agent.as_str(), "cursor");
+        assert_eq!(agent.display_name(), "Cursor");
+        assert_eq!(agent.program(), "cursor-agent");
+        assert_eq!(serde_json::to_string(&agent).unwrap(), "\"cursor\"");
+        assert_eq!(
+            <Agent as clap::ValueEnum>::from_str("cursor", false),
+            Ok(agent)
+        );
+        // The only agent Mash connects by writing its files.
+        assert!(!agent.connects_through_cli());
+        assert!(
+            Agent::ALL
+                .iter()
+                .all(|other| *other == agent || other.connects_through_cli())
+        );
+        assert_eq!(agent.install_plugin(), PluginSource::Bundled);
+        // There is no command to offer: the text names the entry.
+        let entry = agent.add_mcp("/bin/mash");
+        assert!(entry.contains("\"command\": \"/bin/mash\""), "{entry}");
+        assert!(entry.contains("~/.cursor/mcp.json"), "{entry}");
+        assert!(matches!(agent.remove_mcp(), Removal::ByMash(_)));
+        assert!(matches!(agent.remove_plugin(), Removal::ByMash(_)));
         assert_eq!(Agent::ALL.last(), Some(&agent));
     }
 }

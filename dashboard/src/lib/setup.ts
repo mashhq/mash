@@ -8,7 +8,7 @@ import type { Answer, Changed, Wire } from "./routes";
 import { get, post } from "./services.svelte";
 import type { Agent } from "./types";
 
-/** An agent Mash connects itself to through that agent's own CLI. */
+/** An agent Mash connects itself to: through that agent's own CLI or, for Cursor, by writing its files. */
 export type Integration = Wire["SetupAgent"];
 type IndexRun =
   | { readonly state: "idle" }

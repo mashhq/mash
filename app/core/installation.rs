@@ -4,7 +4,9 @@ mod advice;
 mod antigravity;
 mod clients;
 mod copilot;
+mod cursor;
 mod environment;
+mod files;
 mod opencode;
 mod plugin;
 mod probe;
@@ -17,6 +19,7 @@ pub use crate::config::Agent;
 use crate::config::PluginSource;
 use advice::install_cli;
 use environment::Environment;
+use files::{executable, read, read_bytes};
 
 /// Why an integration is expected for an agent, strongest reason first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -292,6 +295,7 @@ impl Report {
         for client in &self.clients {
             if client.expected
                 && client.cli_path.is_none()
+                && client.agent.connects_through_cli()
                 && client.findings.iter().any(|finding| {
                     matches!(finding.component, Component::Mcp | Component::Plugin)
                         && finding.state.needs_attention()
@@ -366,6 +370,7 @@ impl Client {
                 .find(|finding| finding.component == component && finding.state.needs_attention())
         };
         if self.cli_path.is_none()
+            && self.agent.connects_through_cli()
             && (attention(Component::Mcp).is_some() || attention(Component::Plugin).is_some())
         {
             return Some(install_cli(self.agent));
@@ -467,7 +472,7 @@ fn collect(environment: Option<&Environment>, agents: &[Agent], recorded: &[Agen
         },
         clients: vec![],
         resources: None,
-        scope: "Local Codex, Claude Code, GitHub Copilot CLI, OpenCode and Antigravity CLI user settings and current-project override detection. Managed settings, profiles, remote hosts and other clients are not certified.",
+        scope: "Local Codex, Claude Code, GitHub Copilot CLI, OpenCode, Antigravity CLI and Cursor user settings and current-project override detection. Managed settings, profiles, remote hosts and other clients are not certified.",
         runtime: "Existing agent sessions, loaded plugins and live hook execution are unverified. Restart the agent after repairs. A probe tests a new process only.",
     };
     if let Some(environment) = environment {
@@ -504,6 +509,11 @@ pub(super) fn plugin_current(agent: Agent) -> bool {
                 ) || !(finding.state.needs_attention() || finding.state == State::Unverified)
             })
     })
+}
+
+/// Where Mash's own entries in Cursor's files are on this machine.
+pub(super) fn cursor_places() -> Option<cursor::Places> {
+    Environment::discover().map(|found| cursor::places(&found))
 }
 
 /// Antigravity's installed copy of the plugin is the one this binary writes.
@@ -597,61 +607,6 @@ pub(super) async fn inspect(
         report.update_summary();
     }
     Ok(report)
-}
-
-/// Bounded reads and deliberately generic parse failures keep credentials out of diagnostics.
-fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<Option<T>, &'static str> {
-    let Some(bytes) = read_bytes(path)? else {
-        return Ok(None);
-    };
-    parse(path, &bytes).map(Some)
-}
-
-fn read_bytes(path: &Path) -> Result<Option<Vec<u8>>, &'static str> {
-    use std::io::Read;
-    let file = match std::fs::File::open(path) {
-        Ok(file) => file,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err("Cannot read this settings file; check its permissions."),
-    };
-    let mut bytes = Vec::new();
-    file.take(4 * 1024 * 1024 + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| "Cannot read this settings file.")?;
-    if bytes.len() > 4 * 1024 * 1024 {
-        return Err("Settings file exceeds the 4 MiB inspection limit.");
-    }
-    Ok(Some(bytes))
-}
-
-fn parse<T: serde::de::DeserializeOwned>(path: &Path, bytes: &[u8]) -> Result<T, &'static str> {
-    if path
-        .extension()
-        .is_some_and(|extension| extension == "toml")
-    {
-        let text = std::str::from_utf8(bytes).map_err(|_| "Settings file is not UTF-8.")?;
-        toml::from_str(text).map_err(
-            |_| "Invalid or unsupported TOML settings; inspect the file in the agent client.",
-        )
-    } else {
-        serde_json::from_slice(bytes).map_err(
-            |_| "Invalid or unsupported JSON settings; inspect the file in the agent client.",
-        )
-    }
-}
-
-fn executable(command: &str, environment: &Environment) -> Option<PathBuf> {
-    let path = Path::new(command);
-    if path.is_absolute() || path.components().count() > 1 {
-        let path = environment.cwd.join(path);
-        return is_executable(&path).then_some(path);
-    }
-    crate::platform::find_program(command, &environment.path, &environment.cwd)
-}
-
-fn is_executable(path: &Path) -> bool {
-    path.metadata()
-        .is_ok_and(|metadata| crate::platform::is_executable(&metadata))
 }
 
 #[cfg(test)]

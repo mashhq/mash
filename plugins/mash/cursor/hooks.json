@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "sh ./hooks/python.sh ./hooks/session_start.py",
+        "timeout": 5
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "sh ./hooks/python.sh ./hooks/file_context.py",
+        "matcher": "Read",
+        "timeout": 3
+      }
+    ]
+  }
+}

@@ -193,7 +193,7 @@ mash init --yes --no-agents
 ```
 
 If they chose to connect their installed Claude Code, Codex, GitHub Copilot,
-OpenCode or Antigravity (`agy`) CLIs as well, run `mash init --yes`. For specific agents, send them to the
+OpenCode or Antigravity (`agy`) CLIs, or Cursor, as well, run `mash init --yes`. For specific agents, send them to the
 [interactive setup guide](https://getmash.io/installation/#connect-your-histories).
 If they chose Copilot CLI and installed v0.1.1-alpha or earlier, follow the
 [manual Copilot connection](https://getmash.io/plugin/#github-copilot-cli).
@@ -202,6 +202,13 @@ OpenCode is connected by releases after 0.3.2; its skills are named
 Antigravity is connected by releases after 0.3.2 too, and only where its
 `agy` CLI is installed; its skills are named `mash-…`, and its
 [session and prompt recall are experimental](https://getmash.io/plugin/#antigravity).
+Cursor is connected by releases after 0.3.2 as well, wherever Cursor is
+installed, with or without its CLI. Tell the person first that for Cursor
+alone Mash writes into the agent's own files, because Cursor has no command
+for it: a `mash` entry in `~/.cursor/mcp.json` and the folder
+`~/.cursor/plugins/local/mash`. Its skills are named `mash-…`, Cursor may ask
+them to approve the `mash` server, and its
+[session and file-read recall are experimental](https://getmash.io/plugin/#cursor).
 On a fresh setup, both commands find saved chats in their usual locations and
 use the default range described in the setup review. Both check Qdrant before
 applying settings.

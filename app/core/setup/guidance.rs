@@ -65,6 +65,7 @@ pub(super) fn agent_next_steps(agents: &[AgentOutcome]) -> Vec<String> {
                 ),
             });
         }
+        steps.extend(agent.note.clone());
     }
     if agents
         .iter()
@@ -78,8 +79,9 @@ pub(super) fn agent_next_steps(agents: &[AgentOutcome]) -> Vec<String> {
 /// How to take back what `init` added to these agents.
 pub(super) fn undo(agents: &[AgentOutcome]) -> &'static str {
     let by_hand = |agent: &AgentOutcome| {
-        matches!(agent.agent.remove_mcp(), Removal::ByHand(_))
-            || matches!(agent.agent.remove_plugin(), Removal::ByHand(_))
+        [agent.agent.remove_mcp(), agent.agent.remove_plugin()]
+            .iter()
+            .any(|removal| matches!(removal, Removal::ByHand(_) | Removal::ByMash(_)))
     };
     if agents.iter().all(by_hand) {
         "follow each agent's `undo` steps (its CLI has no command for them)"

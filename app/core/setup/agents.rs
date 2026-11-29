@@ -1,5 +1,5 @@
 //! Finding and running the agent CLIs (`claude`, `codex`, `copilot`, `opencode`,
-//! `agy`) that `mash init` registers Mash with.
+//! `agy`, `cursor-agent`) that `mash init` registers Mash with.
 //!
 //! A terminal has the user's full PATH, but a dashboard started by the
 //! desktop app, launchd or systemd gets a minimal one, so looking on the

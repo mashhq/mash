@@ -1,26 +1,69 @@
-//! Connecting one agent, the way its own CLI allows.
+//! Finding the agents on this machine and connecting each, the way its own
+//! CLI allows.
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use super::agents::step_in;
-use super::{Agent, Step, antigravity, marketplace, opencode};
+use super::agents::{self, step_in};
+use super::{Agent, AgentOutcome, Step, antigravity, cursor, marketplace, opencode};
 use crate::core::installation::{self, Registration};
 
-/// Register `command` as `kind`'s MCP server and connect Mash's plugin; the
-/// steps are the MCP registration and the plugin.
-pub(super) async fn connect(
-    kind: Agent,
-    program: &Path,
+/// Whether `agent` is on this machine for `mash init` to connect: its CLI
+/// is found the way a shell would find it or, for Cursor, which Mash
+/// connects without one, the editor or its directory is there.
+pub fn present(agent: Agent) -> bool {
+    agents::which(agent.program()).is_some() || (agent == Agent::Cursor && cursor::installed(None))
+}
+
+/// Register the MCP server and plugin with each agent found here. A
+/// failure is reported per step; it never stops the others.
+pub(super) async fn register(
     command: &[OsString],
     marketplace: &str,
-) -> (Step, Step) {
-    match kind {
-        Agent::ClaudeCode | Agent::Codex | Agent::Copilot => {
-            marketplace::connect(program, kind, command, marketplace).await
+    selected: Option<&[Agent]>,
+    only: Option<&std::ffi::OsStr>,
+) -> Vec<AgentOutcome> {
+    let mut outcomes = Vec::new();
+    for kind in Agent::ALL {
+        if selected.is_some_and(|agents| !agents.contains(&kind)) {
+            continue;
         }
-        Agent::Opencode => opencode::connect(program, command).await,
-        Agent::Antigravity => antigravity::connect(program, command).await,
+        let program = agents::find(kind.program(), only).await;
+        let (mcp, plugin, note) = match (kind, program) {
+            (Agent::Cursor, cli) => {
+                let only = only.map(std::ffi::OsStr::to_os_string);
+                let found = cli.is_some()
+                    || crate::blocking(move || Ok(cursor::installed(only.as_deref())))
+                        .await
+                        .unwrap_or(false);
+                if !found {
+                    continue;
+                }
+                cursor::connect(cli.as_deref(), command).await
+            }
+            (_, None) => continue,
+            (_, Some(program)) => {
+                let (mcp, plugin) = match kind {
+                    Agent::Opencode => opencode::connect(&program, command).await,
+                    Agent::Antigravity => antigravity::connect(&program, command).await,
+                    // Cursor was matched above; the rest have a marketplace.
+                    _ => marketplace::connect(&program, kind, command, marketplace).await,
+                };
+                (mcp, plugin, None)
+            }
+        };
+        let files = crate::blocking(move || Ok(installation::edited_files(kind)))
+            .await
+            .unwrap_or_default();
+        outcomes.push(AgentOutcome {
+            agent: kind,
+            mcp,
+            plugin,
+            files,
+            undo: [kind.remove_mcp().text(), kind.remove_plugin().text()],
+            note,
+        });
     }
+    outcomes
 }
 
 /// The home directory, where an agent CLI is run so that a project's own

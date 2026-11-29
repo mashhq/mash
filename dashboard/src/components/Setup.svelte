@@ -188,7 +188,7 @@ function toggleConnect(agent: Integration): void {
 {#snippet connectAgent(entry: FirstRun["integrations"][number], on: boolean, editable: boolean)}
   <div class="setup-row" class:off={!entry.installed}>
     <AgentMark agent={entry.agent} />
-    <span class="setup-who"><strong>{agentInfo[entry.agent].name}</strong><small>{entry.installed ? (entry.connected ? "already connected" : "its command-line tool is installed") : "its command-line tool was not found here"}</small></span>
+    <span class="setup-who"><strong>{agentInfo[entry.agent].name}</strong><small>{entry.installed ? (entry.connected ? "already connected" : entry.agent === "cursor" ? "it is installed" : "its command-line tool is installed") : entry.agent === "cursor" ? "it was not found here" : "its command-line tool was not found here"}</small></span>
     {@render toggle(`Connect ${agentInfo[entry.agent].name}`, on, () => toggleConnect(entry.agent), !entry.installed || !editable || running)}
   </div>
 {/snippet}
@@ -415,7 +415,7 @@ function toggleConnect(agent: Integration): void {
             <details class="fold" style:margin="6px 0 10px">
               <summary>What changed for {agentInfo[agent.agent].name}, and how to undo it</summary>
               <div>
-                <p class="meta" style:overflow-wrap="anywhere">Its own tool edited: {agent.files.join(", ")}</p>
+                <p class="meta" style:overflow-wrap="anywhere">{agent.agent === "cursor" ? "Cursor has no command for this, so Mash wrote its own entries in" : "Its own tool edited"}: {agent.files.join(", ")}</p>
                 {#each agent.undo as undo (undo)}{@render command(undo)}{/each}
               </div>
             </details>

@@ -4,12 +4,13 @@ use crate::core::setup::bundle::{self, Kind};
 use std::path::PathBuf;
 
 /// The agents a report covers, in the order it lists them.
-pub(super) const REPORTED: [Agent; 5] = [
+pub(super) const REPORTED: [Agent; 6] = [
     Agent::Codex,
     Agent::ClaudeCode,
     Agent::Copilot,
     Agent::Opencode,
     Agent::Antigravity,
+    Agent::Cursor,
 ];
 
 #[derive(Clone)]
@@ -27,6 +28,11 @@ pub(super) struct Environment {
     pub(super) antigravity: PathBuf,
     /// The plugin folder Mash writes for `agy plugin install` to copy.
     pub(super) antigravity_bundle: PathBuf,
+    /// Cursor's user directory, `~/.cursor`: `mcp.json` and the local
+    /// plugins folder, the two places `mash init` writes Mash's own entries.
+    pub(super) cursor: PathBuf,
+    /// The plugin folder Mash writes and then copies into Cursor's.
+    pub(super) cursor_bundle: PathBuf,
     pub(super) cwd: PathBuf,
     pub(super) path: std::ffi::OsString,
 }
@@ -51,6 +57,9 @@ impl Environment {
             antigravity: home.join(".gemini").join("config"),
             antigravity_bundle: bundle::directory(Kind::Antigravity)
                 .unwrap_or_else(|| home.join(".mash/plugin/antigravity")),
+            cursor: home.join(".cursor"),
+            cursor_bundle: bundle::directory(Kind::Cursor)
+                .unwrap_or_else(|| home.join(".mash").join("plugin").join("cursor")),
             home,
             cwd: std::env::current_dir().ok()?,
             path: std::env::var_os("PATH").unwrap_or_default(),
@@ -65,6 +74,7 @@ impl Environment {
             Agent::Copilot => &self.copilot,
             Agent::Opencode => &self.opencode,
             Agent::Antigravity => &self.antigravity,
+            Agent::Cursor => &self.cursor,
         }
     }
 }

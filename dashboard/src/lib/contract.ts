@@ -1587,9 +1587,15 @@ export interface components {
             /**
              * @description The settings files and plugin directories the agent's own CLI edits,
              *     and the plugin folder Mash writes for an agent without a marketplace.
+             *     For Cursor, the file and the folder Mash itself wrote its entries in.
              */
             files: string[];
             mcp: components["schemas"]["InitStep"];
+            /**
+             * @description What connecting left for the person to do, also in `next`: Cursor's
+             *     approval of the server.
+             */
+            note?: string | null;
             plugin: components["schemas"]["InitStep"];
             /**
              * @description What removes the MCP registration and the plugin `init` added: the
@@ -2521,7 +2527,7 @@ export interface components {
             build: string;
         };
         /** @enum {string} */
-        SetupAgent: "codex" | "claude-code" | "copilot" | "opencode" | "antigravity";
+        SetupAgent: "codex" | "claude-code" | "copilot" | "opencode" | "antigravity" | "cursor";
         /** @enum {string} */
         SetupState: "present" | "missing" | "disabled" | "invalid" | "outdated" | "unverified" | "not_configured" | "passed" | "failed";
         SharedConfig: {

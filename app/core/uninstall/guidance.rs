@@ -39,7 +39,8 @@ impl Response {
                         (Outcome::Failed { .. }, Removal::Command(command)) => {
                             let _ = writeln!(output, "  Command `{command}`");
                         }
-                        (_, Removal::ByHand(instruction)) => {
+                        (Outcome::Failed { .. }, Removal::ByMash(instruction))
+                        | (_, Removal::ByHand(instruction)) => {
                             let _ = writeln!(output, "  {instruction}");
                         }
                         _ => {}

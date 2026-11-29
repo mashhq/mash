@@ -1,10 +1,9 @@
 //! Inspect known user settings. Project overrides are surfaced rather than treated as active
 //! without the host's project-trust/profile/policy resolution.
 use super::{
-    Agent, Client, Component, Environment, Expectation, State, antigravity, copilot, executable,
-    opencode, plugin, read,
+    Agent, Client, Component, Environment, Expectation, State, advice, antigravity, copilot,
+    cursor, executable, opencode, plugin, read,
 };
-use crate::config::Removal;
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::PathBuf};
 
@@ -147,8 +146,9 @@ pub(super) fn inspect(
         Agent::Copilot => copilot::inspect(&mut client, environment),
         Agent::Opencode => opencode::inspect(&mut client, environment),
         Agent::Antigravity => antigravity::inspect(&mut client, environment),
+        Agent::Cursor => cursor::inspect(&mut client, environment),
     }
-    if client.cli_path.is_none() {
+    if client.cli_path.is_none() && agent.connects_through_cli() {
         for finding in &mut client.findings {
             if matches!(finding.component, Component::Mcp | Component::Plugin)
                 && finding.state.needs_attention()
@@ -161,10 +161,12 @@ pub(super) fn inspect(
     if client.expected && client.expectation == Expectation::None {
         client.expectation = Expectation::Configured;
     } else if !client.expected {
-        let advice = match (&client.cli_path, client.data_directory_found) {
-            (Some(_), _) => Some("Run `mash init` and select this agent.".into()),
-            (None, true) => Some(super::install_cli(agent)),
-            (None, false) => None,
+        // Cursor is connected by writing its files, with or without a CLI.
+        let reachable = client.cli_path.is_some() || !agent.connects_through_cli();
+        let advice = match (reachable, client.data_directory_found) {
+            (true, _) => Some("Run `mash init` and select this agent.".into()),
+            (false, true) => Some(super::install_cli(agent)),
+            (false, false) => None,
         };
         client.add(
             Component::Configuration,
@@ -294,6 +296,7 @@ pub(super) fn edited_files(environment: &Environment, agent: Agent) -> Vec<PathB
         Agent::Copilot => copilot::edited_files(environment),
         Agent::Opencode => opencode::edited_files(environment),
         Agent::Antigravity => antigravity::edited_files(environment),
+        Agent::Cursor => cursor::edited_files(environment),
     }
 }
 
@@ -324,6 +327,7 @@ pub(super) fn connection(environment: &Environment, agent: Agent) -> (bool, bool
         Agent::Copilot => copilot::connection(environment),
         Agent::Opencode => opencode::connection(environment),
         Agent::Antigravity => antigravity::connection(environment),
+        Agent::Cursor => cursor::connection(environment),
     }
 }
 
@@ -342,6 +346,7 @@ pub(super) fn registration(environment: &Environment, agent: Agent) -> super::Re
         Agent::Copilot => copilot::server(environment),
         Agent::Opencode => opencode::server(environment),
         Agent::Antigravity => antigravity::server(environment),
+        Agent::Cursor => cursor::server(environment),
     };
     let Some(server) = server else {
         return super::Registration::Unknown;
@@ -468,7 +473,7 @@ pub(super) fn inspect_server(
         .map_or_else(|_| "mash".to_owned(), |path| path.display().to_string());
     let register = client.agent.add_mcp(&current);
     let Some(server) = server else {
-        missing_registration(client, path, &register);
+        advice::missing_registration(client, path, &register);
         return;
     };
     if server.enabled == Some(false) || server.disabled == Some(true) {
@@ -526,7 +531,7 @@ pub(super) fn inspect_server(
         ..environment.clone()
     };
     let Some(executable) = executable(command, &launch_environment) else {
-        missing_executable(client, path, command, &register);
+        advice::missing_executable(client, path, command, &register);
         return;
     };
     client.add(
@@ -545,49 +550,4 @@ pub(super) fn inspect_server(
         cwd: environment.cwd.clone(),
         source: path.to_path_buf(),
     });
-}
-
-fn missing_registration(client: &mut Client, path: &std::path::Path, register: &str) {
-    client.probe_skipped = Some("Skipped: there is no user-level Mash MCP registration.");
-    if client.expectation == Expectation::Recorded {
-        client.add(
-            Component::Mcp,
-            State::Missing,
-            Some(path),
-            "`mash init` connected this agent, but its user-level Mash MCP registration is missing.",
-            Some(&format!(
-                "Run `{register}`, then restart the agent."
-            )),
-        );
-    } else {
-        client.add(
-            Component::Mcp,
-            State::Missing,
-            Some(path),
-            "No user-level Mash MCP registration found.",
-            Some(&format!(
-                "Run `mash init`, or register it yourself: `{register}`. Then restart the agent."
-            )),
-        );
-    }
-}
-
-fn missing_executable(client: &mut Client, path: &std::path::Path, command: &str, register: &str) {
-    client.probe_skipped = Some("Skipped: the registered MCP executable does not exist.");
-    client.add(
-        Component::Mcp,
-        State::Missing,
-        Some(path),
-        &format!(
-            "Registered MCP command {command} does not exist or is not executable on this CLI's PATH."
-        ),
-        Some(&match client.agent.remove_mcp() {
-            Removal::Command(remove) => format!(
-                "Run `{remove} && {register}`, then restart the agent. Rerunning `mash init` also replaces it."
-            ),
-            Removal::ByHand(_) => format!(
-                "Run `{register}`, which replaces the entry, then restart the agent. Rerunning `mash init` also replaces it."
-            ),
-        }),
-    );
 }

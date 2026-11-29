@@ -266,7 +266,7 @@ mod tests {
         assert!(super::super::load(Some(&path)).is_err());
         std::fs::write(
             &path,
-            "version = 1\nproviders = {}\n[agents]\nconnected = ['cursor']\n",
+            "version = 1\nproviders = {}\n[agents]\nconnected = ['windsurf']\n",
         )
         .unwrap();
         assert!(super::super::load(Some(&path)).is_err());

@@ -1,5 +1,6 @@
 //! `mash init`: write a configuration for the histories on this machine,
-//! register Mash with installed agents through their own CLIs, then index.
+//! register Mash with installed agents through their own CLIs (for Cursor,
+//! whose CLI cannot, by writing Mash's entries in its files), then index.
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -12,6 +13,7 @@ mod agents;
 mod antigravity;
 pub(super) mod bundle;
 mod connect;
+pub(super) mod cursor;
 mod guidance;
 mod marketplace;
 mod opencode;
@@ -21,6 +23,7 @@ mod join;
 mod terminal;
 pub(super) use agents::run;
 pub use agents::{on_path, which};
+pub use connect::present;
 pub use join::join_plan;
 pub(super) use join::preflight_with_join;
 
@@ -199,10 +202,15 @@ pub struct AgentOutcome {
     plugin: Step,
     /// The settings files and plugin directories the agent's own CLI edits,
     /// and the plugin folder Mash writes for an agent without a marketplace.
+    /// For Cursor, the file and the folder Mash itself wrote its entries in.
     files: Vec<PathBuf>,
     /// What removes the MCP registration and the plugin `init` added: the
     /// agent CLI's commands, or what to delete by hand where it has none.
     undo: [&'static str; 2],
+    /// What connecting left for the person to do, also in `next`: Cursor's
+    /// approval of the server.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
 }
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
@@ -290,7 +298,7 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
         }
         command.push("mcp".into());
         let selected = request.selected_agents.as_deref();
-        register(
+        connect::register(
             &command,
             &request.marketplace,
             selected,
@@ -301,7 +309,7 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
         Vec::new()
     };
     if agents.is_empty() && request.agents {
-        next.push("No Claude Code, Codex, GitHub Copilot, OpenCode or Antigravity CLI was found on this machine. CLI search and the dashboard still work; to connect an agent, see https://getmash.io/agents/".to_owned());
+        next.push("No Claude Code, Codex, GitHub Copilot, OpenCode or Antigravity CLI and no Cursor was found on this machine. CLI search and the dashboard still work; to connect an agent, see https://getmash.io/agents/".to_owned());
     }
     record_agents(&mut config, &agents, &mut next).await;
     let retention = crate::blocking(|| Ok(super::doctor::claude_cleanup_advice()))
@@ -417,37 +425,6 @@ pub(super) fn first_index() -> Operation {
         defer_publication: false,
         backfill: None,
     })
-}
-
-/// Register the MCP server and plugin with each agent CLI found here. A
-/// failure is reported per step; it never stops the others.
-async fn register(
-    command: &[OsString],
-    marketplace: &str,
-    selected: Option<&[Agent]>,
-    only: Option<&std::ffi::OsStr>,
-) -> Vec<AgentOutcome> {
-    let mut outcomes = Vec::new();
-    for kind in Agent::ALL {
-        if selected.is_some_and(|agents| !agents.contains(&kind)) {
-            continue;
-        }
-        let Some(program) = agents::find(kind.program(), only).await else {
-            continue;
-        };
-        let (mcp, plugin) = connect::connect(kind, &program, command, marketplace).await;
-        let files = crate::blocking(move || Ok(super::installation::edited_files(kind)))
-            .await
-            .unwrap_or_default();
-        outcomes.push(AgentOutcome {
-            agent: kind,
-            mcp,
-            plugin,
-            files,
-            undo: [kind.remove_mcp().text(), kind.remove_plugin().text()],
-        });
-    }
-    outcomes
 }
 
 #[cfg(test)]

@@ -11,7 +11,7 @@ mash status --installation --agent codex --probe
 ```
 
 The first command inspects local Codex, Claude Code, GitHub Copilot CLI,
-OpenCode and Antigravity CLI user settings, installed
+OpenCode, Antigravity CLI and Cursor user settings, installed
 Mash plugin/skill files, bundled hooks, hook trust records and the stdio MCP
 registration. Findings include the inspected path and a repair suggestion.
 The `resources` section checks the selected local database's schema, lists every
@@ -354,3 +354,93 @@ documentation only.
   runs plugin hooks at all are unverified. A workspace-level MCP override is
   not looked for. Another configuration directory than `~/.gemini/config` is
   not supported. Memory backfill refuses Antigravity. Windows is untested.
+
+## Cursor plugin
+
+Cursor is the one agent whose own files `mash init` writes, as a stated
+exception to connecting agents only through their own commands (decided
+2026-11-29; `AGENTS.md` records it). The CLI facts below were observed with
+cursor-agent 2026.11.22 on 2026-11-29, signed out, in a throwaway macOS VM's
+own home (a temporary `HOME` cannot reach the login keychain, and every
+command then fails). Signed out, nothing about plugins, skills or hooks could
+be observed: those shapes are from Cursor's documentation only.
+
+- **Why Mash writes the files.** The CLI's `mcp` commands are `login`,
+  `list`, `list-tools`, `enable` and `disable`: none adds or removes a
+  server. Its `plugin` commands are `marketplace add|list|remove|update`
+  (signed in only): none installs one. `--plugin-dir` loads a folder for one
+  run.
+- **Finding Cursor.** `Agent::Cursor` (`cursor`) is present when
+  `cursor-agent` or the editor's `cursor` command is found, or `~/.cursor`
+  exists (`setup::present`). The CLI's other name, `agent`, is too generic
+  to look for. `Agent::connects_through_cli` is false for Cursor only: no
+  report advises installing its CLI. A test's stand-in search path
+  (`agent_path`) never consults `~/.cursor`.
+- **The MCP entry.** `app/core/setup/cursor/mcp.rs` merges
+  `mcpServers.mash = {"type": "stdio", "command": <mash>, "args": [.., "mcp"]}`
+  into `~/.cursor/mcp.json`. Other members are kept as the text they were
+  read as, in their order; the file is replaced in one rename, mode 0600,
+  through a link to its target. A file that is not a JSON object, or whose
+  `mcpServers` is not one, is not written and the step fails with the
+  reason. A stale entry (a missing or different executable) is replaced
+  where it was. Removal deletes the `mash` member only and leaves
+  `"mcpServers": {}`.
+- **Approval.** Observed: after the file is written, `cursor-agent mcp list`
+  prints `mash: not loaded (needs approval)`. `cursor-agent mcp enable mash`
+  prints `✓ Enabled and approved MCP server: mash`, exits 0 signed out, and
+  writes `~/.cursor/projects/<folder>/mcp-approvals.json`
+  (`["mash-<hash>"]`; `<folder>` was the home directory's name, and a
+  different `command` got a different hash). The list then showed
+  `mash: Error: Connection failed`, because the registered program was a
+  Linux build's path that does not exist on the Mac: a server that loads was
+  not observed. An approval made from the home directory was honoured from
+  one other folder that was not a repository; whether a repository needs
+  its own is unknown. `mcp disable mash` writes `mcp-disabled.json` beside
+  it. Those files are undocumented, so Mash does not read them:
+  `mash init` runs `mcp enable mash` from the home directory after writing
+  or replacing the entry, when `cursor-agent` is found, turns a failure
+  into a note (`AgentOutcome::note`, also in `next`), and
+  `mash status --installation` says how to approve on the entry's finding.
+- **The bundle and the copy.** `mash init` writes `~/.mash/plugin/cursor`
+  (`bundle::Kind::Cursor`): `.cursor-plugin/plugin.json` (from
+  `plugins/mash/cursor`, with the plugin version), `hooks/hooks.json`, the
+  hook scripts except `prompt_recall.py` and `record_capture.py`, and the
+  skills renamed `mash-NAME`. `bundle::copy` then replaces
+  `~/.cursor/plugins/local/mash` with it, marker last, whenever the copy is
+  not current by the digest marker. The plugin has no `mcp.json`: signed
+  out, a local plugin's server did not appear in `mcp list`, and the path of
+  `mash` belongs in the user-level entry.
+- **Hooks.** `hooks/hooks.json` is `{"version": 1, "hooks": {"sessionStart":
+  [{"command", "timeout"}], "postToolUse": [{"command", "matcher": "Read",
+  "timeout"}]}}`. Commands are relative (`sh ./hooks/python.sh
+  ./hooks/session_start.py`): Cursor's documentation says plugin hooks run
+  in the plugin's folder and shows relative commands; it documents
+  `${CURSOR_PLUGIN_ROOT}` expansion for a plugin's MCP config only, and on
+  Windows runs hooks through PowerShell, where that spelling is not a
+  variable. `recall_common.from_cursor` recognises a payload by
+  `cursor_version`, takes `conversation_id` as the session (every event has
+  it; only `sessionStart` also has `session_id`), the first of
+  `workspace_roots` as `cwd`, and the read file from `tool_input` under
+  `file_path`, `path` or `target_file`, because the documentation does not
+  name the field. The reply is `{"additional_context": TEXT}`, or `{}` with
+  nothing to add. `beforeSubmitPrompt` cannot add context, so there is no
+  prompt hook.
+- **Citing its own session.** `cursor` is not in `session_citations`, so the
+  hooks never tell Cursor to save by session ID.
+- **Removal.** `Agent::remove_mcp` and `remove_plugin` are
+  `Removal::ByMash`: `mash uninstall` deletes the entry and the folder
+  itself (`uninstall/agents.rs`), and `undo` names them for doing it by
+  hand.
+- **Known overlap.** Cursor imports Claude Code's hooks and skills from
+  `~/.claude` by default ("Include Third-Party Plugins, Skills, and Other
+  Configs", Cursor Settings → Agents → Third-Party Imports), so someone with
+  Mash's Claude Code plugin may get Mash's skills and recall twice. Nothing
+  detects this; `docs/plugin.md` names the setting. Whether those imported
+  hooks receive Cursor's payload shape is unknown.
+- **Not done.** No hook has run in a live session, and whether Cursor loads
+  a local plugin's skills and hooks was not observed: the payload fields,
+  the Read tool's input, the reply, and whether empty output is accepted are
+  unverified. With the commands of `hooks/hooks.json` run by hand in the
+  copied folder on macOS, the scripts answered the documented payloads as
+  described. A project's `.cursor/mcp.json` override is not looked for.
+  Memory backfill refuses Cursor. Windows is untested.
