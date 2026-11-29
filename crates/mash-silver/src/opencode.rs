@@ -6,17 +6,9 @@ use serde::Deserialize;
 use std::path::Path;
 
 mod limits;
+mod stored;
 use limits::Budget;
-
-fn has_table(connection: &Connection, table: &str) -> Result<bool, AppError> {
-    connection
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?1)",
-            [table],
-            |row| row.get(0),
-        )
-        .map_err(AppError::database)
-}
+use stored::has_table;
 
 pub fn discover(path: &Path) -> Result<Vec<HistorySource>, AppError> {
     let connection = sqlite_source::open(path)?;
@@ -140,6 +132,7 @@ struct Attachment {
 }
 #[derive(Deserialize)]
 struct Assistant {
+    #[serde(default)]
     content: Vec<Part>,
 }
 #[derive(Deserialize)]
@@ -160,7 +153,8 @@ struct LegacyMessage {
 }
 
 struct Session {
-    title: String,
+    /// A session not yet given a title has none.
+    title: Option<String>,
     project: String,
     repository: Option<String>,
     created_at: i64,
@@ -576,6 +570,7 @@ fn current(
         .map_err(AppError::database)?;
     let mut rows = statement.query([session]).map_err(AppError::database)?;
     let mut messages = Vec::new();
+    let apart = has_table(connection, "session_part")?;
     while let Some(row) = rows.next().map_err(AppError::database)? {
         budget.read(row.get("input_bytes").map_err(AppError::database)?)?;
         let kind: String = row.get("type").map_err(AppError::database)?;
@@ -609,7 +604,11 @@ fn current(
             }
             Kind::Assistant => {
                 let mut pieces = Pieces::new(Role::Assistant);
-                let parts = sqlite_source::bounded_json::<Assistant>(row)?.content;
+                let mut parts = sqlite_source::bounded_json::<Assistant>(row)?.content;
+                if apart {
+                    let id: String = row.get("id").map_err(AppError::database)?;
+                    parts.extend(stored::parts(connection, &id, budget)?);
+                }
                 for (index, part) in parts.into_iter().enumerate() {
                     pieces.part(&index.to_string(), part)?;
                 }
@@ -768,7 +767,7 @@ pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
             claude_lineage: None,
             origin: crate::subagent::Origin::default(),
             source: source.clone(),
-            title: Some(metadata.title),
+            title: metadata.title.filter(|title| !title.trim().is_empty()),
             project: (!metadata.project.is_empty()).then_some(metadata.project),
             repository: metadata.repository,
             created_at: Some(metadata.created_at),
