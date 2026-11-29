@@ -26,13 +26,17 @@ def resolve_binary() -> str | None:
 
 
 # Names the agent a payload came from, when it is not Claude Code or Codex:
-# Copilot CLI's and Antigravity's own hook events are marked in `from_host`,
-# and Mash's OpenCode plugin (`plugins/mash/opencode/index.js`) sends the
-# field itself.
+# Copilot CLI's, Antigravity's and Cursor's own hook events are marked in
+# `from_host`, and Mash's OpenCode plugin (`plugins/mash/opencode/index.js`)
+# sends the field itself.
 HOST = "mash_host"
 COPILOT = "copilot"
 OPENCODE = "opencode"
 ANTIGRAVITY = "antigravity"
+CURSOR = "cursor"
+# Cursor's documentation does not name the field of the Read tool's input
+# that holds the file, so the likely ones are tried in this order.
+CURSOR_FILE_FIELDS = ("file_path", "path", "target_file")
 
 
 def from_antigravity(payload: dict[str, Any]) -> dict[str, Any]:
@@ -62,6 +66,34 @@ def from_antigravity(payload: dict[str, Any]) -> dict[str, Any]:
     return shaped
 
 
+def from_cursor(payload: dict[str, Any]) -> dict[str, Any]:
+    """A Cursor hook payload in the shape these hooks read.
+
+    Written from Cursor's hook documentation alone and NOT yet run against a
+    live Cursor session: every event carries `cursor_version`,
+    `conversation_id` and `workspace_roots` (the first is taken as the
+    project, because a plugin's hooks run in the plugin's own folder), and
+    `postToolUse` carries `tool_name` and `tool_input`. The conversation is
+    the session on every event, so one file read is recalled once. A missing
+    or differently typed field is left out, and the hooks then say nothing.
+    """
+    shaped = {**payload, HOST: CURSOR}
+    conversation = payload.get("conversation_id")
+    if isinstance(conversation, str) and conversation:
+        shaped["session_id"] = conversation
+    roots = payload.get("workspace_roots")
+    first = roots[0] if isinstance(roots, list) and roots else None
+    if isinstance(first, str) and first:
+        shaped["cwd"] = first
+    arguments = payload.get("tool_input")
+    if isinstance(arguments, dict):
+        for field in CURSOR_FILE_FIELDS:
+            if isinstance(arguments.get(field), str):
+                shaped["tool_input"] = {**arguments, "file_path": arguments[field]}
+                break
+    return shaped
+
+
 def from_host(payload: Any) -> Any:
     """A hook payload in the shape these hooks read, whichever agent sent it.
 
@@ -69,13 +101,16 @@ def from_host(payload: Any) -> Any:
     Copilot CLI's own events (`sessionStart`, `userPromptSubmitted`,
     `postToolUse`) send camelCase fields, call the tool that reads a file
     `view`, and name the file `path`. Antigravity's events name the
-    conversation `conversationId` (see `from_antigravity`). Anything else is
+    conversation `conversationId` (see `from_antigravity`), and Cursor's carry
+    `cursor_version` (see `from_cursor`). Anything else is
     returned unchanged: Mash's OpenCode plugin already sends the snake_case
     shape, with `HOST` set so that saving is offered only by a binary that can
     cite its sessions.
     """
     if not isinstance(payload, dict):
         return payload
+    if "cursor_version" in payload:
+        return from_cursor(payload)
     if "sessionId" not in payload:
         if "conversationId" in payload and "session_id" not in payload:
             return from_antigravity(payload)
@@ -98,22 +133,27 @@ def reply(event: str, text: str, payload: Any) -> str:
     Copilot CLI reads `additionalContext` at the top level of its own events'
     output and drops Claude's `hookSpecificOutput` wrapper for session start and
     prompts, so each host gets the shape it honours. Antigravity's documented
-    way to add context is a system message among `injectSteps` (untested
-    against a live session, like `from_antigravity`).
+    way to add context is a system message among `injectSteps`, and Cursor's
+    is `additional_context` (both untested against a live session, like
+    `from_antigravity` and `from_cursor`).
     """
     host = payload.get(HOST) if isinstance(payload, dict) else None
     if host == COPILOT:
         return json.dumps({"additionalContext": text})
     if host == ANTIGRAVITY:
         return json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": text}}]})
+    if host == CURSOR:
+        return json.dumps({"additional_context": text})
     output = {"hookEventName": event, "additionalContext": text}
     return json.dumps({"hookSpecificOutput": output})
 
 
 def silence(payload: Any) -> str:
     """What a hook with nothing to add prints: nothing, except for Antigravity,
-    whose documentation says a hook's output must be JSON."""
-    quiet = isinstance(payload, dict) and payload.get(HOST) == ANTIGRAVITY
+    whose documentation says a hook's output must be JSON, and for Cursor,
+    whose documentation says a hook that exits 0 has its JSON output used
+    and does not say what an empty one means."""
+    quiet = isinstance(payload, dict) and payload.get(HOST) in (ANTIGRAVITY, CURSOR)
     return "{}" if quiet else ""
 
 

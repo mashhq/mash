@@ -2998,7 +2998,7 @@
             "$ref": "#/components/schemas/SetupAgent"
           },
           "files": {
-            "description": "The settings files and plugin directories the agent's own CLI edits,\nand the plugin folder Mash writes for an agent without a marketplace.",
+            "description": "The settings files and plugin directories the agent's own CLI edits,\nand the plugin folder Mash writes for an agent without a marketplace.\nFor Cursor, the file and the folder Mash itself wrote its entries in.",
             "items": {
               "type": "string"
             },
@@ -3006,6 +3006,13 @@
           },
           "mcp": {
             "$ref": "#/components/schemas/InitStep"
+          },
+          "note": {
+            "description": "What connecting left for the person to do, also in `next`: Cursor's\napproval of the server.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "plugin": {
             "$ref": "#/components/schemas/InitStep"
@@ -6116,7 +6123,8 @@
           "claude-code",
           "copilot",
           "opencode",
-          "antigravity"
+          "antigravity",
+          "cursor"
         ],
         "type": "string"
       },

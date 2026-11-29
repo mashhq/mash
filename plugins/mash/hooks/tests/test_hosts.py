@@ -1,6 +1,6 @@
 """The hooks under Copilot CLI's own events, under Mash's OpenCode plugin and
-under Antigravity's events: each host's payload shape, the output it honours,
-and saving only when the binary can cite its sessions."""
+under Antigravity's and Cursor's events: each host's payload shape, the output
+it honours, and saving only when the binary can cite its sessions."""
 
 from __future__ import annotations
 
@@ -81,8 +81,14 @@ class Shapes(unittest.TestCase):
             json.loads(common.reply("SessionStart", "text", antigravity)),
             {"injectSteps": [{"systemMessage": {"systemMessage": "text"}}]},
         )
-        # With nothing to add, only Antigravity is still owed JSON.
+        cursor = common.from_host({"cursor_version": "3.32.4"})
+        self.assertEqual(
+            json.loads(common.reply("SessionStart", "text", cursor)),
+            {"additional_context": "text"},
+        )
+        # With nothing to add, only Antigravity and Cursor are still owed JSON.
         self.assertEqual(common.silence(antigravity), "{}")
+        self.assertEqual(common.silence(cursor), "{}")
         self.assertEqual(common.silence(copilot), "")
         self.assertEqual(common.silence(None), "")
 
@@ -116,6 +122,62 @@ class Shapes(unittest.TestCase):
         odd = common.from_host({"conversationId": 7, "lastUserInput": ["x"]})
         self.assertNotIn("session_id", odd)
         self.assertEqual(odd[common.HOST], common.ANTIGRAVITY)
+
+    def test_cursor_payload_is_read_like_the_others(self) -> None:
+        # The fields Cursor documents for every hook, then for postToolUse.
+        native = {
+            "conversation_id": "conv-1",
+            "generation_id": "gen-1",
+            "model": "some-model",
+            "hook_event_name": "postToolUse",
+            "cursor_version": "3.32.4",
+            "workspace_roots": ["/work", "/other"],
+            "user_email": None,
+            "transcript_path": None,
+            "tool_name": "Read",
+            "tool_input": {"path": "/work/a.py", "limit": 40},
+            "tool_output": "{}",
+            "tool_use_id": "t1",
+            "cwd": "/home/someone/.cursor/plugins/local/mash",
+            "duration": 12,
+        }
+        payload = common.from_host(native)
+        self.assertEqual(payload[common.HOST], common.CURSOR)
+        self.assertEqual(payload["session_id"], "conv-1")
+        # The project is the workspace, not where the hook happens to run.
+        self.assertEqual(payload["cwd"], "/work")
+        self.assertEqual(payload["tool_name"], "Read")
+        self.assertEqual(payload["tool_input"]["file_path"], "/work/a.py")
+        self.assertEqual(payload["tool_input"]["limit"], 40)
+        # The file is found under whichever likely name the tool uses.
+        for field in common.CURSOR_FILE_FIELDS:
+            named = common.from_host({**native, "tool_input": {field: "/work/b.py"}})
+            self.assertEqual(named["tool_input"]["file_path"], "/work/b.py", field)
+        unnamed = common.from_host({**native, "tool_input": {"command": "ls"}})
+        self.assertNotIn("file_path", unnamed["tool_input"])
+        # sessionStart also names the session; the conversation is still used,
+        # so a later file read belongs to the same session.
+        start = {
+            "conversation_id": "conv-1",
+            "session_id": "another-name",
+            "hook_event_name": "sessionStart",
+            "cursor_version": "3.32.4",
+            "workspace_roots": ["/work"],
+            "is_background_agent": False,
+            "composer_mode": "agent",
+        }
+        started = common.from_host(start)
+        self.assertEqual(started["session_id"], "conv-1")
+        self.assertEqual(started["cwd"], "/work")
+        # Missing or oddly typed fields are left out, never guessed.
+        bare = common.from_host({"cursor_version": "3.32.4"})
+        self.assertNotIn("session_id", bare)
+        self.assertNotIn("cwd", bare)
+        for roots in ([], None, [7], "/work"):
+            odd = common.from_host({**start, "workspace_roots": roots})
+            self.assertNotIn("cwd", odd, roots)
+        kept = common.from_host({**start, "conversation_id": 7})
+        self.assertEqual(kept["session_id"], "another-name")
 
 
 class Hosted(unittest.TestCase):
@@ -314,6 +376,79 @@ class UnderAntigravity(Hosted):
                 {"conversationId": None, "workspacePaths": "nowhere"},
                 self.payload(workspacePaths=[str(self.root / "missing")]),
                 self.payload(lastUserInput={"text": "remember when"}, invocationNum=0),
+            ):
+                output = self.run_raw(script, json.dumps(payload).encode())
+                self.assertEqual(output, b"{}", (script, payload))
+            # Input that is not a payload at all gets no output.
+            for stdin in (b"", b"not json", b"[1, 2]", b"null"):
+                self.assertEqual(self.run_raw(script, stdin), b"", (script, stdin))
+
+
+class UnderCursor(Hosted):
+    """Cursor's own events, built from the shapes Cursor documents; no live
+    session has run these hooks."""
+
+    def payload(self, **fields: Any) -> dict[str, Any]:
+        return {
+            "conversation_id": "conv-current",
+            "hook_event_name": "sessionStart",
+            "cursor_version": "3.32.4",
+            "workspace_roots": [str(self.repo)],
+            **fields,
+        }
+
+    def read(self, **fields: Any) -> dict[str, Any]:
+        defaults = {
+            "hook_event_name": "postToolUse",
+            "tool_name": "Read",
+            "tool_input": {"file_path": str(self.large)},
+            # A plugin's hooks run in the plugin's folder, not the project.
+            "cwd": str(self.root),
+        }
+        return self.payload(**{**defaults, **fields})
+
+    def test_file_read_recall_arrives_as_additional_context(self) -> None:
+        output = self.run_hook("file_context.py", self.read())
+        self.assertEqual(list(output), ["additional_context"])
+        self.assertIn("app/schema.sql", output["additional_context"])
+        self.assertIn("moved it", output["additional_context"])
+        # Once per file and conversation; then, and for another tool or a
+        # file outside the project, the empty object.
+        for payload in (
+            self.read(),
+            self.read(conversation_id="another", tool_name="Shell"),
+            self.read(
+                conversation_id="another", tool_input={"file_path": "/etc/hosts"}
+            ),
+        ):
+            output = self.run_raw("file_context.py", json.dumps(payload).encode())
+            self.assertEqual(output, b"{}", payload)
+
+    def test_saving_is_never_offered_for_a_session_mash_cannot_check(self) -> None:
+        # A binary that cites every other host does not read Cursor's
+        # sessions by ID, so session start does not ask for a citation.
+        self.env["FAKE_SESSIONS"] = "claude-code,codex,copilot,opencode"
+        output = self.run_raw("session_start.py", json.dumps(self.payload()).encode())
+        self.assertEqual(output, b"{}")
+        # One that listed Cursor would be asked, in Cursor's shape.
+        self.env["FAKE_SESSIONS"] = "cursor"
+        output = self.run_hook("session_start.py", self.payload())
+        self.assertEqual(list(output), ["additional_context"])
+        self.assertIn("Mash memory:", output["additional_context"])
+        self.assertIn('"session_id":"conv-current"', output["additional_context"])
+
+    def test_hooks_fail_open_on_payloads_the_documentation_does_not_promise(
+        self,
+    ) -> None:
+        for script in ("session_start.py", "file_context.py"):
+            # No workspace, no conversation, wrong types: still exit 0 with
+            # JSON, because the payload is recognisably Cursor's.
+            for payload in (
+                {"cursor_version": "3.32.4"},
+                {"cursor_version": None, "workspace_roots": "nowhere"},
+                self.payload(workspace_roots=[str(self.root / "missing")]),
+                self.read(tool_input="a string"),
+                self.read(tool_input={"file_path": 7}),
             ):
                 output = self.run_raw(script, json.dumps(payload).encode())
                 self.assertEqual(output, b"{}", (script, payload))

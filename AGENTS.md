@@ -52,7 +52,11 @@ address and a generated token in a file private to the user, and exits after
 does not start it again within an hour of a Core ML failure.
 `init` is first-run setup: it writes configuration for detected histories, registers
 Mash with agent CLIs through their own commands, and indexes; it never downloads models
-and never downloads or starts Qdrant.
+and never downloads or starts Qdrant. Cursor is the one exception to "their own
+commands", because its CLI has none for either step: `init` itself writes Mash's
+own `mash` entry in `~/.cursor/mcp.json` and the folder
+`~/.cursor/plugins/local/mash`, and nothing else of Cursor's. Do not extend
+this to another agent.
 
 - Use Rusqlite as the sole SQLite library.
 - Use the common Qdrant engine and collection schema for local and shared lexical/vector search.
@@ -212,7 +216,8 @@ loopback accepts those changes only with a services configuration.
 The setup page asks what `mash init` asks, as typed choices only: which found
 histories to index, the history range, and which installed agents (Claude
 Code, Codex) to connect, against a stated file revision and through the same
-core as `init`, where the agents' own CLIs do the connecting. It never takes a
+core as `init`, where the agents' own CLIs do the connecting (or, for Cursor
+alone, `init` writes Mash's two entries). It never takes a
 location, a command, a shared server or a marketplace from the browser, and
 runs where settings changes are accepted. The first index it offers is a
 separate `mash index` process started from the dashboard's own executable; the

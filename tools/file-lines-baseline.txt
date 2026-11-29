@@ -3,8 +3,8 @@
 # (python3 tools/check_file_lines.py --update). Do not add files.
 627 app/core.rs
 525 app/core/doctor.rs
-656 app/core/installation.rs
-593 app/core/installation/clients.rs
+611 app/core/installation.rs
+553 app/core/installation/clients.rs
 701 app/core/qdrant.rs
 618 app/core/search.rs
 784 app/remote.rs

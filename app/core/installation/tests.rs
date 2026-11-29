@@ -12,6 +12,8 @@ fn environment(root: &Path) -> Environment {
         bundle: root.join(".mash/plugin/opencode"),
         antigravity: root.join(".gemini/config"),
         antigravity_bundle: root.join(".mash/plugin/antigravity"),
+        cursor: root.join(".cursor"),
+        cursor_bundle: root.join(".mash/plugin/cursor"),
         cwd: root.join("project"),
         path: std::ffi::OsString::new(),
     }

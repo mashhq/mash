@@ -80,11 +80,11 @@ enum Command {
     /// for Claude Code, ~/.codex/config.toml and ~/.codex/plugins for Codex,
     /// ~/.copilot/mcp-config.json, config.json and installed-plugins for
     /// GitHub Copilot CLI, ~/.config/opencode/opencode.json(c) for opencode,
-    /// ~/.gemini/config for antigravity (`agy`); the last two get a plugin
-    /// folder Mash writes under ~/.mash/plugin. Mash's config.toml records
-    /// them, so `mash status --installation` reports an agent that loses
-    /// Mash. Each agent's `undo` says how to disconnect it: its CLI's remove
-    /// commands, or for opencode, which has none, two entries to delete by hand.
+    /// ~/.gemini/config for antigravity (`agy`). Cursor's CLI cannot, so Mash
+    /// itself writes its "mash" server in ~/.cursor/mcp.json and the folder
+    /// ~/.cursor/plugins/local/mash. The last three get a plugin folder under
+    /// ~/.mash/plugin. Mash's config.toml records the agents, so `mash status --installation` reports one that loses
+    /// Mash. Each `undo` names a remove command, or for opencode and cursor what to delete by hand.
     /// `mash uninstall` lists everything Mash set up and removes it with --yes.
     Init {
         /// Accept defaults without prompting (also used automatically without a terminal).
@@ -347,7 +347,7 @@ enum Command {
         "Lists, and with --yes removes: the services Mash set up (the Qdrant search ",
         "service and its data, the remote dashboard, an installed index watcher), ",
         "its connections to Claude Code, Codex, GitHub Copilot and Antigravity (through their own ",
-        "CLIs; opencode has no remove command, so its two entries are named), and its ",
+        "CLIs; opencode has none to remove with, so its two entries are named, and Mash deletes the two it wrote for Cursor), and its ",
         "index, models, configuration and saved tokens. ",
         "It never removes the mash executable (the last line says how), your agents' ",
         "own chat histories, history already published to a shared server, or files ",

@@ -171,7 +171,7 @@ async fn describe(state: &Dash) -> Result<Setup, AppError> {
         .into_iter()
         .map(|agent| Integration {
             agent,
-            installed: core::setup::which(agent.program()).is_some(),
+            installed: core::setup::present(agent),
             connected: current.connected_agents.contains(&agent),
         })
         .collect();

@@ -132,7 +132,7 @@ enum Content {
     Dashboard,
     /// What the agent plugin's hooks remember between sessions.
     HookState,
-    /// The plugin folders `mash init` wrote for `OpenCode` and Antigravity.
+    /// The plugin folders `mash init` wrote for `OpenCode`, Antigravity and Cursor.
     AgentPlugin,
     /// The local log of every command and tool call.
     UsageLog,

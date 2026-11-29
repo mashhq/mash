@@ -29,6 +29,7 @@ fn bundle_table_lists_every_skill_hook_script_and_agent_file() {
     let mut expected = tree("skills");
     expected.extend(tree("opencode"));
     expected.extend(tree("antigravity"));
+    expected.extend(tree("cursor"));
     // The scripts and their launcher; the hook definitions, the Python
     // project files and the tests are for the other agents and for CI.
     expected.extend(tree("hooks").into_iter().filter(|path| {
@@ -257,5 +258,162 @@ fn bundle_for_antigravity_is_a_plugin_agy_can_install() {
     assert_eq!(
         condition(Kind::Antigravity, &directory),
         Condition::Incomplete
+    );
+}
+
+#[derive(serde::Deserialize)]
+struct CursorManifest {
+    name: String,
+    version: String,
+    description: String,
+}
+
+/// Cursor's `hooks/hooks.json`.
+#[derive(serde::Deserialize)]
+struct CursorHooks {
+    version: u32,
+    hooks: BTreeMap<String, Vec<CursorHandler>>,
+}
+
+#[derive(serde::Deserialize)]
+struct CursorHandler {
+    command: String,
+    matcher: Option<String>,
+    timeout: u32,
+}
+
+#[test]
+fn bundle_for_cursor_is_a_plugin_in_cursors_format() {
+    let home = tempfile::tempdir().unwrap();
+    let directory = home.path().join("plugin").join("cursor");
+    write(Kind::Cursor, &directory).unwrap();
+    assert_eq!(condition(Kind::Cursor, &directory), Condition::Current);
+    assert_eq!(condition(Kind::Antigravity, &directory), Condition::Stale);
+    // No MCP server of its own (`mcp.json` carries the registration), no
+    // prompt hook, and nothing of the other agents'.
+    for absent in [
+        "mcp.json",
+        "hooks.json",
+        "plugin.json",
+        "index.js",
+        "assets",
+        "hooks/prompt_recall.py",
+        "hooks/record_capture.py",
+    ] {
+        assert!(!directory.join(absent).exists(), "{absent}");
+    }
+    assert_eq!(
+        std::fs::read_dir(directory.join("skills")).unwrap().count(),
+        13
+    );
+    let note = directory.join("skills").join("mash-note").join("SKILL.md");
+    let note = std::fs::read_to_string(note).unwrap();
+    assert!(note.contains("\nname: mash-note\n"), "{note}");
+
+    let manifest = directory.join(".cursor-plugin").join("plugin.json");
+    let manifest: CursorManifest =
+        serde_json::from_slice(&std::fs::read(manifest).unwrap()).unwrap();
+    assert_eq!(manifest.name, "mash");
+    assert_eq!(manifest.version, plugin_version());
+    assert_ne!(manifest.version, "0.0.0");
+    assert_ne!(manifest.description, "");
+
+    // Each hook runs a script the bundle holds, by a path relative to the
+    // plugin folder, which is where Cursor runs a plugin's hooks.
+    let hooks = directory.join("hooks").join("hooks.json");
+    let hooks: CursorHooks = serde_json::from_slice(&std::fs::read(hooks).unwrap()).unwrap();
+    assert_eq!(hooks.version, 1);
+    assert_eq!(
+        hooks.hooks.keys().collect::<Vec<_>>(),
+        ["postToolUse", "sessionStart"]
+    );
+    for (event, script, matcher) in [
+        ("sessionStart", "session_start.py", None),
+        ("postToolUse", "file_context.py", Some("Read")),
+    ] {
+        let [handler] = hooks.hooks[event].as_slice() else {
+            panic!("{event} has one handler");
+        };
+        assert_eq!(
+            handler.command,
+            format!("sh ./hooks/python.sh ./hooks/{script}")
+        );
+        assert_eq!(handler.matcher.as_deref(), matcher);
+        assert!(handler.timeout <= 5);
+        let script = directory.join("hooks").join(script);
+        let text = std::fs::read_to_string(script).unwrap();
+        // Everything the script imports travels with it.
+        for line in text.lines().filter(|line| line.starts_with("import ")) {
+            let module = line["import ".len()..].split(' ').next().unwrap();
+            if plugin_root().join(format!("hooks/{module}.py")).exists() {
+                let module = directory.join("hooks").join(format!("{module}.py"));
+                assert!(module.is_file(), "{}", module.display());
+            }
+        }
+    }
+}
+
+#[test]
+fn bundle_copy_replaces_only_the_folder_it_is_given() {
+    let home = tempfile::tempdir().unwrap();
+    let from = home.path().join("mash").join("cursor");
+    let local = home.path().join("cursor").join("plugins").join("local");
+    let to = local.join("mash");
+    write(Kind::Cursor, &from).unwrap();
+    // Someone else's local plugin sits beside Mash's.
+    let theirs = local.join("theirs").join("SKILL.md");
+    std::fs::create_dir_all(theirs.parent().unwrap()).unwrap();
+    std::fs::write(&theirs, "theirs").unwrap();
+
+    // Fresh: the folder and its parents are made, and the copy is current.
+    assert_eq!(condition(Kind::Cursor, &to), Condition::Missing);
+    copy(Kind::Cursor, &from, &to).unwrap();
+    assert_eq!(condition(Kind::Cursor, &to), Condition::Current);
+    assert_eq!(
+        std::fs::read(to.join(".cursor-plugin").join("plugin.json")).unwrap(),
+        std::fs::read(from.join(".cursor-plugin").join("plugin.json")).unwrap()
+    );
+
+    // Stale, with a file an earlier plugin left: replaced whole.
+    std::fs::write(to.join(MARKER), "another build").unwrap();
+    std::fs::write(to.join("retired.md"), "old").unwrap();
+    assert_eq!(condition(Kind::Cursor, &to), Condition::Stale);
+    copy(Kind::Cursor, &from, &to).unwrap();
+    assert_eq!(condition(Kind::Cursor, &to), Condition::Current);
+    assert!(!to.join("retired.md").exists());
+
+    // Incomplete: a lost file comes back.
+    std::fs::remove_file(to.join("hooks").join("python.sh")).unwrap();
+    assert_eq!(condition(Kind::Cursor, &to), Condition::Incomplete);
+    copy(Kind::Cursor, &from, &to).unwrap();
+    assert_eq!(condition(Kind::Cursor, &to), Condition::Current);
+
+    // A source that was never written copies nothing over a good folder's
+    // marker: the copy fails and reads as unfinished, not current.
+    let empty = home.path().join("mash").join("empty");
+    assert!(copy(Kind::Cursor, &empty, &to).is_err());
+    assert_ne!(condition(Kind::Cursor, &to), Condition::Current);
+    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "theirs");
+}
+
+#[cfg(unix)]
+#[test]
+fn bundle_copy_replaces_a_link_without_touching_what_it_names() {
+    let home = tempfile::tempdir().unwrap();
+    let from = home.path().join("mash").join("cursor");
+    write(Kind::Cursor, &from).unwrap();
+    // A developer's link to a checkout, where Cursor's folder would be.
+    let checkout = home.path().join("checkout");
+    std::fs::create_dir_all(&checkout).unwrap();
+    std::fs::write(checkout.join("kept.md"), "kept").unwrap();
+    let to = home.path().join("local").join("mash");
+    std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&checkout, &to).unwrap();
+    copy(Kind::Cursor, &from, &to).unwrap();
+    assert!(std::fs::symlink_metadata(&to).unwrap().is_dir());
+    assert_eq!(condition(Kind::Cursor, &to), Condition::Current);
+    assert_eq!(
+        std::fs::read_to_string(checkout.join("kept.md")).unwrap(),
+        "kept"
     );
 }

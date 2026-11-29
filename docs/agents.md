@@ -1,7 +1,7 @@
 # Use Mash with your agent
 
-Connect Claude Code, Codex, GitHub Copilot CLI, OpenCode, or Antigravity to let
-it look up earlier work when you ask. A connected agent can search any history you've indexed, and
+Connect Claude Code, Codex, GitHub Copilot CLI, OpenCode, Antigravity, or
+Cursor to let it look up earlier work when you ask. A connected agent can search any history you've indexed, and
 the results it reads become part of its context. [Supported agents](supported-agents.md)
 · [How Mash handles your history](privacy.md)
 
@@ -56,12 +56,16 @@ and earlier, [connect Copilot CLI manually](plugin.md#github-copilot-cli).
 OpenCode and Antigravity setup arrive in the release after 0.3.2; see what
 differs for [OpenCode](plugin.md#opencode) and for
 [Antigravity](plugin.md#antigravity), which is connected through its `agy`
-CLI.
+CLI. Cursor setup arrives in releases after 0.3.2 too, and
+[works differently](plugin.md#cursor): Cursor needs no command-line program,
+and is offered when Cursor is installed.
 
 ### What the connection installs
 
 Mash uses each chosen agent's own CLI (`claude`, `codex`, `copilot`,
-`opencode`, or Antigravity's `agy`) to install two things:
+`opencode`, or Antigravity's `agy`) to install two things. Cursor is the one
+exception: its CLI has no command for either, so Mash writes its own two
+entries in `~/.cursor` itself.
 
 - an **MCP server**: the Mash search tools the agent can call (MCP, the Model
   Context Protocol, is how agents run external tools);
@@ -78,15 +82,19 @@ Those commands edit the agent's user settings: `~/.claude.json`,
 `~/.config/opencode/opencode.json` or `opencode.jsonc` for OpenCode, whose
 plugin is a folder Mash writes itself, `~/.mash/plugin/opencode`; and
 `~/.gemini/config` for Antigravity, where `agy` keeps a copy of the folder
-Mash writes for it, `~/.mash/plugin/antigravity`. Mash also records
+Mash writes for it, `~/.mash/plugin/antigravity`. For Cursor, Mash itself
+adds a `mash` entry under `mcpServers` in `~/.cursor/mcp.json`, leaving the
+rest of that file as it was, and writes the folder
+`~/.cursor/plugins/local/mash`, a copy of `~/.mash/plugin/cursor`; it writes
+nothing else in `~/.cursor`. Mash also records
 the connected agents in its own `config.toml`, so that
 [`mash status --installation`](#confirm-the-connection) can report one that
 later loses its connection.
 
 Requirements for the plugin:
 
-- Installing it needs network access, except for OpenCode and Antigravity,
-  whose plugin comes with `mash` itself.
+- Installing it needs network access, except for OpenCode, Antigravity and
+  Cursor, whose plugin comes with `mash` itself.
 - Its hooks need Python 3.9+ (`python3`, `python`, or the Windows `py`
   launcher).
 
@@ -112,8 +120,8 @@ the chat's title, date, or a link as its source. It gives raw session and
 message IDs only if you ask for them.
 
 To invoke the skill explicitly, use `/mash:mash-history` in Claude Code. In
-Codex, Copilot, OpenCode or Antigravity, select the `mash-history` skill or
-ask the agent to use Mash.
+Codex, Copilot, OpenCode, Antigravity or Cursor, select the `mash-history`
+skill or ask the agent to use Mash.
 
 <span id="confirm-the-connection"></span>
 
@@ -158,6 +166,7 @@ mash status --installation --agent claude-code --probe
 mash status --installation --agent copilot --probe
 mash status --installation --agent opencode --probe
 mash status --installation --agent antigravity --probe
+mash status --installation --agent cursor --probe
 ```
 
 In v0.1.1-alpha and earlier, `--agent copilot` is not available.
@@ -203,6 +212,11 @@ OpenCode has no removal commands. Open its config file
 (`~/.config/opencode/opencode.json` or `opencode.jsonc`) and delete the
 `"mash"` entry under `"mcp"` and the line naming `~/.mash/plugin/opencode`
 under `"plugin"`. Mash never edits that file itself.
+
+Cursor has no removal commands either. Delete the `"mash"` entry under
+`"mcpServers"` in `~/.cursor/mcp.json` and the folder
+`~/.cursor/plugins/local/mash`. Because Mash wrote those two itself,
+[`mash uninstall`](uninstall.md) deletes them for you.
 
 To remove Mash from the machine as well, see
 [uninstall](uninstall.md).

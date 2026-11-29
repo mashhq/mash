@@ -650,3 +650,43 @@ fn installation_reads_antigravity_settings_under_the_gemini_directory() {
         "{value}"
     );
 }
+
+/// Cursor keeps its user-level servers in `~/.cursor/mcp.json`, and needs no
+/// CLI for Mash to connect or repair it.
+#[cfg(unix)]
+#[test]
+fn installation_reads_cursor_files_and_never_asks_for_its_cli() {
+    let root = tempfile::tempdir().unwrap();
+    let config = root.path().join(".cursor/mcp.json");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    std::fs::write(
+        &config,
+        r#"{"mcpServers":{"mash":{"type":"stdio","command":"/bin/true","args":["mcp"]}}}"#,
+    )
+    .unwrap();
+    // Unnamed and with no Cursor CLI, the entry alone makes Cursor expected.
+    let (code, value) = report(
+        isolated(root.path())
+            .env("PATH", root.path().join("no-cli"))
+            .args(["status", "--installation"]),
+    );
+    assert_eq!(code, 1, "{value}");
+    let summary = &value["summary"]["clients"][5];
+    assert_eq!(summary["agent"], "cursor", "{value}");
+    assert_eq!(summary["expected"], true, "{value}");
+    assert_eq!(summary["connection"], "mcp-only", "{value}");
+    assert_eq!(summary["missing"], serde_json::json!(["plugin"]), "{value}");
+    let findings = value["clients"][5]["findings"].as_array().unwrap();
+    let mcp = findings
+        .iter()
+        .find(|finding| finding["component"] == "mcp")
+        .unwrap();
+    assert_eq!(mcp["state"], "present", "{value}");
+    assert_eq!(mcp["path"], serde_json::json!(config), "{value}");
+    // The repair is `mash init`, which writes the folder itself: no CLI to
+    // install first.
+    assert_eq!(value["summary"]["next_action"], "mash init", "{value}");
+    let text = value["clients"][5].to_string();
+    assert!(!text.contains("on PATH"), "{text}");
+    assert!(value["scope"].as_str().unwrap().contains("Cursor"));
+}

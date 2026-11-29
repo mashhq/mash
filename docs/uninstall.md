@@ -37,6 +37,9 @@ service's data. It removes both the search tools and the plugin from connected
 (`agy` for Antigravity).
 OpenCode has no such commands: the report names the two entries to
 [delete from its config yourself](plugin.md#opencode).
+Cursor has none either, and there Mash wrote the two entries itself, so it
+deletes them: its `mash` entry in `~/.cursor/mcp.json`, leaving the rest of
+the file, and the folder `~/.cursor/plugins/local/mash`.
 
 Restart any connected agents that are still open. If the report lists a failed
 step, fix the reported issue and rerun the command with the same options.

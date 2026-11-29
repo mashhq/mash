@@ -1,7 +1,8 @@
 //! The plugin Mash writes itself, for an agent that has no marketplace Mash
 //! is in. The files are built into this binary and written under Mash's own
 //! directory (`~/.mash/plugin/<agent>`); the agent's CLI is then told where
-//! the folder is, so Mash still never edits the agent's settings.
+//! the folder is, so Mash still never edits the agent's settings (Cursor,
+//! below, is the exception).
 //!
 //! `OpenCode`'s folder holds a small module (`plugins/mash/opencode`), the
 //! hook scripts every agent runs, and the skills; `opencode plugin -g` is
@@ -9,7 +10,11 @@
 //! definitions (`plugins/mash/antigravity`), the scripts those hooks run,
 //! and the skills; `agy plugin install` copies it into Antigravity's own
 //! directory, marker included, so the copy can be judged the same way.
-//! Neither agent has a plugin namespace, so each skill is written as
+//! Cursor's holds a manifest and hook definitions (`plugins/mash/cursor`)
+//! with the scripts and skills. Its CLI installs no plugin, so Mash itself
+//! copies the folder into Cursor's local plugins ([`copy`]): the one
+//! agent whose own files Mash writes.
+//! None of them has a plugin namespace, so each skill is written as
 //! `mash-NAME` where Claude Code shows `/mash:NAME`.
 use std::path::{Path, PathBuf};
 
@@ -18,6 +23,7 @@ use std::path::{Path, PathBuf};
 pub(in crate::core) enum Kind {
     Opencode,
     Antigravity,
+    Cursor,
 }
 
 impl Kind {
@@ -27,6 +33,7 @@ impl Kind {
         match self {
             Self::Opencode => "opencode",
             Self::Antigravity => "antigravity",
+            Self::Cursor => "cursor",
         }
     }
 }
@@ -53,6 +60,8 @@ const SOURCES: &[Source] = &[
     source!("antigravity/assets/logo.svg"),
     source!("antigravity/hooks.json"),
     source!("antigravity/plugin.json"),
+    source!("cursor/hooks.json"),
+    source!("cursor/plugin.json"),
     source!("opencode/index.js"),
     source!("opencode/package.json"),
     source!("hooks/file_context.py"),
@@ -81,12 +90,15 @@ const SOURCES: &[Source] = &[
 /// Names the contents: written last, so an interrupted write reads as stale.
 const MARKER: &str = "version";
 /// The version a manifest (`opencode/package.json`,
-/// `antigravity/plugin.json`) carries in the source tree; a written bundle
-/// carries the plugin's.
+/// `antigravity/plugin.json`, `cursor/plugin.json`) carries in the source
+/// tree; a written bundle carries the plugin's.
 const UNSTAMPED: &str = "\"version\": \"0.0.0\"";
 /// Antigravity has no hook that can add context after a file is read, so
 /// its bundle leaves the file-read script out.
 const FILE_READ: &str = "file_context.py";
+/// Cursor has no hook that can add context to a prompt, so its bundle
+/// leaves out the prompt script and the capture module only it imports.
+const PROMPT: [&str; 2] = ["prompt_recall.py", "record_capture.py"];
 
 /// How a written bundle compares with the one this binary would write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,7 +112,8 @@ pub(in crate::core) enum Condition {
 }
 
 /// `~/.mash/plugin/opencode`, the folder `opencode plugin -g` is given, or
-/// `~/.mash/plugin/antigravity`, the one `agy plugin install` copies.
+/// `~/.mash/plugin/antigravity`, the one `agy plugin install` copies, or
+/// `~/.mash/plugin/cursor`, the one Mash copies into Cursor's plugins.
 pub(in crate::core) fn directory(kind: Kind) -> Option<PathBuf> {
     crate::platform::mash_home().map(|home| home.join("plugin").join(kind.name()))
 }
@@ -168,11 +181,18 @@ fn files(kind: Kind) -> Vec<(String, String)> {
                 ("antigravity", Kind::Antigravity) if rest == "plugin.json" => {
                     (format!(".antigravity-plugin/{rest}"), stamped(source.text))
                 }
+                // Cursor reads the manifest from its own folder too, and the
+                // hook definitions from `hooks/`.
+                ("cursor", Kind::Cursor) if rest == "plugin.json" => {
+                    (format!(".cursor-plugin/{rest}"), stamped(source.text))
+                }
+                ("cursor", Kind::Cursor) => (format!("hooks/{rest}"), source.text.to_owned()),
                 ("opencode", Kind::Opencode) | ("antigravity", Kind::Antigravity) => {
                     (rest.to_owned(), source.text.to_owned())
                 }
-                ("opencode" | "antigravity", _) => return None,
+                ("opencode" | "antigravity" | "cursor", _) => return None,
                 ("hooks", Kind::Antigravity) if rest == FILE_READ => return None,
+                ("hooks", Kind::Cursor) if PROMPT.contains(&rest) => return None,
                 ("skills", _) => {
                     let (name, file) = rest.split_once('/')?;
                     let text = if file == "SKILL.md" {
@@ -226,6 +246,32 @@ pub(in crate::core) fn write(kind: Kind, directory: &Path) -> std::io::Result<()
         std::fs::write(target, text)?;
     }
     std::fs::write(directory.join(MARKER), digest(&files))
+}
+
+/// Replace the folder `to` with a copy of the bundle written in `from`,
+/// marker last: what `agy plugin install` does for Antigravity, done here
+/// for Cursor. Only `to` itself is removed, link or folder; nothing beside
+/// it is touched.
+pub(in crate::core) fn copy(kind: Kind, from: &Path, to: &Path) -> std::io::Result<()> {
+    match std::fs::symlink_metadata(to) {
+        Ok(found) if found.is_dir() => std::fs::remove_dir_all(to)?,
+        // A link to a folder is removed as a file, or on Windows as a folder.
+        Ok(_) => std::fs::remove_file(to).or_else(|_| std::fs::remove_dir(to))?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
+    let join = |root: &Path, path: &str| {
+        path.split('/')
+            .fold(root.to_path_buf(), |at, part| at.join(part))
+    };
+    for (path, _) in files(kind) {
+        let target = join(to, &path);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::copy(join(from, &path), target)?;
+    }
+    std::fs::copy(from.join(MARKER), to.join(MARKER)).map(|_| ())
 }
 
 fn remove(path: &Path) -> std::io::Result<()> {

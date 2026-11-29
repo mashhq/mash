@@ -225,9 +225,9 @@ pub(super) fn inspect(
         Agent::Codex => (".codex-plugin/plugin.json", "hooks/hooks.json"),
         Agent::ClaudeCode => (".claude-plugin/plugin.json", "hooks/hooks.json"),
         Agent::Copilot => (".github/plugin/plugin.json", "hooks/copilot.json"),
-        // Mash writes these plugins itself; `opencode.rs` and
-        // `antigravity.rs` inspect them.
-        Agent::Opencode | Agent::Antigravity => return,
+        // Mash writes these plugins itself; `opencode.rs`,
+        // `antigravity.rs` and `cursor.rs` inspect them.
+        Agent::Opencode | Agent::Antigravity | Agent::Cursor => return,
     };
     let path = root.join(manifest);
     let expected = versions::expected_stamp();

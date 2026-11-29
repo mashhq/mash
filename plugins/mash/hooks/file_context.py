@@ -1,6 +1,7 @@
 """Hook for reading a file (PreToolUse for Read; in Copilot CLI, postToolUse for
-view): when an agent reads a file in the session's project, show matching
-records and earlier chats, once per file and session.
+view; in Cursor, postToolUse for Read): when an agent reads a file in the
+session's project, show matching records and earlier chats, once per file and
+session.
 
 Runs one local lexical `mash search` for the file's project-relative path and
 records which files a session was shown under the recall state directory.
@@ -129,13 +130,16 @@ def context(payload: Any, end: float) -> str:
 
 def main() -> int:
     end = time.monotonic() + DEADLINE
+    payload: Any = None
     try:
         payload = common.from_host(json.loads(sys.stdin.buffer.read(1 << 20)))
         text = context(payload, end)
     except Exception:  # Fail open: recall must never block or break a read.
-        return 0
+        text = ""
     if text and time.monotonic() < end:
         sys.stdout.write(common.reply("PreToolUse", text, payload))
+    else:
+        sys.stdout.write(common.silence(payload))
     return 0
 
 

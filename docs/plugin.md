@@ -1,7 +1,7 @@
-# The Mash plugin for Claude Code, Codex, Copilot, OpenCode and Antigravity
+# The Mash plugin for Claude Code, Codex, Copilot, OpenCode, Antigravity and Cursor
 
-The Mash plugin lets Claude Code, Codex, GitHub Copilot CLI, OpenCode, or
-Antigravity look up previous work as you chat, save a decision when you ask, and open the Mash dashboard.
+The Mash plugin lets Claude Code, Codex, GitHub Copilot CLI, OpenCode,
+Antigravity, or Cursor look up previous work as you chat, save a decision when you ask, and open the Mash dashboard.
 It adds skills and hooks. Mash’s [MCP server](mcp.md) gives the agent the
 search tools those skills use. You can also use MCP on its own and ask the agent
 to search with Mash.
@@ -82,8 +82,9 @@ if the agent cannot find Mash.
 | `mash-history` | `/mash:mash-history`, or just ask | pick the `mash-history` skill, or just ask | Searches your past chats and answers with the messages behind the result. The agent also uses it unprompted when you refer to earlier work. |
 
 GitHub Copilot CLI loads the same skills. There, name the skill or ask
-in plain words. In [OpenCode](#opencode) and [Antigravity](#antigravity) each
-skill has a `mash-` prefix: `mash-remember`, `mash-status`, and so on.
+in plain words. In [OpenCode](#opencode), [Antigravity](#antigravity) and
+[Cursor](#cursor) each skill has a `mash-` prefix: `mash-remember`,
+`mash-status`, and so on.
 
 You do not need the commands for everyday use. Ask in plain words:
 
@@ -111,6 +112,8 @@ chat at a time and always shows it and asks first.
 In Copilot CLI and OpenCode the note about a file arrives with what the agent
 read, just after the read, not before it. [Antigravity](#antigravity) gets no
 note about files, and its session and prompt hooks are experimental.
+[Cursor](#cursor) gets no reminders with your messages, and its session and
+file hooks are experimental.
 
 Set a switch in the environment the agent starts in. Every hook does nothing,
 silently, when Mash is missing, not set up, or slow to answer, so it never
@@ -138,7 +141,9 @@ copilot plugin uninstall mash@mash
 
 For OpenCode, rerun `mash init` to update the plugin, and
 [remove it by hand](#opencode). For Antigravity, rerun `mash init` to update
-it, and remove it with `agy plugin uninstall mash`.
+it, and remove it with `agy plugin uninstall mash`. For Cursor, rerun
+`mash init` to update it, and remove it by deleting
+[its folder](#cursor).
 To remove the search tools too, [disconnect the agent](agents.md#disconnect-an-agent).
 
 ## GitHub Copilot CLI
@@ -246,6 +251,62 @@ To disconnect, run Antigravity's own commands, as
 agy mcp remove mash
 agy plugin uninstall mash
 ```
+
+## Cursor
+
+Mash releases after 0.3.2 connect Cursor from `mash init` when Cursor is on
+the machine: its CLI (`cursor-agent`) or the editor's `cursor` command is on
+your `PATH`, or `~/.cursor` exists. No command-line program is needed.
+
+Cursor is the one agent whose own files Mash writes. Every other agent is
+connected through that agent's own commands, but Cursor's CLI has no command
+that adds an MCP server and none that installs a plugin. So `mash init`
+writes exactly two things in `~/.cursor`, and nothing else there:
+
+- **A `mash` entry under `mcpServers` in `~/.cursor/mcp.json`**, which runs
+  the search tools. Mash creates the file if there is none. Every other
+  server and setting in it stays exactly as written. If the file is not
+  valid JSON, Mash does not touch it and tells you; fix the file and rerun
+  `mash init`.
+- **The folder `~/.cursor/plugins/local/mash`**, Cursor's place for a local
+  plugin. It is a copy of `~/.mash/plugin/cursor`, which comes with `mash`
+  itself and needs no network access. Mash replaces only that folder.
+
+What to expect:
+
+- Cursor may show the `mash` server as needing approval. When `cursor-agent`
+  is installed, `mash init` runs `cursor-agent mcp enable mash` for you. If
+  that fails, for example because you are signed out, or you have no CLI,
+  run it yourself or approve `mash` in Cursor's settings. Mash cannot see
+  what you have approved, so `mash status --installation` repeats this advice.
+- Rerun `mash init` after upgrading Mash: it replaces the folder with the
+  newer plugin. `mash status --installation` says when the copy is out of
+  date.
+- Skills have a `mash-` prefix: `mash-remember`, `mash-recall`,
+  `mash-status`, and `mash-history` as elsewhere. Pick one or ask in plain
+  words.
+- Session and file-read recall are experimental. They follow Cursor's hook
+  documentation and have not been run in a live Cursor session yet, so they
+  may add nothing; the same goes for Cursor loading the folder's skills. The
+  search tools do not depend on either. The hooks need Python 3.9 or later.
+- There are no reminders with your messages: Cursor's hook for a submitted
+  prompt cannot add anything to it.
+- The plugin does not ask Cursor to save to [memory](records.md) unprompted:
+  `mash` cannot yet check a quote against a running Cursor session. You can
+  still ask it to remember something once the chat is indexed.
+- `mash init --backfill-memory` does not accept Cursor.
+
+If you also use Mash's Claude Code plugin, Cursor may show Mash's skills and
+recall twice. By default Cursor imports Claude Code's plugins, skills and
+hooks from `~/.claude`. To stop that, turn off **Include Third-Party Plugins,
+Skills, and Other Configs** under Cursor Settings → Agents → Third-Party
+Imports. That switch covers everything Cursor imports from other agents, not
+only Mash.
+
+To disconnect, delete the `"mash"` entry under `"mcpServers"` in
+`~/.cursor/mcp.json` and the folder `~/.cursor/plugins/local/mash`.
+[`mash uninstall`](uninstall.md) deletes both for you. It keeps the file,
+with an empty `mcpServers` when Mash's was the only server.
 
 ## Check that it is working
 

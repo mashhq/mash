@@ -278,7 +278,7 @@ fn select_agents(init: &mut InitRequest) -> Result<(), Failure> {
         let defaults: Vec<_> = (0..labels.len()).collect();
         let selected = if labels.is_empty() {
             eprintln!(
-                "No Claude Code, Codex, GitHub Copilot, OpenCode or Antigravity CLI found. You can connect an agent later."
+                "No Claude Code, Codex, GitHub Copilot, OpenCode or Antigravity CLI and no Cursor found. You can connect an agent later."
             );
             Vec::new()
         } else {
@@ -296,7 +296,7 @@ fn select_agents(init: &mut InitRequest) -> Result<(), Failure> {
 fn available_agents() -> Vec<Agent> {
     Agent::ALL
         .into_iter()
-        .filter(|agent| crate::core::setup::which(agent.program()).is_some())
+        .filter(|agent| crate::core::setup::present(*agent))
         .collect()
 }
 

@@ -378,3 +378,95 @@ fn uninstall_disconnects_antigravity_through_agy() {
         registration
     );
 }
+
+#[test]
+fn uninstall_deletes_the_two_entries_mash_wrote_for_cursor() {
+    let (root, env) = fixture(0);
+    let home = root.path();
+    // Cursor alone, connected as `mash init` leaves it, with no Cursor CLI.
+    std::fs::remove_file(home.join(".claude.json")).unwrap();
+    std::fs::remove_dir_all(home.join(".claude/plugins")).unwrap();
+    std::fs::remove_dir_all(home.join(".codex")).unwrap();
+    std::fs::remove_dir_all(home.join(".copilot")).unwrap();
+    let bundle = home.join(".mash/plugin/cursor");
+    let local = home.join(".cursor/plugins/local");
+    let installed = local.join("mash");
+    for folder in [&bundle, &installed, &local.join("theirs")] {
+        std::fs::create_dir_all(folder.join(".cursor-plugin")).unwrap();
+        std::fs::write(
+            folder.join(".cursor-plugin/plugin.json"),
+            r#"{"name":"mash"}"#,
+        )
+        .unwrap();
+    }
+    let mcp = home.join(".cursor/mcp.json");
+    let theirs = r#""other": { "command": "/bin/true", "env": { "KEY": "kept" } }"#;
+    let registration = format!(
+        "{{\n  \"mcpServers\": {{\n    {theirs},\n    \"mash\": {{ \"type\": \"stdio\", \"command\": \"mash\", \"args\": [\"mcp\"] }}\n  }},\n  \"unknown\": true\n}}\n"
+    );
+    std::fs::write(&mcp, &registration).unwrap();
+
+    // The plan names both entries and changes nothing.
+    let (code, plan) = uninstall(&env, &[]);
+    assert_eq!(code, Some(0), "{plan}");
+    let expected = serde_json::json!({
+        "agent": "cursor",
+        "mcp": {
+            "by_mash": "Delete the \"mash\" entry under \"mcpServers\" in ~/.cursor/mcp.json",
+            "outcome": {"state": "planned"},
+        },
+        "plugin": {
+            "by_mash": "Delete the folder ~/.cursor/plugins/local/mash",
+            "outcome": {"state": "planned"},
+        },
+    });
+    assert_eq!(plan["agents"], serde_json::json!([expected]), "{plan}");
+    assert_eq!(std::fs::read_to_string(&mcp).unwrap(), registration);
+    assert!(installed.exists());
+
+    let (code, done) = uninstall(&env, &["--yes"]);
+    assert_eq!(code, Some(0), "{done}");
+    assert_eq!(done["agents"][0]["mcp"]["outcome"]["state"], "removed");
+    assert_eq!(done["agents"][0]["plugin"]["outcome"]["state"], "removed");
+    // Only Mash's entry left the file, and only Mash's folder was deleted.
+    let text = std::fs::read_to_string(&mcp).unwrap();
+    assert!(!text.contains("mash"), "{text}");
+    assert!(
+        text.contains(theirs) && text.contains("\"unknown\": true"),
+        "{text}"
+    );
+    assert!(!installed.exists());
+    assert!(local.join("theirs/.cursor-plugin/plugin.json").is_file());
+    assert!(!bundle.exists());
+    assert!(!home.join(".mash").exists(), "{done}");
+    // No agent CLI was involved.
+    assert!(!home.join("calls.log").exists());
+
+    // A second run finds nothing of Cursor's to remove.
+    let (code, again) = uninstall(&env, &["--yes"]);
+    assert_eq!(code, Some(0), "{again}");
+    assert_eq!(again["agents"], serde_json::json!([]), "{again}");
+}
+
+#[test]
+fn uninstall_leaves_a_cursor_mcp_file_it_cannot_parse_and_says_so() {
+    let (root, env) = fixture(0);
+    let home = root.path();
+    std::fs::remove_file(home.join(".claude.json")).unwrap();
+    std::fs::remove_dir_all(home.join(".claude/plugins")).unwrap();
+    std::fs::remove_dir_all(home.join(".codex")).unwrap();
+    std::fs::remove_dir_all(home.join(".copilot")).unwrap();
+    let installed = home.join(".cursor/plugins/local/mash");
+    std::fs::create_dir_all(&installed).unwrap();
+    // The file broke after Mash was connected: there is no entry to find,
+    // so only the plugin folder is listed, and the file stays as it is.
+    let mcp = home.join(".cursor/mcp.json");
+    let broken = "{\"mcpServers\": {\"mash\": {\"command\": \"mash\"},}}";
+    std::fs::write(&mcp, broken).unwrap();
+    let (code, done) = uninstall(&env, &["--yes"]);
+    assert_eq!(code, Some(0), "{done}");
+    assert!(done["agents"][0].get("mcp").is_none(), "{done}");
+    assert_eq!(done["agents"][0]["plugin"]["outcome"]["state"], "removed");
+    assert!(!installed.exists());
+    assert_eq!(std::fs::read_to_string(&mcp).unwrap(), broken);
+}
