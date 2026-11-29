@@ -1,0 +1,11 @@
+{
+  "name": "mash-opencode",
+  "version": "2.0.0",
+  "description": "Mash for OpenCode 2: skills and session recall. Installed by `mash init` with `opencode plugin add`; the skills and hook scripts it uses are in ~/.mash/plugin/opencode.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": ["index.js"]
+}

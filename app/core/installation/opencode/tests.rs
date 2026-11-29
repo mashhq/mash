@@ -305,36 +305,56 @@ fn installation_opencode_plugin_entry_names_the_folder_as_a_path_or_url() {
 
 #[cfg(unix)]
 #[test]
-fn installation_opencode_2_registration_is_found_and_no_plugin_is_due() {
+fn installation_opencode_2_registration_and_package_are_found() {
     let root = tempfile::tempdir().unwrap();
     let environment = environment(root.path());
     // As `opencode mcp add --global` of OpenCode 2 writes it, beside that
-    // version's own `mcp` settings.
+    // version's own `mcp` settings, before its plugin is installed.
     let path = environment.opencode.join("opencode.json");
-    write(
-        &path,
-        r#"{ "mcp": { "timeout": { "catalog": 30000 }, "servers": {
-            "mash": { "type": "local", "command": ["/bin/true", "mcp"], "disabled": false }
-        } } }"#,
-    );
+    let config = |plugins: &str| {
+        format!(
+            r#"{{ "mcp": {{ "timeout": {{ "catalog": 30000 }}, "servers": {{
+                "mash": {{ "type": "local", "command": ["/bin/true", "mcp"], "disabled": false }}
+            }} }}, "plugins": [{plugins}] }}"#
+        )
+    };
+    write(&path, &config(r#""opencode-other-plugin""#));
     let report = collect(Some(&environment), &[], &[]);
     let client = &report.clients[3];
     assert!(client.expected);
     assert_eq!(states(client, Component::Mcp), [State::Present]);
-    // The plugin is not written for this version: said once, with nothing
-    // to repair, and not counted against the connection.
-    assert_eq!(states(client, Component::Plugin), [State::Unverified]);
-    let plugin = client
-        .findings
-        .iter()
-        .find(|finding| finding.component == Component::Plugin)
-        .unwrap();
-    assert!(plugin.message.contains("OpenCode 2"), "{}", plugin.message);
-    assert_eq!(plugin.remediation, None);
-    let summary = &report.summary.clients[3];
-    assert_eq!((summary.attention, summary.missing.len()), (0, 0));
+    assert_eq!(states(client, Component::Plugin), [State::Missing]);
+    assert_eq!(report.summary.clients[3].connection, Connection::McpOnly);
     assert_eq!(connection(&environment), (true, false));
     assert!(server(&environment).is_some());
+
+    // As `opencode plugin add` lists the package, as a name or with options,
+    // from whichever repository and branch it was installed.
+    for plugins in [
+        r#""github:mashhq/mash#main::path:plugins/mash/opencode2""#,
+        r#"{ "package": "github:me/fork#v1::path:plugins/mash/opencode2", "options": {} }"#,
+    ] {
+        write(&path, &config(plugins));
+        // The package is nothing without the folder of skills and scripts.
+        let _ = std::fs::remove_dir_all(&environment.bundle);
+        let report = collect(Some(&environment), &[], &[]);
+        assert_eq!(
+            states(&report.clients[3], Component::Plugin),
+            [State::Missing]
+        );
+        bundle::write(Kind::Opencode, &environment.bundle).unwrap();
+        let report = collect(Some(&environment), &[], &[]);
+        let client = &report.clients[3];
+        assert_eq!(
+            states(client, Component::Plugin),
+            [State::Present],
+            "{plugins}"
+        );
+        assert_eq!(states(client, Component::Skill), [State::Present]);
+        let summary = &report.summary.clients[3];
+        assert_eq!((summary.attention, summary.missing.len()), (0, 0));
+        assert_eq!(summary.connection, Connection::Full);
+    }
 
     // Switched off there, it is reported as a disabled registration.
     write(
