@@ -1,9 +1,10 @@
 //! Inspect known user settings. Project overrides are surfaced rather than treated as active
 //! without the host's project-trust/profile/policy resolution.
 use super::{
-    Agent, Client, Component, Environment, Expectation, State, executable, plugin, read,
-    read_commented_json,
+    Agent, Client, Component, Environment, Expectation, State, copilot, executable, opencode,
+    plugin, read,
 };
+use crate::config::Removal;
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::PathBuf};
 
@@ -87,52 +88,18 @@ struct Project {
     disabled_mcp_servers: Vec<String>,
 }
 
-/// Copilot's `mcp-config.json`, and a workspace `.mcp.json` or `.github/mcp.json`.
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CopilotMcp {
-    #[serde(default)]
-    mcp_servers: BTreeMap<String, Server>,
-}
-
-/// The one key Mash reads from Copilot's `config.json`, which also holds
-/// sign-in tokens under other keys.
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Copilot {
-    #[serde(default)]
-    installed_plugins: Vec<CopilotPlugin>,
-}
-
-#[derive(Deserialize)]
-struct CopilotPlugin {
-    name: Option<String>,
-    /// The installed copy, or the source directory of a local marketplace.
-    cache_path: Option<PathBuf>,
-    enabled: Option<bool>,
-}
-
-impl Copilot {
-    fn mash(&self) -> Vec<&CopilotPlugin> {
-        self.installed_plugins
-            .iter()
-            .filter(|plugin| plugin.name.as_deref() == Some("mash"))
-            .collect()
-    }
-}
-
 /// Whether a registration starts a local stdio process, which is all Mash
-/// can check. Copilot writes `"type": "local"` for one.
+/// can check. Copilot and `OpenCode` write `"type": "local"` for one.
 fn is_stdio(agent: Agent, server: &Server) -> bool {
     server.url.is_none()
         && match server.transport.as_deref() {
             None | Some("stdio") => true,
-            Some("local") => agent == Agent::Copilot,
+            Some("local") => matches!(agent, Agent::Copilot | Agent::Opencode),
             Some(_) => false,
         }
 }
 
-fn settings<T: serde::de::DeserializeOwned + Default>(
+pub(super) fn settings<T: serde::de::DeserializeOwned + Default>(
     client: &mut Client,
     path: &std::path::Path,
 ) -> T {
@@ -161,6 +128,7 @@ pub(super) fn inspect(
         Agent::Codex => &environment.codex,
         Agent::ClaudeCode => &environment.claude,
         Agent::Copilot => &environment.copilot,
+        Agent::Opencode => &environment.opencode,
     };
     let mut client = Client {
         agent,
@@ -181,7 +149,8 @@ pub(super) fn inspect(
     match agent {
         Agent::Codex => codex(&mut client, environment),
         Agent::ClaudeCode => claude(&mut client, environment),
-        Agent::Copilot => copilot(&mut client, environment),
+        Agent::Copilot => copilot::inspect(&mut client, environment),
+        Agent::Opencode => opencode::inspect(&mut client, environment),
     }
     if client.cli_path.is_none() {
         for finding in &mut client.findings {
@@ -326,11 +295,8 @@ pub(super) fn edited_files(environment: &Environment, agent: Agent) -> Vec<PathB
             environment.claude.join("settings.json"),
             environment.claude.join("plugins"),
         ],
-        Agent::Copilot => vec![
-            environment.copilot.join("mcp-config.json"),
-            environment.copilot.join("config.json"),
-            environment.copilot.join("installed-plugins"),
-        ],
+        Agent::Copilot => copilot::edited_files(environment),
+        Agent::Opencode => opencode::edited_files(environment),
     }
 }
 
@@ -358,20 +324,8 @@ pub(super) fn connection(environment: &Environment, agent: Agent) -> (bool, bool
                 super::plugin::claude_installed(environment),
             )
         }
-        Agent::Copilot => {
-            let mcp = read::<CopilotMcp>(&environment.copilot.join("mcp-config.json"))
-                .ok()
-                .flatten()
-                .unwrap_or_default();
-            let config = read_commented_json::<Copilot>(&environment.copilot.join("config.json"))
-                .ok()
-                .flatten()
-                .unwrap_or_default();
-            (
-                mcp.mcp_servers.contains_key("mash"),
-                !config.mash().is_empty(),
-            )
-        }
+        Agent::Copilot => copilot::connection(environment),
+        Agent::Opencode => opencode::connection(environment),
     }
 }
 
@@ -387,10 +341,8 @@ pub(super) fn registration(environment: &Environment, agent: Agent) -> super::Re
             .ok()
             .flatten()
             .and_then(|config| config.mcp_servers.get("mash").cloned()),
-        Agent::Copilot => read::<CopilotMcp>(&environment.copilot.join("mcp-config.json"))
-            .ok()
-            .flatten()
-            .and_then(|config| config.mcp_servers.get("mash").cloned()),
+        Agent::Copilot => copilot::server(environment),
+        Agent::Opencode => opencode::server(environment),
     };
     let Some(server) = server else {
         return super::Registration::Unknown;
@@ -498,80 +450,7 @@ fn claude(client: &mut Client, environment: &Environment) {
     }
 }
 
-fn copilot(client: &mut Client, environment: &Environment) {
-    let path = environment.copilot.join("config.json");
-    let config: Copilot = match read_commented_json(&path) {
-        Ok(config) => config.unwrap_or_default(),
-        Err(message) => {
-            client.add(
-                Component::Configuration,
-                State::Invalid,
-                Some(&path),
-                message,
-                Some("Repair the agent settings file, then rerun mash status --installation."),
-            );
-            Copilot::default()
-        }
-    };
-    let mcp_path = environment.copilot.join("mcp-config.json");
-    let mcp: CopilotMcp = settings(client, &mcp_path);
-    let plugins = config.mash();
-    // An installed plugin without the flag counts as enabled: only an
-    // explicit `false` is known to switch it off.
-    client.expected |= mcp.mcp_servers.contains_key("mash")
-        || plugins.iter().any(|plugin| plugin.enabled != Some(false));
-    match plugins.as_slice() {
-        [] => plugin::missing(client, &path),
-        [installed] if installed.enabled == Some(false) => client.add(
-            Component::Plugin,
-            State::Disabled,
-            Some(&path),
-            "Mash plugin is disabled.",
-            Some("Enable the Mash plugin with Copilot's `copilot plugin enable` command."),
-        ),
-        [installed] => match &installed.cache_path {
-            Some(root) => {
-                plugin::inspect(client, &environment.copilot.join(root), environment, None);
-            }
-            None => client.add(
-                Component::Plugin,
-                State::Invalid,
-                Some(&path),
-                "The installed Mash plugin names no directory.",
-                Some("Reinstall the Mash plugin through the client."),
-            ),
-        },
-        _ => client.add(
-            Component::Plugin,
-            State::Unverified,
-            Some(&path),
-            "Multiple Mash plugin installations are registered.",
-            Some("Inspect the active Mash copy with `copilot plugin list`."),
-        ),
-    }
-    inspect_server(client, mcp.mcp_servers.get("mash"), &mcp_path, environment);
-    for relative in [".mcp.json", ".github/mcp.json"] {
-        let path = environment.cwd.join(relative);
-        match read::<CopilotMcp>(&path) {
-            Ok(Some(workspace)) if workspace.mcp_servers.contains_key("mash") => {
-                project_override(client, &path);
-            }
-            Err(message) => {
-                client.add(
-                    Component::Configuration,
-                    State::Unverified,
-                    Some(&path),
-                    message,
-                    Some("Check the workspace MCP settings in Copilot."),
-                );
-                client.launch = None;
-            }
-            _ => {}
-        }
-    }
-}
-
-fn project_override(client: &mut Client, path: &std::path::Path) {
+pub(super) fn project_override(client: &mut Client, path: &std::path::Path) {
     client.add(Component::Configuration, State::Unverified, Some(path),
         "Project settings may override this user-level inspection; effective client trust and settings are unverified. MCP probe skipped.",
         Some("Review Mash in the agent's project plugin/MCP settings, or run this check outside the project to inspect the user installation."));
@@ -580,7 +459,7 @@ fn project_override(client: &mut Client, path: &std::path::Path) {
         Some("Skipped: project settings may override the user-level Mash MCP registration.");
 }
 
-fn inspect_server(
+pub(super) fn inspect_server(
     client: &mut Client,
     server: Option<&Server>,
     path: &std::path::Path,
@@ -703,9 +582,13 @@ fn missing_executable(client: &mut Client, path: &std::path::Path, command: &str
         &format!(
             "Registered MCP command {command} does not exist or is not executable on this CLI's PATH."
         ),
-        Some(&format!(
-            "Run `{} && {register}`, then restart the agent. Rerunning `mash init` also replaces it.",
-            client.agent.remove_mcp()
-        )),
+        Some(&match client.agent.remove_mcp() {
+            Removal::Command(remove) => format!(
+                "Run `{remove} && {register}`, then restart the agent. Rerunning `mash init` also replaces it."
+            ),
+            Removal::ByHand(_) => format!(
+                "Run `{register}`, which replaces the entry, then restart the agent. Rerunning `mash init` also replaces it."
+            ),
+        }),
     );
 }

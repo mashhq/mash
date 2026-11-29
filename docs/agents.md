@@ -1,6 +1,6 @@
 # Use Mash with your agent
 
-Connect Claude Code, Codex, or GitHub Copilot CLI to let it look up earlier work
+Connect Claude Code, Codex, GitHub Copilot CLI, or OpenCode to let it look up earlier work
 when you ask. A connected agent can search any history you've indexed, and
 the results it reads become part of its context. [Supported agents](supported-agents.md)
 · [How Mash handles your history](privacy.md)
@@ -53,11 +53,12 @@ it to `PATH`, then rerun the command above.
 
 Mash 0.2.0 and later include guided GitHub Copilot CLI setup. In v0.1.1-alpha
 and earlier, [connect Copilot CLI manually](plugin.md#github-copilot-cli).
+OpenCode setup arrives in the release after 0.3.2; see [what differs for OpenCode](plugin.md#opencode).
 
 ### What the connection installs
 
-Mash uses each chosen agent's own CLI (`claude`, `codex`, or `copilot`)
-to install two things:
+Mash uses each chosen agent's own CLI (`claude`, `codex`, `copilot`, or
+`opencode`) to install two things:
 
 - an **MCP server**: the Mash search tools the agent can call (MCP, the Model
   Context Protocol, is how agents run external tools);
@@ -70,14 +71,17 @@ Those commands edit the agent's user settings: `~/.claude.json`,
 `~/.claude/settings.json` and `~/.claude/plugins` for Claude Code;
 `~/.codex/config.toml` and `~/.codex/plugins` for Codex; and
 `~/.copilot/mcp-config.json`, `~/.copilot/config.json` and
-`~/.copilot/installed-plugins` for GitHub Copilot CLI. Mash also records
+`~/.copilot/installed-plugins` for GitHub Copilot CLI; and
+`~/.config/opencode/opencode.json` or `opencode.jsonc` for OpenCode, whose
+plugin is a folder Mash writes itself, `~/.mash/plugin/opencode`. Mash also records
 the connected agents in its own `config.toml`, so that
 [`mash status --installation`](#confirm-the-connection) can report one that
 later loses its connection.
 
 Requirements for the plugin:
 
-- Installing it needs network access.
+- Installing it needs network access, except for OpenCode, whose plugin
+  comes with `mash` itself.
 - Its hooks need Python 3.9+ (`python3`, `python`, or the Windows `py`
   launcher).
 
@@ -103,8 +107,8 @@ the chat's title, date, or a link as its source. It gives raw session and
 message IDs only if you ask for them.
 
 To invoke the skill explicitly, use `/mash:mash-history` in Claude Code. In
-Codex or Copilot, select the plugin's `mash-history` skill or ask the agent to
-use Mash.
+Codex, Copilot or OpenCode, select the `mash-history` skill or ask the agent
+to use Mash.
 
 <span id="confirm-the-connection"></span>
 
@@ -147,6 +151,7 @@ To check one agent and also launch its MCP server in a fresh process:
 mash status --installation --agent codex --probe
 mash status --installation --agent claude-code --probe
 mash status --installation --agent copilot --probe
+mash status --installation --agent opencode --probe
 ```
 
 In v0.1.1-alpha and earlier, `--agent copilot` is not available.
@@ -185,6 +190,11 @@ codex plugin remove mash@mash
 copilot mcp remove mash
 copilot plugin uninstall mash@mash
 ```
+
+OpenCode has no removal commands. Open its config file
+(`~/.config/opencode/opencode.json` or `opencode.jsonc`) and delete the
+`"mash"` entry under `"mcp"` and the line naming `~/.mash/plugin/opencode`
+under `"plugin"`. Mash never edits that file itself.
 
 To remove Mash from the machine as well, see
 [uninstall](uninstall.md).

@@ -1,6 +1,7 @@
 //! What `init` tells the reader to do next: how to get past a Qdrant that is
 //! not running, and what each agent still needs.
 use super::{AgentOutcome, Step};
+use crate::config::{PluginSource, Removal};
 
 /// The way past a missing Qdrant, first: it is all a new user needs to read.
 pub(super) const CONNECT_NOW: &str =
@@ -55,9 +56,14 @@ pub(super) fn agent_next_steps(agents: &[AgentOutcome]) -> Vec<String> {
                 "{name}: the Mash MCP registration runs {stale}, which is missing or is not this Mash binary, and could not be replaced (see the error above). Run `{command}`, then restart the agent."
             ));
         } else if let Step::Failed { command, .. } = &agent.plugin {
-            steps.push(format!(
-                "{name}: the Mash MCP server is registered, but the mash@mash plugin (history skill and session hooks) was not installed; when online, rerun `mash init` or run `{command}`."
-            ));
+            steps.push(match agent.agent.install_plugin() {
+                PluginSource::Marketplace(_) => format!(
+                    "{name}: the Mash MCP server is registered, but the mash@mash plugin (history skill and session hooks) was not installed; when online, rerun `mash init` or run `{command}`."
+                ),
+                PluginSource::Bundled => format!(
+                    "{name}: the Mash MCP server is registered, but Mash's plugin (skills and session recall) was not connected; fix the error above, then rerun `mash init` or run `{command}`."
+                ),
+            });
         }
     }
     if agents
@@ -67,4 +73,19 @@ pub(super) fn agent_next_steps(agents: &[AgentOutcome]) -> Vec<String> {
         steps.push("Restart your agents so they load Mash.".to_owned());
     }
     steps
+}
+
+/// How to take back what `init` added to these agents.
+pub(super) fn undo(agents: &[AgentOutcome]) -> &'static str {
+    let by_hand = |agent: &AgentOutcome| {
+        matches!(agent.agent.remove_mcp(), Removal::ByHand(_))
+            || matches!(agent.agent.remove_plugin(), Removal::ByHand(_))
+    };
+    if agents.iter().all(by_hand) {
+        "follow each agent's `undo` steps (its CLI has no command for them)"
+    } else if agents.iter().any(by_hand) {
+        "run each agent's `undo` commands (where an agent's CLI has none, `undo` says what to delete by hand)"
+    } else {
+        "run each agent's `undo` commands"
+    }
 }

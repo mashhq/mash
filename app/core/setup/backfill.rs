@@ -34,12 +34,18 @@ pub(crate) struct Outcome {
 /// Backfill runs Codex or Claude Code headless. Copilot is deliberately not
 /// one of them: each review would spend the user's premium requests, and
 /// connecting Copilot to Mash is not a request to do that. `init` asks this
-/// before changing anything, and the wizard does not offer Copilot.
+/// before changing anything, and the wizard does not offer Copilot. `OpenCode`
+/// is refused too.
 pub(in crate::core) fn supported(agent: Agent) -> Result<(), AppError> {
     match agent {
         Agent::Codex | Agent::ClaudeCode => Ok(()),
         Agent::Copilot => Err(AppError::usage(
             "memory backfill runs with codex or claude-code; GitHub Copilot is not run headless because each review would spend premium requests",
+        )),
+        // OpenCode would run on whichever provider the person configured,
+        // at their cost, and its sessions cannot be cited while they run.
+        Agent::Opencode => Err(AppError::usage(
+            "memory backfill runs with codex or claude-code; OpenCode is not run headless",
         )),
     }
 }
@@ -228,8 +234,8 @@ fn command(agent: Agent, directory: &Path, paths: &Paths) -> Result<Command, App
     let program = agent.program();
     let mut command = Command::new(super::which(program).unwrap_or_else(|| program.into()));
     match agent {
-        // Refused by `supported` above: Copilot has no headless backfill.
-        Agent::Copilot => {}
+        // Refused by `supported` above: neither has a headless backfill.
+        Agent::Copilot | Agent::Opencode => {}
         Agent::Codex => {
             command.args([
                 "exec",
@@ -351,12 +357,14 @@ mod tests {
                     assert!(args.iter().any(|arg| arg == "--strict-mcp-config"));
                     assert!(args.iter().any(|arg| arg == "{\"disableAllHooks\":true}"));
                 }
-                Agent::Copilot => unreachable!("not in the list above"),
+                Agent::Copilot | Agent::Opencode => unreachable!("not in the list above"),
             }
         }
         // Copilot is refused before any command is built.
         assert!(supported(Agent::Copilot).is_err());
         assert!(command(Agent::Copilot, directory.path(), &Paths::default()).is_err());
+        assert!(supported(Agent::Opencode).is_err());
+        assert!(command(Agent::Opencode, directory.path(), &Paths::default()).is_err());
         let prompt = prompt(
             &capture::Task {
                 chat_id: "chat".into(),

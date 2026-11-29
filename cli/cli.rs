@@ -78,13 +78,13 @@ enum Command {
     /// Agents are connected through their own CLIs, which edit their user
     /// settings: ~/.claude.json, ~/.claude/settings.json and ~/.claude/plugins
     /// for Claude Code, ~/.codex/config.toml and ~/.codex/plugins for Codex,
-    /// ~/.copilot/mcp-config.json, ~/.copilot/config.json and
-    /// ~/.copilot/installed-plugins for GitHub Copilot CLI.
-    /// The connected agents are recorded in Mash's config.toml, so
-    /// `mash status --installation` reports them if they lose Mash. To undo,
-    /// run `claude mcp remove --scope user mash`, `claude plugin uninstall
-    /// mash@mash`, `codex mcp remove mash`, `codex plugin remove mash@mash`,
-    /// `copilot mcp remove mash` and `copilot plugin uninstall mash@mash`.
+    /// ~/.copilot/mcp-config.json, config.json and installed-plugins for
+    /// GitHub Copilot CLI, ~/.config/opencode/opencode.json(c) for opencode
+    /// (its plugin is a folder Mash writes, ~/.mash/plugin/opencode). They
+    /// are recorded in Mash's config.toml, so `mash status --installation`
+    /// reports them if they lose Mash. Each agent's `undo` in the output
+    /// says how to disconnect it: its CLI's remove commands, or for
+    /// opencode, which has none, the two config entries to delete by hand.
     /// `mash uninstall` lists everything Mash set up and removes it with --yes.
     Init {
         /// Accept defaults without prompting (also used automatically without a terminal).
@@ -347,7 +347,7 @@ enum Command {
         "Lists, and with --yes removes: the services Mash set up (the Qdrant search ",
         "service and its data, the remote dashboard, an installed index watcher), ",
         "its connections to Claude Code, Codex and GitHub Copilot (through their own ",
-        "CLIs), and its ",
+        "CLIs; opencode has no remove command, so its two entries are named), and its ",
         "index, models, configuration and saved tokens. ",
         "It never removes the mash executable (the last line says how), your agents' ",
         "own chat histories, history already published to a shared server, or files ",

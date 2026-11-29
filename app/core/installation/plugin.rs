@@ -1,4 +1,5 @@
 use super::{Agent, Client, Component, Environment, State, clients::Hooks, executable, read};
+use crate::config::PluginSource;
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
@@ -19,12 +20,14 @@ pub(super) fn missing(client: &mut Client, path: &Path) {
     );
 }
 
-/// What the plugin adds, and the online commands that install it.
+/// What the plugin adds, and what installs it.
 pub(super) fn remedy(agent: Agent) -> String {
-    format!(
-        "The Mash MCP tools work without the plugin; the mash@mash plugin adds the history skill and session hooks. When online, run `{}`, then restart the agent.",
-        agent.install_plugin()
-    )
+    match agent.install_plugin() {
+        PluginSource::Marketplace(commands) => format!(
+            "The Mash MCP tools work without the plugin; the mash@mash plugin adds the history skill and session hooks. When online, run `{commands}`, then restart the agent."
+        ),
+        PluginSource::Bundled => "The Mash MCP tools work without the plugin; it adds the Mash skills and session recall. Run `mash init`, then restart the agent.".to_owned(),
+    }
 }
 
 pub(super) fn cached_roots(client: &mut Client, path: &Path) -> Vec<PathBuf> {
@@ -222,6 +225,8 @@ pub(super) fn inspect(
         Agent::Codex => (".codex-plugin/plugin.json", "hooks/hooks.json"),
         Agent::ClaudeCode => (".claude-plugin/plugin.json", "hooks/hooks.json"),
         Agent::Copilot => (".github/plugin/plugin.json", "hooks/copilot.json"),
+        // Mash writes OpenCode's plugin itself; `opencode.rs` inspects it.
+        Agent::Opencode => return,
     };
     let path = root.join(manifest);
     let expected = versions::expected_stamp();
@@ -289,85 +294,9 @@ pub(super) fn inspect(
         &expected,
     );
     if client.agent == Agent::Copilot {
-        copilot_hooks(client, root, environment);
+        super::copilot::hooks(client, root, environment);
     } else {
         hooks(client, root, environment, trust);
-    }
-}
-
-#[derive(Deserialize)]
-struct CopilotHookFile {
-    hooks: BTreeMap<String, Vec<CopilotHook>>,
-}
-
-#[derive(Deserialize)]
-struct CopilotHook {
-    #[serde(rename = "type")]
-    kind: String,
-    bash: Option<String>,
-}
-
-/// Copilot loads `hooks/copilot.json`, in its own format: camelCase events,
-/// each a flat list of commands. Only the `bash` command is compared; the
-/// `powershell` one is untested on Windows.
-fn copilot_hooks(client: &mut Client, root: &Path, environment: &Environment) {
-    let path = root.join("hooks/copilot.json");
-    hook_dependencies(client, root, environment, &path);
-    let definition = match read::<CopilotHookFile>(&path) {
-        Ok(Some(definition)) => definition,
-        Ok(None) => {
-            client.add(
-                Component::Hooks,
-                State::Missing,
-                Some(&path),
-                "Bundled hook definitions are missing.",
-                Some("Reinstall the Mash plugin."),
-            );
-            return;
-        }
-        Err(message) => {
-            client.add(
-                Component::Hooks,
-                State::Invalid,
-                Some(&path),
-                message,
-                Some("Reinstall the Mash plugin."),
-            );
-            return;
-        }
-    };
-    for (event, script) in [
-        ("sessionStart", "session_start.py"),
-        ("userPromptSubmitted", "prompt_recall.py"),
-        ("postToolUse", "file_context.py"),
-    ] {
-        let expected_command = format!(
-            "sh \"${{COPILOT_PLUGIN_ROOT}}/hooks/python.sh\" \"${{COPILOT_PLUGIN_ROOT}}/hooks/{script}\" 2>/dev/null || true"
-        );
-        let matched = definition
-            .hooks
-            .get(event)
-            .into_iter()
-            .flatten()
-            .any(|hook| hook.kind == "command" && hook.bash.as_deref() == Some(&expected_command));
-        let script_path = root.join("hooks").join(script);
-        if matched && readable_file(&script_path) {
-            client.add(
-                Component::Hooks,
-                State::Present,
-                Some(&script_path),
-                &format!("{event} command and script found; hook execution has not been tested."),
-                None,
-            );
-        } else {
-            client.add(
-                Component::Hooks,
-                State::Missing,
-                Some(&path),
-                &format!("{event} bundled command or script is missing or modified."),
-                Some("Refresh the bundled Mash hooks; inspect intentional custom commands in the client."),
-            );
-        }
     }
 }
 
@@ -465,7 +394,7 @@ fn hooks(
     }
 }
 
-fn hook_dependencies(
+pub(super) fn hook_dependencies(
     client: &mut Client,
     root: &Path,
     environment: &Environment,
@@ -498,7 +427,7 @@ fn hook_dependencies(
     }
 }
 
-fn readable_file(path: &Path) -> bool {
+pub(super) fn readable_file(path: &Path) -> bool {
     std::fs::File::open(path).is_ok_and(|file| {
         file.metadata()
             .is_ok_and(|metadata| metadata.is_file() && metadata.len() > 0)

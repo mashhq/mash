@@ -10,9 +10,12 @@ use serde::Serialize;
 use super::installation::Agent;
 use super::models::Paths;
 use crate::AppError;
+use crate::config::Removal;
 
+mod agents;
 mod guidance;
 mod removal;
+use agents::agents;
 use guidance::{binary, next};
 use removal::{present, remove, size};
 
@@ -65,6 +68,8 @@ enum Outcome {
     /// Would be removed; nothing has changed.
     Planned,
     Removed,
+    /// Left to the person: the agent's CLI has no command for this step.
+    ByHand,
     Failed {
         message: String,
     },
@@ -101,11 +106,13 @@ struct Connection {
     plugin: Option<Step>,
 }
 
-/// One of the agent's own commands that disconnects Mash.
+/// One step that disconnects Mash from an agent: the agent's own `command`,
+/// or what to delete `by_hand` where its CLI has none.
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "UninstallStep")]
 struct Step {
-    command: &'static str,
+    #[serde(flatten)]
+    removal: Removal,
     outcome: Outcome,
 }
 
@@ -125,6 +132,8 @@ enum Content {
     Dashboard,
     /// What the agent plugin's hooks remember between sessions.
     HookState,
+    /// The plugin folder `mash init` wrote for `OpenCode`.
+    AgentPlugin,
     /// The local log of every command and tool call.
     UsageLog,
 }
@@ -348,56 +357,6 @@ async fn watcher(apply: bool) -> Option<Service> {
     })
 }
 
-/// Each agent whose user settings still name Mash, disconnected through the
-/// agent's own CLI: the `undo` commands `mash init` lists.
-async fn agents(apply: bool) -> Vec<Connection> {
-    let mut connections = Vec::new();
-    for agent in [Agent::ClaudeCode, Agent::Codex, Agent::Copilot] {
-        let (mcp, plugin) = crate::blocking(move || Ok(super::installation::connection(agent)))
-            .await
-            .unwrap_or((false, false));
-        if !mcp && !plugin {
-            continue;
-        }
-        let mut connection = Connection {
-            agent,
-            mcp: None,
-            plugin: None,
-        };
-        if mcp {
-            connection.mcp = Some(step(agent, agent.remove_mcp(), apply).await);
-        }
-        if plugin {
-            connection.plugin = Some(step(agent, agent.remove_plugin(), apply).await);
-        }
-        connections.push(connection);
-    }
-    connections
-}
-
-async fn step(agent: Agent, command: &'static str, apply: bool) -> Step {
-    let outcome = if apply {
-        match super::setup::which(agent.program()) {
-            Some(program) => {
-                let arguments: Vec<&str> = command.split_whitespace().skip(1).collect();
-                match super::setup::run(&program, &arguments).await {
-                    Ok(()) => Outcome::Removed,
-                    Err(message) => Outcome::Failed { message },
-                }
-            }
-            None => Outcome::Failed {
-                message: format!(
-                    "`{}` was not found on PATH, so its settings still name Mash; run the command where it is installed",
-                    agent.program()
-                ),
-            },
-        }
-    } else {
-        Outcome::Planned
-    };
-    Step { command, outcome }
-}
-
 /// The files and directories to remove, removed when `request.apply`, and
 /// what stays in Mash's directory.
 fn files(target: &Target, search_data: &[PathBuf], request: Request) -> (Vec<Item>, Vec<Kept>) {
@@ -418,6 +377,7 @@ fn files(target: &Target, search_data: &[PathBuf], request: Request) -> (Vec<Ite
             vec![home.join("dashboard.env"), home.join("dashboard.log")],
         ),
         (Content::HookState, vec![home.join("recall")]),
+        (Content::AgentPlugin, vec![home.join("plugin")]),
     ];
     let mut kept = Vec::new();
     let keep = |kept: &mut Vec<Kept>, members: &[PathBuf]| {
@@ -749,7 +709,7 @@ mod tests {
             agents: vec![Connection {
                 agent: Agent::Codex,
                 mcp: Some(Step {
-                    command: Agent::Codex.remove_mcp(),
+                    removal: Agent::Codex.remove_mcp(),
                     outcome: Outcome::Removed,
                 }),
                 plugin: None,
@@ -761,7 +721,7 @@ mod tests {
         };
         assert!(!response.incomplete());
         response.agents[0].plugin = Some(Step {
-            command: Agent::Codex.remove_plugin(),
+            removal: Agent::Codex.remove_plugin(),
             outcome: Outcome::Failed {
                 message: "offline".into(),
             },

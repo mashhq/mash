@@ -10,8 +10,8 @@ mash status --installation --agent codex --agent claude-code
 mash status --installation --agent codex --probe
 ```
 
-The first command inspects local Codex, Claude Code and GitHub Copilot CLI user
-settings, installed
+The first command inspects local Codex, Claude Code, GitHub Copilot CLI and
+OpenCode user settings, installed
 Mash plugin/skill files, bundled hooks, hook trust records and the stdio MCP
 registration. Findings include the inspected path and a repair suggestion.
 The `resources` section checks the selected local database's schema, lists every
@@ -248,3 +248,53 @@ Observed with Copilot CLI 1.0.106 on 2026-11-20, by loading probe plugins with
   wizard does not offer it. A Mash server switched off with `copilot mcp
   disable` is not detected. The PowerShell hook commands are untested on
   Windows.
+
+## OpenCode plugin
+
+Observed with OpenCode 1.18.10 on 2026-11-29, in a throwaway home on macOS.
+OpenCode differs from the other three in ways that shape the integration:
+
+- **Commands.** `opencode mcp add mash -- <mash> mcp` and
+  `opencode plugin -g <directory>` are non-interactive and idempotent (adding
+  again replaces the server; the plugin path is listed once). There is no
+  `mcp get`, `mcp remove`, plugin list or plugin remove, and no marketplace.
+  Both write the global config: `$XDG_CONFIG_HOME/opencode/opencode.jsonc`
+  when no config exists, otherwise the existing `opencode.json`. The server is
+  `mcp.mash = {"type": "local", "command": [<mash>, "mcp"]}`; the plugin is an
+  absolute path appended to `plugin`.
+- **The bundle.** Because nothing can be installed from a marketplace,
+  `mash init` writes the plugin into `~/.mash/plugin/opencode` from files
+  built into the binary (`app/core/setup/bundle.rs`; a test compares its table
+  with `plugins/mash/skills`, the hook scripts and `plugins/mash/opencode`).
+  It is rewritten on every `mash init`. A `version` file holds a digest of the
+  contents, so an upgrade that leaves the plugin unchanged leaves the folder
+  current. `package.json` takes the plugin version from the skill stamp.
+- **Skills.** OpenCode has no plugin namespace, so each skill is written as
+  `mash-NAME` (folder and frontmatter `name`, which OpenCode requires to
+  match) and `/mash:NAME` in the text becomes `/mash-NAME`. The module's
+  `config` hook adds the folder's `skills` directory to `config.skills.paths`.
+- **Hooks.** `plugins/mash/opencode/index.js` runs the same Python scripts
+  with the Claude-shaped payload plus `mash_host: "opencode"`, and reads
+  `hookSpecificOutput.additionalContext`. `session.created` starts
+  `session_start.py` (a resumed session starts it on its first message);
+  `chat.message` runs `prompt_recall.py` and pushes one synthetic text part
+  holding both texts; `tool.execute.after` for `read` runs `file_context.py`
+  and appends to the tool's output. Sessions with a `parentID` are skipped.
+  Timeouts are those of `hooks/hooks.json`; every error adds nothing.
+- **Citing its own session.** `mash` has no transcript reader for a running
+  OpenCode session, so `opencode` is not in `session_citations` and the hooks
+  do not tell OpenCode to save by session ID.
+- **Setup and inspection.** With no `mcp get`, `mash init` decides from the
+  config Mash reads (`app/core/installation/opencode.rs`): absent, add;
+  another binary, add again (reported as replaced); otherwise leave. Both
+  commands run from the home directory. `mash status --installation` reads
+  both config files as JSON with comments (the `.jsonc` over the `.json`,
+  plugin lists joined), honours `XDG_CONFIG_HOME`, and checks that `plugin`
+  names the bundle and that the bundle is current and whole.
+- **Removal.** `Agent::remove_mcp` and `remove_plugin` return
+  `Removal::ByHand` with the entry to delete; `mash uninstall` reports those
+  steps as `by-hand`, removes `~/.mash/plugin`, and never edits the config.
+- **Not done.** `tool.execute.after` was not exercised with a model: the tool
+  name `read` and `args.filePath` come from OpenCode's types. Memory backfill
+  refuses OpenCode. A project `.opencode/` config is not inspected, only
+  `opencode.json(c)` in the working directory. Windows is untested.

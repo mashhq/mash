@@ -34,6 +34,8 @@ and downloaded models. Mash
 stops and removes the services it set up, including its search service and that
 service's data. It removes both the search tools and the plugin from connected
 [agents](agents.md#disconnect-an-agent) through the agents' own commands.
+OpenCode has no such commands: the report names the two entries to
+[delete from its config yourself](plugin.md#opencode).
 
 Restart any connected agents that are still open. If the report lists a failed
 step, fix the reported issue and rerun the command with the same options.

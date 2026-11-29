@@ -1584,11 +1584,17 @@ export interface components {
         };
         InitAgent: {
             agent: components["schemas"]["SetupAgent"];
-            /** @description The settings files and plugin directories the agent's own CLI edits. */
+            /**
+             * @description The settings files and plugin directories the agent's own CLI edits,
+             *     and the plugin folder Mash writes for an agent without a marketplace.
+             */
             files: string[];
             mcp: components["schemas"]["InitStep"];
             plugin: components["schemas"]["InitStep"];
-            /** @description The agent CLI commands that remove what `init` added. */
+            /**
+             * @description What removes the MCP registration and the plugin `init` added: the
+             *     agent CLI's commands, or what to delete by hand where it has none.
+             */
             undo: string[];
         };
         InitConfiguration: {
@@ -2515,7 +2521,7 @@ export interface components {
             build: string;
         };
         /** @enum {string} */
-        SetupAgent: "codex" | "claude-code" | "copilot";
+        SetupAgent: "codex" | "claude-code" | "copilot" | "opencode";
         /** @enum {string} */
         SetupState: "present" | "missing" | "disabled" | "invalid" | "outdated" | "unverified" | "not_configured" | "passed" | "failed";
         SharedConfig: {

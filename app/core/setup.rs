@@ -5,17 +5,19 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use super::installation::{Agent, Registration};
+use super::installation::Agent;
 use super::models::{IndexMode, IndexRequest, Operation, Paths, Response};
 use crate::AppError;
 mod agents;
+pub(super) mod bundle;
 mod guidance;
+mod marketplace;
+mod opencode;
 use guidance::{BROWSE_NOW, CONNECT_NOW, agent_next_steps, index_later};
 pub(super) mod backfill;
 mod join;
 mod terminal;
 pub(super) use agents::run;
-use agents::{display, step};
 pub use agents::{on_path, which};
 pub use join::join_plan;
 pub(super) use join::preflight_with_join;
@@ -193,9 +195,11 @@ pub struct AgentOutcome {
     agent: Agent,
     mcp: Step,
     plugin: Step,
-    /// The settings files and plugin directories the agent's own CLI edits.
+    /// The settings files and plugin directories the agent's own CLI edits,
+    /// and the plugin folder Mash writes for an agent without a marketplace.
     files: Vec<PathBuf>,
-    /// The agent CLI commands that remove what `init` added.
+    /// What removes the MCP registration and the plugin `init` added: the
+    /// agent CLI's commands, or what to delete by hand where it has none.
     undo: [&'static str; 2],
 }
 
@@ -295,7 +299,7 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
         Vec::new()
     };
     if agents.is_empty() && request.agents {
-        next.push("No Claude Code, Codex or GitHub Copilot CLI was found on this machine. CLI search and the dashboard still work; to connect an agent, see https://getmash.io/agents/".to_owned());
+        next.push("No Claude Code, Codex, GitHub Copilot or OpenCode CLI was found on this machine. CLI search and the dashboard still work; to connect an agent, see https://getmash.io/agents/".to_owned());
     }
     record_agents(&mut config, &agents, &mut next).await;
     let retention = crate::blocking(|| Ok(super::doctor::claude_cleanup_advice()))
@@ -358,7 +362,7 @@ async fn record_agents(
     }
     next.extend(agent_next_steps(agents));
     if !agents.is_empty() {
-        next.push("To undo agent setup, run each agent's `undo` commands. To remove everything Mash set up here, run `mash uninstall`: it lists what it would remove and changes nothing without --yes.".to_owned());
+        next.push(format!("To undo agent setup, {}. To remove everything Mash set up here, run `mash uninstall`: it lists what it would remove and changes nothing without --yes.", guidance::undo(agents)));
     }
 }
 
@@ -422,70 +426,19 @@ async fn register(
     only: Option<&std::ffi::OsStr>,
 ) -> Vec<AgentOutcome> {
     let mut outcomes = Vec::new();
-    for (kind, install) in [
-        (Agent::ClaudeCode, "install"),
-        (Agent::Codex, "add"),
-        (Agent::Copilot, "install"),
-    ] {
+    for kind in Agent::ALL {
         if selected.is_some_and(|agents| !agents.contains(&kind)) {
             continue;
         }
         let Some(program) = agents::find(kind.program(), only).await else {
             continue;
         };
-        let program = program.as_path();
-        let mut add: Vec<OsString> = ["mcp", "add"].map(OsString::from).to_vec();
-        if kind == Agent::ClaudeCode {
-            add.extend(["--scope", "user"].map(OsString::from));
-        }
-        add.extend(["mash", "--"].map(OsString::from));
-        add.extend(command.iter().cloned());
-        let mcp = if run(program, &["mcp", "get", "mash"]).await.is_ok() {
-            let registration = crate::blocking(move || Ok(super::installation::registration(kind)))
-                .await
-                .unwrap_or(Registration::Unknown);
-            match registration {
-                Registration::Stale { command: stale } => replace(program, kind, stale, &add).await,
-                Registration::Current | Registration::Unknown => Step::AlreadyPresent,
+        // Each agent is connected the way its own CLI allows.
+        let (mcp, plugin) = match kind {
+            Agent::ClaudeCode | Agent::Codex | Agent::Copilot => {
+                marketplace::connect(&program, kind, command, marketplace).await
             }
-        } else {
-            step(program, &add).await
-        };
-        let plugin = if crate::blocking(move || Ok(super::installation::plugin_current(kind)))
-            .await
-            .unwrap_or(false)
-        {
-            Step::AlreadyPresent
-        } else {
-            // An existing marketplace makes `add` fail; installing then still
-            // works. When installing fails too, the marketplace error is
-            // usually the cause (no network, for example), so report both.
-            let added = run(program, &["plugin", "marketplace", "add", marketplace]).await;
-            match step(
-                program,
-                &["plugin", install, "mash@mash"].map(OsString::from),
-            )
-            .await
-            {
-                // When adding the marketplace failed too, the retry repeats
-                // both steps: installing alone fails without it.
-                Step::Failed { command, message } => match added {
-                    Err(cause) => Step::Failed {
-                        command: format!(
-                            "{} && {command}",
-                            display(
-                                program,
-                                &["plugin", "marketplace", "add", marketplace].map(OsString::from)
-                            )
-                        ),
-                        message: format!(
-                            "{message} (adding the {marketplace} marketplace failed first: {cause})"
-                        ),
-                    },
-                    Ok(()) => Step::Failed { command, message },
-                },
-                done => done,
-            }
+            Agent::Opencode => opencode::connect(&program, command).await,
         };
         let files = crate::blocking(move || Ok(super::installation::edited_files(kind)))
             .await
@@ -495,32 +448,10 @@ async fn register(
             mcp,
             plugin,
             files,
-            undo: [kind.remove_mcp(), kind.remove_plugin()],
+            undo: [kind.remove_mcp().text(), kind.remove_plugin().text()],
         });
     }
     outcomes
-}
-
-/// Remove a registration whose executable is missing or another binary,
-/// then add this one through the agent's own CLI.
-async fn replace(program: &Path, agent: Agent, stale: String, add: &[OsString]) -> Step {
-    let mut remove: Vec<OsString> = ["mcp", "remove"].map(OsString::from).to_vec();
-    if agent == Agent::ClaudeCode {
-        remove.extend(["--scope", "user"].map(OsString::from));
-    }
-    remove.push("mash".into());
-    let both = format!("{} && {}", display(program, &remove), display(program, add));
-    if let Err(message) = run(program, &remove).await {
-        return Step::Stale {
-            stale,
-            command: both,
-            message,
-        };
-    }
-    match step(program, add).await {
-        Step::Done { command } => Step::Replaced { stale, command },
-        failed => failed,
-    }
 }
 
 #[cfg(test)]

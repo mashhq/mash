@@ -8,6 +8,8 @@ fn environment(root: &Path) -> Environment {
         codex: root.join(".codex"),
         claude: root.join(".claude"),
         copilot: root.join(".copilot"),
+        opencode: root.join(".config/opencode"),
+        bundle: root.join(".mash/plugin/opencode"),
         cwd: root.join("project"),
         path: std::ffi::OsString::new(),
     }
@@ -468,7 +470,7 @@ fn installation_multiple_codex_copies_are_ambiguous() {
 fn with_agent_clis(root: &Path) -> Environment {
     let mut environment = environment(root);
     let bin = root.join("bin");
-    for agent in ["claude", "codex", "copilot"] {
+    for agent in ["claude", "codex", "copilot", "opencode"] {
         write(&bin.join(agent), "discovery-only test fixture");
         #[cfg(unix)]
         {
