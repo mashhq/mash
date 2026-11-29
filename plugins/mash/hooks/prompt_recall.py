@@ -209,6 +209,8 @@ def main() -> int:
         text = context(payload)
     except Exception:  # Fail open: a nudge must never block or break a prompt.
         text = None
+    if common.hands_over(payload):  # A file read's note, due at this model call.
+        text = "\n\n".join(part for part in (text, common.collect(payload)) if part)
     if text:
         sys.stdout.write(common.reply("UserPromptSubmit", text, payload))
     else:

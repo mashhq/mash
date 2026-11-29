@@ -1,7 +1,8 @@
 """Hook for reading a file (PreToolUse for Read; in Copilot CLI, postToolUse for
-view; in Cursor, postToolUse for Read): when an agent reads a file in the
-session's project, show matching records and earlier chats, once per file and
-session.
+view; in Cursor, postToolUse for Read; in Antigravity, PostToolUse for
+read_file): when an agent reads a file in the session's project, show matching
+records and earlier chats, once per file and session. Antigravity takes nothing
+from that event, so there the note is left for the prompt hook's next run.
 
 Runs one local lexical `mash search` for the file's project-relative path and
 records which files a session was shown under the recall state directory.
@@ -136,7 +137,10 @@ def main() -> int:
         text = context(payload, end)
     except Exception:  # Fail open: recall must never block or break a read.
         text = ""
-    if text and time.monotonic() < end:
+    if text and time.monotonic() < end and common.hands_over(payload):
+        common.leave(payload, text)
+        sys.stdout.write(common.silence(payload))
+    elif text and time.monotonic() < end:
         sys.stdout.write(common.reply("PreToolUse", text, payload))
     else:
         sys.stdout.write(common.silence(payload))

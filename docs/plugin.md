@@ -111,8 +111,7 @@ chat at a time and always shows it and asks first.
 
 In Copilot CLI, OpenCode and [Antigravity](#antigravity) the note about a file
 arrives with what the agent read, just after the read, not before it.
-[Cursor](#cursor) gets no reminders with your messages, and its session and
-file hooks are experimental.
+[Cursor](#cursor) gets no reminders with your messages.
 
 Set a switch in the environment the agent starts in. Every hook does nothing,
 silently, when Mash is missing, not set up, or slow to answer, so it never
@@ -232,9 +231,9 @@ network access:
   by bare name: `mash-remember`, `mash-recall`, `mash-status`, and
   `mash-history` as elsewhere. Pick one or ask in plain words.
 - Session, prompt and file-read recall work in the Antigravity CLI. They
-  were checked with `agy` 1.5.19 in a session run against a scripted model.
-  The note about a file arrives just after the read. In the Antigravity app
-  and IDE they are untested, and may add nothing there. The search tools and
+  were checked with `agy` 1.5.19 in sessions with Gemini. The note about a
+  file arrives just after the read, before the agent's next step. In the
+  Antigravity app and IDE they are untested, and may add nothing there. The search tools and
   skills do not depend on them. The hooks need Python 3.9 or later.
 - The plugin does not ask Antigravity to save to [memory](records.md)
   unprompted: `mash` cannot yet check a quote against a running Antigravity

@@ -3,11 +3,13 @@ local hook-state utilities."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -42,11 +44,13 @@ CURSOR_FILE_FIELDS = ("file_path", "path", "target_file")
 def from_antigravity(payload: dict[str, Any]) -> dict[str, Any]:
     """An Antigravity hook payload in the shape these hooks read.
 
-    These are the fields the Antigravity CLI (agy 1.5.19) sent in a session
-    run against a scripted model: `conversationId`, `workspacePaths` (the
-    first is taken as the project) and, for `PreInvocation`, `lastUserInput`
-    with `invocationNum`. That event fires before every model call, so the
-    prompt is passed on only for a turn's first call (`invocationNum == 0`).
+    These are the fields the Antigravity CLI (agy 1.5.19) sent in sessions
+    run against a scripted model and against Gemini: `conversationId`,
+    `workspacePaths` (the first is taken as the project) and, for
+    `PreInvocation`, `lastUserInput` with `invocationNum`. That event fires
+    before every model call, so the prompt is passed on only for a turn's
+    first call (`invocationNum == 0`); later calls only deliver what a
+    `PostToolUse` hook left for them (see `leave`).
     `PostToolUse` carries `toolCall` with the tool's `name` and `args`; the
     CLI reads a file with `read_file` and names it `Path`. The IDE's
     `view_file` and `AbsolutePath` are from Google's documentation and have
@@ -142,9 +146,10 @@ def reply(event: str, text: str, payload: Any) -> str:
 
     Copilot CLI reads `additionalContext` at the top level of its own events'
     output and drops Claude's `hookSpecificOutput` wrapper for session start and
-    prompts, so each host gets the shape it honours. Antigravity's documented
-    way to add context is a system message among `injectSteps`, and Cursor's
-    is `additional_context`; both reached the model in live CLI sessions.
+    prompts, so each host gets the shape it honours. Antigravity's way to add
+    context is a system message among `injectSteps`, which it takes from
+    `SessionStart` and `PreInvocation` only, and Cursor's is
+    `additional_context`; both reached the model in live CLI sessions.
     """
     host = payload.get(HOST) if isinstance(payload, dict) else None
     if host == COPILOT:
@@ -164,6 +169,55 @@ def silence(payload: Any) -> str:
     its CLI takes an empty object as nothing to add."""
     quiet = isinstance(payload, dict) and payload.get(HOST) in (ANTIGRAVITY, CURSOR)
     return "{}" if quiet else ""
+
+
+def hands_over(payload: Any) -> bool:
+    """Whether this host's file-read event cannot add context itself."""
+    return isinstance(payload, dict) and payload.get(HOST) == ANTIGRAVITY
+
+
+def _left(payload: Any) -> Path | None:
+    session = payload.get("session_id") if isinstance(payload, dict) else None
+    if not isinstance(session, str) or not session:
+        return None
+    name = hashlib.sha256(session.encode()).hexdigest()[:24]
+    return state_dir() / "pending" / f"{name}.txt"
+
+
+def leave(payload: Any, text: str) -> None:
+    """Keep `text` for the session's next model call.
+
+    Antigravity rejects any output but `{}` from `PostToolUse` (its log says
+    `unknown field "injectSteps"`), and runs `PreInvocation` before the model
+    call that follows the tool, so a file read's note is left here for
+    `collect` to hand over. Notes left a day ago were never collected.
+    """
+    path = _left(payload)
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    cutoff = time.time() - 24 * 3600
+    for old in path.parent.glob("*.txt"):
+        try:
+            if old.stat().st_mtime < cutoff:
+                old.unlink(missing_ok=True)
+        except OSError:
+            pass  # Another hook removed it.
+    with path.open("a", encoding="utf-8") as file:
+        file.write(text + "\n")
+
+
+def collect(payload: Any) -> str:
+    """What `leave` kept for this session, removed as it is read."""
+    path = _left(payload)
+    if path is None:
+        return ""
+    try:
+        text = path.read_text(encoding="utf-8")
+        path.unlink(missing_ok=True)
+    except OSError:
+        return ""
+    return text.strip()
 
 
 class MashError(Exception):
