@@ -53,10 +53,10 @@ it to `PATH`, then rerun the command above.
 
 Mash 0.2.0 and later include guided GitHub Copilot CLI setup. In v0.1.1-alpha
 and earlier, [connect Copilot CLI manually](plugin.md#github-copilot-cli).
-OpenCode and Antigravity setup arrive in the release after 0.3.2; see what
+OpenCode and Antigravity setup arrived in 0.3.3; see what
 differs for [OpenCode](plugin.md#opencode) and for
 [Antigravity](plugin.md#antigravity), which is connected through its `agy`
-CLI. Cursor setup arrives in releases after 0.3.2 too, and
+CLI. Cursor setup arrived in 0.3.3 too, and
 [works differently](plugin.md#cursor): Cursor needs no command-line program,
 and is offered when Cursor is installed.
 
