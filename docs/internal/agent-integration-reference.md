@@ -252,6 +252,8 @@ Observed with Copilot CLI 1.0.106 on 2026-11-20, by loading probe plugins with
 ## OpenCode plugin
 
 Observed with OpenCode 1.18.10 on 2026-11-29, in a throwaway home on macOS.
+OpenCode 2 (2.4.1 is what Homebrew installs) is a rewrite: see the end of
+this section.
 OpenCode differs from the other three in ways that shape the integration:
 
 - **Commands.** `opencode mcp add mash -- <mash> mcp` and
@@ -298,6 +300,22 @@ OpenCode differs from the other three in ways that shape the integration:
   name `read` and `args.filePath` come from OpenCode's types. Memory backfill
   refuses OpenCode. A project `.opencode/` config is not inspected, only
   `opencode.json(c)` in the working directory. Windows is untested.
+- **OpenCode 2.** From its 2.4.1 source and migration guide, and one
+  `mash init` against 2.4.1 that failed before this was handled:
+  `opencode plugin -g` is gone (`plugin add` takes an npm or Git package
+  only), V1 plugin implementations do not run, the config key is `plugins`,
+  and a local plugin is a directory named there or under `.opencode/plugins/`.
+  `opencode mcp add` writes to the working directory's config unless given
+  `--global`, under `mcp.servers.NAME`, with `disabled` for V1's `enabled`;
+  V2 still reads V1's `mcp.NAME`. So `setup/opencode.rs` asks
+  `opencode --version` (`opencode v2.4.1`; V1 prints the bare number), and
+  for 2 or later passes `--global` and returns the plugin step as `failed`
+  with the reason. `installation/opencode.rs` reads both places; a
+  registration under `mcp.servers` marks the plugin `unverified` with no
+  remedy. Not handled: a V1 config kept across an upgrade to V2 still looks
+  fully connected, because the report runs no agent CLI. A V2 plugin needs
+  the new API and a way to register a local directory, for which V2 has no
+  command (Beads).
 
 ## Antigravity plugin
 

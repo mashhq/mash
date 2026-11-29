@@ -199,6 +199,7 @@ If they chose Copilot CLI and installed v0.1.1-alpha or earlier, follow the
 [manual Copilot connection](https://getmash.io/plugin/#github-copilot-cli).
 OpenCode is connected by releases after 0.3.2; its skills are named
 `mash-…` and [removal is by hand](https://getmash.io/plugin/#opencode).
+[OpenCode 2 gets the search tools but no plugin yet](https://getmash.io/plugin/#opencode-2).
 Antigravity is connected by releases after 0.3.2 too, and only where its
 `agy` CLI is installed; its skills are named `mash-…`, and its
 [recall is checked in the CLI only](https://getmash.io/plugin/#antigravity).

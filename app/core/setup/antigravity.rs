@@ -23,7 +23,7 @@ pub(super) async fn connect(program: &Path, command: &[OsString]) -> (Step, Step
     })
     .await
     .unwrap_or((false, false));
-    let mcp = register_by_adding(Agent::Antigravity, program, command, registered, home).await;
+    let mcp = register_by_adding(Agent::Antigravity, program, command, registered, home, &[]).await;
 
     // The folder is rewritten every time: it is Mash's own. Antigravity
     // loads its copy, so that is installed again whenever it differs from

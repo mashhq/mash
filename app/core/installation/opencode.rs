@@ -5,6 +5,10 @@
 //! by default. `OpenCode` reads both, the `.jsonc` over the `.json`, and joins
 //! their `plugin` lists. `opencode mcp add` writes `mcp.mash` and
 //! `opencode plugin -g` appends the folder to `plugin`; Mash only reads them.
+//!
+//! `OpenCode` 2 still reads that config, and its own `mcp add --global`
+//! writes `mcp.servers.mash`. It has a new plugin API that Mash's plugin is
+//! not written for, so a registration in that place means no plugin is due.
 use super::clients::{Server, inspect_server, project_override};
 use super::{Client, Component, Environment, State, plugin, read_bytes};
 use crate::core::setup::bundle::{self, Condition, Kind};
@@ -23,9 +27,44 @@ const REPAIR: &str = "Run `mash init`, then restart OpenCode.";
 #[derive(Default, Deserialize)]
 struct Config {
     #[serde(default)]
-    mcp: BTreeMap<String, McpServer>,
+    mcp: Mcp,
     #[serde(default)]
     plugin: Vec<Plugin>,
+}
+
+/// `mcp` holds servers by name in `OpenCode` 1, and in `OpenCode` 2 a
+/// `servers` table beside settings such as `timeout`.
+#[derive(Default, Deserialize)]
+struct Mcp {
+    #[serde(default)]
+    servers: BTreeMap<String, McpServer>,
+    #[serde(flatten)]
+    named: BTreeMap<String, Named>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Named {
+    Server(McpServer),
+    Other(serde::de::IgnoredAny),
+}
+
+impl Mcp {
+    /// The registration called `name` and whether it is in `OpenCode` 2's
+    /// place, which that version reads first.
+    fn take(&mut self, name: &str) -> Option<(McpServer, bool)> {
+        if let Some(server) = self.servers.remove(name) {
+            return Some((server, true));
+        }
+        match self.named.remove(name) {
+            Some(Named::Server(server)) => Some((server, false)),
+            _ => None,
+        }
+    }
+
+    fn names(&self, name: &str) -> bool {
+        self.servers.contains_key(name) || matches!(self.named.get(name), Some(Named::Server(_)))
+    }
 }
 
 #[derive(Clone, Default, Deserialize)]
@@ -38,6 +77,8 @@ struct McpServer {
     #[serde(default)]
     environment: BTreeMap<String, String>,
     enabled: Option<bool>,
+    /// `OpenCode` 2's inverse of `enabled`.
+    disabled: Option<bool>,
     url: Option<String>,
 }
 
@@ -57,7 +98,7 @@ impl McpServer {
             command: command.next(),
             args: command.collect(),
             env: self.environment,
-            enabled: self.enabled,
+            enabled: self.enabled.or(self.disabled.map(|disabled| !disabled)),
             url: self.url,
             transport: self.transport,
             ..Server::default()
@@ -71,6 +112,8 @@ struct Global {
     server: Option<(McpServer, PathBuf)>,
     /// Whether `plugin` names Mash's folder.
     listed: bool,
+    /// Whether the registration is where `OpenCode` 2 writes it.
+    second: bool,
     /// The file `opencode mcp add` and `opencode plugin -g` write to.
     path: PathBuf,
     /// Files that could not be read, and why.
@@ -98,6 +141,7 @@ fn global(environment: &Environment) -> Global {
     let mut found = Global {
         server: None,
         listed: false,
+        second: false,
         // With no config yet, OpenCode creates `opencode.jsonc`.
         path: environment.opencode.join(FILES[1]),
         unreadable: Vec::new(),
@@ -111,8 +155,9 @@ fn global(environment: &Environment) -> Global {
                 found.listed |= config.plugin.iter().any(|entry| {
                     matches!(entry, Plugin::Named(entry) if names(entry, &environment.bundle))
                 });
-                if let Some(server) = config.mcp.remove("mash") {
+                if let Some((server, second)) = config.mcp.take("mash") {
                     found.server = Some((server, path));
+                    found.second = second;
                 }
             }
             Ok(None) => {}
@@ -142,6 +187,14 @@ pub(super) fn inspect(client: &mut Client, environment: &Environment) {
     client.expected |= global.server.is_some() || global.listed;
     if global.listed {
         inspect_bundle(client, environment);
+    } else if global.second {
+        client.add(
+            Component::Plugin,
+            State::Unverified,
+            Some(&global.path),
+            "OpenCode 2 has a new plugin API that Mash's plugin is not written for yet, so its skills and recall are not added. The search tools work through the mash server.",
+            None,
+        );
     } else {
         client.add(
             Component::Plugin,
@@ -162,7 +215,7 @@ pub(super) fn inspect(client: &mut Client, environment: &Environment) {
             continue;
         }
         match read_config(&path) {
-            Ok(Some(project)) if project.mcp.contains_key("mash") => {
+            Ok(Some(project)) if project.mcp.names("mash") => {
                 project_override(client, &path);
             }
             Err(message) => {
