@@ -2998,7 +2998,7 @@
             "$ref": "#/components/schemas/SetupAgent"
           },
           "files": {
-            "description": "The settings files and plugin directories the agent's own CLI edits.",
+            "description": "The settings files and plugin directories the agent's own CLI edits,\nand the plugin folder Mash writes for an agent without a marketplace.",
             "items": {
               "type": "string"
             },
@@ -3011,7 +3011,7 @@
             "$ref": "#/components/schemas/InitStep"
           },
           "undo": {
-            "description": "The agent CLI commands that remove what `init` added.",
+            "description": "What removes the MCP registration and the plugin `init` added: the\nagent CLI's commands, or what to delete by hand where it has none.",
             "items": {
               "type": "string"
             },
@@ -6114,7 +6114,8 @@
         "enum": [
           "codex",
           "claude-code",
-          "copilot"
+          "copilot",
+          "opencode"
         ],
         "type": "string"
       },

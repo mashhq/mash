@@ -344,15 +344,20 @@ pub(crate) async fn output(
     .await
 }
 
-/// [`output`], with `path` as the helper's PATH.
+/// [`output`], with `path` as the helper's PATH, started in `directory`
+/// when one is given.
 pub(crate) async fn output_with_path(
     program: impl AsRef<std::ffi::OsStr>,
     args: &[impl AsRef<std::ffi::OsStr>],
     limit: std::time::Duration,
     path: &std::ffi::OsStr,
+    directory: Option<&std::path::Path>,
 ) -> Result<std::process::Output, Failure> {
     let mut command = tokio::process::Command::new(program.as_ref());
     command.env("PATH", path);
+    if let Some(directory) = directory {
+        command.current_dir(directory);
+    }
     finish(command, program.as_ref(), args, limit).await
 }
 

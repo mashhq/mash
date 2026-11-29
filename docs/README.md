@@ -46,7 +46,7 @@ New here? Follow the [quick start](../README.md#quick-start).
 ### Agents and memory
 
 - [Check which agent histories Mash reads and which agents it connects to](supported-agents.md)
-- [Use Mash with your agent](agents.md): Claude Code, Codex or Copilot
+- [Use Mash with your agent](agents.md): Claude Code, Codex, Copilot or OpenCode
 - [Use the plugin's skills, commands and hooks](plugin.md)
 - [Pick up where you left off or leave a handoff](pick-up-work.md)
 - [Use Mash memory](records.md) to save decisions and revisit the messages behind them

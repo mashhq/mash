@@ -1,0 +1,7 @@
+{
+  "name": "mash-opencode",
+  "version": "0.0.0",
+  "description": "Mash for OpenCode: skills and session recall. Written by `mash init`; edits here are replaced.",
+  "type": "module",
+  "main": "index.js"
+}

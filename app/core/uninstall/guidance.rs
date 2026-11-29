@@ -2,7 +2,7 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use super::{Binary, Content, Outcome, Request, Response, ServiceKind};
+use super::{Binary, Content, Outcome, Removal, Request, Response, ServiceKind};
 use crate::core::output::text::safe;
 
 impl Response {
@@ -35,8 +35,14 @@ impl Response {
             ] {
                 if let Some(step) = step {
                     report_step(&mut output, &format!("{label} from {name}"), &step.outcome);
-                    if matches!(step.outcome, Outcome::Failed { .. }) {
-                        let _ = writeln!(output, "  Command `{}`", step.command);
+                    match (&step.outcome, step.removal) {
+                        (Outcome::Failed { .. }, Removal::Command(command)) => {
+                            let _ = writeln!(output, "  Command `{command}`");
+                        }
+                        (_, Removal::ByHand(instruction)) => {
+                            let _ = writeln!(output, "  {instruction}");
+                        }
+                        _ => {}
                     }
                 }
             }
@@ -50,6 +56,7 @@ impl Response {
                 Content::Tokens => "saved tokens",
                 Content::Dashboard => "dashboard service settings and logs",
                 Content::HookState => "agent hook state",
+                Content::AgentPlugin => "the plugin folder written for OpenCode",
                 Content::UsageLog => "the usage log",
             };
             report_step(
@@ -91,6 +98,7 @@ fn report_step(output: &mut String, label: &str, outcome: &Outcome) {
     let _ = match outcome {
         Outcome::Planned => writeln!(output, "Would remove {label}"),
         Outcome::Removed => writeln!(output, "Removed {label}"),
+        Outcome::ByHand => writeln!(output, "Remove {label} yourself: its CLI has no command"),
         Outcome::Failed { message } => {
             writeln!(output, "Failed to remove {label}\n  {}", safe(message))
         }
@@ -235,7 +243,7 @@ mod tests {
                 agent: Agent::Codex,
                 mcp: None,
                 plugin: Some(Step {
-                    command: "codex plugin remove mash@mash",
+                    removal: Removal::Command("codex plugin remove mash@mash"),
                     outcome: if applied {
                         Outcome::Failed {
                             message: "offline\n\x1b[2J".to_owned(),

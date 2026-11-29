@@ -25,9 +25,12 @@ def resolve_binary() -> str | None:
     return None
 
 
-# Marks a payload that came from Copilot CLI's own hook events.
+# Names the agent a payload came from, when it is not Claude Code or Codex:
+# Copilot CLI's own hook events are marked in `from_host`, and Mash's OpenCode
+# plugin (`plugins/mash/opencode/index.js`) sends the field itself.
 HOST = "mash_host"
 COPILOT = "copilot"
+OPENCODE = "opencode"
 
 
 def from_host(payload: Any) -> Any:
@@ -36,7 +39,9 @@ def from_host(payload: Any) -> Any:
     Claude Code and Codex send snake_case fields and Claude's tool names.
     Copilot CLI's own events (`sessionStart`, `userPromptSubmitted`,
     `postToolUse`) send camelCase fields, call the tool that reads a file
-    `view`, and name the file `path`. Anything else is returned unchanged.
+    `view`, and name the file `path`. Anything else is returned unchanged:
+    Mash's OpenCode plugin already sends the snake_case shape, with `HOST`
+    set so that saving is offered only by a binary that can cite its sessions.
     """
     if not isinstance(payload, dict) or "sessionId" not in payload:
         return payload

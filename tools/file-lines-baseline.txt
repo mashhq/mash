@@ -3,13 +3,10 @@
 # (python3 tools/check_file_lines.py --update). Do not add files.
 627 app/core.rs
 525 app/core/doctor.rs
-689 app/core/installation.rs
-711 app/core/installation/clients.rs
-506 app/core/installation/plugin.rs
+660 app/core/installation.rs
+594 app/core/installation/clients.rs
 701 app/core/qdrant.rs
 618 app/core/search.rs
-525 app/core/setup.rs
-539 app/core/uninstall.rs
 784 app/remote.rs
 553 cli/cli.rs
 827 crates/mash-dash/src/assistant.rs

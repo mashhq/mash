@@ -167,18 +167,14 @@ async fn describe(state: &Dash) -> Result<Setup, AppError> {
     .await
     .unwrap_or_else(|_| Err(AppError::internal("read setup")))?;
     let observed = views::qdrant::reachability(&current.qdrant).await;
-    let integrations = [
-        (Agent::ClaudeCode, "claude", config::Agent::ClaudeCode),
-        (Agent::Codex, "codex", config::Agent::Codex),
-        (Agent::Copilot, "copilot", config::Agent::Copilot),
-    ]
-    .into_iter()
-    .map(|(agent, program, recorded)| Integration {
-        agent,
-        installed: core::setup::which(program).is_some(),
-        connected: current.connected_agents.contains(&recorded),
-    })
-    .collect();
+    let integrations = Agent::ALL
+        .into_iter()
+        .map(|agent| Integration {
+            agent,
+            installed: core::setup::which(agent.program()).is_some(),
+            connected: current.connected_agents.contains(&agent),
+        })
+        .collect();
     Ok(Setup {
         file,
         editable: editable(state),

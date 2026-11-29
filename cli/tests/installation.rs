@@ -359,7 +359,7 @@ fn installation_names_the_repair_and_fails_for_a_required_agent_that_is_not_conn
 #[test]
 fn installation_probe_fails_for_missing_required_agent_integrations() {
     let root = tempfile::tempdir().unwrap();
-    for agent in ["claude-code", "codex", "copilot"] {
+    for agent in ["claude-code", "codex", "copilot", "opencode"] {
         let (code, value) = report(isolated(root.path()).args([
             "status",
             "--installation",
@@ -553,4 +553,52 @@ fn installation_probe_timeout_terminates_child_and_keeps_help_passive() {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     panic!("timed-out probe child survived CLI exit: {}", pid.trim());
+}
+
+/// `OpenCode` keeps its global config under `$XDG_CONFIG_HOME/opencode`, as
+/// JSON with comments, and its registration's command is one list.
+#[cfg(unix)]
+#[test]
+fn installation_reads_opencode_config_under_the_xdg_config_home() {
+    let root = tempfile::tempdir().unwrap();
+    let config = root.path().join("config/opencode/opencode.jsonc");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    std::fs::write(
+        &config,
+        "{\n  // registered by hand\n  \"mcp\": { \"mash\": { \"type\": \"local\", \"command\": [\"/bin/true\", \"mcp\"], }, },\n}\n",
+    )
+    .unwrap();
+    // Unnamed, the registration alone makes OpenCode expected.
+    let (code, value) = report(
+        isolated(root.path())
+            .env("PATH", agent_path(root.path(), "opencode"))
+            .args(["status", "--installation"]),
+    );
+    assert_eq!(code, 1, "{value}");
+    let summary = &value["summary"]["clients"][3];
+    assert_eq!(summary["agent"], "opencode", "{value}");
+    assert_eq!(summary["expected"], true, "{value}");
+    assert_eq!(summary["connection"], "mcp-only", "{value}");
+    assert_eq!(summary["missing"], serde_json::json!(["plugin"]), "{value}");
+    let findings = value["clients"][3]["findings"].as_array().unwrap();
+    let mcp = findings
+        .iter()
+        .find(|finding| finding["component"] == "mcp")
+        .unwrap();
+    assert_eq!(mcp["state"], "present", "{value}");
+    assert_eq!(mcp["path"], serde_json::json!(config), "{value}");
+    // The plugin is a folder `mash init` writes, not a marketplace install.
+    assert_eq!(value["summary"]["next_action"], "mash init", "{value}");
+
+    // A home-relative default is not used when XDG_CONFIG_HOME is set.
+    std::fs::remove_file(&config).unwrap();
+    let elsewhere = root.path().join(".config/opencode/opencode.json");
+    std::fs::create_dir_all(elsewhere.parent().unwrap()).unwrap();
+    std::fs::write(
+        &elsewhere,
+        r#"{"mcp":{"mash":{"type":"local","command":["/bin/true"]}}}"#,
+    )
+    .unwrap();
+    let value = json(isolated(root.path()).args(["status", "--installation"]));
+    assert_eq!(value["summary"]["clients"][3]["expected"], false, "{value}");
 }

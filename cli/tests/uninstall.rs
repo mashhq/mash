@@ -4,7 +4,7 @@
 
 use super::*;
 
-/// A home where Mash is set up and all three agents are connected, with stand-in
+/// A home where Mash is set up and three agents are connected, with stand-in
 /// agent CLIs that log their calls. `plugin` is the exit status of their
 /// plugin commands.
 fn fixture(plugin: i32) -> (tempfile::TempDir, Vec<(&'static str, String)>) {
@@ -268,4 +268,58 @@ fn uninstall_disconnects_github_copilot_through_its_own_cli() {
     );
     // Mash never edits Copilot's own files; its CLI does.
     assert!(home.join(".copilot/config.json").exists());
+}
+
+#[test]
+fn uninstall_names_the_opencode_entries_it_cannot_remove() {
+    let (root, env) = fixture(0);
+    let home = root.path();
+    // OpenCode alone, connected as `mash init` leaves it.
+    std::fs::remove_file(home.join(".claude.json")).unwrap();
+    std::fs::remove_dir_all(home.join(".claude/plugins")).unwrap();
+    std::fs::remove_dir_all(home.join(".codex")).unwrap();
+    std::fs::remove_dir_all(home.join(".copilot")).unwrap();
+    let bundle = home.join(".mash/plugin/opencode");
+    std::fs::create_dir_all(&bundle).unwrap();
+    std::fs::write(bundle.join("index.js"), "export default async () => ({})").unwrap();
+    let config = home.join(".config/opencode/opencode.jsonc");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    let text = format!(
+        "{{\n  // OpenCode's own file\n  \"mcp\": {{ \"mash\": {{ \"type\": \"local\", \"command\": [\"mash\", \"mcp\"], }} }},\n  \"plugin\": [{}],\n}}\n",
+        serde_json::json!(bundle)
+    );
+    std::fs::write(&config, &text).unwrap();
+    // A stand-in that would log any call: there is none to make.
+    let script = home.join("bin/opencode");
+    std::fs::copy(home.join("bin/copilot"), &script).unwrap();
+
+    let (code, plan) = uninstall(&env, &[]);
+    assert_eq!(code, Some(0), "{plan}");
+    let agent = &plan["agents"][0];
+    assert_eq!(agent["agent"], "opencode", "{plan}");
+    for (step, entry) in [("mcp", "\"mcp\""), ("plugin", "\"plugin\"")] {
+        assert_eq!(agent[step]["outcome"]["state"], "by-hand", "{plan}");
+        assert!(agent[step].get("command").is_none(), "{plan}");
+        let instruction = agent[step]["by_hand"].as_str().unwrap();
+        assert!(instruction.contains(entry), "{instruction}");
+    }
+    assert!(
+        plan["paths"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["content"] == "agent-plugin" && item["outcome"]["state"] == "planned"),
+        "{plan}"
+    );
+
+    // Mash removes the folder it wrote and leaves OpenCode's file alone;
+    // the two entries stay named, and that is not a failed step.
+    let (code, done) = uninstall(&env, &["--yes"]);
+    assert_eq!(code, Some(0), "{done}");
+    assert_eq!(done["agents"][0]["mcp"]["outcome"]["state"], "by-hand");
+    assert_eq!(done["agents"][0]["plugin"]["outcome"]["state"], "by-hand");
+    assert!(!bundle.exists());
+    assert!(!home.join(".mash").exists(), "{done}");
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), text);
+    assert!(!home.join("calls.log").exists());
 }

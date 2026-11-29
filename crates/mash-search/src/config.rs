@@ -19,7 +19,7 @@ pub mod setup;
 #[cfg(test)]
 mod tests;
 
-pub use agent::Agent;
+pub use agent::{Agent, PluginSource, Removal};
 pub use assistant::Assistant;
 pub use document::validate_identifier;
 pub use embeddings::Embeddings;

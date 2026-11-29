@@ -1,4 +1,4 @@
-//! Finding and running the agent CLIs (`claude`, `codex`, `copilot`) that
+//! Finding and running the agent CLIs (`claude`, `codex`, `copilot`, `opencode`) that
 //! `mash init` registers Mash with.
 //!
 //! A terminal has the user's full PATH, but a dashboard started by the
@@ -115,6 +115,7 @@ fn usual_folders(home: Option<&Path>) -> Vec<PathBuf> {
         for relative in [
             ".local/bin",
             ".claude/local",
+            ".opencode/bin",
             ".npm-global/bin",
             ".bun/bin",
             ".volta/bin",
@@ -224,8 +225,18 @@ pub(super) fn display(program: &Path, arguments: &[OsString]) -> String {
 }
 
 pub(super) async fn step(program: &Path, arguments: &[OsString]) -> super::Step {
+    step_in(program, arguments, None).await
+}
+
+/// [`step`], started in `directory`: for a CLI whose user-level commands
+/// would otherwise act on the project Mash happens to be run in.
+pub(super) async fn step_in(
+    program: &Path,
+    arguments: &[OsString],
+    directory: Option<&Path>,
+) -> super::Step {
     let command = display(program, arguments);
-    match run(program, arguments).await {
+    match run_in(program, arguments, directory).await {
         Ok(()) => super::Step::Done { command },
         Err(message) => super::Step::Failed { command, message },
     }
@@ -233,9 +244,18 @@ pub(super) async fn step(program: &Path, arguments: &[OsString]) -> super::Step 
 
 /// Run an agent CLI with the search path as its PATH.
 pub(crate) async fn run(program: &Path, arguments: &[impl AsRef<OsStr>]) -> Result<(), String> {
+    run_in(program, arguments, None).await
+}
+
+async fn run_in(
+    program: &Path,
+    arguments: &[impl AsRef<OsStr>],
+    directory: Option<&Path>,
+) -> Result<(), String> {
     use crate::service::Failure;
     let path = child_path(program);
-    match crate::service::output_with_path(program, arguments, AGENT_TIMEOUT, &path).await {
+    let limit = AGENT_TIMEOUT;
+    match crate::service::output_with_path(program, arguments, limit, &path, directory).await {
         Err(Failure::TimedOut { after, .. }) => {
             Err(format!("timed out after {} seconds", after.as_secs()))
         }

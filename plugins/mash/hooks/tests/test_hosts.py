@@ -1,5 +1,6 @@
-"""The hooks under Copilot CLI's own events: its payload shape, the output it
-honours, and saving only when the binary can cite its sessions."""
+"""The hooks under Copilot CLI's own events and under Mash's OpenCode plugin:
+each host's payload shape, the output it honours, and saving only when the
+binary can cite its sessions."""
 
 from __future__ import annotations
 
@@ -77,7 +78,9 @@ class Shapes(unittest.TestCase):
         )
 
 
-class UnderCopilot(unittest.TestCase):
+class Hosted(unittest.TestCase):
+    """A project and a stand-in Mash for running the hook scripts."""
+
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -106,6 +109,8 @@ class UnderCopilot(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         return json.loads(result.stdout) if result.stdout else {}
 
+
+class UnderCopilot(Hosted):
     def test_file_read_recall_arrives_as_top_level_context(self) -> None:
         payload = {
             "sessionId": "current",
@@ -158,6 +163,47 @@ class UnderCopilot(unittest.TestCase):
         output = self.run_hook("session_start.py", payload)
         self.assertEqual(list(output), ["additionalContext"])
         self.assertIn("Mash memory:", output["additionalContext"])
+
+
+class UnderOpencode(Hosted):
+    """Mash's OpenCode plugin sends the shape the hooks already read, marked
+    with its host, and reads the reply Claude Code's hooks get."""
+
+    def payload(self, **fields: Any) -> dict[str, Any]:
+        return {
+            "session_id": "ses_current",
+            "cwd": str(self.repo),
+            common.HOST: common.OPENCODE,
+            **fields,
+        }
+
+    def test_payload_is_left_as_sent(self) -> None:
+        payload = self.payload(tool_name="Read")
+        self.assertIs(common.from_host(payload), payload)
+
+    def test_file_read_recall_arrives_wrapped(self) -> None:
+        payload = self.payload(
+            tool_name="Read", tool_input={"file_path": str(self.large)}
+        )
+        output = self.run_hook("file_context.py", payload)
+        context = output["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("app/schema.sql", context)
+
+    def test_saving_waits_for_a_binary_that_cites_opencode_sessions(self) -> None:
+        prompt = self.payload(prompt="From now on, always run the linter first.")
+        start = self.payload(source="startup")
+        # This binary reads other hosts' sessions, not OpenCode's: an agent
+        # told to cite its session would have the citation refused.
+        self.env["FAKE_SESSIONS"] = "claude-code,codex,copilot"
+        self.assertEqual(self.run_hook("prompt_recall.py", prompt), {})
+        self.assertEqual(self.run_hook("session_start.py", start), {})
+        # One that lists OpenCode gets the same instructions as the others.
+        self.env["FAKE_SESSIONS"] = "claude-code,codex,copilot,opencode"
+        output = self.run_hook("prompt_recall.py", prompt)
+        context = output["hookSpecificOutput"]["additionalContext"]
+        self.assertIn('"session_id":"ses_current"', context)
+        output = self.run_hook("session_start.py", start)
+        self.assertIn("Mash memory:", output["hookSpecificOutput"]["additionalContext"])
 
 
 if __name__ == "__main__":

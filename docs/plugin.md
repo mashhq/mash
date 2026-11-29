@@ -1,6 +1,6 @@
-# The Mash plugin for Claude Code, Codex and Copilot
+# The Mash plugin for Claude Code, Codex, Copilot and OpenCode
 
-The Mash plugin lets Claude Code, Codex, or GitHub Copilot CLI look up previous
+The Mash plugin lets Claude Code, Codex, GitHub Copilot CLI, or OpenCode look up previous
 work as you chat, save a decision when you ask, and open the Mash dashboard.
 It adds skills and hooks. Mash’s [MCP server](mcp.md) gives the agent the
 search tools those skills use. You can also use MCP on its own and ask the agent
@@ -82,7 +82,8 @@ if the agent cannot find Mash.
 | `mash-history` | `/mash:mash-history`, or just ask | pick the `mash-history` skill, or just ask | Searches your past chats and answers with the messages behind the result. The agent also uses it unprompted when you refer to earlier work. |
 
 GitHub Copilot CLI loads the same skills. There, name the skill or ask
-in plain words.
+in plain words. In [OpenCode](#opencode) each skill has a `mash-` prefix:
+`mash-remember`, `mash-status`, and so on.
 
 You do not need the commands for everyday use. Ask in plain words:
 
@@ -107,8 +108,8 @@ chat at a time and always shows it and asks first.
 | You state a lasting decision or preference | Reminds the agent how to save it. A session that runs long without saving anything gets one reminder at most every fifteen minutes | `MASH_RECORD_CAPTURE=off` |
 | The agent reads a file in the project | Shows records and earlier chats about that file, once per file and session | `MASH_FILE_RECALL=off` |
 
-In Copilot CLI the note about a file arrives with what the agent read, just
-after the read, not before it.
+In Copilot CLI and OpenCode the note about a file arrives with what the agent
+read, just after the read, not before it.
 
 Set a switch in the environment the agent starts in. Every hook does nothing,
 silently, when Mash is missing, not set up, or slow to answer, so it never
@@ -134,6 +135,8 @@ codex plugin remove mash@mash
 copilot plugin uninstall mash@mash
 ```
 
+For OpenCode, rerun `mash init` to update the plugin, and
+[remove it by hand](#opencode).
 To remove the search tools too, [disconnect the agent](agents.md#disconnect-an-agent).
 
 ## GitHub Copilot CLI
@@ -174,6 +177,35 @@ copilot mcp remove mash
   recalls but does not ask Copilot to save.
 - On Windows the Copilot hooks run through PowerShell and call `python`.
   The hooks have no recorded Windows verification yet.
+
+## OpenCode
+
+Mash releases after 0.3.2 connect OpenCode from `mash init` when `opencode`
+is on your `PATH`. OpenCode has no plugin marketplace that carries Mash, so
+the plugin comes with `mash` itself and needs no network access:
+
+- `mash init` writes the plugin to `~/.mash/plugin/opencode` and registers
+  that folder with `opencode plugin -g`. It registers the search tools with
+  `opencode mcp add mash`. Both commands edit OpenCode's own config,
+  `~/.config/opencode/opencode.json` or `opencode.jsonc`.
+- Rerun `mash init` after upgrading Mash to refresh the folder.
+  `mash status --installation` says when it is out of date.
+- Skills have a `mash-` prefix, because OpenCode lists skills by bare name:
+  `mash-remember`, `mash-recall`, `mash-status`, and `mash-history` as
+  elsewhere. Pick one or ask in plain words.
+- Session, prompt and file-read recall work as in the table above. The hooks
+  need Python 3.9 or later and are untested on Windows.
+- The plugin recalls but does not ask OpenCode to save to
+  [memory](records.md) unprompted: `mash` cannot yet check a quote against a
+  running OpenCode session. You can still ask it to remember something once
+  the chat is indexed.
+- `mash init --backfill-memory` does not accept OpenCode.
+
+OpenCode has no command that removes a server or a plugin. To disconnect,
+delete the `"mash"` entry under `"mcp"` and the line naming
+`~/.mash/plugin/opencode` under `"plugin"` in OpenCode's config file.
+[`mash uninstall`](uninstall.md) removes the folder Mash wrote and names
+those two entries; it never edits OpenCode's file.
 
 ## Check that it is working
 
