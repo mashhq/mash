@@ -74,7 +74,7 @@ test("a guide shows its screenshots and the agent list uses tiles, answers and m
     first.getByRole("row", { name: /^Claude Code/ }).locator(".mash-answer.yes"),
   ).toHaveText("Yes");
   // A dash in the connect column is a minus that reads aloud as no.
-  await expect(first.getByRole("row", { name: /^OpenCode/ }).locator(".mash-answer.no")).toHaveText(
+  await expect(first.getByRole("row", { name: /^Cursor/ }).locator(".mash-answer.no")).toHaveText(
     "No",
   );
   // The tested-with table heads its system columns with their marks.

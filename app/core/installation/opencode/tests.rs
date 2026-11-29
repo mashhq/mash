@@ -1,4 +1,7 @@
-use super::super::{Agent, Connection, Expectation, Registration, clients, collect};
+use super::super::{Agent, collect};
+// The tests that run a stand-in `opencode` need Unix permissions.
+#[cfg(unix)]
+use super::super::{Connection, Expectation, Registration, clients};
 use super::*;
 
 /// An environment whose PATH has a stand-in `opencode` and the system's
