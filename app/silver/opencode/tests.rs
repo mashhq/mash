@@ -5,6 +5,7 @@ use crate::storage::Storage;
 mod enrichment;
 mod memory;
 mod parts;
+mod stored;
 
 // Required columns from upstream core/session/sql.ts and core/project/sql.ts.
 const SCHEMA: &str = "PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;

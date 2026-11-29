@@ -300,22 +300,33 @@ OpenCode differs from the other three in ways that shape the integration:
   name `read` and `args.filePath` come from OpenCode's types. Memory backfill
   refuses OpenCode. A project `.opencode/` config is not inspected, only
   `opencode.json(c)` in the working directory. Windows is untested.
-- **OpenCode 2.** From its 2.4.1 source and migration guide, and one
-  `mash init` against 2.4.1 that failed before this was handled:
-  `opencode plugin -g` is gone (`plugin add` takes an npm or Git package
-  only), V1 plugin implementations do not run, the config key is `plugins`,
-  and a local plugin is a directory named there or under `.opencode/plugins/`.
+- **OpenCode 2.** From its 2.4.1 source and guides, and runs against 2.4.1
+  in the Mac VM. `opencode plugin -g` is gone and V1 plugin implementations
+  do not run. `opencode plugin add` takes an npm or Git package only (a
+  local folder can only be named in the config by hand), installs it under
+  `~/.cache/opencode/npm/` and lists the specification under `plugins`.
   `opencode mcp add` writes to the working directory's config unless given
   `--global`, under `mcp.servers.NAME`, with `disabled` for V1's `enabled`;
   V2 still reads V1's `mcp.NAME`. So `setup/opencode.rs` asks
   `opencode --version` (`opencode v2.4.1`; V1 prints the bare number), and
-  for 2 or later passes `--global` and returns the plugin step as `failed`
-  with the reason. `installation/opencode.rs` reads both places; a
-  registration under `mcp.servers` marks the plugin `unverified` with no
-  remedy. Not handled: a V1 config kept across an upgrade to V2 still looks
-  fully connected, because the report runs no agent CLI. A V2 plugin needs
-  the new API and a way to register a local directory, for which V2 has no
-  command (Beads).
+  for 2 or later passes `--global`, writes the same folder, and runs
+  `opencode plugin add 'github:OWNER/REPO#REF::path:plugins/mash/opencode2'`
+  (`--marketplace`, `#main` by default: a branch is followed, so OpenCode
+  updates the package itself). `plugins/mash/opencode2/index.js` is that
+  package: no dependencies, a default export of `{ id: "mash", setup }`
+  (the SDK's `Plugin.define` returns its argument). It reads skills and runs
+  the scripts from `~/.mash/plugin/opencode`: `ctx.skill.transform` adds the
+  skills, `ctx.session.hook("prompt")` runs the session and prompt scripts
+  and keeps their text for the turn, `ctx.session.hook("context")` pushes it
+  onto `event.system` for each model call (the stored prompt is untouched),
+  and `ctx.tool.hook("execute.after")` appends the file note to a completed
+  `read` (input `path`, made absolute against `ctx.location.directory`).
+  `installation/opencode.rs` reads both config shapes and takes a `plugins`
+  entry ending in `::path:plugins/mash/opencode2` as the plugin, checked
+  through the folder. `tests/test_opencode2.py` runs the package in Node.
+  Not handled: a V1 config kept across an upgrade to V2 still looks fully
+  connected until `mash init` is rerun, because the report runs no agent
+  CLI.
 
 ## Antigravity plugin
 

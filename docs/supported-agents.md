@@ -17,7 +17,7 @@ search any history you've indexed, including chats from other agents.
 | Codex | Local Codex conversations | Yes, through the Codex CLI |
 | GitHub Copilot CLI | Local command-line sessions | Yes, through the Copilot CLI, in Mash 0.2.0 and later. [Manual connection in v0.1.1-alpha and earlier](plugin.md#github-copilot-cli) |
 | GitHub Copilot Chat in VS Code | Chats saved by VS Code on your computer | — |
-| OpenCode | Conversations in the local OpenCode database | Yes, through the OpenCode CLI, in releases after 0.3.2; search tools only in [OpenCode 2](plugin.md#opencode-2). [What differs](plugin.md#opencode) |
+| OpenCode | Conversations in the local OpenCode database | Yes, through the OpenCode CLI, in releases after 0.3.2. [What differs](plugin.md#opencode) |
 | Cursor | Command-line chats and supported editor chat formats | Yes, by writing two entries in `~/.cursor`, in releases after 0.3.2. [What differs](plugin.md#cursor) |
 | Antigravity | Conversations saved in local app and IDE databases | Yes, through the Antigravity CLI (`agy`), in releases after 0.3.2. [What differs](plugin.md#antigravity) |
 
