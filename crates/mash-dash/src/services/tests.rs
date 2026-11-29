@@ -459,8 +459,8 @@ async fn services_installation_reports_local_setup_and_forwards_to_the_named_pee
         assert_eq!(response.status(), StatusCode::OK, "{machine}");
         let body = response.text().await.unwrap();
         let setup: crate::core::installation::Setup = serde_json::from_str(&body).unwrap();
-        // Codex, Claude Code, GitHub Copilot and OpenCode.
-        assert_eq!(setup.agents.len(), 4, "{machine}");
+        // Codex, Claude Code, GitHub Copilot, OpenCode and Antigravity.
+        assert_eq!(setup.agents.len(), 5, "{machine}");
         assert_ne!(setup.build, "");
         assert!(
             !body.contains("\"path\""),

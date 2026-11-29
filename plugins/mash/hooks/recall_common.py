@@ -26,11 +26,40 @@ def resolve_binary() -> str | None:
 
 
 # Names the agent a payload came from, when it is not Claude Code or Codex:
-# Copilot CLI's own hook events are marked in `from_host`, and Mash's OpenCode
-# plugin (`plugins/mash/opencode/index.js`) sends the field itself.
+# Copilot CLI's and Antigravity's own hook events are marked in `from_host`,
+# and Mash's OpenCode plugin (`plugins/mash/opencode/index.js`) sends the
+# field itself.
 HOST = "mash_host"
 COPILOT = "copilot"
 OPENCODE = "opencode"
+ANTIGRAVITY = "antigravity"
+
+
+def from_antigravity(payload: dict[str, Any]) -> dict[str, Any]:
+    """An Antigravity hook payload in the shape these hooks read.
+
+    Written from Google's hook documentation alone and NOT yet run against a
+    live Antigravity session: `conversationId`, `workspacePaths` (the first is
+    taken as the project) and, for `PreInvocation`, `lastUserInput` with
+    `invocationNum`. That event fires before every model call, so the prompt
+    is passed on only for a turn's first call (`invocationNum == 0`). A
+    missing or differently typed field is left out, and the hooks then say
+    nothing.
+    """
+    shaped = {**payload, HOST: ANTIGRAVITY}
+    conversation = payload.get("conversationId")
+    if isinstance(conversation, str):
+        shaped["session_id"] = conversation
+    paths = payload.get("workspacePaths")
+    first = paths[0] if isinstance(paths, list) and paths else None
+    if isinstance(first, str) and first:
+        shaped["cwd"] = (
+            first[len("file://") :] if first.startswith("file://") else first
+        )
+    number, prompt = payload.get("invocationNum"), payload.get("lastUserInput")
+    if type(number) is int and number == 0 and isinstance(prompt, str):
+        shaped["prompt"] = prompt
+    return shaped
 
 
 def from_host(payload: Any) -> Any:
@@ -39,11 +68,17 @@ def from_host(payload: Any) -> Any:
     Claude Code and Codex send snake_case fields and Claude's tool names.
     Copilot CLI's own events (`sessionStart`, `userPromptSubmitted`,
     `postToolUse`) send camelCase fields, call the tool that reads a file
-    `view`, and name the file `path`. Anything else is returned unchanged:
-    Mash's OpenCode plugin already sends the snake_case shape, with `HOST`
-    set so that saving is offered only by a binary that can cite its sessions.
+    `view`, and name the file `path`. Antigravity's events name the
+    conversation `conversationId` (see `from_antigravity`). Anything else is
+    returned unchanged: Mash's OpenCode plugin already sends the snake_case
+    shape, with `HOST` set so that saving is offered only by a binary that can
+    cite its sessions.
     """
-    if not isinstance(payload, dict) or "sessionId" not in payload:
+    if not isinstance(payload, dict):
+        return payload
+    if "sessionId" not in payload:
+        if "conversationId" in payload and "session_id" not in payload:
+            return from_antigravity(payload)
         return payload
     arguments = payload.get("toolArgs")
     arguments = arguments if isinstance(arguments, dict) else {}
@@ -62,12 +97,24 @@ def reply(event: str, text: str, payload: Any) -> str:
 
     Copilot CLI reads `additionalContext` at the top level of its own events'
     output and drops Claude's `hookSpecificOutput` wrapper for session start and
-    prompts, so each host gets the shape it honours.
+    prompts, so each host gets the shape it honours. Antigravity's documented
+    way to add context is a system message among `injectSteps` (untested
+    against a live session, like `from_antigravity`).
     """
-    if isinstance(payload, dict) and payload.get(HOST) == COPILOT:
+    host = payload.get(HOST) if isinstance(payload, dict) else None
+    if host == COPILOT:
         return json.dumps({"additionalContext": text})
+    if host == ANTIGRAVITY:
+        return json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": text}}]})
     output = {"hookEventName": event, "additionalContext": text}
     return json.dumps({"hookSpecificOutput": output})
+
+
+def silence(payload: Any) -> str:
+    """What a hook with nothing to add prints: nothing, except for Antigravity,
+    whose documentation says a hook's output must be JSON."""
+    quiet = isinstance(payload, dict) and payload.get(HOST) == ANTIGRAVITY
+    return "{}" if quiet else ""
 
 
 class MashError(Exception):

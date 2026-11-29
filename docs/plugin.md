@@ -1,7 +1,7 @@
-# The Mash plugin for Claude Code, Codex, Copilot and OpenCode
+# The Mash plugin for Claude Code, Codex, Copilot, OpenCode and Antigravity
 
-The Mash plugin lets Claude Code, Codex, GitHub Copilot CLI, or OpenCode look up previous
-work as you chat, save a decision when you ask, and open the Mash dashboard.
+The Mash plugin lets Claude Code, Codex, GitHub Copilot CLI, OpenCode, or
+Antigravity look up previous work as you chat, save a decision when you ask, and open the Mash dashboard.
 It adds skills and hooks. Mash’s [MCP server](mcp.md) gives the agent the
 search tools those skills use. You can also use MCP on its own and ask the agent
 to search with Mash.
@@ -82,8 +82,8 @@ if the agent cannot find Mash.
 | `mash-history` | `/mash:mash-history`, or just ask | pick the `mash-history` skill, or just ask | Searches your past chats and answers with the messages behind the result. The agent also uses it unprompted when you refer to earlier work. |
 
 GitHub Copilot CLI loads the same skills. There, name the skill or ask
-in plain words. In [OpenCode](#opencode) each skill has a `mash-` prefix:
-`mash-remember`, `mash-status`, and so on.
+in plain words. In [OpenCode](#opencode) and [Antigravity](#antigravity) each
+skill has a `mash-` prefix: `mash-remember`, `mash-status`, and so on.
 
 You do not need the commands for everyday use. Ask in plain words:
 
@@ -109,7 +109,8 @@ chat at a time and always shows it and asks first.
 | The agent reads a file in the project | Shows records and earlier chats about that file, once per file and session | `MASH_FILE_RECALL=off` |
 
 In Copilot CLI and OpenCode the note about a file arrives with what the agent
-read, just after the read, not before it.
+read, just after the read, not before it. [Antigravity](#antigravity) gets no
+note about files, and its session and prompt hooks are experimental.
 
 Set a switch in the environment the agent starts in. Every hook does nothing,
 silently, when Mash is missing, not set up, or slow to answer, so it never
@@ -136,7 +137,8 @@ copilot plugin uninstall mash@mash
 ```
 
 For OpenCode, rerun `mash init` to update the plugin, and
-[remove it by hand](#opencode).
+[remove it by hand](#opencode). For Antigravity, rerun `mash init` to update
+it, and remove it with `agy plugin uninstall mash`.
 To remove the search tools too, [disconnect the agent](agents.md#disconnect-an-agent).
 
 ## GitHub Copilot CLI
@@ -206,6 +208,44 @@ delete the `"mash"` entry under `"mcp"` and the line naming
 `~/.mash/plugin/opencode` under `"plugin"` in OpenCode's config file.
 [`mash uninstall`](uninstall.md) removes the folder Mash wrote and names
 those two entries; it never edits OpenCode's file.
+
+## Antigravity
+
+Mash releases after 0.3.2 connect Antigravity from `mash init` when its
+command-line program, `agy`, is on your `PATH`. The Antigravity app and IDE
+do not include `agy`: install the Antigravity CLI first, or `mash init` will
+not offer Antigravity. The plugin comes with `mash` itself and needs no
+network access:
+
+- `mash init` registers the search tools with `agy mcp add mash`. It writes
+  the plugin to `~/.mash/plugin/antigravity` and runs `agy plugin install` on
+  that folder, which copies it to `~/.gemini/config/plugins/mash`. Antigravity
+  loads the copy.
+- Rerun `mash init` after upgrading Mash: it has `agy` install the newer
+  plugin over the copy. `mash status --installation` says when the copy is
+  out of date, and when you have turned it off with `agy plugin disable mash`.
+- Skills have a `mash-` prefix, because Antigravity lists a plugin's skills
+  by bare name: `mash-remember`, `mash-recall`, `mash-status`, and
+  `mash-history` as elsewhere. Pick one or ask in plain words.
+- Session and prompt recall are experimental. They follow Antigravity's hook
+  documentation and have not been run in a live Antigravity session yet, so
+  they may add nothing. The search tools and skills do not depend on them.
+  The hooks need Python 3.9 or later.
+- There is no file-read recall: Antigravity's hooks cannot add a note after
+  the agent reads a file.
+- The plugin does not ask Antigravity to save to [memory](records.md)
+  unprompted: `mash` cannot yet check a quote against a running Antigravity
+  session. You can still ask it to remember something once the chat is
+  indexed.
+- `mash init --backfill-memory` does not accept Antigravity.
+
+To disconnect, run Antigravity's own commands, as
+[`mash uninstall`](uninstall.md) does:
+
+```sh
+agy mcp remove mash
+agy plugin uninstall mash
+```
 
 ## Check that it is working
 

@@ -1,5 +1,16 @@
 //! Where each agent keeps its user settings on this machine.
+use super::Agent;
+use crate::core::setup::bundle::{self, Kind};
 use std::path::PathBuf;
+
+/// The agents a report covers, in the order it lists them.
+pub(super) const REPORTED: [Agent; 5] = [
+    Agent::Codex,
+    Agent::ClaudeCode,
+    Agent::Copilot,
+    Agent::Opencode,
+    Agent::Antigravity,
+];
 
 #[derive(Clone)]
 pub(super) struct Environment {
@@ -11,6 +22,11 @@ pub(super) struct Environment {
     pub(super) opencode: PathBuf,
     /// The plugin folder Mash writes for `OpenCode`.
     pub(super) bundle: PathBuf,
+    /// Antigravity's configuration directory, `~/.gemini/config`: the `agy`
+    /// CLI keeps MCP servers, plugin switches and installed plugins there.
+    pub(super) antigravity: PathBuf,
+    /// The plugin folder Mash writes for `agy plugin install` to copy.
+    pub(super) antigravity_bundle: PathBuf,
     pub(super) cwd: PathBuf,
     pub(super) path: std::ffi::OsString,
 }
@@ -30,11 +46,25 @@ impl Environment {
                 .filter(|path| path.is_absolute())
                 .unwrap_or_else(|| home.join(".config"))
                 .join("opencode"),
-            bundle: crate::core::setup::bundle::opencode_directory()
+            bundle: bundle::directory(Kind::Opencode)
                 .unwrap_or_else(|| home.join(".mash/plugin/opencode")),
+            antigravity: home.join(".gemini").join("config"),
+            antigravity_bundle: bundle::directory(Kind::Antigravity)
+                .unwrap_or_else(|| home.join(".mash/plugin/antigravity")),
             home,
             cwd: std::env::current_dir().ok()?,
             path: std::env::var_os("PATH").unwrap_or_default(),
         })
+    }
+
+    /// Where `agent` keeps its user settings.
+    pub(super) const fn root(&self, agent: Agent) -> &PathBuf {
+        match agent {
+            Agent::Codex => &self.codex,
+            Agent::ClaudeCode => &self.claude,
+            Agent::Copilot => &self.copilot,
+            Agent::Opencode => &self.opencode,
+            Agent::Antigravity => &self.antigravity,
+        }
     }
 }

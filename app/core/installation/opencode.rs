@@ -7,7 +7,7 @@
 //! `opencode plugin -g` appends the folder to `plugin`; Mash only reads them.
 use super::clients::{Server, inspect_server, project_override};
 use super::{Client, Component, Environment, State, plugin, read_bytes};
-use crate::core::setup::bundle::{self, Condition};
+use crate::core::setup::bundle::{self, Condition, Kind};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -184,7 +184,7 @@ pub(super) fn inspect(client: &mut Client, environment: &Environment) {
 /// skills and the scripts its hooks run are there.
 fn inspect_bundle(client: &mut Client, environment: &Environment) {
     let root = &environment.bundle;
-    let (state, message) = match bundle::opencode_condition(root) {
+    let (state, message) = match bundle::condition(Kind::Opencode, root) {
         Condition::Current => (
             State::Present,
             "Mash's plugin folder is listed in OpenCode's config and matches this CLI.",

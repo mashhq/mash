@@ -6115,7 +6115,8 @@
           "codex",
           "claude-code",
           "copilot",
-          "opencode"
+          "opencode",
+          "antigravity"
         ],
         "type": "string"
       },

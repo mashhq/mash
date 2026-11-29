@@ -10,8 +10,8 @@ mash status --installation --agent codex --agent claude-code
 mash status --installation --agent codex --probe
 ```
 
-The first command inspects local Codex, Claude Code, GitHub Copilot CLI and
-OpenCode user settings, installed
+The first command inspects local Codex, Claude Code, GitHub Copilot CLI,
+OpenCode and Antigravity CLI user settings, installed
 Mash plugin/skill files, bundled hooks, hook trust records and the stdio MCP
 registration. Findings include the inspected path and a repair suggestion.
 The `resources` section checks the selected local database's schema, lists every
@@ -298,3 +298,59 @@ OpenCode differs from the other three in ways that shape the integration:
   name `read` and `args.filePath` come from OpenCode's types. Memory backfill
   refuses OpenCode. A project `.opencode/` config is not inspected, only
   `opencode.json(c)` in the working directory. Windows is untested.
+
+## Antigravity plugin
+
+The `agy` commands and files below were observed with agy 1.5.19 on
+2026-11-29, signed out, in a throwaway home on macOS. Nothing about a running
+session could be observed: the hook payloads and replies are from Google's
+documentation only.
+
+- **Commands.** `agy mcp add mash -- <mash> mcp` ("add or update"; flags go
+  before the name, and `--` lets the command's own arguments start with `-`)
+  writes `~/.gemini/config/mcp_config.json`:
+  `mcpServers.mash = {"args": ["mcp"], "command": <mash>, "disabled": false}`.
+  `agy mcp remove mash` leaves `{"mcpServers": {}}` and exits 1 when there is
+  no such server; `agy mcp disable mash` sets `disabled`. There is no
+  `mcp get`. `agy plugin install <directory>` copies the whole folder,
+  unknown files included, to `~/.gemini/config/plugins/<name>/` and replaces
+  an earlier copy; `agy plugin uninstall mash` removes it and exits 0 even
+  when nothing is installed. `agy plugin disable mash` and `enable` write
+  `~/.gemini/config/config.json`: `plugins.mash.enabled`. All are
+  non-interactive.
+- **The bundle.** `mash init` writes `~/.mash/plugin/antigravity` from files
+  built into the binary (`app/core/setup/bundle.rs`, `Kind::Antigravity`):
+  `.antigravity-plugin/plugin.json` (from `plugins/mash/antigravity`, with the
+  plugin version), `assets/logo.svg` (a copy of `dashboard/public/mash-mark.svg`), `hooks.json`, the hook scripts except `file_context.py`,
+  and the skills renamed `mash-NAME` as for OpenCode. `agy plugin validate
+  --strict` passes on it. It carries no
+  `mcp_config.json`: a plugin's server does not appear in `agy mcp list`, and
+  the path of `mash` belongs in the `mcp add` registration.
+- **Installed copy.** Antigravity loads its copy, not Mash's folder. The
+  `version` marker is copied with everything else, so
+  `mash status --installation` judges the copy with the same digest
+  (`app/core/installation/antigravity.rs`), and `mash init` runs
+  `agy plugin install` again only when the copy differs. A disabled plugin is
+  reported with `agy plugin enable mash` and left disabled.
+- **Hooks.** `hooks.json` is `{"mash": {EVENT: [{"type": "command", "command",
+  "timeout"}]}}`. Commands are relative (`sh ./hooks/python.sh
+  ./hooks/session_start.py`) because Antigravity runs them in the plugin
+  folder and `agy plugin validate` warns that older versions set no
+  `${PLUGIN_ROOT}`. `SessionStart` runs `session_start.py`; `PreInvocation`,
+  which fires before every model call, runs `prompt_recall.py`.
+  `recall_common.from_antigravity` maps `conversationId` to `session_id`, the
+  first of `workspacePaths` to `cwd`, and `lastUserInput` to `prompt` only
+  when `invocationNum` is 0. The reply is
+  `{"injectSteps": [{"systemMessage": {"systemMessage": TEXT}}]}`, or `{}`
+  with nothing to add. `PostToolUse` cannot add context, so there is no
+  file-read recall.
+- **Citing its own session.** `antigravity` is not in `session_citations`, so
+  the hooks never tell Antigravity to save by session ID.
+- **Setup and removal.** Both setup commands run from the home directory.
+  `Agent::remove_mcp` and `remove_plugin` are `Removal::Command`, which
+  `mash uninstall` runs; it also removes `~/.mash/plugin`.
+- **Not done.** No hook has run in a live session: the payload fields, the
+  `injectSteps` reply, whether empty output is accepted, and whether the IDE
+  runs plugin hooks at all are unverified. A workspace-level MCP override is
+  not looked for. Another configuration directory than `~/.gemini/config` is
+  not supported. Memory backfill refuses Antigravity. Windows is untested.

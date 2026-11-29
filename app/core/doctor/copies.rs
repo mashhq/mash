@@ -332,12 +332,7 @@ async fn served_build(port: u16) -> Option<String> {
 /// Agents whose Mash connection starts some other program.
 async fn connections(this: &Path) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for agent in [
-        Agent::Codex,
-        Agent::ClaudeCode,
-        Agent::Copilot,
-        Agent::Opencode,
-    ] {
+    for agent in Agent::ALL {
         let found = crate::blocking(move || Ok(registration(agent))).await;
         if let Ok(Registration::Stale { command }) = found {
             findings.push(

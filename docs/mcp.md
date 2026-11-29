@@ -1,7 +1,8 @@
 # Connect another MCP client
 
 `mash init` connects Claude Code, Codex and, in releases after 0.3.2,
-[OpenCode](plugin.md#opencode) for you. For GitHub Copilot CLI,
+[OpenCode](plugin.md#opencode) and [Antigravity](plugin.md#antigravity) for
+you. For GitHub Copilot CLI,
 see [connection steps for your Mash version](plugin.md#github-copilot-cli).
 Any other client that can start a local (stdio) MCP server can run `mash mcp`
 itself.

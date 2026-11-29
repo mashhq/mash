@@ -33,7 +33,8 @@ This removes Mash's index, settings, saved tokens, [usage log](privacy.md#the-us
 and downloaded models. Mash
 stops and removes the services it set up, including its search service and that
 service's data. It removes both the search tools and the plugin from connected
-[agents](agents.md#disconnect-an-agent) through the agents' own commands.
+[agents](agents.md#disconnect-an-agent) through the agents' own commands
+(`agy` for Antigravity).
 OpenCode has no such commands: the report names the two entries to
 [delete from its config yourself](plugin.md#opencode).
 

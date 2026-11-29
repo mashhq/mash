@@ -56,7 +56,7 @@ impl Response {
                 Content::Tokens => "saved tokens",
                 Content::Dashboard => "dashboard service settings and logs",
                 Content::HookState => "agent hook state",
-                Content::AgentPlugin => "the plugin folder written for OpenCode",
+                Content::AgentPlugin => "the plugin folders Mash wrote for agents",
                 Content::UsageLog => "the usage log",
             };
             report_step(

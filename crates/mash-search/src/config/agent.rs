@@ -14,6 +14,9 @@ pub enum Agent {
     Copilot,
     // OpenCode, spelled as the history provider is.
     Opencode,
+    // Google Antigravity, through its `agy` CLI; spelled as the history
+    // provider is.
+    Antigravity,
 }
 
 /// How Mash's plugin (skills and session hooks) reaches an agent.
@@ -51,7 +54,13 @@ impl Removal {
 
 impl Agent {
     /// Every agent `mash init` can connect, in the order it offers them.
-    pub const ALL: [Self; 4] = [Self::ClaudeCode, Self::Codex, Self::Copilot, Self::Opencode];
+    pub const ALL: [Self; 5] = [
+        Self::ClaudeCode,
+        Self::Codex,
+        Self::Copilot,
+        Self::Opencode,
+        Self::Antigravity,
+    ];
 
     pub const fn display_name(self) -> &'static str {
         match self {
@@ -59,6 +68,7 @@ impl Agent {
             Self::ClaudeCode => "Claude Code",
             Self::Copilot => "GitHub Copilot",
             Self::Opencode => "OpenCode",
+            Self::Antigravity => "Antigravity",
         }
     }
 
@@ -69,6 +79,7 @@ impl Agent {
             Self::ClaudeCode => "claude-code",
             Self::Copilot => "copilot",
             Self::Opencode => "opencode",
+            Self::Antigravity => "antigravity",
         }
     }
 
@@ -79,6 +90,9 @@ impl Agent {
             Self::ClaudeCode => "claude",
             Self::Copilot => "copilot",
             Self::Opencode => "opencode",
+            // The Antigravity CLI. The app and the IDE are separate
+            // products that may be installed without it.
+            Self::Antigravity => "agy",
         }
     }
 
@@ -93,6 +107,7 @@ impl Agent {
             Self::Opencode => Removal::ByHand(
                 "Delete the \"mash\" entry under \"mcp\" in OpenCode's global config (~/.config/opencode/opencode.json or opencode.jsonc)",
             ),
+            Self::Antigravity => Removal::Command("agy mcp remove mash"),
         }
     }
 
@@ -104,6 +119,8 @@ impl Agent {
             Self::Copilot => format!("copilot mcp add mash -- {executable} mcp"),
             // Adding again replaces the entry.
             Self::Opencode => format!("opencode mcp add mash -- {executable} mcp"),
+            // "Add or update": adding again replaces the entry here too.
+            Self::Antigravity => format!("agy mcp add mash -- {executable} mcp"),
         }
     }
 
@@ -119,7 +136,7 @@ impl Agent {
             Self::Copilot => PluginSource::Marketplace(
                 "copilot plugin marketplace add mashhq/mash && copilot plugin install mash@mash",
             ),
-            Self::Opencode => PluginSource::Bundled,
+            Self::Opencode | Self::Antigravity => PluginSource::Bundled,
         }
     }
 
@@ -133,6 +150,7 @@ impl Agent {
             Self::Opencode => Removal::ByHand(
                 "Delete the line naming ~/.mash/plugin/opencode under \"plugin\" in OpenCode's global config (~/.config/opencode/opencode.json or opencode.jsonc)",
             ),
+            Self::Antigravity => Removal::Command("agy plugin uninstall mash"),
         }
     }
 }
@@ -194,5 +212,30 @@ mod tests {
         // OpenCode has no remove commands, so neither is offered as one.
         assert!(matches!(agent.remove_mcp(), Removal::ByHand(_)));
         assert!(matches!(agent.remove_plugin(), Removal::ByHand(_)));
+    }
+
+    #[test]
+    fn agent_antigravity_runs_agy_and_is_removed_by_its_commands() {
+        let agent = Agent::Antigravity;
+        assert_eq!(agent.as_str(), "antigravity");
+        assert_eq!(agent.display_name(), "Antigravity");
+        assert_eq!(agent.program(), "agy");
+        assert_eq!(serde_json::to_string(&agent).unwrap(), "\"antigravity\"");
+        assert_eq!(
+            <Agent as clap::ValueEnum>::from_str("antigravity", false),
+            Ok(agent)
+        );
+        assert_eq!(
+            agent.add_mcp("/bin/mash"),
+            "agy mcp add mash -- /bin/mash mcp"
+        );
+        // Mash writes the plugin itself and `agy plugin install` copies it.
+        assert_eq!(agent.install_plugin(), PluginSource::Bundled);
+        assert_eq!(agent.remove_mcp(), Removal::Command("agy mcp remove mash"));
+        assert_eq!(
+            agent.remove_plugin(),
+            Removal::Command("agy plugin uninstall mash")
+        );
+        assert_eq!(Agent::ALL.last(), Some(&agent));
     }
 }

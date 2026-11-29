@@ -2521,7 +2521,7 @@ export interface components {
             build: string;
         };
         /** @enum {string} */
-        SetupAgent: "codex" | "claude-code" | "copilot" | "opencode";
+        SetupAgent: "codex" | "claude-code" | "copilot" | "opencode" | "antigravity";
         /** @enum {string} */
         SetupState: "present" | "missing" | "disabled" | "invalid" | "outdated" | "unverified" | "not_configured" | "passed" | "failed";
         SharedConfig: {

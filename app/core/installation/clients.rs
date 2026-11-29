@@ -1,8 +1,8 @@
 //! Inspect known user settings. Project overrides are surfaced rather than treated as active
 //! without the host's project-trust/profile/policy resolution.
 use super::{
-    Agent, Client, Component, Environment, Expectation, State, copilot, executable, opencode,
-    plugin, read,
+    Agent, Client, Component, Environment, Expectation, State, antigravity, copilot, executable,
+    opencode, plugin, read,
 };
 use crate::config::Removal;
 use serde::Deserialize;
@@ -124,12 +124,7 @@ pub(super) fn inspect(
     explicitly_expected: bool,
     recorded: bool,
 ) -> Client {
-    let root = match agent {
-        Agent::Codex => &environment.codex,
-        Agent::ClaudeCode => &environment.claude,
-        Agent::Copilot => &environment.copilot,
-        Agent::Opencode => &environment.opencode,
-    };
+    let root = environment.root(agent);
     let mut client = Client {
         agent,
         data_directory_found: root.exists(),
@@ -151,6 +146,7 @@ pub(super) fn inspect(
         Agent::ClaudeCode => claude(&mut client, environment),
         Agent::Copilot => copilot::inspect(&mut client, environment),
         Agent::Opencode => opencode::inspect(&mut client, environment),
+        Agent::Antigravity => antigravity::inspect(&mut client, environment),
     }
     if client.cli_path.is_none() {
         for finding in &mut client.findings {
@@ -297,6 +293,7 @@ pub(super) fn edited_files(environment: &Environment, agent: Agent) -> Vec<PathB
         ],
         Agent::Copilot => copilot::edited_files(environment),
         Agent::Opencode => opencode::edited_files(environment),
+        Agent::Antigravity => antigravity::edited_files(environment),
     }
 }
 
@@ -326,6 +323,7 @@ pub(super) fn connection(environment: &Environment, agent: Agent) -> (bool, bool
         }
         Agent::Copilot => copilot::connection(environment),
         Agent::Opencode => opencode::connection(environment),
+        Agent::Antigravity => antigravity::connection(environment),
     }
 }
 
@@ -343,6 +341,7 @@ pub(super) fn registration(environment: &Environment, agent: Agent) -> super::Re
             .and_then(|config| config.mcp_servers.get("mash").cloned()),
         Agent::Copilot => copilot::server(environment),
         Agent::Opencode => opencode::server(environment),
+        Agent::Antigravity => antigravity::server(environment),
     };
     let Some(server) = server else {
         return super::Registration::Unknown;

@@ -24,6 +24,8 @@ fn environment(root: &Path) -> Environment {
         copilot: root.join(".copilot"),
         opencode: root.join(".config/opencode"),
         bundle: root.join(".mash/plugin/opencode"),
+        antigravity: root.join(".gemini/config"),
+        antigravity_bundle: root.join(".mash/plugin/antigravity"),
         cwd: root.join("project"),
         path,
     }
@@ -63,7 +65,7 @@ fn config(command: &str, plugin: Option<&Path>) -> String {
 fn installation_complete_opencode_setup_has_no_attention_findings() {
     let root = tempfile::tempdir().unwrap();
     let environment = environment(root.path());
-    bundle::write_opencode(&environment.bundle).unwrap();
+    bundle::write(Kind::Opencode, &environment.bundle).unwrap();
     for file in FILES {
         let path = environment.opencode.join(file);
         write(&path, &config("/bin/true", Some(&environment.bundle)));
@@ -125,7 +127,7 @@ fn installation_opencode_bundle_stale_incomplete_or_gone_needs_mash_init() {
     assert!(action.contains("Run `mash init`"), "{action}");
     assert!(!action.contains("marketplace"), "{action}");
 
-    bundle::write_opencode(&environment.bundle).unwrap();
+    bundle::write(Kind::Opencode, &environment.bundle).unwrap();
     assert_eq!(inspect().1, Connection::Full);
     // Written by a Mash whose plugin differed.
     write(&environment.bundle.join("version"), "another build");
@@ -134,7 +136,7 @@ fn installation_opencode_bundle_stale_incomplete_or_gone_needs_mash_init() {
     assert_eq!(connection, Connection::McpOnly);
     assert_eq!(action.as_deref(), Some(REPAIR));
 
-    bundle::write_opencode(&environment.bundle).unwrap();
+    bundle::write(Kind::Opencode, &environment.bundle).unwrap();
     std::fs::remove_file(environment.bundle.join("hooks/prompt_recall.py")).unwrap();
     let report = collect(Some(&environment), &[Agent::Opencode], &[]);
     assert_eq!(
@@ -153,7 +155,7 @@ fn installation_opencode_without_the_plugin_is_mcp_only_and_repaired_by_init() {
     let root = tempfile::tempdir().unwrap();
     let environment = environment(root.path());
     // A current folder that OpenCode's config does not list is not loaded.
-    bundle::write_opencode(&environment.bundle).unwrap();
+    bundle::write(Kind::Opencode, &environment.bundle).unwrap();
     let path = environment.opencode.join("opencode.jsonc");
     write(&path, &config("/bin/true", None));
     let report = collect(Some(&environment), &[], &[]);

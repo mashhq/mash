@@ -203,13 +203,16 @@ def context(payload: Any) -> str | None:
 
 
 def main() -> int:
+    payload: Any = None
     try:
         payload = common.from_host(json.loads(sys.stdin.buffer.read(1 << 20)))
         text = context(payload)
     except Exception:  # Fail open: a nudge must never block or break a prompt.
-        return 0
+        text = None
     if text:
         sys.stdout.write(common.reply("UserPromptSubmit", text, payload))
+    else:
+        sys.stdout.write(common.silence(payload))
     return 0
 
 
