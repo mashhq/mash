@@ -173,13 +173,20 @@ struct Manifest {
 }
 
 /// Antigravity's `hooks.json`: a named group, then each event's handlers.
-type Hooks = BTreeMap<String, BTreeMap<String, Vec<Handler>>>;
+/// An event that names the tools it is for nests its handlers under them.
+type Hooks = BTreeMap<String, BTreeMap<String, Vec<serde_json::Value>>>;
 
 #[derive(serde::Deserialize)]
 struct Handler {
     r#type: String,
     command: String,
     timeout: u32,
+}
+
+#[derive(serde::Deserialize)]
+struct Matched {
+    matcher: String,
+    hooks: Vec<Handler>,
 }
 
 #[test]
@@ -191,13 +198,7 @@ fn bundle_for_antigravity_is_a_plugin_agy_can_install() {
     assert_eq!(condition(Kind::Antigravity, &directory), Condition::Current);
     // It is not the bundle OpenCode gets, and neither passes for the other.
     assert_eq!(condition(Kind::Opencode, &directory), Condition::Stale);
-    for absent in [
-        "index.js",
-        "package.json",
-        "plugin.json",
-        "mcp_config.json",
-        "hooks/file_context.py",
-    ] {
+    for absent in ["index.js", "package.json", "plugin.json", "mcp_config.json"] {
         assert!(!directory.join(absent).exists(), "{absent}");
     }
     assert_eq!(
@@ -227,14 +228,26 @@ fn bundle_for_antigravity_is_a_plugin_agy_can_install() {
     let events = &hooks["mash"];
     assert_eq!(
         events.keys().collect::<Vec<_>>(),
-        ["PreInvocation", "SessionStart"]
+        ["PostToolUse", "PreInvocation", "SessionStart"]
     );
     for (event, script) in [
         ("SessionStart", "session_start.py"),
         ("PreInvocation", "prompt_recall.py"),
+        ("PostToolUse", "file_context.py"),
     ] {
-        let [handler] = events[event].as_slice() else {
-            panic!("{event} has one handler");
+        let [entry] = events[event].as_slice() else {
+            panic!("{event} has one entry");
+        };
+        // The file-read hook is for the two tools that read a file: the
+        // CLI's `read_file` and the IDE's `view_file`.
+        let handler: Handler = if event == "PostToolUse" {
+            let matched: Matched = serde_json::from_value(entry.clone()).unwrap();
+            assert_eq!(matched.matcher, "read_file|view_file");
+            let [handler] = <[Handler; 1]>::try_from(matched.hooks)
+                .unwrap_or_else(|_| panic!("{event} runs one command"));
+            handler
+        } else {
+            serde_json::from_value(entry.clone()).unwrap()
         };
         assert_eq!(handler.r#type, "command");
         assert_eq!(
@@ -244,7 +257,7 @@ fn bundle_for_antigravity_is_a_plugin_agy_can_install() {
         assert!(handler.timeout <= 5);
         assert!(directory.join("hooks").join(script).is_file(), "{script}");
     }
-    // Everything those two scripts import travels with them.
+    // Everything those scripts import travels with them.
     for module in ["recall_common", "record_recall", "record_capture"] {
         assert!(directory.join(format!("hooks/{module}.py")).is_file());
     }

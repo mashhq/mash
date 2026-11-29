@@ -113,6 +113,17 @@ class Shapes(unittest.TestCase):
             self.assertNotIn("prompt", later, count)
         missing = {key: native[key] for key in ("conversationId", "lastUserInput")}
         self.assertNotIn("prompt", common.from_host(missing))
+        # A file read: the CLI's tool and argument, and the IDE's documented
+        # ones. Any other tool is left as it is, and so is a nameless read.
+        for tool, argument in (("read_file", "Path"), ("view_file", "AbsolutePath")):
+            call = {"name": tool, "id": "t1", "args": {argument: "/work/a.rs"}}
+            read = common.from_host({**native, "toolCall": call})
+            self.assertEqual(read["tool_name"], "Read")
+            self.assertEqual(read["tool_input"], {"file_path": "/work/a.rs"})
+        other = {"name": "run_command", "args": {"Path": "/work/a.rs"}}
+        self.assertNotIn("tool_name", common.from_host({**native, "toolCall": other}))
+        nameless = common.from_host({**native, "toolCall": {"name": "read_file"}})
+        self.assertEqual(nameless["tool_input"], {"file_path": None})
         # A workspace named as a file URL, and none at all.
         url = common.from_host({**native, "workspacePaths": ["file:///work"]})
         self.assertEqual(url["cwd"], "/work")
@@ -312,16 +323,36 @@ class UnderOpencode(Hosted):
 
 
 class UnderAntigravity(Hosted):
-    """Antigravity's own events, built from the shapes Google documents; no
-    live session has run these hooks."""
+    """Antigravity's own events, in the shapes the CLI (agy 1.5.19) sent in a
+    session run against a scripted model."""
 
     def payload(self, **fields: Any) -> dict[str, Any]:
         return {
             "conversationId": "conv-current",
+            "cwd": str(self.repo),
             "workspacePaths": [str(self.repo)],
             "transcriptPath": str(self.root / "transcript.jsonl"),
             **fields,
         }
+
+    def test_file_read_recall_arrives_as_a_system_message(self) -> None:
+        call = {"name": "read_file", "id": "t1", "args": {"Path": str(self.large)}}
+        payload = self.payload(hookEventName="PostToolUse", toolCall=call, error="")
+        text = self.message(self.run_hook("file_context.py", payload))
+        self.assertIn("app/schema.sql", text)
+        self.assertIn("moved it", text)
+        # Once per file and session, then the empty object Antigravity is owed.
+        self.assertEqual(
+            self.run_raw("file_context.py", json.dumps(payload).encode()), b"{}"
+        )
+        # Another tool, in another conversation, shows nothing.
+        other = self.payload(
+            conversationId="conv-other",
+            toolCall={"name": "run_command", "args": {"Path": str(self.large)}},
+        )
+        self.assertEqual(
+            self.run_raw("file_context.py", json.dumps(other).encode()), b"{}"
+        )
 
     def message(self, output: dict[str, Any]) -> str:
         self.assertEqual(list(output), ["injectSteps"])

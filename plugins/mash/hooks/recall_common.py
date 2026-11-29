@@ -42,13 +42,16 @@ CURSOR_FILE_FIELDS = ("file_path", "path", "target_file")
 def from_antigravity(payload: dict[str, Any]) -> dict[str, Any]:
     """An Antigravity hook payload in the shape these hooks read.
 
-    Written from Google's hook documentation alone and NOT yet run against a
-    live Antigravity session: `conversationId`, `workspacePaths` (the first is
-    taken as the project) and, for `PreInvocation`, `lastUserInput` with
-    `invocationNum`. That event fires before every model call, so the prompt
-    is passed on only for a turn's first call (`invocationNum == 0`). A
-    missing or differently typed field is left out, and the hooks then say
-    nothing.
+    These are the fields the Antigravity CLI (agy 1.5.19) sent in a session
+    run against a scripted model: `conversationId`, `workspacePaths` (the
+    first is taken as the project) and, for `PreInvocation`, `lastUserInput`
+    with `invocationNum`. That event fires before every model call, so the
+    prompt is passed on only for a turn's first call (`invocationNum == 0`).
+    `PostToolUse` carries `toolCall` with the tool's `name` and `args`; the
+    CLI reads a file with `read_file` and names it `Path`. The IDE's
+    `view_file` and `AbsolutePath` are from Google's documentation and have
+    not been seen. A missing or differently typed field is left out, and the
+    hooks then say nothing.
     """
     shaped = {**payload, HOST: ANTIGRAVITY}
     conversation = payload.get("conversationId")
@@ -63,6 +66,13 @@ def from_antigravity(payload: dict[str, Any]) -> dict[str, Any]:
     number, prompt = payload.get("invocationNum"), payload.get("lastUserInput")
     if type(number) is int and number == 0 and isinstance(prompt, str):
         shaped["prompt"] = prompt
+    call = payload.get("toolCall")
+    if isinstance(call, dict) and call.get("name") in ("read_file", "view_file"):
+        arguments = call.get("args")
+        arguments = arguments if isinstance(arguments, dict) else {}
+        file = arguments.get("Path") or arguments.get("AbsolutePath")
+        shaped["tool_name"] = "Read"
+        shaped["tool_input"] = {"file_path": file if isinstance(file, str) else None}
     return shaped
 
 

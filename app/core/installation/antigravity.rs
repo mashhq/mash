@@ -17,9 +17,10 @@ use std::path::{Path, PathBuf};
 
 const REPAIR: &str = "Run `mash init`, then restart Antigravity.";
 /// The hooks Mash's plugin defines, and the script each runs.
-const HOOKS: [(&str, &str); 2] = [
+const HOOKS: [(&str, &str); 3] = [
     ("SessionStart", "session_start.py"),
     ("PreInvocation", "prompt_recall.py"),
+    ("PostToolUse", "file_context.py"),
 ];
 
 /// `mcp_config.json`. Removing the last server leaves an empty object.
@@ -43,11 +44,25 @@ struct Switch {
 /// A plugin's `hooks.json`: a named group, then each event's handlers.
 type HookFile = BTreeMap<String, BTreeMap<String, Vec<Handler>>>;
 
+/// A command, or for an event with a matcher the commands under it.
 #[derive(Deserialize)]
 struct Handler {
     #[serde(rename = "type")]
     kind: Option<String>,
     command: Option<String>,
+    #[serde(default)]
+    hooks: Vec<Handler>,
+}
+
+impl Handler {
+    fn runs(&self, script: &str) -> bool {
+        let own = self.kind.as_deref() == Some("command")
+            && self
+                .command
+                .as_deref()
+                .is_some_and(|command| command.ends_with(script));
+        own || self.hooks.iter().any(|handler| handler.runs(script))
+    }
 }
 
 fn mcp_path(environment: &Environment) -> PathBuf {
@@ -164,13 +179,7 @@ fn hooks(client: &mut Client, environment: &Environment, root: &Path) {
             .values()
             .filter_map(|events| events.get(event))
             .flatten()
-            .any(|handler| {
-                handler.kind.as_deref() == Some("command")
-                    && handler
-                        .command
-                        .as_deref()
-                        .is_some_and(|command| command.ends_with(script))
-            });
+            .any(|handler| handler.runs(script));
         let path = root.join("hooks").join(script);
         if defined && plugin::readable_file(&path) {
             client.add(

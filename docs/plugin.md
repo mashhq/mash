@@ -109,9 +109,8 @@ chat at a time and always shows it and asks first.
 | You state a lasting decision or preference | Reminds the agent how to save it. A session that runs long without saving anything gets one reminder at most every fifteen minutes | `MASH_RECORD_CAPTURE=off` |
 | The agent reads a file in the project | Shows records and earlier chats about that file, once per file and session | `MASH_FILE_RECALL=off` |
 
-In Copilot CLI and OpenCode the note about a file arrives with what the agent
-read, just after the read, not before it. [Antigravity](#antigravity) gets no
-note about files, and its session and prompt hooks are experimental.
+In Copilot CLI, OpenCode and [Antigravity](#antigravity) the note about a file
+arrives with what the agent read, just after the read, not before it.
 [Cursor](#cursor) gets no reminders with your messages, and its session and
 file hooks are experimental.
 
@@ -232,12 +231,11 @@ network access:
 - Skills have a `mash-` prefix, because Antigravity lists a plugin's skills
   by bare name: `mash-remember`, `mash-recall`, `mash-status`, and
   `mash-history` as elsewhere. Pick one or ask in plain words.
-- Session and prompt recall are experimental. They follow Antigravity's hook
-  documentation and have not been run in a live Antigravity session yet, so
-  they may add nothing. The search tools and skills do not depend on them.
-  The hooks need Python 3.9 or later.
-- There is no file-read recall: Antigravity's hooks cannot add a note after
-  the agent reads a file.
+- Session, prompt and file-read recall work in the Antigravity CLI. They
+  were checked with `agy` 1.5.19 in a session run against a scripted model.
+  The note about a file arrives just after the read. In the Antigravity app
+  and IDE they are untested, and may add nothing there. The search tools and
+  skills do not depend on them. The hooks need Python 3.9 or later.
 - The plugin does not ask Antigravity to save to [memory](records.md)
   unprompted: `mash` cannot yet check a quote against a running Antigravity
   session. You can still ask it to remember something once the chat is

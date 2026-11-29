@@ -321,7 +321,7 @@ documentation only.
 - **The bundle.** `mash init` writes `~/.mash/plugin/antigravity` from files
   built into the binary (`app/core/setup/bundle.rs`, `Kind::Antigravity`):
   `.antigravity-plugin/plugin.json` (from `plugins/mash/antigravity`, with the
-  plugin version), `assets/logo.svg` (a copy of `dashboard/public/mash-mark.svg`), `hooks.json`, the hook scripts except `file_context.py`,
+  plugin version), `assets/logo.svg` (a copy of `dashboard/public/mash-mark.svg`), `hooks.json`, the hook scripts,
   and the skills renamed `mash-NAME` as for OpenCode. `agy plugin validate
   --strict` passes on it. It carries no
   `mcp_config.json`: a plugin's server does not appear in `agy mcp list`, and
@@ -342,16 +342,26 @@ documentation only.
   first of `workspacePaths` to `cwd`, and `lastUserInput` to `prompt` only
   when `invocationNum` is 0. The reply is
   `{"injectSteps": [{"systemMessage": {"systemMessage": TEXT}}]}`, or `{}`
-  with nothing to add. `PostToolUse` cannot add context, so there is no
-  file-read recall.
+  with nothing to add. `PostToolUse`, nested under the matcher
+  `read_file|view_file` (the form `agy plugin validate --strict` accepts),
+  runs `file_context.py`: `toolCall` is `{"name", "id", "args"}`, the CLI
+  reads with `read_file` and names the file `Path`, and its `injectSteps`
+  text is appended to the tool's result. Google's documentation says this
+  event cannot add context; the CLI does.
 - **Citing its own session.** `antigravity` is not in `session_citations`, so
   the hooks never tell Antigravity to save by session ID.
 - **Setup and removal.** Both setup commands run from the home directory.
   `Agent::remove_mcp` and `remove_plugin` are `Removal::Command`, which
   `mash uninstall` runs; it also removes `~/.mash/plugin`.
-- **Not done.** No hook has run in a live session: the payload fields, the
-  `injectSteps` reply, whether empty output is accepted, and whether the IDE
-  runs plugin hooks at all are unverified. A workspace-level MCP override is
+- **Checked.** With agy 1.5.19, `"modelProvider": "gemini"` in
+  `~/.gemini/antigravity-cli/settings.json`, a placeholder `GEMINI_API_KEY`
+  and `GOOGLE_GEMINI_BASE_URL` naming a local server that scripts the model's
+  replies, all three hooks ran and their text reached the model: session
+  start and the first `PreInvocation` as system messages, the file-read note
+  on the `read_file` result. The payload fields above are the ones it sent.
+- **Not done.** The Antigravity app and IDE: whether they run plugin hooks,
+  and their `view_file` tool with `AbsolutePath`, are from the documentation
+  only. A signed-in consumer session has not been tried. A workspace-level MCP override is
   not looked for. Another configuration directory than `~/.gemini/config` is
   not supported. Memory backfill refuses Antigravity. Windows is untested.
 

@@ -93,9 +93,6 @@ const MARKER: &str = "version";
 /// `antigravity/plugin.json`, `cursor/plugin.json`) carries in the source
 /// tree; a written bundle carries the plugin's.
 const UNSTAMPED: &str = "\"version\": \"0.0.0\"";
-/// Antigravity has no hook that can add context after a file is read, so
-/// its bundle leaves the file-read script out.
-const FILE_READ: &str = "file_context.py";
 /// Cursor has no hook that can add context to a prompt, so its bundle
 /// leaves out the prompt script and the capture module only it imports.
 const PROMPT: [&str; 2] = ["prompt_recall.py", "record_capture.py"];
@@ -191,7 +188,6 @@ fn files(kind: Kind) -> Vec<(String, String)> {
                     (rest.to_owned(), source.text.to_owned())
                 }
                 ("opencode" | "antigravity" | "cursor", _) => return None,
-                ("hooks", Kind::Antigravity) if rest == FILE_READ => return None,
                 ("hooks", Kind::Cursor) if PROMPT.contains(&rest) => return None,
                 ("skills", _) => {
                     let (name, file) = rest.split_once('/')?;
