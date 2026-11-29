@@ -447,10 +447,15 @@ be observed: those shapes are from Cursor's documentation only.
   Mash's Claude Code plugin may get Mash's skills and recall twice. Nothing
   detects this; `docs/plugin.md` names the setting. Whether those imported
   hooks receive Cursor's payload shape is unknown.
-- **Not done.** No hook has run in a live session, and whether Cursor loads
-  a local plugin's skills and hooks was not observed: the payload fields,
-  the Read tool's input, the reply, and whether empty output is accepted are
-  unverified. With the commands of `hooks/hooks.json` run by hand in the
-  copied folder on macOS, the scripts answered the documented payloads as
-  described. A project's `.cursor/mcp.json` override is not looked for.
-  Memory backfill refuses Cursor. Windows is untested.
+- **Checked live (2026-11-29).** `cursor-agent` 2026.11.22 on macOS, signed
+  in with `CURSOR_API_KEY`, `-p --trust --approve-mcps`, Mash 0.3.2: the
+  agent listed all 13 `mash-` skills from `~/.cursor/plugins/local/mash`;
+  `sessionStart` and `postToolUse` (`Read`) ran the scripts from the plugin's
+  folder with `conversation_id`, `workspace_roots`, `tool_name: "Read"` and
+  `tool_input.file_path` as assumed; `{}` is accepted as saying nothing; and
+  the model quoted both the session recall and the file-read recall given as
+  `additional_context`. Signed out, or with an invalid key, the CLI exits
+  before loading anything.
+- **Not done.** The Cursor editor was not checked (signed out it shows only
+  its sign-in page). A project's `.cursor/mcp.json` override is not looked
+  for. Memory backfill refuses Cursor. Windows is untested.

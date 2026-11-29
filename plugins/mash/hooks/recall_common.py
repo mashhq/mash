@@ -79,8 +79,8 @@ def from_antigravity(payload: dict[str, Any]) -> dict[str, Any]:
 def from_cursor(payload: dict[str, Any]) -> dict[str, Any]:
     """A Cursor hook payload in the shape these hooks read.
 
-    Written from Cursor's hook documentation alone and NOT yet run against a
-    live Cursor session: every event carries `cursor_version`,
+    As Cursor's CLI sends it (checked against cursor-agent 2026.11.22; the
+    editor is not checked): every event carries `cursor_version`,
     `conversation_id` and `workspace_roots` (the first is taken as the
     project, because a plugin's hooks run in the plugin's own folder), and
     `postToolUse` carries `tool_name` and `tool_input`. The conversation is
@@ -144,8 +144,7 @@ def reply(event: str, text: str, payload: Any) -> str:
     output and drops Claude's `hookSpecificOutput` wrapper for session start and
     prompts, so each host gets the shape it honours. Antigravity's documented
     way to add context is a system message among `injectSteps`, and Cursor's
-    is `additional_context` (both untested against a live session, like
-    `from_antigravity` and `from_cursor`).
+    is `additional_context`; both reached the model in live CLI sessions.
     """
     host = payload.get(HOST) if isinstance(payload, dict) else None
     if host == COPILOT:
@@ -161,8 +160,8 @@ def reply(event: str, text: str, payload: Any) -> str:
 def silence(payload: Any) -> str:
     """What a hook with nothing to add prints: nothing, except for Antigravity,
     whose documentation says a hook's output must be JSON, and for Cursor,
-    whose documentation says a hook that exits 0 has its JSON output used
-    and does not say what an empty one means."""
+    whose documentation says a hook that exits 0 has its JSON output used;
+    its CLI takes an empty object as nothing to add."""
     quiet = isinstance(payload, dict) and payload.get(HOST) in (ANTIGRAVITY, CURSOR)
     return "{}" if quiet else ""
 
