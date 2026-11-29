@@ -344,10 +344,14 @@ documentation only.
   `{"injectSteps": [{"systemMessage": {"systemMessage": TEXT}}]}`, or `{}`
   with nothing to add. `PostToolUse`, nested under the matcher
   `read_file|view_file` (the form `agy plugin validate --strict` accepts),
-  runs `file_context.py`: `toolCall` is `{"name", "id", "args"}`, the CLI
-  reads with `read_file` and names the file `Path`, and its `injectSteps`
-  text is appended to the tool's result. Google's documentation says this
-  event cannot add context; the CLI does.
+  runs `file_context.py`: `toolCall` is `{"name", "id", "args"}` and the CLI
+  reads with `read_file` and names the file `Path`. This event must print
+  `{}`: signed in to Gemini, the CLI rejects anything else and logs
+  `post-tool hook ... failed: ... unknown field "injectSteps"` (also for
+  `additionalContext` and `hookSpecificOutput`). So `file_context.py` leaves
+  its note in `~/.mash/recall/pending/` (`recall_common.leave`), keyed by the
+  conversation, and `prompt_recall.py` hands it over (`collect`) at the
+  `PreInvocation` that runs before the model call following the tool.
 - **Citing its own session.** `antigravity` is not in `session_citations`, so
   the hooks never tell Antigravity to save by session ID.
 - **Setup and removal.** Both setup commands run from the home directory.
@@ -356,12 +360,22 @@ documentation only.
 - **Checked.** With agy 1.5.19, `"modelProvider": "gemini"` in
   `~/.gemini/antigravity-cli/settings.json`, a placeholder `GEMINI_API_KEY`
   and `GOOGLE_GEMINI_BASE_URL` naming a local server that scripts the model's
-  replies, all three hooks ran and their text reached the model: session
-  start and the first `PreInvocation` as system messages, the file-read note
-  on the `read_file` result. The payload fields above are the ones it sent.
+  replies, all three hooks ran and their text reached the model. In that
+  mode alone the CLI also took `injectSteps` from `PostToolUse`, which is
+  why the first version replied there. The payload fields above are the ones
+  it sent.
+- **Checked with Gemini (2026-11-29).** agy 1.5.19 on macOS after `mash
+  init` from main, `"modelProvider": "gemini"` and a real `GEMINI_API_KEY`
+  (`--model gemini-3.6-flash-low`; the default model has no free-tier
+  quota): `agy plugin list` showed 13 skills and the hooks, the model quoted
+  the session recall and the prompt nudge, listed the 13 `mash-` skills and
+  called the `mash` server's search. With the hand-over, the file-read note
+  is in the conversation's transcript as a system message between the
+  `read_file` step and the next model response, and a stub delivered the
+  same way was quoted by the model.
 - **Not done.** The Antigravity app and IDE: whether they run plugin hooks,
   and their `view_file` tool with `AbsolutePath`, are from the documentation
-  only. A signed-in consumer session has not been tried. A workspace-level MCP override is
+  only. A session signed in with a Google account has not been tried. A workspace-level MCP override is
   not looked for. Another configuration directory than `~/.gemini/config` is
   not supported. Memory backfill refuses Antigravity. Windows is untested.
 

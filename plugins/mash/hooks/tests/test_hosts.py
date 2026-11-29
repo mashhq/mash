@@ -323,8 +323,8 @@ class UnderOpencode(Hosted):
 
 
 class UnderAntigravity(Hosted):
-    """Antigravity's own events, in the shapes the CLI (agy 1.5.19) sent in a
-    session run against a scripted model."""
+    """Antigravity's own events, in the shapes the CLI (agy 1.5.19) sent in
+    sessions run against a scripted model and against Gemini."""
 
     def payload(self, **fields: Any) -> dict[str, Any]:
         return {
@@ -335,23 +335,41 @@ class UnderAntigravity(Hosted):
             **fields,
         }
 
-    def test_file_read_recall_arrives_as_a_system_message(self) -> None:
+    def test_file_read_recall_arrives_with_the_next_model_call(self) -> None:
         call = {"name": "read_file", "id": "t1", "args": {"Path": str(self.large)}}
         payload = self.payload(hookEventName="PostToolUse", toolCall=call, error="")
-        text = self.message(self.run_hook("file_context.py", payload))
-        self.assertIn("app/schema.sql", text)
-        self.assertIn("moved it", text)
-        # Once per file and session, then the empty object Antigravity is owed.
+        # Antigravity takes only the empty object from PostToolUse.
         self.assertEqual(
             self.run_raw("file_context.py", json.dumps(payload).encode()), b"{}"
         )
-        # Another tool, in another conversation, shows nothing.
+        # Another conversation's next call is not given this one's note.
+        elsewhere = self.payload(conversationId="conv-other", invocationNum=1)
+        self.assertEqual(
+            self.run_raw("prompt_recall.py", json.dumps(elsewhere).encode()), b"{}"
+        )
+        # The model call after the read carries it, once.
+        after = self.payload(lastUserInput="read the schema", invocationNum=1)
+        text = self.message(self.run_hook("prompt_recall.py", after))
+        self.assertIn("app/schema.sql", text)
+        self.assertIn("moved it", text)
+        self.assertEqual(
+            self.run_raw("prompt_recall.py", json.dumps(after).encode()), b"{}"
+        )
+        # Once per file and session: a second read leaves nothing.
+        self.run_raw("file_context.py", json.dumps(payload).encode())
+        self.assertEqual(
+            self.run_raw("prompt_recall.py", json.dumps(after).encode()), b"{}"
+        )
+        # Another tool, in another conversation, leaves nothing either.
         other = self.payload(
             conversationId="conv-other",
             toolCall={"name": "run_command", "args": {"Path": str(self.large)}},
         )
         self.assertEqual(
             self.run_raw("file_context.py", json.dumps(other).encode()), b"{}"
+        )
+        self.assertEqual(
+            self.run_raw("prompt_recall.py", json.dumps(elsewhere).encode()), b"{}"
         )
 
     def message(self, output: dict[str, Any]) -> str:
