@@ -47,22 +47,25 @@ fn states(client: &Client, component: Component) -> Vec<State> {
         .collect()
 }
 
-/// The config as `opencode mcp add` and `opencode plugin -g` leave it, with
-/// the comments and trailing commas a person may add to a `.jsonc`.
+/// What `opencode plugin add` lists for Mash's package.
+const PACKAGE_ENTRY: &str = "github:mashhq/mash#main::path:plugins/mash/opencode";
+
+/// The config as `opencode mcp add --global` and `opencode plugin add` leave
+/// it, with the comments and trailing commas a person may add to a `.jsonc`.
+/// `plugin` says whether the package is listed; the folder it names is not
+/// in the config.
 fn config(command: &str, plugin: Option<&Path>) -> String {
-    let plugin = plugin.map_or_else(String::new, |plugin| {
+    let plugin = plugin.map_or_else(String::new, |_| {
         format!(
-            "  \"plugin\": [\n    \"opencode-other-plugin\", // someone else's\n    {},\n  ],\n",
-            serde_json::json!(plugin)
+            "  \"plugins\": [\n    \"opencode-other-plugin\", // someone else's\n    \"{PACKAGE_ENTRY}\",\n  ],\n"
         )
     });
     format!(
-        "{{\n  // Written by OpenCode; \"mcp\" below is /* not */ a comment.\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"provider\": {{ \"example\": {{ \"options\": {{ \"apiKey\": \"SECRET_OPENCODE_KEY\" }} }} }},\n  /* servers */\n  \"mcp\": {{\n    \"mash\": {{ \"type\": \"local\", \"command\": [{}, \"mcp\"], }},\n  }},\n{plugin}}}\n",
+        "{{\n  // Written by OpenCode; \"mcp\" below is /* not */ a comment.\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"provider\": {{ \"example\": {{ \"options\": {{ \"apiKey\": \"SECRET_OPENCODE_KEY\" }} }} }},\n  /* servers */\n  \"mcp\": {{\n    \"servers\": {{ \"mash\": {{ \"type\": \"local\", \"command\": [{}, \"mcp\"], }}, }},\n  }},\n{plugin}}}\n",
         serde_json::json!(command)
     )
 }
 
-#[cfg(unix)]
 #[test]
 fn installation_complete_opencode_setup_has_no_attention_findings() {
     let root = tempfile::tempdir().unwrap();
@@ -96,10 +99,10 @@ fn installation_complete_opencode_setup_has_no_attention_findings() {
         );
         std::fs::remove_file(path).unwrap();
     }
-    // With no config yet, `opencode mcp add` creates the `.jsonc`.
+    // With no config yet, `opencode mcp add --global` creates the `.json`.
     assert_eq!(
         edited_files(&environment)[0],
-        environment.opencode.join("opencode.jsonc")
+        environment.opencode.join("opencode.json")
     );
 }
 
@@ -177,13 +180,7 @@ fn installation_opencode_without_the_plugin_is_mcp_only_and_repaired_by_init() {
 
     // The plugin alone, with no registration: recorded by `mash init`, so
     // the missing registration is reported with the command that adds it.
-    write(
-        &path,
-        &format!(
-            "{{\"plugin\": [{}]}}",
-            serde_json::json!(environment.bundle)
-        ),
-    );
+    write(&path, &format!("{{\"plugins\": [\"{PACKAGE_ENTRY}\"]}}"));
     let report = collect(Some(&environment), &[], &[Agent::Opencode]);
     let client = &report.clients[0..][3];
     assert_eq!(client.expectation, Expectation::Recorded);
@@ -194,7 +191,10 @@ fn installation_opencode_without_the_plugin_is_mcp_only_and_repaired_by_init() {
         .find(|finding| finding.component == Component::Mcp)
         .and_then(|finding| finding.remediation.clone())
         .unwrap();
-    assert!(remedy.contains("opencode mcp add mash -- "), "{remedy}");
+    assert!(
+        remedy.contains("opencode mcp add --global mash -- "),
+        "{remedy}"
+    );
     assert_eq!(report.summary.clients[3].connection, Connection::None);
     assert_eq!(connection(&environment), (false, true));
 }
@@ -225,7 +225,10 @@ fn installation_opencode_registration_is_read_from_either_file() {
         .unwrap();
     assert_eq!(finding.state, State::Missing);
     let remedy = finding.remediation.as_deref().unwrap();
-    assert!(remedy.contains("opencode mcp add mash -- "), "{remedy}");
+    assert!(
+        remedy.contains("opencode mcp add --global mash -- "),
+        "{remedy}"
+    );
     assert!(remedy.contains("which replaces the entry"), "{remedy}");
     assert!(!remedy.contains("&&"), "{remedy}");
 
@@ -289,23 +292,9 @@ fn installation_opencode_malformed_config_and_project_override_are_findings() {
     assert!(client.launch.is_none());
 }
 
-#[test]
-fn installation_opencode_plugin_entry_names_the_folder_as_a_path_or_url() {
-    let root = tempfile::tempdir().unwrap();
-    let folder = root.path().join(".mash/plugin/opencode");
-    std::fs::create_dir_all(&folder).unwrap();
-    let text = folder.to_string_lossy();
-    assert!(names(&text, &folder));
-    assert!(names(&format!("file://{text}"), &folder));
-    assert!(names(&format!("{text}/"), &folder));
-    assert!(!names("mash-opencode", &folder));
-    assert!(!names("opencode-other-plugin@1.0.0", &folder));
-    assert!(!names(&root.path().to_string_lossy(), &folder));
-}
-
 #[cfg(unix)]
 #[test]
-fn installation_opencode_2_registration_and_package_are_found() {
+fn installation_opencode_registration_and_package_are_found_in_either_form() {
     let root = tempfile::tempdir().unwrap();
     let environment = environment(root.path());
     // As `opencode mcp add --global` of OpenCode 2 writes it, beside that
@@ -331,8 +320,8 @@ fn installation_opencode_2_registration_and_package_are_found() {
     // As `opencode plugin add` lists the package, as a name or with options,
     // from whichever repository and branch it was installed.
     for plugins in [
-        r#""github:mashhq/mash#main::path:plugins/mash/opencode2""#,
-        r#"{ "package": "github:me/fork#v1::path:plugins/mash/opencode2", "options": {} }"#,
+        r#""github:mashhq/mash#main::path:plugins/mash/opencode""#,
+        r#"{ "package": "github:me/fork#v1::path:plugins/mash/opencode", "options": {} }"#,
     ] {
         write(&path, &config(plugins));
         // The package is nothing without the folder of skills and scripts.

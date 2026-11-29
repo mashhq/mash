@@ -1,4 +1,4 @@
-"""Mash's OpenCode 2 plugin (`plugins/mash/opencode2/index.js`), run in Node
+"""Mash's OpenCode plugin (`plugins/mash/opencode/index.js`), run in Node
 against a stand-in for OpenCode's plugin context and stand-in hook scripts:
 which hooks it registers, what it passes the scripts, and where their answers
 go. Skipped where Node is not installed.
@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-PLUGIN = Path(__file__).resolve().parents[2] / "opencode2" / "index.js"
+PLUGIN = Path(__file__).resolve().parents[2] / "opencode" / "index.js"
 
 # Answers with the payload it was given, so a test sees both directions.
 ECHO = """
@@ -73,7 +73,7 @@ console.log(JSON.stringify({ ...seen, read, parts, failed, shell }));
 
 
 @unittest.skipUnless(shutil.which("node"), "Node is not installed")
-class OpenCodeTwo(unittest.TestCase):
+class OpenCode(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)

@@ -1,12 +1,13 @@
-//! `mash init` with `OpenCode`: its CLI adds the registration and the plugin
-//! folder to its own config, and has no command that reads or removes them.
+//! `mash init` with `OpenCode`: its CLI adds the registration to its own
+//! config and installs Mash's package, and has no command that reads them.
 use super::*;
 
-/// A stand-in `opencode` that does what the real one's `mcp add` and
-/// `plugin -g` do to the global config: it creates `opencode.jsonc` when
+/// A stand-in `opencode` that does what the real one's `mcp add --global`
+/// and `plugin add` do to the global config: it creates `opencode.json` when
 /// there is no config, otherwise edits the file that exists, and adding
-/// again replaces. It logs each call with its working directory, and fails
-/// while `opencode-fails` exists in the home.
+/// again replaces. It logs each call with its working directory, fails
+/// while `opencode-fails` exists in the home, and answers as `OpenCode` 1
+/// while `opencode-one` does.
 const OPENCODE: &str = r#"#!/usr/bin/env python3
 import json, os, sys
 home = os.environ["HOME"]
@@ -14,20 +15,28 @@ with open(os.path.join(home, "calls.log"), "a") as log:
     log.write("opencode " + " ".join(sys.argv[1:]) + "\n")
 with open(os.path.join(home, "opencode-cwd.log"), "a") as log:
     log.write(os.getcwd() + "\n")
+if sys.argv[1:] == ["--version"]:
+    one = os.path.exists(os.path.join(home, "opencode-one"))
+    print("1.18.10" if one else "opencode v2.4.1")
+    sys.exit(0)
 if os.path.exists(os.path.join(home, "opencode-fails")):
     sys.stderr.write("opencode is broken\n")
     sys.exit(1)
 directory = os.path.join(os.environ["XDG_CONFIG_HOME"], "opencode")
 os.makedirs(directory, exist_ok=True)
-path = os.path.join(directory, "opencode.json")
+path = os.path.join(directory, "opencode.jsonc")
 if not os.path.exists(path):
-    path = os.path.join(directory, "opencode.jsonc")
+    path = os.path.join(directory, "opencode.json")
 state = os.path.join(home, "opencode-state.json")
 config = json.load(open(state)) if os.path.exists(state) else {}
-if sys.argv[1:5] == ["mcp", "add", "mash", "--"]:
+if sys.argv[1:6] == ["mcp", "add", "--global", "mash", "--"]:
+    servers = config.setdefault("mcp", {}).setdefault("servers", {})
+    config["mcp"].pop("mash", None)
+    servers["mash"] = {"type": "local", "command": sys.argv[6:]}
+elif sys.argv[1:5] == ["mcp", "add", "mash", "--"]:
     config.setdefault("mcp", {})["mash"] = {"type": "local", "command": sys.argv[5:]}
-elif sys.argv[1:3] == ["plugin", "-g"]:
-    plugins = config.setdefault("plugin", [])
+elif sys.argv[1:3] == ["plugin", "add"]:
+    plugins = config.setdefault("plugins", [])
     if sys.argv[3] not in plugins:
         plugins.append(sys.argv[3])
 else:
@@ -59,11 +68,11 @@ fn opencode_calls(home: &std::path::Path) -> Vec<String> {
 const STATUS: [&str; 4] = ["status", "--installation", "--agent", "opencode"];
 
 #[test]
-fn init_connects_opencode_through_its_own_cli_and_writes_its_plugin_folder() {
+fn init_connects_opencode_through_its_own_cli_and_writes_the_folder_its_package_reads() {
     let (root, env) = fixture();
     let home = root.path();
     let bundle = home.join(".mash/plugin/opencode");
-    let config = home.join(".config/opencode/opencode.jsonc");
+    let config = home.join(".config/opencode/opencode.json");
 
     let value = init(&env, &["--no-index"]);
     let outcome = &value["agents"][2];
@@ -75,15 +84,16 @@ fn init_connects_opencode_through_its_own_cli_and_writes_its_plugin_folder() {
         serde_json::json!([config, bundle]),
         "{value}"
     );
-    // OpenCode has no remove commands, so `undo` names the entries instead.
-    for (step, entry) in [(0, "\"mcp\""), (1, "\"plugin\"")] {
-        let undo = outcome["undo"][step].as_str().unwrap();
-        assert!(
-            undo.starts_with("Delete ") && undo.contains(entry),
-            "{undo}"
-        );
-        assert!(undo.contains("opencode.json"), "{undo}");
-    }
+    // OpenCode has no command that removes a server, so `undo` names the
+    // entry; the package is removed by the source `plugin list` shows.
+    let undo = outcome["undo"][0].as_str().unwrap();
+    assert!(
+        undo.starts_with("Delete ") && undo.contains("\"servers\""),
+        "{undo}"
+    );
+    assert!(undo.contains("opencode.json"), "{undo}");
+    let undo = outcome["undo"][1].as_str().unwrap();
+    assert!(undo.contains("opencode plugin remove"), "{undo}");
     assert!(
         value["next"]
             .to_string()
@@ -95,14 +105,19 @@ fn init_connects_opencode_through_its_own_cli_and_writes_its_plugin_folder() {
         serde_json::json!(["claude-code", "codex", "opencode"])
     );
 
-    // Two calls, neither asking what is registered: there is no `mcp get`.
+    // Its version, then two calls, neither asking what is registered: there
+    // is no `mcp get`. The package comes from the default marketplace.
     let calls = opencode_calls(home);
-    assert_eq!(calls.len(), 2, "{calls:?}");
+    assert_eq!(calls.len(), 3, "{calls:?}");
+    assert_eq!(calls[0], "opencode --version");
     assert!(
-        calls[0].starts_with("opencode mcp add mash -- ") && calls[0].ends_with(" mcp"),
+        calls[1].starts_with("opencode mcp add --global mash -- ") && calls[1].ends_with(" mcp"),
         "{calls:?}"
     );
-    assert_eq!(calls[1], format!("opencode plugin -g {}", bundle.display()));
+    assert_eq!(
+        calls[2],
+        "opencode plugin add github:mashhq/mash#main::path:plugins/mash/opencode"
+    );
     // Both ran from the home directory, not from where `mash` was started.
     let directories = std::fs::read_to_string(home.join("opencode-cwd.log")).unwrap();
     let resolved = std::fs::canonicalize(home).unwrap();
@@ -113,10 +128,9 @@ fn init_connects_opencode_through_its_own_cli_and_writes_its_plugin_folder() {
         "{directories}"
     );
 
-    // The folder holds the module, the scripts and the renamed skills.
+    // The folder holds the scripts and the renamed skills, not the package.
+    assert!(!bundle.join("index.js").exists());
     for file in [
-        "package.json",
-        "index.js",
         "version",
         "hooks/python.sh",
         "hooks/session_start.py",
@@ -130,14 +144,16 @@ fn init_connects_opencode_through_its_own_cli_and_writes_its_plugin_folder() {
     assert!(!bundle.join("skills/note").exists());
 
     // A rerun finds both in OpenCode's config (comments and all), asks
-    // OpenCode nothing, and still rewrites the folder.
-    std::fs::remove_file(bundle.join("index.js")).unwrap();
+    // OpenCode only its version, and still rewrites the folder.
+    std::fs::remove_file(bundle.join("hooks/python.sh")).unwrap();
     let again = init(&env, &["--no-index"]);
     let outcome = &again["agents"][2];
     assert_eq!(outcome["mcp"]["state"], "already-present", "{again}");
     assert_eq!(outcome["plugin"]["state"], "already-present", "{again}");
-    assert_eq!(opencode_calls(home).len(), 2);
-    assert!(bundle.join("index.js").is_file());
+    let calls = opencode_calls(home);
+    assert_eq!(calls.len(), 4, "{calls:?}");
+    assert_eq!(calls[3], "opencode --version");
+    assert!(bundle.join("hooks/python.sh").is_file());
 
     let (_, report, _) = mash(&env, &STATUS);
     let client = &report["summary"]["clients"][0];
@@ -182,7 +198,7 @@ fn init_replaces_a_stale_opencode_registration_by_adding_again() {
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     let existing = serde_json::json!({
         "mcp": {"mash": {"type": "local", "command": ["/old/mash", "mcp"]}},
-        "plugin": ["opencode-other-plugin"],
+        "plugins": ["opencode-other-plugin"],
     });
     std::fs::write(&config, format!("// mine\n{existing} /* end */\n")).unwrap();
     std::fs::write(home.join("opencode-state.json"), existing.to_string()).unwrap();
@@ -196,7 +212,10 @@ fn init_replaces_a_stale_opencode_registration_by_adding_again() {
     assert_eq!(outcome["mcp"]["state"], "stale", "{value}");
     assert_eq!(outcome["mcp"]["stale"], "/old/mash", "{value}");
     let command = outcome["mcp"]["command"].as_str().unwrap();
-    assert!(command.contains("opencode mcp add mash -- "), "{command}");
+    assert!(
+        command.contains("opencode mcp add --global mash -- "),
+        "{command}"
+    );
     assert!(!command.contains("remove"), "{command}");
     assert_eq!(outcome["plugin"]["state"], "failed", "{value}");
     assert_eq!(
@@ -227,4 +246,25 @@ fn init_replaces_a_stale_opencode_registration_by_adding_again() {
     let outcome = &again["agents"][2];
     assert_eq!(outcome["mcp"]["state"], "already-present", "{again}");
     assert_eq!(outcome["plugin"]["state"], "already-present", "{again}");
+}
+
+#[test]
+fn init_on_opencode_1_registers_the_server_and_says_the_plugin_needs_2() {
+    let (root, env) = fixture();
+    let home = root.path();
+    std::fs::write(home.join("opencode-one"), "").unwrap();
+    let value = init(&env, &["--no-index"]);
+    let outcome = &value["agents"][2];
+    assert_eq!(outcome["mcp"]["state"], "done", "{value}");
+    assert_eq!(outcome["plugin"]["state"], "failed", "{value}");
+    let message = outcome["plugin"]["message"].as_str().unwrap();
+    assert!(message.contains("OpenCode 2 or later"), "{message}");
+    // That version's own command, and no attempt at a plugin.
+    let calls = opencode_calls(home);
+    assert_eq!(calls.len(), 2, "{calls:?}");
+    assert!(
+        calls[1].starts_with("opencode mcp add mash -- "),
+        "{calls:?}"
+    );
+    assert!(!home.join(".mash/plugin/opencode").exists());
 }

@@ -138,7 +138,7 @@ copilot plugin uninstall mash@mash
 ```
 
 For OpenCode, rerun `mash init` to update the plugin, and
-[remove it by hand](#opencode). For Antigravity, rerun `mash init` to update
+[remove it with OpenCode's own command](#opencode). For Antigravity, rerun `mash init` to update
 it, and remove it with `agy plugin uninstall mash`. For Cursor, rerun
 `mash init` to update it, and remove it by deleting
 [its folder](#cursor).
@@ -185,59 +185,44 @@ copilot mcp remove mash
 
 ## OpenCode
 
-Mash releases after 0.3.2 connect OpenCode from `mash init` when `opencode`
-is on your `PATH`. This is how it works with OpenCode 1;
-[OpenCode 2](#opencode-2), which Homebrew now installs, differs in how the
-plugin is installed and removed. OpenCode has no plugin marketplace that
-carries Mash, so the plugin comes with `mash` itself and needs no network
-access:
+Mash releases after 0.3.2 connect OpenCode 2 or later from `mash init` when
+`opencode` is on your `PATH`. OpenCode installs plugins as packages, so the
+plugin comes in two parts:
 
-- `mash init` writes the plugin to `~/.mash/plugin/opencode` and registers
-  that folder with `opencode plugin -g`. It registers the search tools with
-  `opencode mcp add mash`. Both commands edit OpenCode's own config,
-  `~/.config/opencode/opencode.json` or `opencode.jsonc`.
-- Rerun `mash init` after upgrading Mash to refresh the folder.
-  `mash status --installation` says when it is out of date.
+- `mash init` writes `~/.mash/plugin/opencode`, which holds the skills and
+  the recall scripts, so they match your `mash`. Rerun `mash init` after
+  upgrading Mash to refresh it; `mash status --installation` says when it is
+  out of date.
+- It has OpenCode install a small package that runs them, with
+  `opencode plugin add 'github:mashhq/mash#main::path:plugins/mash/opencode'`.
+  This step needs network access and Git. OpenCode keeps that package up to
+  date itself. `mash init --marketplace OWNER/REPO` installs it from a fork.
+- It registers the search tools with `opencode mcp add --global mash`. Both
+  commands edit OpenCode's own config, `~/.config/opencode/opencode.json` or
+  `opencode.jsonc`.
+
+What to expect:
+
 - Skills have a `mash-` prefix, because OpenCode lists skills by bare name:
   `mash-remember`, `mash-recall`, `mash-status`, and `mash-history` as
   elsewhere. Pick one or ask in plain words.
-- Session, prompt and file-read recall work as in the table above. The hooks
-  need Python 3.9 or later and are untested on Windows.
+- Session, prompt and file-read recall work as in the table above. Your
+  message is saved as you wrote it; recall is given to the agent beside it.
+  The hooks need Python 3.9 or later and are untested on Windows.
 - The plugin recalls but does not ask OpenCode to save to
   [memory](records.md) unprompted: `mash` cannot yet check a quote against a
   running OpenCode session. You can still ask it to remember something once
   the chat is indexed.
 - `mash init --backfill-memory` does not accept OpenCode.
+- OpenCode 1 gets the search tools only. It had another plugin API, for
+  which Mash has no plugin: `mash init` registers the tools and says to
+  upgrade OpenCode.
 
-OpenCode has no command that removes a server or a plugin. To disconnect,
-delete the `"mash"` entry under `"mcp"` and the line naming
-`~/.mash/plugin/opencode` under `"plugin"` in OpenCode's config file.
-[`mash uninstall`](uninstall.md) removes the folder Mash wrote and names
-those two entries; it never edits OpenCode's file.
-
-### OpenCode 2
-
-OpenCode 2 replaced the plugin API and installs plugins as packages, not
-folders. `mash init` asks OpenCode its version and, for 2 or later:
-
-- registers the search tools with `opencode mcp add --global mash`, which
-  writes the `"mash"` entry under `"mcp"`, then `"servers"`, in the same
-  config file;
-- still writes `~/.mash/plugin/opencode`, which holds the skills and the
-  recall scripts, so they match your `mash`;
-- installs a small package that runs them, with
-  `opencode plugin add 'github:mashhq/mash#main::path:plugins/mash/opencode2'`.
-  This step needs network access and Git. OpenCode keeps that package up to
-  date itself. `mash init --marketplace OWNER/REPO` installs it from a fork.
-
-Skills and recall then work as described above, with two differences: your
-message is saved as you wrote it, and recall is given to the agent beside it.
-
-To disconnect, run `opencode plugin list` and pass the Mash package it shows
-to `opencode plugin remove`, then delete the `"mash"` entry under `"mcp"`,
-`"servers"`. A plugin folder registered while you were on OpenCode 1 stays
-listed under `"plugin"` after you upgrade OpenCode, but OpenCode 2 does not
-run it: rerun `mash init`.
+To disconnect, run `opencode plugin list` and pass the source it shows for
+`mash` to `opencode plugin remove`. OpenCode has no command that removes a
+server: delete the `"mash"` entry under `"mcp"`, `"servers"` in its config
+file. [`mash uninstall`](uninstall.md) removes the folder Mash wrote and
+names those two steps; it never edits OpenCode's file.
 
 ## Antigravity
 

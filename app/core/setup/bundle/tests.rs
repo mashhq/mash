@@ -27,7 +27,6 @@ fn tree(area: &str) -> BTreeSet<String> {
 #[test]
 fn bundle_table_lists_every_skill_hook_script_and_agent_file() {
     let mut expected = tree("skills");
-    expected.extend(tree("opencode"));
     expected.extend(tree("antigravity"));
     expected.extend(tree("cursor"));
     // The scripts and their launcher; the hook definitions, the Python
@@ -112,14 +111,6 @@ fn bundle_skills_are_renamed_for_an_agent_without_a_namespace() {
     );
 }
 
-#[derive(serde::Deserialize)]
-struct Package {
-    name: String,
-    version: String,
-    r#type: String,
-    main: String,
-}
-
 #[test]
 fn bundle_is_written_whole_and_judged_against_this_binary() {
     let home = tempfile::tempdir().unwrap();
@@ -128,7 +119,6 @@ fn bundle_is_written_whole_and_judged_against_this_binary() {
     write(Kind::Opencode, &directory).unwrap();
     assert_eq!(condition(Kind::Opencode, &directory), Condition::Current);
     for file in [
-        "index.js",
         "hooks/python.sh",
         "hooks/session_start.py",
         "skills/mash-status/SKILL.md",
@@ -136,17 +126,10 @@ fn bundle_is_written_whole_and_judged_against_this_binary() {
     ] {
         assert!(directory.join(file).is_file(), "{file}");
     }
-    // The module OpenCode loads is named by a manifest carrying the
-    // plugin's version, not the source tree's placeholder.
-    let package: Package =
-        serde_json::from_slice(&std::fs::read(directory.join("package.json")).unwrap()).unwrap();
-    assert_eq!(
-        (package.name.as_str(), package.r#type.as_str()),
-        ("mash-opencode", "module")
-    );
-    assert_eq!(package.main, "index.js");
-    assert_eq!(package.version, plugin_version());
-    assert_ne!(package.version, "0.0.0");
+    // The package OpenCode installs is not part of it.
+    for absent in ["index.js", "package.json"] {
+        assert!(!directory.join(absent).exists(), "{absent}");
+    }
 
     // A lost file leaves the marker but not a usable bundle.
     std::fs::remove_file(directory.join("hooks/python.sh")).unwrap();

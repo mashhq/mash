@@ -251,91 +251,59 @@ Observed with Copilot CLI 1.0.106 on 2026-11-20, by loading probe plugins with
 
 ## OpenCode plugin
 
-Observed with OpenCode 1.18.10 on 2026-11-29, in a throwaway home on macOS.
-OpenCode 2 (2.4.1 is what Homebrew installs) is a rewrite: see the end of
-this section.
-OpenCode differs from the other three in ways that shape the integration:
+For OpenCode 2 or later; observed with 2.4.1 (what Homebrew installs) on
+2026-11-29 in the Mac VM, and from its source and guides. OpenCode 1 had
+another plugin API and Mash's first plugin was written for it (1.18.10),
+then dropped before any release: 1.x gets the MCP registration only.
 
-- **Commands.** `opencode mcp add mash -- <mash> mcp` and
-  `opencode plugin -g <directory>` are non-interactive and idempotent (adding
-  again replaces the server; the plugin path is listed once). There is no
-  `mcp get`, `mcp remove`, plugin list or plugin remove, and no marketplace.
-  Both write the global config: `$XDG_CONFIG_HOME/opencode/opencode.jsonc`
-  when no config exists, otherwise the existing `opencode.json`. The server is
-  `mcp.mash = {"type": "local", "command": [<mash>, "mcp"]}`; the plugin is an
-  absolute path appended to `plugin`.
-- **The bundle.** Because nothing can be installed from a marketplace,
-  `mash init` writes the plugin into `~/.mash/plugin/opencode` from files
-  built into the binary (`app/core/setup/bundle.rs`; a test compares its table
-  with `plugins/mash/skills`, the hook scripts and `plugins/mash/opencode`).
-  It is rewritten on every `mash init`. A `version` file holds a digest of the
-  contents, so an upgrade that leaves the plugin unchanged leaves the folder
-  current. `package.json` takes the plugin version from the skill stamp.
-- **Skills.** OpenCode has no plugin namespace, so each skill is written as
-  `mash-NAME` (folder and frontmatter `name`, which OpenCode requires to
-  match) and `/mash:NAME` in the text becomes `/mash-NAME`. The module's
-  `config` hook adds the folder's `skills` directory to `config.skills.paths`.
-- **Hooks.** `plugins/mash/opencode/index.js` runs the same Python scripts
-  with the Claude-shaped payload plus `mash_host: "opencode"`, and reads
-  `hookSpecificOutput.additionalContext`. `session.created` starts
-  `session_start.py` (a resumed session starts it on its first message);
-  `chat.message` runs `prompt_recall.py` and pushes one synthetic text part
-  holding both texts; `tool.execute.after` for `read` runs `file_context.py`
-  and appends to the tool's output. Sessions with a `parentID` are skipped.
-  Timeouts are those of `hooks/hooks.json`; every error adds nothing.
-- **Citing its own session.** `mash` has no transcript reader for a running
-  OpenCode session, so `opencode` is not in `session_citations` and the hooks
-  do not tell OpenCode to save by session ID.
-- **Setup and inspection.** With no `mcp get`, `mash init` decides from the
-  config Mash reads (`app/core/installation/opencode.rs`): absent, add;
-  another binary, add again (reported as replaced); otherwise leave. Both
-  commands run from the home directory. `mash status --installation` reads
-  both config files as JSON with comments (the `.jsonc` over the `.json`,
-  plugin lists joined), honours `XDG_CONFIG_HOME`, and checks that `plugin`
-  names the bundle and that the bundle is current and whole.
-- **Removal.** `Agent::remove_mcp` and `remove_plugin` return
-  `Removal::ByHand` with the entry to delete; `mash uninstall` reports those
-  steps as `by-hand`, removes `~/.mash/plugin`, and never edits the config.
-- **Not done.** `tool.execute.after` was not exercised with a model: the tool
-  name `read` and `args.filePath` come from OpenCode's types. Memory backfill
-  refuses OpenCode. A project `.opencode/` config is not inspected, only
-  `opencode.json(c)` in the working directory. Windows is untested.
-- **OpenCode 2.** From its 2.4.1 source and guides, and runs against 2.4.1
-  in the Mac VM. `opencode plugin -g` is gone and V1 plugin implementations
-  do not run. `opencode plugin add` takes an npm or Git package only (a
-  local folder can only be named in the config by hand), installs it under
-  `~/.cache/opencode/npm/` and lists the specification under `plugins`.
-  `opencode mcp add` writes to the working directory's config unless given
-  `--global`, under `mcp.servers.NAME`, with `disabled` for V1's `enabled`;
-  V2 still reads V1's `mcp.NAME`. So `setup/opencode.rs` asks
-  `opencode --version` (`opencode v2.4.1`; V1 prints the bare number), and
-  for 2 or later passes `--global`, writes the same folder, and runs
-  `opencode plugin add 'github:OWNER/REPO#REF::path:plugins/mash/opencode2'`
-  (`--marketplace`, `#main` by default: a branch is followed, so OpenCode
-  updates the package itself). `plugins/mash/opencode2/index.js` is that
-  package: no dependencies, a default export of `{ id: "mash", setup }`
-  (the SDK's `Plugin.define` returns its argument). It reads skills and runs
-  the scripts from `~/.mash/plugin/opencode`: `ctx.skill.transform` adds the
-  skills, `ctx.session.hook("prompt")` runs the session and prompt scripts
-  and keeps their text for the turn, `ctx.session.hook("context")` pushes it
-  onto `event.system` for each model call (the stored prompt is untouched),
-  and `ctx.tool.hook("execute.after")` appends the file note to a completed
+- **Commands.** `opencode mcp add --global NAME -- COMMAND` writes
+  `mcp.servers.NAME` in the global config (`~/.config/opencode/opencode.json`,
+  or the `.jsonc` when that exists), and adding again replaces. Without
+  `--global` it writes to the working directory's config. There is no
+  `mcp get` and no command that removes a server. `opencode plugin add`
+  takes an npm or Git package only (a local folder can only be named in the
+  config by hand), installs it under `~/.cache/opencode/npm/` and lists the
+  specification under `plugins`; `plugin list` and `plugin remove` exist.
+  OpenCode 1 wrote `mcp.NAME` with `opencode mcp add NAME`, which 2 still
+  reads, and so does the report.
+- **Setup.** `setup/opencode.rs` asks `opencode --version` (`opencode
+  v2.4.1`; 1.x prints the bare number). For 1 it registers the server with
+  that version's command and returns the plugin step as `failed`, saying to
+  upgrade. Otherwise it passes `--global`, writes `~/.mash/plugin/opencode`
+  (hook scripts and the skills as `mash-NAME`, no module), and runs
+  `opencode plugin add 'github:OWNER/REPO#REF::path:plugins/mash/opencode'`
+  (`--marketplace`; `#main` by default: a branch is followed, so OpenCode
+  updates the package itself). All from the home directory.
+- **The package.** `plugins/mash/opencode/index.js`: no dependencies, a
+  default export of `{ id: "mash", setup }` (the SDK's `Plugin.define`
+  returns its argument). It reads skills and runs the scripts from
+  `~/.mash/plugin/opencode`: `ctx.skill.transform` adds the skills,
+  `ctx.session.hook("prompt")` runs the session and prompt scripts and keeps
+  their text for the turn, `ctx.session.hook("context")` pushes it onto
+  `event.system` for each model call (the stored prompt is untouched), and
+  `ctx.tool.hook("execute.after")` appends the file note to a completed
   `read` (input `path`, made absolute against `ctx.location.directory`).
-  `installation/opencode.rs` reads both config shapes and takes a `plugins`
-  entry ending in `::path:plugins/mash/opencode2` as the plugin, checked
-  through the folder. `tests/test_opencode2.py` runs the package in Node.
-  Checked live (2026-11-29, 2.4.1, scripted model): `mash init` connected
-  both steps and a second run changed nothing; the model's requests carried
-  the session recall and prompt nudge as system text, the 13 skills, and the
-  file note on the `read` result; the stored prompt was unchanged; the
-  `mash` server showed as connected (2.x offers MCP tools through its
-  `execute` tool). A leftover V1 folder entry only logs a load warning.
-  History: 2.4 keeps an assistant message's parts in `session_part` and may
-  leave `session_v2.title` null; `mash-silver`'s `opencode/stored.rs` reads
-  the parts, and before that `mash index` stopped on such a database.
-  Not handled: a V1 config kept across an upgrade to V2 still looks fully
-  connected until `mash init` is rerun, because the report runs no agent
-  CLI. Windows is untested.
+  The scripts are told `mash_host: "opencode"`. `tests/test_opencode.py`
+  runs the package in Node against a stand-in context.
+- **Report.** `installation/opencode.rs` takes a `plugins` entry ending in
+  `::path:plugins/mash/opencode` as the plugin, and judges it through the
+  folder (`bundle::condition`). `opencode` is not in `session_citations`, so
+  the hooks do not tell OpenCode to save by session ID.
+- **Removal.** `Agent::remove_mcp` and `remove_plugin` return
+  `Removal::ByHand`; `mash uninstall` reports those steps as `by-hand`,
+  removes `~/.mash/plugin`, and never edits the config.
+- **History.** 2.4 keeps an assistant message's parts in `session_part` and
+  may leave `session_v2.title` null; `mash-silver`'s `opencode/stored.rs`
+  reads the parts. Before that, `mash index` stopped on such a database.
+- **Checked live.** With a scripted model: `mash init` connected both steps
+  and a second run changed nothing; the model's requests carried the session
+  recall and prompt nudge as system text, the 13 skills, and the file note
+  on the `read` result; the stored prompt was unchanged; the `mash` server
+  showed as connected (2.x offers MCP tools through its `execute` tool);
+  the session was then indexed, searchable and recalled in the next one.
+- **Not done.** A real model provider. Memory backfill refuses OpenCode. A
+  project `.opencode/` config is not inspected, only `opencode.json(c)` in
+  the working directory. Windows is untested.
 
 ## Antigravity plugin
 

@@ -4,9 +4,10 @@
 //! the folder is, so Mash still never edits the agent's settings (Cursor,
 //! below, is the exception).
 //!
-//! `OpenCode`'s folder holds a small module (`plugins/mash/opencode`), the
-//! hook scripts every agent runs, and the skills; `opencode plugin -g` is
-//! given the folder itself. Antigravity's holds a manifest and hook
+//! `OpenCode`'s folder holds the hook scripts every agent runs and the
+//! skills. It is the one folder no agent is given: `OpenCode` installs a
+//! small package from the repository (`plugins/mash/opencode`), which reads
+//! the skills and runs the scripts from here. Antigravity's holds a manifest and hook
 //! definitions (`plugins/mash/antigravity`), the scripts those hooks run,
 //! and the skills; `agy plugin install` copies it into Antigravity's own
 //! directory, marker included, so the copy can be judged the same way.
@@ -62,8 +63,6 @@ const SOURCES: &[Source] = &[
     source!("antigravity/plugin.json"),
     source!("cursor/hooks.json"),
     source!("cursor/plugin.json"),
-    source!("opencode/index.js"),
-    source!("opencode/package.json"),
     source!("hooks/file_context.py"),
     source!("hooks/prompt_recall.py"),
     source!("hooks/python.sh"),
@@ -89,8 +88,8 @@ const SOURCES: &[Source] = &[
 
 /// Names the contents: written last, so an interrupted write reads as stale.
 const MARKER: &str = "version";
-/// The version a manifest (`opencode/package.json`,
-/// `antigravity/plugin.json`, `cursor/plugin.json`) carries in the source
+/// The version a manifest (`antigravity/plugin.json`,
+/// `cursor/plugin.json`) carries in the source
 /// tree; a written bundle carries the plugin's.
 const UNSTAMPED: &str = "\"version\": \"0.0.0\"";
 /// Cursor has no hook that can add context to a prompt, so its bundle
@@ -108,7 +107,7 @@ pub(in crate::core) enum Condition {
     Missing,
 }
 
-/// `~/.mash/plugin/opencode`, the folder `opencode plugin -g` is given, or
+/// `~/.mash/plugin/opencode`, the folder Mash's `OpenCode` package reads, or
 /// `~/.mash/plugin/antigravity`, the one `agy plugin install` copies, or
 /// `~/.mash/plugin/cursor`, the one Mash copies into Cursor's plugins.
 pub(in crate::core) fn directory(kind: Kind) -> Option<PathBuf> {
@@ -170,9 +169,6 @@ fn files(kind: Kind) -> Vec<(String, String)> {
         .filter_map(|source| {
             let (area, rest) = source.path.split_once('/')?;
             Some(match (area, kind) {
-                ("opencode", Kind::Opencode) if rest == "package.json" => {
-                    (rest.to_owned(), stamped(source.text))
-                }
                 // Antigravity reads the manifest from its own folder and
                 // the hook definitions from the plugin's root.
                 ("antigravity", Kind::Antigravity) if rest == "plugin.json" => {
@@ -184,10 +180,8 @@ fn files(kind: Kind) -> Vec<(String, String)> {
                     (format!(".cursor-plugin/{rest}"), stamped(source.text))
                 }
                 ("cursor", Kind::Cursor) => (format!("hooks/{rest}"), source.text.to_owned()),
-                ("opencode", Kind::Opencode) | ("antigravity", Kind::Antigravity) => {
-                    (rest.to_owned(), source.text.to_owned())
-                }
-                ("opencode" | "antigravity" | "cursor", _) => return None,
+                ("antigravity", Kind::Antigravity) => (rest.to_owned(), source.text.to_owned()),
+                ("antigravity" | "cursor", _) => return None,
                 ("hooks", Kind::Cursor) if PROMPT.contains(&rest) => return None,
                 ("skills", _) => {
                     let (name, file) = rest.split_once('/')?;

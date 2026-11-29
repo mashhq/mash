@@ -1,18 +1,22 @@
-// Mash for OpenCode: the Mash skills, and the recall other agents get from
-// hooks/hooks.json. `mash init` writes this folder and registers it with
-// `opencode plugin -g`; edits here are replaced by the next `mash init`.
+// Mash for OpenCode (2 or later): the Mash skills, and the recall other
+// agents get from hooks/hooks.json. `mash init` installs this package with
+// `opencode plugin add` and writes the skills and hook scripts it uses to
+// ~/.mash/plugin/opencode, so they always match the installed `mash`.
+// OpenCode 1 had another plugin API; this does not load there.
 //
 // The hook scripts are the ones every agent runs. Each is given the
 // Claude-shaped JSON it already reads and answers with
 // `hookSpecificOutput.additionalContext`. Everything here fails open: a
-// missing Python, a slow index or an unexpected event shape adds nothing and
-// never throws into the session.
+// missing folder or Python, a slow index or an unexpected event shape adds
+// nothing and never throws into the session.
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
 
-const here = dirname(fileURLToPath(import.meta.url));
+// What `mash init` wrote; the variable is for tests.
+const bundle =
+  process.env.MASH_OPENCODE_BUNDLE || join(homedir(), ".mash", "plugin", "opencode");
 // Tells the scripts which agent sent the payload (`recall_common.HOST`).
 const HOST = "opencode";
 // The limits of hooks/hooks.json, in seconds.
@@ -20,27 +24,27 @@ const SESSION_START = 5;
 const PROMPT = 5;
 const FILE_READ = 3;
 const OUTPUT_LIMIT = 1 << 20;
-// Sessions and tool calls remembered at once; older ones are dropped.
+// Sessions remembered at once; older ones are dropped.
 const REMEMBERED = 256;
 
 /** Run one hook script and return its additional context, or "". */
 function hook(script, payload, seconds) {
-  return new Promise((resolve) => {
-    let done = false;
+  return new Promise((done) => {
+    let settled = false;
     let timer;
     const finish = (text) => {
-      if (done) return;
-      done = true;
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
-      resolve(text);
+      done(text);
     };
     try {
-      const path = join(here, "hooks", script);
+      const path = join(bundle, "hooks", script);
       // hooks/python.sh picks a working Python 3; Windows has no `sh`.
       const [program, args] =
         process.platform === "win32"
           ? ["python", [path]]
-          : ["sh", [join(here, "hooks", "python.sh"), path]];
+          : ["sh", [join(bundle, "hooks", "python.sh"), path]];
       const child = spawn(program, args, {
         stdio: ["pipe", "pipe", "ignore"],
         windowsHide: true,
@@ -74,133 +78,127 @@ function hook(script, payload, seconds) {
 
 /** Keep a map from growing without bound over a long-running server. */
 function remember(map, key, value) {
+  map.delete(key);
   map.set(key, value);
   if (map.size > REMEMBERED) map.delete(map.keys().next().value);
 }
 
-let counter = 0;
-/** A part ID in OpenCode's own form, so it sorts after the parts before it. */
-function partID() {
-  counter = (counter + 1) % 0x1000;
-  const stamp = (BigInt(Date.now()) * 0x1000n + BigInt(counter)) & 0xffffffffffffn;
-  const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-  let random = "";
-  for (const byte of randomBytes(14)) random += alphabet[byte % 62];
-  return `prt_${stamp.toString(16).padStart(12, "0")}${random}`;
+/** The skills `mash init` wrote, as OpenCode's skill entries. */
+function skills() {
+  const found = [];
+  const root = join(bundle, "skills");
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    try {
+      const path = join(root, entry.name, "SKILL.md");
+      const text = readFileSync(path, "utf8");
+      const header = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
+      if (!header) continue;
+      const field = (name) =>
+        new RegExp(`^${name}:[ \\t]*(.+)$`, "m").exec(header[1])?.[1].trim();
+      const name = field("name") || entry.name;
+      found.push({
+        id: name,
+        name,
+        description: field("description"),
+        path,
+        content: text.slice(header[0].length),
+      });
+    } catch {}
+  }
+  return found;
 }
 
-export default async function mash(context) {
-  // Session ID -> the session-start hook's pending text, or null once shown.
-  const starts = new Map();
-  // Sessions another session started: their prompts are not the person's.
-  const children = new Set();
-  // Tool call ID -> the file a read was asked for.
-  const reads = new Map();
+export default {
+  id: "mash",
+  async setup(context) {
+    // Session ID -> the session-start hook's pending text, or null once shown.
+    const starts = new Map();
+    // Session ID -> what the current turn's model calls are also told.
+    const turns = new Map();
+    const directory = () => context?.location?.directory || process.cwd();
 
-  const directory = (known) =>
-    known || context?.directory || context?.worktree || process.cwd();
-
-  const start = (sessionID, cwd) => {
-    if (!starts.has(sessionID)) {
-      const payload = {
-        hook_event_name: "SessionStart",
-        session_id: sessionID,
-        cwd: directory(cwd),
-        mash_host: HOST,
-      };
-      remember(starts, sessionID, hook("session_start.py", payload, SESSION_START));
-    }
-    return starts.get(sessionID);
-  };
-
-  return {
-    config: async (config) => {
-      try {
-        const paths = config.skills?.paths ?? [];
-        config.skills = { ...config.skills, paths: [...paths, join(here, "skills")] };
-      } catch {}
-    },
-
-    event: async ({ event }) => {
-      try {
-        if (event?.type !== "session.created") return;
-        const info = event.properties?.info ?? {};
-        const sessionID = event.properties?.sessionID ?? info.id;
-        if (typeof sessionID !== "string") return;
-        if (info.parentID) {
-          children.add(sessionID);
-          if (children.size > REMEMBERED) children.delete(children.values().next().value);
-          return;
-        }
-        start(sessionID, info.directory);
-      } catch {}
-    },
-
-    "chat.message": async (input, output) => {
-      try {
-        const sessionID = input?.sessionID ?? output?.message?.sessionID;
-        if (typeof sessionID !== "string" || children.has(sessionID)) return;
-        if (!Array.isArray(output?.parts) || !output.message?.id) return;
-        const prompt = output.parts
-          .filter((part) => part?.type === "text" && !part.synthetic && !part.ignored)
-          .map((part) => part.text)
-          .join("\n");
-        if (!prompt.trim()) return;
-        const cwd = directory(output.message.path?.cwd);
-        // A session resumed after OpenCode restarted had no created event.
-        const started = start(sessionID, cwd);
+    const start = (sessionID, cwd) => {
+      if (!starts.has(sessionID)) {
         const payload = {
-          hook_event_name: "UserPromptSubmit",
+          hook_event_name: "SessionStart",
           session_id: sessionID,
           cwd,
-          prompt,
           mash_host: HOST,
         };
-        const [opening, recall] = await Promise.all([
-          started ?? "",
-          hook("prompt_recall.py", payload, PROMPT),
-        ]);
-        if (started) starts.set(sessionID, null);
-        const text = [opening, recall].filter(Boolean).join("\n\n");
-        if (!text) return;
-        output.parts.push({
-          id: partID(),
-          sessionID,
-          messageID: output.message.id,
-          type: "text",
-          text,
-          synthetic: true,
-        });
-      } catch {}
-    },
+        remember(starts, sessionID, hook("session_start.py", payload, SESSION_START));
+      }
+      return starts.get(sessionID);
+    };
 
-    // Some OpenCode releases give the arguments only before the tool runs.
-    "tool.execute.before": async (input, output) => {
-      try {
-        if (input?.tool !== "read" || typeof input.callID !== "string") return;
-        const file = output?.args?.filePath;
-        if (typeof file === "string") remember(reads, input.callID, file);
-      } catch {}
-    },
+    try {
+      const list = skills();
+      await context.skill.transform((editor) => {
+        for (const skill of list) if (!editor.get(skill.id)) editor.add(skill);
+      });
+    } catch {}
 
-    "tool.execute.after": async (input, output) => {
-      try {
-        if (input?.tool !== "read") return;
-        const file = input.args?.filePath ?? reads.get(input.callID);
-        reads.delete(input.callID);
-        if (typeof file !== "string" || typeof output?.output !== "string") return;
-        if (typeof input.sessionID !== "string") return;
-        const payload = {
-          hook_event_name: "PostToolUse",
-          session_id: input.sessionID,
-          cwd: directory(),
-          tool_name: "Read",
-          tool_input: { file_path: file },
-          mash_host: HOST,
-        };
-        const text = await hook("file_context.py", payload, FILE_READ);
-        if (text) output.output += `\n\n${text}`;
-      } catch {}
-    },
-  };
-}
+    // The prompt itself is stored as the person wrote it: the recall goes to
+    // the model with the turn's requests, not into the saved message.
+    try {
+      await context.session.hook("prompt", async (event) => {
+        try {
+          const sessionID = event?.sessionID;
+          const prompt = event?.prompt?.text;
+          if (typeof sessionID !== "string") return;
+          turns.delete(sessionID);
+          if (typeof prompt !== "string" || !prompt.trim()) return;
+          const cwd = directory();
+          const started = start(sessionID, cwd);
+          const payload = {
+            hook_event_name: "UserPromptSubmit",
+            session_id: sessionID,
+            cwd,
+            prompt,
+            mash_host: HOST,
+          };
+          const [opening, recall] = await Promise.all([
+            started ?? "",
+            hook("prompt_recall.py", payload, PROMPT),
+          ]);
+          if (started) starts.set(sessionID, null);
+          const text = [opening, recall].filter(Boolean).join("\n\n");
+          if (text) remember(turns, sessionID, text);
+        } catch {}
+      });
+      await context.session.hook("context", (event) => {
+        try {
+          const text = turns.get(event?.sessionID);
+          if (text && Array.isArray(event.system)) event.system.push({ type: "text", text });
+        } catch {}
+      });
+    } catch {}
+
+    try {
+      await context.tool.hook("execute.after", async (event) => {
+        try {
+          if (event?.tool !== "read" || event.status !== "completed") return;
+          const file = event.input?.path;
+          if (typeof file !== "string" || typeof event.sessionID !== "string") return;
+          const cwd = directory();
+          const payload = {
+            hook_event_name: "PostToolUse",
+            session_id: event.sessionID,
+            cwd,
+            tool_name: "Read",
+            tool_input: { file_path: isAbsolute(file) ? file : resolve(cwd, file) },
+            mash_host: HOST,
+          };
+          const text = await hook("file_context.py", payload, FILE_READ);
+          if (!text) return;
+          const content = event.result?.content;
+          if (typeof content === "string") {
+            event.result = { ...event.result, content: `${content}\n\n${text}` };
+          } else if (Array.isArray(content)) {
+            event.result = { ...event.result, content: [...content, { type: "text", text }] };
+          }
+        } catch {}
+      });
+    } catch {}
+  },
+};

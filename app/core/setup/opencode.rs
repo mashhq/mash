@@ -1,15 +1,14 @@
-//! Connecting `OpenCode`. Its CLI adds an MCP server and a plugin folder to
-//! its global config, and adding again replaces; it has no `mcp get`, no
-//! remove commands and no marketplace. So what is already there is read
-//! from that config by the installation report, and the plugin is a folder
-//! Mash writes under its own directory and hands to `opencode plugin -g`.
+//! Connecting `OpenCode`. Its CLI adds an MCP server to its global config
+//! (`mcp add --global`), and adding again replaces; it has no `mcp get` and
+//! no command that removes a server. Its plugins are packages, not folders:
+//! `opencode plugin add` installs Mash's small one (`plugins/mash/opencode`)
+//! from the repository `--marketplace` names, which needs network access.
+//! That package reads the skills and runs the scripts of the folder Mash
+//! writes under its own directory, so they match this binary.
 //!
-//! `OpenCode` 2 keeps the config but changes both commands and the plugin
-//! API: `mcp add` writes to the project unless given `--global`, and
-//! `plugin add` takes a package, not a folder. So there Mash still writes
-//! its folder, for the skills and scripts, and has `OpenCode` install the
-//! small package that runs them (`plugins/mash/opencode2`) from the
-//! repository `--marketplace` names. That step needs network access.
+//! This is `OpenCode` 2. `OpenCode` 1 had another plugin API, for which Mash
+//! has no plugin: there the server is registered, with that version's
+//! command, and the plugin step says to upgrade.
 use std::ffi::OsString;
 use std::path::Path;
 
@@ -17,6 +16,8 @@ use super::agents::{answer, display, step_in};
 use super::connect::{home, register_by_adding};
 use super::{Agent, Step, bundle};
 use crate::core::installation;
+
+const NEEDS_TWO: &str = "Mash's plugin needs OpenCode 2 or later, and this is OpenCode 1. Upgrade OpenCode, then run `mash init` again. The search tools work meanwhile.";
 
 /// What `opencode plugin add` is given for `marketplace`, a GitHub
 /// `OWNER/REPO` with an optional `#REF`; the default branch is followed
@@ -52,8 +53,9 @@ fn major(version: &str) -> Option<u32> {
     digits.parse().ok()
 }
 
-/// Register `command` as the MCP server, write the plugin folder and
-/// register it; the steps are the MCP registration and the plugin.
+/// Register `command` as the MCP server, write the plugin folder and have
+/// `OpenCode` install the package; the steps are the MCP registration and
+/// the plugin.
 pub(super) async fn connect(
     program: &Path,
     command: &[OsString],
@@ -64,31 +66,30 @@ pub(super) async fn connect(
     let (registered, listed) = crate::blocking(|| Ok(installation::connection(Agent::Opencode)))
         .await
         .unwrap_or((false, false));
-    // An unreadable version is taken for the first: its commands fail
-    // loudly on a later one, where the later one's would not on it.
-    let second = answer(program, &["--version"])
+    // An unreadable version is taken for a current one.
+    let first = answer(program, &["--version"], home)
         .await
         .and_then(|version| major(&version))
-        .is_some_and(|major| major >= 2);
-    let flags: &[&str] = if second { &["--global"] } else { &[] };
+        .is_some_and(|major| major < 2);
+    let flags: &[&str] = if first { &[] } else { &["--global"] };
     let mcp = register_by_adding(Agent::Opencode, program, command, registered, home, flags).await;
+    if first {
+        let command = display(program, &["upgrade".into()]);
+        let message = NEEDS_TWO.to_owned();
+        return (mcp, Step::Failed { command, message });
+    }
 
     // The folder is rewritten every time: it is Mash's own, and a newer
     // binary may carry newer skills and scripts.
     let written = crate::blocking(|| {
         let directory = bundle::directory(bundle::Kind::Opencode)
             .ok_or_else(|| crate::AppError::configuration("cannot determine the home directory"))?;
-        bundle::write(bundle::Kind::Opencode, &directory).map_err(crate::AppError::io)?;
-        Ok(directory)
+        bundle::write(bundle::Kind::Opencode, &directory).map_err(crate::AppError::io)
     })
     .await;
     let plugin = match written {
-        Ok(_) if second => add_package(program, marketplace, home).await,
-        Ok(_) if listed => Step::AlreadyPresent,
-        Ok(directory) => {
-            let arguments = ["plugin".into(), "-g".into(), directory.into_os_string()];
-            step_in(program, &arguments, home).await
-        }
+        Ok(()) if listed => Step::AlreadyPresent,
+        Ok(()) => add_package(program, marketplace, home).await,
         Err(error) => Step::Failed {
             command: display(Path::new("mash"), &["init".into()]),
             message: format!(
@@ -100,14 +101,8 @@ pub(super) async fn connect(
     (mcp, plugin)
 }
 
-/// Have `OpenCode` 2 install the package, unless its config lists it.
+/// Have `OpenCode` install the package.
 async fn add_package(program: &Path, marketplace: &str, home: Option<&Path>) -> Step {
-    if crate::blocking(|| Ok(installation::opencode::package_listed()))
-        .await
-        .unwrap_or(false)
-    {
-        return Step::AlreadyPresent;
-    }
     match package(marketplace) {
         Some(package) => {
             step_in(
@@ -120,7 +115,7 @@ async fn add_package(program: &Path, marketplace: &str, home: Option<&Path>) -> 
         None => Step::Failed {
             command: display(program, &["plugin".into(), "add".into()]),
             message: format!(
-                "OpenCode 2 installs Mash's plugin from a GitHub repository, and --marketplace {marketplace} is not OWNER/REPO."
+                "OpenCode installs Mash's plugin from a GitHub repository, and --marketplace {marketplace} is not OWNER/REPO."
             ),
         },
     }
@@ -129,14 +124,14 @@ async fn add_package(program: &Path, marketplace: &str, home: Option<&Path>) -> 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn opencode_2_package_is_named_from_the_marketplace_repository() {
+    fn opencode_package_is_named_from_the_marketplace_repository() {
         assert_eq!(
             super::package("mashhq/mash").as_deref(),
-            Some("github:mashhq/mash#main::path:plugins/mash/opencode2")
+            Some("github:mashhq/mash#main::path:plugins/mash/opencode")
         );
         assert_eq!(
             super::package("me/fork#work/try").as_deref(),
-            Some("github:me/fork#work/try::path:plugins/mash/opencode2")
+            Some("github:me/fork#work/try::path:plugins/mash/opencode")
         );
         for other in [
             "https://example.test/x.git",
