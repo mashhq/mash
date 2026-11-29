@@ -7,7 +7,7 @@ mod copilot;
 mod cursor;
 mod environment;
 mod files;
-mod opencode;
+pub(in crate::core) mod opencode;
 mod plugin;
 mod probe;
 mod resources;

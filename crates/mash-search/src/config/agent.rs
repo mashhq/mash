@@ -176,9 +176,10 @@ impl Agent {
             Self::Codex => Removal::Command("codex plugin remove mash@mash"),
             Self::ClaudeCode => Removal::Command("claude plugin uninstall mash@mash"),
             Self::Copilot => Removal::Command("copilot plugin uninstall mash@mash"),
-            // OpenCode can add a plugin but has no command that removes one.
+            // OpenCode 1 can add a plugin but has no command that removes
+            // one; OpenCode 2 has, for the package it installed.
             Self::Opencode => Removal::ByHand(
-                "Delete the line naming ~/.mash/plugin/opencode under \"plugin\" in OpenCode's global config (~/.config/opencode/opencode.json or opencode.jsonc)",
+                "Delete the line naming ~/.mash/plugin/opencode under \"plugin\" in OpenCode's global config (~/.config/opencode/opencode.json or opencode.jsonc); in OpenCode 2, run `opencode plugin list` and `opencode plugin remove` with the mash package it names",
             ),
             Self::Antigravity => Removal::Command("agy plugin uninstall mash"),
             Self::Cursor => Removal::ByMash("Delete the folder ~/.cursor/plugins/local/mash"),

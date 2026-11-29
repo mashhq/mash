@@ -43,7 +43,7 @@ pub(super) async fn register(
             (_, None) => continue,
             (_, Some(program)) => {
                 let (mcp, plugin) = match kind {
-                    Agent::Opencode => opencode::connect(&program, command).await,
+                    Agent::Opencode => opencode::connect(&program, command, marketplace).await,
                     Agent::Antigravity => antigravity::connect(&program, command).await,
                     // Cursor was matched above; the rest have a marketplace.
                     _ => marketplace::connect(&program, kind, command, marketplace).await,
