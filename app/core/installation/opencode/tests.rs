@@ -66,6 +66,7 @@ fn config(command: &str, plugin: Option<&Path>) -> String {
     )
 }
 
+#[cfg(unix)]
 #[test]
 fn installation_complete_opencode_setup_has_no_attention_findings() {
     let root = tempfile::tempdir().unwrap();
