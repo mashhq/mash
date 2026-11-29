@@ -197,14 +197,14 @@ OpenCode or Antigravity (`agy`) CLIs, or Cursor, as well, run `mash init --yes`.
 [interactive setup guide](https://getmash.io/installation/#connect-your-histories).
 If they chose Copilot CLI and installed v0.1.1-alpha or earlier, follow the
 [manual Copilot connection](https://getmash.io/plugin/#github-copilot-cli).
-OpenCode 2 or later is connected by releases after 0.3.2; its skills are
+OpenCode 2 or later is connected by 0.3.3 and later; its skills are
 named `mash-…`. The plugin step needs network access, because
 [OpenCode installs it as a package from GitHub](https://getmash.io/plugin/#opencode).
 OpenCode 1 gets the search tools only.
-Antigravity is connected by releases after 0.3.2 too, and only where its
+Antigravity is connected by 0.3.3 and later too, and only where its
 `agy` CLI is installed; its skills are named `mash-…`, and its
 [recall is checked in the CLI only](https://getmash.io/plugin/#antigravity).
-Cursor is connected by releases after 0.3.2 as well, wherever Cursor is
+Cursor is connected by 0.3.3 and later as well, wherever Cursor is
 installed, with or without its CLI. Tell the person first that for Cursor
 alone Mash writes into the agent's own files, because Cursor has no command
 for it: a `mash` entry in `~/.cursor/mcp.json` and the folder

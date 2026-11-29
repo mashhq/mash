@@ -185,7 +185,7 @@ copilot mcp remove mash
 
 ## OpenCode
 
-Mash releases after 0.3.2 connect OpenCode 2 or later from `mash init` when
+Mash 0.3.3 and later connect OpenCode 2 or later from `mash init` when
 `opencode` is on your `PATH`. OpenCode installs plugins as packages, so the
 plugin comes in two parts:
 
@@ -226,7 +226,7 @@ names those two steps; it never edits OpenCode's file.
 
 ## Antigravity
 
-Mash releases after 0.3.2 connect Antigravity from `mash init` when its
+Mash 0.3.3 and later connect Antigravity from `mash init` when its
 command-line program, `agy`, is on your `PATH`. The Antigravity app and IDE
 do not include `agy`: install the Antigravity CLI first, or `mash init` will
 not offer Antigravity. The plugin comes with `mash` itself and needs no
@@ -263,7 +263,7 @@ agy plugin uninstall mash
 
 ## Cursor
 
-Mash releases after 0.3.2 connect Cursor from `mash init` when Cursor is on
+Mash 0.3.3 and later connect Cursor from `mash init` when Cursor is on
 the machine: its CLI (`cursor-agent`) or the editor's `cursor` command is on
 your `PATH`, or `~/.cursor` exists. No command-line program is needed.
 
