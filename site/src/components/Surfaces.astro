@@ -7,6 +7,7 @@
 // src/surfaces.ts turns the links into tabs, and src/motion/surfaces.ts
 // animates each change. Every surface occupies the same place, and so does
 // every caption, so the band keeps its height whichever is shown.
+import { raycastLink } from "../brand.ts";
 import type { IconName } from "../icons.ts";
 import LineIcon from "./LineIcon.astro";
 import AgentSurface from "./surfaces/AgentSurface.astro";
@@ -65,7 +66,7 @@ const surfaces: Surface[] = [
     icon: "command",
     claim: "Stay in your launcher.",
     says: "Search your chats from Raycast and open one where it was written.",
-    href: "https://github.com/mashhq/mash/tree/main/raycast",
+    href: raycastLink,
     more: "Get the Raycast extension",
     shows:
       "The Mash extension in Raycast: the search ‘customers’ lists three chats, from Claude Code, Codex and OpenCode, with their projects and when they were last active.",

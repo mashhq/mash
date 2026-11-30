@@ -10,7 +10,8 @@ your other machines.
 
 1. [Install Mash](https://getmash.io/installation/) and run `mash init`. It
    finds the chats your agents saved and indexes them on your Mac.
-2. Install this extension.
+2. Install this extension from the
+   [Raycast Store](https://www.raycast.com/james_ko/mash).
 3. Open Raycast and run **Search Mash**. You can type your search right
    after the command's name.
 

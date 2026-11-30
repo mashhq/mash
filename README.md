@@ -218,8 +218,8 @@ command lists the decisions and notes Mash remembers.
 
 ![Mash in Raycast: a search for “customers” lists matching chats under Today and This week, each with its agent’s tile, project and age](raycast/metadata/mash-1.png)
 
-The extension is waiting for review in the Raycast Store. Until it is
-listed, you can [run it from this repository](raycast/README.md#development).
+[Install it from the Raycast Store](https://www.raycast.com/james_ko/mash), or read
+[what it does](raycast/README.md).
 
 ## Privacy
 
