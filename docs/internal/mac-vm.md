@@ -35,7 +35,7 @@ Screenshots land in `target/mac-vm/`: `light-` and `dark-` versions of
 
 `store-shots` boots the same kind of clone with a 2880x1800 display, switches
 macOS to its scaled 1440x900 mode (installing `displayplacer` in the guest),
-lets SSH capture the screen, sets a plain grey wallpaper and light mode, and
+lets SSH capture the screen, sets a plain near-black wallpaper and dark mode, and
 captures five scenes with the guest's own `screencapture`: Search Mash for
 "customers" (date groups), the glance beside the list (⌘Y), ⌘K, Search Memory
 with a decision selected, and the latest chats. `tools/mac-vm/store_frame.py`

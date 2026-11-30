@@ -6,7 +6,7 @@
 #
 # Usage: guest-store.sh setup BACKGROUND.png | capture NAME
 #   setup    switch the display to 1440x900 points at 2x, let SSH sessions
-#            capture the screen, set a plain wallpaper, and turn on light mode
+#            capture the screen, set a plain wallpaper, and turn on dark mode
 #   capture  save the whole screen to ~/mac-vm/store/NAME.png (2880x1800)
 set -euo pipefail
 eval "$(/opt/homebrew/bin/brew shellenv)"
@@ -34,7 +34,7 @@ setup() {
   # background with good contrast. The run already has SSH's permission to
   # control System Events (granted in the golden image).
   osascript -e "tell application \"System Events\" to tell every desktop to set picture to POSIX file \"$1\""
-  osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false'
+  osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'
   sleep 2
 }
 

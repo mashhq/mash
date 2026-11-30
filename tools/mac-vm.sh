@@ -22,7 +22,7 @@
 #                dark, then delete the clone (--keep leaves it running)
 #   store-shots  like run, but draw the guest at 2x and write the Raycast Store
 #                screenshots raycast/metadata/mash-1.png ... mash-5.png:
-#                2000x1250, light, the window centred on a plain background
+#                2000x1250, dark, the window centred on a plain background
 #   desktop      install the desktop app (--app: a .dmg or Mash.app, such as
 #                CI's mash-desktop-aarch64-apple-darwin artifact) in a clone
 #                with the demo histories indexed, open it, take
