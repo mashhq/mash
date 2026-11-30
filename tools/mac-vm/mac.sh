@@ -252,12 +252,12 @@ run() {
   echo "screenshots in $STATE/shots"
 }
 
-# Raycast Store screenshots: 2000x1250 PNGs of the light Raycast window centred
-# on a plain neutral background, as Raycast's own Window Capture frames them.
+# Raycast Store screenshots: 2000x1250 PNGs of the dark Raycast window centred
+# on a plain near-black background, as Raycast's own Window Capture frames them.
 # The guest draws at 2x (1440x900 points on 2880x1800 pixels) and macOS's
 # screencapture takes each frame inside it, so nothing is upscaled and no VNC
 # encoding touches the pixels; VNC only types the keys.
-STORE_BACKGROUND=(222 224 229)
+STORE_BACKGROUND=(14 15 18)
 store_shots() {
   start_clone 2880x1800
   rm -rf store && mkdir store

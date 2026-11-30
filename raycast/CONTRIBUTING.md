@@ -19,7 +19,8 @@ The extension uses npm, as Raycast's Store expects a `package-lock.json`.
   `viewBox="100 100 824 824"`). The app icon's own margin is left out,
   because Raycast frames an extension's icon itself, and with the margin Mash
   showed smaller than its neighbours in the Store.
-- **Screenshots**: `metadata/mash-1.png` to `mash-5.png`, 2000 × 1250 PNG:
+- **Screenshots**: `metadata/mash-1.png` to `mash-5.png`, 2000 × 1250 PNG, in
+  dark mode on a near-black background:
   a search with matches, the glance beside it (⌘Y), the action panel,
   Search Memory and the latest chats. They were taken from made-up chats in a
   separate home folder (the **Mash Executable** preference pointed at a
