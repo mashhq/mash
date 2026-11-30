@@ -19,6 +19,9 @@ The extension uses npm, as Raycast's Store expects a `package-lock.json`.
   Search Memory and the latest chats. They were taken from made-up chats in a
   separate home folder (the **Mash Executable** preference pointed at a
   wrapper that sets `HOME`), never real history. Retake them the same way when the UI changes.
+  The README shows three of them from `media/` (`search.png`, `glance.png`,
+  `memory.png`: screenshots 1, 2 and 4), where Raycast expects a README's
+  pictures; `tools/mac-vm.sh store-shots` refreshes both folders.
 
 ## The Store copy
 

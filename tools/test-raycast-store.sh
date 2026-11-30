@@ -17,8 +17,8 @@ fail() {
 
 packaging/raycast-store.sh "$copy" >/dev/null
 
-# What the Store builds from is there.
-for kept in package.json package-lock.json README.md CHANGELOG.md eslint.config.js tsconfig.json src/search.tsx; do
+# What the Store builds from is there, with the README's pictures.
+for kept in package.json package-lock.json README.md CHANGELOG.md eslint.config.js tsconfig.json src/search.tsx media/search.png; do
 	[[ -f $copy/$kept ]] || fail "the copy lacks $kept"
 done
 

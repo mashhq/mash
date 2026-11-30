@@ -123,6 +123,10 @@ case "$command" in
       mkdir -p "$OUT/store"
       rsync -a --delete "$MAC:$DIR/store/" "$OUT/store/"
       cp "$OUT"/store/mash-[0-9].png "$ROOT/raycast/metadata/"
+      # The extension's README shows three of them.
+      cp "$OUT/store/mash-1.png" "$ROOT/raycast/media/search.png"
+      cp "$OUT/store/mash-2.png" "$ROOT/raycast/media/glance.png"
+      cp "$OUT/store/mash-4.png" "$ROOT/raycast/media/memory.png"
       echo "Store screenshots in $ROOT/raycast/metadata; full screens in $OUT/store/screen"
     fi
     ;;
