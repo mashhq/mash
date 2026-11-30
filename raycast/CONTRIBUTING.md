@@ -14,6 +14,11 @@ The extension uses npm, as Raycast's Store expects a `package-lock.json`.
 - **`author`**: James's Raycast username, `james_ko`. There is no `owner`:
   Raycast doesn't accept new public extensions under an organization yet, and
   its checks fail when a new public extension sets one.
+- **Icon**: `assets/mash.png`, 512 × 512, is the tile of
+  `desktop/icons/mash-app.svg` alone, filling the canvas (the SVG drawn with
+  `viewBox="100 100 824 824"`). The app icon's own margin is left out,
+  because Raycast frames an extension's icon itself, and with the margin Mash
+  showed smaller than its neighbours in the Store.
 - **Screenshots**: `metadata/mash-1.png` to `mash-5.png`, 2000 × 1250 PNG:
   a search with matches, the glance beside it (⌘Y), the action panel,
   Search Memory and the latest chats. They were taken from made-up chats in a
