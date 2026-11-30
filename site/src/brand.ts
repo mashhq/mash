@@ -9,11 +9,10 @@ export const tagline = "Supercharged context for your agents.";
 export const headline = ["Your agents forget.", "Mash doesn’t."] as const;
 
 /**
- * Where the landing page's Raycast button leads: the extension's source until
- * the Raycast Store lists it (raycast/extensions#33948), then its page there,
- * https://www.raycast.com/james_ko/mash.
+ * Where the landing page's Raycast button leads: the extension's page in the
+ * Raycast Store.
  */
-export const raycastLink = "https://github.com/mashhq/mash/tree/main/raycast";
+export const raycastLink = "https://www.raycast.com/james_ko/mash";
 
 /**
  * A darker tone of Raycast's red (#ff6363) and white on it, for that button:
