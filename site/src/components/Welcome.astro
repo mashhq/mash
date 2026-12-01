@@ -349,6 +349,25 @@ const quick: {
 </script>
 
 <style>
+  /* The Rust band follows the privacy tiles more closely. */
+  #welcome-rust {
+    padding-top: 4rem;
+  }
+  /* An onward link is a full finger tall, without moving what is around it. */
+  .more {
+    margin-block: -0.625rem;
+    padding-block: 0.625rem;
+  }
+  @media (width < 40rem) {
+    .closing .actions {
+      flex-direction: column;
+      align-items: stretch;
+      width: min(100%, 16rem);
+    }
+    .closing .button {
+      justify-content: center;
+    }
+  }
   /* On a phone a chat's title takes a second line instead of being cut short. */
   @media (width < 40rem) {
     .shortcuts .desk .desk-screen {
@@ -389,7 +408,7 @@ const quick: {
     border-radius: var(--radius-3);
     background: var(--surface-raised);
     box-shadow: var(--shadow-ring-inset);
-    font: 400 0.6875rem / 1 var(--type-mono);
+    font: 400 0.75rem / 1 var(--type-mono);
   }
   /* Grain: a fine noise over the whole page, so its dark surfaces read as
      material instead of flat fills. */
@@ -440,7 +459,7 @@ const quick: {
     margin-top: auto;
     padding-top: 1.25rem;
     color: var(--text-faint);
-    font: 400 0.6875rem / 1 var(--type-mono);
+    font: 400 0.75rem / 1 var(--type-mono);
   }
   .gauge {
     display: flex;

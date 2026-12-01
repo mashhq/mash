@@ -5,17 +5,30 @@
 // from a fresh demo build when the overview changes.
 import { Image } from "astro:assets";
 import overview from "../art/dashboard-overview.png";
+import overviewPhone from "../art/dashboard-overview-phone.png";
 ---
 
 <div class="shot">
   <div class="shot-window">
     <div class="shot-bar" aria-hidden="true"><u></u><u></u><u></u><span>Mash</span></div>
+    {/* Two photographs of the same page, as the dashboard lays itself out
+        on a wide screen and on a phone; the stylesheet shows one. Each loads
+        only when it is the one shown. */}
     <Image
+      class="wide"
       src={overview}
       alt="The Mash dashboard’s overview: the chat to pick up again, counts of chats, memories, machines and agents, and recent chats from Claude Code and Codex on a laptop and a workstation."
-      widths={[720, 1280, 1920, 2560]}
+      widths={[1280, 1920, 2560]}
       sizes="(min-width: 75rem) 68rem, 92vw"
-      loading="eager"
+      loading="lazy"
+    />
+    <Image
+      class="narrow"
+      src={overviewPhone}
+      alt="The Mash dashboard’s overview on a phone: the chat to pick up again, and counts of chats, memories, machines and agents."
+      widths={[430, 860, 1290]}
+      sizes="92vw"
+      loading="lazy"
     />
   </div>
 </div>
@@ -69,16 +82,19 @@ import overview from "../art/dashboard-overview.png";
     width: 100%;
     height: auto;
   }
-  /* A phone shows the overview itself at a readable size: the picture is
-     drawn larger and moved past the sidebar, and the window crops the rest. */
+  .shot :global(img.narrow) {
+    display: none;
+  }
+  /* A phone shows the dashboard as a phone lays it out. */
   @media (width < 40rem) {
     .shot {
       margin-top: 2rem;
     }
-    .shot :global(img) {
-      width: 220%;
-      max-width: none;
-      margin-inline-start: -38%;
+    .shot :global(img.wide) {
+      display: none;
+    }
+    .shot :global(img.narrow) {
+      display: block;
     }
   }
 </style>
