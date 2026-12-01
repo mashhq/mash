@@ -8,11 +8,13 @@
  * come into view, so its picture can play in (the rail is marked `rail-live`
  * first; without the script nothing is hidden). A rail marked
  * `data-rail-auto` is a ring: it has no first or last card, and it turns
- * slowly by itself while it is on screen until the reader takes over.
+ * slowly by itself while it is on screen, pausing while the reader has it.
  */
 
 /** How fast an automatic rail turns, in pixels a millisecond. */
 const DRIFT = 0.03;
+/** How long the reader must leave an automatic rail alone before it turns again. */
+const IDLE = 2500;
 
 type Stop = () => void;
 
@@ -82,17 +84,19 @@ function mountRail(rail: HTMLElement): Stop {
 }
 
 /**
- * Makes `track` a ring and turns it slowly until the reader takes over;
- * returns what undoes both. The cards are repeated twice before and twice
- * after, and whenever scrolling comes to rest far from the middle set the
- * track is moved back by one whole lap, which shows the same cards in the
- * same place: so there is no first or last card to run into, by itself or
- * under a finger. Snapping is off while it turns, and the turn rests while
- * the pointer is over the rail. Once the reader scrolls, taps, tabs in or
- * presses a key it stops turning for good, glides on to the next card and
- * snaps again. It turns whatever the reader's motion setting: the turn is
- * slow, and any touch ends it. While the rail carries `data-hold` it stays
- * still on its first card, which is how a picture of the page is taken.
+ * Makes `track` a ring and turns it slowly, like a conveyor belt; returns
+ * what undoes both. The cards are repeated twice before and twice after, and
+ * whenever scrolling comes to rest far from the middle set the track is
+ * moved back by whole laps, which shows the same cards in the same place: so
+ * there is no first or last card to run into, by itself or under a finger.
+ * Snapping is off while it turns, and the turn rests while the pointer is
+ * over the rail. When the reader scrolls, taps, tabs in or presses a key the
+ * turn stops, the rail glides on to the next card and snaps again; once they
+ * have left it alone for a few seconds, with no finger down and no focus
+ * inside, it turns again from where they left it. It turns whatever the
+ * reader's motion setting: the turn is slow, and any touch stops it. While
+ * the rail carries `data-hold` it stays still on its first card, which is
+ * how a picture of the page is taken.
  */
 function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   const originals = [...track.children].filter(
@@ -123,6 +127,10 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   let resting = false;
   let last = 0;
   let at = track.scrollLeft;
+  /** Whether the reader has the rail, and when they last did anything to it. */
+  let paused = false;
+  let pressed = false;
+  let touched = 0;
   const watch = new IntersectionObserver(([entry]) => {
     onScreen = entry?.isIntersecting ?? false;
   });
@@ -134,6 +142,14 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
       // Held, for a picture: still, on its first card.
       at = home();
       if (track.scrollLeft !== at) track.scrollLeft = at;
+    } else if (paused) {
+      // Left alone for a while, with no finger down and no focus inside, it turns again.
+      const idle = !pressed && !resting && !rail.contains(document.activeElement);
+      if (idle && now - touched >= IDLE) {
+        paused = false;
+        at = track.scrollLeft;
+        rail.classList.add("rail-turning");
+      }
     } else if (last && onScreen && !resting) {
       const round = lap();
       at += passed * DRIFT;
@@ -158,6 +174,8 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   let quiet = 0;
   const ends = "onscrollend" in window;
   const scrolled = () => {
+    // While the reader has the rail, its scrolling is theirs: wait for it to end.
+    if (paused) touched = performance.now();
     const round = lap();
     const room = Math.min(
       track.scrollLeft,
@@ -179,9 +197,13 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   rail.addEventListener("mouseenter", rest);
   rail.addEventListener("mouseleave", resume);
   const takeOver = ["pointerdown", "wheel", "keydown", "touchstart", "focusin"] as const;
-  const settle = () => {
-    cancelAnimationFrame(frame);
-    watch.disconnect();
+  const letGo = ["pointerup", "pointercancel", "touchend", "touchcancel"] as const;
+  let snap = 0;
+  const take = (event: Event) => {
+    touched = performance.now();
+    if (event.type === "pointerdown" || event.type === "touchstart") pressed = true;
+    if (paused) return;
+    paused = true;
     // Snapping straight away would jerk the rail back to a card. Glide on to
     // the next card's edge first, then let it snap; a finger already dragging
     // simply overrides the glide.
@@ -189,12 +211,27 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
       (card) => card.offsetLeft - lead.offsetLeft >= track.scrollLeft - 1,
     );
     if (next) track.scrollTo({ left: next.offsetLeft - lead.offsetLeft, behavior: "smooth" });
-    setTimeout(() => rail.classList.remove("rail-turning"), 500);
+    clearTimeout(snap);
+    snap = window.setTimeout(() => {
+      if (paused) rail.classList.remove("rail-turning");
+    }, 500);
+  };
+  const release = () => {
+    pressed = false;
+    touched = performance.now();
+  };
+  for (const name of takeOver) rail.addEventListener(name, take, { passive: true });
+  for (const name of letGo) window.addEventListener(name, release, { passive: true });
+  const settle = () => {
+    cancelAnimationFrame(frame);
+    watch.disconnect();
+    clearTimeout(snap);
+    rail.classList.remove("rail-turning");
     rail.removeEventListener("mouseenter", rest);
     rail.removeEventListener("mouseleave", resume);
-    for (const name of takeOver) rail.removeEventListener(name, settle);
+    for (const name of takeOver) rail.removeEventListener(name, take);
+    for (const name of letGo) window.removeEventListener(name, release);
   };
-  for (const name of takeOver) rail.addEventListener(name, settle, { passive: true });
   return () => {
     settle();
     clearTimeout(quiet);

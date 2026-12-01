@@ -105,7 +105,8 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   ring: the cards are repeated twice before and after, the rail turns slowly
   by itself while on screen, and it is moved back by whole laps when scrolling
   rests (or at once when a burst nears a real end), so there is no first or
-  last card. A touch, click, wheel or key stops the turn for good. It turns
+  last card. A touch, click, wheel or key stops the turn, and it goes on a
+  few seconds after the reader lets it be. It turns
   whatever the reader's motion setting, by James's decision. For a picture the
   visual test sets `data-hold` on the rail, which rests it on its first card.
 - **The plugin band** (`PluginSteps.astro`) is the first band after the
