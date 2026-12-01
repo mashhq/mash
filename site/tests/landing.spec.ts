@@ -653,6 +653,11 @@ test("Ferris stands over the stack chips, which have logos, and the close offers
   await expect(crab).toHaveAttribute("aria-hidden", "true");
   const orange = "rgb(247, 76, 0)";
   expect(ferrisOrange).toBe("#f74c00");
+  // The heart in the heading is his colour, and so is the stroke under it.
+  const heart = welcome.locator("#welcome-rust-title .under");
+  await expect(heart).toHaveText("<3");
+  await expect(heart).toHaveCSS("color", orange);
+  await expect(heart).toHaveCSS("text-decoration-color", orange);
   await expect(crab.locator("path[pathLength]").first()).toHaveCSS("stroke", orange);
   await expect(crab.locator(".dot").first()).toHaveCSS("fill", orange);
   const [crabBox, chipsBox] = [
