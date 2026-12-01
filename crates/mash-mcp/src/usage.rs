@@ -1,8 +1,10 @@
 //! Recording each MCP tool call in the usage log, once, around the SDK's own
 //! dispatch: the tool's name and arguments as the client sent them, the
 //! client's name and version from its `initialize` handshake, how the call
-//! ended, and references to what it returned. One stdio session is one process, so the process start names the
-//! connection.
+//! ended, references to what it returned, and what the core noted while it
+//! served the call. One stdio session is one process, so the process start
+//! names the connection, and the agent's own session ID comes from the
+//! environment the agent started it in.
 use std::future::Future;
 use std::sync::OnceLock;
 
@@ -43,8 +45,11 @@ where
             info.client_info.version.clone(),
         )
     });
-    let response = call(request, context).await;
+    let trace = usage::Trace::default();
+    let response = trace.scope(call(request, context)).await;
     let mut row = started.call(Surface::Mcp, &tool, arguments);
+    row.traced(&trace);
+    row.caller_session = usage::caller_session_from_environment();
     if let Some((name, version)) = client {
         row.client = Some(name);
         row.client_version = Some(version);

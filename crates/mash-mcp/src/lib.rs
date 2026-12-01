@@ -247,9 +247,9 @@ struct Forget {
 impl Mash {
     async fn execute_detailed(&self, operation: Operation, detail: Detail) -> CallToolResult {
         let server = self.clone();
-        tokio::spawn(async move {
+        tokio::spawn(mash_app::usage::Trace::carried(async move {
             tool_result_detailed(server.perform_response(operation).await, detail)
-        })
+        }))
         .await
         .unwrap_or_else(|_| CallToolResult::error(vec![ContentBlock::text("tool worker failed")]))
     }
@@ -266,12 +266,12 @@ impl Mash {
         // Blocking work cannot be interrupted once started. Keep its guards in
         // the operation task even if the client stops awaiting this request.
         let server = self.clone();
-        tokio::spawn(async move {
+        tokio::spawn(mash_app::usage::Trace::carried(async move {
             match context.filter(|ctx| ctx.meta.get_progress_token().is_some()) {
                 Some(ctx) => server.perform_streamed(operation, ctx).await,
                 None => server.perform(operation).await,
             }
-        })
+        }))
         .await
         .unwrap_or_else(|_| CallToolResult::error(vec![ContentBlock::text("tool worker failed")]))
     }

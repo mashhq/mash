@@ -73,7 +73,7 @@ them may change.
 | `id` | The call's number in this log. |
 | `at`, `at_ms` | When it started: ISO 8601 UTC text, and milliseconds since 1970. |
 | `surface` | `cli`, `mcp` or `dashboard`. |
-| `client`, `client_version` | The MCP client and its version, the agent a command ran under (`claude-code`, or `MASH_CLIENT`), or the browser family. |
+| `client`, `client_version` | The MCP client and its version, the agent a command ran under (`claude-code`, `codex`, or `MASH_CLIENT`), or the browser family. Mash's own checks name themselves: `mash-doctor`, and `mash-dashboard` for the Tool explorer. |
 | `tool` | The tool or command (`search`, `list-chats`), or the dashboard route (`/api/search`). |
 | `arguments` | JSON text of the arguments as given, so `json_extract(arguments, '$.query')` works. Agents and the CLI name the query `query`; the dashboard names it `q`. Recognizable credentials are masked. |
 | `outcome` | `ok`, `error`, or `incomplete` (answered, but asked to retry). |
@@ -85,6 +85,26 @@ them may change.
 | `session` | One MCP connection's calls. |
 | `pid`, `build` | The Mash process and the build that served it. |
 | `project` | The working directory a command ran in. |
+| `node` | This machine: its name in a shared index, or else its host name. |
+| `platform` | The operating system and processor, such as `linux-x86_64`. |
+| `caller_session` | The calling agent's own ID for its session, for commands and tool calls made by Claude Code or Codex. It is the ID in that agent's history, so it names the chat the call came from. Empty for the dashboard. |
+| `details` | JSON text of what Mash noted while it served the call, described below. Empty for calls recorded before Mash kept it. |
+
+`details` holds names, counts, scores and timings, never chat text. Read a
+field with `json_extract(details, '$.search.intent')`; one that does not apply
+to a call is absent.
+
+| Field | Holds |
+| --- | --- |
+| `operation`, `core_ms` | The operation that served the call, and the time inside Mash without parsing the request and printing the answer. |
+| `index.silver_revision`, `index.chats` | The local index as the call found it: a number that grows with every indexed change, and how many chats it held. |
+| `settings` | Whether embedding and reranking were `local` or `remote`, whether the index holds vectors (`dense`), and whether a shared index is configured (`shared`). |
+| `search.mode` | How a search was answered, such as `local-hybrid` or `merged-lexical`. |
+| `search.intent`, `search.unit`, `search.limit`, `search.offset` | The search as Mash resolved it, with the defaults it filled in. |
+| `search.fusion`, `search.ranking`, `search.filter_fields` | The ranking settings used, and the names of the filters given. |
+| `search.requested_scope`, `search.completed_sources`, `search.shared_failed` | Whether the search asked for this machine, the shared index or both, which answered, and whether the shared index failed. |
+| `search.freshness_warnings`, `search.notice`, `search.next_offset` | How many warnings the answer carried, whether it said it may be incomplete, and where the next page starts. |
+| `search.stages` | One entry per stage (`embed`, `local-candidates`, `rerank` and others) with its `calls`, `total_us` and `max_us` in microseconds, `items_in` and `items_out`, and for reranking the `reranker_engine` and any `reranker_fallback`. |
 
 **`call_results`**, what each call returned or opened, in order, as
 references rather than content:
@@ -97,6 +117,14 @@ references rather than content:
 | `record_kind` | For a memory: `decision` or `preference`. |
 | `id` | The record, chat, message or attachment ID. |
 | `node` | The machine it came from, for shared results. |
+| `score` | A chat result's relevance score. |
+| `fusion_score`, `rerank_score` | The result's combined score across word and meaning search, and its reranking score when it was reranked. For a chat, those of its best match. |
+| `lexical_score`, `semantic_score` | The word and meaning scores, for a search by messages. |
+| `lexical_match` | 1 when the query's words were found in the result. |
+| `matches` | How many excerpts a chat result carried. |
+
+The scores are filled for searches from agents and the terminal, and empty
+for other calls and for results recorded before Mash kept them.
 
 How often memory surfaced decisions and preferences, by month and tool:
 
@@ -166,7 +194,47 @@ for name, times in db.execute(
     print(f"  {times:>4}  {name}")
 ```
 
-Run either with the log's path, or none for the default:
+Where search time goes, and which chats asked the most:
+
+```python title="search_stages.py"
+"""Where search time goes by stage, and which calling sessions search most."""
+
+import sqlite3
+import sys
+from pathlib import Path
+
+log = (
+    Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".mash" / "usage.sqlite3"
+)
+db = sqlite3.connect(f"file:{log}?mode=ro", uri=True)
+
+print("Time per search stage")
+for stage, searches, mean_ms, worst_ms in db.execute(
+    """
+    SELECT json_extract(stage.value, '$.stage'), COUNT(*),
+           AVG(json_extract(stage.value, '$.total_us')) / 1000.0,
+           MAX(json_extract(stage.value, '$.total_us')) / 1000.0
+    FROM calls, json_each(calls.details, '$.search.stages') AS stage
+    GROUP BY 1 ORDER BY 3 DESC
+    """
+):
+    print(
+        f"  {stage:<18} {searches:>5} searches  {mean_ms:8.1f} ms mean  {worst_ms:8.1f} ms worst"
+    )
+
+print("Searches per calling session")
+for client, session, searches, viewed in db.execute(
+    """
+    SELECT client, caller_session, SUM(tool = 'search'), SUM(tool = 'view')
+    FROM calls WHERE caller_session IS NOT NULL
+    GROUP BY client, caller_session HAVING SUM(tool = 'search') > 0
+    ORDER BY 3 DESC, caller_session LIMIT 20
+    """
+):
+    print(f"  {searches:>4} searches  {viewed:>4} views  {client}  {session}")
+```
+
+Run any of them with the log's path, or none for the default:
 `python3 memory_kinds.py ~/.mash/usage.sqlite3`.
 
 ## Read the built-in help

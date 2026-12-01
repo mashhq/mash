@@ -100,7 +100,12 @@ async fn handshake(command: tokio::process::Command, contract: &str) -> Result<(
         .stderr(Stdio::null())
         .spawn()
         .map_err(|_| "Cannot start configured MCP executable.")?;
-    let service = ()
+    // Named, so the probed server's usage log tells this check from an agent.
+    let client = rmcp::model::ClientConfig::new(
+        rmcp::model::ClientCapabilities::default(),
+        rmcp::model::Implementation::new("mash-doctor", env!("CARGO_PKG_VERSION")),
+    );
+    let service = client
         .serve(transport)
         .await
         .map_err(|_| "Configured process failed its MCP initialization handshake.")?;

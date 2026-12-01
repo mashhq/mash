@@ -126,7 +126,8 @@ where
     // A person at a terminal reads text; `--json`, a pipe or a script gets JSON.
     let terminal = terminal && !cli::asks_for_json(&arguments);
     let recording = cli::usage::start(&arguments);
-    let result = cli::run(arguments.clone());
+    let trace = usage::Trace::default();
+    let result = trace.sync_scope(|| cli::run(arguments.clone()));
     let mut counted = Counted {
         inner: stdout,
         bytes: 0,
@@ -141,7 +142,7 @@ where
     );
     if let Some(recording) = recording {
         let printed = String::from_utf8(counted.kept).ok();
-        recording.finish(&result, Some(counted.bytes), printed);
+        recording.finish(&result, Some(counted.bytes), printed, &trace);
     }
     // Rows queued by this command, or by the MCP or dashboard server that is
     // now stopping, are written before the process exits.

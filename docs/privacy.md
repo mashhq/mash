@@ -75,7 +75,10 @@ Mash keeps a log of every command and tool call in `usage.sqlite3`, beside
 the index (by default `~/.mash/usage.sqlite3`): searches, reads, memory
 lookups and actions from the terminal, connected agents and the dashboard.
 Each row holds the call's arguments as given, such as search text, paths and
-chat IDs, and references to what it returned, but not the returned text.
+chat IDs, and references to what it returned, but not the returned text. It
+also holds this machine's name, the calling agent's ID for its session, and
+what Mash measured while answering: how a search was run, how long each stage
+took, each result's scores, and the size of the index at that moment.
 Recognizable credentials are masked, and join strings and keys are never
 stored. The log is readable only by you, never leaves this machine, and is
 kept until you clear it. It is a plain SQLite file you can query yourself.

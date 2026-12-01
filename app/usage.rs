@@ -18,9 +18,11 @@ use crate::core::Response;
 
 mod references;
 mod store;
+pub(crate) mod trace;
 mod writer;
 
 pub use store::{clear, enabled, set_enabled};
+pub use trace::{Details, Trace};
 
 /// The file name of the log, beside the index it records calls against.
 pub const FILE_NAME: &str = "usage.sqlite3";
@@ -65,7 +67,7 @@ impl Outcome {
 }
 
 /// One recorded call.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Call {
     /// When the call started, in milliseconds since the Unix epoch.
     pub at_ms: i64,
@@ -92,6 +94,16 @@ pub struct Call {
     pub build: String,
     /// The working directory, which names the project a command ran in.
     pub cwd: Option<String>,
+    /// This machine: its node ID in a shared index, or else its host name.
+    pub node: Option<String>,
+    /// The operating system and processor, as `linux-x86_64`.
+    pub platform: String,
+    /// The calling agent's own ID for its session, when its environment
+    /// gives one: the chat the call was made from.
+    pub caller_session: Option<String>,
+    /// What the core noted while it served the call.
+    #[serde(skip)]
+    pub details: Option<Details>,
     /// The response, when the surface has it. The writer reads references to
     /// what the call returned from it, off the caller's path, and never
     /// stores the response itself.
@@ -149,6 +161,10 @@ impl Started {
             cwd: std::env::current_dir()
                 .ok()
                 .map(|directory| directory.display().to_string()),
+            node: None,
+            platform: format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
+            caller_session: None,
+            details: None,
             response: None,
         }
     }
@@ -162,6 +178,13 @@ impl Call {
             .ok()
             .and_then(|kind| kind.as_str().map(str::to_owned));
         self.error_message = Some(error.error.message.clone());
+    }
+
+    /// Keep what the core noted in `trace` while it served the call.
+    pub fn traced(&mut self, trace: &Trace) {
+        let mut details = trace.take();
+        self.node = details.node.take();
+        self.details = Some(details);
     }
 
     /// Take the outcome and result count from a core response.
@@ -218,19 +241,31 @@ fn off_by_environment() -> bool {
     std::env::var_os("MASH_USAGE").is_some_and(|value| value == "0" || value == "off")
 }
 
+fn environment(name: &str) -> Option<String> {
+    let value = std::env::var_os(name)?.to_string_lossy().trim().to_owned();
+    (!value.is_empty()).then_some(value)
+}
+
 /// The agent a command runs under, when its environment says so. `MASH_CLIENT`
 /// names a caller explicitly (Raycast sets it); Claude Code sets `CLAUDECODE`
-/// for the commands it runs.
+/// and Codex `CODEX_THREAD_ID` for the commands they run.
 #[must_use]
 pub fn client_from_environment() -> Option<String> {
-    if let Some(client) = std::env::var_os("MASH_CLIENT") {
-        let client = client.to_string_lossy().trim().to_owned();
-        if !client.is_empty() {
-            return Some(client);
+    environment("MASH_CLIENT").or_else(|| {
+        if environment("CLAUDECODE").as_deref() == Some("1") {
+            Some("claude-code".to_owned())
+        } else {
+            environment("CODEX_THREAD_ID").map(|_| "codex".to_owned())
         }
-    }
-    (std::env::var_os("CLAUDECODE").as_deref() == Some(std::ffi::OsStr::new("1")))
-        .then(|| "claude-code".to_owned())
+    })
+}
+
+/// The calling agent's own ID for the session this process runs under:
+/// Claude Code and Codex give it to the commands and MCP servers they start.
+/// It is the ID their history files carry, so it names the calling chat.
+#[must_use]
+pub fn caller_session_from_environment() -> Option<String> {
+    environment("CLAUDE_CODE_SESSION_ID").or_else(|| environment("CODEX_THREAD_ID"))
 }
 
 /// Credentials never reach the log, even inside arguments: recognizable keys

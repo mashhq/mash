@@ -91,12 +91,14 @@ pub(crate) async fn record(
         arguments.insert("body".to_owned(), body_argument(&path, &bytes));
         Request::from_parts(parts, axum::body::Body::from(bytes))
     };
-    let response = next.run(request).await;
+    let trace = usage::Trace::default();
+    let response = trace.scope(next.run(request)).await;
     let mut call = started.call(
         Surface::Dashboard,
         &path,
         serde_json::Value::Object(arguments),
     );
+    call.traced(&trace);
     call.client = client;
     call.result_count = response
         .extensions()

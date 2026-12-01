@@ -118,7 +118,12 @@ impl Console {
         let (server_io, client_io) = tokio::io::duplex(64 * 1024);
         let server = self.server.clone();
         let serving = tokio::spawn(async move { server.serve(server_io).await });
-        let client = ()
+        // Named, so the usage log tells a Tool explorer run from an agent's.
+        let client = rmcp::model::ClientConfig::new(
+            rmcp::model::ClientCapabilities::default(),
+            rmcp::model::Implementation::new("mash-dashboard", env!("CARGO_PKG_VERSION")),
+        );
+        let client = client
             .serve(client_io)
             .await
             .map_err(|_| AppError::internal("open the console connection"))?;
