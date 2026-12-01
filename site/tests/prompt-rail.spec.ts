@@ -93,6 +93,24 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     await expect.poll(async () => (await travelled(band)) - rested).toBeGreaterThan(20);
   });
 
+test.describe("on a phone", () => {
+  test.use({ hasTouch: true, viewport: phone });
+  test("the rail goes on turning after a real tap or swipe, which also focuses and hovers it", async ({
+    page,
+  }) => {
+    const band = await open(page);
+    const box = await track(band).boundingBox();
+    if (!box) throw new Error("The rail is not on screen");
+    // A tap, as a finger makes it: touch, then the mouse events a phone adds, and focus.
+    await page.touchscreen.tap(box.x + 120, box.y + 80);
+    await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-turning\b/);
+    const rested = await travelled(band);
+    await expect(band.locator("[data-rail]")).toHaveClass(/\brail-turning\b/, { timeout: 6000 });
+    await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-resting\b/);
+    await expect.poll(async () => (await travelled(band)) - rested).toBeGreaterThan(20);
+  });
+});
+
 test("the rail is a ring: its arrows never switch off and neither end is reached", async ({
   page,
 }) => {

@@ -93,11 +93,11 @@ function mountRail(rail: HTMLElement): Stop {
  * The turn is a stylesheet animation that slides every card one lap and
  * starts over, which the browser draws without this script, so it stays
  * smooth; the rail's scroll position does not change while it turns. The
- * turn rests while the pointer is over the rail or the rail is off screen.
+ * turn rests while a mouse is over the rail or the rail is off screen.
  * When the reader scrolls, taps, tabs in or presses a key, the distance the
  * belt has slid becomes scroll position in the same frame, so nothing moves,
  * the rail glides on to the next card and snaps again; once they have left
- * it alone for a few seconds, with no finger down and no focus inside, it
+ * it alone for a few seconds, with no finger down and no keyboard focus inside, it
  * turns again from where they left it. It turns whatever the reader's motion
  * setting: any touch stops it. While the rail carries `data-hold` it stays
  * still on its first card, which is how a picture of the page is taken.
@@ -204,7 +204,10 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   };
   track.addEventListener("scroll", scrolled, { passive: true });
   if (ends) track.addEventListener("scrollend", centre, { passive: true });
-  const enter = () => {
+  // Only a mouse hovers. A finger's tap also reports a pointer coming in, and
+  // on a phone nothing reports it leaving, which would rest the turn for good.
+  const enter = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse") return;
     hovered = true;
     rest();
   };
@@ -212,8 +215,8 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
     hovered = false;
     rest();
   };
-  rail.addEventListener("mouseenter", enter);
-  rail.addEventListener("mouseleave", leave);
+  rail.addEventListener("pointerenter", enter);
+  rail.addEventListener("pointerleave", leave);
   const takeOver = ["pointerdown", "wheel", "keydown", "touchstart", "focusin"] as const;
   const letGo = ["pointerup", "pointercancel", "touchend", "touchcancel"] as const;
   const take = (event: Event) => {
@@ -243,7 +246,9 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   for (const name of letGo) window.addEventListener(name, release, { passive: true });
   // Left alone for a while, with no finger down and no focus inside, it turns again.
   const again = window.setInterval(() => {
-    const idle = !pressed && !hovered && !rail.contains(document.activeElement);
+    // Focus counts only when the keyboard put it there: a tap focuses the
+    // rail too, and that must not keep it still.
+    const idle = !pressed && !hovered && !rail.querySelector(":focus-visible");
     if (paused && idle && performance.now() - touched >= IDLE) go();
   }, 250);
   return () => {
@@ -257,8 +262,8 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
     rail.classList.remove("rail-loose", "rail-resting");
     rail.style.removeProperty("--rail-lap");
     rail.style.removeProperty("--rail-lap-time");
-    rail.removeEventListener("mouseenter", enter);
-    rail.removeEventListener("mouseleave", leave);
+    rail.removeEventListener("pointerenter", enter);
+    rail.removeEventListener("pointerleave", leave);
     for (const name of takeOver) rail.removeEventListener(name, take);
     for (const name of letGo) window.removeEventListener(name, release);
     track.removeEventListener("scroll", scrolled);
