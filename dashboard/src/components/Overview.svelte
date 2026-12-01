@@ -5,8 +5,12 @@
 // the dashboard has read; nothing here is estimated.
 
 import { createQuery } from "@tanstack/svelte-query";
+import BrainIcon from "phosphor-svelte/lib/BrainIcon";
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
+import ChatIcon from "phosphor-svelte/lib/ChatIcon";
 import ClockIcon from "phosphor-svelte/lib/ClockIcon";
+import LaptopIcon from "phosphor-svelte/lib/LaptopIcon";
+import RobotIcon from "phosphor-svelte/lib/RobotIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { agents as agentInfo } from "../lib/agents";
@@ -101,19 +105,28 @@ const mostUsed = $derived(
 const tiles = $derived([
   {
     label: "Chats",
+    icon: ChatIcon,
     value: chats.length.toLocaleString(),
     sub: activeThisWeek ? `${activeThisWeek.toLocaleString()} active this week` : "",
     href: "#/search",
   },
   {
     label: "Memories",
+    icon: BrainIcon,
     value: memories.data ? counted(memories.data.page) : "",
     sub: unconfirmed.length ? `${waitingCount} waiting for you` : "",
     href: "#/records?",
   },
-  { label: "Machines", value: machines.length.toLocaleString(), sub: "", href: "#/machines" },
+  {
+    label: "Machines",
+    icon: LaptopIcon,
+    value: machines.length.toLocaleString(),
+    sub: "",
+    href: "#/machines",
+  },
   {
     label: "Agents",
+    icon: RobotIcon,
     value: providers.length.toLocaleString(),
     sub: providers.length > 1 && mostUsed ? `${agentInfo[mostUsed].name} most used` : "",
     href: "#/agents",
@@ -133,7 +146,7 @@ const tiles = $derived([
 {#if catalogue.data && chats.length}
   <div class="ov-tiles">
     {#each tiles as tile (tile.label)}
-      <a class="ov-tile" href={tile.href}><span class="ov-tile-l">{tile.label}</span><b>{tile.value || "–"}</b>{#if tile.sub}<span class="ov-tile-s">{tile.sub}</span>{/if}</a>
+      <a class="ov-tile" href={tile.href}><span class="ov-tile-l"><Icon icon={tile.icon} size={15} />{tile.label}</span><b>{tile.value || "–"}</b>{#if tile.sub}<span class="ov-tile-s">{tile.sub}</span>{/if}</a>
     {/each}
   </div>
 {/if}
@@ -196,6 +209,9 @@ const tiles = $derived([
     background: var(--surface-hover);
   }
   .ov-tile-l {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     font-size: 12px;
     color: var(--text-faint);
   }
