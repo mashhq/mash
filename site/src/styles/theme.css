@@ -147,9 +147,11 @@
   );
   --hero-veil: radial-gradient(closest-side, rgba(20, 19, 17, 0.88), rgba(20, 19, 17, 0));
   /* The desktop picture behind the quick search panel. */
+  --desk-bg: #1f1d19;
   --desk-butter: #b88a1f;
   --desk-sky: #2b4561;
   --desk-peach: #8a4a33;
+  --desk-bar: rgba(20, 19, 17, 0.55);
   --desk-panel: rgba(35, 33, 29, 0.94);
   --desk-row-on: rgba(255, 250, 240, 0.07);
   /* The Mash tile, drawn in CSS for the small mark inside the menu bar. */

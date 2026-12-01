@@ -216,12 +216,36 @@ const [first] = surfaces;
     padding-top: 2.875rem;
   }
   .dock {
+    /* Where the pointer is over the dock; surfaces.ts keeps these current. */
+    --spot-x: 50%;
+    --spot-y: 50%;
+    position: relative;
     display: flex;
     gap: var(--gap);
     padding: var(--pad);
     border-radius: var(--radius-9);
     background: var(--surface-raised);
     box-shadow: var(--shadow-float);
+  }
+  /* A spotlight follows the pointer across the dock, lighting the tiles
+     under it. */
+  .dock::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      5.5rem circle at var(--spot-x) var(--spot-y),
+      color-mix(in srgb, var(--butter) 34%, transparent),
+      transparent 72%
+    );
+    mix-blend-mode: plus-lighter;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+    content: "";
+  }
+  .dock:hover::after {
+    opacity: 1;
   }
   .dock a {
     display: grid;

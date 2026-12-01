@@ -5,8 +5,11 @@
  */
 export const tagline = "Supercharged context for your agents.";
 
-/** The landing page's headline, one line each. */
-export const headline = ["Your agents forget.", "Mash doesn’t."] as const;
+/**
+ * The landing page's headline: its first line, then the last line's one word
+ * in butter and the rest of that line.
+ */
+export const headline = { first: "Your agents are", butter: "butter", rest: " together." } as const;
 
 /**
  * Where the landing page's Raycast button leads: the extension's page in the
