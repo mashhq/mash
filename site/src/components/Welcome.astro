@@ -21,6 +21,8 @@ import Agents from "./Agents.astro";
 import AgentTile from "./AgentTile.astro";
 import AppIcon from "./AppIcon.astro";
 import LineIcon from "./LineIcon.astro";
+import MachinesBand from "./MachinesBand.astro";
+import MemoryBand from "./MemoryBand.astro";
 import OsMark from "./OsMark.astro";
 import PluginSteps from "./PluginSteps.astro";
 import PrivacyTiles from "./PrivacyTiles.astro";
@@ -104,6 +106,8 @@ const quick: {
   <PromptRail />
 
   <PluginSteps />
+
+  <MemoryBand />
 
   <section class="band" id="welcome-shortcuts" aria-labelledby="welcome-shortcuts-title">
     <div class="wrapper shortcuts" data-reveal>
@@ -217,6 +221,8 @@ const quick: {
   </section>
 
   <Surfaces />
+
+  <MachinesBand />
 
   <section class="band tint" id="welcome-speed" aria-labelledby="welcome-speed-title">
     <div class="wrapper stack" data-reveal>

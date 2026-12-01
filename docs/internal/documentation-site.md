@@ -122,6 +122,14 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   the next one at the edge, which `rails.ts` gives previous and next buttons,
   arrow keys, and a `seen` mark that plays a card's picture in once it is on
   screen. Without scripting every picture shows and the rail still scrolls.
+- **The product's picture** (`HeroShot.astro`) stands straight under the hero:
+  the dashboard's overview, photographed from a demo build's made-up history
+  (`site/src/art/dashboard-overview.png`, 2560 by 1600), in a window that
+  fades out at its foot. Retake it from a fresh demo build when the overview
+  changes. **The memory band** (`MemoryBand.astro`) follows the plugin's
+  steps and shows the memory as a list with what waits for review; **the
+  machines band** (`MachinesBand.astro`) follows the showcase and shows three
+  machines sharing one search through the reader's own server.
 - **The surface showcase** (`Surfaces.astro`, one file per surface in
   `components/surfaces/`) comes next: one of Mash's surfaces in its
   window (the dashboard, the menu bar panel, the Raycast extension, an
