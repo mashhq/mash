@@ -2,8 +2,8 @@
  * The surface showcase's motion. The showcase changes surface by itself
  * (`surfaces.ts`); this plays each change it announces: the picture slides out
  * the way the change goes while the next slides in, the next picture's search
- * types itself and its rows rise, the chosen dock tile grows and lifts as the
- * last one settles, the tag glides over to it, and the caption fades up.
+ * types itself and its rows rise, and the caption fades up. The chosen tab
+ * changes colour by the stylesheet's own transition.
  *
  * The page is already in its final state when a change is announced, so each
  * part is animated from where it was and handed back to the stylesheet. A
@@ -44,7 +44,6 @@ function typeOut(timeline: gsap.core.Timeline, element: HTMLElement, at: number)
 
 /** Plays the showcase's changes; returns what stops it. */
 export function surfaces(root: HTMLElement): Stop {
-  const tag = root.querySelector<HTMLElement>(".dock-tag");
   const part = (kind: string, id: string) =>
     root.querySelector<HTMLElement>(`${kind}[data-surface="${id}"]`);
   let running: gsap.core.Timeline | undefined;
@@ -55,9 +54,8 @@ export function surfaces(root: HTMLElement): Stop {
     running?.progress(1);
     const leaving = part(".surface", from);
     const arriving = part(".surface", to);
-    const [last, chosen] = [part('[role="tab"]', from), part('[role="tab"]', to)];
     const caption = part(".caption", to);
-    if (!leaving || !arriving || !last || !chosen) return;
+    if (!leaving || !arriving) return;
 
     const restores: Stop[] = [];
     finish = () => {
@@ -90,31 +88,6 @@ export function surfaces(root: HTMLElement): Stop {
     for (const typed of all(arriving, "[data-typed]")) restores.push(typeOut(timeline, typed, 0.3));
     rise(timeline, all(arriving, "[data-in]"), 0.4, { y: 8, duration: 0.3, stagger: 0.05 });
 
-    // The dock: the stylesheet already draws the chosen tile grown and lifted.
-    const lift = -0.5 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const grown = { y: lift, scale: 1.18 };
-    const flat = { y: 0, scale: 1 };
-    timeline.fromTo(
-      last,
-      grown,
-      { ...flat, duration: 0.25, ease: "power2.out", clearProps: "transform" },
-      0,
-    );
-    timeline.fromTo(
-      chosen,
-      flat,
-      { ...grown, duration: 0.45, ease: "back.out(2.2)", clearProps: "transform" },
-      0,
-    );
-    if (tag) {
-      const travelled = last.offsetLeft - chosen.offsetLeft;
-      timeline.fromTo(
-        tag,
-        { x: travelled },
-        { x: 0, duration: 0.35, ease: "power3.out", clearProps: "transform" },
-        0,
-      );
-    }
     if (caption) rise(timeline, caption, 0.1, { y: 6, duration: 0.35 });
   };
 
@@ -123,7 +96,7 @@ export function surfaces(root: HTMLElement): Stop {
     root.removeEventListener("surfaces:change", onChange);
     running?.kill();
     finish();
-    gsap.set(all(root, ".surface, .caption, .dock-tag, [role='tab'], [data-in]"), {
+    gsap.set(all(root, ".surface, .caption, [data-in]"), {
       clearProps: "opacity,transform",
     });
   };

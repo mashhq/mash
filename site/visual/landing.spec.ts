@@ -135,7 +135,7 @@ async function pictureBand(page: Page, name: string, selector: string): Promise<
   }
 }
 
-/** Chooses a surface in the showcase, as a click on its dock button would, without scrolling to it. */
+/** Chooses a surface in the showcase, as a click on its tab would, without scrolling to it. */
 async function chooseSurface(page: Page, id: string): Promise<void> {
   await page
     .locator(`#surface-tab-${id}`)
@@ -146,8 +146,8 @@ async function chooseSurface(page: Page, id: string): Promise<void> {
 }
 
 /**
- * The showcase's other surfaces, one picture each: the surface, the dock with
- * its button chosen and the caption. The band's own pictures show the first.
+ * The showcase's other surfaces, one picture each: the surface, the bar with
+ * its tab chosen and the caption. The band's own pictures show the first.
  */
 async function pictureSurfaces(page: Page): Promise<void> {
   const top = await pageTop(page, "#welcome-surfaces .stage");

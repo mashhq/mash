@@ -125,10 +125,10 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
 - **The surface showcase** (`Surfaces.astro`, one file per surface in
   `components/surfaces/`) comes next: one of Mash's surfaces in its
   window (the dashboard, the menu bar panel, the Raycast extension, an
-  agent's session with the plugin, the terminal), a dock of icon buttons
-  that chooses it, and a caption with a link. A caption may carry a second
+  agent's session with the plugin, the terminal), a bar of tabs, each an icon and the
+  surface's name (the chosen one's alone on a narrow screen), that chooses it, and a caption with a link. A caption may carry a second
   link (`also`) for something true the page shows nowhere else: exporting a
-  chat beside the dashboard's, any MCP client beside the plugin's. The dock is a tablist. As
+  chat beside the dashboard's, any MCP client beside the plugin's. The bar is a tablist. As
   served the first surface shows and each button is a link to that
   surface's guide; `site/src/surfaces.ts` turns the links into tabs (click,
   arrow keys, Home and End, a sideways swipe on the picture) and changes
@@ -180,8 +180,7 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
     under him.
   - The surface showcase plays each change (`motion/surfaces.ts`): the
     picture slides out the way the change goes and the next slides in, its
-    search types and its rows rise, the chosen dock button grows and lifts,
-    and the tag glides to it. Without the motion the change is simply made.
+    search types and its rows rise; the chosen tab changes colour by the stylesheet. Without the motion the change is simply made.
   - Every other band (`data-reveal`) fades up as it scrolls into view and
     gets the `shown` class.
 

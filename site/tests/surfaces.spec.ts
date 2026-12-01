@@ -82,7 +82,7 @@ test("the showcase is a tablist: one tab per surface, each with its panel and ca
     await expect(panel.locator(".picture[role=img]")).toHaveAttribute("aria-label", /\w{4}/);
     const caption = page.locator(`#${await panel.getAttribute("aria-describedby")}`);
     await expect(caption.locator("b")).toHaveText(claims[index] ?? "");
-    // The caption's first link is where the dock button leads without scripting.
+    // The caption's first link is where the tab leads without scripting.
     await expect(caption.locator("a").first()).toHaveAttribute(
       "href",
       (await tab.getAttribute("href")) ?? "",
@@ -96,28 +96,22 @@ test("the showcase is a tablist: one tab per surface, each with its panel and ca
   await expect(second("agents")).toHaveAttribute("href", "/mcp/");
   await expect(band.locator(".caption a")).toHaveCount(labels.length + 2);
   await expect(band.getByRole("tabpanel")).toHaveCount(1);
-  await expect(band.locator(".dock-tag")).toHaveText(labels[0] ?? "");
+  // Each tab shows its surface's name beside its icon.
+  await expect(band.locator(".switcher .tab-name")).toHaveText([...labels]);
 });
 
-test("a click chooses a surface, and the tag and caption follow it", async ({ page }) => {
+test("a click chooses a surface, and its tab and caption follow it", async ({ page }) => {
+  await page.setViewportSize(phone);
   const band = await open(page);
   const tabs = band.getByRole("tab");
   await tabs.nth(2).click();
   await expect(page).toHaveURL(/\/$/);
   await settled(band, 2);
-  await expect(band.locator(".dock-tag")).toHaveText("Raycast");
-  // The tag sits over the chosen tile.
-  const centre = async (part: Locator) => {
-    const box = await part.boundingBox();
-    return box ? box.x + box.width / 2 : Number.NaN;
-  };
-  expect(
-    Math.abs((await centre(band.locator(".dock-tag span"))) - (await centre(tabs.nth(2)))),
-  ).toBeLessThan(2);
-  // The chosen tile is larger than the rest and raised above them.
+  // On a phone only the chosen tab keeps its name, so the five fit across.
+  await expect(band.locator(".switcher .tab-name:visible")).toHaveText(["Raycast"]);
   const [chosen, other] = [await tabs.nth(2).boundingBox(), await tabs.nth(3).boundingBox()];
   expect(chosen?.width ?? 0).toBeGreaterThan((other?.width ?? 0) + 4);
-  expect(chosen?.y ?? 0).toBeLessThan((other?.y ?? 0) - 4);
+  expect(chosen?.y).toBe(other?.y);
   await tabs.nth(0).click();
   await settled(band, 0);
 });
@@ -246,22 +240,20 @@ for (const [name, viewport] of [
       expect(await size()).toEqual(before);
       await settled(band, index);
       expect(await size()).toEqual(before);
-      // The picture, the tag and the dock all lie inside the screen.
-      for (const part of [".surface.on .picture > *", ".dock-tag span", ".dock"]) {
+      // The picture and the bar of tabs lie inside the screen.
+      for (const part of [".surface.on .picture > *", ".switcher"]) {
         const box = await band.locator(part).first().boundingBox();
         expect(box?.x ?? -1, part).toBeGreaterThanOrEqual(0);
         expect((box?.x ?? 0) + (box?.width ?? 0), part).toBeLessThanOrEqual(viewport.width);
       }
-      // Every dock button is large enough to tap.
+      // Every tab is large enough to tap.
       const tab = await tabs.nth(index).boundingBox();
       expect(Math.min(tab?.width ?? 0, tab?.height ?? 0)).toBeGreaterThanOrEqual(44);
     }
   });
 }
 
-test("without scripting the first surface shows and the dock's buttons are links", async ({
-  browser,
-}) => {
+test("without scripting the first surface shows and the tabs are links", async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: phone });
   const page = await context.newPage();
   await page.goto("/");
