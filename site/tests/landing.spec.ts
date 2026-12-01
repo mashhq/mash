@@ -168,7 +168,11 @@ test("the hero leads with the app download, then the other systems and ways in",
     Number(await docs.evaluate((link) => getComputedStyle(link).fontWeight)),
   ).toBeGreaterThanOrEqual(600);
   // The terminal install is the one quieter way in.
-  await expect(note.locator(".ways a")).toHaveText(["Install with curl"]);
+  await expect(note.locator(".ways a")).toHaveText(["Install with curl", "Star on GitHub"]);
+  await expect(note.locator(".ways a.star")).toHaveAttribute(
+    "href",
+    "https://github.com/mashhq/mash",
+  );
   await expect(note.locator(".ways a").first()).toHaveAttribute(
     "href",
     "/quick-start/#install-it-yourself",
@@ -667,7 +671,7 @@ test("the welcome page fits a phone in every section", async ({ page }) => {
   }
 });
 
-test("Ferris stands over the stack chips, which have logos, and the close offers two buttons", async ({
+test("Ferris stands over the stack chips, which have logos, and the close offers three buttons", async ({
   page,
 }) => {
   await page.goto("/");
@@ -693,10 +697,10 @@ test("Ferris stands over the stack chips, which have logos, and the close offers
   ];
   expect(crabBox?.width).toBeGreaterThan(200);
   expect((crabBox?.y ?? 0) + (crabBox?.height ?? 0)).toBeLessThan(chipsBox?.y ?? 0);
-  // The two closing actions are buttons of one size, each led by its icon.
+  // The three closing actions are buttons of one size, each led by its icon.
   const actions = welcome.locator(".closing .actions a");
-  await expect(actions).toHaveText(["Get started", "Read the docs"]);
-  await expect(actions.locator("svg")).toHaveCount(2);
+  await expect(actions).toHaveText(["Get started", "Read the docs", "Star on GitHub"]);
+  await expect(actions.locator("svg")).toHaveCount(3);
   const heights = await actions.evaluateAll((links) =>
     links.map((link) => link.getBoundingClientRect().height),
   );

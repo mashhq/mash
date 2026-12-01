@@ -11,6 +11,9 @@ export const tagline = "Supercharged context for your agents.";
  */
 export const headline = { first: "Your agents are", butter: "butter", rest: " together." } as const;
 
+/** Mash's repository, where the page asks for a star. */
+export const githubLink = "https://github.com/mashhq/mash";
+
 /**
  * Where the landing page's Raycast button leads: the extension's page in the
  * Raycast Store.

@@ -55,7 +55,7 @@ const t = Astro.locals.t;
   <div class="search"><Search /></div>
   <nav class="links wide" aria-label={t("mash.nav.label")}>
     <a href={`${base}guides/`}>{t("mash.nav.docs")}</a>
-    <a href="https://github.com/mashhq/mash" rel="me">GitHub</a>
+    <a class="repo" href="https://github.com/mashhq/mash" rel="me"><LineIcon name="github" size="0.9375rem" />GitHub<LineIcon name="star" size="0.75rem" /></a>
   </nav>
   <div class="prefs wide">
     <LanguageSelect />
@@ -137,6 +137,13 @@ const t = Astro.locals.t;
     color: var(--text-secondary);
     font-size: 0.8125rem;
     text-decoration: none;
+  }
+  /* The repository, between its mark and the star it asks for. */
+  .links .repo {
+    gap: 0.375rem;
+  }
+  .links .repo :global(svg:last-child) {
+    color: var(--butter);
   }
   .links a:hover {
     background: var(--surface-hover);
