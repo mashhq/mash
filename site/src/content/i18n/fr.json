@@ -12,6 +12,11 @@
   "mash.footer.label": "Pied de page",
   "mash.footer.privacy": "Confidentialité",
   "mash.footer.help": "Obtenir de l’aide",
+  "mash.footer.product": "Produit",
+  "mash.footer.learn": "Apprendre",
+  "mash.footer.project": "Projet",
+  "mash.footer.releases": "Versions",
+  "mash.footer.raycast": "Extension Raycast",
   "mash.missing.title": "Page introuvable",
   "mash.missing.lead": "Il n’y a aucune page à cette adresse. Elle a peut-être été déplacée, ou le lien contient une faute de frappe.",
   "mash.missing.home": "Accueil"

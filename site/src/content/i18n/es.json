@@ -12,6 +12,11 @@
   "mash.footer.label": "Pie de página",
   "mash.footer.privacy": "Privacidad",
   "mash.footer.help": "Obtener ayuda",
+  "mash.footer.product": "Producto",
+  "mash.footer.learn": "Aprender",
+  "mash.footer.project": "Proyecto",
+  "mash.footer.releases": "Versiones",
+  "mash.footer.raycast": "Extensión de Raycast",
   "mash.missing.title": "Página no encontrada",
   "mash.missing.lead": "No hay ninguna página en esta dirección. Puede que se haya movido o que el enlace tenga una errata.",
   "mash.missing.home": "Inicio"
