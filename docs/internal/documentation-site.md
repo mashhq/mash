@@ -102,8 +102,11 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   made-up messages a person might send, each to a different agent, whose logo
   is drawn large and faint in the card's corner (the name is there for screen
   readers). They sit in a `CardRail` marked `auto`, which `rails.ts` makes a
-  ring: the cards are repeated twice before and after, the rail turns slowly
-  by itself while on screen, and it is moved back by whole laps when scrolling
+  ring: the cards are repeated twice before and after, the rail turns like a
+  conveyor belt while on screen (a stylesheet animation sliding every card one
+  lap, so the browser draws it and it stays smooth; `rails.ts` turns what was
+  slid into scroll position when the reader takes over), and it is moved back
+  by whole laps when scrolling
   rests (or at once when a burst nears a real end), so there is no first or
   last card. A touch, click, wheel or key stops the turn, and it goes on a
   few seconds after the reader lets it be. It turns

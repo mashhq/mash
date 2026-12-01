@@ -47,6 +47,19 @@ test("the prompts come first under the hero: ten quoted messages, each to a name
   await expect(band.locator(".rail-foot a")).toHaveAttribute("href", "/pick-up-work/");
 });
 
+/** How far the cards have travelled leftwards, by sliding or by scrolling, in pixels. */
+const travelled = (band: Locator) =>
+  track(band).evaluate((node) => -(node.children[20] as HTMLElement).getBoundingClientRect().left);
+/** How far the rail is from resting with a card at its left edge, in pixels. */
+const off = (band: Locator) =>
+  track(band).evaluate((node) => {
+    const edge =
+      node.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(node).paddingLeft);
+    return Math.min(
+      ...[...node.children].map((card) => Math.abs(card.getBoundingClientRect().left - edge)),
+    );
+  });
+
 for (const reducedMotion of ["no-preference", "reduce"] as const)
   test(`the rail turns by itself, with motion set to ${reducedMotion}, stops for a touch and then goes on`, async ({
     page,
@@ -54,21 +67,30 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     await page.emulateMedia({ reducedMotion });
     await page.setViewportSize(phone);
     const band = await open(page);
-    const before = await left(band);
-    await expect.poll(async () => (await left(band)) - before).toBeGreaterThan(20);
-    // A tap stops it, resting on a card's edge.
+    // A card's width goes by in about five seconds, in steps finer than a pixel.
+    const before = await travelled(band);
+    await page.waitForTimeout(1000);
+    const inASecond = (await travelled(band)) - before;
+    expect(inASecond).toBeGreaterThan(40);
+    expect(inASecond).toBeLessThan(110);
+    // The browser draws the turn: the rail's own scroll position stays where it was.
+    const scrolledTo = await left(band);
+    await page.waitForTimeout(300);
+    expect(await left(band)).toBe(scrolledTo);
+    // A tap stops it without a jump, and it comes to rest on a card's edge.
+    const moving = await travelled(band);
     await track(band).dispatchEvent("pointerdown");
-    await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-turning\b/);
-    const rested = await left(band);
-    const width = await step(band);
-    expect(Math.abs(rested / width - Math.round(rested / width))).toBeLessThan(0.02);
+    expect(Math.abs((await travelled(band)) - moving)).toBeLessThan(12);
+    await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-loose\b/);
+    expect(await off(band)).toBeLessThan(2);
     // It stays put while the finger is down, however long that is.
+    const rested = await travelled(band);
     await page.waitForTimeout(3200);
-    expect(await left(band)).toBe(rested);
+    expect(await travelled(band)).toBe(rested);
     // Let go and left alone, it turns again from where it was.
     await track(band).dispatchEvent("pointerup");
     await expect(band.locator("[data-rail]")).toHaveClass(/\brail-turning\b/, { timeout: 6000 });
-    await expect.poll(async () => (await left(band)) - rested).toBeGreaterThan(20);
+    await expect.poll(async () => (await travelled(band)) - rested).toBeGreaterThan(20);
   });
 
 test("the rail is a ring: its arrows never switch off and neither end is reached", async ({

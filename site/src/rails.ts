@@ -12,7 +12,7 @@
  */
 
 /** How fast an automatic rail turns, in pixels a millisecond. */
-const DRIFT = 0.03;
+const DRIFT = 0.07;
 /** How long the reader must leave an automatic rail alone before it turns again. */
 const IDLE = 2500;
 
@@ -84,19 +84,23 @@ function mountRail(rail: HTMLElement): Stop {
 }
 
 /**
- * Makes `track` a ring and turns it slowly, like a conveyor belt; returns
- * what undoes both. The cards are repeated twice before and twice after, and
+ * Makes `track` a ring and turns it like a conveyor belt; returns what
+ * undoes both. The cards are repeated twice before and twice after, and
  * whenever scrolling comes to rest far from the middle set the track is
  * moved back by whole laps, which shows the same cards in the same place: so
  * there is no first or last card to run into, by itself or under a finger.
- * Snapping is off while it turns, and the turn rests while the pointer is
- * over the rail. When the reader scrolls, taps, tabs in or presses a key the
- * turn stops, the rail glides on to the next card and snaps again; once they
- * have left it alone for a few seconds, with no finger down and no focus
- * inside, it turns again from where they left it. It turns whatever the
- * reader's motion setting: the turn is slow, and any touch stops it. While
- * the rail carries `data-hold` it stays still on its first card, which is
- * how a picture of the page is taken.
+ *
+ * The turn is a stylesheet animation that slides every card one lap and
+ * starts over, which the browser draws without this script, so it stays
+ * smooth; the rail's scroll position does not change while it turns. The
+ * turn rests while the pointer is over the rail or the rail is off screen.
+ * When the reader scrolls, taps, tabs in or presses a key, the distance the
+ * belt has slid becomes scroll position in the same frame, so nothing moves,
+ * the rail glides on to the next card and snaps again; once they have left
+ * it alone for a few seconds, with no finger down and no focus inside, it
+ * turns again from where they left it. It turns whatever the reader's motion
+ * setting: any touch stops it. While the rail carries `data-hold` it stays
+ * still on its first card, which is how a picture of the page is taken.
  */
 function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   const originals = [...track.children].filter(
@@ -121,45 +125,14 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   const lap = () => (first.offsetLeft - lead.offsetLeft) / 2;
   /** Where the middle set begins. */
   const home = () => first.offsetLeft - lead.offsetLeft;
-  rail.classList.add("rail-turning");
-  track.scrollLeft = home();
-  let onScreen = false;
-  let resting = false;
-  let last = 0;
-  let at = track.scrollLeft;
-  /** Whether the reader has the rail, and when they last did anything to it. */
-  let paused = false;
-  let pressed = false;
-  let touched = 0;
-  const watch = new IntersectionObserver(([entry]) => {
-    onScreen = entry?.isIntersecting ?? false;
-  });
-  watch.observe(rail);
-  const turn = (now: number) => {
-    // A tab that was hidden comes back with one long gap: do not leap across it.
-    const passed = Math.min(now - last, 50);
-    if (rail.hasAttribute("data-hold")) {
-      // Held, for a picture: still, on its first card.
-      at = home();
-      if (track.scrollLeft !== at) track.scrollLeft = at;
-    } else if (paused) {
-      // Left alone for a while, with no finger down and no focus inside, it turns again.
-      const idle = !pressed && !resting && !rail.contains(document.activeElement);
-      if (idle && now - touched >= IDLE) {
-        paused = false;
-        at = track.scrollLeft;
-        rail.classList.add("rail-turning");
-      }
-    } else if (last && onScreen && !resting) {
-      const round = lap();
-      at += passed * DRIFT;
-      if (round > 0 && at >= home() + round) at -= round;
-      track.scrollLeft = at;
-    }
-    last = now;
-    frame = requestAnimationFrame(turn);
+  /** Tells the stylesheet how far a lap is and how long it takes. */
+  const measure = () => {
+    const round = lap();
+    rail.style.setProperty("--rail-lap", `${round}px`);
+    rail.style.setProperty("--rail-lap-time", `${Math.round(round / DRIFT)}ms`);
   };
-  let frame = requestAnimationFrame(turn);
+  /** How far the belt has slid since it last started, in pixels. */
+  const slid = () => -new DOMMatrixReadOnly(getComputedStyle(first).transform).m41;
   // Back to the middle set once scrolling has come to rest, never during it:
   // moving the track under a finger or a fling would stop it dead.
   const centre = () => {
@@ -169,13 +142,56 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
     if (from < -round / 2 || from >= round / 2)
       track.scrollLeft -= Math.round(from / round) * round;
   };
-  // The one exception: a burst long enough to come within half a lap of a
-  // real end is moved back at once. Stopping a fling beats running out of cards.
+  /** Whether the reader has the rail, and when they last did anything to it. */
+  let paused = false;
+  let pressed = false;
+  let hovered = false;
+  let onScreen = false;
+  let touched = 0;
+  let snap = 0;
+  const held = () => rail.hasAttribute("data-hold");
+  const go = () => {
+    paused = false;
+    clearTimeout(snap);
+    rail.classList.add("rail-loose", "rail-turning");
+  };
+  /** Stops the belt where it is: what it slid becomes scroll position, so nothing moves. */
+  const halt = () => {
+    const by = rail.classList.contains("rail-turning") ? slid() : 0;
+    rail.classList.remove("rail-turning");
+    track.scrollLeft += by;
+    centre();
+  };
+  const rest = () => rail.classList.toggle("rail-resting", hovered || !onScreen);
+  measure();
+  rail.classList.add("rail-loose");
+  track.scrollLeft = home();
+  if (!held()) go();
+  const watch = new IntersectionObserver(([entry]) => {
+    onScreen = entry?.isIntersecting ?? false;
+    rest();
+  });
+  watch.observe(rail);
+  rest();
+  const sized = new ResizeObserver(measure);
+  sized.observe(track);
+  // Held, for a picture: still, on its first card.
+  const holds = new MutationObserver(() => {
+    if (!held()) return;
+    halt();
+    paused = true;
+    touched = Number.POSITIVE_INFINITY;
+    track.scrollLeft = home();
+  });
+  holds.observe(rail, { attributes: true, attributeFilter: ["data-hold"] });
+  // The one exception to waiting for rest: a burst long enough to come within
+  // half a lap of a real end is moved back at once. Stopping a fling beats
+  // running out of cards.
   let quiet = 0;
   const ends = "onscrollend" in window;
   const scrolled = () => {
     // While the reader has the rail, its scrolling is theirs: wait for it to end.
-    if (paused) touched = performance.now();
+    if (paused) touched = Math.max(touched, performance.now());
     const round = lap();
     const room = Math.min(
       track.scrollLeft,
@@ -188,22 +204,25 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   };
   track.addEventListener("scroll", scrolled, { passive: true });
   if (ends) track.addEventListener("scrollend", centre, { passive: true });
-  const rest = () => {
-    resting = true;
+  const enter = () => {
+    hovered = true;
+    rest();
   };
-  const resume = () => {
-    resting = false;
+  const leave = () => {
+    hovered = false;
+    rest();
   };
-  rail.addEventListener("mouseenter", rest);
-  rail.addEventListener("mouseleave", resume);
+  rail.addEventListener("mouseenter", enter);
+  rail.addEventListener("mouseleave", leave);
   const takeOver = ["pointerdown", "wheel", "keydown", "touchstart", "focusin"] as const;
   const letGo = ["pointerup", "pointercancel", "touchend", "touchcancel"] as const;
-  let snap = 0;
   const take = (event: Event) => {
+    if (held()) return;
     touched = performance.now();
     if (event.type === "pointerdown" || event.type === "touchstart") pressed = true;
     if (paused) return;
     paused = true;
+    halt();
     // Snapping straight away would jerk the rail back to a card. Glide on to
     // the next card's edge first, then let it snap; a finger already dragging
     // simply overrides the glide.
@@ -213,28 +232,35 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
     if (next) track.scrollTo({ left: next.offsetLeft - lead.offsetLeft, behavior: "smooth" });
     clearTimeout(snap);
     snap = window.setTimeout(() => {
-      if (paused) rail.classList.remove("rail-turning");
+      if (paused) rail.classList.remove("rail-loose");
     }, 500);
   };
   const release = () => {
     pressed = false;
-    touched = performance.now();
+    if (Number.isFinite(touched)) touched = performance.now();
   };
   for (const name of takeOver) rail.addEventListener(name, take, { passive: true });
   for (const name of letGo) window.addEventListener(name, release, { passive: true });
-  const settle = () => {
-    cancelAnimationFrame(frame);
-    watch.disconnect();
+  // Left alone for a while, with no finger down and no focus inside, it turns again.
+  const again = window.setInterval(() => {
+    const idle = !pressed && !hovered && !rail.contains(document.activeElement);
+    if (paused && idle && performance.now() - touched >= IDLE) go();
+  }, 250);
+  return () => {
+    halt();
+    clearInterval(again);
     clearTimeout(snap);
-    rail.classList.remove("rail-turning");
-    rail.removeEventListener("mouseenter", rest);
-    rail.removeEventListener("mouseleave", resume);
+    clearTimeout(quiet);
+    watch.disconnect();
+    sized.disconnect();
+    holds.disconnect();
+    rail.classList.remove("rail-loose", "rail-resting");
+    rail.style.removeProperty("--rail-lap");
+    rail.style.removeProperty("--rail-lap-time");
+    rail.removeEventListener("mouseenter", enter);
+    rail.removeEventListener("mouseleave", leave);
     for (const name of takeOver) rail.removeEventListener(name, take);
     for (const name of letGo) window.removeEventListener(name, release);
-  };
-  return () => {
-    settle();
-    clearTimeout(quiet);
     track.removeEventListener("scroll", scrolled);
     track.removeEventListener("scrollend", centre);
     const start = home();
