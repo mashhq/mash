@@ -337,6 +337,22 @@ const quick: {
 </script>
 
 <style>
+  /* On a phone a chat's title takes a second line instead of being cut short. */
+  @media (width < 40rem) {
+    .shortcuts .desk .desk-screen {
+      height: 31.25rem;
+    }
+    .desk-screen .quick ul li {
+      height: 3.25rem;
+    }
+    .shortcuts .desk-screen :global(.quick-sel) {
+      height: 3.25rem;
+    }
+    .desk-screen .quick ul li b {
+      line-height: 1.3;
+      white-space: normal;
+    }
+  }
   /* Mashy's window stands on his band as the app's own window would, with
      the field a question is typed in along its foot. */
   .mashy-window {
