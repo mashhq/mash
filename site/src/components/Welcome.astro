@@ -203,6 +203,7 @@ const quick: {
             </div>
             </div>
           </div>
+          <div class="ask-bar" aria-hidden="true"><span>Ask about your chats</span><kbd>↵</kbd></div>
         </div>
         <div class="pager" hidden>
           <button type="button" class="pager-go" data-go="-1" aria-label="Previous example"><LineIcon name="arrow-left" size="0.875rem" /></button>
@@ -336,6 +337,32 @@ const quick: {
 </script>
 
 <style>
+  /* Mashy's window stands on his band as the app's own window would, with
+     the field a question is typed in along its foot. */
+  .mashy-window {
+    box-shadow: var(--shadow-frame);
+  }
+  .ask-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 1rem 1rem;
+    padding: 0.6875rem 0.75rem 0.6875rem 0.875rem;
+    border-radius: var(--radius-6);
+    background: var(--surface-muted);
+    box-shadow: var(--shadow-ring-inset);
+    color: var(--text-faint);
+  }
+  .ask-bar kbd {
+    display: grid;
+    place-items: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: var(--radius-3);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-ring-inset);
+    font: 400 0.6875rem / 1 var(--type-mono);
+  }
   /* Grain: a fine noise over the whole page, so its dark surfaces read as
      material instead of flat fills. */
   .mash-welcome {
