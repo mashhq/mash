@@ -182,7 +182,7 @@ test("the hero leads with the app download, then the other systems and ways in",
   await expect(header.getByRole("link", { name: "GitHub", exact: true })).toBeVisible();
 });
 
-test("on a phone the landing header is the logo alone, and the hero's buttons stack", async ({
+test("on a phone the landing header is the logo alone, and the download leads the hero's buttons", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -199,18 +199,29 @@ test("on a phone the landing header is the logo alone, and the hero's buttons st
     "Raycast extension",
     "Try the demo",
   ]);
-  const stacked = await Promise.all([0, 1, 2].map((index) => buttons.nth(index).boundingBox()));
-  const first = stacked[0];
-  for (const [index, box] of stacked.entries()) {
-    expect(box?.x).toBe(first?.x);
-    expect(box?.width).toBe(first?.width);
-    expect(box?.height).toBe(first?.height);
-    if (index > 0) {
-      const before = stacked[index - 1];
-      expect(box?.y).toBeGreaterThan((before?.y ?? 0) + (before?.height ?? 0));
-    }
-  }
+  // The download runs across the column; the two other ways in share the row
+  // under it, each half as wide, with no label cut short.
+  await expect
+    .poll(() =>
+      page.locator(".hero .actions").evaluate((actions) => getComputedStyle(actions).opacity),
+    )
+    .toBe("1");
+  const [first, raycast, demo] = await Promise.all(
+    [0, 1, 2].map((index) => buttons.nth(index).boundingBox()),
+  );
   expect(first?.width).toBeGreaterThan(300);
+  for (const box of [raycast, demo]) {
+    expect(box?.height).toBe(first?.height);
+    expect(box?.y).toBeGreaterThan((first?.y ?? 0) + (first?.height ?? 0));
+  }
+  expect(raycast?.y).toBe(demo?.y);
+  expect(raycast?.x).toBe(first?.x);
+  expect(raycast?.width).toBeCloseTo(demo?.width ?? 0, 0);
+  expect((demo?.x ?? 0) + (demo?.width ?? 0)).toBeCloseTo((first?.x ?? 0) + (first?.width ?? 0), 0);
+  for (const index of [1, 2])
+    expect(
+      await buttons.nth(index).evaluate((button) => button.scrollWidth <= button.clientWidth),
+    ).toBe(true);
   await expect(page.locator(".hero .tagline a.docs")).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Docs" }),
