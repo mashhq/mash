@@ -172,16 +172,11 @@
   .stats {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1rem;
   }
   .stats > div {
     display: flex;
     flex-direction: column;
     gap: 0.625rem;
-    padding: 1.375rem;
-    border-radius: var(--radius-8);
-    background: var(--surface-raised);
-    box-shadow: var(--shadow-card);
   }
   .stats .ico {
     width: 2.375rem;
@@ -189,7 +184,6 @@
   }
   .stats dt {
     color: var(--text-strong);
-    font-size: 2.75rem;
     font-weight: 600;
     line-height: 1;
     letter-spacing: -0.04em;
@@ -434,9 +428,6 @@
     }
     .shortcuts {
       gap: 2.5rem;
-    }
-    .stats dt {
-      font-size: 2.25rem;
     }
     /* As heavy at this size as on a wide screen. */
     .ferris {
