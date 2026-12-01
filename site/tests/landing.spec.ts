@@ -33,7 +33,7 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
   await expect(page.locator(".mash-welcome h2")).toHaveText([
     "See what Mash can do",
     "Start in one agent. Finish in another.",
-    "Take shortcuts, not detours.",
+    "Every chat, one shortcut away.",
     "Meet Mashy. Ask him anything about your chats.",
     "One history. Everywhere you work.",
     "Fast, and light on your machine.",

@@ -58,7 +58,7 @@ function mountRail(rail: HTMLElement): Stop {
           seen.unobserve(entry.target);
         }
     },
-    { threshold: 0.6 },
+    { threshold: 0.3 },
   );
   for (const card of cards) seen.observe(card);
   rail.classList.add("rail-live");
