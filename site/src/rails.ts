@@ -13,8 +13,6 @@
 
 /** How fast an automatic rail turns, in pixels a millisecond. */
 const DRIFT = 0.07;
-/** How long the reader must leave an automatic rail alone before it turns again. */
-const IDLE = 200;
 
 type Stop = () => void;
 
@@ -93,14 +91,14 @@ function mountRail(rail: HTMLElement): Stop {
  * The turn is a stylesheet animation that slides every card one lap and
  * starts over, which the browser draws without this script, so it stays
  * smooth; the rail's scroll position does not change while it turns. The
- * turn rests while a mouse is over the rail or the rail is off screen.
- * When the reader scrolls, taps, tabs in or presses a key, the distance the
- * belt has slid becomes scroll position in the same frame, so nothing moves,
- * the rail glides on to the next card and snaps again; once they have left
- * it alone for a moment, with no finger down and no keyboard focus inside, it
- * turns again from where they left it. It turns whatever the reader's motion
- * setting: any touch stops it. While the rail carries `data-hold` it stays
- * still on its first card, which is how a picture of the page is taken.
+ * belt and the reader's own scrolling add up, so a swipe, a wheel or an
+ * arrow moves the cards while the belt goes on under them, with no pause
+ * before or after. The turn rests only while the rail is held (a finger or
+ * the mouse button down on it, a mouse over a card, the keyboard's focus
+ * inside) or off screen, and goes on the moment it is let go. It turns
+ * whatever the reader's motion setting. While the rail carries `data-hold`
+ * it stays still on its first card, which is how a picture of the page is
+ * taken.
  */
 function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   const originals = [...track.children].filter(
@@ -142,19 +140,12 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
     if (from < -round / 2 || from >= round / 2)
       track.scrollLeft -= Math.round(from / round) * round;
   };
-  /** Whether the reader has the rail, and when they last did anything to it. */
-  let paused = false;
+  /** Whether a finger or the mouse button is down on the rail, and whether a mouse is over its cards. */
   let pressed = false;
   let hovered = false;
   let onScreen = false;
-  let touched = 0;
-  let snap = 0;
   const held = () => rail.hasAttribute("data-hold");
-  const go = () => {
-    paused = false;
-    clearTimeout(snap);
-    rail.classList.add("rail-loose", "rail-turning");
-  };
+  const go = () => rail.classList.add("rail-loose", "rail-turning");
   /** Stops the belt where it is: what it slid becomes scroll position, so nothing moves. */
   const halt = () => {
     const by = rail.classList.contains("rail-turning") ? slid() : 0;
@@ -162,7 +153,15 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
     track.scrollLeft += by;
     centre();
   };
-  const rest = () => rail.classList.toggle("rail-resting", hovered || !onScreen);
+  // The belt slides by transform and the reader scrolls the track, so the
+  // two add up: a swipe, a wheel or an arrow moves the cards while the belt
+  // goes on under them. It rests only while it is held: a finger or button
+  // down, a mouse over a card, or the keyboard's focus inside.
+  const rest = () =>
+    rail.classList.toggle(
+      "rail-resting",
+      pressed || hovered || !onScreen || rail.querySelector(":focus-visible") !== null,
+    );
   measure();
   rail.classList.add("rail-loose");
   track.scrollLeft = home();
@@ -179,8 +178,6 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   const holds = new MutationObserver(() => {
     if (!held()) return;
     halt();
-    paused = true;
-    touched = Number.POSITIVE_INFINITY;
     track.scrollLeft = home();
   });
   holds.observe(rail, { attributes: true, attributeFilter: ["data-hold"] });
@@ -190,8 +187,6 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   let quiet = 0;
   const ends = "onscrollend" in window;
   const scrolled = () => {
-    // While the reader has the rail, its scrolling is theirs: wait for it to end.
-    if (paused) touched = Math.max(touched, performance.now());
     const round = lap();
     const room = Math.min(
       track.scrollLeft,
@@ -219,44 +214,24 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   // the rail still after a click.
   track.addEventListener("pointerenter", enter);
   track.addEventListener("pointerleave", leave);
-  const takeOver = ["pointerdown", "wheel", "keydown", "touchstart", "focusin"] as const;
-  const letGo = ["pointerup", "pointercancel", "touchend", "touchcancel"] as const;
-  const take = (event: Event) => {
-    if (held()) return;
-    touched = performance.now();
-    if (event.type === "pointerdown" || event.type === "touchstart") pressed = true;
-    if (paused) return;
-    paused = true;
-    halt();
-    // Snapping straight away would jerk the rail back to a card. Glide on to
-    // the next card's edge first, then let it snap; a finger already dragging
-    // simply overrides the glide.
-    const next = [...before, ...originals, ...after].find(
-      (card) => card.offsetLeft - lead.offsetLeft >= track.scrollLeft - 1,
-    );
-    if (next) track.scrollTo({ left: next.offsetLeft - lead.offsetLeft, behavior: "smooth" });
-    clearTimeout(snap);
-    snap = window.setTimeout(() => {
-      if (paused) rail.classList.remove("rail-loose");
-    }, 500);
+  const down = ["pointerdown", "touchstart"] as const;
+  const up = ["pointerup", "pointercancel", "touchend", "touchcancel"] as const;
+  const press = () => {
+    pressed = true;
+    rest();
   };
   const release = () => {
     pressed = false;
-    if (Number.isFinite(touched)) touched = performance.now();
+    rest();
   };
-  for (const name of takeOver) rail.addEventListener(name, take, { passive: true });
-  for (const name of letGo) window.addEventListener(name, release, { passive: true });
-  // Left alone for a while, with no finger down and no focus inside, it turns again.
-  const again = window.setInterval(() => {
-    // Focus counts only when the keyboard put it there: a tap focuses the
-    // rail too, and that must not keep it still.
-    const idle = !pressed && !hovered && !rail.querySelector(":focus-visible");
-    if (paused && idle && performance.now() - touched >= IDLE) go();
-  }, 250);
+  // Focus has moved by the time the next frame is drawn.
+  const refocus = () => requestAnimationFrame(rest);
+  for (const name of down) rail.addEventListener(name, press, { passive: true });
+  for (const name of up) window.addEventListener(name, release, { passive: true });
+  rail.addEventListener("focusin", refocus);
+  rail.addEventListener("focusout", refocus);
   return () => {
     halt();
-    clearInterval(again);
-    clearTimeout(snap);
     clearTimeout(quiet);
     watch.disconnect();
     sized.disconnect();
@@ -266,8 +241,10 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
     rail.style.removeProperty("--rail-lap-time");
     track.removeEventListener("pointerenter", enter);
     track.removeEventListener("pointerleave", leave);
-    for (const name of takeOver) rail.removeEventListener(name, take);
-    for (const name of letGo) window.removeEventListener(name, release);
+    for (const name of down) rail.removeEventListener(name, press);
+    for (const name of up) window.removeEventListener(name, release);
+    rail.removeEventListener("focusin", refocus);
+    rail.removeEventListener("focusout", refocus);
     track.removeEventListener("scroll", scrolled);
     track.removeEventListener("scrollend", centre);
     const start = home();
