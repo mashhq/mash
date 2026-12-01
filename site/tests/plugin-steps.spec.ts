@@ -24,19 +24,18 @@ const left = (band: Locator) => track(band).evaluate((node) => node.scrollLeft);
 const off = async (band: Locator, count: number, step: number) =>
   Math.abs((await left(band)) - count * step);
 
-test("the plugin band comes straight after the agents row, the memory after it, and the surfaces and machines after Mashy", async ({
+test("the plugin band comes straight after the agents row, and the surfaces and machines after Mashy", async ({
   page,
 }) => {
   await page.goto("/");
   const order = await page
     .locator(".mash-welcome > *")
-    .evaluateAll((nodes) => nodes.slice(0, 9).map((node) => node.id || node.className));
+    .evaluateAll((nodes) => nodes.slice(0, 8).map((node) => node.id || node.className));
   // The agents row closes the hero; the prompts follow it.
   expect(order[0]).toContain("mash-agents");
   expect(order[1]).toBe("welcome-asks");
   expect(order.slice(2)).toEqual([
     "welcome-plugin",
-    "welcome-memory",
     "welcome-shortcuts",
     "welcome-mashy",
     "welcome-surfaces",

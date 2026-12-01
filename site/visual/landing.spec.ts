@@ -25,7 +25,6 @@ const bands = [
   ["agents", ".mash-agents"],
   ["asks", "#welcome-asks"],
   ["plugin", "#welcome-plugin"],
-  ["memory", "#welcome-memory"],
   ["surfaces", "#welcome-surfaces"],
   ["quick-search", "#welcome-shortcuts"],
   ["mashy", "#welcome-mashy"],
