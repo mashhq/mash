@@ -23,6 +23,11 @@
   "mash.footer.label": "フッター",
   "mash.footer.privacy": "プライバシー",
   "mash.footer.help": "ヘルプ",
+  "mash.footer.product": "製品",
+  "mash.footer.learn": "学ぶ",
+  "mash.footer.project": "プロジェクト",
+  "mash.footer.releases": "リリース",
+  "mash.footer.raycast": "Raycast 拡張機能",
   "mash.missing.title": "ページが見つかりません",
   "mash.missing.lead": "このアドレスにはページがありません。移動したか、リンクに誤りがある可能性があります。",
   "mash.missing.home": "ホーム"

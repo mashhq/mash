@@ -87,11 +87,16 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
   await expect(measured.locator("dt")).toHaveText(["66 ms and 103k", "5× and 9×"]);
   await expect(measured.locator("p")).toContainText("experimental and off until you");
   await expect(page.getByRole("navigation", { name: "Footer" }).getByRole("link")).toHaveText([
-    "Docs",
+    "Download",
     "Try the demo",
-    "Privacy",
+    "Raycast extension",
+    "Docs",
+    "Quick start",
+    "Supported agents",
     "Get help",
     "GitHub",
+    "Releases",
+    "Privacy",
   ]);
 });
 
@@ -131,6 +136,15 @@ test("the hero leads with the app download, then the other systems and ways in",
   await expect(demo).toHaveText("Try the demo");
   await expect(demo).toHaveAttribute("href", "/demo/");
   await expect(demo.locator("svg")).toBeVisible();
+  // The buttons rise into place as the page opens: measure them once settled.
+  await expect
+    .poll(() =>
+      page.locator(".hero .actions").evaluate((actions) => {
+        const style = getComputedStyle(actions);
+        return `${style.transform} ${style.translate} ${style.opacity}`;
+      }),
+    )
+    .toBe("none none 1");
   const boxes = [
     await download.boundingBox(),
     await raycast.boundingBox(),
