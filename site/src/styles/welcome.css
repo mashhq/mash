@@ -71,14 +71,6 @@
     margin-inline: auto;
   }
 
-  /* The small label over a heading: mono capitals in deep butter. */
-  .kicker {
-    align-self: flex-start;
-    color: var(--text-kicker);
-    font: 500 0.75rem / 1 var(--type-mono);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
   .under {
     text-decoration: underline;
     text-decoration-color: var(--butter);
