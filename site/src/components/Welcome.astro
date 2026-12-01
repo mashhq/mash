@@ -11,7 +11,7 @@ import { Image } from "astro:assets";
 import type { Agent } from "../../../dashboard/src/lib/types";
 import ferrisArt from "../art/ferris.svg?raw";
 import mashy from "../art/mashy.webp";
-import { ferrisOrange } from "../brand.ts";
+import { ferrisOrange, githubLink } from "../brand.ts";
 import "../styles/welcome.css";
 import "../styles/welcome-panels.css";
 import qdrant from "../art/stack/qdrant.svg?raw";
@@ -297,7 +297,7 @@ const quick: {
           requests are welcome.
         </p>
         <p class="links">
-          <a class="more" href="https://github.com/mashhq/mash">Read the source ›</a>
+          <a class="more" href={githubLink}>Star Mash on GitHub ›</a>
           <a class="more" href="https://github.com/mashhq/mash/blob/main/CONTRIBUTING.md">Contribute ›</a>
         </p>
       </div>
@@ -329,6 +329,7 @@ const quick: {
       <p class="actions">
         <a class="button" href="/quick-start/"><LineIcon name="rocket" size="1rem" />Get started</a>
         <a class="button secondary" href="/guides/"><LineIcon name="book-open" size="1rem" />Read the docs</a>
+        <a class="button secondary" href={githubLink}><LineIcon name="star" size="1rem" />Star on GitHub</a>
       </p>
     </div>
   </section>

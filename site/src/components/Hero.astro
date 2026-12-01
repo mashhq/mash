@@ -1,6 +1,6 @@
 ---
 import raycast from "../art/raycast.svg?raw";
-import { headline, raycastInk, raycastLink, raycastRed } from "../brand.ts";
+import { githubLink, headline, raycastInk, raycastLink, raycastRed } from "../brand.ts";
 import AppIcon from "./AppIcon.astro";
 // The landing hero: pools of butter light behind
 // the app icon and the headline, the page's own paragraph under it, the desktop
@@ -94,6 +94,7 @@ const raycastMark = raycast
         </p>
         <p class="ways">
           <a href="/quick-start/#install-it-yourself">Install with curl</a>
+          <a class="star" href={githubLink}><LineIcon name="star" size="0.8125rem" />Star on GitHub</a>
         </p>
       </div>
     </div>
@@ -382,6 +383,21 @@ const raycastMark = raycast
   }
   .download-note p {
     margin: 0;
+  }
+  /* The ways in beside one another: the terminal install, then the star. */
+  .download-note .ways {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.25rem 1.125rem;
+  }
+  .download-note .star {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+  }
+  .download-note .star :global(svg) {
+    color: var(--butter);
   }
   .download-note a {
     color: inherit;
