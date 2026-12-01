@@ -5,8 +5,8 @@
 // a link onward at the right. The rail is a plain scroll container, so a swipe, a
 // trackpad and the keyboard work without scripting; src/rails.ts adds the
 // buttons and steps a card at a time on the arrow keys. With `auto` it also
-// turns slowly by itself, round and round; it stops while the reader
-// scrolls, taps, tabs in or presses a key, and goes on once they let it be.
+// turns slowly by itself, round and round, and goes on under the reader's own
+// scrolling; it rests only while held.
 import LineIcon from "./LineIcon.astro";
 
 interface Props {

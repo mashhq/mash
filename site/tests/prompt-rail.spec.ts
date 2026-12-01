@@ -61,7 +61,7 @@ const off = (band: Locator) =>
   });
 
 for (const reducedMotion of ["no-preference", "reduce"] as const)
-  test(`the rail turns by itself, with motion set to ${reducedMotion}, stops for a touch and then goes on`, async ({
+  test(`the rail turns by itself, with motion set to ${reducedMotion}, rests only while it is held`, async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion });
@@ -77,20 +77,19 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     const scrolledTo = await left(band);
     await page.waitForTimeout(300);
     expect(await left(band)).toBe(scrolledTo);
-    // A tap stops it without a jump, and it comes to rest on a card's edge.
+    // A finger down rests it where it is, without a jump, however long it stays.
     const moving = await travelled(band);
     await track(band).dispatchEvent("pointerdown");
+    await expect(band.locator("[data-rail]")).toHaveClass(/\brail-resting\b/);
     expect(Math.abs((await travelled(band)) - moving)).toBeLessThan(12);
-    await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-loose\b/);
-    expect(await off(band)).toBeLessThan(2);
-    // It stays put while the finger is down, however long that is.
     const rested = await travelled(band);
-    await page.waitForTimeout(3200);
+    await page.waitForTimeout(1500);
     expect(await travelled(band)).toBe(rested);
-    // Let go and left alone, it turns again from where it was.
+    // Let go, and it turns again at once from where it was.
     await track(band).dispatchEvent("pointerup");
-    await expect(band.locator("[data-rail]")).toHaveClass(/\brail-turning\b/, { timeout: 6000 });
-    await expect.poll(async () => (await travelled(band)) - rested).toBeGreaterThan(20);
+    await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-resting\b/, { timeout: 200 });
+    await page.waitForTimeout(600);
+    expect((await travelled(band)) - rested).toBeGreaterThan(20);
   });
 
 test.describe("on a phone", () => {
@@ -102,12 +101,19 @@ test.describe("on a phone", () => {
     const box = await track(band).boundingBox();
     if (!box) throw new Error("The rail is not on screen");
     // A tap, as a finger makes it: touch, then the mouse events a phone adds, and focus.
-    await page.touchscreen.tap(box.x + 120, box.y + 80);
-    await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-turning\b/);
     const rested = await travelled(band);
-    await expect(band.locator("[data-rail]")).toHaveClass(/\brail-turning\b/, { timeout: 6000 });
-    await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-resting\b/);
-    await expect.poll(async () => (await travelled(band)) - rested).toBeGreaterThan(20);
+    await page.touchscreen.tap(box.x + 120, box.y + 80);
+    // Nothing waits: within half a second of the tap it has moved on.
+    await expect(band.locator("[data-rail]")).toHaveClass(/\brail-turning\b/);
+    await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-resting\b/, { timeout: 200 });
+    await page.waitForTimeout(500);
+    expect((await travelled(band)) - rested).toBeGreaterThan(20);
+    // An arrow moves the cards on a card's width while the belt goes on under them.
+    const before = await travelled(band);
+    await band.locator('[data-rail-go] [data-step="1"]').tap();
+    await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-resting\b/, { timeout: 200 });
+    await page.waitForTimeout(900);
+    expect((await travelled(band)) - before).toBeGreaterThan(200);
   });
 });
 
@@ -129,24 +135,22 @@ test("the rail is a ring: its arrows never switch off and neither end is reached
     expect(nearest).toBeGreaterThan(await step(band));
     await expect(button).toBeEnabled();
   }
-  // Every prompt comes round: a lap on from a card is the same card.
-  const shown = () =>
-    track(band).evaluate((node) => {
-      const edge =
-        node.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(node).paddingLeft);
-      const at = [...node.children].find(
-        (card) => Math.abs(card.getBoundingClientRect().left - edge) < 3,
-      );
-      return at?.querySelector(".ask-says")?.textContent ?? "";
-    });
-  await expect.poll(shown).not.toBe("");
-  const start = await shown();
+  // Every prompt comes round: ten cards on is one lap, which is the same
+  // place in the ring. The belt goes on meanwhile, by transform, so the lap
+  // is read from the track's own scroll position.
+  const lap = await track(band).evaluate(
+    (node) =>
+      (node.children[10] as HTMLElement).offsetLeft - (node.children[0] as HTMLElement).offsetLeft,
+  );
+  await page.waitForTimeout(600);
+  const start = await left(band);
   for (let click = 0; click < 10; click += 1) {
     await next.click();
-    await expect.poll(shown).not.toBe("");
     await page.waitForTimeout(450);
   }
-  await expect.poll(shown).toBe(start);
+  await page.waitForTimeout(300);
+  const round = ((((await left(band)) - start) % lap) + lap) % lap;
+  expect(Math.min(round, lap - round)).toBeLessThan(3);
 });
 
 test.describe("without scripting", () => {
