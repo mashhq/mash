@@ -77,7 +77,8 @@ async function screensOf(page: Page, selector: string): Promise<{ top: number; t
   const height = await page
     .locator(selector)
     .evaluate((band) => band.getBoundingClientRect().height);
-  const count = Math.max(1, Math.ceil(height / screen));
+  // A fraction of a pixel past a screen is not another screen: it has no rows to picture.
+  const count = Math.max(1, Math.ceil((height - 1) / screen));
   return { top, tops: Array.from({ length: count }, (_, index) => top + index * screen) };
 }
 

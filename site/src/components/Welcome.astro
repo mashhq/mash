@@ -349,9 +349,23 @@ const quick: {
     pointer-events: none;
     content: "";
   }
-  /* A stat's tile is lit from above, and its number fades down its height. */
-  .stats > div {
+  /* The figures are one panel lit from above, ruled into cells, where the
+     privacy band after it is separate tiles. A number fades down its height. */
+  .stats {
+    gap: 0;
+    overflow: hidden;
+    border-radius: var(--radius-11);
     background: linear-gradient(180deg, var(--surface-muted), var(--surface-raised) 55%);
+    box-shadow: var(--shadow-card);
+  }
+  .stats > div {
+    padding: 2rem 1.75rem 2.25rem;
+    box-shadow:
+      inset 1px 0 0 var(--line-divider),
+      inset 0 1px 0 var(--line-divider);
+  }
+  .stats dt {
+    font-size: clamp(2.25rem, 5vw, 3.5rem);
   }
   .stats dt b {
     background: linear-gradient(
