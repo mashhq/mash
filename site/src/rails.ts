@@ -46,7 +46,7 @@ function mountRail(rail: HTMLElement): Stop {
     event.preventDefault();
     move(event.key === "ArrowRight" ? 1 : -1);
   };
-  // A card counts as seen when most of it is on screen, in the page and in the rail.
+  // A card counts as seen once a third of it is on screen, in the page and in the rail.
   const cards = [...track.children].filter(
     (card): card is HTMLElement => card instanceof HTMLElement,
   );
