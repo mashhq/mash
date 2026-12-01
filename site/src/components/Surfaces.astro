@@ -170,8 +170,12 @@ const [first] = surfaces;
   /* Butter light behind the window. */
   .halo {
     position: absolute;
-    inset: -8% -4%;
-    background: var(--app-icon-halo);
+    inset: -14% -8%;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--butter) 26%, transparent),
+      transparent
+    );
     pointer-events: none;
   }
   .surface {

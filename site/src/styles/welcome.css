@@ -57,7 +57,7 @@
   }
 
   .band {
-    padding: 7.5rem var(--mash-gutter);
+    padding: 6.5rem var(--mash-gutter);
   }
   .band.tint {
     background: var(--surface-band);
