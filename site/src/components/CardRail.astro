@@ -58,9 +58,26 @@ const { label, href, more, auto = false } = Astro.props;
   .rail[data-rail-auto] .rail-track {
     mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
   }
-  /* While the rail turns by itself nothing may pull it back to a card. */
-  .rail.rail-turning .rail-track {
+  /* While the rail turns by itself, or glides to a card after a touch,
+     nothing may pull it back to a card. */
+  .rail.rail-loose .rail-track {
     scroll-snap-type: none;
+  }
+  /* The turn: every card slides one lap and starts over. The cards are
+     repeated, so the start and the end of a lap look the same. The browser
+     draws this without the script, which keeps it smooth; rails.ts gives the
+     lap's length and time, and turns what has been slid into scroll position
+     when the reader takes over. */
+  .rail.rail-turning .rail-track > :global(*) {
+    animation: rail-belt var(--rail-lap-time, 60s) linear infinite;
+  }
+  .rail.rail-resting .rail-track > :global(*) {
+    animation-play-state: paused;
+  }
+  @keyframes rail-belt {
+    to {
+      transform: translateX(calc(-1 * var(--rail-lap, 0px)));
+    }
   }
   .rail-track::-webkit-scrollbar {
     display: none;
