@@ -124,7 +124,7 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   screen. Without scripting every picture shows and the rail still scrolls.
 - **The product's picture** (`HeroShot.astro`) stands straight under the hero:
   the dashboard's overview, photographed from a demo build's made-up history
-  (`site/src/art/dashboard-overview.png`, 2560 by 1600), in a window that
+  (`site/src/art/dashboard-overview.png`, and `dashboard-overview-phone.png` as a phone lays the page out), in a window that
   fades out at its foot. Retake it from a fresh demo build when the overview
   changes. **The memory band** (`MemoryBand.astro`) follows the plugin's
   steps and shows the memory as a list with what waits for review; **the
