@@ -1,29 +1,47 @@
 ---
-// The privacy band's four points, a tile each: an icon, a short title and
-// one line. They say where Mash runs, where sharing goes, what is off until
-// it is turned on, and what is masked, with the caveat about backups.
+// The privacy band's four points, a tile each: a small picture of the point,
+// then an icon, a short title and one line. They say where Mash runs, where
+// sharing goes, what is off until it is turned on, and what is masked, with
+// the caveat about backups. The pictures are decoration: the words say it all.
 import LineIcon from "./LineIcon.astro";
+
+const switches = ["Sharing", "Remote workers", "Mashy"];
 ---
 
 <ul class="tiles">
   <li>
-    <span class="ico"><LineIcon name="laptop" /></span>
-    <h3>Runs on your machine</h3>
+    <div class="scene" aria-hidden="true">
+      <span class="pill">No network</span>
+      <span class="pill ok"><LineIcon name="check" size="0.75rem" />Search ready</span>
+    </div>
+    <h3><span class="ico"><LineIcon name="laptop" /></span>Runs on your machine</h3>
     <p>Indexing and search work offline once the local search service is running.</p>
   </li>
   <li>
-    <span class="ico"><LineIcon name="server" /></span>
-    <h3>Your own server</h3>
+    <div class="scene link" aria-hidden="true">
+      <span class="node"><LineIcon name="laptop" size="1rem" /></span>
+      <i></i>
+      <span class="node yours"><LineIcon name="server" size="1.125rem" /></span>
+      <i></i>
+      <span class="node"><LineIcon name="laptop" size="1rem" /></span>
+    </div>
+    <h3><span class="ico"><LineIcon name="server" /></span>Your own server</h3>
     <p>For <a href="/search-across-machines/">search across machines</a>, share through a Mash server you run.</p>
   </li>
   <li>
-    <span class="ico"><LineIcon name="power" /></span>
-    <h3>Off until you turn it on</h3>
+    <div class="scene rows" aria-hidden="true">
+      {switches.map((name) => (
+        <span class="switch">{name}<u></u></span>
+      ))}
+    </div>
+    <h3><span class="ico"><LineIcon name="power" /></span>Off until you turn it on</h3>
     <p>Sharing, remote workers and Mashy are each a choice you make.</p>
   </li>
   <li>
-    <span class="ico"><LineIcon name="key-round" /></span>
-    <h3>Credentials masked</h3>
+    <div class="scene" aria-hidden="true">
+      <code>API_KEY=<b>••••••••••••</b></code>
+    </div>
+    <h3><span class="ico"><LineIcon name="key-round" /></span>Credentials masked</h3>
     <p>
       Mash masks common keys and tokens in results and outgoing shared history by default. Backups
       can still contain sensitive text.
@@ -44,21 +62,147 @@ import LineIcon from "./LineIcon.astro";
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-    padding: 1.5rem;
+    padding: 0.625rem 0.625rem 1.5rem;
     border-radius: var(--radius-8);
     background: var(--surface-raised);
     box-shadow: var(--shadow-card);
   }
+  .tiles li > :not(.scene) {
+    margin-inline: 0.875rem;
+  }
+  /* The picture: a sunken stage at the top of the tile, lit with butter from
+     below, holding a few small parts in the middle. */
+  .scene {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 7.5rem;
+    margin-bottom: 0.5rem;
+    padding: 0.75rem;
+    border-radius: var(--radius-6);
+    background:
+      radial-gradient(
+        80% 70% at 50% 110%,
+        color-mix(in srgb, var(--butter) 13%, transparent),
+        transparent
+      ),
+      var(--surface-code);
+    box-shadow: var(--shadow-ring-inset);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    padding: 0.4375rem 0.625rem;
+    border-radius: var(--radius-pill);
+    background: var(--pill-bg);
+    box-shadow: var(--shadow-ring-inset);
+    color: var(--text-faint);
+  }
+  .pill.ok {
+    background: var(--pill-ok-bg);
+    color: var(--pill-ok-text);
+  }
+  /* Two machines joined through the server between them. */
+  .scene.link {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .node {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--radius-5);
+    background: var(--surface-muted);
+    box-shadow: var(--shadow-ring-inset);
+  }
+  .node.yours {
+    width: 2.75rem;
+    height: 2.75rem;
+    background: var(--butter-soft);
+    color: var(--butter-icon);
+  }
+  .scene.link i {
+    width: 1.75rem;
+    border-top: 1px dashed var(--line-strong);
+  }
+  /* Three switches, each off. */
+  .scene.rows {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0.5rem;
+    padding-inline: 1.125rem;
+  }
+  .switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .switch u {
+    position: relative;
+    flex: none;
+    width: 1.625rem;
+    height: 0.9375rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-muted);
+    box-shadow: var(--shadow-ring-inset);
+  }
+  .switch u::after {
+    position: absolute;
+    top: 0.1875rem;
+    left: 0.1875rem;
+    width: 0.5625rem;
+    height: 0.5625rem;
+    border-radius: var(--radius-round);
+    background: var(--text-faint);
+    content: "";
+  }
+  .scene code {
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-4);
+    background: var(--surface-muted);
+    box-shadow: var(--shadow-ring-inset);
+    color: var(--text-secondary);
+    font: 400 0.75rem / 1 var(--type-mono);
+  }
+  .scene code b {
+    color: var(--butter);
+    font-weight: 400;
+    letter-spacing: 0.08em;
+  }
   .tiles h3 {
-    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-block: 0;
     color: var(--text-strong);
     font-size: 1.0625rem;
     font-weight: 600;
     letter-spacing: -0.015em;
     line-height: 1.3;
   }
+  .tiles h3 .ico {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  .tiles h3 .ico :global(svg) {
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
   .tiles p {
-    margin: 0;
+    margin-block: 0;
     color: var(--text-muted);
     font-size: 0.9375rem;
     line-height: 1.55;
