@@ -1,5 +1,5 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import raycast from "../../../raycast/contract.json";
 import {
   agentHref,
   chatHref,
@@ -12,6 +12,12 @@ import {
   searchHref,
   settingsHref,
 } from "./route.svelte";
+
+// What the Raycast extension needs from Mash, read as a file because it
+// lives outside the dashboard.
+const raycast = JSON.parse(
+  readFileSync(new URL("../../../raycast/contract.json", import.meta.url), "utf8"),
+) as { links: { name: string; route: string; page: string }[] };
 
 describe("routes", () => {
   // The Raycast extension is released on its own and opens these routes
