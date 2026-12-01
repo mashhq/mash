@@ -412,10 +412,28 @@ const raycastMark = raycast
     h1 {
       font-size: clamp(2rem, 10.2vw, 3rem);
     }
-    /* The two buttons stack across the column, the download first. */
+    /* The download runs across the column; the two other ways in share the
+       row under it. */
     .actions {
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       align-self: stretch;
+      gap: 0.625rem;
+    }
+    .download {
+      grid-column: 1 / -1;
+    }
+    .try {
+      gap: 0.4375rem;
+      padding: 0 0.5rem;
+      font-size: 0.875rem;
+      white-space: nowrap;
+    }
+  }
+  /* On the narrowest phones the two labels do not fit side by side. */
+  @media (width < 22.5rem) {
+    .actions {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>
