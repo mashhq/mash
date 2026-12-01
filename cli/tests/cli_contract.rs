@@ -17,6 +17,7 @@ mod indexing;
 mod init;
 mod installation;
 mod publication;
+mod raycast;
 mod readiness;
 mod real_models;
 mod redaction;

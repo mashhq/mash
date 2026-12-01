@@ -1,8 +1,9 @@
 #!/bin/sh
 # Makes the copy of the Raycast extension that goes to raycast/extensions:
 # the extension without what only this repository needs (the tests, vitest
-# and its test script, knip with its script and configuration, and the
-# contributor notes), with its own lockfile.
+# and its test script, knip with its script and configuration, the contract
+# with Mash that the tests check, and the contributor notes), with its own
+# lockfile.
 # Usage: packaging/raycast-store.sh DESTINATION
 set -eu
 dest=${1:?usage: packaging/raycast-store.sh DESTINATION}
@@ -13,7 +14,7 @@ if [ -e "$dest" ] && [ -n "$(ls -A "$dest")" ]; then
 fi
 mkdir -p "$dest"
 cd "$here/raycast"
-git ls-files | grep -v -e '\.test\.ts$' -e '^CONTRIBUTING\.md$' -e '^knip\.json$' | while read -r file; do
+git ls-files | grep -v -e '\.test\.ts$' -e '^CONTRIBUTING\.md$' -e '^knip\.json$' -e '^contract\.json$' | while read -r file; do
   mkdir -p "$dest/$(dirname "$file")"
   cp "$file" "$dest/$file"
 done

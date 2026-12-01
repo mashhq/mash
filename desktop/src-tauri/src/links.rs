@@ -115,4 +115,22 @@ mod tests {
         }
         assert_eq!(route(&format!("mash://chat/{}", "a".repeat(5000))), None);
     }
+
+    /// The Raycast extension is released on its own and opens these links
+    /// in installed copies of this app; `raycast/contract.json` lists them
+    /// with the dashboard route each must open.
+    #[test]
+    fn every_link_the_raycast_extension_builds_opens_its_route() {
+        let contract: serde_json::Value =
+            serde_json::from_str(include_str!("../../../raycast/contract.json")).unwrap();
+        let links = contract["links"].as_array().unwrap();
+        assert!(!links.is_empty());
+        for entry in links {
+            assert_eq!(
+                route(entry["link"].as_str().unwrap()).as_deref(),
+                entry["route"].as_str(),
+                "{entry}"
+            );
+        }
+    }
 }

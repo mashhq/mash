@@ -22,8 +22,9 @@ for kept in package.json package-lock.json README.md CHANGELOG.md eslint.config.
 	[[ -f $copy/$kept ]] || fail "the copy lacks $kept"
 done
 
-# No tests, test runner configuration, knip configuration or contributor notes.
-extra=$(cd "$copy" && find . -type f \( -name '*.test.*' -o -name 'knip.json*' -o -name 'vitest.config.*' -o -name CONTRIBUTING.md \))
+# No tests, the contract they check, test runner configuration, knip
+# configuration or contributor notes.
+extra=$(cd "$copy" && find . -type f \( -name '*.test.*' -o -name 'knip.json*' -o -name 'vitest.config.*' -o -name CONTRIBUTING.md -o -name contract.json \))
 [[ -z $extra ]] || fail "the copy carries development-only files: $extra"
 
 # Neither tool is a dependency, a script or a locked package.
