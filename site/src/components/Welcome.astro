@@ -112,12 +112,13 @@ const quick: {
         <p class="blurb">Press <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>Space</kbd> and the chat you need is one line away, found by its exact words or, with local models, by what it meant.</p>
       </div>
       <div class="desk" role="img"
-        aria-label="The Mash desktop app's search panel under Mash's icon: the search ‘refresh token’ lists five chats from Claude Code, Codex, Cursor and GitHub Copilot across three machines.">
+        aria-label="The Mash desktop app's search panel under the menu bar: the search ‘refresh token’ lists five chats from Claude Code, Codex, Cursor and GitHub Copilot across three machines.">
         <div class="desk-screen" aria-hidden="true">
           <i class="glow butter"></i><i class="glow sky"></i><i class="glow peach"></i>
           <div class="menubar">
-            <img class="tray" src="/mash-mark.svg" alt="" width="22" height="22" />
-            <b>Mash</b>
+            <b>Mash</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
+            <img class="tray" src="/mash-mark.svg" alt="" width="18" height="18" />
+            <span class="clock">Wed 25 Nov 10:42</span>
           </div>
           <div class="quick">
             <div class="quick-q"><LineIcon name="search" size="1rem" /><b>refresh token</b><span>All machines</span></div>
@@ -274,6 +275,7 @@ const quick: {
     <div class="wrapper stack" data-reveal>
       <div class="head">
         <h2 id="welcome-privacy-title">Self-hosted, end to end. <span class="quiet">No cloud. No account.</span></h2>
+        <p class="blurb">Your chats stay on machines you own. Nothing leaves them unless you set that up yourself.</p>
       </div>
       <PrivacyTiles />
       <a class="more" href="/privacy/">How Mash handles your history ›</a>
@@ -317,7 +319,7 @@ const quick: {
     <div class="closing" data-reveal>
       <i class="close-glow" aria-hidden="true"></i>
       <AppIcon id="close-icon" class="close-icon" />
-      <h2 id="welcome-close">Give your agents their history back.</h2>
+      <h2 id="welcome-close">Butter up your agents with Mash.</h2>
       <p class="actions">
         <a class="button" href="/quick-start/"><LineIcon name="rocket" size="1rem" />Get started</a>
         <a class="button secondary" href="/guides/"><LineIcon name="book-open" size="1rem" />Read the docs</a>
@@ -343,7 +345,7 @@ const quick: {
   /* On a phone a chat's title takes a second line instead of being cut short. */
   @media (width < 40rem) {
     .shortcuts .desk .desk-screen {
-      height: 28rem;
+      height: 31.25rem;
     }
     .desk-screen .quick ul li {
       height: 3.25rem;

@@ -14,7 +14,7 @@
 /** How fast an automatic rail turns, in pixels a millisecond. */
 const DRIFT = 0.07;
 /** How long the reader must leave an automatic rail alone before it turns again. */
-const IDLE = 2500;
+const IDLE = 200;
 
 type Stop = () => void;
 
@@ -97,7 +97,7 @@ function mountRail(rail: HTMLElement): Stop {
  * When the reader scrolls, taps, tabs in or presses a key, the distance the
  * belt has slid becomes scroll position in the same frame, so nothing moves,
  * the rail glides on to the next card and snaps again; once they have left
- * it alone for a few seconds, with no finger down and no keyboard focus inside, it
+ * it alone for a moment, with no finger down and no keyboard focus inside, it
  * turns again from where they left it. It turns whatever the reader's motion
  * setting: any touch stops it. While the rail carries `data-hold` it stays
  * still on its first card, which is how a picture of the page is taken.
@@ -215,8 +215,10 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
     hovered = false;
     rest();
   };
-  rail.addEventListener("pointerenter", enter);
-  rail.addEventListener("pointerleave", leave);
+  // Over the cards only: the pointer on the arrows under them must not hold
+  // the rail still after a click.
+  track.addEventListener("pointerenter", enter);
+  track.addEventListener("pointerleave", leave);
   const takeOver = ["pointerdown", "wheel", "keydown", "touchstart", "focusin"] as const;
   const letGo = ["pointerup", "pointercancel", "touchend", "touchcancel"] as const;
   const take = (event: Event) => {
@@ -262,8 +264,8 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
     rail.classList.remove("rail-loose", "rail-resting");
     rail.style.removeProperty("--rail-lap");
     rail.style.removeProperty("--rail-lap-time");
-    rail.removeEventListener("pointerenter", enter);
-    rail.removeEventListener("pointerleave", leave);
+    track.removeEventListener("pointerenter", enter);
+    track.removeEventListener("pointerleave", leave);
     for (const name of takeOver) rail.removeEventListener(name, take);
     for (const name of letGo) window.removeEventListener(name, release);
     track.removeEventListener("scroll", scrolled);

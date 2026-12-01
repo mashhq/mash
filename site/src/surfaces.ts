@@ -158,6 +158,14 @@ export function mountSurfaces(root: HTMLElement): () => void {
   );
 
   const dock = tabs[0]?.parentElement;
+  /** Moves the dock's spotlight under the pointer. */
+  const onMove = (event: PointerEvent) => {
+    if (!dock) return;
+    const box = dock.getBoundingClientRect();
+    dock.style.setProperty("--spot-x", `${event.clientX - box.left}px`);
+    dock.style.setProperty("--spot-y", `${event.clientY - box.top}px`);
+  };
+  dock?.addEventListener("pointermove", onMove, { passive: true });
   dock?.addEventListener("click", onClick);
   dock?.addEventListener("keydown", onKey);
   stage.addEventListener("pointerdown", onDown);
@@ -176,6 +184,7 @@ export function mountSurfaces(root: HTMLElement): () => void {
     clearTimeout(timer);
     clearTimeout(rest);
     watch.disconnect();
+    dock?.removeEventListener("pointermove", onMove);
     dock?.removeEventListener("click", onClick);
     dock?.removeEventListener("keydown", onKey);
     stage.removeEventListener("pointerdown", onDown);

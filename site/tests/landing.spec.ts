@@ -5,7 +5,7 @@ const agents = ["Claude Code", "Codex", "GitHub Copilot", "Cursor", "OpenCode", 
 
 test("the landing page says what Mash is and which agents it reads", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("h1")).toHaveText("Your agents forget. Mash doesn’t.");
+  await expect(page.locator("h1")).toHaveText("Your agents are butter together.");
   await expect(page).toHaveTitle("Mash: Supercharged context for your agents.");
   const marks = page.locator(".mash-agents li");
   await expect(marks).toHaveCount(agents.length);
@@ -39,7 +39,7 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
     "Fast, and light on your machine.",
     "Self-hosted, end to end. No cloud. No account.",
     "Written with <3 in Rust.",
-    "Give your agents their history back.",
+    "Butter up your agents with Mash.",
   ]);
   // A heading is a short claim; the sentence that explains one is a paragraph
   // under it, with the keys it names as keycaps.
@@ -375,7 +375,7 @@ for (const [name, viewport] of [
     await page.goto("/");
     const hero = page.locator(".mash-hero");
     const lines = hero.locator("h1 > span");
-    await expect(hero.locator("h1")).toHaveText("Your agents forget. Mash doesn’t.");
+    await expect(hero.locator("h1")).toHaveText("Your agents are butter together.");
     await expect(lines).toHaveCount(2);
     await expect(lines.nth(0).locator("svg")).toHaveCount(0);
     await expect(hero.locator("h1 svg")).toHaveCount(1);
@@ -405,7 +405,7 @@ for (const [name, viewport] of [
       return (Math.max(page, line) + 0.05) / (Math.min(page, line) + 0.05);
     });
     expect(contrast).toBeGreaterThanOrEqual(3);
-    // "Mash" is in the butter's yellow; the words after it fade to the mash's cream.
+    // The word runs from the butter's yellow to the mash's cream.
     await expect(lines.nth(1).locator(".accent")).toHaveCSS(
       "background-image",
       "linear-gradient(90deg, rgb(245, 200, 75) 36%, rgb(255, 241, 208))",

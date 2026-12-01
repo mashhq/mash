@@ -15,9 +15,22 @@
     "dashboard/src/terminal.css": 4460,
     "site/src/styles/custom.css": 495,
     "site/src/styles/docs.css": 852,
-    "site/src/styles/theme.css": 227,
-    "site/src/styles/welcome-panels.css": 462,
+    "site/src/styles/theme.css": 229,
+    "site/src/styles/welcome-panels.css": 484,
     "site/src/styles/welcome.css": 441
   },
-  "growth": []
+  "growth": [
+    {
+      "file": "site/src/styles/theme.css",
+      "from": 227,
+      "to": 229,
+      "reason": "James asked for the launcher band's framed desktop back"
+    },
+    {
+      "file": "site/src/styles/welcome-panels.css",
+      "from": 462,
+      "to": 484,
+      "reason": "James asked for the launcher band's framed desktop back"
+    }
+  ]
 }
