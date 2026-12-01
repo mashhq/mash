@@ -336,6 +336,32 @@ const quick: {
 </script>
 
 <style>
+  /* Grain: a fine noise over the whole page, so its dark surfaces read as
+     material instead of flat fills. */
+  .mash-welcome {
+    position: relative;
+  }
+  .mash-welcome::after {
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: 0.07;
+    pointer-events: none;
+    content: "";
+  }
+  /* A stat's tile is lit from above, and its number fades down its height. */
+  .stats > div {
+    background: linear-gradient(180deg, var(--surface-muted), var(--surface-raised) 55%);
+  }
+  .stats dt b {
+    background: linear-gradient(
+      180deg,
+      var(--text-strong) 35%,
+      color-mix(in srgb, var(--text-strong) 55%, transparent)
+    );
+    background-clip: text;
+    color: transparent;
+  }
   /* Touch: the page's buttons and onward links answer the pointer. A button
      eases to its hover colour, lifts a little, and sits down when pressed;
      a link's butter rule thickens. */
