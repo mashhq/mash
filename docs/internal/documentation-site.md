@@ -126,8 +126,7 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   the dashboard's overview, photographed from a demo build's made-up history
   (`site/src/art/dashboard-overview.png`; a phone does not show it), in a window that
   fades out at its foot. Retake it from a fresh demo build when the overview
-  changes. **The memory band** (`MemoryBand.astro`) follows the plugin's
-  steps and shows the memory as a list with what waits for review; **the
+  changes. **The
   machines band** (`MachinesBand.astro`) follows the showcase and shows three
   machines sharing one search through the reader's own server.
 - **The surface showcase** (`Surfaces.astro`, one file per surface in
