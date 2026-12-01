@@ -128,13 +128,8 @@
     color: var(--text-faint);
     font-size: 0.8125rem;
   }
-  .mashy-head {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-  }
   .mashy-face {
-    width: 4.5rem;
+    width: 9rem;
     height: auto;
   }
 

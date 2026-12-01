@@ -158,9 +158,10 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   `site/src/styles/welcome-panels.css`, each exposed as one image named for
   what it shows. On wide screens the copy sits beside the window and the side
   alternates; on narrow screens the copy comes first. The privacy band has no
-  window: under its heading are four tiles (`PrivacyTiles.astro`), each an
-  icon, a title and one line, then the link onward; they go two to a row and
-  then one as the screen narrows. The performance band shows cards too, for
+  window: under its heading and one lead line are two wide tiles
+  (`PrivacyTiles.astro`), each an icon, a title and a few lines, then the
+  link onward; they stack as the screen narrows. Mashy's band has no window
+  either: he stands beside the question and his answer in a speech bubble. The performance band shows cards too, for
   its four figures. Bands take the theme's
   surfaces (beige, cream, butter, and lilac only for Mashy).
 - **Motion** is ten small scenes built around the product windows
@@ -223,11 +224,10 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   property: iPhone Safari rendered those tiles empty.
 - **The README pictures** are the current light design. The opening picture
   is `assets/screenshots/dashboard.webp`, taken with the other dashboard
-  pictures below. `assets/mashy-answer.webp` is the landing page's Mashy
-  window, captured from a site build at 2x in the light scheme (the
-  `.mashy-window` element at a 1440 px viewport); capture it again when that
-  window changes. `site/public/og.png`, the social preview, is the top of the
-  landing page at 1440 by 756 in the light scheme with a Mac user agent,
+  pictures below. `assets/mashy-answer.webp` is the landing page's picture of
+  Mashy answering, captured from a site build at 2x (the `.mashy-scene`
+  element at a 1440 px viewport); capture it again when that picture changes. `site/public/og.png`, the social preview, is the top of the
+  landing page at 1440 by 756 with a Mac user agent,
   scaled to 1200 by 630; capture it again when the hero changes. Use fictional history from the demo.
 - **The performance figures** are four measurements, four to a row on a wide
   screen and two below 62rem, with their conditions folded

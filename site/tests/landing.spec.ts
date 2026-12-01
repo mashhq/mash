@@ -52,20 +52,18 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
   await expect(shortcut.locator("kbd")).toHaveText(["⌥", "⇧", "Space"]);
   // No band lists what it does.
   await expect(page.locator(".mash-welcome .words :is(ul, ol)")).toHaveCount(0);
-  // The privacy band is the exception: four tiles, each an icon, a title and a line, with the
+  // The privacy band is the exception: two tiles, each an icon, a title and a few lines, with the
   // caveat about backups, then the way onward.
   const privacy = page.locator("#welcome-privacy");
   await expect(privacy.locator("h2")).toHaveText("Self-hosted, end to end. No cloud. No account.");
   const tiles = privacy.locator(".tiles li");
   await expect(tiles.locator("h3")).toHaveText([
     "Runs on your machine",
-    "Your own server",
     "Off until you turn it on",
-    "Credentials masked",
   ]);
   for (const tile of await tiles.all()) await expect(tile.locator(".ico svg path")).toBeAttached();
-  await expect(tiles.last().locator("p")).toContainText(
-    "Backups can still contain sensitive text.",
+  await expect(tiles.first().locator("p")).toContainText(
+    "backups can still contain sensitive text.",
   );
   await expect(privacy.getByRole("link", { name: "search across machines" })).toHaveAttribute(
     "href",

@@ -1,7 +1,8 @@
 ---
-// The privacy band's four points, a tile each: an icon, a short title and
-// one line. They say where Mash runs, where sharing goes, what is off until
-// it is turned on, and what is masked, with the caveat about backups.
+// The privacy band's two points, a wide tile each: an icon, a short title
+// and a few lines. One says where Mash runs and what it masks, with the
+// caveat about backups; the other says what is off until it is turned on and
+// where sharing goes.
 import LineIcon from "./LineIcon.astro";
 ---
 
@@ -9,24 +10,19 @@ import LineIcon from "./LineIcon.astro";
   <li>
     <span class="ico"><LineIcon name="laptop" /></span>
     <h3>Runs on your machine</h3>
-    <p>Indexing and search work offline once the local search service is running.</p>
-  </li>
-  <li>
-    <span class="ico"><LineIcon name="server" /></span>
-    <h3>Your own server</h3>
-    <p>For <a href="/search-across-machines/">search across machines</a>, share through a Mash server you run.</p>
+    <p>
+      Indexing and search work offline once the local search service is running. Mash masks
+      common keys and tokens in results and outgoing shared history by default; backups can still
+      contain sensitive text.
+    </p>
   </li>
   <li>
     <span class="ico"><LineIcon name="power" /></span>
     <h3>Off until you turn it on</h3>
-    <p>Sharing, remote workers and Mashy are each a choice you make.</p>
-  </li>
-  <li>
-    <span class="ico"><LineIcon name="key-round" /></span>
-    <h3>Credentials masked</h3>
     <p>
-      Mash masks common keys and tokens in results and outgoing shared history by default. Backups
-      can still contain sensitive text.
+      Sharing, remote workers and Mashy are each a choice you make. For{" "}
+      <a href="/search-across-machines/">search across machines</a>, you share through a Mash server
+      you run.
     </p>
   </li>
 </ul>
@@ -34,7 +30,7 @@ import LineIcon from "./LineIcon.astro";
 <style>
   .tiles {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
     margin: 0;
     padding: 0;
@@ -69,11 +65,6 @@ import LineIcon from "./LineIcon.astro";
     color: var(--text-muted);
     font-size: 0.9375rem;
     line-height: 1.55;
-  }
-  @media (max-width: 62rem) {
-    .tiles {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
   }
   @media (max-width: 36rem) {
     .tiles {
