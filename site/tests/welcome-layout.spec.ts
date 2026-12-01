@@ -5,8 +5,6 @@ type Side = "left" | "right" | "below";
 const placements: readonly (readonly [string, Side])[] = [
   ["mashy", "right"],
   ["mashy", "below"],
-  ["privacy", "right"],
-  ["privacy", "below"],
 ];
 for (const [name, side] of placements) {
   const stacked = side === "below";
