@@ -4,7 +4,9 @@
 // slot. Under it: a link onward at the left, and previous and next buttons
 // at the right. The rail is a plain scroll container, so a swipe, a
 // trackpad and the keyboard work without scripting; src/rails.ts adds the
-// buttons and steps a card at a time on the arrow keys.
+// buttons and steps a card at a time on the arrow keys. With `auto` it also
+// turns slowly by itself, round and round, until the reader scrolls, taps,
+// tabs in or presses a key.
 import LineIcon from "./LineIcon.astro";
 
 interface Props {
@@ -13,11 +15,13 @@ interface Props {
   /** The link under the rail: where the whole list is. */
   href: string;
   more: string;
+  /** Turns slowly by itself until the reader takes over. */
+  auto?: boolean;
 }
-const { label, href, more } = Astro.props;
+const { label, href, more, auto = false } = Astro.props;
 ---
 
-<div class="rail" data-rail>
+<div class="rail" data-rail data-rail-auto={auto ? "" : undefined}>
   <ul class="rail-track" aria-label={label} tabindex="0" data-rail-track>
     <slot />
   </ul>
@@ -48,6 +52,15 @@ const { label, href, more } = Astro.props;
     scroll-padding-inline: var(--mash-gutter);
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
+  }
+  /* A rail that turns by itself fades out at both edges, so cards arrive
+     and leave softly. */
+  .rail[data-rail-auto] .rail-track {
+    mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+  }
+  /* While the rail turns by itself nothing may pull it back to a card. */
+  .rail.rail-turning .rail-track {
+    scroll-snap-type: none;
   }
   .rail-track::-webkit-scrollbar {
     display: none;

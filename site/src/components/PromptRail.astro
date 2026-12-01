@@ -1,0 +1,102 @@
+---
+// The first thing under the hero: what a person might ask, as a rail of
+// quoted messages. Each is to a different agent, whose logo is drawn large
+// and faint in the card's corner; its name is there for screen readers. It says in one glance that Mash is for all
+// of them and what it is for. The rail turns slowly by itself until the
+// reader touches it. Every prompt is made up.
+import { agents } from "../../../dashboard/src/lib/agents.ts";
+import type { Agent } from "../../../dashboard/src/lib/types";
+import CardRail from "./CardRail.astro";
+
+const asks: readonly (readonly [Agent, string])[] = [
+  ["codex", "Pick up where Claude and I left off last night."],
+  ["claude-code", "Why is this file like this? Show me the chat where we decided."],
+  ["cursor", "I know I’ve fixed this before. Find how I did it."],
+  ["copilot", "Write my standup from everything I did yesterday, on every machine."],
+  ["opencode", "I already told Claude never to do that. Same goes for you."],
+  ["antigravity", "Don’t try what Codex already tried. It didn’t work."],
+  ["claude-code", "I keep hitting this error. What fixed it the other times?"],
+  ["codex", "I’m on my other laptop. Carry on from where I was."],
+  ["cursor", "What did we decide about sign-in back in June, and why?"],
+  ["copilot", "Turn last night’s 2 a.m. debugging into a runbook."],
+];
+---
+
+<section class="band asks-band" id="welcome-asks" aria-labelledby="welcome-asks-title">
+  <div class="wrapper asks" data-reveal>
+    <h2 class="kicker" id="welcome-asks-title">See what Mash can do</h2>
+    <CardRail label="Things you can ask your agents once Mash remembers" href="/pick-up-work/" more="See how it works" auto>
+      {asks.map(([agent, ask]) => (
+        <li class="ask-card">
+          <span class="ask-mark" aria-hidden="true" style={`color: ${agents[agent].tint}`} set:html={agents[agent].logo} />
+          <span class="ask-quote" aria-hidden="true">“</span>
+          <span class="ask-says"><span class="sr-only">To {agents[agent].name}: </span>{ask}</span>
+        </li>
+      ))}
+    </CardRail>
+  </div>
+</section>
+
+<style>
+  /* Close under the hero, as part of the page's opening. */
+  .band.asks-band {
+    padding-block: 1rem 4.5rem;
+  }
+  .asks {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .asks .kicker {
+    margin: 0;
+  }
+  /* A message, as the reader would send it: who it is to, then the words. */
+  .ask-card {
+    display: flex;
+    flex: 0 0 min(19rem, 78%);
+    flex-direction: column;
+    gap: 0.25rem;
+    min-height: 11.5rem;
+    padding: 1.25rem 1.25rem 1.5rem;
+    border-radius: var(--radius-8);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-float);
+    scroll-snap-align: start;
+    position: relative;
+    overflow: hidden;
+  }
+  /* The agent's logo, large and faint in the corner, behind the words. */
+  .ask-mark {
+    position: absolute;
+    inset: auto -1.25rem -1.75rem auto;
+    width: 8.5rem;
+    height: 8.5rem;
+    opacity: 0.13;
+    pointer-events: none;
+  }
+  .ask-mark :global(svg) {
+    width: 100%;
+    height: 100%;
+  }
+  .ask-quote,
+  .ask-says {
+    position: relative;
+  }
+  /* An opening quotation mark, where the message begins. */
+  .ask-quote {
+    height: 2rem;
+    color: var(--butter);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 3.5rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .ask-says {
+    color: var(--text-strong);
+    font-size: 1.1875rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+</style>

@@ -6,8 +6,13 @@
  * move one card and switch off at either end, makes the arrow keys move one
  * card while the rail has the focus, and marks each card `seen` once it has
  * come into view, so its picture can play in (the rail is marked `rail-live`
- * first; without the script nothing is hidden).
+ * first; without the script nothing is hidden). A rail marked
+ * `data-rail-auto` is a ring: it has no first or last card, and it turns
+ * slowly by itself while it is on screen until the reader takes over.
  */
+
+/** How fast an automatic rail turns, in pixels a millisecond. */
+const DRIFT = 0.03;
 
 type Stop = () => void;
 
@@ -62,7 +67,9 @@ function mountRail(rail: HTMLElement): Stop {
   const sized = new ResizeObserver(refresh);
   sized.observe(track);
   refresh();
+  const auto = rail.hasAttribute("data-rail-auto") ? autoplay(rail, track) : () => {};
   return () => {
+    auto();
     rail.classList.remove("rail-live");
     for (const card of cards) card.classList.remove("seen");
     seen.disconnect();
@@ -71,6 +78,131 @@ function mountRail(rail: HTMLElement): Stop {
     track.removeEventListener("keydown", onKey);
     track.removeEventListener("scroll", refresh);
     sized.disconnect();
+  };
+}
+
+/**
+ * Makes `track` a ring and turns it slowly until the reader takes over;
+ * returns what undoes both. The cards are repeated twice before and twice
+ * after, and whenever scrolling comes to rest far from the middle set the
+ * track is moved back by one whole lap, which shows the same cards in the
+ * same place: so there is no first or last card to run into, by itself or
+ * under a finger. Snapping is off while it turns, and the turn rests while
+ * the pointer is over the rail. Once the reader scrolls, taps, tabs in or
+ * presses a key it stops turning for good, glides on to the next card and
+ * snaps again. It turns whatever the reader's motion setting: the turn is
+ * slow, and any touch ends it. While the rail carries `data-hold` it stays
+ * still on its first card, which is how a picture of the page is taken.
+ */
+function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
+  const originals = [...track.children].filter(
+    (card): card is HTMLElement => card instanceof HTMLElement,
+  );
+  const [first] = originals;
+  if (!first) return () => {};
+  const repeat = () =>
+    originals.map((card) => {
+      const copy = card.cloneNode(true) as HTMLElement;
+      copy.setAttribute("aria-hidden", "true");
+      copy.classList.add("seen");
+      return copy;
+    });
+  // Two laps of room each way: more than one burst of swipes or taps covers.
+  const before = [...repeat(), ...repeat()];
+  const after = [...repeat(), ...repeat()];
+  track.prepend(...before);
+  track.append(...after);
+  const lead = before[0] ?? first;
+  /** One time round, in pixels: from a card to its repeat. */
+  const lap = () => (first.offsetLeft - lead.offsetLeft) / 2;
+  /** Where the middle set begins. */
+  const home = () => first.offsetLeft - lead.offsetLeft;
+  rail.classList.add("rail-turning");
+  track.scrollLeft = home();
+  let onScreen = false;
+  let resting = false;
+  let last = 0;
+  let at = track.scrollLeft;
+  const watch = new IntersectionObserver(([entry]) => {
+    onScreen = entry?.isIntersecting ?? false;
+  });
+  watch.observe(rail);
+  const turn = (now: number) => {
+    // A tab that was hidden comes back with one long gap: do not leap across it.
+    const passed = Math.min(now - last, 50);
+    if (rail.hasAttribute("data-hold")) {
+      // Held, for a picture: still, on its first card.
+      at = home();
+      if (track.scrollLeft !== at) track.scrollLeft = at;
+    } else if (last && onScreen && !resting) {
+      const round = lap();
+      at += passed * DRIFT;
+      if (round > 0 && at >= home() + round) at -= round;
+      track.scrollLeft = at;
+    }
+    last = now;
+    frame = requestAnimationFrame(turn);
+  };
+  let frame = requestAnimationFrame(turn);
+  // Back to the middle set once scrolling has come to rest, never during it:
+  // moving the track under a finger or a fling would stop it dead.
+  const centre = () => {
+    const round = lap();
+    if (round <= 0) return;
+    const from = track.scrollLeft - home();
+    if (from < -round / 2 || from >= round / 2)
+      track.scrollLeft -= Math.round(from / round) * round;
+  };
+  // The one exception: a burst long enough to come within half a lap of a
+  // real end is moved back at once. Stopping a fling beats running out of cards.
+  let quiet = 0;
+  const ends = "onscrollend" in window;
+  const scrolled = () => {
+    const round = lap();
+    const room = Math.min(
+      track.scrollLeft,
+      track.scrollWidth - track.clientWidth - track.scrollLeft,
+    );
+    if (round > 0 && room < round / 2) centre();
+    if (ends) return;
+    clearTimeout(quiet);
+    quiet = window.setTimeout(centre, 140);
+  };
+  track.addEventListener("scroll", scrolled, { passive: true });
+  if (ends) track.addEventListener("scrollend", centre, { passive: true });
+  const rest = () => {
+    resting = true;
+  };
+  const resume = () => {
+    resting = false;
+  };
+  rail.addEventListener("mouseenter", rest);
+  rail.addEventListener("mouseleave", resume);
+  const takeOver = ["pointerdown", "wheel", "keydown", "touchstart", "focusin"] as const;
+  const settle = () => {
+    cancelAnimationFrame(frame);
+    watch.disconnect();
+    // Snapping straight away would jerk the rail back to a card. Glide on to
+    // the next card's edge first, then let it snap; a finger already dragging
+    // simply overrides the glide.
+    const next = [...before, ...originals, ...after].find(
+      (card) => card.offsetLeft - lead.offsetLeft >= track.scrollLeft - 1,
+    );
+    if (next) track.scrollTo({ left: next.offsetLeft - lead.offsetLeft, behavior: "smooth" });
+    setTimeout(() => rail.classList.remove("rail-turning"), 500);
+    rail.removeEventListener("mouseenter", rest);
+    rail.removeEventListener("mouseleave", resume);
+    for (const name of takeOver) rail.removeEventListener(name, settle);
+  };
+  for (const name of takeOver) rail.addEventListener(name, settle, { passive: true });
+  return () => {
+    settle();
+    clearTimeout(quiet);
+    track.removeEventListener("scroll", scrolled);
+    track.removeEventListener("scrollend", centre);
+    const start = home();
+    for (const copy of [...before, ...after]) copy.remove();
+    track.scrollLeft -= start;
   };
 }
 
