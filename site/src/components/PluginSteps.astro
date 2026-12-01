@@ -86,13 +86,21 @@ const steps = [
     display: flex;
     flex: 0 0 min(21.5rem, 84%);
     flex-direction: column;
-    height: 25rem;
+    height: 23rem;
+    transition:
+      box-shadow 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+      translate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
     overflow: hidden;
     border-radius: var(--radius-8);
     background: var(--surface-raised);
     box-shadow: var(--shadow-float);
     color: var(--text-body);
     scroll-snap-align: start;
+  }
+  /* A card answers the pointer: its edge brightens and it lifts a little. */
+  .flow-card:hover {
+    box-shadow: var(--shadow-float), 0 0 0 1px var(--line-strong);
+    translate: 0 -2px;
   }
   /* The words, under the picture: a quiet number, a short title, one line. */
   .flow-foot {
@@ -127,9 +135,8 @@ const steps = [
     display: flex;
     flex: 1;
     flex-direction: column;
-    justify-content: center;
     min-height: 0;
-    padding: 1.25rem;
+    padding: 1.75rem 1.25rem 1.25rem;
     overflow: hidden;
     color: var(--text-faint);
     font-size: 0.875rem;

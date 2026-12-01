@@ -381,8 +381,14 @@ const quick: {
   .stats {
     gap: 0;
     overflow: hidden;
-    border-radius: var(--radius-11);
-    background: linear-gradient(180deg, var(--surface-muted), var(--surface-raised) 55%);
+    border-radius: var(--radius-9);
+    background:
+      radial-gradient(
+        55% 110% at 50% 125%,
+        color-mix(in srgb, var(--butter) 15%, transparent),
+        transparent
+      ),
+      linear-gradient(180deg, var(--surface-muted), var(--surface-raised) 55%);
     box-shadow: var(--shadow-card);
   }
   .stats > div {
