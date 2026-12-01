@@ -26,11 +26,11 @@ const step = (band: Locator) =>
     return (second as HTMLElement).offsetLeft - (first as HTMLElement).offsetLeft;
   });
 
-test("the prompts come first under the hero: ten quoted messages, each to a named agent", async ({
+test("the prompts come straight after the agents row: ten quoted messages, each to a named agent", async ({
   page,
 }) => {
   const band = await open(page);
-  await expect(page.locator(".mash-welcome > :first-child")).toHaveAttribute("id", "welcome-asks");
+  await expect(page.locator(".mash-welcome > :nth-child(2)")).toHaveAttribute("id", "welcome-asks");
   await expect(band.getByRole("heading", { level: 2 })).toHaveText("See what Mash can do");
   const cards = band.locator(".ask-card:not([aria-hidden])");
   await expect(cards).toHaveCount(10);

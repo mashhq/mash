@@ -31,9 +31,9 @@ test("the plugin band comes straight after the agents row, and the surfaces afte
   const order = await page
     .locator(".mash-welcome > *")
     .evaluateAll((nodes) => nodes.slice(0, 7).map((node) => node.id || node.className));
-  // The prompts open the page; the agents row follows them.
-  expect(order[0]).toBe("welcome-asks");
-  expect(order[1]).toContain("mash-agents");
+  // The agents row closes the hero; the prompts follow it.
+  expect(order[0]).toContain("mash-agents");
+  expect(order[1]).toBe("welcome-asks");
   expect(order.slice(2)).toEqual([
     "welcome-plugin",
     "welcome-shortcuts",

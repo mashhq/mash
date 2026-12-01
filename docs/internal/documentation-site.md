@@ -98,7 +98,8 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   logo alone; once the hero's buttons have scrolled away a short Download
   button fades in, with the hero button's target. Links into the page stop
   under the island (`scroll-padding-top`), and the pinned panel holds below it.
-- **The prompts** (`PromptRail.astro`) come first under the hero: ten
+- **The prompts** (`PromptRail.astro`) come after the agents row, which
+  closes the hero: ten
   made-up messages a person might send, each to a different agent, whose logo
   is drawn large and faint in the card's corner (the name is there for screen
   readers). They sit in a `CardRail` marked `auto`, which `rails.ts` makes a
