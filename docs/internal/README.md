@@ -16,6 +16,7 @@ documentation website and its search. User guides live in [docs](../README.md).
 - [Database migration policy and design](database-migrations.md)
 - [Documentation website](documentation-site.md)
 - [Desktop app](desktop-app.md)
+- [Contract with the Raycast extension](raycast-contract.md)
 - [Native first-user setup audits](setup-audits.md)
 - [macOS VM for Raycast checks](mac-vm.md)
 - [Windows VM for desktop checks](win-vm.md)

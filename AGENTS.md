@@ -26,6 +26,12 @@ judged by `mash doctor`, never by the app. See `docs/internal/desktop-app.md`.
 The Raycast extension (`raycast/`) runs `mash search --live` and `mash view`
 and opens chats with `mash://` links, or in their agent's own app with
 `codex://` and `claude://` links; it reads only.
+It is released separately through the Raycast Store, so installed copies meet
+older and newer Mash: the commands it runs, the JSON fields it reads and the
+`mash://` links it builds are listed in `raycast/contract.json` and tested
+from both sides. Never remove, rename or retype anything listed there in one
+step, and never edit the file to make a failing test pass; see
+`docs/internal/raycast-contract.md`.
 The shared HTTP service has its own `mash-server` executable; keep its process
 arguments separate from the local CLI and share the typed server implementation.
 Embedding uses the fastest engine available: Core ML inside Mash on Apple

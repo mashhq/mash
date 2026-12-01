@@ -24,7 +24,8 @@ env:
 
 jobs:
   # Whether this change can affect the app's crate: its own files, what its
-  # build script reads from the dashboard, the compiler and Cargo's settings
+  # build script reads from the dashboard, the links the Raycast extension
+  # opens in it (a test reads them), the compiler and Cargo's settings
   # (its workspace reads the repository's .cargo/config.toml), or this check.
   changes:
     runs-on: ubuntu-latest
@@ -55,7 +56,7 @@ jobs:
               || ! git diff --name-only "$base" HEAD > "$changed"; then
             answer true 'Nothing to compare with; the check runs'
           fi
-          pattern='^(desktop/|\.cargo/|rust-toolchain\.toml$|dashboard/src/theme/tokens\.css$|dashboard/public/mash-mark\.svg$|\.github/workflows/desktop-check\.yml$|\.github/actions/rust-toolchain/)'
+          pattern='^(desktop/|raycast/contract\.json$|\.cargo/|rust-toolchain\.toml$|dashboard/src/theme/tokens\.css$|dashboard/public/mash-mark\.svg$|\.github/workflows/desktop-check\.yml$|\.github/actions/rust-toolchain/)'
           if grep -E "$pattern" "$changed"; then
             answer true 'These files can affect the desktop app'
           fi

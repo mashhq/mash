@@ -1,0 +1,177 @@
+{
+  "about": "What the Raycast extension needs from the mash command it runs. cli/tests/raycast.rs checks that mash provides it; raycast/src/contract.test.ts checks that the extension asks for nothing else. See docs/internal/raycast-contract.md before changing either side.",
+  "environment": { "MASH_CLIENT": "raycast" },
+  "commands": [
+    {
+      "name": "search",
+      "arguments": ["search", "--live", "--stream", "--limit", "20", "--scope", "all", "--", "{query}"],
+      "answer": "search",
+      "output": "lines"
+    },
+    {
+      "name": "search-this-machine-with-subagents",
+      "arguments": [
+        "search",
+        "--live",
+        "--stream",
+        "--limit",
+        "20",
+        "--scope",
+        "local",
+        "--include-subagents",
+        "--",
+        "{query}"
+      ],
+      "answer": "search",
+      "output": "lines"
+    },
+    {
+      "name": "recent-chats",
+      "arguments": ["list-chats", "--local", "--exclude-subagents", "--limit", "20"],
+      "answer": "chats"
+    },
+    {
+      "name": "view",
+      "arguments": ["view", "{message_id}", "--context", "12"],
+      "answer": "view"
+    },
+    {
+      "name": "view-from-another-machine",
+      "arguments": ["view", "{message_id}", "--context", "12", "--shared", "{node}"],
+      "answer": "view",
+      "needs": "shared"
+    },
+    {
+      "name": "memory",
+      "arguments": ["memory", "--limit", "100", "--offset", "0"],
+      "answer": "memory"
+    },
+    {
+      "name": "memory-from-every-machine",
+      "arguments": ["memory", "--limit", "100", "--shared"],
+      "answer": "memory",
+      "needs": "shared"
+    },
+    {
+      "name": "memory-from-every-machine-next-page",
+      "arguments": ["memory", "--limit", "100", "--shared", "--cursor", "{cursor}"],
+      "answer": "memory",
+      "needs": "shared"
+    }
+  ],
+  "answers": {
+    "error": {
+      "required": { "error.message": "string" }
+    },
+    "search": {
+      "rows": "results",
+      "required": {
+        "results": "array",
+        "sources": "array",
+        "done": "boolean",
+        "sources[].label": "string",
+        "sources[].state": "string",
+        "results[].chat_id": "string",
+        "results[].provider": "string",
+        "results[].matches": "array",
+        "results[].matches[].message_id": "string",
+        "results[].matches[].snippet": "string"
+      },
+      "optional": {
+        "sources[].message": "string",
+        "sources[].timed_out": "boolean",
+        "results[].title": "string",
+        "results[].project": "string",
+        "results[].updated_at": "number",
+        "results[].node_id": "string",
+        "results[].matched_by": "array",
+        "results[].subagent.label": "string"
+      },
+      "values": {
+        "sources[].state": ["searching", "done", "failed", "skipped"],
+        "results[].matched_by[]": ["words", "meaning", "machines"]
+      }
+    },
+    "chats": {
+      "rows": "chats",
+      "required": {
+        "chats": "array",
+        "chats[].chat_id": "string",
+        "chats[].provider": "string",
+        "chats[].lookup.view.id": "string"
+      },
+      "optional": {
+        "chats[].title": "string",
+        "chats[].project": "string",
+        "chats[].updated_at": "number",
+        "chats[].subagent.label": "string"
+      }
+    },
+    "view": {
+      "rows": "messages",
+      "required": {
+        "messages": "array",
+        "messages[].id": "string",
+        "messages[].role": "string",
+        "messages[].content": "string"
+      },
+      "optional": {
+        "message_count": "number",
+        "messages[].ordinal": "number",
+        "messages[].dialogue": "string",
+        "messages[].tools": "any"
+      }
+    },
+    "memory": {
+      "rows": "records",
+      "required": {
+        "records": "array",
+        "records[].id": "string",
+        "records[].current_revision": "number",
+        "records[].revisions": "array",
+        "records[].revisions[].revision": "number",
+        "records[].revisions[].body.statement": "string",
+        "records[].revisions[].body.details.kind": "string",
+        "records[].scope.kind": "string"
+      },
+      "optional": {
+        "next_offset": "number",
+        "next_cursor.node_id": "string",
+        "next_cursor.offset": "number",
+        "records[].node_id": "string",
+        "records[].scope.identity": "string",
+        "records[].scope.path": "string",
+        "records[].revisions[].recorded_at": "number",
+        "records[].revisions[].body.rationale": "string",
+        "records[].revisions[].body.recorded_by": "string",
+        "records[].revisions[].body.review": "string",
+        "records[].revisions[].body.details.conditions": "array",
+        "records[].revisions[].evidence": "array",
+        "records[].revisions[].evidence[].chat_id": "string",
+        "records[].revisions[].evidence[].message_id": "string",
+        "records[].revisions[].evidence[].quote": "string",
+        "records[].revisions[].evidence[].source_role": "string"
+      },
+      "values": {
+        "records[].revisions[].body.details.kind": ["decision", "preference", "note"]
+      }
+    }
+  },
+  "links": [
+    { "name": "app", "link": "mash://", "route": "#/", "page": "overview" },
+    {
+      "name": "search",
+      "link": "mash://search?q=invoice+exports",
+      "route": "#/search?q=invoice+exports",
+      "page": "search"
+    },
+    { "name": "chat", "link": "mash://chat/chat-1", "route": "#/chat/chat-1", "page": "chat" },
+    { "name": "match", "link": "mash://chat/chat-1?message=m-2", "route": "#/chat/chat-1?message=m-2", "page": "chat" },
+    {
+      "name": "match-on-another-machine",
+      "link": "mash://chat/chat-1?node=laptop&message=m-2",
+      "route": "#/chat/chat-1?node=laptop&message=m-2",
+      "page": "chat"
+    }
+  ]
+}

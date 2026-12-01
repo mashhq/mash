@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import raycast from "../../../raycast/contract.json";
 import {
   agentHref,
   chatHref,
@@ -13,6 +14,25 @@ import {
 } from "./route.svelte";
 
 describe("routes", () => {
+  // The Raycast extension is released on its own and opens these routes
+  // through mash:// links; raycast/contract.json lists them.
+  it("opens every route the Raycast extension links to on its page", () => {
+    expect(raycast.links.length).toBeGreaterThan(0);
+    for (const link of raycast.links)
+      expect(parseRoute(link.route).page, link.name).toBe(link.page);
+    const match = raycast.links.find((link) => link.name === "match-on-another-machine");
+    expect(parseRoute(match?.route ?? "")).toMatchObject({
+      id: "chat-1",
+      node: "laptop",
+      message: "m-2",
+    });
+    const search = raycast.links.find((link) => link.name === "search");
+    expect(parseRoute(search?.route ?? "")).toEqual({
+      page: "search",
+      params: "q=invoice+exports",
+    });
+  });
+
   it("round-trips record identities and filtered return routes without external back links", () => {
     const back = recordsHref(
       new URLSearchParams({

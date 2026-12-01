@@ -4,7 +4,7 @@ use super::*;
 /// update with every source's state, then one after each source answers.
 /// Sources that are out of scope or not set up say so instead of failing.
 /// A word-search index of three chats, two of which mention "invoice exports".
-fn indexed() -> (tempfile::TempDir, Vec<String>) {
+pub(super) fn indexed() -> (tempfile::TempDir, Vec<String>) {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("claude");
     std::fs::create_dir(&root).unwrap();

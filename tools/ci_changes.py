@@ -44,6 +44,9 @@ CLAIMS: tuple[tuple[str, frozenset[str]], ...] = (
     # test, which the dashboard workflow runs as well.
     ("tools/affected_tests.py", frozenset({"rust", "dashboard"})),
     ("tools/test_affected_tests.py", frozenset({"rust", "dashboard"})),
+    # What the Raycast extension needs from Mash: a Rust test runs `mash`
+    # against it, and a dashboard test checks the routes its links open.
+    ("raycast/contract.json", frozenset({"rust", "dashboard", "raycast"})),
     ("site/*", DOCS),
     ("dashboard/*", frozenset({"dashboard", "docs"})),
     ("raycast/*", frozenset({"raycast"})),
