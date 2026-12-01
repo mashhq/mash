@@ -125,10 +125,10 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
 - **The surface showcase** (`Surfaces.astro`, one file per surface in
   `components/surfaces/`) comes next: one of Mash's surfaces in its
   window (the dashboard, the menu bar panel, the Raycast extension, an
-  agent's session with the plugin, the terminal), a bar of tabs, each an icon and the
-  surface's name (the chosen one's alone on a narrow screen), that chooses it, and a caption with a link. A caption may carry a second
+  agent's session with the plugin, the terminal), a dock of icon buttons
+  that chooses it, and, above the window under the heading, a caption with a link. A caption may carry a second
   link (`also`) for something true the page shows nowhere else: exporting a
-  chat beside the dashboard's, any MCP client beside the plugin's. The bar is a tablist. As
+  chat beside the dashboard's, any MCP client beside the plugin's. The dock is a tablist. As
   served the first surface shows and each button is a link to that
   surface's guide; `site/src/surfaces.ts` turns the links into tabs (click,
   arrow keys, Home and End, a sideways swipe on the picture) and changes
@@ -160,7 +160,7 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   motion storyboard on the design canvas. `site/src/welcome.ts` fetches that
   script on this page only, after the page is drawn; no other page loads GSAP.
   - The hero's app icon settles and its headline rises a line at a time on
-    load; the butter streaks drift a few pixels.
+    load; the pools of butter light drift a few pixels.
     The stroke under the headline's last line is the icons' deep butter
     (`--butter-icon`, 4.0:1 on the page) in light, because the brand's
     butter is only about 1.5:1 there, and the brand's butter in dark.
@@ -180,7 +180,8 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
     under him.
   - The surface showcase plays each change (`motion/surfaces.ts`): the
     picture slides out the way the change goes and the next slides in, its
-    search types and its rows rise; the chosen tab changes colour by the stylesheet. Without the motion the change is simply made.
+    search types and its rows rise, the chosen dock button grows and lifts,
+    and the tag glides to it. Without the motion the change is simply made.
   - Every other band (`data-reveal`) fades up as it scrolls into view and
     gets the `shown` class.
 
@@ -201,7 +202,7 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
     its final width, and the quick search list keeps its height while empty.
   - Phones and narrow screens get entrances only: no pin, no loops, no
     typing in Mashy's answer. The quick search panel plays once there.
-  - Only the streaks and Mashy's bob loop, and both stop off screen. The
+  - Only the pools of light and Mashy's bob loop, and both stop off screen. The
     showcase's own changes also stop off screen, on phones too.
   - The pinned panel adds its scroll distance to the page, so a page opened
     at a link below it goes to the link's target again once the pin exists.

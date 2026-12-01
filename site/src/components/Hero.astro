@@ -1,5 +1,5 @@
 ---
-// The landing hero, as the wireframe draws it: streaks of butter light behind
+// The landing hero: pools of butter light behind
 // the app icon and the headline, the page's own paragraph under it, the desktop
 // app for the visitor's system with the page's own actions (the demo) as
 // quieter buttons beside it, and where else Mash runs. The Raycast extension
@@ -151,40 +151,44 @@ const raycastMark = raycast
     pointer-events: none;
     mask-image: linear-gradient(#0000004d var(--sl-nav-height), #000 calc(var(--sl-nav-height) + 5rem));
   }
-  /* Streaks of butter light, blurred and tilted, drawn in CSS. */
+  /* Pools of butter light, as butter melts over mash: one wide pool behind
+     the app icon and three smaller ones lower and to the sides, drawn in CSS. */
   .streak {
     position: absolute;
-    border-radius: var(--radius-pill);
-    filter: blur(46px);
-    transform: rotate(-24deg);
+    border-radius: var(--radius-round);
+    filter: blur(64px);
   }
   .s1 {
-    left: -12%;
-    top: 3.75rem;
-    width: 62%;
-    height: 8.125rem;
+    left: 50%;
+    top: -4rem;
+    width: min(52rem, 110%);
+    height: 20rem;
+    margin-inline-start: max(-26rem, -55%);
     background: var(--streak-1);
   }
   .s2 {
-    left: 44%;
-    top: 0.625rem;
-    width: 70%;
-    height: 6.875rem;
+    left: 62%;
+    top: 12rem;
+    width: 26rem;
+    height: 14rem;
     background: var(--streak-2);
+    opacity: 0.7;
   }
   .s3 {
-    left: 52%;
-    top: 18.75rem;
-    width: 58%;
-    height: 5.625rem;
+    left: 4%;
+    top: 15rem;
+    width: 22rem;
+    height: 13rem;
     background: var(--streak-3);
+    opacity: 0.7;
   }
   .s4 {
-    left: -6%;
-    top: 26.25rem;
-    width: 48%;
-    height: 5rem;
+    left: 38%;
+    top: 27rem;
+    width: 24rem;
+    height: 9rem;
     background: var(--streak-4);
+    opacity: 0.6;
   }
   .veil {
     position: absolute;
@@ -371,7 +375,8 @@ const raycastMark = raycast
     flex-direction: column;
     gap: 0.375rem;
     color: var(--text-secondary);
-    font: 400 0.75rem / 1.5 var(--type-mono);
+    font-size: 0.8125rem;
+    line-height: 1.5;
   }
   .download-note p {
     margin: 0;

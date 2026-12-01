@@ -1,8 +1,8 @@
 /**
- * The surface showcase's behaviour: the bar under the picture is a tablist,
+ * The surface showcase's behaviour: the dock under the picture is a tablist,
  * and choosing a tab shows that surface and its caption.
  *
- * As served, the first surface shows and each tab is a link to its
+ * As served, the first surface shows and each dock button is a link to its
  * guide. This script takes the links over as tabs: a click, the arrow keys,
  * Home and End, or a sideways swipe on the picture choose a surface. The
  * surfaces also change by themselves every few seconds while the picture is
@@ -32,8 +32,10 @@ const swipePx = 40;
 export function mountSurfaces(root: HTMLElement): () => void {
   const tabs = [...root.querySelectorAll<HTMLAnchorElement>('[role="tab"]')];
   const stage = root.querySelector<HTMLElement>(".stage");
+  const area = root.querySelector<HTMLElement>(".dock-area");
+  const tag = root.querySelector<HTMLElement>("[data-dock-tag]");
   const count = tabs.length;
-  if (!stage || count < 2) return () => {};
+  if (!stage || !area || !tag || count < 2) return () => {};
   const parts = (id: string | undefined) =>
     root.querySelectorAll<HTMLElement>(
       `.surface[data-surface="${id}"], .caption[data-surface="${id}"]`,
@@ -54,6 +56,8 @@ export function mountSurfaces(root: HTMLElement): () => void {
       tab.tabIndex = on ? 0 : -1;
       for (const part of parts(tab.dataset.surface)) part.classList.toggle("on", on);
     }
+    area.style.setProperty("--at", String(index));
+    tag.textContent = tabs[index]?.getAttribute("aria-label") ?? "";
     current = index;
   };
   const schedule = () => {
@@ -153,9 +157,9 @@ export function mountSurfaces(root: HTMLElement): () => void {
     { threshold: 0.5 },
   );
 
-  const bar = tabs[0]?.parentElement;
-  bar?.addEventListener("click", onClick);
-  bar?.addEventListener("keydown", onKey);
+  const dock = tabs[0]?.parentElement;
+  dock?.addEventListener("click", onClick);
+  dock?.addEventListener("keydown", onKey);
   stage.addEventListener("pointerdown", onDown);
   stage.addEventListener("pointerup", onUp);
   stage.addEventListener("pointercancel", onCancel);
@@ -172,8 +176,8 @@ export function mountSurfaces(root: HTMLElement): () => void {
     clearTimeout(timer);
     clearTimeout(rest);
     watch.disconnect();
-    bar?.removeEventListener("click", onClick);
-    bar?.removeEventListener("keydown", onKey);
+    dock?.removeEventListener("click", onClick);
+    dock?.removeEventListener("keydown", onKey);
     stage.removeEventListener("pointerdown", onDown);
     stage.removeEventListener("pointerup", onUp);
     stage.removeEventListener("pointercancel", onCancel);
