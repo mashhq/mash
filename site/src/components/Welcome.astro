@@ -23,7 +23,7 @@ import AppIcon from "./AppIcon.astro";
 import LineIcon from "./LineIcon.astro";
 import OsMark from "./OsMark.astro";
 import PluginSteps from "./PluginSteps.astro";
-import PrivacyPicture from "./PrivacyPicture.astro";
+import PrivacyTiles from "./PrivacyTiles.astro";
 import PromptRail from "./PromptRail.astro";
 import Surfaces from "./Surfaces.astro";
 
@@ -267,19 +267,12 @@ const quick: {
   </section>
 
   <section class="band" id="welcome-privacy" aria-labelledby="welcome-privacy-title">
-    <div class="wrapper split" data-reveal>
-      <div class="words">
+    <div class="wrapper stack" data-reveal>
+      <div class="head">
         <h2 id="welcome-privacy-title">Self-hosted, end to end. <span class="quiet">No cloud. No account.</span></h2>
-        <p class="blurb">
-          Indexing and search run on your machine, and work offline once the local search service
-          is running. Sharing, remote workers and Mashy stay off until you turn each one on,
-          and <a href="/search-across-machines/">search across machines</a> goes through a Mash
-          server you run. Mash masks common keys and tokens in results and outgoing shared history
-          by default, though backups can still contain sensitive text.
-        </p>
-        <a class="more" href="/privacy/">How Mash handles your history ›</a>
       </div>
-      <PrivacyPicture />
+      <PrivacyTiles />
+      <a class="more" href="/privacy/">How Mash handles your history ›</a>
     </div>
   </section>
 

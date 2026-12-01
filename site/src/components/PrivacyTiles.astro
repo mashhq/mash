@@ -1,0 +1,76 @@
+---
+// The privacy band's four points, a tile each: an icon, a short title and
+// one line. They say where Mash runs, where sharing goes, what is off until
+// it is turned on, and what is masked, with the caveat about backups.
+import LineIcon from "./LineIcon.astro";
+---
+
+<ul class="tiles">
+  <li>
+    <span class="ico"><LineIcon name="laptop" /></span>
+    <h3>Runs on your machine</h3>
+    <p>Indexing and search work offline once the local search service is running.</p>
+  </li>
+  <li>
+    <span class="ico"><LineIcon name="server" /></span>
+    <h3>Your own server</h3>
+    <p>For <a href="/search-across-machines/">search across machines</a>, share through a Mash server you run.</p>
+  </li>
+  <li>
+    <span class="ico"><LineIcon name="power" /></span>
+    <h3>Off until you turn it on</h3>
+    <p>Sharing, remote workers and Mashy are each a choice you make.</p>
+  </li>
+  <li>
+    <span class="ico"><LineIcon name="key-round" /></span>
+    <h3>Credentials masked</h3>
+    <p>
+      Mash masks common keys and tokens in results and outgoing shared history by default. Backups
+      can still contain sensitive text.
+    </p>
+  </li>
+</ul>
+
+<style>
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tiles li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1.5rem;
+    border-radius: var(--radius-8);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-card);
+  }
+  .tiles h3 {
+    margin: 0;
+    color: var(--text-strong);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+  }
+  .tiles p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+  @media (max-width: 62rem) {
+    .tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 36rem) {
+    .tiles {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
