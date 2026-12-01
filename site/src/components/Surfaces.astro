@@ -1,8 +1,8 @@
 ---
 // Where Mash works, as one band: one of Mash's surfaces in its window over
-// butter light, a bar of tabs under it that choose the surface, and a
-// caption for the one shown. The bar is a tablist and each surface a tab
-// panel. As served the first surface shows and every tab is a plain
+// butter light, a dock of buttons under it that choose the surface, and a
+// caption for the one shown. The dock is a tablist and each surface a tab
+// panel. As served the first surface shows and every dock button is a plain
 // link to that surface's guide, so the band works without scripting;
 // src/surfaces.ts turns the links into tabs, and src/motion/surfaces.ts
 // animates each change. Every surface occupies the same place, and so does
@@ -18,13 +18,13 @@ import TerminalSurface from "./surfaces/TerminalSurface.astro";
 
 interface Surface {
   id: string;
-  /** The tab's name. */
+  /** The dock button's name and the tag over it. */
   label: string;
   icon: IconName;
   /** The caption: a short claim, then one plain sentence. */
   claim: string;
   says: string;
-  /** Where to read more; also where the tab leads without scripting. */
+  /** Where to read more; also where the dock button leads without scripting. */
   href: string;
   more: string;
   /** One more thing the surface does that the page says nowhere else, as a second link. */
@@ -98,11 +98,23 @@ const surfaces: Surface[] = [
     Picture: TerminalSurface,
   },
 ];
+const [first] = surfaces;
 ---
 
 <section class="band" id="welcome-surfaces" aria-labelledby="welcome-surfaces-title">
   <div class="wrapper surfaces" data-surfaces data-reveal>
     <h2 id="welcome-surfaces-title">One history. <span class="quiet">Everywhere you work.</span></h2>
+    <div class="captions">
+      {surfaces.map(({ id, claim, says, href, more, also }, index) => (
+        <p class:list={["caption", { on: index === 0 }]} id={`surface-caption-${id}`} data-surface={id}>
+          <span><b>{claim}</b> {says}</span>
+          <span class="links">
+            <a class="more" href={href}>{more} ›</a>
+            {also && <a class="more" href={also.href}>{also.label} ›</a>}
+          </span>
+        </p>
+      ))}
+    </div>
     <div class="stage">
       <i class="halo" aria-hidden="true"></i>
       {surfaces.map(({ id, shows, Picture }, index) => (
@@ -114,25 +126,16 @@ const surfaces: Surface[] = [
         </div>
       ))}
     </div>
-    <div class="switcher" role="tablist" aria-label="Where Mash works">
-      {surfaces.map(({ id, label, icon, href }, index) => (
-        <a role="tab" id={`surface-tab-${id}`} href={href} aria-controls={`surface-${id}`}
-          aria-selected={index === 0 ? "true" : "false"} aria-label={label} data-surface={id}>
-          <LineIcon name={icon} size="1.125rem" />
-          <span class="tab-name" aria-hidden="true">{label}</span>
-        </a>
-      ))}
-    </div>
-    <div class="captions">
-      {surfaces.map(({ id, claim, says, href, more, also }, index) => (
-        <p class:list={["caption", { on: index === 0 }]} id={`surface-caption-${id}`} data-surface={id}>
-          <span><b>{claim}</b> {says}</span>
-          <span class="links">
-            <a class="more" href={href}>{more} ›</a>
-            {also && <a class="more" href={also.href}>{also.label} ›</a>}
-          </span>
-        </p>
-      ))}
+    <div class="dock-area" style="--at: 0">
+      <p class="dock-tag" aria-hidden="true"><span data-dock-tag>{first?.label}</span></p>
+      <div class="dock" role="tablist" aria-label="Where Mash works">
+        {surfaces.map(({ id, label, icon, href }, index) => (
+          <a role="tab" id={`surface-tab-${id}`} href={href} aria-controls={`surface-${id}`}
+            aria-selected={index === 0 ? "true" : "false"} aria-label={label} title={label} data-surface={id}>
+            <LineIcon name={icon} size="1.375rem" />
+          </a>
+        ))}
+      </div>
     </div>
   </div>
 </section>
@@ -151,7 +154,7 @@ const surfaces: Surface[] = [
   }
   .surfaces h2 {
     max-width: 62rem;
-    margin-bottom: 3rem;
+    margin-bottom: 1.25rem;
     text-align: center;
   }
   /* Every surface lies in the one cell, which keeps its height. A sideways
@@ -200,64 +203,79 @@ const surfaces: Surface[] = [
     text-align: start;
   }
 
-  /* The switcher: one rounded bar of tabs, each an icon and its surface's
-     name. The chosen tab is butter. On a narrow screen only the chosen tab
-     keeps its name, so five fit across a phone. */
-  .switcher {
+  /* The dock: a raised tray of icon tiles. The chosen one is butter, larger
+     and lifted, with its name on a tag above it. Tiles keep their places
+     (the chosen one grows by transform), so the tag's place follows from
+     the chosen tile's number, --at. */
+  .dock-area {
+    --tile: 3rem;
+    --gap: 0.5rem;
+    --pad: 0.5rem;
+    position: relative;
+    margin-top: 1rem;
+    padding-top: 2.875rem;
+  }
+  .dock {
     display: flex;
-    gap: 0.25rem;
-    margin-top: 2rem;
-    padding: 0.3125rem;
-    border-radius: var(--radius-pill);
+    gap: var(--gap);
+    padding: var(--pad);
+    border-radius: var(--radius-9);
     background: var(--surface-raised);
     box-shadow: var(--shadow-float);
   }
-  .switcher a {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    min-width: 2.75rem;
-    height: 2.75rem;
-    padding: 0 1rem;
-    border-radius: var(--radius-pill);
-    color: var(--text-muted);
-    font-size: 0.875rem;
-    font-weight: 500;
+  .dock a {
+    display: grid;
+    place-items: center;
+    width: var(--tile);
+    height: var(--tile);
+    border-radius: var(--radius-6);
+    background: var(--surface-muted);
+    box-shadow: var(--shadow-ring-inset);
+    color: var(--text-secondary);
     text-decoration: none;
-    white-space: nowrap;
-    transition:
-      background-color 0.2s cubic-bezier(0.23, 1, 0.32, 1),
-      color 0.2s cubic-bezier(0.23, 1, 0.32, 1);
     -webkit-tap-highlight-color: transparent;
   }
-  .switcher a:hover {
+  .dock a:hover {
     background: var(--surface-hover);
     color: var(--text-strong);
   }
-  .switcher a[aria-selected="true"] {
+  .dock a[aria-selected="true"] {
     background: var(--butter);
     box-shadow: var(--shadow-tab-on);
     color: var(--text-on-butter);
+    transform: translateY(-0.5rem) scale(1.18);
   }
-  .switcher a:focus-visible {
+  .dock a:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 3px;
   }
-  @media (width < 48rem) {
-    .switcher a {
-      padding: 0 0.8125rem;
-    }
-    .switcher a:not([aria-selected="true"]) .tab-name {
-      display: none;
-    }
+  /* A point over the chosen tile's centre, with the tag centred on it. */
+  .dock-tag {
+    position: absolute;
+    top: 0;
+    left: calc(var(--pad) + var(--at) * (var(--tile) + var(--gap)) + var(--tile) / 2);
+    display: flex;
+    justify-content: center;
+    width: 0;
+    pointer-events: none;
+  }
+  .dock-tag span {
+    flex: none;
+    padding: 0.4375rem 0.625rem;
+    border-radius: var(--radius-3);
+    background: var(--action-bg);
+    color: var(--action-text);
+    font: 500 0.6875rem / 1 var(--type-mono);
+    white-space: nowrap;
   }
 
   /* Every caption lies in one cell, as tall as the longest. */
+  /* The caption stands under the heading, as the band's own words, and
+     changes with the surface. */
   .captions {
     display: grid;
     max-width: 33rem;
-    margin-top: 1.5rem;
+    margin-bottom: 2.5rem;
   }
   .caption {
     grid-area: 1 / 1;
@@ -287,9 +305,14 @@ const surfaces: Surface[] = [
     gap: 0.5rem 1.25rem;
   }
 
+  @media (width >= 40rem) {
+    .dock-area {
+      --tile: 3.25rem;
+    }
+  }
   @media (width < 40rem) {
     .surfaces h2 {
-      margin-bottom: 2rem;
+      margin-bottom: 1rem;
     }
     .stage {
       height: 25.5rem;

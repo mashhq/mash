@@ -112,13 +112,12 @@ const quick: {
         <p class="blurb">Press <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>Space</kbd> and the chat you need is one line away, found by its exact words or, with local models, by what it meant.</p>
       </div>
       <div class="desk" role="img"
-        aria-label="The Mash desktop app's search panel under the menu bar: the search ‘refresh token’ lists five chats from Claude Code, Codex, Cursor and GitHub Copilot across three machines.">
+        aria-label="The Mash desktop app's search panel under Mash's icon: the search ‘refresh token’ lists five chats from Claude Code, Codex, Cursor and GitHub Copilot across three machines.">
         <div class="desk-screen" aria-hidden="true">
           <i class="glow butter"></i><i class="glow sky"></i><i class="glow peach"></i>
           <div class="menubar">
-            <b>Mash</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
-            <img class="tray" src="/mash-mark.svg" alt="" width="18" height="18" />
-            <span class="clock">Wed 25 Nov 10:42</span>
+            <img class="tray" src="/mash-mark.svg" alt="" width="22" height="22" />
+            <b>Mash</b>
           </div>
           <div class="quick">
             <div class="quick-q"><LineIcon name="search" size="1rem" /><b>refresh token</b><span>All machines</span></div>
@@ -344,7 +343,7 @@ const quick: {
   /* On a phone a chat's title takes a second line instead of being cut short. */
   @media (width < 40rem) {
     .shortcuts .desk .desk-screen {
-      height: 31.25rem;
+      height: 28rem;
     }
     .desk-screen .quick ul li {
       height: 3.25rem;

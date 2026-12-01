@@ -1,8 +1,8 @@
 ---
 // A rail of cards that scrolls sideways and snaps to each card, with the
 // next card showing at the edge. Its cards are RailCard items in the default
-// slot. Under it: a link onward at the left, and previous and next buttons
-// at the right. The rail is a plain scroll container, so a swipe, a
+// slot. Under it: previous and next, joined as one control, at the left, and
+// a link onward at the right. The rail is a plain scroll container, so a swipe, a
 // trackpad and the keyboard work without scripting; src/rails.ts adds the
 // buttons and steps a card at a time on the arrow keys. With `auto` it also
 // turns slowly by itself, round and round; it stops while the reader
@@ -102,9 +102,14 @@ const { label, href, more, auto = false } = Astro.props;
     align-self: center;
     padding-block: 0.625rem;
   }
+  /* The two steps are one control, a bar cut in two, ahead of the link. */
   .rail-go {
     display: flex;
-    gap: 0.5rem;
+    order: -1;
+    overflow: hidden;
+    border-radius: var(--radius-6);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-ring);
   }
   .rail-go[hidden] {
     display: none;
@@ -117,18 +122,18 @@ const { label, href, more, auto = false } = Astro.props;
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: var(--radius-round);
-    background: var(--surface-raised);
-    box-shadow: var(--shadow-ring);
+    background: none;
     color: var(--text-strong);
     cursor: pointer;
     transition:
       background-color 0.18s cubic-bezier(0.23, 1, 0.32, 1),
-      scale 0.12s cubic-bezier(0.23, 1, 0.32, 1),
       opacity 0.18s;
   }
+  .rail-go button + button {
+    box-shadow: inset 1px 0 0 var(--line-divider);
+  }
   .rail-go button:active:not(:disabled) {
-    scale: 0.94;
+    background: var(--surface-hover);
   }
   .rail-go button:hover {
     background: var(--surface-muted);
