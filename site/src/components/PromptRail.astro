@@ -2,8 +2,8 @@
 // The first thing under the hero: what a person might ask, as a rail of
 // quoted messages. Each is to a different agent, whose logo is drawn large
 // and faint in the card's corner; its name is there for screen readers. It says in one glance that Mash is for all
-// of them and what it is for. The rail turns slowly by itself until the
-// reader touches it. Every prompt is made up.
+// of them and what it is for. The rail turns slowly by itself, like a
+// conveyor belt, pausing while the reader has it. Every prompt is made up.
 import { agents } from "../../../dashboard/src/lib/agents.ts";
 import type { Agent } from "../../../dashboard/src/lib/types";
 import CardRail from "./CardRail.astro";
@@ -86,10 +86,11 @@ const asks: readonly (readonly [Agent, string])[] = [
   .ask-quote {
     height: 2rem;
     color: var(--butter);
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 3.5rem;
+    font-family: var(--type-sans);
+    font-size: 3.25rem;
     font-weight: 700;
     line-height: 1;
+    opacity: 0.5;
   }
   .ask-says {
     color: var(--text-strong);

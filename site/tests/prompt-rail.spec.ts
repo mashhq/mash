@@ -48,7 +48,7 @@ test("the prompts come first under the hero: ten quoted messages, each to a name
 });
 
 for (const reducedMotion of ["no-preference", "reduce"] as const)
-  test(`the rail turns by itself, with motion set to ${reducedMotion}, until it is touched`, async ({
+  test(`the rail turns by itself, with motion set to ${reducedMotion}, stops for a touch and then goes on`, async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion });
@@ -56,14 +56,19 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     const band = await open(page);
     const before = await left(band);
     await expect.poll(async () => (await left(band)) - before).toBeGreaterThan(20);
-    // A tap stops it for good, resting on a card's edge.
+    // A tap stops it, resting on a card's edge.
     await track(band).dispatchEvent("pointerdown");
     await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-turning\b/);
     const rested = await left(band);
     const width = await step(band);
     expect(Math.abs(rested / width - Math.round(rested / width))).toBeLessThan(0.02);
-    await page.waitForTimeout(600);
+    // It stays put while the finger is down, however long that is.
+    await page.waitForTimeout(3200);
     expect(await left(band)).toBe(rested);
+    // Let go and left alone, it turns again from where it was.
+    await track(band).dispatchEvent("pointerup");
+    await expect(band.locator("[data-rail]")).toHaveClass(/\brail-turning\b/, { timeout: 6000 });
+    await expect.poll(async () => (await left(band)) - rested).toBeGreaterThan(20);
   });
 
 test("the rail is a ring: its arrows never switch off and neither end is reached", async ({
