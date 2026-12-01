@@ -32,13 +32,12 @@
   --surface-selected: #23211d;
   --surface-code: #181715;
   --surface-inline-code: #2a2824;
-  /* Text. The kicker is the small mono label over a heading. */
+  /* Text. */
   --text-strong: #f3efe6;
   --text-body: #e2ddd2;
   --text-secondary: #d8d2c6;
   --text-muted: #b3ac9f;
   --text-faint: #a39d91;
-  --text-kicker: #f5c84b;
   /* Lines: hairline rings, stronger lines, dividers, the edge of a tile. */
   --line-outline: rgba(255, 250, 240, 0.08);
   --line-strong: rgba(255, 250, 240, 0.14);
