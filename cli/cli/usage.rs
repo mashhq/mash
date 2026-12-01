@@ -159,16 +159,20 @@ fn collect(
 }
 
 impl Pending {
-    /// Record the command's outcome, how many bytes it printed, and the
-    /// printed JSON, from which the writer notes what the command returned.
+    /// Record the command's outcome, how many bytes it printed, the printed
+    /// JSON, from which the writer notes what the command returned, and what
+    /// the core noted in `trace`.
     pub(crate) fn finish(
         self,
         result: &Result<Response, AppError>,
         bytes: Option<u64>,
         printed: Option<String>,
+        trace: &usage::Trace,
     ) {
         let mut call = self.started.call(Surface::Cli, &self.tool, self.arguments);
+        call.traced(trace);
         call.client = usage::client_from_environment();
+        call.caller_session = usage::caller_session_from_environment();
         call.response_bytes = bytes;
         call.response = printed.map(usage::Returned::Text);
         match result {

@@ -30,7 +30,7 @@ pub enum Artifact {
     Dense,
 }
 
-#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct Diagnostics {
     pub policy_version: u16,
     pub intent: Intent,
@@ -127,7 +127,7 @@ impl Diagnostics {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum SearchMode {
     Lexical,

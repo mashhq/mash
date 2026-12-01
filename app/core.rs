@@ -18,6 +18,7 @@ pub(crate) mod qdrant;
 pub mod qdrant_prune;
 pub mod search;
 pub mod setup;
+mod traced;
 pub mod uninstall;
 
 pub use chats::DashboardCatalog;
@@ -49,20 +50,10 @@ async fn execute_admitted(
     let operation = request.operation.name();
     async {
         let started = std::time::Instant::now();
-        let capture = matches!(&request.operation, Operation::Search { diagnostics: true, .. })
-            .then(crate::observability::retrieval::Capture::default);
+        let observation = traced::begin(&request.operation, started);
         let deadline = request.operation.deadline();
         let run = within(deadline, execute_inner(request, capacity).boxed());
-        let mut result = match &capture {
-            Some(capture) => capture.scope(run).await,
-            None => run.await,
-        };
-        if let Ok(Response::Search(response)) = &mut result
-            && let Some(diagnostics) = &mut response.diagnostics
-        {
-            diagnostics.elapsed_ms = crate::progress::milliseconds(started);
-            if let Some(capture) = capture { diagnostics.record(capture.finish()); }
-        }
+        let result = observation.run(run).await;
         tracing::Span::current().record("elapsed_ms", crate::progress::milliseconds(started));
         match &result {
             Ok(response) if response.needs_retry() => tracing::info!(outcome = "incomplete", "request completed"),
@@ -150,6 +141,7 @@ async fn execute_operation(
     let configuration = crate::blocking(move || config::load(path.as_deref())).await?;
     let database = request.paths.db.unwrap_or_else(default_database_path);
     let models = request.paths.models_dir.unwrap_or_else(default_models_path);
+    traced::context(&configuration, &database).await;
     if !configuration.loaded && request.operation.deadline().is_some() && !database.exists() {
         return Err(AppError::not_set_up(&database));
     }
@@ -509,7 +501,7 @@ async fn dispatch(
                 unit,
                 fusion,
                 ranking,
-                diagnostics,
+                diagnostics: diagnostics || traced::keeps_diagnostics(),
                 filters: *filters,
                 shared,
                 local,

@@ -32,6 +32,7 @@ fn mash(home: &Path, arguments: &[&str]) -> std::process::Output {
         .args(arguments)
         .env("HOME", home)
         .env("MASH_CLIENT", "usage-test")
+        .env("CLAUDE_CODE_SESSION_ID", "agent-session")
         .env_remove("MASH_USAGE")
         .env_remove("MASH_TRACE")
         .output()
@@ -118,4 +119,54 @@ fn mash_usage_0_records_nothing() {
         .output()
         .unwrap();
     assert!(!database.with_file_name("usage.sqlite3").exists());
+}
+
+/// Beside its arguments, a call records who made it, on which machine, and
+/// what the core noted while serving it, even when the call fails.
+#[test]
+fn a_call_records_its_caller_its_machine_and_what_the_core_noted() {
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("index.sqlite3");
+    let config = directory.path().join("node.toml");
+    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
+    let listed = mash(
+        directory.path(),
+        &[
+            "--db",
+            database.to_str().unwrap(),
+            "--config",
+            config.to_str().unwrap(),
+            "list-chats",
+        ],
+    );
+    assert!(!listed.status.success(), "nothing is indexed: {listed:?}");
+    let log = Connection::open(database.with_file_name("usage.sqlite3")).unwrap();
+    let noted: (String, String, String, String, String) = log
+        .query_row(
+            "SELECT client, caller_session, platform, node, details FROM calls",
+            [],
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
+            },
+        )
+        .unwrap();
+    assert_eq!(noted.0, "usage-test");
+    assert_eq!(noted.1, "agent-session");
+    assert_eq!(
+        noted.2,
+        format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)
+    );
+    assert!(!noted.3.is_empty(), "the machine is named");
+    let details: Value = serde_json::from_str(&noted.4).unwrap();
+    assert_eq!(details["operation"], "list_chats");
+    assert!(details["core_ms"].is_u64(), "{details}");
+    assert_eq!(details["settings"]["shared"], false, "{details}");
+    assert!(details.get("index").is_none(), "no index yet: {details}");
+    assert!(details.get("search").is_none(), "{details}");
 }

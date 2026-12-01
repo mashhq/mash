@@ -8,7 +8,7 @@ use super::Call;
 use crate::AppError;
 use rusqlite::{Connection, OptionalExtension, params};
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 /// The tables are internal and may change between versions. The `calls` and
 /// `call_results` views are the documented surface people query (see
@@ -50,6 +50,29 @@ CREATE TABLE result_rows (
 CREATE INDEX result_rows_item ON result_rows (kind, record_kind);
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE counters (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+";
+
+/// Version 2 adds what the core notes about a call (`details`), the machine
+/// and the calling agent's session, and each result's scores.
+const VERSION_2: &str = "
+ALTER TABLE call_rows ADD COLUMN node TEXT;
+ALTER TABLE call_rows ADD COLUMN platform TEXT;
+ALTER TABLE call_rows ADD COLUMN caller_session TEXT;
+ALTER TABLE call_rows ADD COLUMN details TEXT;
+ALTER TABLE result_rows ADD COLUMN score REAL;
+ALTER TABLE result_rows ADD COLUMN fusion_score REAL;
+ALTER TABLE result_rows ADD COLUMN rerank_score REAL;
+ALTER TABLE result_rows ADD COLUMN lexical_score REAL;
+ALTER TABLE result_rows ADD COLUMN semantic_score REAL;
+ALTER TABLE result_rows ADD COLUMN lexical_match INTEGER;
+ALTER TABLE result_rows ADD COLUMN matches INTEGER;
+CREATE INDEX call_rows_caller ON call_rows (caller_session, at_ms);
+";
+
+/// The views over the current tables; a migration drops and recreates them.
+const VIEWS: &str = "
+DROP VIEW IF EXISTS calls;
+DROP VIEW IF EXISTS call_results;
 CREATE VIEW calls AS SELECT
     id,
     strftime('%Y-%m-%dT%H:%M:%fZ', at_ms / 1000.0, 'unixepoch') AS at,
@@ -70,7 +93,11 @@ CREATE VIEW calls AS SELECT
     session,
     process_id AS pid,
     build,
-    cwd AS project
+    cwd AS project,
+    node,
+    platform,
+    caller_session,
+    details
 FROM call_rows;
 CREATE VIEW call_results AS SELECT
     call_id,
@@ -78,7 +105,14 @@ CREATE VIEW call_results AS SELECT
     kind,
     record_kind,
     item_id AS id,
-    node
+    node,
+    score,
+    fusion_score,
+    rerank_score,
+    lexical_score,
+    semantic_score,
+    lexical_match,
+    matches
 FROM result_rows;
 ";
 
@@ -114,24 +148,46 @@ fn existing(path: &Path) -> Result<Option<Connection>, AppError> {
     open(path).map(Some)
 }
 
-fn migrate(connection: &Connection) -> Result<(), AppError> {
-    let version: i64 = connection
+fn version(connection: &Connection) -> Result<i64, AppError> {
+    connection
         .pragma_query_value(None, "user_version", |row| row.get(0))
-        .map_err(|error| io(&error))?;
-    match version {
-        0 => {
-            connection
-                .execute_batch(&format!(
-                    "BEGIN IMMEDIATE; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
-                ))
-                .map_err(|error| io(&error))?;
-            Ok(())
+        .map_err(|error| io(&error))
+}
+
+fn migrate(connection: &Connection) -> Result<(), AppError> {
+    match version(connection)? {
+        SCHEMA_VERSION => return Ok(()),
+        newer if newer > SCHEMA_VERSION => {
+            return Err(AppError::configuration(format!(
+                "the usage log is version {newer}, newer than this Mash ({SCHEMA_VERSION}); upgrade Mash to read it"
+            )));
         }
-        SCHEMA_VERSION => Ok(()),
-        newer => Err(AppError::configuration(format!(
-            "the usage log is version {newer}, newer than this Mash ({SCHEMA_VERSION}); upgrade Mash to read it"
-        ))),
+        _ => {}
     }
+    // Another process may upgrade the log at the same moment, so the steps
+    // are chosen from the version read once the write lock is held.
+    connection
+        .execute_batch("BEGIN IMMEDIATE")
+        .map_err(|error| io(&error))?;
+    let upgraded = version(connection).and_then(|version| {
+        let steps = match version {
+            0 => format!("{SCHEMA} {VERSION_2} {VIEWS}"),
+            1 => format!("{VERSION_2} {VIEWS}"),
+            _ => String::new(),
+        };
+        let stamp = if steps.is_empty() {
+            String::new()
+        } else {
+            format!("PRAGMA user_version = {SCHEMA_VERSION};")
+        };
+        connection
+            .execute_batch(&format!("{steps} {stamp} COMMIT;"))
+            .map_err(|error| io(&error))
+    });
+    if upgraded.is_err() {
+        let _ = connection.execute_batch("ROLLBACK");
+    }
+    upgraded
 }
 
 fn setting_enabled(connection: &Connection) -> Result<bool, AppError> {
@@ -176,8 +232,10 @@ pub(super) fn insert(
             .prepare_cached(
                 "INSERT INTO call_rows (at_ms, surface, client, client_version, tool, arguments,
                  outcome, error_kind, error_message, duration_ms, result_count, response_bytes,
-                 results_total, session, process_id, build, cwd)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+                 results_total, session, process_id, build, cwd, node, platform, caller_session,
+                 details)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
+                 ?18, ?19, ?20, ?21)",
             )
             .and_then(|mut statement| {
                 statement.execute(params![
@@ -192,34 +250,27 @@ pub(super) fn insert(
                     row.error_message,
                     i64::try_from(row.duration_ms).unwrap_or(i64::MAX),
                     row.result_count.and_then(|count| i64::try_from(count).ok()),
-                    row.response_bytes.and_then(|bytes| i64::try_from(bytes).ok()),
+                    row.response_bytes
+                        .and_then(|bytes| i64::try_from(bytes).ok()),
                     total.and_then(|total| i64::try_from(total).ok()),
                     row.session,
                     row.process_id,
                     row.build,
                     row.cwd,
+                    row.node,
+                    row.platform,
+                    row.caller_session,
+                    row.details
+                        .as_ref()
+                        .and_then(|details| serde_json::to_string(details).ok()),
                 ])
             })
             .map_err(|error| io(&error))?;
-        let call_id = transaction.last_insert_rowid();
-        let mut statement = transaction
-            .prepare_cached(
-                "INSERT INTO result_rows (call_id, position, kind, record_kind, item_id, node)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            )
-            .map_err(|error| io(&error))?;
-        for (position, reference) in references.iter().enumerate() {
-            statement
-                .execute(params![
-                    call_id,
-                    i64::try_from(position).unwrap_or(i64::MAX),
-                    reference.kind,
-                    reference.record_kind,
-                    reference.id,
-                    reference.node,
-                ])
-                .map_err(|error| io(&error))?;
-        }
+        let ranked = row
+            .details
+            .as_ref()
+            .map_or(&[][..], |details| &details.ranked);
+        insert_results(&transaction, &references, ranked)?;
     }
     if dropped > 0 {
         transaction
@@ -231,6 +282,50 @@ pub(super) fn insert(
             .map_err(|error| io(&error))?;
     }
     transaction.commit().map_err(|error| io(&error))
+}
+
+/// Store what the call just inserted returned. The core's scores for a
+/// result are matched to its reference by what it names; the best-ranked
+/// entry wins where a chat repeats.
+fn insert_results(
+    transaction: &rusqlite::Transaction<'_>,
+    references: &[super::references::Reference],
+    ranked: &[super::trace::Ranked],
+) -> Result<(), AppError> {
+    let call_id = transaction.last_insert_rowid();
+    let mut statement = transaction
+        .prepare_cached(
+            "INSERT INTO result_rows (call_id, position, kind, record_kind, item_id, node,
+             score, fusion_score, rerank_score, lexical_score, semantic_score, lexical_match,
+             matches)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+        )
+        .map_err(|error| io(&error))?;
+    for (position, reference) in references.iter().enumerate() {
+        let scores = ranked
+            .iter()
+            .find(|ranked| ranked.kind == reference.kind && ranked.id == reference.id);
+        statement
+            .execute(params![
+                call_id,
+                i64::try_from(position).unwrap_or(i64::MAX),
+                reference.kind,
+                reference.record_kind,
+                reference.id,
+                reference.node,
+                scores.and_then(|scores| scores.score),
+                scores.and_then(|scores| scores.fusion_score),
+                scores.and_then(|scores| scores.rerank_score),
+                scores.and_then(|scores| scores.lexical_score),
+                scores.and_then(|scores| scores.semantic_score),
+                scores.map(|scores| scores.lexical_match),
+                scores
+                    .and_then(|scores| scores.matches)
+                    .and_then(|matches| i64::try_from(matches).ok()),
+            ])
+            .map_err(|error| io(&error))?;
+    }
+    Ok(())
 }
 
 /// Whether the log beside `database` records calls. On unless turned off.
