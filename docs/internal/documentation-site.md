@@ -98,8 +98,18 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   logo alone; once the hero's buttons have scrolled away a short Download
   button fades in, with the hero button's target. Links into the page stop
   under the island (`scroll-padding-top`), and the pinned panel holds below it.
-- **The plugin band** (`PluginSteps.astro`) is the first band, because most
-  people meet Mash through their agents: one made-up story in four step cards
+- **The prompts** (`PromptRail.astro`) come first under the hero: ten
+  made-up messages a person might send, each to a different agent, whose logo
+  is drawn large and faint in the card's corner (the name is there for screen
+  readers). They sit in a `CardRail` marked `auto`, which `rails.ts` makes a
+  ring: the cards are repeated twice before and after, the rail turns slowly
+  by itself while on screen, and it is moved back by whole laps when scrolling
+  rests (or at once when a burst nears a real end), so there is no first or
+  last card. A touch, click, wheel or key stops the turn for good. It turns
+  whatever the reader's motion setting, by James's decision. For a picture the
+  visual test sets `data-hold` on the rail, which rests it on its first card.
+- **The plugin band** (`PluginSteps.astro`) is the first band after the
+  agents row, because most people meet Mash through their agents: one made-up story in four step cards
   of plain chat bubbles. A choice made with Codex, Mash remembering it, and
   Claude Code answering from it days later. It tells what the reader sees,
   never how the plugin finds it: no tool calls, searches or terminals. The

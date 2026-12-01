@@ -22,6 +22,7 @@ async function play(page: Page): Promise<void> {
 
 /** The bands under the hero, in page order: a picture's name and what it is of. */
 const bands = [
+  ["asks", "#welcome-asks"],
   ["agents", ".mash-agents"],
   ["plugin", "#welcome-plugin"],
   ["surfaces", "#welcome-surfaces"],
@@ -181,6 +182,10 @@ test("landing", async ({ page }) => {
   // The showcase changes surface by itself; held, it keeps the surface it shows,
   // so every picture finds the same one.
   await page.locator("[data-surfaces]").evaluate((root) => root.setAttribute("data-hold", ""));
+  // The prompts' rail turns by itself; held, it rests on its first card.
+  await page
+    .locator("#welcome-asks [data-rail]")
+    .evaluate((rail) => rail.setAttribute("data-hold", ""));
   await expect.soft(page).toHaveScreenshot("landing-hero.png");
   // The header island once the hero's buttons have scrolled away under it.
   await scrollAndPlay(page, await pageTop(page, ".mash-agents"));
