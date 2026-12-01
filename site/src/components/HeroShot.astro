@@ -1,0 +1,84 @@
+---
+// The product itself, straight under the hero: the dashboard's overview,
+// photographed from the demo's made-up history, in a window that fades into
+// the page so the agents row and the prompts follow on. Retake the picture
+// from a fresh demo build when the overview changes.
+import { Image } from "astro:assets";
+import overview from "../art/dashboard-overview.png";
+---
+
+<div class="shot">
+  <div class="shot-window">
+    <div class="shot-bar" aria-hidden="true"><u></u><u></u><u></u><span>Mash</span></div>
+    <Image
+      src={overview}
+      alt="The Mash dashboard’s overview: the chat to pick up again, counts of chats, memories, machines and agents, and recent chats from Claude Code and Codex on a laptop and a workstation."
+      widths={[720, 1280, 1920, 2560]}
+      sizes="(min-width: 75rem) 68rem, 92vw"
+      loading="eager"
+    />
+  </div>
+</div>
+
+<style>
+  /* The window stands on a pool of butter light and fades out at its foot. */
+  .shot {
+    position: relative;
+    max-width: 71rem;
+    margin: 3.5rem auto 0;
+    padding-inline: var(--mash-gutter);
+  }
+  .shot::before {
+    position: absolute;
+    inset: 8% 6% 30%;
+    border-radius: var(--radius-round);
+    background: var(--butter-glow);
+    filter: blur(90px);
+    content: "";
+  }
+  .shot-window {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-9) var(--radius-9) 0 0;
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-frame);
+    mask-image: linear-gradient(black 72%, transparent);
+  }
+  .shot-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    height: 2.25rem;
+    padding: 0 0.875rem;
+    box-shadow: var(--shadow-menubar);
+    color: var(--text-faint);
+    font: 400 0.75rem / 1 var(--type-mono);
+  }
+  .shot-bar u {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: var(--radius-round);
+    background: var(--surface-hover);
+    box-shadow: var(--shadow-ring-inset);
+  }
+  .shot-bar span {
+    margin-inline-start: 0.5rem;
+  }
+  .shot :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  /* A phone shows the overview itself at a readable size: the picture is
+     drawn larger and moved past the sidebar, and the window crops the rest. */
+  @media (width < 40rem) {
+    .shot {
+      margin-top: 2rem;
+    }
+    .shot :global(img) {
+      width: 220%;
+      max-width: none;
+      margin-inline-start: -38%;
+    }
+  }
+</style>

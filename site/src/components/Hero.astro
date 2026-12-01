@@ -1,13 +1,14 @@
 ---
+import raycast from "../art/raycast.svg?raw";
+import { headline, raycastInk, raycastLink, raycastRed } from "../brand.ts";
+import AppIcon from "./AppIcon.astro";
 // The landing hero: pools of butter light behind
 // the app icon and the headline, the page's own paragraph under it, the desktop
 // app for the visitor's system with the page's own actions (the demo) as
 // quieter buttons beside it, and where else Mash runs. The Raycast extension
 // has a button of its own, on every system: it says Mash has one. The terminal
 // install and the other ways in, including asking an agent, are in the docs.
-import raycast from "../art/raycast.svg?raw";
-import { headline, raycastInk, raycastLink, raycastRed } from "../brand.ts";
-import AppIcon from "./AppIcon.astro";
+import HeroShot from "./HeroShot.astro";
 import LineIcon from "./LineIcon.astro";
 import OsMark from "./OsMark.astro";
 
@@ -97,6 +98,7 @@ const raycastMark = raycast
       </div>
     </div>
   </div>
+  <HeroShot />
 </div>
 
 <script>

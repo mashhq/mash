@@ -1,0 +1,209 @@
+---
+// Several machines, one history: each machine's agents and chats, joined
+// through a Mash server the reader runs, and one search that answers from all
+// of them. Sharing is off until it is set up; the privacy band says so.
+import type { Agent } from "../../../dashboard/src/lib/types";
+import AgentTile from "./AgentTile.astro";
+import LineIcon from "./LineIcon.astro";
+import OsMark from "./OsMark.astro";
+
+type System = "macos" | "linux" | "windows";
+interface Machine {
+  name: string;
+  system: System;
+  chats: number;
+  agents: Agent[];
+}
+const machines: Machine[] = [
+  { name: "laptop", system: "macos", chats: 10, agents: ["claude-code", "cursor", "opencode"] },
+  { name: "workstation", system: "linux", chats: 8, agents: ["codex", "claude-code"] },
+  { name: "build-box", system: "windows", chats: 3, agents: ["copilot"] },
+];
+const found: { agent: Agent; title: string; machine: string; system: System }[] = [
+  {
+    agent: "claude-code",
+    title: "Move sign-in to short-lived tokens",
+    machine: "laptop",
+    system: "macos",
+  },
+  {
+    agent: "codex",
+    title: "Pick up mobile sign-in in Codex",
+    machine: "workstation",
+    system: "linux",
+  },
+  {
+    agent: "copilot",
+    title: "Rotate webhook signing secrets",
+    machine: "build-box",
+    system: "windows",
+  },
+];
+---
+
+<section class="band" id="welcome-machines" aria-labelledby="welcome-machines-title">
+  <div class="wrapper split" data-reveal>
+    <div class="fleet" role="img"
+      aria-label="Three machines, a laptop, a workstation and a build box, each with its own agents and chats, joined through your own Mash server. One search for ‘sign-in’ finds chats from all three.">
+      <ul class="fleet-machines" aria-hidden="true">
+        {machines.map(({ name, system, chats, agents }) => (
+          <li>
+            <p class="fleet-name"><OsMark system={system} />{name}</p>
+            <p class="fleet-agents">{agents.map((agent) => <AgentTile agent={agent} />)}</p>
+            <p class="fleet-count">{chats} chats</p>
+          </li>
+        ))}
+      </ul>
+      <p class="fleet-hub" aria-hidden="true"><span><LineIcon name="server" size="1rem" />Your Mash server</span></p>
+      <div class="fleet-found" aria-hidden="true">
+        <p class="fleet-q"><LineIcon name="search" size="0.875rem" />sign-in<span>All machines</span></p>
+        <ul>
+          {found.map(({ agent, title, machine, system }) => (
+            <li><AgentTile agent={agent} /><b>{title}</b><span><OsMark system={system} />{machine}</span></li>
+          ))}
+        </ul>
+      </div>
+    </div>
+    <div class="words">
+      <h2 id="welcome-machines-title">Every machine. <span class="quiet">One search.</span></h2>
+      <p class="blurb">
+        Share an index through a Mash server you run, and the chat you had on the workstation
+        turns up on the laptop. Each machine keeps its own history and publishes a copy.
+      </p>
+      <a class="more" href="/search-across-machines/">Search across machines ›</a>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* Three machines above, the server they share between, and what one search
+     finds below, joined by dashed lines down the middle. */
+  .fleet {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .fleet-machines {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fleet-machines li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding: 0.875rem;
+    border-radius: var(--radius-7);
+    background: linear-gradient(180deg, var(--surface-muted), var(--surface-raised) 45%);
+    box-shadow: var(--shadow-card);
+  }
+  .fleet p {
+    margin: 0;
+  }
+  .fleet-name {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    color: var(--text-strong);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .fleet-name :global(.os-mark),
+  .fleet-found :global(.os-mark) {
+    width: 0.8125rem;
+    height: 0.8125rem;
+    opacity: 0.8;
+  }
+  .fleet-agents {
+    display: flex;
+    gap: 0.3125rem;
+  }
+  .fleet-count {
+    color: var(--text-faint);
+    font-size: 0.75rem;
+  }
+  /* The server, on the line that joins the machines to the search. */
+  .fleet-hub {
+    display: flex;
+    justify-content: center;
+    padding-block: 1.25rem;
+    background: linear-gradient(var(--line-strong), var(--line-strong)) center / 1px 100% no-repeat;
+  }
+  .fleet-hub span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.25rem;
+    padding: 0 0.875rem;
+    border-radius: var(--radius-pill);
+    background: var(--butter);
+    box-shadow: var(--shadow-tab-on);
+    color: var(--text-on-butter);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .fleet-found {
+    overflow: hidden;
+    border-radius: var(--radius-7);
+    background: linear-gradient(180deg, var(--surface-muted), var(--surface-raised) 45%);
+    box-shadow: var(--shadow-card);
+  }
+  .fleet-q {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.75rem;
+    padding: 0 0.875rem;
+    box-shadow: var(--shadow-menubar);
+    color: var(--text-strong);
+    font-size: 0.875rem;
+  }
+  .fleet-q span {
+    margin-inline-start: auto;
+    color: var(--text-faint);
+    font-size: 0.75rem;
+  }
+  .fleet-found ul {
+    display: grid;
+    margin: 0;
+    padding: 0.375rem;
+    list-style: none;
+  }
+  .fleet-found li {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+    min-height: 2.5rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+  }
+  .fleet-found b {
+    min-width: 0;
+    color: var(--text-strong);
+    font-weight: 500;
+  }
+  .fleet-found li span {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.3125rem;
+    margin-inline-start: auto;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+  }
+  @media (width < 40rem) {
+    .fleet-machines {
+      gap: 0.5rem;
+    }
+    .fleet-machines li {
+      padding: 0.625rem;
+    }
+    .fleet-agents :global(.agent-tile):nth-child(n + 3) {
+      display: none;
+    }
+  }
+</style>
