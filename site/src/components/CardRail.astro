@@ -53,10 +53,16 @@ const { label, href, more, auto = false } = Astro.props;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }
-  /* A rail that turns by itself fades out at both edges, so cards arrive
-     and leave softly. */
-  .rail[data-rail-auto] .rail-track {
-    mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+  /* Cards fade out through the gutter at both edges, so they arrive and
+     leave softly, and the column itself is never dimmed. */
+  .rail .rail-track {
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      black var(--mash-gutter),
+      black calc(100% - var(--mash-gutter)),
+      transparent
+    );
   }
   /* While the rail turns by itself, or glides to a card after a touch,
      nothing may pull it back to a card. */
@@ -116,6 +122,13 @@ const { label, href, more, auto = false } = Astro.props;
     box-shadow: var(--shadow-ring);
     color: var(--text-strong);
     cursor: pointer;
+    transition:
+      background-color 0.18s cubic-bezier(0.23, 1, 0.32, 1),
+      scale 0.12s cubic-bezier(0.23, 1, 0.32, 1),
+      opacity 0.18s;
+  }
+  .rail-go button:active:not(:disabled) {
+    scale: 0.94;
   }
   .rail-go button:hover {
     background: var(--surface-muted);

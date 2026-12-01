@@ -317,6 +317,20 @@ const raycastMark = raycast
     font-size: 0.9375rem;
     font-weight: 500;
     text-decoration: none;
+    transition:
+      background-color 0.18s cubic-bezier(0.23, 1, 0.32, 1),
+      filter 0.18s cubic-bezier(0.23, 1, 0.32, 1),
+      translate 0.12s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  /* A button lifts a little under the pointer and sits down when pressed. */
+  .download:hover,
+  .try:hover {
+    translate: 0 -1px;
+  }
+  .download:active,
+  .try:active {
+    translate: 0 1px;
+    transition-duration: 0.06s;
   }
   .download:hover {
     background: var(--action-hover-bg);

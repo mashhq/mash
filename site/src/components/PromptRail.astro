@@ -38,23 +38,24 @@ const asks: readonly (readonly [Agent, string])[] = [
 </section>
 
 <style>
-  /* Close under the hero, as part of the page's opening. */
+  /* Close under the agents row, as part of the page's opening. */
   .band.asks-band {
-    padding-block: 1rem 4.5rem;
+    padding-block: 3rem 5rem;
   }
   .asks {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 1.5rem;
   }
-  /* The band's title, quiet: the cards are what is read. */
   .asks .asks-title {
     margin: 0;
-    color: var(--text-strong);
-    font-size: 1.375rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
+  }
+  /* A card answers the pointer: it lifts a little. */
+  .ask-card {
+    transition: translate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .ask-card:hover {
+    translate: 0 -2px;
   }
   /* A message, as the reader would send it: who it is to, then the words. */
   .ask-card {

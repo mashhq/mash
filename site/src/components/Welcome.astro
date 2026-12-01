@@ -108,7 +108,7 @@ const quick: {
   <section class="band" id="welcome-shortcuts" aria-labelledby="welcome-shortcuts-title">
     <div class="wrapper shortcuts" data-reveal>
       <div class="head">
-        <h2 id="welcome-shortcuts-title">Take shortcuts, not detours.</h2>
+        <h2 id="welcome-shortcuts-title">Every chat, <span class="quiet">one shortcut away.</span></h2>
         <p class="blurb">Press <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>Space</kbd> and the chat you need is one line away, found by its exact words or, with local models, by what it meant.</p>
       </div>
       <div class="desk" role="img"
@@ -334,3 +334,31 @@ const quick: {
     if (root) unmount = mountWelcome(root);
   });
 </script>
+
+<style>
+  /* Touch: the page's buttons and onward links answer the pointer. A button
+     eases to its hover colour, lifts a little, and sits down when pressed;
+     a link's butter rule thickens. */
+  .button {
+    transition:
+      background-color 0.18s cubic-bezier(0.23, 1, 0.32, 1),
+      box-shadow 0.18s cubic-bezier(0.23, 1, 0.32, 1),
+      translate 0.12s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .button:hover {
+    translate: 0 -1px;
+  }
+  .button:active {
+    translate: 0 1px;
+    transition-duration: 0.06s;
+  }
+  .more {
+    transition:
+      text-decoration-thickness 0.18s cubic-bezier(0.23, 1, 0.32, 1),
+      text-underline-offset 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .more:hover {
+    text-decoration-thickness: 3px;
+    text-underline-offset: 5px;
+  }
+</style>

@@ -199,8 +199,8 @@
     font-weight: inherit;
   }
   .stats dt small {
-    color: var(--text-faint);
-    font-size: 1.25rem;
+    color: var(--text-muted);
+    font-size: 0.5em;
     letter-spacing: 0;
   }
   .stats dd {
