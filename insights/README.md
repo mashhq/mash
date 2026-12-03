@@ -114,8 +114,9 @@ and `store.delete(id, revision)` manage the same definitions used by Insights.
 
 ## Themes and related chats
 
-Themes use local TF-IDF and seeded nonnegative matrix factorization. Each chat
-can contribute to several themes, and its weights add up to one. Start by
+Discovered themes default to local TF-IDF and seeded nonnegative matrix
+factorization. `AnalysisControls(topic_algorithm="lda")` uses LDA on counts.
+Each chat can contribute to several themes, and its weights add up to one. Start by
 previewing a selection, then choose a fixed topic count.
 
 ```python
@@ -172,7 +173,9 @@ minimum samples of five, reduced to the selection size for smaller selections.
 It can leave every item ungrouped. An integer `group_count` uses seeded KMeans
 and assigns every usable item. Counts above the distinct vectors are rejected.
 Automatic results above 50 groups ask for a narrower selection or a fixed count.
-The map uses PCA for display while clustering uses the original embedding space.
+The map defaults to PCA. `AnalysisControls(projection="tsne")` requests t-SNE,
+with its effective perplexity and seed recorded in `projection`. Both projections
+use the same memberships fitted in the original embedding space.
 Long units use consecutive windows of up to 512 Unicode characters, split further
 when they exceed 254 model tokens. Token-weighted pooling combines their normalized
 embeddings and normalizes the final vector. The recorded recipe identifies this
@@ -186,11 +189,11 @@ runs within that environment. Keyword extraction uses Unicode words and bigrams
 with scikit-learn's English stopword list. This is an English-focused baseline.
 Interpretation quality depends on language, writing style and corpus size.
 Repeated instructions and subagent prompts can appear as themes when they are
-part of the selected dialogue. Select the conversations relevant to your question.
+part of the selected dialogue. The controls below refine those inputs explicitly.
 
 Each topic's `terms` contains up to 25 words or phrases with measured
 within-theme association weights, ordered from strongest to weakest. Each weight
-is its NMF coefficient divided by the sum across the full theme vocabulary, so
+is normalized across the full theme vocabulary, so
 the retained terms can sum to less than one. Older materialized results have an
 empty `terms` list until the analysis is rerun.
 `wordcloud(topic_id)` returns a normal `Chart` using these measured associations.
@@ -205,8 +208,9 @@ extrapolates sampled counts. Native fits run in killable workers. Pass a
 `threading.Event` as `cancel_event` to cancel topics or clustering. The deadline
 covers selected source reading, embedding and fitting. A complete source read
 for SQL has its separate existing 120-second limit.
-Clustering's installed-model boundary caps input at 10,000 units and 8 MB even
-when a caller raises the general analytical limits.
+The installed-model boundary caps combined analytical units and guidance texts
+at 10,000 texts and 8 MB even when a caller raises general analytical limits.
+Focus descriptions and category descriptions/examples consume this budget too.
 
 `members(..., cursor=...)` pages evidence. `table()` returns a normal chartable
 result. Topic timelines count each unit in every UTC period containing selected
@@ -218,6 +222,61 @@ in place of `sql`. `refresh_report` runs either
 kind through the SDK. Rolling periods resolve when refreshed. Saved files contain
 definitions only, and refresh recomputes from current silver. A caller-owned
 snapshot or exported chart remains a copy after source history is forgotten.
+
+### Typed analysis controls
+
+Pass `controls=insights.AnalysisControls(...)` to `topics`, `clusters` or
+`preview_analysis`. Defaults preserve the original behavior. The request and
+saved definition retain every effective control.
+
+| Field | Behavior |
+| --- | --- |
+| `topic_algorithm` | `nmf` or `lda` |
+| `cluster_algorithm` | `auto` preserves the `group_count` dispatch, or choose `hdbscan` or `kmeans` explicitly |
+| `min_cluster_size`, `min_samples` | Optional HDBSCAN controls, validated against the fitted sample |
+| `projection` | `pca` or `tsne`, with unchanged memberships |
+| `exclude_subagents` | Uses the canonical provider marker |
+| `exclude_repeated_paragraphs` | Removes whitespace-normalized paragraphs of at least 80 characters found in three distinct selected chats, before sampling |
+| `exclude_terms`, `exclude_paths` | Transform analysis input while preserving canonical sources |
+| `label_exclude_terms`, `label_exclude_paths` | Filter extracted terms without changing fitting or memberships |
+| `qualification` | `TopicQualification(min_chats=1, min_days=0, min_projects=0, min_weight=0)` |
+| `focus` | Optional `SemanticFocus(description=..., min_similarity=...)` |
+| `categories` | List of `AnalysisCategory(id=..., name=..., description=..., examples=...)` |
+| `category_threshold` | Minimum category cosine similarity, default `0.35` |
+
+Explicit HDBSCAN requires `group_count="auto"`. Explicit KMeans requires an
+integer group count and rejects density controls. Exclusion terms are literal,
+case-insensitive words or phrases matched at word boundaries. Repeated-passage
+matching preserves case and punctuation. Preparation reports removed occurrences
+and affected units in `preparation_changes`.
+
+Semantic focus embeds its description using the units' local model and recipe.
+It filters units before fitting, preserving excluded references and scores in
+`focus_excluded`. Preparation previews precede this semantic filtering.
+
+Nonempty categories select supplied-category mode for `topics`. Each category
+description and example is embedded separately. Their normalized vectors are
+averaged with equal weight and normalized into a centroid. An item can match
+multiple categories. `score_kind="cosine_similarity"` identifies these scores.
+Category summaries have `weighted_units=None` and use `matched_units` in charts.
+Unmatched members appear in `unclassified`.
+
+Qualification counts distinct `(source_id, chat_id)` pairs, UTC days and known
+project strings among members with positive scores at least `min_weight`.
+For categories the effective threshold is the greater of `min_weight` and
+`category_threshold`. Each topic reports its counts, status and failure reasons
+in `qualification`. All topics and original scores remain available, including
+excluded topics. Surviving mixture weights are never renormalized.
+`members(topic_id, qualifying_only=False)` also exposes weaker associations.
+
+`AnalysisPresentation(show_ungrouped=True, show_excluded=False, labels=...)`
+controls charts. A `DisplayLabel(signature=..., label=...)` applies only to the
+matching result signature. `result.with_presentation(presentation)` returns a
+copy with regenerated charts and preserved measured summaries and memberships.
+Save presentation in `Definition.analysis_presentation` to retain it on refresh.
+Each rendered chart records its display settings in `provenance.presentation`,
+including signature-bound names and visibility choices.
+The [Themes guide](../docs/themes.md#analyse-with-python) has worked examples.
 
 ## Shared chart rendering
 
