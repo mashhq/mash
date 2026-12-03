@@ -38,6 +38,11 @@ nonnegative matrix factorization. Related chats use your installed embedding
 model, with HDBSCAN for automatic groups or KMeans for a chosen group count.
 Install missing models explicitly with `mash models install`.
 
+Labels are extracted keywords. Common English words are omitted, and repeated
+instructions can still become prominent themes. Open the supporting chats to
+understand what a label represents. A narrower selection can help you explore
+a particular project or conversation.
+
 ## Save and revisit
 
 Choose **Save view** to retain the selection and analysis settings. Keep the
