@@ -132,6 +132,24 @@ test("phone selects one chat, clusters its turns, and reruns the exact evidence"
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("exploring one conversation clears a previous multi-chat selection", async ({ page }) => {
+  await fixture(page);
+  await page.goto("/#/insights?tab=themes");
+  await page.locator(".themes > button.scope").click();
+  await page.getByText("Choose chats", { exact: true }).click();
+  await page.getByRole("checkbox").nth(0).check();
+  await page.getByRole("checkbox").nth(1).check();
+  await page.getByRole("button", { name: "Use this selection", exact: true }).click();
+  await page.getByRole("button", { name: "Choose a chat", exact: true }).click();
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Use this selection", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("checkbox").first().check();
+  await page.getByRole("button", { name: "Use this selection", exact: true }).click();
+  await expect(page.locator(".themes > button.scope")).toContainText("One chat, by turn");
+});
+
 test("saved view opens by refreshing its definition and can be removed", async ({ page }) => {
   await fixture(page);
   await page.goto("/#/insights?tab=themes");

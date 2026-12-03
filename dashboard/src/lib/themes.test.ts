@@ -1,14 +1,32 @@
-import { describe, expect, it } from "vitest";
-import { themeFixture } from "../demo/themes";
+import { describe, expect, it, vi } from "vitest";
+import { themeCatalogFixture, themeFixture } from "../demo/themes";
 import { parseResult } from "./insights";
 import { defaultThemeOptions, filterSelection, scopeLabel, themePython } from "./themeScope";
-import { parseThemeResult } from "./themes";
+import { parseThemeResult, themeCatalog } from "./themes";
 import { parseVegaChart, pointSpec } from "./vegaChart";
 
 const options = { ...defaultThemeOptions(), selection: {} };
 const now = Date.parse("2026-12-03T12:00:00Z");
 
 describe("Themes boundary", () => {
+  it("keeps untitled canonical chats selectable with their exact source identity", async () => {
+    const catalog = themeCatalogFixture(now);
+    const chat = catalog.chats[0];
+    if (!chat) throw new Error("Missing fixture chat");
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(JSON.stringify({ ...catalog, chats: [{ ...chat, title: null }] })),
+      );
+    try {
+      const result = await themeCatalog("local", new AbortController().signal);
+      expect(result.chats).toEqual([
+        expect.objectContaining({ source_id: chat.source_id, id: chat.id, title: "Untitled chat" }),
+      ]);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
   it("keeps source-qualified members aligned with each topic weight", () => {
     const result = parseThemeResult(themeFixture(options, now));
     expect(result.kind).toBe("topics");

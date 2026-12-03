@@ -40,7 +40,7 @@ $effect(() => {
   initialized = true;
   const selection = options.selection;
   mode = oneChat ? "one" : selection.chats ? "selected" : "all";
-  selected = selection.chats ?? [];
+  selected = oneChat && selection.chats?.length !== 1 ? [] : (selection.chats ?? []);
   unit = options.unit;
   text = options.text;
   filters = {
