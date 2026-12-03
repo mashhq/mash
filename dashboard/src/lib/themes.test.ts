@@ -1,14 +1,61 @@
 import { describe, expect, it, vi } from "vitest";
 import { themeCatalogFixture, themeFixture } from "../demo/themes";
-import { parseResult } from "./insights";
+import { list, object, parseResult } from "./insights";
 import { defaultThemeOptions, filterSelection, scopeLabel, themePython } from "./themeScope";
-import { parseThemeResult, themeCatalog } from "./themes";
+import { parseThemeResult, runThemes, themeCatalog } from "./themes";
 import { parseVegaChart, pointSpec } from "./vegaChart";
 
 const options = { ...defaultThemeOptions(), selection: {} };
 const now = Date.parse("2026-12-03T12:00:00Z");
 
+function withTerms(terms: unknown): unknown {
+  const result = themeFixture(options, now);
+  return { ...result, topics: list(result.topics).map((topic) => ({ ...object(topic), terms })) };
+}
+
 describe("Themes boundary", () => {
+  it("retains measured term weights through the normal analysis API", async () => {
+    const terms = [
+      { term: "tests", weight: 0.18 },
+      { term: "reliability", weight: 0.07 },
+    ];
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify(withTerms(terms))));
+    try {
+      const result = await runThemes("local", options, new AbortController().signal);
+      expect(result.summaries[0]?.terms).toEqual(terms);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+  it("keeps older topics and cluster summaries without measured terms empty", () => {
+    for (const action of ["topics", "clusters"] as const) {
+      const result = parseThemeResult(themeFixture({ ...options, action }, now));
+      expect(result.summaries.every((summary) => summary.terms.length === 0)).toBe(true);
+    }
+  });
+  it.each([0, -0.1, 1.01, Number.NaN, Number.POSITIVE_INFINITY, "0.2", null])(
+    "rejects malformed term weight %s",
+    (weight) => {
+      expect(() => parseThemeResult(withTerms([{ term: "tests", weight }]))).toThrow();
+    },
+  );
+  it("validates term text and the bounded array while retaining full component weights", () => {
+    expect(() => parseThemeResult(withTerms([{ term: "", weight: 1 }]))).toThrow();
+    expect(() => parseThemeResult(withTerms(null))).toThrow();
+    const terms = Array.from({ length: 25 }, (_, index) => ({
+      term: `term ${index}`,
+      weight: 0.01,
+    }));
+    expect(parseThemeResult(withTerms(terms)).summaries[0]?.terms).toEqual(terms);
+    expect(() =>
+      parseThemeResult(withTerms([...terms, { term: "extra", weight: 0.01 }])),
+    ).toThrow();
+    expect(parseThemeResult(withTerms([{ term: "only", weight: 1 }])).summaries[0]?.terms).toEqual([
+      { term: "only", weight: 1 },
+    ]);
+  });
   it("keeps untitled canonical chats selectable with their exact source identity", async () => {
     const catalog = themeCatalogFixture(now);
     const chat = catalog.chats[0];
