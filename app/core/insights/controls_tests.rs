@@ -139,3 +139,31 @@ fn analytics_category_result_preserves_scores_qualification_and_exclusions() {
     assert!(controls["properties"].get("focus").is_some());
     assert!(controls["properties"].get("categories").is_some());
 }
+
+#[test]
+fn analytics_export_provenance_preserves_display_settings_and_legacy_defaults() {
+    let legacy = serde_json::json!({
+        "operation":"topics", "snapshot_id":"snapshot", "sources":[],
+        "executed_at":"2026-12-04T00:00:00Z", "run_id":"run",
+        "request":{"action":"topics"}, "input_fingerprint":"input",
+        "algorithm":"nmf", "software":{}, "recipe":"recipe", "device":"cpu",
+        "precision":"float64"
+    });
+    let mut provenance: analysis::Provenance = serde_json::from_value(legacy).unwrap();
+    assert!(provenance.presentation.show_ungrouped);
+    assert!(provenance.presentation.labels.is_empty());
+    provenance.presentation = reports::AnalysisPresentation {
+        show_ungrouped: false,
+        show_excluded: true,
+        labels: vec![reports::DisplayLabel {
+            signature: "category:a".into(),
+            label: "Readable name".into(),
+        }],
+    };
+    let encoded = serde_json::to_value(provenance).unwrap();
+    let roundtrip: analysis::Provenance = serde_json::from_value(encoded).unwrap();
+    assert!(!roundtrip.presentation.show_ungrouped);
+    assert!(roundtrip.presentation.show_excluded);
+    assert_eq!(roundtrip.presentation.labels[0].signature, "category:a");
+    assert_eq!(roundtrip.presentation.labels[0].label, "Readable name");
+}
