@@ -352,7 +352,7 @@ const quick: {
     border-radius: inherit;
     background: radial-gradient(
       16rem circle at var(--lit-x) var(--lit-y),
-      color-mix(in srgb, var(--butter) 11%, transparent),
+      color-mix(in srgb, var(--butter) 16%, transparent),
       transparent 70%
     );
     opacity: 0;
@@ -360,6 +360,27 @@ const quick: {
     transition: opacity 0.35s cubic-bezier(0.23, 1, 0.32, 1);
     content: "";
   }
+  /* The same light along the card's edge: a one-pixel rim, brightest where
+     the pointer is nearest. */
+  .mash-welcome :global([data-lit])::before {
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: radial-gradient(
+      12rem circle at var(--lit-x) var(--lit-y),
+      color-mix(in srgb, var(--butter) 55%, transparent),
+      transparent 70%
+    );
+    mask:
+      linear-gradient(black, black) content-box exclude,
+      linear-gradient(black, black);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+    content: "";
+  }
+  .mash-welcome :global([data-lit]:hover)::before,
   .mash-welcome :global([data-lit]:hover)::after {
     opacity: 1;
   }
@@ -455,11 +476,13 @@ const quick: {
     }
     #welcome-mashy :global(.mashy-face) {
       order: 1;
-      width: 7.5rem;
+      justify-self: center;
+      width: 10rem;
     }
-    /* Mashy is under the bubble on a phone, so the tail points down at him. */
+    /* Mashy is under the bubble on a phone, in the middle, so the tail points
+       down at him. */
     .answer::before {
-      left: 1.75rem;
+      left: calc(50% - 0.4375rem);
       bottom: -0.375rem;
       box-shadow: 1px 1px 0 var(--line-outline);
     }

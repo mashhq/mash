@@ -76,8 +76,11 @@ export function quickSearch(band: HTMLElement, screen: Screen): Stop {
     { opacity: 1, duration: at.row, ease: "power2.out" },
     at.rows + at.apart,
   );
-  timeline.to(selection, { y: step, duration: at.move, ease: "power2.out" }, at.down[0]);
-  timeline.to(selection, { y: step * 2, duration: at.move, ease: "power2.out" }, at.down[1]);
+  // Scrubbed by the scroll, the selection steps from row to row: a scroll
+  // that stops part-way would otherwise leave it across two rows.
+  const moving = screen.pins ? "steps(1)" : "power2.out";
+  timeline.to(selection, { y: step, duration: at.move, ease: moving }, at.down[0]);
+  timeline.to(selection, { y: step * 2, duration: at.move, ease: moving }, at.down[1]);
 
   if (screen.pins) {
     // The last part of the pin holds the finished panel before it lets go.

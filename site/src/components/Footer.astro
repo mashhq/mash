@@ -145,12 +145,19 @@ const t = Astro.locals.t;
     .mash-footer {
       grid-template-columns: minmax(0, 1fr);
     }
-    /* The licence line goes last, under the links. */
+    /* The licence line goes last, under the links; the logo, the tagline
+       and the language menu stay close together above them. */
+    .mash-footer {
+      row-gap: 0.75rem;
+    }
     .brand {
       display: contents;
     }
     .brand .name {
       order: 3;
+    }
+    nav {
+      margin-block: 1.5rem 0.75rem;
     }
     /* Three columns still fit across a phone, a size smaller. */
     nav {
