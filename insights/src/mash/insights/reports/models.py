@@ -8,6 +8,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator, model_validator
 
+from ..analysis.models import AnalysisOptions, EmbeddingBatch
+from ..analysis.results import ClusterResult, TopicResult
 from ..models import ChartSpec, Record, Scalar, Snapshot
 from ..result import QueryResult
 
@@ -37,7 +39,8 @@ Period = Annotated[FixedPeriod | RollingPeriod, Field(discriminator="mode")]
 class Definition(Record):
     name: Annotated[str, Field(min_length=1, max_length=160)]
     collection: Annotated[str, Field(min_length=1, max_length=160)] = "My reports"
-    sql: Annotated[str, Field(min_length=1, max_length=100_000)]
+    sql: Annotated[str, Field(min_length=1, max_length=100_000)] | None = None
+    analysis: AnalysisOptions | None = None
     parameters: dict[str, Scalar] = Field(default_factory=dict)
     period: Period | None = None
     time_zone: str = "UTC"
@@ -48,10 +51,21 @@ class Definition(Record):
 
     @field_validator("name", "collection", "sql")
     @classmethod
-    def not_blank(cls, value: str) -> str:
-        if not value.strip():
+    def not_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
             raise ValueError("This value cannot be blank.")
         return value
+
+    @model_validator(mode="after")
+    def one_operation(self) -> Definition:
+        if (self.sql is None) == (self.analysis is None):
+            raise ValueError("A saved view requires exactly one query or analysis.")
+        if self.analysis is not None and self.analysis.action not in {
+            "topics",
+            "clusters",
+        }:
+            raise ValueError("Save a topics or clusters analysis.")
+        return self
 
     @field_validator("time_zone")
     @classmethod
@@ -70,7 +84,7 @@ class SavedReport(Record):
     created_at: str
     updated_at: str
     definition: Definition
-    result: QueryResult | None = None
+    result: QueryResult | TopicResult | ClusterResult | None = None
     needs_refresh: bool = True
 
 
@@ -128,10 +142,20 @@ Action = Annotated[
 
 class ReportRequest(Record):
     operation: Literal["report"]
-    snapshot: Snapshot
+    snapshot: Snapshot | None = None
+    request: Action
+    embedding_batch: EmbeddingBatch | None = None
+    resolved_analysis: AnalysisOptions | None = None
+    resolved_revision: int | None = None
+
+
+class ReportInspectRequest(Record):
+    operation: Literal["report_inspect"]
     request: Action
 
 
 class ReportResponse(Record):
     reports: list[SavedReport] = Field(default_factory=list)
     deleted: ReportId | None = None
+    resolved_analysis: AnalysisOptions | None = None
+    resolved_revision: int | None = None
