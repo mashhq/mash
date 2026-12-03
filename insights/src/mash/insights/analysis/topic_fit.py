@@ -1,0 +1,237 @@
+"""Discovered lexical themes and explicitly supplied semantic categories."""
+
+import warnings
+
+import numpy as np
+from sklearn.decomposition import NMF, LatentDirichletAllocation
+from sklearn.exceptions import ConvergenceWarning
+
+from ..errors import AnalyticsError
+from .cleaning import display_mask
+from .fit_common import provenance, vocabulary
+from .models import AnalysisOptions, EmbeddingBatch, PreparedAnalysis, Topic, TopicTerm
+from .qualification import qualify, signature
+from .results import TopicResult
+from .semantic import category_vectors, member, semantic_inputs
+
+
+def terms(components, words, contents: list[str], options: AnalysisOptions):
+    allowed = display_mask(list(words), contents, options.controls)
+    order = [
+        index
+        for index in np.argsort(-components, kind="stable")
+        if components[index] > 0 and allowed[index]
+    ]
+    total = components.sum()
+    measured = (
+        [
+            TopicTerm(term=str(words[index]), weight=float(components[index] / total))
+            for index in order[:25]
+        ]
+        if total > 0
+        else []
+    )
+    return [str(words[index]) for index in order[:6]], measured
+
+
+def discover(prepared: PreparedAnalysis, options: AnalysisOptions):
+    contents = [unit.content for unit in prepared.units]
+    lda = options.controls.topic_algorithm == "lda"
+    matrix, words = vocabulary(contents, counts=lda)
+    usable = np.asarray(matrix.getnnz(axis=1)).ravel() > 0
+    matrix = matrix[usable]
+    units = [unit for unit, keep in zip(prepared.units, usable, strict=True) if keep]
+    maximum = min(len(units), len(words), 50)
+    if options.topic_count > maximum:
+        raise AnalyticsError(
+            "topic_count", f"Choose between 1 and {maximum} topics for this selection."
+        )
+    model = (
+        LatentDirichletAllocation(
+            n_components=options.topic_count,
+            learning_method="batch",
+            random_state=options.seed,
+            max_iter=50,
+            n_jobs=1,
+        )
+        if lda
+        else NMF(
+            n_components=options.topic_count,
+            init="nndsvda",
+            random_state=options.seed,
+            max_iter=500,
+        )
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", ConvergenceWarning)
+        mixtures = model.fit_transform(matrix)
+    if np.any(model.components_.sum(axis=1) == 0):
+        raise AnalyticsError(
+            "topic_count",
+            "This topic count produced empty themes. "
+            "Choose fewer topics or include more varied dialogue.",
+        )
+    totals = mixtures.sum(axis=1)
+    modeled = totals > 0
+    mixtures = mixtures[modeled] / totals[modeled, None]
+    units = [unit for unit, keep in zip(units, modeled, strict=True) if keep]
+    algorithm = (
+        "count-unicode-1-2gram-20000-english-stopwords;lda-batch-50;row-normalized"
+        if lda
+        else "tfidf-unicode-1-2gram-20000-english-stopwords;"
+        "nmf-nndsvda-500;row-normalized"
+    )
+    summaries = []
+    for index, components in enumerate(model.components_):
+        weights = mixtures[:, index]
+        support = qualify(units, weights, options)
+        keywords, measured = terms(components, words, contents, options)
+        ranked = sorted(range(len(units)), key=lambda row: -float(weights[row]))
+        summaries.append(
+            Topic(
+                id=f"topic-{index + 1}",
+                label=" · ".join(keywords[:3]) or f"Theme {index + 1}",
+                keywords=keywords,
+                terms=measured,
+                weighted_units=float(weights.sum()),
+                representative_units=[
+                    units[row].ref
+                    for row in ranked
+                    if weights[row] > 0 and weights[row] >= support.threshold
+                ][:3],
+                qualification=support,
+                signature=signature(algorithm, units, weights),
+            )
+        )
+    notices = [
+        "Topic weights describe overlapping mixtures and sum to one per analysed unit."
+    ]
+    if caught:
+        notices.append(
+            f"{options.controls.topic_algorithm.upper()} reached its iteration limit. "
+            "Inspect the themes before using them."
+        )
+    return units, mixtures, summaries, algorithm, notices
+
+
+def supplied(prepared: PreparedAnalysis, options: AnalysisOptions, vectors, guidance):
+    scores = np.clip(vectors @ category_vectors(options, guidance).T, -1, 1)
+    summaries = []
+    for index, category in enumerate(options.controls.categories):
+        weights = scores[:, index]
+        support = qualify(prepared.units, weights, options, categories=True)
+        selected = [
+            row
+            for row, weight in enumerate(weights)
+            if weight > 0 and weight >= support.threshold
+        ]
+        selected.sort(key=lambda row: -float(weights[row]))
+        contents = [prepared.units[row].content for row in selected]
+        keywords, measured = [], []
+        if contents:
+            try:
+                matrix, words = vocabulary(contents)
+                components = np.asarray(matrix.T @ weights[selected]).ravel()
+                keywords, measured = terms(components, words, contents, options)
+            except AnalyticsError as error:
+                if error.code != "no_vocabulary":
+                    raise
+        summaries.append(
+            Topic(
+                id=category.id,
+                label=category.name,
+                label_method="supplied",
+                keywords=keywords,
+                terms=measured,
+                weighted_units=None,
+                matched_units=len(selected),
+                representative_units=[prepared.units[row].ref for row in selected[:3]],
+                qualification=support,
+                signature=f"category:{category.id}",
+            )
+        )
+    return (
+        prepared.units,
+        scores,
+        summaries,
+        "cosine-normalized;category-centroid-v1;equal-description-examples",
+        [
+            "Category scores are cosine similarities. "
+            "A chat may match several categories."
+        ],
+    )
+
+
+def topics(
+    prepared: PreparedAnalysis,
+    options: AnalysisOptions,
+    batch: EmbeddingBatch | None = None,
+) -> TopicResult:
+    if not prepared.units:
+        raise AnalyticsError(
+            "empty_analysis", "The selection contains no usable dialogue."
+        )
+    original = prepared
+    excluded = []
+    vectors, guidance = None, {}
+    if options.needs_embeddings():
+        prepared, vectors, guidance, excluded = semantic_inputs(
+            prepared, options, batch
+        )
+    if options.controls.categories:
+        units, weights, summaries, algorithm, notices = supplied(
+            prepared, options, vectors, guidance
+        )
+    elif prepared.units:
+        units, weights, summaries, algorithm, notices = discover(prepared, options)
+    else:
+        units, weights, summaries = [], np.empty((0, 0)), []
+        algorithm, notices = (
+            options.controls.topic_algorithm,
+            ["No selected chats meet the semantic focus threshold."],
+        )
+    details = provenance(original, options, algorithm)
+    if batch is not None:
+        details.embedding_recipe, details.embedding_model, details.device = (
+            batch.recipe,
+            batch.model,
+            batch.device,
+        )
+    classified = np.zeros(len(units), dtype=bool)
+    for index, topic in enumerate(summaries):
+        support = topic.qualification
+        if support is not None and support.status == "qualified":
+            classified |= (weights[:, index] > 0) & (
+                weights[:, index] >= support.threshold
+            )
+    unclassified = [
+        member(unit)
+        for unit, matched in zip(units, classified, strict=True)
+        if not matched
+    ]
+    coverage = prepared.coverage.model_copy(
+        update={
+            "analysed_units": len(units),
+            "unusable_units": len(prepared.units) - len(units),
+            "unclassified_units": len(unclassified),
+        }
+    )
+    result = TopicResult(
+        run_id=details.run_id,
+        unit=options.unit,
+        text=options.text,
+        topics=summaries,
+        units=[member(unit) for unit in units],
+        topic_weights={
+            topic.id: [float(value) for value in weights[:, index]]
+            for index, topic in enumerate(summaries)
+        },
+        coverage=coverage,
+        provenance=details,
+        warnings=notices,
+        score_kind="cosine_similarity" if options.controls.categories else "mixture",
+        unclassified=unclassified,
+        focus_excluded=excluded,
+        preparation_changes=prepared.preparation_changes,
+    )
+    return result.with_presentation()

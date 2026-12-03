@@ -201,7 +201,12 @@ def test_sampling_is_repeatable_and_budgets_are_explicit(corpus):
 def test_topic_mixtures_evidence_chart_and_count_validation(corpus):
     options = AnalysisOptions(action="topics", topic_count=3, seed=42)
     result = topics(prepare(corpus, options), options)
-    assert sum(topic.weighted_units for topic in result.topics) == pytest.approx(9)
+    assert all(topic.weighted_units is not None for topic in result.topics)
+    assert sum(
+        topic.weighted_units
+        for topic in result.topics
+        if topic.weighted_units is not None
+    ) == pytest.approx(9)
     for row in range(9):
         assert sum(
             weights[row] for weights in result.topic_weights.values()

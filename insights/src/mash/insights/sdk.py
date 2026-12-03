@@ -9,6 +9,7 @@ from typing import Literal, Self
 from pydantic import TypeAdapter
 
 from .analysis import runtime
+from .analysis.controls import AnalysisControls
 from .analysis.models import (
     AnalysisLimits,
     AnalysisOptions,
@@ -139,7 +140,7 @@ class Session:
         request = AnalysisRequest(
             operation="analysis", snapshot=snapshot, request=options
         )
-        if options.action == "clusters":
+        if options.needs_embeddings():
             prepared = runtime.run(
                 request.model_copy(
                     update={"request": options.model_copy(update={"action": "prepare"})}
@@ -167,6 +168,7 @@ class Session:
         sample_size: int | None = None,
         seed: int = 0,
         limits: AnalysisLimits | None = None,
+        controls: AnalysisControls | None = None,
     ) -> AnalysisPreview:
         result = self._analyse(
             AnalysisOptions(
@@ -177,6 +179,7 @@ class Session:
                 sample_size=sample_size,
                 seed=seed,
                 limits=limits or AnalysisLimits(),
+                controls=controls or AnalysisControls(),
             )
         )
         assert isinstance(result, AnalysisPreview)
@@ -189,10 +192,12 @@ class Session:
         text: Literal["user", "dialogue"] = "user",
         scope: AnalysisScope | None = None,
         topic_count: int = 8,
+        embeddings: LocalEmbeddings | None = None,
         sample_size: int | None = None,
         seed: int = 0,
         limits: AnalysisLimits | None = None,
         cancel_event: threading.Event | None = None,
+        controls: AnalysisControls | None = None,
     ) -> TopicResult:
         result = self._analyse(
             AnalysisOptions(
@@ -201,9 +206,11 @@ class Session:
                 text=text,
                 selection=scope or AnalysisScope(),
                 topic_count=topic_count,
+                embeddings=embeddings or LocalEmbeddings(),
                 sample_size=sample_size,
                 seed=seed,
                 limits=limits or AnalysisLimits(),
+                controls=controls or AnalysisControls(),
             ),
             cancel_event,
         )
@@ -222,6 +229,7 @@ class Session:
         seed: int = 0,
         limits: AnalysisLimits | None = None,
         cancel_event: threading.Event | None = None,
+        controls: AnalysisControls | None = None,
     ) -> ClusterResult:
         result = self._analyse(
             AnalysisOptions(
@@ -234,6 +242,7 @@ class Session:
                 sample_size=sample_size,
                 seed=seed,
                 limits=limits or AnalysisLimits(),
+                controls=controls or AnalysisControls(),
             ),
             cancel_event,
         )

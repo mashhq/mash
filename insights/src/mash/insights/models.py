@@ -39,6 +39,7 @@ class Chat(Record):
     repository: str | None = None
     started_at: int | None = None
     updated_at: int | None = None
+    is_subagent: bool = False
 
 
 class Message(Record):
