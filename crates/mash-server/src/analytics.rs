@@ -10,6 +10,23 @@ pub(super) async fn source(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
 ) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
+    read(app, identity, None).await
+}
+
+pub(super) async fn selected(
+    State(app): State<App>,
+    Extension(identity): Extension<Identity>,
+    Json(selection): Json<mash_app::analytics::Selection>,
+) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
+    selection.validate()?;
+    read(app, identity, Some(selection)).await
+}
+
+async fn read(
+    app: App,
+    identity: Identity,
+    selection: Option<mash_app::analytics::Selection>,
+) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
     let _permit = CAPACITY
         .acquire()
         .await
@@ -22,5 +39,9 @@ pub(super) async fn source(
         .filter(|node| node.group_id == identity.group_id)
         .cloned()
         .collect();
-    Ok(Json(app.store.analytics(nodes).await?))
+    let snapshot = match selection {
+        Some(selection) => app.store.analytics_selected(nodes, selection).await?,
+        None => app.store.analytics(nodes).await?,
+    };
+    Ok(Json(snapshot))
 }

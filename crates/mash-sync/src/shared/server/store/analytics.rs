@@ -23,7 +23,24 @@ impl Store {
 
     pub async fn analytics(
         &self,
+        identities: Vec<Identity>,
+    ) -> Result<mash_storage::analytics::Snapshot, AppError> {
+        self.analytics_filtered(identities, None).await
+    }
+
+    pub async fn analytics_selected(
+        &self,
+        identities: Vec<Identity>,
+        selection: mash_storage::analytics::Selection,
+    ) -> Result<mash_storage::analytics::Snapshot, AppError> {
+        selection.validate()?;
+        self.analytics_filtered(identities, Some(selection)).await
+    }
+
+    async fn analytics_filtered(
+        &self,
         mut identities: Vec<Identity>,
+        selection: Option<mash_storage::analytics::Selection>,
     ) -> Result<mash_storage::analytics::Snapshot, AppError> {
         identities.sort_by(|left, right| left.node_id.cmp(&right.node_id));
         identities.dedup_by(|left, right| left.node_id == right.node_id);
@@ -37,10 +54,11 @@ impl Store {
                         "shared analytics source exceeded its complete-snapshot time limit",
                     ));
                 }
-                merged = mash_storage::analytics::Snapshot::merge(vec![
-                    merged,
-                    silver.analytics(identity)?,
-                ])?;
+                let snapshot = match &selection {
+                    Some(selection) => silver.analytics_selected(identity, selection)?,
+                    None => silver.analytics(identity)?,
+                };
+                merged = mash_storage::analytics::Snapshot::merge(vec![merged, snapshot])?;
             }
             Ok(merged)
         })

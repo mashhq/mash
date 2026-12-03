@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+mod analytics;
 pub mod apply;
 pub mod read;
 pub use apply::Applied;
@@ -171,18 +172,6 @@ impl SilverStore {
         self.root
             .join(&identity.group_id)
             .join(format!("{}.sqlite3", identity.node_id))
-    }
-
-    /// Read canonical analytical data without schema initialization or writes.
-    pub fn analytics(
-        &self,
-        identity: &Identity,
-    ) -> Result<mash_storage::analytics::Snapshot, AppError> {
-        mash_storage::analytics::snapshot(
-            &self.path(identity),
-            &identity.node_id,
-            crate::redaction::Policy::ON,
-        )
     }
 
     /// Remove one node's published history, leaving an empty database with no

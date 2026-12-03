@@ -1,8 +1,10 @@
 //! A complete, bounded read-only snapshot of canonical silver for analytics.
 mod reading;
+mod selection;
 #[cfg(test)]
 mod tests;
 mod types;
+pub use selection::{ChatRef, Selection, Text, TurnRef};
 pub use types::*;
 
 use crate::{AppError, redaction};
@@ -35,6 +37,41 @@ pub fn snapshot_on(
     node: &str,
     policy: redaction::Policy,
 ) -> Result<Snapshot, AppError> {
+    snapshot_with_selection(connection, node, policy, None)
+}
+
+/// Read selected canonical dialogue for analysis. Chat and turn metadata remain
+/// complete so consumers can reject unknown identities and count empty units.
+pub fn snapshot_selected(
+    database: &Path,
+    node: &str,
+    policy: redaction::Policy,
+    selection: &Selection,
+) -> Result<Snapshot, AppError> {
+    let mut connection = Connection::open_with_flags(
+        database,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(AppError::database)?;
+    snapshot_selected_on(&mut connection, node, policy, selection)
+}
+
+pub fn snapshot_selected_on(
+    connection: &mut Connection,
+    node: &str,
+    policy: redaction::Policy,
+    selection: &Selection,
+) -> Result<Snapshot, AppError> {
+    selection.validate()?;
+    snapshot_with_selection(connection, node, policy, Some(selection))
+}
+
+fn snapshot_with_selection(
+    connection: &mut Connection,
+    node: &str,
+    policy: redaction::Policy,
+    selection: Option<&Selection>,
+) -> Result<Snapshot, AppError> {
     connection
         .busy_timeout(Duration::from_secs(5))
         .map_err(AppError::database)?;
@@ -46,7 +83,7 @@ pub fn snapshot_on(
     connection
         .progress_handler(10_000, Some(move || started.elapsed() > TIMEOUT))
         .map_err(AppError::database)?;
-    let result = read_transaction(connection, node, policy);
+    let result = read_transaction(connection, node, policy, selection);
     connection
         .progress_handler(0, None::<fn() -> bool>)
         .map_err(AppError::database)?;
@@ -57,6 +94,7 @@ fn read_transaction(
     connection: &mut Connection,
     node: &str,
     policy: redaction::Policy,
+    selection: Option<&Selection>,
 ) -> Result<Snapshot, AppError> {
     let transaction = connection.transaction().map_err(AppError::database)?;
     let schema_version: i64 = transaction
@@ -93,7 +131,8 @@ fn read_transaction(
     };
     let mut reader = reading::Reader::new(&transaction, &id, policy);
     let chats = reader.chats()?;
-    let messages = reader.messages()?;
+    let resolved = selection.map(|selection| selection.for_metadata(&chats));
+    let messages = reader.messages(resolved.as_ref())?;
     let turns = reader.turns()?;
     let memories = reader.memories()?;
     let evidence = reader.evidence()?;
@@ -115,7 +154,10 @@ fn read_transaction(
         memories,
         evidence,
     };
-    snapshot.snapshot_id = digest(&snapshot)?;
+    snapshot.snapshot_id = match selection {
+        Some(selection) => digest(&(selection, &snapshot))?,
+        None => digest(&snapshot)?,
+    };
     transaction.commit().map_err(AppError::database)?;
     Ok(snapshot)
 }
