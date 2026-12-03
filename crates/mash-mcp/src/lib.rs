@@ -422,7 +422,7 @@ impl Mash {
     /// The tools as agents see them: every tool the SDK registered, each with
     /// its input schema reduced to what a model needs to call it.
     pub(crate) fn tools() -> rmcp::handler::server::router::tool::ToolRouter<Self> {
-        let mut router = Self::tool_router();
+        let mut router = Self::tool_router() + Self::analytics_router();
         for route in router.map.values_mut() {
             route.attr.input_schema = std::sync::Arc::new(schema::plain(&route.attr.input_schema));
         }
@@ -771,27 +771,6 @@ impl Mash {
                 "provide exactly one of request or sql",
             )]),
         }
-    }
-
-    #[tool(
-        annotations(read_only_hint = true, destructive_hint = false),
-        description = "Describe Mash Insights analytical views and their columns. Use these documented views for read-only analytical SQL over canonical silver history."
-    )]
-    async fn describe_analytics(&self) -> CallToolResult {
-        self.execute(Operation::Analytics(core::insights::Request::Schema))
-            .await
-    }
-
-    #[tool(
-        annotations(read_only_hint = true, destructive_hint = false),
-        description = "Run parameterized read-only analytical SQL against Mash Insights views. Returns bounded rows, source provenance and optional chart specification. Inspect describe_analytics first; source coverage and truncation must qualify conclusions."
-    )]
-    async fn query_analytics(
-        &self,
-        Parameters(input): Parameters<core::insights::Query>,
-    ) -> CallToolResult {
-        self.execute(Operation::Analytics(core::insights::Request::Query(input)))
-            .await
     }
 
     #[tool(

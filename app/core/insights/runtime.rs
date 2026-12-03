@@ -18,12 +18,13 @@ pub(super) async fn invoke<T: serde::de::DeserializeOwned + Send + 'static>(
         Ok(encoded)
     })
     .await?;
-    let output = crate::platform::process::exchange(
+    let output = crate::platform::process::exchange_with_environment(
         executable,
         &["--reports-dir".into(), reports_directory.as_os_str().to_owned()],
         input,
         Duration::from_millis(u64::from(timeout_ms) + 30_000),
         20 * 1024 * 1024,
+        &[("OPENBLAS_NUM_THREADS", "2"), ("OMP_NUM_THREADS", "2"), ("MKL_NUM_THREADS", "2")],
     ).await.map_err(|mut error| {
         error.error.message = format!("Mash Insights {}", error.error.message);
         if error.error.kind == crate::ErrorKind::Configuration {

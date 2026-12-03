@@ -1,0 +1,99 @@
+//! Saved definitions reuse selected-source analysis and revision-checked refresh.
+use super::{Action, Reports};
+use crate::{
+    AppError,
+    config::ResolvedConfig,
+    core::insights::{self, analysis, types::ProcessRequest},
+};
+use std::path::Path;
+
+pub(in crate::core::insights) async fn run(
+    configuration: &ResolvedConfig,
+    database: &Path,
+    models: &Path,
+    scope: insights::Scope,
+    request: Action,
+) -> Result<Reports, AppError> {
+    if let Action::Save { definition, .. } = &request
+        && definition.scope != scope
+    {
+        return Err(AppError::usage(
+            "report definition scope must match the selected source",
+        ));
+    }
+    let executable = &configuration.analytics.executable;
+    let directory = super::directory(database).join(scope.name());
+    let inspected: Reports = if matches!(&request, Action::Get { .. } | Action::Refresh { .. }) {
+        insights::runtime::invoke(
+            executable,
+            &directory,
+            ProcessRequest::ReportInspect {
+                request: request.clone(),
+            },
+            10_000,
+        )
+        .await?
+    } else {
+        Reports {
+            reports: Vec::new(),
+            deleted: None,
+            resolved_analysis: None,
+            resolved_revision: None,
+        }
+    };
+    let executes = matches!(&request, Action::Refresh { .. })
+        || (matches!(&request, Action::Get { .. })
+            && inspected
+                .reports
+                .iter()
+                .any(|report| matches!(report.definition.refresh, super::Refresh::OnOpen)));
+    let selected = inspected
+        .resolved_analysis
+        .as_ref()
+        .map(analysis::selection)
+        .transpose()?;
+    let snapshot = if executes {
+        match selected.clone() {
+            Some(selection) => {
+                Some(analysis::source(configuration, database, scope, selection).await?)
+            }
+            None => Some(insights::source(configuration, database, scope).await?),
+        }
+    } else {
+        None
+    };
+    let snapshot_id = snapshot
+        .as_ref()
+        .map(|snapshot| snapshot.snapshot_id.clone());
+    let batch = match (&snapshot, &inspected.resolved_analysis) {
+        (Some(snapshot), Some(options)) => {
+            analysis::validate(options)?;
+            analysis::prepare_embeddings(configuration, database, models, snapshot, options).await?
+        }
+        _ => None,
+    };
+    let result: Reports = insights::runtime::invoke(
+        executable,
+        &directory,
+        ProcessRequest::Report {
+            snapshot,
+            request,
+            embedding_batch: batch,
+            resolved_analysis: inspected.resolved_analysis,
+            resolved_revision: inspected.resolved_revision,
+        },
+        120_000,
+    )
+    .await?;
+    if result.reports.iter().any(|report| report.result.is_some()) {
+        let expected =
+            snapshot_id.ok_or_else(|| AppError::usage("unexpected analytical report result"))?;
+        match selected {
+            Some(selection) => {
+                analysis::current(configuration, database, scope, selection, &expected).await?;
+            }
+            None => insights::current(configuration, database, scope, &expected).await?,
+        }
+    }
+    Ok(result)
+}

@@ -173,6 +173,22 @@ pub fn read_tokenizer_files(snapshot: &Path) -> Result<TokenizerFiles, AppError>
     })
 }
 
+impl super::Models {
+    /// Read the installed tokenizer without padding or truncation for full-text analysis.
+    pub fn analytical_tokenizer(&self) -> Result<tokenizers::Tokenizer, AppError> {
+        let selected = super::generations::select(&self.root)?;
+        let source = snapshot(&selected.root, super::EMBEDDING_REPOSITORY)?;
+        let files = read_tokenizer_files(&source)?;
+        let mut tokenizer = tokenizers::Tokenizer::from_bytes(files.tokenizer_file)
+            .map_err(|error| AppError::model(format!("invalid embedding tokenizer: {error}")))?;
+        tokenizer
+            .with_truncation(None)
+            .map_err(|error| AppError::model(format!("invalid embedding tokenizer: {error}")))?;
+        tokenizer.with_padding(None);
+        Ok(tokenizer)
+    }
+}
+
 pub(super) fn inventory(root: &Path) -> Result<Vec<InstalledFile>, AppError> {
     let mut files = Vec::new();
     for entry in WalkDir::new(root).follow_links(false) {

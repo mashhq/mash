@@ -3,6 +3,11 @@ use crate::AppError;
 use std::{ffi::OsString, path::Path, process::Stdio, time::Duration};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 
+/// Internal workers use the currently running Mash executable and its installed code.
+pub fn current_executable() -> Result<std::path::PathBuf, AppError> {
+    std::env::current_exe().map_err(AppError::io)
+}
+
 /// Send one input and close stdin, then collect one bounded output. A timeout,
 /// rejected output, or dropped future terminates the child. No shell is used.
 pub async fn exchange(
@@ -12,8 +17,21 @@ pub async fn exchange(
     timeout: Duration,
     max_output: u64,
 ) -> Result<Vec<u8>, AppError> {
+    exchange_with_environment(executable, arguments, input, timeout, max_output, &[]).await
+}
+
+/// A bounded worker exchange with explicit execution settings for this child only.
+pub async fn exchange_with_environment(
+    executable: &Path,
+    arguments: &[OsString],
+    input: Vec<u8>,
+    timeout: Duration,
+    max_output: u64,
+    environment: &[(&str, &str)],
+) -> Result<Vec<u8>, AppError> {
     let mut child = tokio::process::Command::new(executable)
         .args(arguments)
+        .envs(environment.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

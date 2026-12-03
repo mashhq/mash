@@ -1,4 +1,5 @@
 //! Built-in views: model execution, embeddings, vector caches and semantic retrieval.
+mod analytical;
 #[cfg(test)]
 #[path = "semantic/evaluation/cleanup.rs"]
 mod cleanup_experiment;
@@ -7,6 +8,7 @@ mod coreml;
 #[cfg(windows)]
 mod directml;
 mod embeddings;
+pub use analytical::{chunks as analytical_chunks, cpu_vectors};
 mod models;
 pub mod remote;
 pub mod remote_reranker;

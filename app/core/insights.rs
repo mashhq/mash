@@ -1,4 +1,6 @@
 //! Optional Mash Insights runtime. All callers share this bounded process bridge.
+pub mod analysis;
+pub mod embeddings;
 pub mod reports;
 mod runtime;
 #[cfg(test)]
@@ -14,6 +16,44 @@ pub async fn run(
     database: &Path,
     request: Request,
 ) -> Result<Response, AppError> {
+    run_with_models(
+        configuration,
+        database,
+        &super::default_models_path(),
+        request,
+    )
+    .await
+}
+
+pub async fn run_with_models(
+    configuration: &ResolvedConfig,
+    database: &Path,
+    models: &Path,
+    request: Request,
+) -> Result<Response, AppError> {
+    let timeout_ms = match &request {
+        Request::Analysis(query) => Some(query.request.limits.timeout_ms),
+        Request::Report { .. } => Some(120_000),
+        _ => None,
+    };
+    let work = execute(configuration, database, models, request);
+    match timeout_ms {
+        Some(timeout_ms) => tokio::time::timeout(
+            std::time::Duration::from_millis(u64::from(timeout_ms)),
+            work,
+        )
+        .await
+        .map_err(|_| AppError::usage("analysis exceeded its execution deadline"))?,
+        None => work.await,
+    }
+}
+
+async fn execute(
+    configuration: &ResolvedConfig,
+    database: &Path,
+    models: &Path,
+    request: Request,
+) -> Result<Response, AppError> {
     let _permit = CAPACITY
         .acquire()
         .await
@@ -21,6 +61,33 @@ pub async fn run(
     let executable = &configuration.analytics.executable;
     let reports_directory = reports::directory(database);
     match request {
+        Request::Catalog(scope) => {
+            let mut snapshot = analysis::source(
+                configuration,
+                database,
+                scope,
+                crate::analytics::Selection {
+                    chats: Some(Vec::new()),
+                    ..Default::default()
+                },
+            )
+            .await?;
+            let truncated = snapshot.chats.len() > 10_000;
+            snapshot.chats.truncate(10_000);
+            Ok(Response::Catalog(Catalog {
+                sources: snapshot.sources,
+                chats: snapshot.chats,
+                truncated,
+            }))
+        }
+        Request::Embeddings(input) => {
+            embeddings::embed(models, configuration.embeddings.accelerated(), input)
+                .await
+                .map(Response::Embeddings)
+        }
+        Request::Analysis(query) => analysis::run(configuration, database, models, query)
+            .await
+            .map(|result| Response::Analysis(Box::new(result))),
         Request::Status => {
             let checked = runtime::invoke::<Schema>(
                 executable,
@@ -72,26 +139,9 @@ pub async fn run(
             Ok(Response::Query(Box::new(result)))
         }
         Request::Report { scope, request } => {
-            if let reports::Action::Save { definition, .. } = &request
-                && definition.scope != scope
-            {
-                return Err(AppError::usage(
-                    "report definition scope must match the selected source",
-                ));
-            }
-            let snapshot = source(configuration, database, scope).await?;
-            let snapshot_id = snapshot.snapshot_id.clone();
-            let result: reports::Reports = runtime::invoke(
-                executable,
-                &reports_directory.join(scope.name()),
-                types::ProcessRequest::Report { snapshot, request },
-                120_000,
-            )
-            .await?;
-            if result.reports.iter().any(|report| report.result.is_some()) {
-                current(configuration, database, scope, &snapshot_id).await?;
-            }
-            Ok(Response::Report(result))
+            reports::run(configuration, database, models, scope, request)
+                .await
+                .map(Response::Report)
         }
     }
 }

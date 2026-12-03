@@ -160,6 +160,21 @@ history.
 </div>
 </details>
 
+<details class="mash-tool read" id="tool-analyze_history">
+<summary><span class="badge">READ</span><code>analyze_history</code><span class="about">Discover recurring themes or cluster related chats and turns from canonical dialogue.</span></summary>
+<ul>
+<li>Preview the selected scope first.</li>
+<li>Topics use local word statistics; clusters use already installed local embeddings.</li>
+<li>Returns source-qualified memberships, coverage, provenance and Vega-Lite charts.</li>
+<li>No model key or model downloads.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>request</code><small>object</small><b>required</b></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>scope</code><small>one of <code>local</code>, <code>shared</code></small></span><span class="about"></span></div>
+</div>
+</details>
+
 ## Save and recall records
 
 <details class="mash-tool write" id="tool-record">
