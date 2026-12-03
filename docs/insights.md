@@ -1,0 +1,147 @@
+# Explore your history with Insights
+
+Open **Insights** in the Mash dashboard to chart activity across agents,
+projects and machines. Use **Explore** to ask a quantitative question with
+SQL, choose a chart and save the query as a report. Mashlytics, an optional
+Python component, runs those queries locally.
+
+## Install Mashlytics
+
+Mashlytics currently installs from a source checkout of Mash. It requires
+Python 3.12 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+From the checkout's root, run the following command and restart the dashboard.
+
+```sh
+just analytics-install
+```
+
+This installs the `mashlytics` executable and its Python dependencies in a
+uv-managed environment. Your Mash binary must come from the same checkout so
+it provides the analytical data interface. Follow the [source build
+instructions](install-methods.md#build-from-source) if needed.
+
+If Mash cannot find the executable, set its full path in your node's TOML
+configuration. Use the actual path shown by `uv tool dir --bin`.
+
+```toml
+[analytics]
+executable = "/home/you/.local/bin/mashlytics"
+```
+
+Ordinary activity charts and SQL need no model service or API key. Optional
+model-assisted interpretation uses the service configured for [Mashy](mashy.md)
+and asks for permission before sending selected excerpts.
+
+## Start with a useful question
+
+- **Activity** charts conversations and messages by week, agent, project or
+  machine.
+- **Repeated instructions** finds exact repeated requests. Optional model
+  assistance groups related guidance and links it to supporting messages.
+- **Recurring problems** uses model assistance to identify repeated issues
+  with evidence from your selected history.
+- **Open questions** shows recorded open questions and can use model assistance
+  to look for unresolved questions in conversations.
+- **Experiments** extracts recorded measurements with their source passages.
+
+Model-assisted reports identify how many messages were inspected and whether
+the selection was truncated. Review the cited passages before relying on an
+interpretation. You can also ask for a SQL draft, inspect it and run it yourself.
+
+For a repeated instruction worth keeping, **Prepare memory** creates an editable
+handoff to `/mash:save-memory`. **Draft skill** lets you review and download a
+`SKILL.md` file with the supporting evidence.
+
+## Explore and save
+
+Start with the activity report and choose a period, project or agent. The chart
+and table show the same result. Source details show which indexed machines
+contributed and the revisions used for the query. Shared scope reads the
+published histories in your configured [shared index](shared-index.md).
+
+In **Explore**, inspect the schema, enter a SQL query and run it. Parameters
+keep filter values separate from SQL. A small example counts conversations
+by agent.
+
+```sql
+SELECT agent, count(*) AS conversations
+FROM chats
+GROUP BY agent
+ORDER BY conversations DESC
+```
+
+Choose a chart using the returned columns, or inspect the table. A truncated
+result is labelled so you can narrow the query or aggregate further. The query
+is read-only and has time, memory and output limits.
+
+**Save report** keeps the query, parameters, chart settings, collection and
+refresh preference. Fixed periods retain their calendar dates. Rolling periods
+move with the current date in the chosen time zone. Period-aware SQL uses
+`$from` for the inclusive start and `$to` for the exclusive end.
+
+Report files store definitions. Results are recomputed when you refresh or open
+a report configured to refresh on opening. Changing indexed history clears
+displayed analytical results so you can request an updated view.
+
+## Use Python
+
+Add the package from your checkout to your own Python project.
+
+```sh
+uv add /path/to/mash/mashlytics
+```
+
+Run the same analytical query from a script or notebook.
+
+```python
+import mashlytics
+
+with mashlytics.connect() as mash:
+    activity = mash.sql(
+        """
+        SELECT agent, count(*) AS conversations
+        FROM chats
+        WHERE started_at >= $since::TIMESTAMPTZ
+        GROUP BY agent
+        ORDER BY conversations DESC
+        """,
+        params={"since": "2026-01-01T00:00:00Z"},
+    )
+
+chart = activity.chart(kind="bar", x="agent", y="conversations")
+chart.save("activity.svg")
+chart.save("activity.png")
+chart.save("activity.html")
+activity.save_csv("activity.csv")
+```
+
+The HTML chart works offline. Exports include their source provenance and may
+include sensitive history. Choose what to share. Add the package's `dataframes`
+extra to use `activity.to_pandas()`.
+
+Use `mash.tables()` and `mash.describe("messages")` to discover the analytical
+views. They cover sources, chats, messages, turns, memories and evidence.
+Joins use both `source_id` and the row's ID to keep machines distinct. Timestamp
+columns include their time zone. Missing timestamps remain null.
+
+A connection holds one fixed snapshot. Open a new connection to read updated
+history. Use `mashlytics.connect(shared=True)` to query the configured shared
+group. The analytical views have a versioned contract independent of the
+underlying storage schema.
+
+## Ask an agent
+
+With Mashlytics installed and the [Mash plugin](plugin.md) connected, ask
+“Chart my conversations by agent this month” or use `/mash:analyze`. The agent
+can discover the schema and run bounded queries through `describe_analytics`
+and `query_analytics`. It returns data and a chart specification; display
+depends on the agent's host. Open Insights to explore the chart interactively.
+
+## Remove the optional runtime
+
+```sh
+uv tool uninstall mashlytics
+```
+
+Your indexed conversations remain available through Mash's history features.
+Saved report definitions remain available if you reinstall Mashlytics.

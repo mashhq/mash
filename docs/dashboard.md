@@ -11,6 +11,7 @@ exact words and phrases in sample chats.
 - [Find and read a chat](#find-and-read-a-chat)
 - [Save a transcript](#save-a-transcript)
 - [Ask Mashy about your chats](mashy.md)
+- [Explore activity and save analytical reports](insights.md)
 - [Open the dashboard on another device](dashboard-access.md)
 
 Prebuilt Mash releases include the dashboard. If you compile Mash yourself,
