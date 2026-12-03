@@ -64,7 +64,7 @@ impl<'a> Reader<'a> {
     pub fn chats(&mut self) -> Result<Vec<Chat>, AppError> {
         let source_id = self.source.to_owned();
         let policy = self.policy;
-        let sql = "SELECT id,provider,title,project,repository,created_at,updated_at FROM chats c WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=c.id) ORDER BY id";
+        let sql = "SELECT id,provider,title,project,repository,created_at,updated_at,EXISTS(SELECT 1 FROM chat_subagents s WHERE s.chat_id=c.id) FROM chats c WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=c.id) ORDER BY id";
         self.query(sql, |row| {
             Ok(Chat {
                 source_id: source_id.clone(),
@@ -75,6 +75,7 @@ impl<'a> Reader<'a> {
                 repository: optional_text(row, 4, policy)?,
                 started_at: row.get(5)?,
                 updated_at: row.get(6)?,
+                is_subagent: row.get(7)?,
             })
         })
     }

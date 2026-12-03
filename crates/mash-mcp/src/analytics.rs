@@ -61,7 +61,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Discover recurring themes or cluster related chats and turns from canonical dialogue. Preview the selected scope first. Topics use local word statistics; clusters use already installed local embeddings. Returns source-qualified memberships, coverage, provenance and Vega-Lite charts. No model key or model downloads."
+        description = "Discover themes or cluster related chats and turns from canonical dialogue. Preview the selected scope first. Controls configure algorithms, input and label exclusions, supporting-chat/day/project thresholds, semantic focus and supplied categories. Clusters, focus and categories require installed local embeddings. Category scores are cosine similarities; matches can overlap or remain unclassified. Returns measured support, source-linked exclusions, provenance and Vega-Lite/native Vega charts. No model key or downloads."
     )]
     async fn analyze_history(
         &self,

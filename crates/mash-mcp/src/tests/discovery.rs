@@ -82,6 +82,16 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         .find(|tool| tool.name == "analyze_history")
         .unwrap();
     assert!(analysis.input_schema["properties"].get("request").is_some());
+    let analysis_schema = serde_json::to_string(&analysis.input_schema).unwrap();
+    for field in [
+        "controls",
+        "focus",
+        "categories",
+        "qualification",
+        "exclude_subagents",
+    ] {
+        assert!(analysis_schema.contains(&format!("\"{field}\"")));
+    }
     let threads = tools.iter().find(|tool| tool.name == "list_chats").unwrap();
     let properties = &threads.input_schema["properties"];
     assert_eq!(properties["limit"]["minimum"], 1);

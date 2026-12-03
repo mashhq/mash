@@ -1,5 +1,9 @@
 //! Typed analytical selections and results shared by dashboard and MCP.
 use super::super::{ResultSet, Scope, embeddings};
+use super::{
+    Controls, FocusExcluded, Guidance, PreparationChanges, Projection, ScoreKind,
+    TopicQualification,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -140,6 +144,8 @@ pub struct Options {
     pub group_count: GroupCount,
     #[serde(default)]
     pub embeddings: Embeddings,
+    #[serde(default)]
+    pub controls: Controls,
 }
 const fn topic_count() -> u32 {
     8
@@ -159,6 +165,14 @@ pub struct Coverage {
     pub selected_messages: u64,
     pub text_bytes: u64,
     pub sampled: bool,
+    #[serde(default)]
+    pub subagent_excluded_units: u64,
+    #[serde(default)]
+    pub cleaned_empty_units: u64,
+    #[serde(default)]
+    pub focus_excluded_units: u64,
+    #[serde(default)]
+    pub unclassified_units: u64,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -171,6 +185,8 @@ pub struct PreparedUnit {
     pub fingerprint: String,
     pub timestamps: Vec<i64>,
     pub first_message_id: Option<String>,
+    #[serde(default)]
+    pub project: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -202,6 +218,7 @@ pub struct Provenance {
 #[serde(rename_all = "snake_case")]
 pub enum LabelMethod {
     Keywords,
+    Supplied,
 }
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -232,7 +249,13 @@ pub struct Topic {
     #[serde(default, deserialize_with = "topic_terms")]
     #[schemars(length(max = 25))]
     pub terms: Vec<TopicTerm>,
-    pub weighted_units: f64,
+    pub weighted_units: Option<f64>,
+    #[serde(default)]
+    pub matched_units: Option<u64>,
+    #[serde(default)]
+    pub signature: Option<String>,
+    #[serde(default)]
+    pub qualification: Option<TopicQualification>,
     pub representative_units: Vec<UnitRef>,
 }
 
@@ -271,6 +294,8 @@ pub struct Cluster {
     pub keywords: Vec<String>,
     pub unit_count: u64,
     pub representative_units: Vec<UnitRef>,
+    #[serde(default)]
+    pub signature: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -282,6 +307,8 @@ pub enum Result {
         text: Text,
         coverage: Coverage,
         sources: Vec<crate::analytics::Source>,
+        #[serde(default)]
+        preparation_changes: PreparationChanges,
     },
     Prepare {
         snapshot_id: String,
@@ -290,6 +317,10 @@ pub enum Result {
         coverage: Coverage,
         sources: Vec<crate::analytics::Source>,
         units: Vec<PreparedUnit>,
+        #[serde(default)]
+        guidance: Vec<Guidance>,
+        #[serde(default)]
+        preparation_changes: PreparationChanges,
     },
     Topics {
         format_version: u32,
@@ -303,6 +334,14 @@ pub enum Result {
         provenance: Provenance,
         warnings: Vec<String>,
         charts: BTreeMap<String, ResultSet>,
+        #[serde(default)]
+        score_kind: ScoreKind,
+        #[serde(default)]
+        unclassified: Vec<Member>,
+        #[serde(default)]
+        focus_excluded: Vec<FocusExcluded>,
+        #[serde(default)]
+        preparation_changes: PreparationChanges,
     },
     Clusters {
         format_version: u32,
@@ -316,5 +355,11 @@ pub enum Result {
         provenance: Provenance,
         warnings: Vec<String>,
         charts: BTreeMap<String, ResultSet>,
+        #[serde(default)]
+        projection: Projection,
+        #[serde(default)]
+        focus_excluded: Vec<FocusExcluded>,
+        #[serde(default)]
+        preparation_changes: PreparationChanges,
     },
 }

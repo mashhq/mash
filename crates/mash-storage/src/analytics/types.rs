@@ -44,6 +44,8 @@ pub struct Chat {
     pub repository: Option<String>,
     pub started_at: Option<i64>,
     pub updated_at: Option<i64>,
+    #[serde(default)]
+    pub is_subagent: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

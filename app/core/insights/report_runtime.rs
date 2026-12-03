@@ -14,12 +14,16 @@ pub(in crate::core::insights) async fn run(
     scope: insights::Scope,
     request: Action,
 ) -> Result<Reports, AppError> {
-    if let Action::Save { definition, .. } = &request
-        && definition.scope != scope
-    {
-        return Err(AppError::usage(
-            "report definition scope must match the selected source",
-        ));
+    if let Action::Save { definition, .. } = &request {
+        if definition.scope != scope {
+            return Err(AppError::usage(
+                "report definition scope must match the selected source",
+            ));
+        }
+        definition.analysis_presentation.validate()?;
+        if let Some(options) = &definition.analysis {
+            analysis::validate(options)?;
+        }
     }
     let executable = &configuration.analytics.executable;
     let directory = super::directory(database).join(scope.name());

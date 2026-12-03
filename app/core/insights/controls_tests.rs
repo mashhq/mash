@@ -1,0 +1,141 @@
+use super::{analysis, reports};
+
+fn options(value: serde_json::Value) -> analysis::Options {
+    serde_json::from_value(value).unwrap()
+}
+
+#[test]
+fn analytics_controls_legacy_defaults_and_embedding_requirements() {
+    let legacy = options(serde_json::json!({"action":"topics"}));
+    assert!(analysis::validate(&legacy).is_ok());
+    assert_eq!(
+        legacy.controls.topic_algorithm,
+        analysis::TopicAlgorithm::Nmf
+    );
+    assert_eq!(legacy.controls.qualification.min_chats, 1);
+    assert!(!legacy.controls.exclude_subagents);
+    let encoded = serde_json::to_value(&legacy).unwrap();
+    assert_eq!(encoded["controls"]["category_threshold"], 0.35);
+    assert_eq!(encoded["controls"]["qualification"]["min_weight"], 0.0);
+}
+
+#[test]
+fn analytics_controls_validate_bounds_and_unicode_lengths() {
+    for controls in [
+        serde_json::json!({"exclude_terms":[" "]}),
+        serde_json::json!({"exclude_terms":["a".repeat(201)]}),
+        serde_json::json!({"label_exclude_terms":vec!["word";101]}),
+        serde_json::json!({"focus":{"description":" ","min_similarity":0.3}}),
+        serde_json::json!({"focus":{"description":"search","min_similarity":1.01}}),
+        serde_json::json!({"qualification":{"min_chats":0}}),
+        serde_json::json!({"qualification":{"min_projects":100_001}}),
+        serde_json::json!({"qualification":{"min_days":100_001}}),
+        serde_json::json!({"qualification":{"min_weight":-0.1}}),
+        serde_json::json!({"category_threshold":1.1}),
+        serde_json::json!({"min_cluster_size":1}),
+        serde_json::json!({"min_samples":0}),
+    ] {
+        let request = options(serde_json::json!({"action":"topics","controls":controls}));
+        assert!(analysis::validate(&request).is_err(), "{controls}");
+    }
+    let mut request = options(serde_json::json!({"action":"topics","controls":{
+        "exclude_terms":["é".repeat(200)],
+        "focus":{"description":"検索","min_similarity":0.0}
+    }}));
+    assert!(analysis::validate(&request).is_ok());
+    request.controls.category_threshold = f64::NAN;
+    assert!(analysis::validate(&request).is_err());
+    request.controls.category_threshold = 0.35;
+    request.controls.qualification.min_weight = f64::INFINITY;
+    assert!(analysis::validate(&request).is_err());
+}
+
+#[test]
+fn analytics_controls_categories_validate_identity_and_examples() {
+    let category = serde_json::json!({"id":"search","name":"Search","description":"Retrieval","examples":["Indexing performance"]});
+    let mut request = options(
+        serde_json::json!({"action":"topics","controls":{"categories":[category.clone()]}}),
+    );
+    assert!(analysis::validate(&request).is_ok());
+    request
+        .controls
+        .categories
+        .push(request.controls.categories[0].clone());
+    assert!(analysis::validate(&request).is_err());
+    for (field, value) in [
+        ("id", serde_json::json!("bad\nidentity")),
+        ("id", serde_json::json!("a".repeat(129))),
+        ("name", serde_json::json!(" ")),
+        ("description", serde_json::json!("a".repeat(4001))),
+        ("examples", serde_json::json!([" "])),
+        ("examples", serde_json::json!(vec!["example"; 21])),
+    ] {
+        let mut invalid = category.clone();
+        invalid[field] = value;
+        let request =
+            options(serde_json::json!({"action":"topics","controls":{"categories":[invalid]}}));
+        assert!(analysis::validate(&request).is_err());
+    }
+}
+
+#[test]
+fn analytics_controls_reject_conflicting_cluster_algorithms() {
+    for (algorithm, count, valid) in [
+        ("auto", serde_json::json!("auto"), true),
+        ("auto", serde_json::json!(3), true),
+        ("hdbscan", serde_json::json!("auto"), true),
+        ("hdbscan", serde_json::json!(3), false),
+        ("kmeans", serde_json::json!("auto"), false),
+        ("kmeans", serde_json::json!(3), true),
+    ] {
+        let request = options(
+            serde_json::json!({"action":"clusters","group_count":count,"controls":{"cluster_algorithm":algorithm}}),
+        );
+        assert_eq!(analysis::validate(&request).is_ok(), valid);
+    }
+    let request = options(
+        serde_json::json!({"action":"clusters","group_count":3,"controls":{"min_samples":2}}),
+    );
+    assert!(analysis::validate(&request).is_err());
+    let request = options(
+        serde_json::json!({"action":"clusters","controls":{"categories":[{"id":"a","name":"A","description":"Category"}]}}),
+    );
+    assert!(analysis::validate(&request).is_err());
+}
+
+#[test]
+fn analytics_report_presentation_is_bounded_and_preserved() {
+    let mut presentation: reports::AnalysisPresentation = serde_json::from_value(serde_json::json!({
+        "show_ungrouped":false,"show_excluded":true,"labels":[{"signature":"category:a","label":"My category"}]
+    })).unwrap();
+    assert!(presentation.validate().is_ok());
+    let encoded = serde_json::to_value(&presentation).unwrap();
+    assert_eq!(encoded["labels"][0]["signature"], "category:a");
+    presentation.labels.push(presentation.labels[0].clone());
+    assert!(presentation.validate().is_err());
+    presentation.labels.pop();
+    presentation.labels[0].label = " ".into();
+    assert!(presentation.validate().is_err());
+}
+
+#[test]
+fn analytics_category_result_preserves_scores_qualification_and_exclusions() {
+    let topic: analysis::Topic = serde_json::from_value(serde_json::json!({
+        "id":"category:a","label":"Search","label_method":"supplied",
+        "keywords":["search"],"weighted_units":null,"matched_units":2,
+        "signature":"category:a","representative_units":[],
+        "qualification":{"status":"excluded","chats":2,"days":1,"projects":1,
+            "units":2,"threshold":0.35,"reasons":["min_chats"]}
+    }))
+    .unwrap();
+    assert!(topic.weighted_units.is_none());
+    assert_eq!(topic.matched_units, Some(2));
+    assert!(matches!(
+        topic.qualification.unwrap().status,
+        analysis::QualificationStatus::Excluded
+    ));
+    let schema = serde_json::to_value(schemars::schema_for!(analysis::Query)).unwrap();
+    let controls = &schema["$defs"]["Controls"];
+    assert!(controls["properties"].get("focus").is_some());
+    assert!(controls["properties"].get("categories").is_some());
+}
