@@ -7,6 +7,7 @@
 import { createQuery } from "@tanstack/svelte-query";
 import BrainIcon from "phosphor-svelte/lib/BrainIcon";
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
+import ChartBarIcon from "phosphor-svelte/lib/ChartBarIcon";
 import ChatIcon from "phosphor-svelte/lib/ChatIcon";
 import ClockCounterClockwiseIcon from "phosphor-svelte/lib/ClockCounterClockwiseIcon";
 import ClockIcon from "phosphor-svelte/lib/ClockIcon";
@@ -76,6 +77,7 @@ const main: readonly Row[] = [
   { id: "search", label: "Search", href: "#/search", icon: MagnifyingGlassIcon },
   { id: "chats", label: "Chats", href: "#/search", icon: ChatIcon },
   { id: "memory", label: "Memory", href: "#/records?", icon: BrainIcon },
+  { id: "insights", label: "Insights", href: "#/insights", icon: ChartBarIcon },
   { id: "machines", label: "Machines", href: "#/machines", icon: LaptopIcon },
   { id: "agents", label: "Agents", href: "#/agents", icon: RobotIcon },
   { id: "services", label: "Services", href: "#/services", icon: HardDrivesIcon },

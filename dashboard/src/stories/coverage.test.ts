@@ -24,6 +24,7 @@ const blocks = [
   "EvidenceCard",
   "ExportOutcome",
   "KindIcon",
+  "InsightChart",
   "KindPill",
   "LoadError",
   "MachineCard",
@@ -40,7 +41,7 @@ const blocks = [
 ];
 
 /** Composed pieces, whose stories live under src/stories/composed. */
-const composed = ["Mashy", "QuickSearch", "Rail", "TopBar"];
+const composed = ["Mashy", "QuickSearch", "Rail", "TopBar", "Insights"];
 
 const hasStory = (path: string): boolean =>
   existsSync(path) && /<Story\b/.test(readFileSync(path, "utf8"));

@@ -4,6 +4,7 @@
 import type { Answer, ReadPath } from "../lib/routes";
 import type { Transport } from "../lib/transport";
 import { chats, type DemoChat, type DemoMessage, localMachine } from "./history";
+import { insightDemo } from "./insights";
 import { record, recordList } from "./memory";
 import { records } from "./records";
 import { messageMatcher, searchSnippet, terms } from "./search";
@@ -478,8 +479,13 @@ function stream(params: URLSearchParams, now: number): Reply {
 /** Installed by the demo's entry point in place of requests to `mash dash`. */
 export const transport: Transport = (path, init) => {
   const url = new URL(path, "http://demo.invalid");
-  const answer =
-    url.pathname === "/api/search/stream" && (init.method ?? "GET") === "GET"
+  const answer = url.pathname.startsWith("/api/insights/")
+    ? insightDemo(
+        url.pathname,
+        typeof init.body === "string" ? JSON.parse(init.body) : null,
+        Date.now(),
+      )
+    : url.pathname === "/api/search/stream" && (init.method ?? "GET") === "GET"
       ? stream(url.searchParams, Date.now())
       : respond(path, init.method ?? "GET", Date.now());
   return Promise.resolve(

@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { insightFixture } from "../demo/insights";
+import { chartDomain, chartPoints, csv } from "./insightChart";
+import { parseInterpretation } from "./insightInterpret";
+import { activityQuery, builtInQuery, evidenceQuery } from "./insightQueries";
+import { parseReport } from "./insightReports";
+import { parseParameters, parseResult } from "./insights";
+import { parseRoute } from "./route.svelte";
+
+const filters = {
+  since: "2026-10-01",
+  until: "2026-11-30",
+  project: "demo' OR TRUE",
+  agent: "codex",
+  machine: "laptop",
+};
+const query = activityQuery(filters);
+const result = insightFixture(query.sql, query.parameters, Date.UTC(2026, 10, 20));
+
+describe("Insights analytical boundary", () => {
+  it("keeps filters in bound parameters and joins by source", () => {
+    expect(query.sql).not.toContain(filters.project);
+    expect(query.parameters).toEqual({
+      from: "2026-10-01",
+      to: "2026-12-01",
+      project: filters.project,
+      agent: "codex",
+      machine: "laptop",
+    });
+    expect(activityQuery(filters, "agent", "messages").sql).toContain(
+      "m.source_id = c.source_id AND m.chat_id = c.id",
+    );
+    expect(evidenceQuery(filters).sql).toContain("s.node AS node_id");
+  });
+  it("accepts canonical result records and rejects malformed rows", () => {
+    expect(parseResult(result)).toEqual(result);
+    expect(() => parseResult({ ...result, rows: [["missing columns"]] })).toThrow(
+      "mismatched columns",
+    );
+    expect(() =>
+      parseResult({ ...result, rows: [result.columns.map(() => ({ nested: true }))] }),
+    ).toThrow();
+    expect(() => parseResult({ ...result, truncated: "false" })).toThrow();
+  });
+  it("rejects unsafe parameter shapes and nonfinite numbers", () => {
+    expect(() => parseParameters([])).toThrow();
+    expect(() => parseParameters({ count: Infinity })).toThrow();
+    expect(parseParameters({ text: "hello", count: 2, empty: null })).toEqual({
+      text: "hello",
+      count: 2,
+      empty: null,
+    });
+  });
+  it("keeps model-derived reports distinct from exact matching", () => {
+    expect(builtInQuery("repeated-instructions", filters)?.sql).toContain("GROUP BY m.content");
+    expect(builtInQuery("open-questions", filters)?.sql).toContain("m.kind = 'open_question'");
+    expect(builtInQuery("experiments", filters)).toBeNull();
+  });
+  it("recognizes Insights navigation and deep links", () => {
+    expect(parseRoute("#/insights")).toEqual({ page: "insights", params: "" });
+    expect(parseRoute("#/insights?tab=explore")).toEqual({
+      page: "insights",
+      params: "tab=explore",
+    });
+  });
+  it("validates saved report revisions", () => {
+    expect(() => parseReport({ id: "a", revision: 0, definition: {} })).toThrow();
+  });
+  it("preserves unknown model measurements and validates evidence fields", () => {
+    const model = {
+      kind: "experiments",
+      model: "fixture",
+      snapshot_id: "1",
+      sources: [{ id: "local", node: "laptop" }],
+      analyzed_messages: 1,
+      matched_messages: 1,
+      truncated: false,
+      sql: null,
+      groups: [
+        {
+          title: "Run",
+          summary: "Measurement absent",
+          evidence: [{ source_id: "local", chat_id: "c", message_id: "m", quote: "unknown" }],
+          measurements: [{ name: "latency", value: null, unit: "ms" }],
+        },
+      ],
+    };
+    expect(parseInterpretation(model).groups[0]?.measurements[0]?.value).toBeNull();
+    expect(() => parseInterpretation({ ...model, analyzed_messages: -1 })).toThrow();
+  });
+});
+
+describe("chart data", () => {
+  it("preserves source row identity and excludes unknown measurements", () => {
+    const points = chartPoints(
+      ["label", "value"],
+      [
+        ["a", null],
+        ["b", 3],
+        ["c", Infinity],
+      ],
+      { kind: "bar", x: "label", y: "value", series: "" },
+    );
+    expect(points).toEqual([{ label: "b", series: "value", value: 3, row: 1 }]);
+    expect(chartDomain(points)).toEqual({ min: 0, max: 3 });
+  });
+  it("keeps zero in a signed domain", () => {
+    expect(chartDomain([{ label: "a", value: -5, series: "value", row: 0 }])).toEqual({
+      min: -5,
+      max: 0,
+    });
+  });
+  it("quotes CSV cells without losing punctuation", () => {
+    expect(csv(["text"], [['a,"b"\n']])).toBe('"text"\r\n"a,""b""\n"');
+  });
+});

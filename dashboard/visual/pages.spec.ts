@@ -54,6 +54,8 @@ async function openViewing(page: Page): Promise<void> {
 
 const shots: readonly Shot[] = [
   { name: "overview", route: "#/", shows: "Good evening" },
+  { name: "insights", route: "#/insights", shows: "Conversations by week" },
+  { name: "insights-explore", route: "#/insights?tab=explore", shows: "Build a query" },
   { name: "search", route: "#/search?q=checkout", shows: "Fix the flaky checkout test" },
   { name: "chats", route: "#/search", shows: "Every chat Mash has indexed" },
   {

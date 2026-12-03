@@ -1,0 +1,17 @@
+<script module lang="ts">
+import { defineMeta } from "@storybook/addon-svelte-csf";
+import Insights from "../../components/Insights.svelte";
+
+const { Story } = defineMeta({
+  title: "Pages/Insights",
+  component: Insights,
+  args: { params: "" },
+});
+</script>
+<Story name="Overview" />
+<Story name="Explore" args={{ params: "tab=explore" }} />
+<Story name="Saved reports" args={{ params: "tab=saved" }} />
+<Story name="Repeated instructions" args={{ params: "report=repeated-instructions" }} />
+<Story name="Open questions" args={{ params: "report=open-questions" }} />
+<Story name="Model assistance off" args={{ params: "report=experiments" }} />
+<Story name="Phone" tags={["phone"]} globals={{ viewport: { value: "phone" } }} />

@@ -2,7 +2,9 @@
 // same parsers the dashboard reads `mash dash` with. A story never shows real
 // chats; what the demo lacks is made up here, in the demo's own world.
 import { respond } from "../demo/backend";
+import { insightFixture } from "../demo/insights";
 import { type Catalog, parseCatalog } from "../lib/api";
+import { activityQuery, defaultInsightFilters } from "../lib/insightQueries";
 import { type NativeRecord, parseRecordPage, type Revision } from "../lib/records";
 import type { Answer, ReadPath } from "../lib/routes";
 import { type Machine, parseMachines } from "../lib/services.svelte";
@@ -10,6 +12,12 @@ import type { ChatSummary } from "../lib/types";
 
 /** The clock every fixture is dated from; the visual baselines stop it. */
 export const now = Date.now();
+const insightQuery = activityQuery(defaultInsightFilters());
+export const insightResult = {
+  ...insightFixture(insightQuery.sql, insightQuery.parameters, now),
+  visualization: insightQuery.chart ?? null,
+  warnings: [],
+};
 
 /** The demo's answer to one read, as `mash dash` would send it. */
 export function demoAnswer<P extends ReadPath>(path: P, query = ""): Answer<P> {

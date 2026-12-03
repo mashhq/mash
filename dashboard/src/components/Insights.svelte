@@ -1,0 +1,209 @@
+<script lang="ts">
+import { createQuery, useQueryClient } from "@tanstack/svelte-query";
+import ArrowRightIcon from "phosphor-svelte/lib/ArrowRightIcon";
+import ChartBarIcon from "phosphor-svelte/lib/ChartBarIcon";
+import XIcon from "phosphor-svelte/lib/XIcon";
+import Icon from "$lib/components/Icon.svelte";
+import * as Dialog from "$lib/components/ui/dialog";
+import * as Select from "$lib/components/ui/select";
+import type { ChartSettings } from "../lib/insightChart";
+import {
+  builtInQuery,
+  defaultInsightFilters,
+  evidenceQuery,
+  repeatedEvidenceQuery,
+  reportKinds,
+} from "../lib/insightQueries";
+import { reportListOptions } from "../lib/insightReports";
+import {
+  type InsightQuery,
+  type InsightResult,
+  insightStatusOptions,
+  runInsight,
+} from "../lib/insights";
+import { onChange } from "../lib/live";
+import { stableRead } from "../lib/queries";
+import CommandCopy from "./CommandCopy.svelte";
+import InsightEditor from "./InsightEditor.svelte";
+import InsightFilters from "./InsightFilters.svelte";
+import InsightInterpret from "./InsightInterpret.svelte";
+import InsightReports from "./InsightReports.svelte";
+import InsightResultView from "./InsightResult.svelte";
+import InsightSave from "./InsightSave.svelte";
+import InsightTable from "./InsightTable.svelte";
+import QueryError from "./QueryError.svelte";
+
+let { params }: { params: string } = $props();
+const client = useQueryClient();
+const status = createQuery(() => insightStatusOptions);
+const tab = $derived(new URLSearchParams(params).get("tab") ?? "overview");
+const report = $derived(new URLSearchParams(params).get("report") ?? "activity");
+const reportInfo = $derived(reportKinds.find((item) => item.id === report));
+let filters = $state(defaultInsightFilters());
+let scope = $state<"local" | "shared">("local");
+let scopeInitialized = $state(false);
+let submitted = $state<InsightQuery | null>(null);
+let requestId = $state(0);
+let cancelled = $state(false);
+let invalidated = $state(false);
+let saving = $state<InsightQuery | null>(null);
+let draft = $state<InsightQuery | undefined>();
+let savedNotice = $state("");
+let loadedReport = $state("");
+let evidenceOpen = $state(false);
+let evidence = $state<InsightQuery | null>(null);
+const result = createQuery(() => ({
+  ...stableRead,
+  queryKey: ["insights", "query", submitted, requestId],
+  enabled: submitted !== null && status.data?.available === true,
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    submitted ? runInsight(submitted, signal) : Promise.reject(new Error("Choose a query.")),
+}));
+const evidenceResult = createQuery(() => ({
+  ...stableRead,
+  queryKey: ["insights", "evidence", evidence, requestId],
+  enabled: evidenceOpen && evidence !== null,
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    evidence ? runInsight(evidence, signal) : Promise.reject(new Error("Choose evidence.")),
+}));
+let displayed = $state<InsightResult | null>(null);
+$effect(() => {
+  if (result.data) displayed = result.data;
+});
+$effect(() => {
+  if (status.data && !scopeInitialized) {
+    scope = status.data.defaultScope;
+    scopeInitialized = true;
+  }
+  if (status.data?.available && tab === "overview" && loadedReport !== report) {
+    loadedReport = report;
+    displayed = null;
+    const query = builtInQuery(report, filters);
+    submitted = query ? { ...query, scope } : null;
+    requestId += 1;
+  }
+});
+$effect(() =>
+  onChange(() => {
+    void client.cancelQueries({ queryKey: ["insights", "query"] });
+    displayed = null;
+    submitted = null;
+    evidence = null;
+    evidenceOpen = false;
+    invalidated = true;
+    client.removeQueries({ queryKey: ["insights", "query"] });
+    client.removeQueries({ queryKey: ["insights", "evidence"] });
+  }),
+);
+function run(query: InsightQuery): void {
+  cancelled = false;
+  invalidated = false;
+  submitted = { ...query, scope };
+  requestId += 1;
+}
+function cancel(): void {
+  void client.cancelQueries({ queryKey: ["insights", "query"] });
+  cancelled = true;
+}
+function save(settings: ChartSettings): void {
+  if (!displayed) return;
+  saving = {
+    scope,
+    sql: displayed.provenance.sql,
+    parameters: displayed.provenance.parameters,
+    chart: {
+      type: settings.kind,
+      x: settings.x,
+      y: settings.y,
+      color: settings.series || null,
+      title: displayed.visualization?.title ?? "My analysis",
+    },
+  };
+}
+function showEvidence(row: number): void {
+  const parameters = displayed?.provenance.parameters ?? {};
+  const end = new Date(String(parameters.to));
+  end.setUTCDate(end.getUTCDate() - 1);
+  const active = {
+    since: String(parameters.from).slice(0, 10),
+    until: end.toISOString().slice(0, 10),
+    project: String(parameters.project ?? ""),
+    agent: String(parameters.agent ?? ""),
+    machine: String(parameters.machine ?? ""),
+  };
+  const cells = displayed?.rows[row];
+  const columns = displayed?.columns.map((column) => column.name) ?? [];
+  for (const key of ["agent", "project", "machine"] as const) {
+    const value = cells?.[columns.indexOf(key)];
+    if (typeof value === "string") active[key] = value;
+  }
+  const week = cells?.[columns.indexOf("week")];
+  if (typeof week === "string") {
+    active.since = [active.since, week.slice(0, 10)].sort()[1] ?? active.since;
+    const end = new Date(week);
+    end.setUTCDate(end.getUTCDate() + 6);
+    active.until = [active.until, end.toISOString().slice(0, 10)].sort()[0] ?? active.until;
+  }
+  const instruction = cells?.[columns.indexOf("instruction")];
+  evidence = {
+    ...(typeof instruction === "string"
+      ? repeatedEvidenceQuery(active, instruction)
+      : evidenceQuery(active)),
+    scope,
+  };
+  evidenceOpen = true;
+}
+</script>
+
+<div class="insights">
+  <header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div><span class="powered">Powered by Mashlytics</span></header>
+  <nav aria-label="Insights pages"><a href="#/insights" aria-current={tab === "overview" ? "page" : undefined}>Overview</a><a href="#/insights?tab=explore" aria-current={tab === "explore" ? "page" : undefined}>Explore</a><a href="#/insights?tab=saved" aria-current={tab === "saved" ? "page" : undefined}>Saved reports</a></nav>
+  <QueryError title="Could not check Mashlytics" query={status} />
+  {#if status.isPending}<p role="status">Checking Mashlytics…</p>
+  {:else if status.data && !status.data.available}<section class="setup"><Icon icon={ChartBarIcon} size={36} /><h2>Set up Mashlytics</h2><p>{status.data.message}</p><p>Install the optional analytics runtime from your Mash source checkout. It requires a matching source-built Mash.</p><CommandCopy text="just analytics-install" /><p><a href="https://getmash.io/insights/" target="_blank" rel="noreferrer">Read the Insights setup guide</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
+  {:else if status.data?.available}
+    <div class="source-scope"><Select.Root type="single" value={scope} onValueChange={(value) => { if (value === "local" || value === "shared") { scope = value; displayed = null; submitted = null; loadedReport = ""; } }}><Select.Trigger aria-label="Analytics source">{scope === "local" ? "This machine’s index" : "Shared index"}</Select.Trigger><Select.Content><Select.Item value="local" label="This machine’s index" /><Select.Item value="shared" label="Shared index" /></Select.Content></Select.Root></div>
+    {#if tab === "saved"}{#key scope}<InsightReports {scope} />{/key}
+    {:else}
+      <InsightFilters value={filters} onchange={(value) => filters = value} />
+      {#if tab === "explore"}{#key scope}<InsightInterpret kind="sql" {filters} {scope} onsql={(sql) => draft = { sql, parameters: {} }} />{/key}<InsightEditor {filters} {...draft ? { initial: draft } : {}} running={result.isFetching} onrun={run} oncancel={cancel} />
+      {:else}
+        <div class="section-heading"><div><h2>{reportInfo?.title ?? "Activity"}</h2><p>{reportInfo?.description}</p></div>{#if builtInQuery(report, filters)}<button class="btn" type="button" disabled={result.isFetching} onclick={() => { const query = builtInQuery(report, filters); if (query) run(query); }}>{result.isFetching ? "Refreshing…" : "Refresh"}</button>{/if}</div>
+        {#if report === "repeated-instructions"}<p>Exact repeated user messages. Review their context before treating them as reusable instructions.</p>{/if}
+        {#if report === "open-questions"}<p>Explicit open-question memories with their supporting messages. Project and agent filters use the linked conversations.</p>{/if}
+        {#if report === "recurring-problems" || report === "experiments"}{#key `${report}:${scope}`}<InsightInterpret kind={report === "experiments" ? "experiments" : "recurring_problems"} {filters} {scope} />{/key}{/if}
+      {/if}
+      <QueryError title="Could not run the analysis" query={result} />
+      {#if result.isFetching}<p role="status">Reading canonical history… <button class="btn sm" type="button" onclick={cancel}>Cancel</button></p>{/if}
+      {#if cancelled}<p role="status">Query cancelled. The previous result remains below.</p>{/if}
+      {#if invalidated}<p role="status">History changed. Previous results have been cleared. Run the analysis again to read the current history.</p>{/if}
+      {#if savedNotice}<p role="status">{savedNotice} <a href="#/insights?tab=saved">Open saved reports</a></p>{/if}
+      {#if displayed}<InsightResultView result={displayed} shared={scope === "shared"} onsave={save} {...tab === "overview" && (report === "activity" || report === "repeated-instructions") ? { onevidence: showEvidence } : {}} />{/if}
+      {#if tab === "overview" && (report === "repeated-instructions" || report === "open-questions")}<details><summary>Find related patterns with your model</summary>{#key `${report}:${scope}`}<InsightInterpret kind={report === "repeated-instructions" ? "repeated_instructions" : "open_questions"} {filters} {scope} />{/key}</details>{/if}
+      {#if tab === "overview"}<section class="reports" aria-label="Reports">{#each reportKinds as item (item.id)}<a href="#/insights?report={item.id}"><h3>{item.title}<Icon icon={ArrowRightIcon} size={16} /></h3><p>{item.description}</p></a>{/each}</section>{/if}
+    {/if}
+  {/if}
+</div>
+
+{#if saving}<InsightSave query={saving} onclose={() => saving = null} onsaved={(report) => { savedNotice = `Saved ${report.definition.name}.`; saving = null; void client.invalidateQueries({ queryKey: reportListOptions.queryKey }); }} />{/if}
+
+<Dialog.Root bind:open={evidenceOpen}><Dialog.Content class="w-[min(900px,96vw)] max-h-[90vh] overflow-auto p-5" aria-describedby={undefined}><div class="section-heading"><Dialog.Title>Supporting conversations</Dialog.Title><Dialog.Close class="btn icon" aria-label="Close evidence"><Icon icon={XIcon} size={16} /></Dialog.Close></div><QueryError title="Could not read evidence" query={evidenceResult} />{#if evidenceResult.isFetching}<p>Loading conversations…</p>{:else if evidenceResult.data}<InsightTable result={evidenceResult.data} shared={scope === "shared"} />{/if}</Dialog.Content></Dialog.Root>
+
+<style>
+  .insights { display: grid; gap: 24px; min-width: 0; padding-bottom: 30px; }
+  .heading, .section-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+  h1 { display: flex; align-items: center; gap: 10px; font-size: 28px; margin: 0; letter-spacing: -0.035em; }
+  h2 { font-size: 18px; margin: 0; }
+  p { color: var(--text-muted); font-size: 13px; line-height: 1.6; margin: 6px 0 0; }
+  .powered { color: var(--text-faint); font-size: 11px; }
+  .source-scope { max-width: 240px; }
+  nav { display: flex; gap: 24px; border-bottom: var(--border-divider); }
+  nav a { padding: 10px 0 12px; font-size: 13px; color: var(--text-muted); text-decoration: none; }
+  nav a[aria-current] { color: var(--text-strong); border-bottom: 2px solid var(--accent); }
+  .setup { text-align: center; padding: 60px 24px; border: var(--border-outline); border-radius: var(--radius-box); }
+  .setup p { max-width: 500px; margin: 12px auto 20px; }
+  .reports { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .reports a { display: block; padding: 20px; border: var(--border-outline); border-radius: var(--radius-box); text-decoration: none; background: var(--surface-rail); }
+  .reports a:hover { background: var(--surface-raised); }
+  h3 { display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--text-strong); margin: 0; }
+</style>

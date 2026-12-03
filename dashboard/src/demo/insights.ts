@@ -1,0 +1,228 @@
+import type { SavedReport } from "../lib/insightReports";
+import {
+  type InsightResult,
+  object,
+  parseChart,
+  parseParameters,
+  type Scalar,
+  text,
+} from "../lib/insights";
+import { chats, localMachine } from "./history";
+
+const DAY = 86_400_000;
+const source = {
+  id: "demo",
+  node: localMachine,
+  revision: 1,
+  record_revision: "demo-1",
+  schema_version: 62,
+  coverage: "complete" as const,
+};
+const reports = new Map<string, SavedReport>();
+let serial = 1;
+
+const insightSchemaFixture = {
+  format_version: 1,
+  tables: [
+    {
+      name: "chats",
+      description: "One canonical conversation per source and id.",
+      columns: ["source_id", "id", "agent", "title", "project", "started_at"].map((name) => ({
+        name,
+        type: name === "started_at" ? "TIMESTAMPTZ" : "VARCHAR",
+        description: "",
+      })),
+    },
+    {
+      name: "messages",
+      description: "Join conversations on source_id and chat_id.",
+      columns: ["source_id", "id", "chat_id", "role", "content", "created_at"].map((name) => ({
+        name,
+        type: "VARCHAR",
+        description: "",
+      })),
+    },
+    {
+      name: "sources",
+      description: "Source revisions and known coverage.",
+      columns: ["id", "node", "revision", "coverage"].map((name) => ({
+        name,
+        type: "VARCHAR",
+        description: "",
+      })),
+    },
+  ],
+};
+
+export function insightFixture(
+  sql: string,
+  parameters: Readonly<Record<string, Scalar>>,
+  now: number,
+): InsightResult {
+  const selected = chats.filter((chat) => {
+    const time = now - chat.daysAgo * DAY;
+    return (
+      (!parameters.from || time >= new Date(String(parameters.from)).getTime()) &&
+      (!parameters.to || time < new Date(String(parameters.to)).getTime()) &&
+      (!parameters.project || chat.project === parameters.project) &&
+      (!parameters.agent || chat.agent === parameters.agent) &&
+      (!parameters.machine || chat.machine === parameters.machine)
+    );
+  });
+  let names: string[];
+  let rows: Scalar[][];
+  if (sql.includes("AS chat_id")) {
+    names = ["chat_id", "node_id", "title", "agent", "project", "started_at"];
+    rows = selected.map((chat) => [
+      chat.id,
+      chat.machine,
+      chat.title,
+      chat.agent,
+      chat.project,
+      new Date(now - chat.daysAgo * DAY).toISOString(),
+    ]);
+  } else if (sql.includes("AS instruction") || sql.includes("AS memory_id")) {
+    names = sql.includes("AS instruction")
+      ? ["instruction", "occurrences", "conversations"]
+      : ["memory_id", "question", "recorded_at", "chat_id", "message_id", "node_id"];
+    rows = [];
+  } else {
+    const group = /AS (week|agent|project|machine)/.exec(sql)?.[1] ?? "agent";
+    const measure = sql.includes("AS messages") ? "messages" : "conversations";
+    const buckets = new Map<string, { label: string; agent: string; value: number }>();
+    for (const chat of selected) {
+      const date = new Date(now - chat.daysAgo * DAY);
+      date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+      const label =
+        group === "week"
+          ? date.toISOString().slice(0, 10)
+          : group === "machine"
+            ? chat.machine
+            : group === "project"
+              ? chat.project
+              : chat.agent;
+      const key = `${label}:${group === "week" ? chat.agent : ""}`;
+      const bucket = buckets.get(key) ?? { label, agent: chat.agent, value: 0 };
+      bucket.value += measure === "messages" ? chat.messages.length : 1;
+      buckets.set(key, bucket);
+    }
+    names = group === "week" ? [group, "agent", measure] : [group, measure];
+    rows = [...buckets.values()]
+      .sort((a, b) => a.label.localeCompare(b.label))
+      .map((row) =>
+        group === "week" ? [row.label, row.agent, row.value] : [row.label, row.value],
+      );
+  }
+  return {
+    columns: names.map((name, index) => ({
+      name,
+      type: rows.some((row) => typeof row[index] === "number") ? "BIGINT" : "VARCHAR",
+    })),
+    rows,
+    truncated: false,
+    warnings: [
+      "Sample history. The demo supports the built-in query patterns; run custom SQL in your own Mash installation.",
+    ],
+    visualization: null,
+    provenance: {
+      snapshot_id: "demo-silver-1",
+      sources: [...new Set(chats.map((chat) => chat.machine))].map((node) => ({
+        ...source,
+        id: `demo-${node}`,
+        node,
+      })),
+      sql,
+      parameters,
+      executed_at: new Date(now).toISOString(),
+    },
+  };
+}
+
+export function insightDemo(
+  path: string,
+  body: unknown,
+  now: number,
+): { status: number; body: unknown } {
+  try {
+    if (path === "/api/insights/status")
+      return {
+        status: 200,
+        body: {
+          available: true,
+          message: "Mashlytics is ready.",
+          default_scope: "local",
+          shared_available: true,
+        },
+      };
+    if (path === "/api/insights/schema") return { status: 200, body: insightSchemaFixture };
+    const request = object(body);
+    if (path === "/api/insights/query") {
+      const sql = text(request.sql);
+      if (
+        !/\bFROM (chats|messages|memories)\b/i.test(sql) ||
+        /\b(drop|delete|update|insert|attach|copy)\b/i.test(sql)
+      )
+        throw new Error(
+          "This demo supports its built-in read-only query patterns. Try the visual query builder.",
+        );
+      const result = insightFixture(sql, parseParameters(request.parameters), now);
+      return { status: 200, body: { ...result, visualization: parseChart(request.chart) } };
+    }
+    if (path !== "/api/insights/reports")
+      throw new Error("This analysis is unavailable in the demo.");
+    const action = text(request.action);
+    if (action === "list")
+      return { status: 200, body: { reports: [...reports.values()], deleted: null } };
+    const id = typeof request.id === "string" ? request.id : "";
+    const existing = reports.get(id);
+    if (action === "get")
+      return { status: 200, body: { reports: existing ? [existing] : [], deleted: null } };
+    if (id && (!existing || existing.revision !== request.expected_revision))
+      throw new Error("This report changed. Reopen it before trying again.");
+    if (action === "delete") {
+      reports.delete(id);
+      return { status: 200, body: { reports: [], deleted: id } };
+    }
+    if (action === "refresh" && existing) {
+      const result = insightFixture(existing.definition.sql, existing.definition.parameters, now);
+      const next = {
+        ...existing,
+        result: { ...result, visualization: existing.definition.chart },
+        needs_refresh: false,
+        revision: existing.revision + 1,
+      };
+      reports.set(id, next);
+      return { status: 200, body: { reports: [next], deleted: null } };
+    }
+    const definition =
+      action === "duplicate" && existing
+        ? { ...existing.definition, name: text(request.name) }
+        : request.definition;
+    const next = {
+      id: action === "duplicate" || !id ? String(serial++).padStart(32, "0") : id,
+      revision: (existing?.revision ?? 0) + 1,
+      created_at: new Date(now).toISOString(),
+      updated_at: new Date(now).toISOString(),
+      definition,
+      result: null,
+      needs_refresh: true,
+    };
+    // The production parser checks fixtures at the same boundary as real responses.
+    return { status: 200, body: { reports: [store(next)], deleted: null } };
+  } catch (error) {
+    return {
+      status: 400,
+      body: {
+        error: { message: error instanceof Error ? error.message : "Invalid demo request." },
+      },
+    };
+  }
+}
+
+import { parseReport } from "../lib/insightReports";
+
+function store(value: unknown): SavedReport {
+  const report = parseReport(value);
+  reports.set(report.id, report);
+  return report;
+}
