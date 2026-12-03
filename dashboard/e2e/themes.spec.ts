@@ -6,7 +6,7 @@ function requestedOptions(value: unknown): ThemeOptions {
   return (value as { request: ThemeOptions }).request;
 }
 
-async function fixture(page: Page): Promise<void> {
+async function fixture(page: Page, longTitle = ""): Promise<void> {
   await page.addInitScript(() => {
     let change: ((event: MessageEvent) => void) | undefined;
     class Events {
@@ -34,22 +34,25 @@ async function fixture(page: Page): Promise<void> {
     if (["/api/insights/chats", "/api/insights/analysis", "/api/insights/reports"].includes(path)) {
       const body: unknown = route.request().postDataJSON();
       const response = await page.evaluate(
-        async ({ path, body }) => {
+        async ({ path, body, longTitle }) => {
           const fixturePath = "/src/demo/themes.ts";
           const modelPath = "/src/lib/themes.ts";
           const fixtures = await import(/* @vite-ignore */ fixturePath);
           const { parseThemeOptions } = await import(/* @vite-ignore */ modelPath);
           const request = body as { action?: string; request?: unknown } | null;
           if (path.endsWith("/chats")) return fixtures.themeCatalogFixture(Date.now());
-          if (path.endsWith("/analysis"))
-            return fixtures.themeFixture(parseThemeOptions(request?.request), Date.now());
+          if (path.endsWith("/analysis")) {
+            const result = fixtures.themeFixture(parseThemeOptions(request?.request), Date.now());
+            if (longTitle && result.units?.length) result.units[0].title = longTitle;
+            return result;
+          }
           if (request?.action === "list")
             return { reports: fixtures.themeSavedFixtures(), deleted: null };
           return (
             fixtures.themeDemo(path, request, Date.now())?.body ?? { reports: [], deleted: null }
           );
         },
-        { path, body },
+        { path, body, longTitle },
       );
       return route.fulfill({ json: response });
     }
@@ -309,9 +312,28 @@ test("phone configures categories, reads cosine evidence and saves display names
 });
 
 test("qualification keeps excluded evidence and a source-safe comparison", async ({ page }) => {
-  await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const longTitle =
+    "Review the indexing performance and the remaining work before the next release. ".repeat(12);
+  await fixture(page, longTitle);
   await page.goto("/#/insights?tab=themes");
   await page.getByRole("button", { name: "See themes", exact: true }).click();
+  const supportingTitle = page.locator(".supporting a span").first();
+  await expect(supportingTitle).toHaveText(longTitle.trim());
+  expect(
+    await supportingTitle.evaluate(
+      (node) =>
+        node.getBoundingClientRect().height <=
+        Number.parseFloat(getComputedStyle(node).lineHeight) * 3 + 1,
+    ),
+  ).toBe(true);
+  await expect(page.locator(".supporting a").first()).toHaveAttribute("href", /#\/chat\//);
+  expect(
+    await page
+      .locator(".supporting a svg")
+      .first()
+      .evaluate((node) => node.getBoundingClientRect().width),
+  ).toBeGreaterThanOrEqual(14);
   await page.getByRole("button", { name: "Refine", exact: true }).click();
   await page.getByRole("button", { name: /What counts as a theme/ }).click();
   await page.getByLabel("Minimum chats", { exact: true }).fill("10000");
@@ -329,9 +351,11 @@ test("qualification keeps excluded evidence and a source-safe comparison", async
     /#\/chat\/.*node=/,
   );
   await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Details and comparison", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("Both use the same source revisions");
   await expect(page.getByRole("dialog")).toContainText("min_chats");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.keyboard.press("Escape");
   await page.evaluate(() => Reflect.get(window, "themeHistoryChanged")());
   await expect(

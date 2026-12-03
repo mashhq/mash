@@ -284,6 +284,8 @@ function exportTable(): void {
   .result-heading, .scope, .plot-heading, .reanalyse { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .scope { border: var(--border-outline); border-radius: var(--radius-7); padding: 12px; font-size: 13px; }
   .scope > div, .plot-heading > div { display: flex; gap: 6px; }
+  .scope > div { flex-wrap: wrap; min-width: 0; }
+  .scope > span { min-width: 0; overflow-wrap: anywhere; }
   h2 { font-size: 26px; letter-spacing: -0.035em; margin: 0; }
   p { color: var(--text-muted); line-height: 1.6; margin: 6px 0; font-size: 13px; }
   .plot { border: var(--border-outline); border-radius: var(--radius-9); padding: 18px; background: var(--surface-rail); min-width: 0; }
@@ -308,7 +310,7 @@ function exportTable(): void {
   .supporting { margin-top: 22px; border-top: var(--border-divider); padding-top: 14px; }
   h4 { margin: 0; font-size: 13px; color: var(--text-muted); font-weight: var(--weight-label); }
   .supporting a { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 13px 0; border-bottom: var(--border-divider); text-decoration: none; color: var(--text-body); font-size: 13px; }
-  .supporting a span { overflow-wrap: anywhere; }
+  .supporting a span { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   .supporting a:hover { color: var(--text-strong); }
   .term-detail { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .term-detail strong { color: var(--text-strong); }
