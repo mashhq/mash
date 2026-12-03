@@ -49,10 +49,11 @@ def invoke(
             command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             env=environment,
         ) as process:
             output = bytearray()
+            errors = bytearray()
             overflow = threading.Event()
 
             def read_output() -> None:
@@ -70,10 +71,19 @@ def invoke(
                 except (BrokenPipeError, OSError):
                     pass  # The worker may exit before reading a rejected request.
 
+            def read_errors() -> None:
+                assert process.stderr is not None
+                errors.extend(process.stderr.read(64 * 1024 + 1))
+                if len(errors) > 64 * 1024:
+                    overflow.set()
+                    process.kill()
+
             reader = threading.Thread(target=read_output)
             writer = threading.Thread(target=write_input)
+            error_reader = threading.Thread(target=read_errors)
             reader.start()
             writer.start()
+            error_reader.start()
             try:
                 while True:
                     if cancel_event is not None and cancel_event.is_set():
@@ -90,13 +100,14 @@ def invoke(
                         continue
                 reader.join()
                 writer.join()
+                error_reader.join()
                 if overflow.is_set():
                     raise AnalyticsError(
                         "result_too_large", "Analysis output exceeds its byte limit."
                     )
                 if process.returncode:
                     try:
-                        failure = CommandFailure.model_validate_json(output)
+                        failure = CommandFailure.model_validate_json(output or errors)
                     except ValidationError:
                         failure = None
                     if failure is not None:
@@ -111,6 +122,7 @@ def invoke(
                     process.wait()
                 reader.join()
                 writer.join()
+                error_reader.join()
     except OSError as error:
         raise AnalyticsError(
             "analysis_unavailable", "Could not start the analytical worker."
