@@ -1,0 +1,155 @@
+"""One chart specification for notebooks and offline exports."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import orjson
+import vl_convert
+
+from .errors import AnalyticsError
+from .models import ChartSpec
+
+if TYPE_CHECKING:
+    from .result import QueryResult
+
+NUMERIC_TYPES = (
+    "INT",
+    "BIGINT",
+    "SMALLINT",
+    "TINYINT",
+    "HUGEINT",
+    "UBIGINT",
+    "DECIMAL",
+    "DOUBLE",
+    "FLOAT",
+)
+
+
+class Chart:
+    def __init__(self, result: QueryResult, specification: ChartSpec):
+        self.result = result
+        self.specification = specification
+        columns = {column.name: column for column in result.columns}
+        fields = [specification.x, specification.y]
+        if specification.color is not None:
+            fields.append(specification.color)
+        if any(field not in columns for field in fields):
+            raise AnalyticsError(
+                "invalid_chart", "Chart fields must name result columns."
+            )
+        if specification.type == "heatmap" and specification.color is None:
+            raise AnalyticsError("invalid_chart", "A heatmap requires a color column.")
+        if specification.type != "heatmap" and not columns[
+            specification.y
+        ].type.startswith(NUMERIC_TYPES):
+            raise AnalyticsError("invalid_chart", "The y column must be numeric.")
+
+    def to_dict(self) -> dict:
+        """Return a Vega-Lite specification containing only inline result data."""
+        columns = {column.name: column for column in self.result.columns}
+
+        def encoding(field: str) -> dict:
+            kind = "nominal"
+            if columns[field].type.startswith(NUMERIC_TYPES):
+                kind = "quantitative"
+            elif columns[field].type.startswith(("DATE", "TIMESTAMP")):
+                kind = "temporal"
+            # Vega field access treats punctuation as paths unless escaped.
+            escaped = (
+                field.replace("\\", "\\\\")
+                .replace(".", "\\.")
+                .replace("[", "\\[")
+                .replace("]", "\\]")
+            )
+            return {"field": escaped, "type": kind, "title": field}
+
+        spec = self.specification
+        channels = {"x": encoding(spec.x), "y": encoding(spec.y)}
+        if spec.color is not None:
+            channels["color"] = encoding(spec.color)
+        if spec.type == "bar":
+            channels["y"]["stack"] = None
+        mark = {"scatter": "point", "heatmap": "rect", "stacked_bar": "bar"}.get(
+            spec.type, spec.type
+        )
+        result = {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "width": 640,
+            "height": 360,
+            "data": {
+                "values": [
+                    dict(zip(columns, row, strict=True)) for row in self.result.rows
+                ]
+            },
+            "mark": {"type": mark, "tooltip": True},
+            "encoding": channels,
+            "config": {
+                "background": "#141311",
+                "view": {"stroke": None},
+                "axis": {
+                    "labelColor": "#e2ddd2",
+                    "titleColor": "#f3efe6",
+                    "gridColor": "#38352e",
+                },
+                "legend": {"labelColor": "#e2ddd2", "titleColor": "#f3efe6"},
+                "title": {"color": "#f3efe6"},
+                "range": {
+                    "category": ["#f0be3c", "#77b9cf", "#bd9bd5", "#8dc69c", "#ed9478"]
+                },
+                "mark": {"color": "#f0be3c"},
+            },
+            "usermeta": {"mashlytics": self.result.provenance.model_dump()},
+        }
+        if spec.title is not None:
+            result["title"] = spec.title
+        return result
+
+    def _repr_mimebundle_(self, include=None, exclude=None) -> dict:
+        return {"image/svg+xml": self.to_svg()}
+
+    def to_svg(self) -> str:
+        return vl_convert.vegalite_to_svg(self.to_dict(), allowed_base_urls=[])
+
+    def to_png(self) -> bytes:
+        return vl_convert.vegalite_to_png(self.to_dict(), scale=2, allowed_base_urls=[])
+
+    def to_html(self) -> str:
+        # Escape HTML-sensitive characters before the spec is placed in a script.
+        serialized = orjson.dumps(self.to_dict()).decode()
+        serialized = (
+            serialized.replace("<", "\\u003c")
+            .replace(">", "\\u003e")
+            .replace("&", "\\u0026")
+        )
+        bundle = vl_convert.javascript_bundle("window.vegaEmbed = vegaEmbed;").replace(
+            "</script", "<\\/script"
+        )
+        return (
+            '<!doctype html><html><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            "<title>Mash Insights</title>"
+            "<style>body{margin:0;padding:24px;background:#141311;color:#f3efe6;"
+            "font-family:system-ui}#chart{max-width:100%;overflow:auto}</style>"
+            '</head><body><main id="chart" aria-label="Analytical chart"></main>'
+            f'<script>{bundle}</script><script type="application/json" id="spec">'
+            f"{serialized}</script><script>"
+            'vegaEmbed("#chart",JSON.parse(document.getElementById("spec").textContent),'
+            '{actions:false,renderer:"svg"});</script></body></html>'
+        )
+
+    def save(self, path: str | Path) -> None:
+        """Export SVG, PNG or a self-contained interactive HTML document."""
+        destination = Path(path)
+        suffix = destination.suffix.lower()
+        if suffix == ".png":
+            destination.write_bytes(self.to_png())
+        elif suffix == ".svg":
+            destination.write_text(self.to_svg(), encoding="utf-8")
+        elif suffix == ".html":
+            destination.write_text(self.to_html(), encoding="utf-8")
+        else:
+            raise AnalyticsError(
+                "invalid_export", "Choose an .svg, .png or .html file."
+            )

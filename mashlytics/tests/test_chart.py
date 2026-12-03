@@ -1,0 +1,40 @@
+import pytest
+
+from mashlytics import AnalyticsError, connect
+
+
+def test_chart_exports_and_notebook(snapshot, tmp_path):
+    with connect(snapshot=snapshot) as session:
+        result = session.sql("SELECT agent, count(*) AS n FROM chats GROUP BY agent")
+    chart = result.chart(kind="bar", x="agent", y="n", title="Agent activity")
+    assert chart.to_dict()["usermeta"]["mashlytics"]["snapshot_id"] == "fixture-v1"
+    for extension in ("svg", "png", "html"):
+        path = tmp_path / f"chart.{extension}"
+        chart.save(path)
+        assert path.stat().st_size > 100
+    assert "<svg" in chart._repr_mimebundle_()["image/svg+xml"]
+    assert (tmp_path / "chart.png").read_bytes().startswith(b"\x89PNG")
+    assert "<script src=" not in (tmp_path / "chart.html").read_text()
+    result.save_csv(tmp_path / "data.csv")
+    assert "agent,n" in (tmp_path / "data.csv").read_text()
+    assert len(result.to_pandas()) == 2
+
+
+def test_chart_rejects_bad_columns(snapshot):
+    with connect(snapshot=snapshot) as session:
+        result = session.sql("SELECT agent, count(*) AS n FROM chats GROUP BY agent")
+    with pytest.raises(AnalyticsError):
+        result.chart(kind="bar", x="missing", y="n")
+    with pytest.raises(AnalyticsError):
+        result.chart(kind="line", x="n", y="agent")
+
+
+def test_untrusted_labels_are_escaped(snapshot):
+    with connect(snapshot=snapshot) as session:
+        result = session.sql(
+            "SELECT $label AS category, 1 AS n",
+            {"label": "</script><img src=x onerror=alert(1)>"},
+        )
+    chart = result.chart(kind="bar", x="category", y="n")
+    assert "<img src=x" not in chart.to_svg()
+    assert "</script><img" not in chart.to_html()

@@ -1,0 +1,45 @@
+"""The analytical contract is independent of silver's physical tables."""
+
+from .models import Chat, Column, Evidence, Memory, Message, Record, Source, Turn
+
+TABLES: dict[str, tuple[type[Record], str]] = {
+    "sources": (Source, "Snapshot source revisions and known coverage."),
+    "chats": (Chat, "One conversation per source_id and id."),
+    "messages": (
+        Message,
+        "Canonical messages. Join chats using source_id and chat_id.",
+    ),
+    "turns": (Turn, "Derived conversation turns, scoped to source_id."),
+    "memories": (Memory, "Current, non-forgotten memory records."),
+    "evidence": (Evidence, "Valid canonical evidence supporting memory revisions."),
+}
+TIMESTAMPS = {"started_at", "updated_at", "created_at", "recorded_at"}
+INTEGERS = {"revision", "ordinal", "schema_version"}
+
+
+class Table(Record):
+    name: str
+    description: str
+    columns: list[Column]
+
+
+class Schema(Record):
+    format_version: int = 1
+    tables: list[Table]
+
+
+def describe_schema() -> Schema:
+    tables = []
+    for name, (model, description) in TABLES.items():
+        columns = []
+        for field in model.model_fields:
+            sql_type = "VARCHAR"
+            if field in TIMESTAMPS:
+                sql_type = "TIMESTAMP WITH TIME ZONE"
+            elif field in INTEGERS:
+                sql_type = "BIGINT"
+            elif field == "closed":
+                sql_type = "BOOLEAN"
+            columns.append(Column(name=field, type=sql_type))
+        tables.append(Table(name=name, description=description, columns=columns))
+    return Schema(tables=tables)
