@@ -60,6 +60,7 @@ fn test_configuration(
         embeddings: config::Embeddings::default(),
         reranking: config::Reranking::default(),
         assistant: None,
+        analytics: config::Analytics::default(),
         records: crate::records::capture::Policy::default(),
         qdrant: config::QdrantConfig::default(),
         attachments: crate::attachments::Configuration::default(),

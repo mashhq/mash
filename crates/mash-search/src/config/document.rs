@@ -11,6 +11,7 @@ use crate::provider::{Provider, ProviderRoots};
 
 #[derive(Debug)]
 pub(super) struct ParsedDocument {
+    pub(super) analytics: super::Analytics,
     pub(super) embeddings: super::Embeddings,
     pub(super) reranking: super::Reranking,
     pub(super) assistant: Option<super::Assistant>,
@@ -29,6 +30,8 @@ pub(super) struct ParsedDocument {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct RawDocument {
+    #[serde(default)]
+    analytics: super::Analytics,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     agents: Option<RawAgents>,
     #[serde(default)]
@@ -186,6 +189,7 @@ pub(super) fn with_assistant(text: &str, assistant: super::Assistant) -> Result<
 
 /// Each table's own rules, before the rules that span tables.
 fn validate_tables(raw: &RawDocument) -> Result<(), AppError> {
+    raw.analytics.validate()?;
     raw.qdrant.validate()?;
     raw.embeddings.validate()?;
     raw.reranking.validate()?;
@@ -274,6 +278,7 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
         ));
     }
     Ok(ParsedDocument {
+        analytics: raw.analytics,
         embeddings: raw.embeddings,
         reranking: raw.reranking,
         assistant: raw.assistant,
