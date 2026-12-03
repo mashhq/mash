@@ -9,6 +9,7 @@ import orjson
 import vl_convert
 
 from .errors import AnalyticsError
+from .export import png_metadata, svg_metadata
 from .models import ChartSpec
 
 if TYPE_CHECKING:
@@ -45,6 +46,18 @@ class Chart:
             specification.y
         ].type.startswith(NUMERIC_TYPES):
             raise AnalyticsError("invalid_chart", "The y column must be numeric.")
+        if specification.type == "scatter" and not columns[
+            specification.x
+        ].type.startswith(NUMERIC_TYPES):
+            raise AnalyticsError(
+                "invalid_chart", "The scatter x column must be numeric."
+            )
+        if (
+            specification.type == "heatmap"
+            and specification.color is not None
+            and not columns[specification.color].type.startswith(NUMERIC_TYPES)
+        ):
+            raise AnalyticsError("invalid_chart", "Heatmap color must be numeric.")
 
     def to_dict(self) -> dict:
         """Return a Vega-Lite specification containing only inline result data."""
@@ -63,7 +76,10 @@ class Chart:
                 .replace("[", "\\[")
                 .replace("]", "\\]")
             )
-            return {"field": escaped, "type": kind, "title": field}
+            channel = {"field": escaped, "type": kind, "title": field}
+            if kind == "temporal":
+                channel["scale"] = {"type": "utc"}
+            return channel
 
         spec = self.specification
         channels = {"x": encoding(spec.x), "y": encoding(spec.y)}
@@ -71,6 +87,8 @@ class Chart:
             channels["color"] = encoding(spec.color)
         if spec.type == "bar":
             channels["y"]["stack"] = None
+            if spec.color is not None:
+                channels["xOffset"] = {"field": channels["color"]["field"]}
         mark = {"scatter": "point", "heatmap": "rect", "stacked_bar": "bar"}.get(
             spec.type, spec.type
         )
@@ -87,14 +105,33 @@ class Chart:
             "encoding": channels,
             "config": {
                 "background": "#141311",
+                "font": "sans-serif",
+                "padding": 20,
                 "view": {"stroke": None},
                 "axis": {
                     "labelColor": "#e2ddd2",
                     "titleColor": "#f3efe6",
                     "gridColor": "#38352e",
+                    "labelFontSize": 12,
+                    "titleFontSize": 13,
+                    "titlePadding": 16,
+                    "domain": False,
+                    "tickColor": "#38352e",
                 },
-                "legend": {"labelColor": "#e2ddd2", "titleColor": "#f3efe6"},
-                "title": {"color": "#f3efe6"},
+                "legend": {
+                    "labelColor": "#e2ddd2",
+                    "titleColor": "#f3efe6",
+                    "orient": "bottom",
+                    "labelFontSize": 12,
+                },
+                "title": {
+                    "color": "#f3efe6",
+                    "fontSize": 20,
+                    "anchor": "start",
+                    "offset": 24,
+                },
+                "line": {"strokeWidth": 2.5},
+                "bar": {"cornerRadiusEnd": 3},
                 "range": {
                     "category": ["#f0be3c", "#77b9cf", "#bd9bd5", "#8dc69c", "#ed9478"]
                 },
@@ -110,10 +147,12 @@ class Chart:
         return {"image/svg+xml": self.to_svg()}
 
     def to_svg(self) -> str:
-        return vl_convert.vegalite_to_svg(self.to_dict(), allowed_base_urls=[])
+        svg = vl_convert.vegalite_to_svg(self.to_dict(), allowed_base_urls=[])
+        return svg_metadata(svg, self.result.provenance)
 
     def to_png(self) -> bytes:
-        return vl_convert.vegalite_to_png(self.to_dict(), scale=2, allowed_base_urls=[])
+        png = vl_convert.vegalite_to_png(self.to_dict(), scale=2, allowed_base_urls=[])
+        return png_metadata(png, self.result.provenance)
 
     def to_html(self) -> str:
         # Escape HTML-sensitive characters before the spec is placed in a script.

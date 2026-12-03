@@ -14,6 +14,7 @@ from .errors import AnalyticsError
 from .models import Column, Limits, Provenance, Scalar, Snapshot
 from .result import QueryResult
 from .schema import TIMESTAMPS, describe_schema
+from .snapshot import validate_identity
 
 
 def scalar(value: object) -> Scalar:
@@ -32,23 +33,6 @@ def scalar(value: object) -> Scalar:
         "unsupported_result",
         "Cast nested, binary, interval or non-finite results to text.",
     )
-
-
-def validate_identity(snapshot: Snapshot) -> None:
-    sources = {source.id for source in snapshot.sources}
-    if len(sources) != len(snapshot.sources):
-        raise AnalyticsError("invalid_snapshot", "Duplicate source identity.")
-    chats = {(chat.source_id, chat.id) for chat in snapshot.chats}
-    for name in ("chats", "messages", "turns", "memories"):
-        records = getattr(snapshot, name)
-        keys = {(record.source_id, record.id) for record in records}
-        if len(keys) != len(records):
-            raise AnalyticsError("invalid_snapshot", f"Duplicate {name} identity.")
-        if any(record.source_id not in sources for record in records):
-            raise AnalyticsError("invalid_snapshot", "Unknown source identity.")
-    for record in [*snapshot.messages, *snapshot.turns]:
-        if (record.source_id, record.chat_id) not in chats:
-            raise AnalyticsError("invalid_snapshot", "Unknown conversation identity.")
 
 
 class Engine:
@@ -117,7 +101,13 @@ class Engine:
                 raise AnalyticsError("closed", "This analytics session is closed.")
             return self._query(sql, parameters, limits, cancel_event)
 
-    def _query(self, sql, parameters, limits, cancel_event) -> QueryResult:
+    def _query(
+        self,
+        sql: str,
+        parameters: dict[str, Scalar],
+        limits: Limits,
+        cancel_event: threading.Event | None,
+    ) -> QueryResult:
         if len(sql) > 100_000:
             raise AnalyticsError("invalid_query", "SQL exceeds 100,000 characters.")
         finished = threading.Event()
@@ -126,14 +116,18 @@ class Engine:
 
         def watch() -> None:
             while not finished.wait(0.005):
-                if cancel_event is not None and cancel_event.is_set():
+                if (
+                    not interrupted
+                    and cancel_event is not None
+                    and cancel_event.is_set()
+                ):
                     interrupted.append("cancelled")
-                    self.connection.interrupt()
-                    return
-                if time.monotonic() >= deadline:
+                if not interrupted and time.monotonic() >= deadline:
                     interrupted.append("timeout")
+                if interrupted:
+                    # Interruption just before DuckDB starts executing must also
+                    # cancel the execution that follows the admission check.
                     self.connection.interrupt()
-                    return
 
         if cancel_event is not None and cancel_event.is_set():
             raise AnalyticsError("cancelled", "The analysis was cancelled.")
@@ -152,22 +146,9 @@ class Engine:
                 raise AnalyticsError(
                     "duplicate_columns", "Give each output column a unique alias."
                 )
-            rows: list[list[Scalar]] = []
-            used_bytes = len(orjson.dumps([c.model_dump() for c in columns]))
-            truncated = False
-            while (raw_row := cursor.fetchone()) is not None:
-                row = [scalar(value) for value in raw_row]
-                used_bytes += len(orjson.dumps(row)) + 1
-                if len(rows) >= limits.max_rows or used_bytes > limits.max_bytes:
-                    truncated = True
-                    break
-                rows.append(row)
-            if interrupted:
-                raise AnalyticsError(interrupted[0], "The analysis was interrupted.")
-            return QueryResult(
+            result = QueryResult(
                 columns=columns,
-                rows=rows,
-                truncated=truncated,
+                rows=[],
                 provenance=Provenance(
                     snapshot_id=self.snapshot.snapshot_id,
                     sources=self.snapshot.sources,
@@ -181,6 +162,28 @@ class Engine:
                     if source.coverage != "complete"
                 ],
             )
+            # Include the success envelope and provenance in the byte budget.
+            used_bytes = len(orjson.dumps({"ok": True, "result": result.model_dump()}))
+            if used_bytes > limits.max_bytes:
+                raise AnalyticsError(
+                    "result_too_large", "Result metadata exceeds the byte limit."
+                )
+            truncated = False
+            while (raw_row := cursor.fetchone()) is not None:
+                if interrupted:
+                    raise AnalyticsError(
+                        interrupted[0], "The analysis was interrupted."
+                    )
+                row = [scalar(value) for value in raw_row]
+                used_bytes += len(orjson.dumps(row)) + 1
+                if len(result.rows) >= limits.max_rows or used_bytes > limits.max_bytes:
+                    truncated = True
+                    break
+                result.rows.append(row)
+            if interrupted:
+                raise AnalyticsError(interrupted[0], "The analysis was interrupted.")
+            result.truncated = truncated
+            return result
         except duckdb.Error as error:
             code = interrupted[0] if interrupted else "query_failed"
             raise AnalyticsError(code, str(error)) from error

@@ -7,8 +7,10 @@ import io
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+import orjson
 from pydantic import Field
 
+from .errors import AnalyticsError
 from .models import ChartSpec, Column, Provenance, Record, Scalar
 
 if TYPE_CHECKING:
@@ -53,3 +55,15 @@ class QueryResult(Record):
 
     def save_csv(self, path: str | Path) -> None:
         Path(path).write_text(self.to_csv(), encoding="utf-8")
+
+    def enforce_byte_limit(self, maximum: int) -> None:
+        """Trim rows after adding visualization metadata, retaining truthful status."""
+        size = len(orjson.dumps({"ok": True, "result": self.model_dump()}))
+        while size > maximum and self.rows:
+            removed = self.rows.pop()
+            size -= len(orjson.dumps(removed)) + 1
+            self.truncated = True
+        if len(orjson.dumps({"ok": True, "result": self.model_dump()})) > maximum:
+            raise AnalyticsError(
+                "result_too_large", "Result metadata exceeds the byte limit."
+            )

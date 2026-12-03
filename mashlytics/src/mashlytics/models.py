@@ -1,10 +1,20 @@
 """Versioned records shared by the SDK and the process protocol."""
 
+import math
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Scalar = str | int | float | bool | None
+
+
+def validate_parameters(values: dict[str, Scalar]) -> dict[str, Scalar]:
+    for value in values.values():
+        if isinstance(value, int) and not -(2**63) <= value < 2**63:
+            raise ValueError("Integer parameters must fit signed 64-bit values.")
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError("Numeric parameters must be finite.")
+    return values
 
 
 class Record(BaseModel):
@@ -90,10 +100,10 @@ class Limits(Record):
 
 class ChartSpec(Record):
     type: Literal["bar", "line", "scatter", "heatmap", "stacked_bar"]
-    x: str
-    y: str
-    color: str | None = None
-    title: str | None = None
+    x: Annotated[str, Field(min_length=1, max_length=256)]
+    y: Annotated[str, Field(min_length=1, max_length=256)]
+    color: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    title: Annotated[str, Field(max_length=1000)] | None = None
 
 
 class Column(Record):
@@ -116,6 +126,11 @@ class QueryRequest(Record):
     parameters: dict[str, Scalar] = Field(default_factory=dict)
     limits: Limits = Field(default_factory=Limits)
     chart: ChartSpec | None = None
+
+    @field_validator("parameters")
+    @classmethod
+    def bounded_parameters(cls, value: dict[str, Scalar]) -> dict[str, Scalar]:
+        return validate_parameters(value)
 
 
 class SchemaRequest(Record):

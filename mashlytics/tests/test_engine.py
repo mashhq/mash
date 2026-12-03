@@ -153,5 +153,17 @@ def test_parameters_and_limits_are_strict(snapshot):
     with connect(snapshot=snapshot) as session:
         with pytest.raises(ValidationError):
             session.sql("select $x", cast(dict[str, Scalar], {"x": [1]}))
+        for value in (float("nan"), float("inf"), 2**64):
+            with pytest.raises(ValueError):
+                session.sql("select $x", {"x": value})
     with pytest.raises(ValidationError):
         Limits(max_rows=0)
+
+
+def test_result_metadata_obeys_byte_limit(snapshot):
+    with connect(snapshot=snapshot) as session:
+        with pytest.raises(AnalyticsError) as error:
+            session.sql(
+                "SELECT 1 AS n /*" + "x" * 2000 + "*/", limits=Limits(max_bytes=1024)
+            )
+        assert error.value.code == "result_too_large"

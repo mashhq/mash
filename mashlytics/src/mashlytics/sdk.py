@@ -9,7 +9,7 @@ from pydantic import TypeAdapter
 
 from .engine import Engine
 from .errors import AnalyticsError
-from .models import Limits, Scalar, Snapshot
+from .models import Limits, Scalar, Snapshot, validate_parameters
 from .result import QueryResult
 from .schema import Table, describe_schema
 from .source import read_snapshot
@@ -54,7 +54,9 @@ class Session:
         limits: Limits | None = None,
         cancel_event: threading.Event | None = None,
     ) -> QueryResult:
-        parameters = PARAMETERS.validate_python(params or {}, strict=True)
+        parameters = validate_parameters(
+            PARAMETERS.validate_python(params or {}, strict=True)
+        )
         return self._engine.query(sql, parameters, limits or Limits(), cancel_event)
 
 
@@ -63,6 +65,7 @@ def connect(
     snapshot: Snapshot | None = None,
     executable: str = "mash",
     config: str | Path | None = None,
+    shared: bool = False,
 ) -> Session:
     """Read a fresh silver snapshot through Mash, or use an explicit typed snapshot.
 
@@ -70,5 +73,5 @@ def connect(
     No SQLite files or agent-provider histories are read by Python.
     """
     if snapshot is None:
-        snapshot = read_snapshot(executable, config)
+        snapshot = read_snapshot(executable, config, shared=shared)
     return Session(snapshot)
