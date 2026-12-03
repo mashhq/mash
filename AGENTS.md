@@ -75,7 +75,7 @@ this to another agent.
   Turns are derived from silver after every write, never archived or published.
   Keep message identity independent of display order and use stable message IDs
   for branch ancestry. Do not introduce a generic object model, external content
-  connectors, connector ingress, or a Python SDK. Slack, Obsidian, and other
+  connectors or connector ingress. Slack, Obsidian, and other
   non-agent content are outside the product boundary.
 - Search covers dialogue only. Tool calls and their outputs stay in silver for
   viewing and export, but are never indexed for lexical or semantic search,
@@ -129,9 +129,22 @@ this to another agent.
   permit explicit exact search. Never report uncertified views as current, and
   fail closed on incompatible existing schemas or superseded views settings.
 - Do not add provider traits, registries, compatibility
-  shims, alternate output modes, a TUI, or analytics. Portable silver export/import
+  shims, alternate output modes, or a TUI. Portable silver export/import
   is supported; exclude deployment credentials, models and provider files.
   Clearly document that exports preserve sensitive canonical history.
+- Mashlytics is the optional Python/DuckDB analytical engine and SDK powering
+  Mash Insights, dashboard queries and analytical MCP tools. Its data comes
+  exclusively from canonical silver through Mash's Rusqlite reader, including
+  the existing packed-text codec, masking and schema validation. Keep bronze,
+  provider files and ingestion checkpoints outside the analytical contract.
+  Publish versioned logical views independently of silver's physical tables.
+  Queries are parameterized and read-only, with bounded execution and output;
+  disable external file/network access and extension loading in the query
+  engine. Preserve source identities, revisions and coverage in results.
+  Saved report definitions retain queries and presentation settings; affected
+  results and evidence must be invalidated when source history is forgotten.
+  Deterministic analysis runs locally without a model key. Model-assisted
+  interpretation requires explicit opt-in and the user's configured service.
 - CLI searches execute directly. MCP runs in one process; reconnect after upgrades.
 - Support opt-in debounced synchronization only with `index --watch` in a
   separate process, plus the plugin's throttled one-shot SessionStart catch-up

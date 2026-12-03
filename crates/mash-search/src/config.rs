@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 mod agent;
+mod analytics;
 mod assistant;
 mod document;
 mod embeddings;
@@ -20,6 +21,7 @@ pub mod setup;
 mod tests;
 
 pub use agent::{Agent, PluginSource, Removal};
+pub use analytics::Analytics;
 pub use assistant::Assistant;
 pub use document::validate_identifier;
 pub use embeddings::Embeddings;
@@ -32,6 +34,7 @@ const MAX_SINCE_DAYS: u32 = 36_500;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedConfig {
+    pub analytics: Analytics,
     pub embeddings: Embeddings,
     pub reranking: Reranking,
     /// The model behind the dashboard's assistant, when one is configured.
@@ -150,6 +153,7 @@ pub fn save_token(path: &std::path::Path, name: &str, token: &str) -> Result<(),
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct ConfigurationStatus {
+    analytics: Analytics,
     embeddings: Embeddings,
     reranking: Reranking,
     qdrant: QdrantConfig,
@@ -178,6 +182,7 @@ struct IndexStatus {
 impl ResolvedConfig {
     pub fn status(&self) -> ConfigurationStatus {
         ConfigurationStatus {
+            analytics: self.analytics.clone(),
             embeddings: self.embeddings.clone(),
             reranking: self.reranking.clone(),
             qdrant: self.qdrant.clone(),

@@ -49,6 +49,7 @@ pub(super) fn load_from_paths(
         Err(error) if error.kind() == io::ErrorKind::NotFound && !explicit => {
             let providers = built_in_providers()?;
             return Ok(ResolvedConfig {
+                analytics: super::Analytics::default(),
                 embeddings: super::Embeddings::default(),
                 reranking: super::Reranking::default(),
                 assistant: None,
@@ -103,6 +104,7 @@ pub(super) fn load_from_paths(
         shared.publication_redaction = parsed.redaction.publication();
     }
     Ok(ResolvedConfig {
+        analytics: parsed.analytics,
         embeddings: parsed.embeddings,
         reranking: parsed.reranking,
         assistant: parsed.assistant,
