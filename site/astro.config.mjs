@@ -258,7 +258,7 @@ export default defineConfig({
             "zh-CN": "网页面板",
             ja: "ダッシュボード",
           },
-          items: ["dashboard-settings", "mashy", "dashboard-access", "services"],
+          items: ["dashboard-settings", "mashy", "insights", "dashboard-access", "services"],
         },
         {
           label: "Search",

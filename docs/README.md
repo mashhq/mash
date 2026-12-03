@@ -28,6 +28,7 @@ New here? Follow the [quick start](../README.md#quick-start).
 - [Use the dashboard](dashboard.md) to find chats and download transcripts
 - [Change dashboard settings](dashboard-settings.md)
 - [Ask Mashy about your chats and follow its sources](mashy.md)
+- [Explore activity, run analytical queries and save reports](insights.md)
 - [Open the dashboard from your phone or another computer](dashboard-access.md)
 - [Check and manage services](services.md)
 

@@ -66,7 +66,7 @@ if the agent cannot find Mash.
 ## Skills and commands
 
 Ask “Pick up where Claude stopped” or “Check this plan against our earlier
-requirements.” One plugin provides seven workflow skills for questions like
+requirements.” One plugin provides eight workflow skills for questions like
 these and nine core skills for searching history and managing Mash.
 
 In Claude Code, use `/mash:resume`, `/mash:check your plan`, or the other names
@@ -86,6 +86,7 @@ in plain words. In [OpenCode](#opencode), [Antigravity](#antigravity) and
 | “Does this plan respect what we agreed?” | `check` | Conflicts and omissions in a supplied plan or change, compared with earlier requirements and later corrections, with supporting messages. |
 | “Have we seen this error before?” | `troubleshoot` | Previous incidents, attempted fixes and their outcomes, with an assessment of what applies to the current problem. |
 | “What did our experiments actually show?” | `results` | A comparison of recorded results that preserves methods, versions, conditions, uncertainty, and references to supporting artifacts. |
+| “Chart my conversations by agent this month.” | `analyze` | Reproducible analytical queries, charts, source coverage and supporting messages through optional [Mashlytics](insights.md). |
 
 Workflows cite the history behind their answers and account for later
 corrections. They identify gaps in the available evidence. A reported test
