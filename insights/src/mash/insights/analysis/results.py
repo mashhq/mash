@@ -24,7 +24,7 @@ from .models import (
     ScoredMember,
     Topic,
 )
-from .result_common import chart_table, member_page
+from .result_common import chart_table, member_page, presentation_for
 
 if TYPE_CHECKING:
     from ..chart import Chart
@@ -54,6 +54,7 @@ class TopicResult(Record):
         """Render measured term associations for one theme with native Vega."""
         from ..chart import Chart
 
+        presentation = presentation_for(self.charts, presentation)
         topic = next((topic for topic in self.topics if topic.id == topic_id), None)
         if topic is None:
             raise AnalyticsError(
@@ -79,9 +80,7 @@ class TopicResult(Record):
             y="weight",
             color="topic_id",
             color_domain=[topic.id for topic in self.topics],
-            title=(presentation or AnalysisPresentation()).label(
-                topic.signature, topic.label
-            ),
+            title=presentation.label(topic.signature, topic.label),
         )
         result = chart_table(
             [("term", "VARCHAR"), ("weight", "DOUBLE"), ("topic_id", "VARCHAR")],
@@ -138,7 +137,7 @@ class TopicResult(Record):
     def with_presentation(
         self, presentation: AnalysisPresentation | None = None
     ) -> TopicResult:
-        presentation = presentation or AnalysisPresentation()
+        presentation = presentation_for(self.charts, presentation)
         result = self.model_copy(deep=True)
         result.charts = {
             "summary": self.table(presentation=presentation),
@@ -156,7 +155,8 @@ class TopicResult(Record):
         return result
 
     def table(self, *, presentation: AnalysisPresentation | None = None) -> QueryResult:
-        topics = self.visible_topics(presentation or AnalysisPresentation())
+        presentation = presentation_for(self.charts, presentation)
+        topics = self.visible_topics(presentation)
         value = (
             "matched_units"
             if self.score_kind == "cosine_similarity"
@@ -202,7 +202,8 @@ class TopicResult(Record):
         if interval not in {"day", "week", "month"}:
             raise AnalyticsError("invalid_interval", "Choose day, week, or month.")
         totals: dict[tuple[str, str], float] = defaultdict(float)
-        topics = self.visible_topics(presentation or AnalysisPresentation())
+        presentation = presentation_for(self.charts, presentation)
+        topics = self.visible_topics(presentation)
         categories = self.score_kind == "cosine_similarity"
         value = "matched_units" if categories else "weighted_units"
         for topic in topics:

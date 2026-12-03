@@ -111,6 +111,8 @@ def test_ungrouped_presentation_never_changes_membership(corpus):
     assert not hidden.charts["map"].rows
     assert not hidden.charts["summary"].rows
     assert not hidden.charts["map"].truncated
+    assert not hidden.map().rows
+    assert hidden.map(presentation=insights.AnalysisPresentation()).rows
     provenance = hidden.charts["map"].provenance
     assert isinstance(provenance, AnalysisProvenance)
     assert provenance.presentation.show_ungrouped is False

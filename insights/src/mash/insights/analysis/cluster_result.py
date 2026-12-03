@@ -21,7 +21,7 @@ from .models import (
     Projection,
     ScoredMember,
 )
-from .result_common import chart_table, member_page
+from .result_common import chart_table, member_page, presentation_for
 
 
 class ClusterResult(Record):
@@ -58,6 +58,7 @@ class ClusterResult(Record):
     def with_presentation(
         self, presentation: AnalysisPresentation | None = None
     ) -> ClusterResult:
+        presentation = presentation_for(self.charts, presentation)
         result = self.model_copy(deep=True)
         result.charts = {
             "summary": self.table(presentation=presentation),
@@ -68,7 +69,7 @@ class ClusterResult(Record):
         return result
 
     def table(self, *, presentation: AnalysisPresentation | None = None) -> QueryResult:
-        presentation = presentation or AnalysisPresentation()
+        presentation = presentation_for(self.charts, presentation)
         rows: list[list[Scalar]] = [
             [
                 group.id,
@@ -103,7 +104,7 @@ class ClusterResult(Record):
     ) -> QueryResult:
         if not 1 <= max_points <= 10000:
             raise AnalyticsError("invalid_map", "Map limit must be 1 through 10000.")
-        presentation = presentation or AnalysisPresentation()
+        presentation = presentation_for(self.charts, presentation)
         eligible = [
             member
             for member in self.membership
