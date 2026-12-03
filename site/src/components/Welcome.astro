@@ -339,6 +339,15 @@ const quick: {
 </script>
 
 <style>
+  /* A band's heading arrives a word at a time (words.ts numbers the words). */
+  .mash-welcome :global(h2 .w) {
+    --w: 0;
+    transition: opacity 0.5s ease-out calc(0.15s + var(--w) * 0.05s);
+  }
+  :global(.mash-welcome.reveal [data-reveal]:not(.shown) h2 .w) {
+    opacity: 0;
+    transition: none;
+  }
   /* Lit cards: a soft butter light under the pointer, drawn over the card's
      own fill and clipped to its corners. lit.ts says where the pointer is. */
   .mash-welcome :global([data-lit]) {

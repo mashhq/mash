@@ -10,6 +10,7 @@
 import { mountLit } from "./lit.ts";
 import { mountRails } from "./rails.ts";
 import { mountSurfaces } from "./surfaces.ts";
+import { mountWords } from "./words.ts";
 
 /** Lets the hero show if the motion never takes over its entrance. */
 function showHero(): void {
@@ -23,6 +24,7 @@ export function mountWelcome(root: HTMLElement): () => void {
   const showcases = [...root.querySelectorAll<HTMLElement>("[data-surfaces]")].map(mountSurfaces);
   const rails = mountRails(root);
   const lit = mountLit(root);
+  const words = mountWords(root);
   let stopped = false;
   let stopMotion: (() => void) | undefined;
   import("./motion.ts")
@@ -36,7 +38,7 @@ export function mountWelcome(root: HTMLElement): () => void {
     stopped = true;
     stopMotion?.();
     showHero();
-    for (const stop of [...chats, ...showcases, rails, lit]) stop();
+    for (const stop of [...chats, ...showcases, rails, lit, words]) stop();
     root.classList.remove("reveal");
   };
 }

@@ -1,10 +1,12 @@
 ---
 // The product itself, straight under the hero: the dashboard's overview,
 // photographed from the demo's made-up history, in a window that fades into
-// the page so the agents row and the prompts follow on. A phone does not show
+// the page so the agents row and the prompts follow on, with the quick search
+// panel's photograph over its corner. A phone does not show
 // it. Retake the picture from a fresh demo build when the overview changes.
 import { Image } from "astro:assets";
 import overview from "../art/dashboard-overview.png";
+import quick from "../art/quick-panel.png";
 ---
 
 <div class="shot">
@@ -18,6 +20,16 @@ import overview from "../art/dashboard-overview.png";
       loading="lazy"
     />
   </div>
+  {/* The quick search panel, as the desktop app drops it over whatever is
+      open: a second photograph, laid over the dashboard's corner. */}
+  <Image
+    class="shot-quick"
+    src={quick}
+    alt="Mash’s quick search panel: the search ‘checkout’ finds two chats and shows the matching message from Codex on the workstation."
+    widths={[680, 1360]}
+    sizes="30rem"
+    loading="lazy"
+  />
 </div>
 
 <style>
@@ -64,10 +76,21 @@ import overview from "../art/dashboard-overview.png";
   .shot-bar span {
     margin-inline-start: 0.5rem;
   }
-  .shot :global(img) {
+  .shot-window :global(img) {
     display: block;
     width: 100%;
     height: auto;
+  }
+  .shot :global(img.shot-quick) {
+    position: absolute;
+    right: calc(var(--mash-gutter) - 2.5rem);
+    bottom: 16%;
+    width: min(30rem, 42%);
+    height: auto;
+    border-radius: var(--radius-7);
+    box-shadow:
+      var(--shadow-frame),
+      0 0 0 1px var(--line-strong);
   }
   /* A phone goes straight from the hero to the agents row: the picture is a
      wide screen's. */
