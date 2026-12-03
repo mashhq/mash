@@ -67,6 +67,11 @@ def test_nominal_axes_preserve_query_order(snapshot):
         )
     chart = result.chart(kind="heatmap", x="month", y="day", color="n").to_dict()
     assert chart["encoding"]["x"]["sort"] is None
+    assert chart["encoding"]["x"]["axis"] == {
+        "labelAngle": 0,
+        "labelOverlap": "greedy",
+        "labelLimit": 160,
+    }
     assert chart["encoding"]["y"]["sort"] is None
     assert "sort" not in chart["encoding"]["color"]
     assert [row["month"] for row in chart["data"]["values"]] == ["Sep", "Oct", "Nov"]
