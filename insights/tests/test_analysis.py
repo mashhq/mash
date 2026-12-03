@@ -220,6 +220,9 @@ def test_topic_mixtures_evidence_chart_and_count_validation(corpus):
     with pytest.raises(insights.AnalyticsError, match="another"):
         result.members(result.topics[1].id, cursor=page.next_cursor)
     table = result.table()
+    assert table.vega_lite is not None
+    assert table.vega_lite["encoding"]["x"]["title"] is None
+    assert table.vega_lite["encoding"]["y"]["title"] == "Chat contribution"
     assert (
         table.vega_lite
         == table.chart(

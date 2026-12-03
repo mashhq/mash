@@ -220,6 +220,17 @@ class Chart:
         }
         if spec.title is not None:
             result["title"] = spec.title
+        if isinstance(self.result.provenance, AnalysisProvenance):
+            unit = "Chat" if self.result.provenance.request.unit == "chat" else "Turn"
+            titles = {
+                "weighted_units": f"{unit} contribution",
+                "unit_count": f"{unit}s",
+                "label": None,
+                "period": None,
+            }
+            for channel in channels.values():
+                if channel.get("field") in titles:
+                    channel["title"] = titles[channel["field"]]
         if (
             spec.type == "scatter"
             and isinstance(self.result.provenance, AnalysisProvenance)
