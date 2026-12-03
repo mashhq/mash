@@ -40,8 +40,10 @@ pub fn snapshot_on(
     snapshot_with_selection(connection, node, policy, None)
 }
 
-/// Read selected canonical dialogue for analysis. Chat and turn metadata remain
-/// complete so consumers can reject unknown identities and count empty units.
+/// Read selected canonical dialogue for analysis. Message content uses silver's
+/// dialogue projection, excluding tool envelopes and tool portions of mixed
+/// messages. Chat and turn metadata remain complete for reference validation
+/// and empty-unit counts.
 pub fn snapshot_selected(
     database: &Path,
     node: &str,
