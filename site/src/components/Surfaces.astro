@@ -342,4 +342,26 @@ const [first] = surfaces;
       height: 25.5rem;
     }
   }
+  /* An onward link is a full finger tall, without moving what is around it. */
+  .links .more {
+    margin-block: -0.625rem;
+    padding-block: 0.625rem;
+  }
+  /* On a phone the heading and the caption start at the left, as every other
+     band's do; the window and the dock stay in the middle. */
+  @media (width < 40rem) {
+    .surfaces h2,
+    .caption {
+      align-self: stretch;
+      align-items: flex-start;
+      text-align: start;
+    }
+    .captions {
+      align-self: stretch;
+      max-width: none;
+    }
+    .links {
+      justify-content: flex-start;
+    }
+  }
 </style>

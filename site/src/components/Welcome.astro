@@ -339,6 +339,14 @@ const quick: {
 </script>
 
 <style>
+  /* On a phone the launcher's heading starts at the left, as the others do. */
+  @media (width < 40rem) {
+    #welcome-shortcuts .head {
+      align-items: flex-start;
+      align-self: stretch;
+      text-align: start;
+    }
+  }
   /* A band's heading arrives a word at a time (words.ts numbers the words). */
   .mash-welcome :global(h2 .w) {
     --w: 0;
