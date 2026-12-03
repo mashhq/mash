@@ -143,7 +143,12 @@ test("saved view opens by refreshing its definition and can be removed", async (
   await page.getByRole("button", { name: "Themes", exact: true }).click();
   const saved = page.locator("article").filter({ hasText: "Monthly work" });
   await expect(saved).toContainText("Ready to refresh");
+  const opened = page.waitForRequest(
+    (request) =>
+      request.url().includes("/api/insights/reports") && request.postDataJSON().action === "get",
+  );
   await saved.getByRole("button", { name: "Open", exact: true }).click();
+  expect((await opened).postDataJSON()).toEqual({ action: "get", id: expect.any(String) });
   await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
   await page.getByRole("button", { name: "Themes", exact: true }).click();
   await saved.getByRole("button", { name: "Delete Monthly work" }).click();

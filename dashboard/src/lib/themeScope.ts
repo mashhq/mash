@@ -22,7 +22,9 @@ export function scopeLabel(options: ThemeOptions): string {
   if (selection.turns) return `${selection.turns.length} selected turns`;
   if (selection.chats)
     return selection.chats.length === 1
-      ? "One chat, by turn"
+      ? options.unit === "turn"
+        ? "One chat, by turn"
+        : "1 selected chat"
       : `${selection.chats.length} selected chats`;
   const dates =
     selection.start && selection.end
