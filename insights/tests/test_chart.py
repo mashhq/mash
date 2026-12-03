@@ -60,6 +60,9 @@ def test_grouped_bars_use_distinct_offsets(snapshot):
         result = session.sql("SELECT 'mash' AS project, 'Codex' AS agent, 4 AS chats")
     chart = result.chart(kind="bar", x="project", y="chats", color="agent")
     assert chart.to_dict()["encoding"]["xOffset"] == {"field": "agent"}
+    single = result.chart(kind="bar", x="agent", y="chats", color="agent").to_dict()
+    assert "xOffset" not in single["encoding"]
+    assert single["encoding"]["color"]["legend"] is None
 
 
 def test_nominal_axes_preserve_query_order(snapshot):

@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from mash import insights
-from mash.insights.analysis.fit import clusters, topics
+from mash.insights.analysis.fit import clusters, topics, vocabulary
 from mash.insights.analysis.models import (
     AnalysisOptions,
     AnalysisRequest,
@@ -211,6 +211,8 @@ def test_topic_mixtures_evidence_chart_and_count_validation(corpus):
         "piano",
         "fruit",
     }
+    _, words = vocabulary(["the apple and orchard", "the database and query"])
+    assert not {"the", "and"} & set(words)
     page = result.members(result.topics[0].id, limit=2)
     assert len(page.members) == 2 and page.next_cursor
     next_page = result.members(result.topics[0].id, limit=2, cursor=page.next_cursor)
@@ -262,6 +264,14 @@ def test_clusters_semantic_vectors_noise_and_identity(corpus):
     assert result.provenance.embedding_recipe == "test-semantic-v1"
     assert len(result.map(max_points=2).rows) == 2
     assert result.map(max_points=2).truncated
+    spec = result.map(max_points=2).vega_lite
+    assert spec is not None
+    assert spec["encoding"]["x"]["axis"] is None
+    assert spec["encoding"]["y"]["axis"] is None
+    assert spec["mark"]["filled"]
+    assert spec["encoding"]["color"]["scale"]["domain"] == [
+        group.label for group in result.clusters
+    ]
     auto = clusters(
         prepared,
         options.model_copy(update={"group_count": "auto"}),
