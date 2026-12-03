@@ -1,0 +1,152 @@
+import { expect, type Page, test } from "@playwright/test";
+import type { ThemeOptions } from "../src/lib/themes";
+
+function requestedOptions(value: unknown): ThemeOptions {
+  return (value as { request: ThemeOptions }).request;
+}
+
+async function fixture(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    let change: ((event: MessageEvent) => void) | undefined;
+    class Events {
+      addEventListener(_name: string, handler: (event: MessageEvent) => void) {
+        change = handler;
+      }
+      close() {}
+    }
+    Object.defineProperty(window, "EventSource", { value: Events });
+    Object.defineProperty(window, "themeHistoryChanged", {
+      value: () =>
+        change?.(
+          new MessageEvent("change", {
+            data: JSON.stringify({ node: null, chats: [], all: true, records: true }),
+          }),
+        ),
+    });
+  });
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/insights/status")
+      return route.fulfill({
+        json: { available: true, message: "Ready", default_scope: "local", shared_available: true },
+      });
+    if (["/api/insights/chats", "/api/insights/analysis", "/api/insights/reports"].includes(path)) {
+      const body: unknown = route.request().postDataJSON();
+      const response = await page.evaluate(
+        async ({ path, body }) => {
+          const fixturePath = "/src/demo/themes.ts";
+          const modelPath = "/src/lib/themes.ts";
+          const fixtures = await import(/* @vite-ignore */ fixturePath);
+          const { parseThemeOptions } = await import(/* @vite-ignore */ modelPath);
+          const request = body as { action?: string; request?: unknown } | null;
+          if (path.endsWith("/chats")) return fixtures.themeCatalogFixture(Date.now());
+          if (path.endsWith("/analysis"))
+            return fixtures.themeFixture(parseThemeOptions(request?.request), Date.now());
+          if (request?.action === "list")
+            return { reports: fixtures.themeSavedFixtures(), deleted: null };
+          return (
+            fixtures.themeDemo(path, request, Date.now())?.body ?? { reports: [], deleted: null }
+          );
+        },
+        { path, body },
+      );
+      return route.fulfill({ json: response });
+    }
+    if (path === "/api/session")
+      return route.fulfill({ json: { required: false, signed_in: false } });
+    if (path === "/api/setup") return route.fulfill({ status: 404 });
+    if (path === "/api/chats")
+      return route.fulfill({ json: { local_node: "laptop", chats: [], truncated: false } });
+    if (path === "/api/services/fleet")
+      return route.fulfill({ json: { enabled: false, revision: null, actions: [], services: [] } });
+    return route.fulfill({ json: {} });
+  });
+}
+
+test("Themes entry renders both previews and evidence stays source-linked", async ({ page }) => {
+  await fixture(page);
+  await page.goto("/#/insights?tab=themes");
+  await expect(page.getByRole("heading", { name: "Themes", exact: true })).toBeVisible();
+  await expect(page.locator("figure svg")).toHaveCount(2);
+  await page.getByRole("button", { name: "See themes", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
+  await expect(page.locator("figure svg")).toHaveCount(1);
+  await page.getByRole("button", { name: /tests · reliability.*weighted/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("link").first()).toHaveAttribute(
+    "href",
+    /#\/chat\/.*node=/,
+  );
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await page.getByText("Reproduce with Python", { exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText('chart(kind="stacked_area"');
+  await expect(page.getByRole("dialog")).toContainText("topic_count=8");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    Reflect.get(window, "themeHistoryChanged")();
+  });
+  await expect(page.getByRole("heading", { name: "Your recurring themes" })).toHaveCount(0);
+  await expect(
+    page.getByText("History changed. Run your view again to see the current history."),
+  ).toBeVisible();
+});
+
+test("phone selects one chat, clusters its turns, and reruns the exact evidence", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page);
+  await page.goto("/#/insights?tab=themes");
+  await page.getByRole("button", { name: "Choose a chat", exact: true }).click();
+  await page.getByRole("checkbox").first().click();
+  await page.getByRole("button", { name: "Use this selection", exact: true }).click();
+  const requested = page.waitForRequest(
+    (request) =>
+      request.url().endsWith("/api/insights/analysis") &&
+      requestedOptions(request.postDataJSON()).action === "clusters",
+  );
+  await page.getByRole("button", { name: "Find related chats", exact: true }).click();
+  const options = requestedOptions((await requested).postDataJSON());
+  expect(options.unit).toBe("turn");
+  expect(options.selection.chats).toHaveLength(1);
+  expect(options.selection.start).toBeUndefined();
+  await expect(page.getByRole("heading", { name: "Chats that belong together" })).toBeVisible();
+  await expect(page.locator("figure svg")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.locator("button.group").first().click();
+  const rerun = page.waitForRequest(
+    (request) =>
+      request.url().endsWith("/api/insights/analysis") &&
+      requestedOptions(request.postDataJSON()).action === "topics",
+  );
+  await page.getByRole("button", { name: "Find themes in these", exact: true }).click();
+  const again = requestedOptions((await rerun).postDataJSON());
+  expect(again.unit).toBe("turn");
+  expect(again.selection.turns?.length).toBeGreaterThan(0);
+  expect(again.selection.chats).toBeUndefined();
+  expect(again.selection.turns?.every((ref) => ref.turn_id)).toBe(true);
+  await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("saved view opens by refreshing its definition and can be removed", async ({ page }) => {
+  await fixture(page);
+  await page.goto("/#/insights?tab=themes");
+  await page.getByRole("button", { name: "See themes", exact: true }).click();
+  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Monthly work");
+  await page.getByRole("dialog").getByRole("button", { name: "Save view", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Themes", exact: true }).click();
+  const saved = page.locator("article").filter({ hasText: "Monthly work" });
+  await expect(saved).toContainText("Ready to refresh");
+  await saved.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
+  await page.getByRole("button", { name: "Themes", exact: true }).click();
+  await saved.getByRole("button", { name: "Delete Monthly work" }).click();
+  await page.getByRole("button", { name: "Delete view", exact: true }).click();
+  await expect(saved).toHaveCount(0);
+});

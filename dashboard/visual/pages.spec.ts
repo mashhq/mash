@@ -56,6 +56,17 @@ const shots: readonly Shot[] = [
   { name: "overview", route: "#/", shows: "Good evening" },
   { name: "insights", route: "#/insights", shows: "Conversations by week" },
   { name: "insights-explore", route: "#/insights?tab=explore", shows: "Build a query" },
+  { name: "themes", route: "#/insights?tab=themes", shows: "What have I been working on?" },
+  {
+    name: "themes-result",
+    route: "#/insights?tab=themes",
+    shows: "See themes",
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "See themes", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
+      await expect(page.locator("figure svg")).toHaveCount(1);
+    },
+  },
   { name: "search", route: "#/search?q=checkout", shows: "Fix the flaky checkout test" },
   { name: "chats", route: "#/search", shows: "Every chat Mash has indexed" },
   {

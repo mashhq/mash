@@ -3,15 +3,24 @@
 // chats; what the demo lacks is made up here, in the demo's own world.
 import { respond } from "../demo/backend";
 import { insightFixture } from "../demo/insights";
+import { themeFixture } from "../demo/themes";
 import { type Catalog, parseCatalog } from "../lib/api";
 import { activityQuery, defaultInsightFilters } from "../lib/insightQueries";
 import { type NativeRecord, parseRecordPage, type Revision } from "../lib/records";
 import type { Answer, ReadPath } from "../lib/routes";
 import { type Machine, parseMachines } from "../lib/services.svelte";
+import { defaultThemeOptions } from "../lib/themeScope";
+import { parseThemeResult } from "../lib/themes";
 import type { ChatSummary } from "../lib/types";
 
 /** The clock every fixture is dated from; the visual baselines stop it. */
 export const now = Date.now();
+export const themeTopicResult = parseThemeResult(
+  themeFixture({ ...defaultThemeOptions(), selection: {} }, now),
+);
+export const themeClusterResult = parseThemeResult(
+  themeFixture({ ...defaultThemeOptions(), action: "clusters", selection: {} }, now),
+);
 const insightQuery = activityQuery(defaultInsightFilters());
 export const insightResult = {
   ...insightFixture(insightQuery.sql, insightQuery.parameters, now),

@@ -158,6 +158,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discover themes and related chats from canonical silver dialogue. */
+        post: operations["postApiInsightsAnalysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Canonical chat identities for selecting analytical history. */
+        get: operations["getApiInsightsChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insights/interpret": {
         parameters: {
             query?: never;
@@ -730,7 +764,9 @@ export interface components {
             /** @description `GROUP/NODE`. */
             target: string;
         };
-        Action2: {
+        /** @enum {string} */
+        Action2: "preview" | "prepare" | "topics" | "clusters";
+        Action3: {
             /** @constant */
             action: "list";
         } | {
@@ -934,6 +970,8 @@ export interface components {
             shared?: string | null;
         };
         /** @enum {string} */
+        Automatic: "auto";
+        /** @enum {string} */
         Availability: "not_uploaded" | "retained" | "missing" | "not_allowed" | "too_large" | "invalid" | "external";
         AvailableAction: {
             action: components["schemas"]["FleetAction"];
@@ -993,6 +1031,11 @@ export interface components {
             revision?: string | null;
             /** @description Targets not listed here are machines. */
             services: components["schemas"]["ServerTarget"][];
+        };
+        Catalog2: {
+            chats: components["schemas"]["Chat2"][];
+            sources: components["schemas"]["Source2"][];
+            truncated: boolean;
         };
         /** @description What the server publishes about itself: the same listing an agent reads. */
         Catalogue: {
@@ -1075,7 +1118,7 @@ export interface components {
             y: string;
         };
         /** @enum {string} */
-        ChartKind: "bar" | "line" | "scatter" | "heatmap" | "stacked_bar";
+        ChartKind: "stacked_area" | "bar" | "line" | "scatter" | "heatmap" | "stacked_bar";
         Chat: {
             chat_id: string;
             /** Format: int64 */
@@ -1102,6 +1145,18 @@ export interface components {
              * @description How many indexed chats the agent marked as subagents this chat started.
              */
             subagents?: number;
+            title?: string | null;
+            /** Format: int64 */
+            updated_at?: number | null;
+        };
+        Chat2: {
+            agent: components["schemas"]["Provider"];
+            id: string;
+            project?: string | null;
+            repository?: string | null;
+            source_id: string;
+            /** Format: int64 */
+            started_at?: number | null;
             title?: string | null;
             /** Format: int64 */
             updated_at?: number | null;
@@ -1190,6 +1245,10 @@ export interface components {
             /** @default false */
             shared: boolean;
         };
+        ChatRef: {
+            chat_id: string;
+            source_id: string;
+        };
         ChatSubagent: {
             /** Format: uint32 */
             depth?: number | null;
@@ -1246,6 +1305,15 @@ export interface components {
             next_action?: string | null;
             /** Format: uint */
             unverified: number;
+        };
+        Cluster: {
+            id: string;
+            keywords: string[];
+            label: string;
+            label_method: components["schemas"]["LabelMethod"];
+            representative_units: components["schemas"]["UnitRef"][];
+            /** Format: uint64 */
+            unit_count: number;
         };
         CollectionSettings: {
             build: components["schemas"]["Build"];
@@ -1313,6 +1381,29 @@ export interface components {
         };
         /** @enum {string} */
         Coverage: "complete" | "partial" | "unknown";
+        Coverage2: {
+            /** Format: uint64 */
+            analysed_units: number;
+            /** Format: uint64 */
+            attempted_units: number;
+            /** Format: uint64 */
+            eligible_units: number;
+            /** Format: uint64 */
+            empty_units: number;
+            sampled: boolean;
+            /** Format: uint64 */
+            sampled_out_units: number;
+            /** Format: uint64 */
+            selected_messages: number;
+            /** Format: uint64 */
+            selected_units: number;
+            /** Format: uint64 */
+            text_bytes: number;
+            /** Format: uint64 */
+            unknown_time_messages: number;
+            /** Format: uint64 */
+            unusable_units: number;
+        };
         CoverageReport: {
             /** @description False: scan success and retained rows do not prove complete provider history. */
             absence_proven: boolean;
@@ -1379,6 +1470,7 @@ export interface components {
         /** @enum {string} */
         DecisionState: "proposed" | "accepted" | "superseded" | "withdrawn";
         Definition: {
+            analysis?: components["schemas"]["Options"] | null;
             chart?: components["schemas"]["Chart"] | null;
             collection: string;
             name: string;
@@ -1391,7 +1483,7 @@ export interface components {
             /** @default local */
             scope: components["schemas"]["Scope3"];
             show_legend: boolean;
-            sql: string;
+            sql?: string | null;
             time_zone: string;
         };
         /** @enum {string} */
@@ -1417,6 +1509,8 @@ export interface components {
             kind: "note";
             state: components["schemas"]["NoteState"];
         };
+        /** @enum {string} */
+        Device: "auto" | "cpu";
         Diagnostic: {
             label: string;
             value: string;
@@ -1492,6 +1586,12 @@ export interface components {
             timeout_seconds: number;
             token_env: string;
             url: string;
+        };
+        Embeddings2: {
+            /** @default auto */
+            device: components["schemas"]["Device"];
+            /** @default configured */
+            recipe: components["schemas"]["Recipe"];
         };
         ErrorBody: {
             database?: components["schemas"]["DatabaseDetails"] | null;
@@ -1695,6 +1795,7 @@ export interface components {
              */
             semantic_weight: number;
         };
+        GroupCount: number | components["schemas"]["Automatic"];
         Health: {
             build: string;
         };
@@ -1950,6 +2051,8 @@ export interface components {
         };
         /** @enum {string} */
         Kind: "decision" | "preference" | "note";
+        /** @enum {string} */
+        LabelMethod: "keywords";
         LexicalManifest: {
             /**
              * Format: uint32
@@ -1967,6 +2070,28 @@ export interface components {
         /** @enum {string} */
         Limitation: "source-freshness-not-checked" | "historical-scan-scope-unrecorded" | "shared-provider-scan-state-unreported";
         Limits: {
+            /**
+             * Format: uint32
+             * @default 1000000
+             */
+            max_response_bytes: number;
+            /**
+             * Format: uint32
+             * @default 8000000
+             */
+            max_text_bytes: number;
+            /**
+             * Format: uint32
+             * @default 10000
+             */
+            max_units: number;
+            /**
+             * Format: uint32
+             * @default 120000
+             */
+            timeout_ms: number;
+        };
+        Limits2: {
             /**
              * Format: uint32
              * @default 1000000
@@ -2101,6 +2226,20 @@ export interface components {
             retained?: components["schemas"]["Retained"] | null;
             source_silver?: components["schemas"]["Certificate"] | null;
         };
+        Member2: {
+            cluster_id?: string | null;
+            first_message_id?: string | null;
+            ref: components["schemas"]["UnitRef"];
+            timestamps: number[];
+            title: string;
+            ungrouped_reason?: components["schemas"]["UngroupedReason"] | null;
+            /** Format: double */
+            weight?: number | null;
+            /** Format: double */
+            x?: number | null;
+            /** Format: double */
+            y?: number | null;
+        };
         /** @enum {string} */
         MemoryTier: "durable" | "cached" | "cold";
         Message: {
@@ -2205,6 +2344,57 @@ export interface components {
             /** @description The chat's ID in Mash. */
             id: string;
         };
+        /** @enum {string} */
+        Operation: "topics" | "clusters";
+        Options: {
+            action: components["schemas"]["Action2"];
+            /**
+             * @default {
+             *       "device": "auto",
+             *       "recipe": "configured"
+             *     }
+             */
+            embeddings: components["schemas"]["Embeddings2"];
+            /** @default auto */
+            group_count: components["schemas"]["GroupCount"];
+            /**
+             * @default {
+             *       "max_response_bytes": 1000000,
+             *       "max_text_bytes": 8000000,
+             *       "max_units": 10000,
+             *       "timeout_ms": 120000
+             *     }
+             */
+            limits: components["schemas"]["Limits"];
+            /** Format: uint32 */
+            sample_size?: number | null;
+            /**
+             * Format: uint32
+             * @default 0
+             */
+            seed: number;
+            /**
+             * @default {
+             *       "agents": null,
+             *       "chats": null,
+             *       "end": null,
+             *       "projects": null,
+             *       "sources": null,
+             *       "start": null,
+             *       "turns": null
+             *     }
+             */
+            selection: components["schemas"]["Selection2"];
+            /** @default user */
+            text: components["schemas"]["Text"];
+            /**
+             * Format: uint32
+             * @default 8
+             */
+            topic_count: number;
+            /** @default chat */
+            unit: components["schemas"]["Unit2"];
+        };
         Origin: {
             /** @constant */
             kind: "unknown";
@@ -2255,6 +2445,14 @@ export interface components {
         };
         /** @enum {string} */
         PreferenceState: "active" | "superseded" | "withdrawn";
+        PreparedUnit: {
+            content: string;
+            fingerprint: string;
+            first_message_id?: string | null;
+            ref: components["schemas"]["UnitRef"];
+            timestamps: number[];
+            title: string;
+        };
         Progress: {
             /** Format: double */
             progress: number;
@@ -2275,14 +2473,24 @@ export interface components {
             start_char: number;
         };
         Provenance: {
+            algorithm: string;
+            device: string;
+            embedding_model?: string | null;
+            embedding_recipe?: string | null;
             executed_at: string;
-            parameters: {
-                [key: string]: components["schemas"]["Scalar"];
-            };
+            input_fingerprint: string;
+            operation: components["schemas"]["Operation"];
+            precision: string;
+            recipe: string;
+            request: components["schemas"]["Options"];
+            run_id: string;
             snapshot_id: string;
+            software: {
+                [key: string]: string;
+            };
             sources: components["schemas"]["Source2"][];
-            sql: string;
         };
+        Provenance2: components["schemas"]["QueryProvenance"] | components["schemas"]["Provenance"];
         /** @enum {string} */
         Provider: "claude-code" | "codex" | "opencode" | "copilot" | "cursor" | "antigravity";
         ProviderStatus: {
@@ -2356,6 +2564,10 @@ export interface components {
             unit: components["schemas"]["SearchUnit"];
         };
         Query2: {
+            request: components["schemas"]["Options"];
+            scope?: components["schemas"]["Scope3"];
+        };
+        Query3: {
             chart?: components["schemas"]["Chart"] | null;
             /**
              * @default {
@@ -2364,12 +2576,21 @@ export interface components {
              *       "timeout_ms": 10000
              *     }
              */
-            limits: components["schemas"]["Limits"];
+            limits: components["schemas"]["Limits2"];
             /** @default {} */
             parameters: {
                 [key: string]: components["schemas"]["Scalar"];
             };
             scope?: components["schemas"]["Scope3"];
+            sql: string;
+        };
+        QueryProvenance: {
+            executed_at: string;
+            parameters: {
+                [key: string]: components["schemas"]["Scalar"];
+            };
+            snapshot_id: string;
+            sources: components["schemas"]["Source2"][];
             sql: string;
         };
         /**
@@ -2392,6 +2613,8 @@ export interface components {
             /** Format: uint64 */
             total: number;
         };
+        /** @enum {string} */
+        Recipe: "configured";
         RecommendedAction: ("init" | "index" | "models install") | "start-qdrant";
         Record: {
             conflicted: boolean;
@@ -2493,6 +2716,7 @@ export interface components {
         Refresh: "manual" | "on_open";
         /** @enum {string} */
         Relation: "supersedes" | "supports" | "contradicts";
+        ReportResult: components["schemas"]["ResultSet"] | components["schemas"]["Result"];
         ReportScope: {
             /** @default local */
             scope: components["schemas"]["Scope3"];
@@ -2500,6 +2724,9 @@ export interface components {
         Reports: {
             deleted?: string | null;
             reports: components["schemas"]["Saved"][];
+            resolved_analysis?: components["schemas"]["Options"] | null;
+            /** Format: uint64 */
+            resolved_revision?: number | null;
         };
         /** @enum {string} */
         Representations: "lexical-and-dense" | "lexical-only";
@@ -2530,11 +2757,69 @@ export interface components {
             token_env: string;
             url: string;
         };
+        Result: {
+            coverage: components["schemas"]["Coverage2"];
+            /** @constant */
+            kind: "preview";
+            snapshot_id: string;
+            sources: components["schemas"]["Source2"][];
+            text: components["schemas"]["Text"];
+            unit: components["schemas"]["Unit2"];
+        } | {
+            coverage: components["schemas"]["Coverage2"];
+            /** @constant */
+            kind: "prepare";
+            snapshot_id: string;
+            sources: components["schemas"]["Source2"][];
+            text: components["schemas"]["Text"];
+            unit: components["schemas"]["Unit2"];
+            units: components["schemas"]["PreparedUnit"][];
+        } | {
+            charts: {
+                [key: string]: components["schemas"]["ResultSet"];
+            };
+            coverage: components["schemas"]["Coverage2"];
+            /** Format: uint32 */
+            format_version: number;
+            /** @constant */
+            kind: "topics";
+            provenance: components["schemas"]["Provenance"];
+            run_id: string;
+            text: components["schemas"]["Text"];
+            topic_weights: {
+                [key: string]: number[];
+            };
+            topics: components["schemas"]["Topic"][];
+            unit: components["schemas"]["Unit2"];
+            units: components["schemas"]["Member2"][];
+            warnings: string[];
+        } | {
+            charts: {
+                [key: string]: components["schemas"]["ResultSet"];
+            };
+            clusters: components["schemas"]["Cluster"][];
+            coverage: components["schemas"]["Coverage2"];
+            /** Format: uint32 */
+            format_version: number;
+            /** @constant */
+            kind: "clusters";
+            membership: components["schemas"]["Member2"][];
+            provenance: components["schemas"]["Provenance"];
+            run_id: string;
+            text: components["schemas"]["Text"];
+            /** Format: uint64 */
+            ungrouped_count: number;
+            unit: components["schemas"]["Unit2"];
+            warnings: string[];
+        };
         ResultSet: {
             columns: components["schemas"]["Column"][];
-            provenance: components["schemas"]["Provenance"];
+            provenance: components["schemas"]["Provenance2"];
             rows: components["schemas"]["Scalar"][][];
             truncated: boolean;
+            vega_lite?: {
+                [key: string]: unknown;
+            } | null;
             visualization?: components["schemas"]["Chart"] | null;
             warnings: string[];
         };
@@ -2564,7 +2849,7 @@ export interface components {
             format_version: number;
             id: string;
             needs_refresh: boolean;
-            result?: components["schemas"]["ResultSet"] | null;
+            result?: components["schemas"]["ReportResult"] | null;
             /** Format: uint64 */
             revision: number;
             updated_at: string;
@@ -2727,6 +3012,15 @@ export interface components {
         Selection: {
             machine: string;
             service: string;
+        };
+        Selection2: {
+            agents?: components["schemas"]["Provider"][] | null;
+            chats?: components["schemas"]["ChatRef"][] | null;
+            end?: string | null;
+            projects?: string[] | null;
+            sources?: string[] | null;
+            start?: string | null;
+            turns?: components["schemas"]["TurnRef"][] | null;
         };
         /** @description A target that is a shared server rather than a machine. */
         ServerTarget: {
@@ -3156,6 +3450,8 @@ export interface components {
         /** @enum {string} */
         TargetState: "waiting" | "running" | "succeeded" | "failed" | "skipped" | "unknown";
         /** @enum {string} */
+        Text: "user" | "dialogue";
+        /** @enum {string} */
         TextPreparation: "preserve" | "collapse-whitespace";
         /** @enum {string} */
         TimestampField: "session.time_created" | "session.time_updated" | "threads.created_at_ms" | "threads.updated_at_ms" | "threads.created_at" | "threads.updated_at";
@@ -3269,12 +3565,35 @@ export interface components {
             /** @description Present only where the provider records an error flag. */
             is_error?: boolean | null;
         };
+        Topic: {
+            id: string;
+            keywords: string[];
+            label: string;
+            label_method: components["schemas"]["LabelMethod"];
+            representative_units: components["schemas"]["UnitRef"][];
+            /** Format: double */
+            weighted_units: number;
+        };
         Turn: {
             content: string;
             role: components["schemas"]["Speaker"];
         };
+        TurnRef: {
+            chat_id: string;
+            source_id: string;
+            turn_id: string;
+        };
+        /** @enum {string} */
+        UngroupedReason: "density_noise";
         /** @enum {string} */
         Unit: "bytes" | "records" | "chats";
+        /** @enum {string} */
+        Unit2: "chat" | "turn";
+        UnitRef: {
+            chat_id: string;
+            source_id: string;
+            turn_id?: string | null;
+        };
         /** @description The merged ranking so far, and every source's state. */
         Update: {
             /** @description No source is still searching. */
@@ -3734,6 +4053,95 @@ export interface operations {
             };
         };
     };
+    postApiInsightsAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Query2"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Result"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiInsightsChats: {
+        parameters: {
+            query?: {
+                scope?: components["schemas"]["Scope3"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Catalog2"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
     postApiInsightsInterpret: {
         parameters: {
             query?: never;
@@ -3802,7 +4210,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Query2"];
+                "application/json": components["schemas"]["Query3"];
             };
         };
         responses: {
@@ -3863,7 +4271,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Action2"];
+                "application/json": components["schemas"]["Action3"];
             };
         };
         responses: {
