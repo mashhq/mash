@@ -4,6 +4,7 @@ use crate::{AppError, config::SharedConfig, storage::Message};
 use serde::Serialize;
 use std::{sync::LazyLock, time::Duration};
 use tokio::sync::{Semaphore, SemaphorePermit};
+pub mod analytics;
 mod body;
 mod contexts;
 mod query_error;
@@ -41,88 +42,8 @@ pub async fn fingerprints(config: &SharedConfig) -> Result<super::FingerprintRep
     get(config, Endpoint::Fingerprints).await
 }
 
-#[derive(Clone, Copy)]
-pub enum Endpoint {
-    Freshness,
-    Search,
-    Fingerprints,
-    Chats,
-    Records,
-    Record,
-    Catalog,
-    ChatPage,
-    View,
-    Contexts,
-    /// Bulk-shape fixture for transport tests; the legacy index route it named
-    /// was removed from the released router.
-    #[allow(
-        dead_code,
-        reason = "bulk-shape fixture for transport tests after the route cutover"
-    )]
-    Index,
-    Attachments,
-    Attachment,
-    Query,
-    Events,
-}
-
-impl Endpoint {
-    const fn bulk(self) -> bool {
-        matches!(self, Self::Index)
-    }
-
-    fn capacity(self, admission: &'static Admission) -> &'static Semaphore {
-        if self.bulk() {
-            &admission.bulk
-        } else {
-            &admission.interactive
-        }
-    }
-    const fn route(self) -> &'static str {
-        match self {
-            Self::Freshness => "freshness",
-            Self::Search => "search",
-            Self::Fingerprints => "fingerprints",
-            Self::Chats => "chats",
-            Self::Records => "records",
-            Self::Record => "record",
-            Self::Catalog => "catalog",
-            Self::ChatPage => "chat",
-            Self::View => "view",
-            Self::Contexts => "contexts",
-            Self::Index => "index",
-            Self::Attachments => "attachments",
-            Self::Attachment => "attachment",
-            Self::Query => "query",
-            Self::Events => "events",
-        }
-    }
-
-    pub(super) const fn timeout(self) -> Duration {
-        if self.bulk() {
-            super::BULK_TIMEOUT
-        } else if matches!(self, Self::Events) {
-            // A stream stays open; its reader reconnects after this long.
-            Duration::from_secs(3600)
-        } else if matches!(self, Self::Attachment) {
-            Duration::from_secs(15)
-        } else if matches!(self, Self::Fingerprints | Self::Catalog) {
-            // These enumerate the fleet. Catalogs include provider titles,
-            // which may be full opening prompts rather than short labels.
-            Duration::from_secs(10)
-        } else if matches!(self, Self::Query) {
-            // The server runs a bounded query; leave room for its 30s budget.
-            Duration::from_secs(35)
-        } else if matches!(self, Self::Search | Self::Freshness) {
-            // Exact vector retrieval over a full node can take nearly two
-            // seconds before network transit and typed response decoding.
-            // Freshness counts each node's silver through its indexes.
-            Duration::from_secs(5)
-        } else {
-            Duration::from_secs(2)
-        }
-    }
-}
+mod endpoints;
+pub use endpoints::Endpoint;
 
 // Keep the transport pool alive across MCP calls and watch refreshes. Identity
 // headers belong to each request so configuration/token changes cannot retain

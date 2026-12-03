@@ -1,0 +1,34 @@
+use super::{Endpoint, SharedConfig, request};
+use crate::AppError;
+
+/// A bounded, single-attempt snapshot read of the caller's authenticated group.
+pub async fn source(config: &SharedConfig) -> Result<mash_storage::analytics::Snapshot, AppError> {
+    let mut response = request(config, reqwest::Method::GET, Endpoint::AnalyticsSource)?
+        .send()
+        .await
+        .map_err(|_| AppError::shared("shared analytics source is unavailable"))?
+        .error_for_status()
+        .map_err(|_| {
+            AppError::shared(
+                "shared analytics source was rejected; check server version and authentication",
+            )
+        })?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| AppError::shared("shared analytics source was interrupted"))?
+    {
+        if bytes.len() + chunk.len() > 256 * 1024 * 1024 {
+            return Err(AppError::shared(
+                "shared analytics source exceeds the complete-snapshot byte limit",
+            ));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    crate::blocking(move || {
+        serde_json::from_slice(&bytes)
+            .map_err(|_| AppError::shared("shared analytics source has an incompatible format"))
+    })
+    .await
+}

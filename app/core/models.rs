@@ -148,6 +148,11 @@ pub enum Operation {
         limit: usize,
         timeout_seconds: u64,
     },
+    /// Complete canonical source for the optional Mashlytics engine.
+    AnalyticsSource {
+        shared: bool,
+    },
+    Analytics(super::insights::Request),
     /// A typed, declarative query over the stable views.
     QueryStructured {
         request: crate::silver_query::Request,
@@ -222,6 +227,8 @@ pub enum Response {
     Doctor(super::doctor::Response),
     Forget(ForgetResponse),
     Query(serde_json::Value),
+    AnalyticsSource(crate::analytics::Snapshot),
+    Analytics(super::insights::Response),
     ModelsInstall(ModelsInstallResponse),
     QdrantInstall(super::qdrant::InstallResponse),
     QdrantUninstall(super::qdrant::UninstallResponse),
@@ -233,246 +240,5 @@ pub enum Response {
     GetAttachment(crate::attachments::Retrieved),
 }
 
-#[derive(Debug, Serialize)]
-pub struct IndexResponse {
-    pub(super) views: Option<crate::views::manifest::Manifest>,
-    pub(super) rebuild_local_views: bool,
-    pub(super) silver: crate::silver::certificate::Certificate,
-    pub(super) indexed_chats: u64,
-    pub(super) indexed_messages: u64,
-    pub(super) searchable_messages: u64,
-    pub(super) scanned_files: u64,
-    pub(super) malformed_records: u64,
-    pub(super) record_diagnostics: crate::silver::diagnostics::Diagnostics,
-    pub(super) changed_messages: u64,
-    pub(super) removed_messages: u64,
-    pub(super) unchanged_sources: u64,
-    pub(super) checkpoint_skipped_sources: u64,
-    pub(super) tombstoned_sources: u64,
-    pub(super) purged_chats: u64,
-    pub(super) committed_batches: u64,
-    pub(super) discovered_bytes: u64,
-    pub(super) processed_bytes: u64,
-    pub(super) full: bool,
-    pub(super) embeddings: u64,
-    pub(super) model_inferences: u64,
-    pub(super) reused_embeddings: u64,
-    /// How many of `model_inferences` the remote worker computed; the local
-    /// model computed the rest.
-    pub(super) remote_inferences: u64,
-    pub(super) realized_mode: SearchMode,
-    /// Why semantic search is not current after this pass: embedding failed, so
-    /// the affected messages are searchable by word only until a later pass.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) embedding_error: Option<String>,
-    /// With `[embeddings] accelerated`: the engine that embedded this pass, and
-    /// why it was the CPU when the GPU could not be used.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) embedding_engine: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) embedding_fallback: Option<String>,
-    pub(super) model_load_milliseconds: u64,
-    pub(super) storage_setup_milliseconds: u64,
-    pub(super) ingestion_milliseconds: u64,
-    pub(super) search_refresh_milliseconds: u64,
-    pub(super) embedding_milliseconds: u64,
-    /// Time spent waiting on the remote worker, including its start.
-    pub(super) remote_milliseconds: u64,
-    pub(super) total_milliseconds: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) shared: Option<shared::Publication>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) backfill: Option<BackfillSummary>,
-}
-
-/// What a `--backfill` publication produced.
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct BackfillSummary {
-    pub(crate) id: String,
-    pub(crate) revision: i64,
-}
-
-impl Response {
-    /// Whether the command completed but found a problem, so it exits 1: an
-    /// installation report where an expected agent needs attention, an `init`
-    /// that left a stale agent registration in place, a `doctor` that found a
-    /// problem, or an `uninstall` with a failed step.
-    pub fn reports_problem(&self) -> bool {
-        match self {
-            Self::Installation(report) => report.agents_need_attention(),
-            Self::Doctor(report) => !report.healthy(),
-            Self::Init(result) => result.left_stale_registration(),
-            Self::Uninstall(result) => result.incomplete(),
-            _ => false,
-        }
-    }
-
-    /// The error a partly completed operation ended with: `init` keeps its
-    /// setup report when its first index fails, and still exits with this.
-    pub fn failure(&self) -> Option<&crate::AppError> {
-        match self {
-            Self::Init(result) => result.index_error.as_ref(),
-            _ => None,
-        }
-    }
-
-    pub fn needs_retry(&self) -> bool {
-        match self {
-            Self::Index(result) => result.needs_retry(),
-            Self::Init(result) => result
-                .index
-                .as_ref()
-                .is_some_and(|index| index.needs_retry()),
-            _ => false,
-        }
-    }
-}
-
-impl IndexResponse {
-    /// A retry can help only incomplete silver (a rejected or unfinished
-    /// source), messages left without embeddings, or a pending publication.
-    /// Records skipped from a source whose rest was applied are permanent
-    /// damage, reported but never retried.
-    pub(super) fn needs_retry(&self) -> bool {
-        !self.silver.is_complete()
-            || self.embedding_error.is_some()
-            || self
-                .shared
-                .as_ref()
-                .is_some_and(shared::Publication::is_pending)
-    }
-}
-
-pub use crate::views::diagnostics::{SearchMode, SearchResponse};
-
-#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
-pub struct ViewResponse {
-    pub(crate) id: String,
-    /// The viewed message's chat and how many of its messages lie outside
-    /// the returned window. Local views only.
-    #[serde(default, flatten, skip_serializing_if = "Option::is_none")]
-    pub chat: Option<crate::storage::ChatWindow>,
-    /// How to read on when messages before or after the window were omitted.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) notice: Option<String>,
-    pub messages: Vec<crate::storage::Message>,
-}
-
-impl ViewResponse {
-    /// A page or window without its place in the chat.
-    pub(crate) fn messages(id: String, messages: Vec<crate::storage::Message>) -> Self {
-        Self {
-            id,
-            chat: None,
-            notice: None,
-            messages,
-        }
-    }
-
-    /// A local view with its place in the chat, and a notice when the chat
-    /// continues beyond the returned messages.
-    pub(crate) fn window(
-        id: String,
-        chat: Option<crate::storage::ChatWindow>,
-        messages: Vec<crate::storage::Message>,
-    ) -> Self {
-        let notice = chat.as_ref().and_then(|chat| {
-            let omitted = chat.omitted_before + chat.omitted_after;
-            (omitted > 0).then(|| {
-                let sides = [(chat.omitted_before, "earlier"), (chat.omitted_after, "later")]
-                    .into_iter()
-                    .filter(|(count, _)| *count > 0)
-                    .map(|(count, side)| format!("{count} {side}"))
-                    .collect::<Vec<_>>()
-                    .join(" and ");
-                let noun = if omitted == 1 {
-                    "message is"
-                } else {
-                    "messages are"
-                };
-                format!(
-                    "Showing {} of this chat's {} messages; {sides} {noun} not shown. Raise context (CLI `--context N`) to read more, or view the first or last returned message.",
-                    messages.len(),
-                    chat.message_count
-                )
-            })
-        });
-        Self {
-            id,
-            chat,
-            notice,
-            messages,
-        }
-    }
-}
-
-#[derive(Debug, Serialize, schemars::JsonSchema)]
-pub struct StatusResponse {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) local_views_error: Option<String>,
-    pub(super) installation: super::installation::Summary,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) coverage: Option<super::coverage::Report>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) shared_error: Option<String>,
-    pub(super) local_artifacts: LocalArtifacts,
-    pub(super) lexical: Option<crate::views::lexical_manifest::Manifest>,
-    pub(super) views: Option<crate::views::manifest::Manifest>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) silver: Option<crate::silver::certificate::Certificate>,
-    pub(super) ready: bool,
-    /// Whether the configured local Qdrant answers, apart from schema
-    /// compatibility (`local_views_error`) and search readiness (`ready`).
-    pub(super) local_qdrant: crate::views::qdrant::ServiceStatus,
-    /// The watcher service installed for this user, when there is one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) watcher: Option<crate::watch::Service>,
-    pub(super) database_path: Option<PathBuf>,
-    pub(super) chats: u64,
-    pub(super) messages: u64,
-    pub(super) searchable_messages: u64,
-    pub(super) embeddings: u64,
-    pub(super) stored_embeddings: u64,
-    pub(super) models_installed: bool,
-    pub(super) query_models: ModelAvailability,
-    pub(super) semantic_support: bool,
-    pub(super) realized_mode: SearchMode,
-    pub(super) recommended_action: Option<crate::Action>,
-    pub(super) configuration: ConfigurationStatus,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) shared: Option<shared::Publication>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) shared_index: Option<shared::Freshness>,
-    /// Duplicate-history report, only when `--shared` asked for it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) duplicates: Option<shared::FingerprintReport>,
-}
-
-#[derive(Debug, Serialize, schemars::JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub(super) enum ModelAvailability {
-    NotRequired,
-    Available,
-    Unavailable,
-}
-
-#[derive(Debug, Serialize)]
-pub struct ForgetResponse {
-    pub(super) id: String,
-    pub(super) forgotten: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) local_views_error: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) shared: Option<shared::Publication>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct ModelsInstallResponse {
-    pub(super) installed: bool,
-    pub(super) model_directory: PathBuf,
-    #[serde(flatten)]
-    pub(super) summary: semantic::InstallSummary,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) recommended_action: Option<crate::Action>,
-    pub(super) next: &'static str,
-}
+mod responses;
+pub use responses::*;

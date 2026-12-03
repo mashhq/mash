@@ -15,6 +15,7 @@ use axum::{Router, middleware};
 
 mod admin;
 mod admission;
+mod analytics;
 mod attachments;
 mod chats;
 mod contexts;

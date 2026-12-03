@@ -1,0 +1,26 @@
+use super::{ApiError, App, Identity};
+use axum::{
+    Json,
+    extract::{Extension, State},
+};
+
+static CAPACITY: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+
+pub(super) async fn source(
+    State(app): State<App>,
+    Extension(identity): Extension<Identity>,
+) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
+    let _permit = CAPACITY
+        .acquire()
+        .await
+        .map_err(|_| mash_model::AppError::internal("analytics capacity unavailable"))?;
+    let nodes = app
+        .nodes
+        .current()
+        .tokens
+        .values()
+        .filter(|node| node.group_id == identity.group_id)
+        .cloned()
+        .collect();
+    Ok(Json(app.store.analytics(nodes).await?))
+}

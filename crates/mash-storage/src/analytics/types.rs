@@ -1,0 +1,96 @@
+//! Versioned canonical input to Mashlytics. No provider storage fields cross this boundary.
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Snapshot {
+    pub format_version: u32,
+    pub snapshot_id: String,
+    pub sources: Vec<Source>,
+    pub chats: Vec<Chat>,
+    pub messages: Vec<Message>,
+    pub turns: Vec<Turn>,
+    pub memories: Vec<Memory>,
+    pub evidence: Vec<Evidence>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Source {
+    pub id: String,
+    pub node: String,
+    pub revision: i64,
+    pub record_revision: String,
+    pub schema_version: i64,
+    pub coverage: Coverage,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Coverage {
+    Complete,
+    Partial,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Chat {
+    pub source_id: String,
+    pub id: String,
+    pub agent: crate::provider::Provider,
+    pub title: Option<String>,
+    pub project: Option<String>,
+    pub repository: Option<String>,
+    pub started_at: Option<i64>,
+    pub updated_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Message {
+    pub source_id: String,
+    pub id: String,
+    pub chat_id: String,
+    pub turn_id: Option<String>,
+    pub ordinal: i64,
+    pub role: crate::role::Role,
+    pub content: String,
+    pub created_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Turn {
+    pub source_id: String,
+    pub id: String,
+    pub chat_id: String,
+    #[schemars(with = "String")]
+    pub boundary: crate::silver::turns::Boundary,
+    pub closed: bool,
+    pub created_at: Option<i64>,
+    pub updated_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Memory {
+    pub source_id: String,
+    pub id: String,
+    pub kind: crate::records::Kind,
+    pub scope: String,
+    pub revision: i64,
+    pub body: String,
+    pub recorded_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Evidence {
+    pub source_id: String,
+    pub record_id: String,
+    pub revision: i64,
+    pub chat_id: String,
+    pub message_id: String,
+    pub quote: String,
+}
