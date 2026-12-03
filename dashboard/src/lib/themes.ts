@@ -81,6 +81,7 @@ interface ThemeSummary {
   readonly id: string;
   readonly label: string;
   readonly keywords: readonly string[];
+  readonly terms: readonly { readonly term: string; readonly weight: number }[];
   readonly value: number;
 }
 interface ThemeChart {
@@ -242,6 +243,17 @@ function chart(value: unknown): ThemeChart {
     warnings: list(row.warnings).map(text),
   };
 }
+function topicTerms(value: unknown): ThemeSummary["terms"] {
+  const terms = value === undefined ? [] : list(value);
+  if (terms.length > 25) throw new Error("Mash returned too many theme terms.");
+  return terms.map((value) => {
+    const row = object(value);
+    const term = text(row.term);
+    const weight = numeric(row.weight);
+    if (!term || weight <= 0 || weight > 1) throw new Error("Mash returned an invalid theme term.");
+    return { term, weight };
+  });
+}
 export function parseThemeResult(value: unknown): ThemeResult {
   const row = object(value);
   if (row.kind !== "topics" && row.kind !== "clusters")
@@ -255,6 +267,7 @@ export function parseThemeResult(value: unknown): ThemeResult {
       id: text(item.id),
       label: text(item.label),
       keywords: list(item.keywords).map(text),
+      terms: row.kind === "topics" ? topicTerms(item.terms) : [],
       value: numeric(row.kind === "topics" ? item.weighted_units : item.unit_count),
     };
   });
