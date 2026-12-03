@@ -1,0 +1,38 @@
+<script module lang="ts">
+import { defineMeta } from "@storybook/addon-svelte-csf";
+import { defaultThemeControls, defaultThemePresentation } from "../lib/themeControls";
+import { themeTopicResult } from "../stories/fixtures";
+import ThemeSettings from "./ThemeSettings.svelte";
+
+const options = {
+  ...themeTopicResult.provenance.request,
+  controls: {
+    ...defaultThemeControls(),
+    exclude_subagents: true,
+    qualification: { min_chats: 3, min_days: 2, min_projects: 1, min_weight: 0.2 },
+    focus: { description: "Improving search and indexing performance", min_similarity: 0.35 },
+    categories: [
+      {
+        id: "search",
+        name: "Search and indexing",
+        description: "Improving retrieval, embedding inference and index performance",
+        examples: ["Reducing the time to refresh an index"],
+      },
+    ],
+  },
+};
+const { Story } = defineMeta({
+  title: "Blocks/ThemeSettings",
+  component: ThemeSettings,
+  args: { options, presentation: defaultThemePresentation(), onapply: () => {}, onclose: () => {} },
+});
+</script>
+<Story name="Overview" />
+<Story name="Input" args={{ initialSection: "input" }} />
+<Story name="Focus" args={{ initialSection: "focus" }} />
+<Story name="Words and paths" args={{ initialSection: "words" }} />
+<Story name="Qualification" args={{ initialSection: "qualification" }} />
+<Story name="Categories" args={{ initialSection: "categories" }} />
+<Story name="Method" args={{ initialSection: "method", options: { ...options, action: "clusters", controls: { ...options.controls, categories: [] } } }} />
+<Story name="Display" args={{ initialSection: "display" }} />
+<Story name="Phone" args={{ initialSection: "categories" }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />

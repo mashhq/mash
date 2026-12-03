@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import type { ThemeOptions } from "../src/lib/themes";
 
@@ -91,7 +92,7 @@ test("Themes entry renders both previews and evidence stays source-linked", asyn
   await page.getByRole("radio", { name: "Summary", exact: true }).click();
   await expect(page.locator("figure svg")).toHaveCount(1);
   await page.getByRole("button", { name: "Details", exact: true }).click();
-  await page.getByText("Reproduce with Python", { exact: true }).click();
+  await expect(page.getByText("Use the same settings in Python", { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toContainText('chart(kind="stacked_area"');
   await expect(page.getByRole("dialog")).toContainText("topic_count=8");
   await page.keyboard.press("Escape");
@@ -248,4 +249,93 @@ test("saved view opens by refreshing its definition and can be removed", async (
   await saved.getByRole("button", { name: "Delete Monthly work" }).click();
   await page.getByRole("button", { name: "Delete view", exact: true }).click();
   await expect(saved).toHaveCount(0);
+});
+
+test("phone configures categories, reads cosine evidence and saves display names", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page);
+  await page.goto("/#/insights?tab=themes");
+  await page.getByRole("button", { name: "Use my categories", exact: true }).click();
+  await page.getByRole("button", { name: "Add category", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Search and indexing");
+  await page.getByLabel("Description", { exact: true }).fill("Improving retrieval and index speed");
+  await page
+    .getByLabel("Examples, one per line")
+    .fill("Reducing index refresh time\nImproving retrieval quality");
+  await expect(page.getByLabel("Examples, one per line")).toHaveValue(
+    "Reducing index refresh time\nImproving retrieval quality",
+  );
+  await page.getByRole("button", { name: "Apply settings", exact: true }).click();
+  await page.getByRole("button", { name: "Match my categories", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your categories", exact: true })).toBeVisible();
+  await expect(page.locator(".stage-heading")).toContainText("matching chats");
+  await expect(page.locator(".stage-heading")).not.toContainText("%");
+  await page.getByRole("button", { name: /^View all / }).click();
+  await expect(page.getByRole("dialog")).toContainText("Similarity 1.000");
+  await page.getByLabel("Display name", { exact: true }).fill("Retrieval improvements");
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".stage-heading")).toContainText("Retrieval improvements");
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: "SVG", exact: true }).click();
+  const exportPath = await (await downloaded).path();
+  if (!exportPath) throw new Error("Missing SVG export");
+  const svg = await readFile(exportPath, "utf8");
+  expect(svg).toContain('id="mash-provenance"');
+  expect(svg).toContain("Retrieval improvements");
+  expect(svg).toContain("record_revision");
+  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("My categories");
+  const saved = page.waitForRequest(
+    (request) =>
+      request.url().includes("/api/insights/reports") && request.postDataJSON().action === "save",
+  );
+  await page.getByRole("dialog").getByRole("button", { name: "Save view", exact: true }).click();
+  const definition = (await saved).postDataJSON().definition;
+  expect(definition.analysis.controls.categories[0].examples).toEqual([
+    "Reducing index refresh time",
+    "Improving retrieval quality",
+  ]);
+  expect(definition.analysis_presentation.labels[0].label).toBe("Retrieval improvements");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Refine", exact: true }).click();
+  await page.getByRole("button", { name: /My categories/ }).click();
+  await expect(page.getByLabel("Examples, one per line")).toHaveValue(
+    "Reducing index refresh time\nImproving retrieval quality",
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("qualification keeps excluded evidence and a source-safe comparison", async ({ page }) => {
+  await fixture(page);
+  await page.goto("/#/insights?tab=themes");
+  await page.getByRole("button", { name: "See themes", exact: true }).click();
+  await page.getByRole("button", { name: "Refine", exact: true }).click();
+  await page.getByRole("button", { name: /What counts as a theme/ }).click();
+  await page.getByLabel("Minimum chats", { exact: true }).fill("10000");
+  await page.getByLabel("Minimum association", { exact: true }).fill("0.2");
+  await page.getByRole("button", { name: "Apply settings", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No themes meet these settings" })).toBeVisible();
+  await page.getByRole("switch", { name: "Show excluded themes" }).check();
+  await expect(page.locator(".cloud-thumbnail svg")).toHaveCount(8);
+  await expect(page.locator(".stage-heading")).toContainText("below qualification threshold");
+  await page.getByRole("button", { name: /^View all / }).click();
+  await expect(page.getByRole("dialog")).toContainText("Below the minimum for chats");
+  await page.getByRole("switch", { name: "Include weaker associations" }).check();
+  await expect(page.getByRole("dialog").getByRole("link").first()).toHaveAttribute(
+    "href",
+    /#\/chat\/.*node=/,
+  );
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Details and comparison", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Both use the same source revisions");
+  await expect(page.getByRole("dialog")).toContainText("min_chats");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => Reflect.get(window, "themeHistoryChanged")());
+  await expect(
+    page.getByRole("button", { name: "Details and comparison", exact: true }),
+  ).toHaveCount(0);
+  await page.unrouteAll({ behavior: "wait" });
 });

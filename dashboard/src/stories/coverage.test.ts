@@ -29,6 +29,8 @@ const blocks = [
   "InsightResult",
   "ThemeCard",
   "ThemeResult",
+  "ThemeSettings",
+  "ThemeDetails",
   "KindPill",
   "LoadError",
   "MachineCard",
