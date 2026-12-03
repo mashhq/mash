@@ -56,6 +56,10 @@ pub struct Message {
     pub ordinal: i64,
     pub role: crate::role::Role,
     pub content: String,
+    /// Canonical dialogue override, including empty tool-only envelopes.
+    /// Selected dialogue snapshots already project `content` and omit this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dialogue_text: Option<String>,
     pub created_at: Option<i64>,
 }
 

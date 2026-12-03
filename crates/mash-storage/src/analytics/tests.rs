@@ -324,3 +324,46 @@ fn analytics_selected_seeks_chat_index_and_intersects_metadata_filters() {
         );
     }
 }
+
+#[test]
+fn analytics_selected_uses_silver_dialogue_without_decoding_tool_bodies() {
+    let (_directory, path, mut connection) = fixture();
+    connection.execute_batch(
+        "UPDATE messages SET content_packed=silver_pack('question plus tool body'), search_projection='the question';
+         INSERT INTO messages(id,chat_id,ordinal,role,content_packed,search_projection)
+         VALUES('tool-envelope','chat',2,'user',silver_pack('tool body'), '');",
+    ).unwrap();
+    let full = snapshot(&path, "local", redaction::Policy::ON).unwrap();
+    assert_eq!(full.messages[0].content, "question plus tool body");
+    assert_eq!(
+        full.messages[0].dialogue_text.as_deref(),
+        Some("the question")
+    );
+    assert_eq!(full.messages[1].dialogue_text.as_deref(), Some(""));
+    // Neither an empty envelope nor a mixed message needs its packed tool body
+    // decoded when an explicit canonical dialogue projection is present.
+    connection
+        .create_scalar_function(
+            "silver_text",
+            1,
+            rusqlite::functions::FunctionFlags::SQLITE_UTF8
+                | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC
+                | rusqlite::functions::FunctionFlags::SQLITE_INNOCUOUS,
+            |_| -> rusqlite::Result<String> {
+                Err(rusqlite::Error::UserFunctionError(
+                    "unexpected tool body decode".into(),
+                ))
+            },
+        )
+        .unwrap();
+    let selected = super::read_transaction(
+        &mut connection,
+        "local",
+        redaction::Policy::ON,
+        Some(&Selection::default()),
+    )
+    .unwrap();
+    assert_eq!(selected.messages.len(), 1);
+    assert_eq!(selected.messages[0].content, "the question");
+    assert!(selected.messages[0].dialogue_text.is_none());
+}

@@ -111,10 +111,12 @@ impl Selection {
 
 // Every value comes from bound JSON. Unknown dates are retained so Python can
 // report their exclusion, and metadata validates references before modelling.
-pub(super) const MESSAGES: &str = "SELECT m.id,m.chat_id,m.turn_id,m.ordinal,m.role,m.content,m.created_at
+pub(super) const MESSAGES: &str = "SELECT m.id,m.chat_id,m.turn_id,m.ordinal,m.role,
+ COALESCE(m.search_projection,m.content),m.created_at,NULL
  FROM json_each(?1,'$.chats') selected CROSS JOIN messages m
  ON m.chat_id=selected.value->>'$.chat_id'
  WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=m.chat_id)
+ AND COALESCE(m.search_projection,m.content)<>''
  AND (m.role='user' OR (json_extract(?1,'$.text')='dialogue' AND m.role='assistant'))
  AND (json_extract(?1,'$.turns') IS NULL OR (m.chat_id,m.turn_id) IN
    (SELECT value->>'$.chat_id',value->>'$.turn_id' FROM json_each(?1,'$.turns') WHERE value->>'$.source_id'=?2))
