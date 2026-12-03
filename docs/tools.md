@@ -161,12 +161,14 @@ history.
 </details>
 
 <details class="mash-tool read" id="tool-analyze_history">
-<summary><span class="badge">READ</span><code>analyze_history</code><span class="about">Discover recurring themes or cluster related chats and turns from canonical dialogue.</span></summary>
+<summary><span class="badge">READ</span><code>analyze_history</code><span class="about">Discover themes or cluster related chats and turns from canonical dialogue.</span></summary>
 <ul>
 <li>Preview the selected scope first.</li>
-<li>Topics use local word statistics; clusters use already installed local embeddings.</li>
-<li>Returns source-qualified memberships, coverage, provenance and Vega-Lite charts.</li>
-<li>No model key or model downloads.</li>
+<li>Controls configure algorithms, input and label exclusions, supporting-chat/day/project thresholds, semantic focus and supplied categories.</li>
+<li>Clusters, focus and categories require installed local embeddings.</li>
+<li>Category scores are cosine similarities; matches can overlap or remain unclassified.</li>
+<li>Returns measured support, source-linked exclusions, provenance and Vega-Lite/native Vega charts.</li>
+<li>No model key or downloads.</li>
 </ul>
 <h4>Parameters</h4>
 <div class="params">

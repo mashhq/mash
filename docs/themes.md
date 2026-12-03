@@ -31,27 +31,104 @@ include assistant responses. Tool calls and their outputs are excluded.
 Date filters include messages from the start up to, but excluding, the end.
 Messages without timestamps are counted in the exclusions when dates apply.
 
-Open **Details** to change the number of themes or groups, inspect coverage
-and sources, or copy a Python example for the current selection. The result
+Open **Refine** to adjust an analysis, or **Details** in a result to copy its
+Python example with the current selection and settings. The result
 shows how many chats or turns were analysed. If a selection exceeds the run's
 limits, narrow it before trying again.
 
-Both analyses run locally without an API key. Themes use word frequencies and
-nonnegative matrix factorization. Related chats use your installed embedding
-model, with HDBSCAN for automatic groups or KMeans for a chosen group count.
-Install missing models explicitly with `mash models install`.
+All three modes run locally without an API key. Discovering themes uses word
+frequencies. Related chats, semantic focus and supplied categories use your
+installed embedding model. Install missing models explicitly with
+`mash models install`.
 
 Labels are extracted keywords. Common English words are omitted, and repeated
 instructions can still become prominent themes. Open the supporting chats to
 understand what a label represents. A narrower selection can help you explore
 a particular project or conversation.
 
+## Refine what Mash finds
+
+Start with a project and period you recognize, then inspect the conversations
+behind a few themes. **Refine** gives you four ways to refine the result.
+
+### Choose the text
+
+Exclude subagent chats using the markers recorded by their agents. A task-like
+title alone does not determine whether a chat is a subagent.
+
+Repeated-passage cleanup removes paragraphs of at least 80 characters that
+appear in at least three selected chats, after normalizing whitespace. These
+can include instructions or conversation text inherited by a fork. Review the
+removal counts when you enable it.
+
+You can also exclude words, phrases and filesystem paths. Analysis exclusions
+change the text used to find themes and groups. Label exclusions affect the
+displayed keywords and word clouds while preserving the measured associations.
+Your original conversations remain available through their source links.
+
+### Set what qualifies
+
+Require a theme to have support from a minimum number of distinct chats,
+active days or projects. The association threshold determines which chats
+count as supporting a theme. For discovered themes, a threshold of `0.2`
+requires at least 20% of a chat's topic weight.
+That share is relative to the other discovered themes. A short message can
+have a large share with little evidence, so check the supporting dialogue.
+
+Support counts use distinct chats across machines, UTC days and recorded
+project names. Chats without a project cannot contribute a project. With turn
+analysis, several turns from one chat still contribute just one distinct chat.
+
+Themes below your requirements remain inspectable with the reason they were
+excluded. If nothing qualifies, lower a requirement or broaden your selection.
+The remaining topic weights retain their original values.
+
+### Focus on a subject
+
+Describe a subject, such as “Improving search and indexing performance”, and
+choose a minimum similarity. Mash compares each selected chat or turn with
+that description using local embeddings before fitting the analysis. Results
+include the excluded items and their similarities.
+
+The preview reports text preparation. Semantic filtering happens when you
+run the analysis. Long conversations can span several subjects, so turn scope
+can help when exploring a narrow question within one conversation.
+
+### Supply your categories
+
+Use named categories when you already know the subjects you want to examine.
+Give each a description and optional examples. Mash compares chats or turns
+with the categories using local embeddings. An item can match several
+categories. Items below every matching threshold stay **Unclassified**.
+
+The score is cosine similarity. Higher values mean a closer match to the
+category description and examples. Category charts count matching items, and
+the supporting conversations let you check whether the matches are useful.
+Minimum chat, day and project requirements also apply to categories.
+
+### Change the method or display
+
+Advanced settings offer NMF or LDA for discovering themes, HDBSCAN for
+automatic groups and KMeans for a chosen group count. HDBSCAN's minimum group
+size and `min_samples` control which density patterns form groups. KMeans
+assigns every usable item to a group.
+
+PCA and t-SNE offer different two-dimensional views of the same group
+memberships. Inspect the supporting chats when judging a group. You can hide
+ungrouped points while retaining their counts, show excluded themes, and give
+a theme or group a display name. Names follow the exact result they describe,
+so a changed membership can require a new name.
+
+After changing settings, compare the previous and current counts and evidence.
+Comparisons are available while both results refer to the same source
+revisions. Changes to source history clear that comparison.
+
 ## Save and revisit
 
 Choose **Save view** to retain the selection and analysis settings. Keep the
 selected dates or choose a rolling window, such as the last 30 days. Open a
-saved view to run it against current history. **Refresh** recomputes an open
-result.
+saved view to run it against current history. Saved views retain the controls,
+category descriptions and display settings. **Refresh** recomputes an open result.
 
 Select **SVG** to save the chart or **CSV** to save its plotted data. Exports
 are copies that can contain sensitive history. Forgetting source history
@@ -98,6 +175,60 @@ versions may have an empty `terms` list. Run the analysis again to obtain
 their weights. Word-cloud placement can vary with fonts and the rendering
 environment. The measured weights and source references remain reproducible.
 
+Use typed controls to clean the input and require meaningful support.
+
+```python
+controls = insights.AnalysisControls(
+    topic_algorithm="nmf",
+    exclude_subagents=True,
+    exclude_repeated_paragraphs=True,
+    exclude_paths=True,
+    label_exclude_terms=["please"],
+    qualification=insights.TopicQualification(
+        min_chats=3, min_days=2, min_weight=0.2,
+    ),
+)
+with insights.connect() as mash:
+    themes = mash.topics(
+        scope=scope, topic_count=6, controls=controls, seed=42,
+    )
+
+for theme in themes.topics:
+    print(theme.label, theme.qualification)
+```
+
+Provide categories and inspect their matching conversations.
+
+```python
+controls = insights.AnalysisControls(
+    categories=[
+        insights.AnalysisCategory(
+            id="search",
+            name="Search performance",
+            description="Improving retrieval, indexing speed and storage.",
+            examples=["Reducing the time to refresh an index"],
+        ),
+        insights.AnalysisCategory(
+            id="interface",
+            name="Product interface",
+            description="Improving navigation, layout and transcript reading.",
+        ),
+    ],
+    category_threshold=0.35,
+)
+with insights.connect() as mash:
+    categories = mash.topics(scope=scope, controls=controls, seed=42)
+
+print(categories.score_kind)  # cosine_similarity
+print(len(categories.unclassified))
+examples = categories.members(categories.topics[0].id, limit=20)
+```
+
+Add a focus with
+`focus=insights.SemanticFocus(description="Search performance", min_similarity=0.3)`
+inside `AnalysisControls`. Thresholds are explicit settings to review against
+your own conversations.
+
 Use the source-qualified chat references from your results to examine a smaller
 selection. This example groups the turns in one chat.
 
@@ -119,7 +250,7 @@ groups.map().chart(
 Use `insights.connect(shared=True)` for your configured shared group.
 `mash.preview_analysis(scope=scope)` reports selection coverage before fitting
 a model. An explicit `sample_size` requests a seeded sample, recorded in the
-result's coverage. Theme weights describe each item's mixture of subjects.
+result's coverage. Discovered theme weights describe each item's mixture of subjects.
 A chat active in several weeks contributes to each of those weeks.
 
 The SDK records the algorithm, settings, source revisions and software versions

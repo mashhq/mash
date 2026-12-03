@@ -49,15 +49,32 @@ question calls for it. Tool payloads are excluded.
 Choose a fixed topic count and seed, record them with the answer, and check
 the returned labels against supporting chats. Automatic clustering may leave
 items ungrouped. Fixed-count clustering assigns every usable item. Both run
-locally without an API key. Clustering requires the installed embedding model.
+locally without an API key. Clustering, semantic focus and supplied categories
+require the installed embedding model.
 Keep missing-model installation behind an explicit setup request.
 
-Report sampled, empty, unusable and unknown-time exclusions. Request a smaller
+Use typed `controls` from live tool help to refine the analysis. Keep input
+exclusions and label-only exclusions explicit. Canonical subagent exclusion uses
+provider markers. Repeated-passage cleanup can remove text inherited by chat
+forks as well as instructions. Inspect the reported changes and supporting
+messages before attributing a theme to the person's own requests.
+
+Use qualification controls for minimum distinct supporting chats, UTC days or
+projects. State the association threshold used to count support. A semantic
+focus compares selected units with a description using local embeddings.
+Supplied categories use named descriptions and optional examples, allow multiple
+matches and preserve unmatched items as unclassified. Category scores are cosine
+similarities. Report counts of matching items and inspect their evidence.
+
+Report sampled, empty, unusable, focus-excluded, unclassified and unknown-time
+coverage. Request a smaller
 scope or an explicit seeded sample when a budget is exceeded. Theme weights
-are mixtures of subjects. Describe their meaning when showing percentages.
+from discovery are mixtures of subjects. Describe their meaning when showing percentages.
 Two-dimensional cluster maps use a projection, so proximity is approximate.
 Inspect supporting members before naming a group or explaining a trend.
 Retain the algorithm, selection, seed and provenance for reproduction.
+Compare reruns only against identical source identities and revisions, including
+memory revisions. Preserve weak results and exclusion reasons in the account.
 
 ## Present the result
 
