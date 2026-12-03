@@ -331,7 +331,9 @@ fn analytics_selected_uses_silver_dialogue_without_decoding_tool_bodies() {
     connection.execute_batch(
         "UPDATE messages SET content_packed=silver_pack('question plus tool body'), search_projection='the question';
          INSERT INTO messages(id,chat_id,ordinal,role,content_packed,search_projection)
-         VALUES('tool-envelope','chat',2,'user',silver_pack('tool body'), '');",
+         VALUES('tool-envelope','chat',2,'user',silver_pack('tool body'), '');
+         INSERT INTO messages(id,chat_id,ordinal,role,content_packed)
+         VALUES('zztool-direct','chat',3,'tool',silver_pack('tool body'));",
     ).unwrap();
     let full = snapshot(&path, "local", redaction::Policy::ON).unwrap();
     assert_eq!(full.messages[0].content, "question plus tool body");
