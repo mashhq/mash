@@ -8,6 +8,7 @@ mod support;
 use mash_model::test_support;
 use support::*;
 
+mod analytics;
 mod chats;
 mod commands;
 mod configuration;

@@ -14,8 +14,7 @@ pub(super) struct Query {
     /// Maximum rows returned in --sql mode; --request carries its own.
     #[arg(long)]
     pub(super) limit: Option<usize>,
-    /// Query the configured shared index instead of local silver. Requires
-    /// --request; SQL is never sent to the server.
+    /// Read the configured shared index with --request or --analytics-source.
     #[arg(long, conflicts_with = "sql")]
     pub(super) shared: bool,
     /// Shared node to read; defaults to this node and must belong to the
