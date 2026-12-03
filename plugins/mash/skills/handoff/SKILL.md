@@ -37,7 +37,7 @@ this text is stored and may be shared across the person's machines.
 
 A brief is not memory. If the person stated decisions or preferences in
 their own words here, name them in the brief's Decisions and offer once, in
-its last lines, to save them with `/mash:remember`. Do not save your own
+its last lines, to save them with `/mash:save-memory`. Do not save your own
 conclusions as their decisions.
 
 ## Make it findable

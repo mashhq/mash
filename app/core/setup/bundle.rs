@@ -70,20 +70,23 @@ const SOURCES: &[Source] = &[
     source!("hooks/record_capture.py"),
     source!("hooks/record_recall.py"),
     source!("hooks/session_start.py"),
+    source!("skills/brief/SKILL.md"),
+    source!("skills/check/SKILL.md"),
     source!("skills/dashboard/SKILL.md"),
     source!("skills/export/SKILL.md"),
     source!("skills/forget/SKILL.md"),
     source!("skills/handoff/SKILL.md"),
-    source!("skills/mash-history/SKILL.md"),
-    source!("skills/mash-history/contract.json"),
-    source!("skills/note/SKILL.md"),
-    source!("skills/recall/SKILL.md"),
-    source!("skills/remember/SKILL.md"),
+    source!("skills/history/SKILL.md"),
+    source!("skills/history/contract.json"),
+    source!("skills/results/SKILL.md"),
     source!("skills/resume/SKILL.md"),
-    source!("skills/review/SKILL.md"),
+    source!("skills/review-memory/SKILL.md"),
+    source!("skills/save-memory/SKILL.md"),
     source!("skills/setup/SKILL.md"),
+    source!("skills/show-memory/SKILL.md"),
     source!("skills/standup/SKILL.md"),
     source!("skills/status/SKILL.md"),
+    source!("skills/troubleshoot/SKILL.md"),
 ];
 
 /// Names the contents: written last, so an interrupted write reads as stale.
@@ -115,7 +118,7 @@ pub(in crate::core) fn directory(kind: Kind) -> Option<PathBuf> {
 }
 
 /// The folder a skill is written to for an agent that lists skills by bare
-/// name: `note` becomes `mash-note`, and `mash-history` stays.
+/// name: `save-memory` becomes `mash-save-memory`.
 fn skill_name(name: &str) -> String {
     if name.starts_with("mash-") {
         name.to_owned()
@@ -155,7 +158,7 @@ fn plugin_version() -> String {
     }
     SOURCES
         .iter()
-        .find(|source| source.path == "skills/mash-history/contract.json")
+        .find(|source| source.path == "skills/history/contract.json")
         .and_then(|source| serde_json::from_str::<Stamp>(source.text).ok())
         .map_or_else(|| "0.0.0".to_owned(), |stamp| stamp.plugin_version)
 }

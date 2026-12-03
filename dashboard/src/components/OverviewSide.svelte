@@ -80,7 +80,7 @@ function state(machine: string): { words: string; title: string } {
           <a class="os-card os-mem" href={recordHref(record.id, record.node, "#/")}><span class="os-mem-t">{revision.statement}</span>{#if from}<span class="os-q os-src"><KindIcon kind={from.kind} /><span class="os-who">{#if from.agent}<AgentMark agent={from.agent} size="sm" />{/if}{from.who}</span><span>{from.when}</span></span>{/if}</a>
         {/if}
       {/each}
-      <p class="os-note">Agents confirm these in a review: ask your agent to run <code>/mash:review</code>.</p>
+      <p class="os-note">Agents confirm these in a review: ask your agent to run <code>/mash:review-memory</code>.</p>
     </section>
   {:else}
     <section class="os-sec">

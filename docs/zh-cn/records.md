@@ -19,13 +19,13 @@ Mash 可以保存决定、偏好和事实，同时保留来自原始对话的引
 
 > 请记住，这个项目把刷新令牌存放在设备的钥匙串中。
 
-在 Claude Code 中也可以使用 `/mash:remember`。在 Codex 或 Copilot 中，请代理使用 `remember` 技能。查看代理回复中保存的内容，再打开 **memory** 核对引用的上下文。
+在 Claude Code 中也可以使用 `/mash:save-memory`。在 Codex 或 Copilot 中，请代理使用 `save-memory` 技能。查看代理回复中保存的内容，再打开 **memory** 核对引用的上下文。
 
 <span id="recall-records"></span>
 
 ## 找回记忆
 
-以后在同一项目的对话中，可以问：“Mash 记得哪些关于刷新令牌的决定？给我看当时作出决定的消息。”在 Claude Code 中也可以使用 `/mash:recall refresh tokens`。
+以后在同一项目的对话中，可以问：“Mash 记得哪些关于刷新令牌的决定？给我看当时作出决定的消息。”在 Claude Code 中也可以使用 `/mash:show-memory refresh tokens`。
 
 新会话开始或代理读取文件时，插件可以提供几条相关记忆。尚未保存为记忆的决定，代理也可以从过去的对话中搜索。[在代理中使用 Mash](agents.md#try-it)
 
@@ -49,7 +49,7 @@ Mash 会核对引用是否与原始对话一致，方便你查看来源。代理
 
 ## 更正或替换记忆
 
-如果一条记忆有误，或者你改变了主意，请让代理根据你作出更正的对话更新记忆。可以用 `review` 技能检查待确认记录、过时的来源和相互冲突的决定。在 Claude Code 中可用 `/mash:review`。查看记忆不会改变它的状态。
+如果一条记忆有误，或者你改变了主意，请让代理根据你作出更正的对话更新记忆。可以用 `review-memory` 技能检查待确认记录、过时的来源和相互冲突的决定。在 Claude Code 中可用 `/mash:review-memory`。查看记忆不会改变它的状态。
 
 你也可以让代理忘记一条记忆。这会删除它的修订记录和引用。如果你[从 Mash 中移除被引用的对话](privacy.md#remove-a-chat)，依赖该对话的记忆也会被删除。
 

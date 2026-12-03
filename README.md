@@ -27,6 +27,14 @@ By default, indexing and search stay on your machine and require no account.
 
 [![Mash dashboard showing the original sign-in decision in a Claude Code conversation](assets/screenshots/dashboard.webp)](https://getmash.io/demo/#/chat/sign-in-tokens?node=laptop&message=sign-in-tokens-2)
 
+With the Mash plugin connected, ask your agent to use your past work.
+
+- “Pick up where Claude stopped.”
+- “Check this plan against our earlier requirements.”
+- “Have we seen this error before? What fixed it?”
+
+[Explore Mash's workflow skills](docs/plugin.md#workflow-skills)
+
 <span id="why-mash"></span>
 
 ## Highlights

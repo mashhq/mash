@@ -271,7 +271,7 @@ pub(super) fn inspect(
             None
         }
     };
-    let skill = root.join("skills/mash-history/SKILL.md");
+    let skill = root.join("skills/history/SKILL.md");
     let readable = readable_file(&skill);
     client.add(
         Component::Skill,
@@ -282,15 +282,15 @@ pub(super) fn inspect(
         },
         Some(&skill),
         if readable {
-            "mash-history skill file is readable."
+            "history skill file is readable."
         } else {
-            "mash-history skill file is missing, empty or unreadable."
+            "history skill file is missing, empty or unreadable."
         },
         (!readable).then_some("Refresh or reinstall the Mash history plugin."),
     );
     versions::inspect_stamp(
         client,
-        &root.join("skills/mash-history/contract.json"),
+        &root.join("skills/history/contract.json"),
         version.as_ref(),
         &expected,
     );

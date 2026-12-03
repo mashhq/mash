@@ -1,5 +1,5 @@
 ---
-name: mash-history
+name: history
 description: Find past chats, requests, decisions, and supporting messages across providers and machines using Mash. Use when the user refers to previous conversations or earlier work ("yesterday", "last week", "do you remember", "what did we decide", "that diagram we made"), asks about the status or history of a PR, task or decision, or names a person, project, PR, ticket, file or term you don't recognize from the current conversation or codebase. Search Mash before asking the user or guessing.
 ---
 
@@ -13,7 +13,7 @@ installed skill may describe another release; live help is authoritative.
 <!-- Generated from Rust MCP definitions; do not edit. -->
 
 ```json mcp:help
-{"expected_contract":"85a2a8ddd3cf2f1b367b6d9b2c6ce6c18e0215b0410a9b7c46ac8618fd6b4b20","tool":"search","topic":"discovery"}
+{"expected_contract":"4ccb7d46cffd0d92c740a991482c95dda5ad1c6f54eeb3a485d09274765f523e","tool":"search","topic":"discovery"}
 ```
 
 

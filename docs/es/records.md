@@ -25,8 +25,8 @@ pídele al agente en la misma conversación que guarde la decisión para futuras
 
 > Recuerda que este proyecto guarda los tokens de actualización en el llavero del dispositivo.
 
-En Claude Code también puedes usar `/mash:remember`. En Codex o Copilot,
-pide al agente que use la habilidad `remember`. Comprueba qué guardó en la
+En Claude Code también puedes usar `/mash:save-memory`. En Codex o Copilot,
+pide al agente que use la habilidad `save-memory`. Comprueba qué guardó en la
 respuesta y abre **memory** para leer la cita en su contexto.
 
 <span id="recall-records"></span>
@@ -35,7 +35,7 @@ respuesta y abre **memory** para leer la cita en su contexto.
 
 En otra conversación del mismo proyecto, pregunta «¿Qué recuerda Mash
 sobre los tokens de actualización? Muéstrame dónde lo decidimos».
-En Claude Code también puedes usar `/mash:recall refresh tokens`.
+En Claude Code también puedes usar `/mash:show-memory refresh tokens`.
 
 El complemento puede mostrar al agente algunos recuerdos al iniciar una
 sesión o al leer un archivo. El agente también puede buscar en conversaciones
@@ -73,7 +73,7 @@ recuerdos automáticos y mantener las sugerencias de conversaciones.
 
 Si un recuerdo es incorrecto o has cambiado de opinión, pide al agente que
 lo actualice usando la conversación en la que lo corregiste. Usa la habilidad
-`review`, o `/mash:review` en Claude Code, para revisar candidatos,
+`review-memory`, o `/mash:review-memory` en Claude Code, para revisar candidatos,
 fuentes desactualizadas y decisiones en conflicto. Consultar un recuerdo
 deja su estado como está.
 

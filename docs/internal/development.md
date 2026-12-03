@@ -1599,8 +1599,8 @@ MCP `help` provides live schemas and typed examples without an index or models.
 Help/status report the running build revision and contract fingerprint; supply
 the installed skill fingerprint as `expected_contract` to detect stale guidance.
 
-The `mash-history` skill's workflow template is `crates/mash-mcp/templates/history_skill.md`.
-Its generated files live in `plugins/mash/skills/mash-history/`.
+The `history` skill's workflow template is `crates/mash-mcp/templates/history_skill.md`.
+Its generated files live in `plugins/mash/skills/history/`.
 Its small live-help bootstrap and release stamp are generated from Rust with
 `just generate-skills`; do not edit the generated `SKILL.md` or `contract.json`.
 `just check-skills` checks generation, real argument validation and CLI examples.

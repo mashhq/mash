@@ -80,6 +80,11 @@ const shots: readonly Shot[] = [
     route: "#/record/record-sign-in-tokens?node=laptop",
     shows: "Revision history",
   },
+  {
+    name: "record-unconfirmed",
+    route: "#/record/record-refund-cents",
+    shows: "/mash:review-memory",
+  },
   { name: "machines", route: "#/machines", shows: "21 chats on 3 machines" },
   { name: "machine", route: "#/machine/laptop", shows: "Agent setup" },
   { name: "agents", route: "#/agents", shows: "Agent setup on laptop" },

@@ -13,19 +13,19 @@ const asks: readonly (readonly [Agent, string])[] = [
   ["claude-code", "Why is this file like this? Show me the chat where we decided."],
   ["cursor", "I know I’ve fixed this before. Find how I did it."],
   ["copilot", "Write my standup from everything I did yesterday, on every machine."],
-  ["opencode", "I already told Claude never to do that. Same goes for you."],
-  ["antigravity", "Don’t try what Codex already tried. It didn’t work."],
+  ["opencode", "Check this plan against the requirements I gave Claude."],
+  ["antigravity", "Before we start, what should you know from our earlier work?"],
   ["claude-code", "I keep hitting this error. What fixed it the other times?"],
   ["codex", "I’m on my other laptop. Carry on from where I was."],
   ["cursor", "What did we decide about sign-in back in June, and why?"],
-  ["copilot", "Turn last night’s 2 a.m. debugging into a runbook."],
+  ["copilot", "Compare our experiment results and show the conditions for each run."],
 ];
 ---
 
 <section class="band asks-band" id="welcome-asks" aria-labelledby="welcome-asks-title">
   <div class="wrapper asks" data-reveal>
     <h2 class="asks-title" id="welcome-asks-title">See what Mash can do</h2>
-    <CardRail label="Things you can ask your agents once Mash remembers" href="/pick-up-work/" more="See how it works" auto>
+    <CardRail label="Things you can ask your agents once Mash remembers" href="/plugin/#workflow-skills" more="See how it works" auto>
       {asks.map(([agent, ask]) => (
         <li class="ask-card" data-lit>
           <span class="ask-mark" aria-hidden="true" style={`color: ${agents[agent].tint}`} set:html={agents[agent].logo} />

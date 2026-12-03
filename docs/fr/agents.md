@@ -68,9 +68,9 @@ Mash utilise la commande de chaque agent choisi (`claude`, `codex` ou
 - Un **serveur MCP** met les outils de recherche de Mash à la disposition de
   l’agent. MCP (Model Context Protocol) permet aux agents d’utiliser des
   outils externes.
-- Le **[module Mash](plugin.md)** fournit la compétence `mash-history`
-  qui indique quand et comment chercher, la compétence `remember` qui
-  [mémorise](records.md) une information sur demande (`/mash:remember` dans
+- Le **[module Mash](plugin.md)** fournit la compétence `history`
+  qui indique quand et comment chercher, la compétence `save-memory` qui
+  [mémorise](records.md) une information sur demande (`/mash:save-memory` dans
   Claude Code) et des actions automatiques qui
   [tiennent l’historique à jour](#keep-new-chats-searchable).
 
@@ -107,8 +107,8 @@ L’agent cherche, lit les messages trouvés et cite le titre, la date ou
 un lien vers la conversation. Demandez-lui les identifiants de session
 et de message si vous en avez besoin.
 
-Pour invoquer la compétence directement, utilisez `/mash:mash-history` dans
-Claude Code. Dans Codex ou Copilot, choisissez la compétence `mash-history`
+Pour invoquer la compétence directement, utilisez `/mash:history` dans
+Claude Code. Dans Codex ou Copilot, choisissez la compétence `history`
 du module ou demandez à l’agent d’utiliser Mash.
 
 <span id="confirm-the-connection"></span>

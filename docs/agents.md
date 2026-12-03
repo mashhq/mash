@@ -69,9 +69,9 @@ entries in `~/.cursor` itself.
 
 - an **MCP server**: the Mash search tools the agent can call (MCP, the Model
   Context Protocol, is how agents run external tools);
-- the **[Mash plugin](plugin.md)**: a `mash-history` skill that tells the
-  agent when and how to search, a `remember` skill that saves something to
-  [memory](records.md) when you ask (`/mash:remember` in Claude Code), and
+- the **[Mash plugin](plugin.md)**: a `history` skill that tells the
+  agent when and how to search, a `save-memory` skill that saves something to
+  [memory](records.md) when you ask (`/mash:save-memory` in Claude Code), and
   hooks that [keep new chats searchable](#keep-new-chats-searchable).
 
 Those commands edit the agent's user settings: `~/.claude.json`,
@@ -120,9 +120,10 @@ The agent searches, reads the messages behind the results, and answers with
 the chat's title, date, or a link as its source. It gives raw session and
 message IDs only if you ask for them.
 
-To invoke the skill explicitly, use `/mash:mash-history` in Claude Code. In
-Codex, Copilot, OpenCode, Antigravity or Cursor, select the `mash-history`
-skill or ask the agent to use Mash.
+To invoke the skill explicitly, use `/mash:history` in Claude Code. In
+Codex or Copilot, select `history`. In OpenCode, Antigravity or Cursor, select
+`mash-history`. You can also ask in plain words. For a briefing, a plan review,
+or a previous fix, use the [workflow skills](plugin.md#workflow-skills).
 
 <span id="confirm-the-connection"></span>
 

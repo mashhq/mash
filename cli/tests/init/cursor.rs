@@ -104,7 +104,7 @@ fn init_writes_cursors_two_entries_and_has_its_cli_approve_the_server() {
         "hooks/session_start.py",
         "hooks/file_context.py",
         "skills/mash-history/SKILL.md",
-        "skills/mash-note/SKILL.md",
+        "skills/mash-save-memory/SKILL.md",
     ] {
         assert!(bundle.join(file).is_file(), "{file}");
         assert_eq!(

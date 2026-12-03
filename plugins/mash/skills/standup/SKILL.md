@@ -17,6 +17,9 @@ Monday) and say which day you used. Work in the person's local time.
 
 ## Gather
 
+Follow `/mash:history` for discovery, live tool help, source reading and
+attribution. Keep the requested period explicit in the report.
+
 1. Call `help` with `tool: "list_chats"` for the current arguments; live
    help is authoritative.
 2. List the chats active in the period with `list_chats` and its time
@@ -46,8 +49,8 @@ where the row does not say, from the chat itself. Under each, two to four lines:
 - decisions worth repeating to a team
 
 Keep it to something that can be read aloud in a minute. Name the agent or
-machine only where it helps. Offer the list of chats behind it rather than
-pasting it.
+machine only where it helps. Cite the supporting conversations compactly next
+to the reported outcomes.
 
 Report what the chats show, not what was probably meant: if a chat ended
 mid-task, say it is unfinished. This reads chat history, so mention nothing

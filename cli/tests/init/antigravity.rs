@@ -117,15 +117,15 @@ fn init_connects_antigravity_through_agy_and_has_it_install_the_plugin() {
         "hooks/session_start.py",
         "hooks/prompt_recall.py",
         "skills/mash-history/SKILL.md",
-        "skills/mash-note/SKILL.md",
+        "skills/mash-save-memory/SKILL.md",
     ] {
         assert!(bundle.join(file).is_file(), "{file}");
         assert!(installed.join(file).is_file(), "{file}");
     }
     assert!(!bundle.join("mcp_config.json").exists());
     assert!(bundle.join("hooks/file_context.py").is_file());
-    let note = std::fs::read_to_string(bundle.join("skills/mash-note/SKILL.md")).unwrap();
-    assert!(note.contains("\nname: mash-note\n"), "{note}");
+    let note = std::fs::read_to_string(bundle.join("skills/mash-save-memory/SKILL.md")).unwrap();
+    assert!(note.contains("\nname: mash-save-memory\n"), "{note}");
 
     // A rerun reads the registration and the installed copy, asks `agy`
     // nothing, and still rewrites Mash's own folder.

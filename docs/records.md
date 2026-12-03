@@ -22,23 +22,26 @@ in the conversation to save a decision for future sessions.
 
 > Remember that this project keeps its refresh tokens in the device keychain.
 
-In Claude Code, you can also use `/mash:remember`. In Codex or Copilot,
-ask the agent to use the `remember` skill.
+In Claude Code, you can also use `/mash:save-memory`. In Codex or Copilot,
+ask the agent to use the `save-memory` skill.
 
 Use a note for anything worth keeping that isn't a choice, such as where a
 service runs or when a job resets.
 
 > Note that the staging database is reset every Monday.
 
-In Claude Code, `/mash:note` saves a note directly; `/mash:remember` also saves
-a note when what you ask it to keep is not a decision or a preference. Check the saved statement in the
-agent's reply, then open **memory** to see the quote in context.
+The `save-memory` skill handles decisions, preferences and factual notes.
+In Claude Code, use `/mash:save-memory` for any of these. Check the saved
+statement in the agent's reply, then open **memory** to see the quote in context.
 
 ## Recall records
 
 In a later conversation about the same project, ask “What does Mash remember
 about refresh tokens? Show me where we decided that.” In Claude Code, you
-can also use `/mash:recall refresh tokens`.
+can also use `/mash:show-memory refresh tokens`.
+
+`show-memory` retrieves saved records. Use the `history` skill to find the
+original conversations, including decisions that were never saved as memory.
 
 The plugin can bring a few relevant memories into a new session and when the
 agent reads a file. An agent can also search past chats for decisions Mash
@@ -71,8 +74,8 @@ keeping chat hints. [Plugin settings](plugin.md#what-happens-without-asking)
 ## Correct or replace
 
 If a record is wrong or you changed your mind, ask the agent to update it
-using the conversation where you made the correction. Use the `review`
-skill, or `/mash:review` in Claude Code, for candidates, stale sources and
+using the conversation where you made the correction. Use the `review-memory`
+skill, or `/mash:review-memory` in Claude Code, for candidates, stale sources and
 conflicting decisions. Looking at a record leaves its status untouched.
 
 You can also ask the agent to forget a record. That removes its revisions

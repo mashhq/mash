@@ -65,40 +65,51 @@ if the agent cannot find Mash.
 
 ## Skills and commands
 
-| Skill | In Claude Code | In Codex | What it does |
-| --- | --- | --- | --- |
-| `setup` | `/mash:setup` | pick the `setup` skill, or ask “Set up Mash on this machine” | Installs Mash with your approval, connects your history, and checks that you can find an earlier conversation. |
-| `remember` | `/mash:remember what to keep` | pick the `remember` skill, or say "remember this" | Saves a decision, preference or note to [memory](records.md), with your words as the evidence. With nothing after it, saves the latest decision in the conversation. |
-| `note` | `/mash:note what to keep` | pick the `note` skill, or say "note that…" | Saves a note to [memory](records.md): something worth keeping that isn't a decision or a preference, such as where a service runs. |
-| `resume` | `/mash:resume` | pick the `resume` skill, or ask "where did we leave off?" | Reads this project's most recent chats, from every agent and machine, and tells you what was in progress, what was left open and what was decided. |
-| `handoff` | `/mash:handoff` | pick the `handoff` skill, or say "hand this off" | Writes a brief of the session into the conversation: goal, what is done, what is half done, decisions and the next step. `resume` finds it from any agent or machine once the chat is indexed. |
-| `recall` | `/mash:recall a topic` | pick the `recall` skill, or ask "what does Mash remember about…?" | Shows the [memory](records.md) records for a topic or this project, with where each came from. It tells you when records need review. |
-| `review` | `/mash:review` | pick the `review` skill, or say "review Mash memory" | Goes through the memory records that need a decision from you, a few at a time: ones an agent saved without your confirmation, stale ones and conflicting pairs. You keep, fix, withdraw, remove or skip each. |
-| `forget` | `/mash:forget what to remove` | pick the `forget` skill, or ask explicitly to forget or delete something Mash stored | Finds one memory record or indexed chat, shows exactly what would go, and removes it only after you say yes. Offers to correct a wrong record instead of deleting it. |
-| `standup` | `/mash:standup`, or `/mash:standup this week` | pick the `standup` skill, or ask "what did I work on yesterday?" | Summarises your work over a period, grouped by project, across agents and machines. With nothing after it, covers the previous working day. |
-| `export` | `/mash:export`, or `/mash:export a chat` | pick the `export` skill, or say "export this chat" | Opens the [dashboard](dashboard.md#save-a-transcript) on the chat, where the Export menu saves it as Markdown, HTML or PDF. Can write a Markdown file itself if you ask for that. |
-| `status` | `/mash:status` | pick the `status` skill, or ask "is Mash working?" | A plain-language check of the index, search, agent connections and your other machines, with the one next step when something is off. |
-| `dashboard` | `/mash:dashboard` | pick the `dashboard` skill, or say "open the Mash dashboard" | Finds the running [dashboard](dashboard.md), or starts one, and opens it in your browser. Ask for "this chat" to land on the current conversation. |
-| `mash-history` | `/mash:mash-history`, or just ask | pick the `mash-history` skill, or just ask | Searches your past chats and answers with the messages behind the result. The agent also uses it unprompted when you refer to earlier work. |
+Ask “Pick up where Claude stopped” or “Check this plan against our earlier
+requirements.” One plugin provides seven workflow skills for questions like
+these and nine core skills for searching history and managing Mash.
 
-GitHub Copilot CLI loads the same skills. There, name the skill or ask
+In Claude Code, use `/mash:resume`, `/mash:check your plan`, or the other names
+below after `/mash:`. In Codex and GitHub Copilot CLI, select the skill or ask
 in plain words. In [OpenCode](#opencode), [Antigravity](#antigravity) and
-[Cursor](#cursor) each skill has a `mash-` prefix: `mash-remember`,
-`mash-status`, and so on.
+[Cursor](#cursor), select the name with a `mash-` prefix, such as `mash-resume`,
+`mash-save-memory`, or `mash-history`.
 
-You do not need the commands for everyday use. Ask in plain words:
+### Workflow skills
 
-- "What did we decide about the database migration?"
-- "Find the chat where we set up deployment."
-- "Remember that we deploy from `main` only."
-- "Open the Mash dashboard."
-- "Where did we leave off on this project?"
-- "What does Mash remember about deployment?"
-- "That memory about the staging URL is wrong, fix it."
+| Ask | Skill | What you get |
+| --- | --- | --- |
+| “Pick up where Claude stopped.” | `resume` | The latest objective, completed and unfinished work, blockers, and the next action, checked against current project state when available. |
+| “Get the next agent ready to take over.” | `handoff` | A continuation brief in the conversation covering scope, decisions, working state, validation, failed attempts, and next steps. `resume` can find it once the chat is indexed. |
+| “What did I accomplish this week?” | `standup` | A report of accomplishments, ongoing work, and blockers across agents and machines, grouped by project. With no period specified, it covers the previous working day. |
+| “What should you know before working on this?” | `brief` | A task-specific briefing with relevant requirements, decisions and rationale, preferences, related work, and open questions. |
+| “Does this plan respect what we agreed?” | `check` | Conflicts and omissions in a supplied plan or change, compared with earlier requirements and later corrections, with supporting messages. |
+| “Have we seen this error before?” | `troubleshoot` | Previous incidents, attempted fixes and their outcomes, with an assessment of what applies to the current problem. |
+| “What did our experiments actually show?” | `results` | A comparison of recorded results that preserves methods, versions, conditions, uncertainty, and references to supporting artifacts. |
 
-After saving, the agent confirms the statement it saved. It refuses to save
-credentials and tokens. Removing is permanent: `forget` handles one record or
-chat at a time and always shows it and asks first.
+Workflows cite the history behind their answers and account for later
+corrections. They identify gaps in the available evidence. A reported test
+result keeps its date and conditions, and current-state claims require a
+fresh check where available. [Follow a sample handoff](pick-up-work.md#follow-a-sample-handoff)
+
+### Core skills
+
+| Ask | Skill | What you get |
+| --- | --- | --- |
+| “Set up Mash on this machine.” | `setup` | Guided installation, agent connections, and a check that you can find an earlier conversation. |
+| “Is Mash working? Why is yesterday's chat missing?” | `status` | Indexing, search, connection and synchronization readiness, with suggested repairs. |
+| “Open the Mash dashboard.” | `dashboard` | The [dashboard](dashboard.md) in your browser, optionally at a particular chat or memory. |
+| “Find that conversation about deployment.” | `history` | Relevant conversations and messages, with sources. The agent also uses this when you refer to earlier work. |
+| “Remember that we deploy from main only.” | `save-memory` | A saved decision, preference or factual note with supporting evidence. “Note that…” works too. |
+| “Show saved memories about deployment.” | `show-memory` | Saved decisions, preferences and notes for a topic or project, with their sources and any need for review. |
+| “Let's review Mash's saved memories.” | `review-memory` | A guided review of unconfirmed, stale or conflicting records. You choose which to keep, correct, withdraw, remove or skip. |
+| “Forget that memory.” | `forget` | One saved record or indexed chat identified for correction or removal, with confirmation before deletion. |
+| “Save this conversation as a file.” | `export` | The chat's [Export menu](dashboard.md#save-a-transcript) for Markdown, HTML or PDF, or a Markdown file written by the agent when requested. |
+
+`history` searches conversations. `show-memory` retrieves records saved or
+captured as [memory](records.md). After saving, the agent confirms the
+statement it saved. It refuses to save credentials and tokens. Removal is
+permanent, so `forget` shows the target and asks for confirmation first.
 
 ## What happens without asking
 
@@ -204,8 +215,8 @@ plugin comes in two parts:
 What to expect:
 
 - Skills have a `mash-` prefix, because OpenCode lists skills by bare name:
-  `mash-remember`, `mash-recall`, `mash-status`, and `mash-history` as
-  elsewhere. Pick one or ask in plain words.
+  `mash-save-memory`, `mash-show-memory`, `mash-status`, and `mash-history`.
+  Pick one or ask in plain words.
 - Session, prompt and file-read recall work as in the table above. Your
   message is saved as you wrote it; recall is given to the agent beside it.
   The hooks need Python 3.9 or later and are untested on Windows.
@@ -240,8 +251,8 @@ network access:
   plugin over the copy. `mash status --installation` says when the copy is
   out of date, and when you have turned it off with `agy plugin disable mash`.
 - Skills have a `mash-` prefix, because Antigravity lists a plugin's skills
-  by bare name: `mash-remember`, `mash-recall`, `mash-status`, and
-  `mash-history` as elsewhere. Pick one or ask in plain words.
+  by bare name: `mash-save-memory`, `mash-show-memory`, `mash-status`, and
+  `mash-history`. Pick one or ask in plain words.
 - Session, prompt and file-read recall work in the Antigravity CLI. They
   were checked with `agy` 1.5.19 in sessions with Gemini. The note about a
   file arrives just after the read, before the agent's next step. In the
@@ -291,8 +302,8 @@ What to expect:
 - Rerun `mash init` after upgrading Mash: it replaces the folder with the
   newer plugin. `mash status --installation` says when the copy is out of
   date.
-- Skills have a `mash-` prefix: `mash-remember`, `mash-recall`,
-  `mash-status`, and `mash-history` as elsewhere. Pick one or ask in plain
+- Skills have a `mash-` prefix: `mash-save-memory`, `mash-show-memory`,
+  `mash-status`, and `mash-history`. Pick one or ask in plain
   words.
 - Session and file-read recall work in Cursor's CLI (`cursor-agent`), where
   they and the skills were checked in live sessions. The same folder is

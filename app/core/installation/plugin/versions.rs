@@ -15,7 +15,7 @@ pub(in crate::core::installation) struct Stamp {
 pub(in crate::core::installation) fn expected_stamp() -> Stamp {
     // Generated alongside the bundled skill. Invalid build assets fail the checks.
     serde_json::from_str(include_str!(
-        "../../../../plugins/mash/skills/mash-history/contract.json"
+        "../../../../plugins/mash/skills/history/contract.json"
     ))
     .unwrap_or(Stamp {
         contract_fingerprint: String::new(),

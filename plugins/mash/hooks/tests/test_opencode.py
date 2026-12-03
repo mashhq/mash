@@ -84,10 +84,10 @@ class OpenCode(unittest.TestCase):
         (hooks / "python.sh").write_text('exec python3 "$@"\n')
         for name in ("session_start", "prompt_recall", "file_context"):
             (hooks / f"{name}.py").write_text(ECHO.format(name=name))
-        skill = self.bundle / "skills" / "mash-recall"
+        skill = self.bundle / "skills" / "mash-show-memory"
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text(
-            "---\nname: mash-recall\ndescription: Show what Mash holds.\n---\n"
+            "---\nname: mash-show-memory\ndescription: Show what Mash holds.\n---\n"
             "\n# Recall\n"
         )
         (self.root / "harness.mjs").write_text(HARNESS)
@@ -109,11 +109,11 @@ class OpenCode(unittest.TestCase):
         (skill,) = seen["added"]
         self.assertEqual(
             (skill["id"], skill["name"], skill["description"]),
-            ("mash-recall", "mash-recall", "Show what Mash holds."),
+            ("mash-show-memory", "mash-show-memory", "Show what Mash holds."),
         )
         self.assertEqual(skill["content"], "\n# Recall\n")
         self.assertEqual(
-            skill["path"], str(self.bundle / "skills/mash-recall/SKILL.md")
+            skill["path"], str(self.bundle / "skills/mash-show-memory/SKILL.md")
         )
 
         # The stored prompt is left as the person wrote it.

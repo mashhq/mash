@@ -57,8 +57,8 @@ Mash は選んだエージェントの CLI（`claude`、`codex`、`copilot`）�
 
 - **MCP サーバー**は、エージェントから呼び出せる Mash の検索ツールを提供します。
   MCP（Model Context Protocol）は、エージェントが外部ツールを呼び出す仕組みです。
-- **[Mash プラグイン（英語）](../plugin.md)** には、検索する場面と手順を伝える `mash-history` スキル、
-  頼んだ内容を [記憶（英語）](../records.md)に残す `remember` スキル（Claude Code では `/mash:remember`）、
+- **[Mash プラグイン（英語）](../plugin.md)** には、検索する場面と手順を伝える `history` スキル、
+  頼んだ内容を [記憶（英語）](../records.md)に残す `save-memory` スキル（Claude Code では `/mash:save-memory`）、
   [新しいチャットを検索できるようにする](#keep-new-chats-searchable)フックが含まれます。
 
 接続時に CLI が変更するユーザー設定は、Claude Code では `~/.claude.json`、`~/.claude/settings.json`、`~/.claude/plugins`、
@@ -87,8 +87,8 @@ Mash は接続したエージェントを自身の `config.toml` に記録しま
 エージェントは検索結果の元のメッセージを読み、チャットのタイトルや日付、リンクを出典として示します。
 セッション ID やメッセージ ID が必要なら、表示するように頼んでください。
 
-Claude Code でスキルを直接呼び出すには `/mash:mash-history` を使います。
-Codex や Copilot では、プラグインの `mash-history` スキルを選ぶか、Mash を使うように頼みます。
+Claude Code でスキルを直接呼び出すには `/mash:history` を使います。
+Codex や Copilot では、プラグインの `history` スキルを選ぶか、Mash を使うように頼みます。
 
 <span id="confirm-the-connection"></span>
 

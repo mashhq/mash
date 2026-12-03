@@ -1,6 +1,6 @@
 ---
-name: review
-description: Go through Mash memory records that need a decision from the person. Use when the person runs /mash:review, or asks to review, confirm or clean up Mash memory, or to go through unconfirmed, stale or conflicting memory records.
+name: review-memory
+description: Resolve unconfirmed, stale or conflicting Mash memory records with the person. Use when the person runs /mash:review-memory or asks to review, confirm or clean up saved memory.
 ---
 
 # Review memory that needs attention

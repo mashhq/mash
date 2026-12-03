@@ -126,7 +126,7 @@ custom index paths are needed, as in [development setup](development.md#using-ma
 `mash-dev` when available for CLI fallback, otherwise the normal Mash executable.
 
 Restart the client after installation. In Claude Code, invoke
-`/mash:mash-history`; in Codex, select the plugin's `mash-history` skill or let it activate
+`/mash:history`; in Codex, select the plugin's `history` skill or let it activate
 for requests about past chats. For developing the Claude plugin directly,
 use `claude --plugin-dir ./plugins/mash` instead of installing it. After edits,
 reload the plugin or start a new session; installed copies may require a
@@ -297,7 +297,7 @@ then dropped before any release: 1.x gets the MCP registration only.
   reads the parts. Before that, `mash index` stopped on such a database.
 - **Checked live.** With a scripted model: `mash init` connected both steps
   and a second run changed nothing; the model's requests carried the session
-  recall and prompt nudge as system text, the 13 skills, and the file note
+  recall and prompt nudge as system text, the then-current 13 skills, and the file note
   on the `read` result; the stored prompt was unchanged; the `mash` server
   showed as connected (2.x offers MCP tools through its `execute` tool);
   the session was then indexed, searchable and recalled in the next one.

@@ -119,7 +119,7 @@ function date(value: number | null): string {
     {#if settled === "unconfirmed"}
       <!-- The dashboard only reads memory: there is no way to confirm a record
            from here. An agent confirms or corrects it in a review. -->
-      <p class="card tight cream rec-u" role="note"><span class="tone-i tone-warn"><Icon icon={CircleDashedIcon} size={16} state="strong" /></span><span>To confirm this, ask your agent to review your memory (<code>/mash:review</code> in Claude Code); opening it here leaves it unconfirmed. <a class="a" href="https://getmash.io/records/#correct-or-replace" target="_blank" rel="noreferrer">How review works</a></span></p>
+      <p class="card tight cream rec-u" role="note"><span class="tone-i tone-warn"><Icon icon={CircleDashedIcon} size={16} state="strong" /></span><span>To confirm this, ask your agent to review your memory (<code>/mash:review-memory</code> in Claude Code); opening it here leaves it unconfirmed. <a class="a" href="https://getmash.io/records/#correct-or-replace" target="_blank" rel="noreferrer">How review works</a></span></p>
     {/if}
     {#if timingLabel(current, Date.now()) || record.conflicted || !current.evidenceCurrent}
       <div class="g3 rec-w">

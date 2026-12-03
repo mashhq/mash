@@ -65,9 +65,9 @@ para instalar dos componentes:
 - Un **servidor MCP** que pone las herramientas de búsqueda de Mash a
   disposición del agente. MCP (Model Context Protocol) permite a los agentes
   utilizar herramientas externas.
-- El **[complemento de Mash](plugin.md)**, con la función `mash-history`
-  que indica al agente cuándo y cómo buscar, la función `remember` que guarda
-  algo en la [memoria](records.md) cuando se lo pides (`/mash:remember` en
+- El **[complemento de Mash](plugin.md)**, con la función `history`
+  que indica al agente cuándo y cómo buscar, la función `save-memory` que guarda
+  algo en la [memoria](records.md) cuando se lo pides (`/mash:save-memory` en
   Claude Code) y las acciones automáticas que
   [mantienen el historial al día](#keep-new-chats-searchable).
 
@@ -104,8 +104,8 @@ El agente busca, lee los mensajes que encontró y cita el título, la fecha
 o un enlace a la conversación. Si quieres ver los identificadores de sesión
 o de mensaje, pídeselos.
 
-Para invocar la función directamente, usa `/mash:mash-history` en Claude Code.
-En Codex o Copilot, selecciona la función `mash-history` del complemento o
+Para invocar la función directamente, usa `/mash:history` en Claude Code.
+En Codex o Copilot, selecciona la función `history` del complemento o
 pídele al agente que use Mash.
 
 <span id="confirm-the-connection"></span>

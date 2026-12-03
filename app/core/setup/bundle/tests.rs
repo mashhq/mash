@@ -55,12 +55,13 @@ fn bundle_table_lists_every_skill_hook_script_and_agent_file() {
 
 #[test]
 fn bundle_skills_are_renamed_for_an_agent_without_a_namespace() {
-    let text = "---\nname: note\ndescription: Use when the person runs /mash:note.\n---\n\nname: note\n`/mash:remember` saves anything.\r\n";
+    let text = "---\nname: save-memory\ndescription: Use when the person runs /mash:save-memory.\n---\n\nname: save-memory\n`/mash:save-memory` saves anything.\r\n";
     assert_eq!(
-        skill("note", text),
-        "---\nname: mash-note\ndescription: Use when the person runs /mash-note.\n---\n\nname: note\n`/mash-remember` saves anything.\r\n"
+        skill("save-memory", text),
+        "---\nname: mash-save-memory\ndescription: Use when the person runs /mash-save-memory.\n---\n\nname: save-memory\n`/mash-save-memory` saves anything.\r\n"
     );
     assert_eq!(skill_name("mash-history"), "mash-history");
+    assert_eq!(skill_name("history"), "mash-history");
     let files = files(Kind::Opencode);
     let skills: Vec<_> = files
         .iter()
@@ -186,7 +187,7 @@ fn bundle_for_antigravity_is_a_plugin_agy_can_install() {
     }
     assert_eq!(
         std::fs::read_dir(directory.join("skills")).unwrap().count(),
-        13
+        16
     );
 
     let manifest: Manifest = serde_json::from_slice(
@@ -300,11 +301,14 @@ fn bundle_for_cursor_is_a_plugin_in_cursors_format() {
     }
     assert_eq!(
         std::fs::read_dir(directory.join("skills")).unwrap().count(),
-        13
+        16
     );
-    let note = directory.join("skills").join("mash-note").join("SKILL.md");
+    let note = directory
+        .join("skills")
+        .join("mash-save-memory")
+        .join("SKILL.md");
     let note = std::fs::read_to_string(note).unwrap();
-    assert!(note.contains("\nname: mash-note\n"), "{note}");
+    assert!(note.contains("\nname: mash-save-memory\n"), "{note}");
 
     let manifest = directory.join(".cursor-plugin").join("plugin.json");
     let manifest: CursorManifest =

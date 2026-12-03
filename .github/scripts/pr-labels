@@ -52,7 +52,7 @@ while IFS= read -r file; do
 	case $file in
 	crates/mash-storage/src/storage/silver.sql | crates/mash-storage/src/storage/records.sql) add+=(touches:schema) ;;
 	dashboard/openapi.json | docs/internal/shared-server-openapi.json | \
-		plugins/mash/skills/mash-history/contract.json | deployment/*/openapi.json)
+		plugins/mash/skills/history/contract.json | deployment/*/openapi.json)
 		add+=(touches:contract)
 		;;
 	protocol/*) add+=(touches:protocol) ;;

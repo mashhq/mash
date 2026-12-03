@@ -135,13 +135,13 @@ fn init_connects_opencode_through_its_own_cli_and_writes_the_folder_its_package_
         "hooks/python.sh",
         "hooks/session_start.py",
         "skills/mash-history/SKILL.md",
-        "skills/mash-note/SKILL.md",
+        "skills/mash-save-memory/SKILL.md",
     ] {
         assert!(bundle.join(file).is_file(), "{file}");
     }
-    let note = std::fs::read_to_string(bundle.join("skills/mash-note/SKILL.md")).unwrap();
-    assert!(note.contains("\nname: mash-note\n"), "{note}");
-    assert!(!bundle.join("skills/note").exists());
+    let note = std::fs::read_to_string(bundle.join("skills/mash-save-memory/SKILL.md")).unwrap();
+    assert!(note.contains("\nname: mash-save-memory\n"), "{note}");
+    assert!(!bundle.join("skills/save-memory").exists());
 
     // A rerun finds both in OpenCode's config (comments and all), asks
     // OpenCode only its version, and still rewrites the folder.

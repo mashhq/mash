@@ -47,8 +47,8 @@ mash init --no-index
 Mash 会调用所选代理自己的命令（`claude`、`codex` 或 `copilot`）来安装两个组件。
 
 - **MCP 服务器**向代理提供 Mash 搜索工具。MCP（Model Context Protocol，模型上下文协议）让代理可以调用外部工具。
-- **[Mash 插件](plugin.md)**提供 `mash-history` 技能，告诉代理何时以及如何搜索。
-  `remember` 技能可以按你的要求[保存记忆](records.md)，在 Claude Code 中可用 `/mash:remember` 调用。
+- **[Mash 插件](plugin.md)**提供 `history` 技能，告诉代理何时以及如何搜索。
+  `save-memory` 技能可以按你的要求[保存记忆](records.md)，在 Claude Code 中可用 `/mash:save-memory` 调用。
   插件也包含[自动更新对话历史](#keep-new-chats-searchable)的钩子。
 
 这些命令会修改代理的用户设置。Claude Code 使用 `~/.claude.json`、
@@ -78,8 +78,8 @@ GitHub Copilot CLI 使用 `~/.copilot/mcp-config.json`、`~/.copilot/config.json
 代理会搜索并阅读相关消息，回答时引用对话的标题、日期或链接。
 如果需要会话或消息 ID，可以直接向代理索取。
 
-在 Claude Code 中可以使用 `/mash:mash-history` 直接调用技能。
-在 Codex 或 Copilot 中，可以选择插件的 `mash-history` 技能，或直接让代理使用 Mash。
+在 Claude Code 中可以使用 `/mash:history` 直接调用技能。
+在 Codex 或 Copilot 中，可以选择插件的 `history` 技能，或直接让代理使用 Mash。
 
 <span id="confirm-the-connection"></span>
 

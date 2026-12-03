@@ -3,7 +3,7 @@
 use clap::Parser;
 use pulldown_cmark::{CodeBlockKind, Event, Parser as Markdown, Tag, TagEnd};
 
-const HISTORY: &str = include_str!("../../plugins/mash/skills/mash-history/SKILL.md");
+const HISTORY: &str = include_str!("../../plugins/mash/skills/history/SKILL.md");
 
 fn parses(line: &str) -> Result<(), String> {
     let words = shlex::split(line).ok_or("invalid shell quoting")?;

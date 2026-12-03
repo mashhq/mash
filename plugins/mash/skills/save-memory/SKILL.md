@@ -1,6 +1,6 @@
 ---
-name: remember
-description: Save something to Mash memory on request. Use when the person runs /mash:remember, or says "remember this", "save this to Mash", or asks you to keep a decision, preference, correction or anything else for later sessions.
+name: save-memory
+description: Save a decision, preference or factual note to Mash memory. Use when the person runs /mash:save-memory, says "remember this", "save this to Mash", "note that" or "make a note", or asks to keep something for later sessions.
 ---
 
 # Save to Mash memory
@@ -29,14 +29,16 @@ a discussion happened.
    supersede that record instead of adding a second one.
 3. Call `record` with:
    - the scope and `session_id` from the Mash note at the start of this
-     session (repository scope inside a repository);
+     session (repository scope inside a repository, personal scope for
+     something about the person across projects);
    - a kind that fits:
      - `decision` for a choice the person made or confirmed;
      - `preference` for how they like things done, including a correction
        to how you work;
      - `note` for anything else they want kept, such as where something
        runs, a date, a name or a fact about the project. A note has only a
-       state (`active`) and no other kind fields.
+       state (`active`) and no other kind fields. Save a factual note only
+       when requested; notes are always established, never candidates.
    - `evidence`: the person's exact words from this conversation as the
      quote, with purpose `endorsement`. The quote is checked against this
      session's transcript, so copy it exactly, typos included.
@@ -52,4 +54,5 @@ unless asked. Do not save anything else the person did not ask for.
 Never save credentials, tokens or other secrets, even on request: say why and
 offer to save a note about where the secret is kept instead.
 
-`/mash:note` is a shortcut for the same thing that always saves a note.
+Use `/mash:show-memory` to inspect saved records and `/mash:history` to find
+past conversations.

@@ -60,20 +60,7 @@ si el agente no encuentra Mash.
 
 ## Habilidades y comandos
 
-| Habilidad | En Claude Code | En Codex | Qué hace |
-| --- | --- | --- | --- |
-| `setup` | `/mash:setup` | elige la habilidad `setup` o pide «Configura Mash en este equipo» | Instala Mash con tu aprobación, conecta tu historial y comprueba que puedes encontrar una conversación anterior. |
-| `remember` | `/mash:remember what to keep` | elige la habilidad `remember` o di «recuerda esto» | Guarda una decisión, preferencia o dato en la [memoria](records.md), usando tus propias palabras como respaldo. Si no añades nada al comando, guarda la decisión más reciente de la conversación. |
-| `resume` | `/mash:resume` | elige la habilidad `resume` o pregunta «¿en qué nos quedamos?» | Lee los chats más recientes del proyecto de todos los agentes y equipos, y te dice qué estaba en curso, qué quedó pendiente y qué se decidió. |
-| `handoff` | `/mash:handoff` | elige la habilidad `handoff` o di «deja esto listo para que otra persona lo retome» | Escribe en la conversación un resumen de la sesión con el objetivo, lo que se terminó, lo que quedó a medias, las decisiones y el siguiente paso. `resume` lo encuentra desde cualquier agente o equipo una vez indexado el chat. |
-| `recall` | `/mash:recall a topic` | elige la habilidad `recall` o pregunta «¿qué recuerda Mash sobre…?» | Muestra los registros de [memoria](records.md) sobre un tema o sobre este proyecto, con el origen de cada uno. Te avisa cuando hay registros que requieren revisión. |
-| `review` | `/mash:review` | elige la habilidad `review` o di «revisa la memoria de Mash» | Revisa unos pocos registros de memoria a la vez que requieren una decisión tuya. Incluye los que guardó un agente sin tu confirmación, los que han quedado obsoletos y los pares que se contradicen. Puedes conservar, corregir, retirar, eliminar u omitir cada uno. |
-| `forget` | `/mash:forget what to remove` | elige la habilidad `forget` o pide explícitamente que olvide o elimine algo que Mash guardó | Encuentra un registro de memoria o un chat indexado, te muestra exactamente qué se eliminaría y solo lo elimina si das tu aprobación. Si el registro contiene un error, te ofrece la opción de corregirlo. |
-| `standup` | `/mash:standup`, o bien `/mash:standup this week` | elige la habilidad `standup` o pregunta «¿en qué trabajé ayer?» | Resume tu trabajo durante un período, agrupado por proyecto, en todos tus agentes y equipos. Si no añades nada al comando, abarca el día laborable anterior. |
-| `export` | `/mash:export`, o bien `/mash:export a chat` | elige la habilidad `export` o di «exporta este chat» | Abre el [panel](dashboard.md#save-a-transcript) directamente en el chat, donde el menú Export permite guardarlo como Markdown, HTML o PDF. Si se lo pides, el agente puede escribir directamente un archivo Markdown. |
-| `status` | `/mash:status` | elige la habilidad `status` o pregunta «¿funciona Mash?» | Comprueba el índice, la búsqueda, las conexiones de los agentes y tus otros equipos. Explica el resultado en lenguaje sencillo e indica el siguiente paso si detecta algún problema. |
-| `dashboard` | `/mash:dashboard` | elige la habilidad `dashboard` o di «abre el panel de Mash» | Localiza el [panel](dashboard.md) que ya está en ejecución o inicia uno, y lo abre en tu navegador. Pide «este chat» para ir directamente a la conversación actual. |
-| `mash-history` | `/mash:mash-history`, o simplemente pídelo | elige la habilidad `mash-history` o simplemente pídelo | Busca en tus chats anteriores y responde con los mensajes en los que se basa el resultado. El agente también usa esta habilidad por iniciativa propia cuando mencionas trabajos anteriores. |
+Consulta el [catálogo completo de habilidades](../plugin.md#skills-and-commands) (en inglés), con siete flujos de trabajo y nueve habilidades básicas. En Claude Code, usa `/mash:history` para buscar conversaciones o `/mash:save-memory` para guardar una decisión.
 
 GitHub Copilot CLI carga las mismas habilidades. Puedes indicar el nombre de la habilidad o pedir lo que necesitas con tus propias palabras.
 

@@ -57,20 +57,7 @@ copilot plugin install mash@mash
 
 ## 技能和命令
 
-| 技能 | 在 Claude Code 中 | 在 Codex 中 | 功能 |
-| --- | --- | --- | --- |
-| `setup` | `/mash:setup` | 选择 `setup` 技能，或说“在这台电脑上设置 Mash” | 经你同意后安装 Mash，接入你的对话历史，并检查能否找到之前的对话。 |
-| `remember` | `/mash:remember what to keep` | 选择 `remember` 技能，或说“记住这件事” | 以你的原话为依据，将决定、偏好或事实保存到 [记忆](records.md)中。如果命令后没有附加内容，就保存当前对话中最新的决定。 |
-| `resume` | `/mash:resume` | 选择 `resume` 技能，或问“上次做到哪儿了？” | 读取本项目在所有代理和电脑上的近期对话，告诉你哪些工作正在进行、哪些事项还没解决，以及已经做了哪些决定。 |
-| `handoff` | `/mash:handoff` | 选择 `handoff` 技能，或说“把这项工作交接出去” | 在对话中写一份会话简报，涵盖目标、已完成的事项、做了一半的工作、已作出的决定和下一步。 `resume` 可以在对话建立索引后，从任何代理或电脑找到这份简报。 |
-| `recall` | `/mash:recall a topic` | 选择 `recall` 技能，或问“Mash 对……记得些什么？” | 显示某个主题或当前项目的 [记忆](records.md) 记录，并标明每条记录的来源。有记录需要审查时，也会提醒你。 |
-| `review` | `/mash:review` | 选择 `review` 技能，或说“审查 Mash 的记忆” | 每次查看几条需要你决定如何处理的记忆记录，包括代理未经你确认就保存的记录、过时的记录和成对冲突的记录。你可以逐条选择保留、更正、撤回、删除或跳过。 |
-| `forget` | `/mash:forget what to remove` | 选择 `forget` 技能，或明确要求忘记或删除 Mash 保存的某项内容 | 找到一条记忆记录或一段已建立索引的对话，明确显示将删除的内容，并在你确认后才删除。如果记录有误，也会提供更正选项。 |
-| `standup` | `/mash:standup`，或 `/mash:standup this week` | 选择 `standup` 技能，或问“我昨天做了什么？” | 汇总你在一段时间内通过各个代理和电脑完成的工作，并按项目归类。如果命令后没有指定时间范围，就汇总上一个工作日的工作。 |
-| `export` | `/mash:export`，或 `/mash:export a chat` | 选择 `export` 技能，或说“导出这段对话” | 在 [网页面板](dashboard.md#save-a-transcript) 中打开这段对话。你可以通过 **Export** 菜单将其保存为 Markdown、HTML 或 PDF。你也可以让代理直接写入 Markdown 文件。 |
-| `status` | `/mash:status` | 选择 `status` 技能，或问“Mash 运行正常吗？” | 用通俗的语言说明索引、搜索、代理连接和其他电脑的状态。如果有问题，会指出下一步该做什么。 |
-| `dashboard` | `/mash:dashboard` | 选择 `dashboard` 技能，或说“打开 Mash 网页面板” | 找到已运行的 [网页面板](dashboard.md)，或启动一个，然后在浏览器中打开。指定“这段对话”即可直接打开当前对话。 |
-| `mash-history` | `/mash:mash-history`，或直接用自然语言提问 | 选择 `mash-history` 技能，或直接用自然语言提问 | 搜索你过去的对话，并在回答中附上作为依据的消息。当你提到以前的工作时，代理也会主动使用这项技能。 |
+参阅[完整技能目录（英文）](../plugin.md#skills-and-commands)，其中包含七项工作流技能和九项核心技能。在 Claude Code 中，使用 `/mash:history` 搜索对话，使用 `/mash:save-memory` 保存决定。
 
 GitHub Copilot CLI 会加载相同的技能。你可以在其中直接说出技能名称，也可以用自然语言提出请求。
 

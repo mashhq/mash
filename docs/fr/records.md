@@ -25,8 +25,8 @@ Avec le [module Mash installé](plugin.md#start-with-the-plugin), demandez
 
 > Souviens-toi que, dans ce projet, les jetons de renouvellement restent dans le trousseau de l’appareil.
 
-Dans Claude Code, vous pouvez aussi utiliser `/mash:remember`. Dans Codex
-ou Copilot, demandez à l’agent d’utiliser la compétence `remember`. Vérifiez
+Dans Claude Code, vous pouvez aussi utiliser `/mash:save-memory`. Dans Codex
+ou Copilot, demandez à l’agent d’utiliser la compétence `save-memory`. Vérifiez
 ce qu’il a enregistré dans sa réponse, puis ouvrez **memory** pour lire la
 citation dans son contexte.
 
@@ -36,7 +36,7 @@ citation dans son contexte.
 
 Dans une autre conversation sur le même projet, demandez « Que retient
 Mash à propos des jetons de renouvellement ? Montre-moi où nous l’avons
-décidé. » Dans Claude Code, vous pouvez aussi utiliser `/mash:recall refresh tokens`.
+décidé. » Dans Claude Code, vous pouvez aussi utiliser `/mash:show-memory refresh tokens`.
 
 Le module peut restituer quelques souvenirs à l’agent au démarrage d’une
 session ou à la lecture d’un fichier. L’agent peut aussi chercher dans vos
@@ -73,7 +73,7 @@ les suggestions de conversations. [Réglages du module](plugin.md#what-happens-w
 
 Si un souvenir est incorrect ou si vous avez changé d’avis, demandez à
 l’agent de le mettre à jour à partir de la conversation où vous l’avez
-corrigé. Utilisez la compétence `review`, ou `/mash:review` dans Claude Code,
+corrigé. Utilisez la compétence `review-memory`, ou `/mash:review-memory` dans Claude Code,
 pour les souvenirs à vérifier, les sources obsolètes et les décisions en
 conflit. La consultation laisse l’état d’un souvenir intact.
 

@@ -44,7 +44,7 @@ test("the prompts come straight after the agents row: ten quoted messages, each 
     await expect(card.locator(".ask-mark svg")).toHaveCount(1);
     await expect(card.locator(".ask-quote")).toHaveText("“");
   }
-  await expect(band.locator(".rail-foot a")).toHaveAttribute("href", "/pick-up-work/");
+  await expect(band.locator(".rail-foot a")).toHaveAttribute("href", "/plugin/#workflow-skills");
 });
 
 /** How far the cards have travelled leftwards, by sliding or by scrolling, in pixels. */

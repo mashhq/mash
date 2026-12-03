@@ -8,7 +8,7 @@
     {
       "name": "mash",
       "source": "./plugins/mash",
-      "description": "Search your past coding-agent conversations and open the original messages. Mash runs on your machine."
+      "description": "Continue work across coding agents, check earlier decisions, and recover past solutions from your chat history. Mash runs on your machine."
     }
   ]
 }
