@@ -233,7 +233,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Availability of the optional Mashlytics engine. */
+        /** Availability of the optional Mash Insights engine. */
         get: operations["getApiInsightsStatus"];
         put?: never;
         post?: never;
@@ -825,7 +825,7 @@ export interface components {
         Analytics: {
             /**
              * @description An executable on PATH or an absolute path, invoked without a shell.
-             * @default mashlytics
+             * @default mash-insights
              */
             executable: string;
         };

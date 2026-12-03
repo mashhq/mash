@@ -175,11 +175,11 @@ function showEvidence(row: number): void {
 </script>
 
 <div class="insights">
-  <header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div><span class="powered">Powered by Mashlytics</span></header>
+  <header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div></header>
   <nav aria-label="Insights pages"><a href="#/insights" aria-current={tab === "overview" ? "page" : undefined}>Overview</a><a href="#/insights?tab=explore" aria-current={tab === "explore" ? "page" : undefined}>Explore</a><a href="#/insights?tab=saved" aria-current={tab === "saved" ? "page" : undefined}>Saved reports</a></nav>
-  <QueryError title="Could not check Mashlytics" query={status} />
-  {#if status.isPending}<p role="status">Checking Mashlytics…</p>
-  {:else if status.data && !status.data.available}<section class="setup"><Icon icon={ChartBarIcon} size={36} /><h2>Set up Mashlytics</h2><p>{status.data.message}</p><p>Install the optional analytics runtime from your Mash source checkout. It requires a matching source-built Mash.</p><CommandCopy text="just analytics-install" /><p><a href="https://getmash.io/insights/" target="_blank" rel="noreferrer">Read the Insights setup guide</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
+  <QueryError title="Could not check Mash Insights" query={status} />
+  {#if status.isPending}<p role="status">Checking Mash Insights…</p>
+  {:else if status.data && !status.data.available}<section class="setup"><Icon icon={ChartBarIcon} size={36} /><h2>Set up Mash Insights</h2><p>{status.data.message}</p><p>Install the optional analytics runtime from your Mash source checkout. It requires a matching source-built Mash.</p><CommandCopy text="just analytics-install" /><p><a href="https://getmash.io/insights/" target="_blank" rel="noreferrer">Read the Insights setup guide</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
   {:else if status.data?.available}
     <div class="source-scope"><Select.Root type="single" value={scope} onValueChange={(value) => { if (value === "local" || value === "shared") { scope = value; displayed = null; submitted = null; loadedReport = ""; } }}><Select.Trigger aria-label="Analytics source">{scope === "local" ? "This machine’s index" : "Shared index"}</Select.Trigger><Select.Content><Select.Item value="local" label="This machine’s index" /><Select.Item value="shared" label="Shared index" /></Select.Content></Select.Root></div>
     {#if tab === "saved"}{#key scope}<InsightReports {scope} />{/key}
@@ -214,7 +214,6 @@ function showEvidence(row: number): void {
   h1 { display: flex; align-items: center; gap: 10px; font-size: 28px; margin: 0; letter-spacing: -0.035em; }
   h2 { font-size: 18px; margin: 0; }
   p { color: var(--text-muted); font-size: 13px; line-height: 1.6; margin: 6px 0 0; }
-  .powered { color: var(--text-faint); font-size: 11px; }
   .source-scope { max-width: 240px; }
   nav { display: flex; gap: 24px; border-bottom: var(--border-divider); }
   nav a { padding: 10px 0 12px; font-size: 13px; color: var(--text-muted); text-decoration: none; }

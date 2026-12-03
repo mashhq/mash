@@ -34,12 +34,12 @@ class AreaTests(unittest.TestCase):
         # The binary embeds the user guides, so they are Rust's as well as the website's.
         self.assertEqual(answer("docs/search.md", "README.md"), {"rust", "docs"})
 
-    def test_mashlytics_changes_run_the_tooling_job(self):
+    def test_insights_changes_run_the_tooling_job(self):
         for path in (
-            "mashlytics/src/mashlytics/engine.py",
-            "mashlytics/tests/test_engine.py",
-            "mashlytics/pyproject.toml",
-            "mashlytics/uv.lock",
+            "insights/src/mash_insights/engine.py",
+            "insights/tests/test_engine.py",
+            "insights/pyproject.toml",
+            "insights/uv.lock",
         ):
             with self.subTest(path=path):
                 self.assertIn("rust", answer(path))

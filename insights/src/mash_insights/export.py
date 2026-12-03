@@ -14,14 +14,14 @@ def svg_metadata(svg: str, provenance: Provenance) -> str:
     position = svg.index(">") + 1
     return (
         svg[:position]
-        + f'<metadata id="mashlytics">{metadata}</metadata>'
+        + f'<metadata id="mash_insights">{metadata}</metadata>'
         + svg[position:]
     )
 
 
 def png_metadata(png: bytes, provenance: Provenance) -> bytes:
     # PNG iTXt carries UTF-8 metadata without converting international labels.
-    payload = b"mashlytics\0\0\0\0\0" + orjson.dumps(provenance.model_dump())
+    payload = b"mash_insights\0\0\0\0\0" + orjson.dumps(provenance.model_dump())
     kind = b"iTXt"
     chunk = struct.pack(">I", len(payload)) + kind + payload
     chunk += struct.pack(">I", zlib.crc32(kind + payload))

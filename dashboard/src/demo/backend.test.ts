@@ -30,7 +30,7 @@ function body<P extends ReadPath>(path: P, query = ""): Answer<P> {
 
 describe("the demo answers in the shapes mash dash sends", () => {
   it("routes analytical metadata through the typed read handlers", async () => {
-    expect(body("/api/status").configuration.analytics.executable).toBe("mashlytics");
+    expect(body("/api/status").configuration.analytics.executable).toBe("mash-insights");
     for (const path of ["/api/insights/status", "/api/insights/schema"] as const) {
       const response = await transport(path, {});
       expect(response.status).toBe(200);

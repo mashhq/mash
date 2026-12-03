@@ -405,7 +405,7 @@
         "additionalProperties": false,
         "properties": {
           "executable": {
-            "default": "mashlytics",
+            "default": "mash-insights",
             "description": "An executable on PATH or an absolute path, invoked without a shell.",
             "type": "string"
           }
@@ -9226,7 +9226,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Availability of the optional Mashlytics engine."
+        "summary": "Availability of the optional Mash Insights engine."
       }
     },
     "/api/open-in": {

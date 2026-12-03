@@ -207,6 +207,31 @@ replacement works.
 
 ## Other changes you may meet
 
+### Upgrade the Insights runtime
+
+If you installed the optional Python runtime under its earlier `mashlytics`
+name, install its replacement from your updated Mash source checkout.
+
+```sh
+just analytics-install
+uv tool uninstall mashlytics
+```
+
+If your node configuration sets `[analytics].executable`, update it to the
+`mash-insights` executable shown by `uv tool dir --bin`. Restart the dashboard
+and connected agents to use the new runtime. Your saved report definitions
+remain in the same location.
+
+For Python projects, replace the dependency and import.
+
+```sh
+uv remove mashlytics
+uv add /path/to/mash/insights
+```
+
+Use `import mash_insights` and `mash_insights.connect()` in your scripts.
+See the [Insights guide](insights.md#use-python) for a complete example.
+
 ### Coming from Qdrant 1.19
 
 Mash needs Qdrant 1.20 or later. Before running `mash index` with the new

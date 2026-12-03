@@ -775,7 +775,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Describe Mashlytics analytical views and their columns. Use these documented views for read-only analytical SQL over canonical silver history."
+        description = "Describe Mash Insights analytical views and their columns. Use these documented views for read-only analytical SQL over canonical silver history."
     )]
     async fn describe_analytics(&self) -> CallToolResult {
         self.execute(Operation::Analytics(core::insights::Request::Schema))
@@ -784,7 +784,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Run parameterized read-only analytical SQL against Mashlytics views. Returns bounded rows, source provenance and optional chart specification. Inspect describe_analytics first; source coverage and truncation must qualify conclusions."
+        description = "Run parameterized read-only analytical SQL against Mash Insights views. Returns bounded rows, source provenance and optional chart specification. Inspect describe_analytics first; source coverage and truncation must qualify conclusions."
     )]
     async fn query_analytics(
         &self,

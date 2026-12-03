@@ -58,7 +58,7 @@ const insightSchemaFixture: Answer<"/api/insights/schema"> = {
 export const insightReads = {
   "/api/insights/status": (): Answer<"/api/insights/status"> => ({
     available: true,
-    message: "Mashlytics is ready.",
+    message: "Mash Insights is ready.",
     default_scope: "local",
     shared_available: true,
   }),

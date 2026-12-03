@@ -1,4 +1,4 @@
-//! Optional Mashlytics runtime. All callers share this bounded process bridge.
+//! Optional Mash Insights runtime. All callers share this bounded process bridge.
 pub mod reports;
 mod runtime;
 #[cfg(test)]
@@ -33,7 +33,7 @@ pub async fn run(
             let status = match checked {
                 Ok(_) => Status {
                     available: true,
-                    message: "Mashlytics is ready.".to_owned(),
+                    message: "Mash Insights is ready.".to_owned(),
                     default_scope: Scope::Local,
                     shared_available: configuration.shared.is_some(),
                 },
@@ -99,7 +99,7 @@ pub async fn run(
 fn validate_schema(schema: Schema) -> Result<Schema, AppError> {
     if schema.format_version != 1 {
         return Err(AppError::usage(
-            "Mashlytics returned an unsupported schema version",
+            "Mash Insights returned an unsupported schema version",
         ));
     }
     Ok(schema)

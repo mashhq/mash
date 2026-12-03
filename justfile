@@ -285,19 +285,19 @@ css-budget *args:
 file-lines *args:
     python3 tools/check_file_lines.py "$@"
 
-# Install this checkout's optional Mashlytics runtime using uv
+# Install this checkout's optional Mash Insights runtime using uv
 [group('develop')]
 analytics-install:
-    uv tool install --force ./mashlytics
+    uv tool install --force ./insights
 
-# Check the complete Mashlytics Python package, including real DuckDB queries
+# Check the complete Mash Insights Python package, including real DuckDB queries
 [group('test')]
 analytics-check:
-    uv sync --project mashlytics --frozen --all-extras
-    uv run --project mashlytics ruff check mashlytics
-    uv run --project mashlytics ruff format --check mashlytics
-    uv run --project mashlytics ty check mashlytics
-    {{ DEV_RUN }} uv run --project mashlytics pytest mashlytics/tests
+    uv sync --project insights --frozen --all-extras
+    uv run --project insights ruff check insights
+    uv run --project insights ruff format --check insights
+    uv run --project insights ty check insights
+    {{ DEV_RUN }} uv run --project insights pytest insights/tests
 
 # Install the pinned TLA+ checker for `protocol-check`
 [group('quality')]

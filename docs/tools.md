@@ -137,7 +137,7 @@ history.
 ## Analyze history
 
 <details class="mash-tool read" id="tool-describe_analytics">
-<summary><span class="badge">READ</span><code>describe_analytics</code><span class="about">Describe Mashlytics analytical views and their columns.</span></summary>
+<summary><span class="badge">READ</span><code>describe_analytics</code><span class="about">Describe Mash Insights analytical views and their columns.</span></summary>
 <ul>
 <li>Use these documented views for read-only analytical SQL over canonical silver history.</li>
 </ul>
@@ -145,7 +145,7 @@ history.
 </details>
 
 <details class="mash-tool read" id="tool-query_analytics">
-<summary><span class="badge">READ</span><code>query_analytics</code><span class="about">Run parameterized read-only analytical SQL against Mashlytics views.</span></summary>
+<summary><span class="badge">READ</span><code>query_analytics</code><span class="about">Run parameterized read-only analytical SQL against Mash Insights views.</span></summary>
 <ul>
 <li>Returns bounded rows, source provenance and optional chart specification.</li>
 <li>Inspect describe_analytics first; source coverage and truncation must qualify conclusions.</li>

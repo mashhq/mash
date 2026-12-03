@@ -4,13 +4,13 @@ import sys
 import orjson
 import pytest
 
-from mashlytics.__main__ import REQUEST, execute
-from mashlytics.protocol import schemas
-from mashlytics.result import QueryResult
+from mash_insights.__main__ import REQUEST, execute
+from mash_insights.protocol import schemas
+from mash_insights.result import QueryResult
 
 
 def run(request, reports_dir=None):
-    arguments = [sys.executable, "-m", "mashlytics"]
+    arguments = [sys.executable, "-m", "mash_insights"]
     if reports_dir is not None:
         arguments += ["--reports-dir", str(reports_dir)]
     process = subprocess.run(

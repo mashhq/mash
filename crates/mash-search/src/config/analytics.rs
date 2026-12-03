@@ -1,4 +1,4 @@
-//! The separately installed Mashlytics runtime. Queries never install it.
+//! The separately installed Mash Insights runtime. Queries never install it.
 use std::path::{Component, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -15,7 +15,7 @@ pub struct Analytics {
 impl Default for Analytics {
     fn default() -> Self {
         Self {
-            executable: PathBuf::from("mashlytics"),
+            executable: PathBuf::from("mash-insights"),
         }
     }
 }
@@ -47,31 +47,32 @@ mod tests {
     fn analytics_configuration_defaults_to_installed_executable() {
         let parsed = parse_document(b"version = 1\n[providers]\n").unwrap();
         assert_eq!(parsed.analytics, Analytics::default());
+        assert_eq!(parsed.analytics.executable, PathBuf::from("mash-insights"));
     }
 
     #[test]
     fn analytics_configuration_is_strict_and_does_not_resolve_executable() {
-        let config = "version = 1\n[providers]\n[analytics]\nexecutable = 'custom-mashlytics'\n";
+        let config = "version = 1\n[providers]\n[analytics]\nexecutable = 'custom-mash-insights'\n";
         assert_eq!(
             parse_document(config.as_bytes())
                 .unwrap()
                 .analytics
                 .executable,
-            PathBuf::from("custom-mashlytics")
+            PathBuf::from("custom-mash-insights")
         );
         for field in [
             "executable = ''",
-            "executable = './mashlytics'",
-            "executable = '../mashlytics'",
+            "executable = './mash-insights'",
+            "executable = '../mash-insights'",
             "executable = '.'",
             "executable = \"bad\\nname\"",
-            "command = 'python -m mashlytics'",
-            "executable = 'mashlytics'\narguments = ['--unsafe']",
+            "command = 'python -m mash_insights'",
+            "executable = 'mash-insights'\narguments = ['--unsafe']",
         ] {
             let config = format!("version = 1\n[providers]\n[analytics]\n{field}\n");
             assert!(parse_document(config.as_bytes()).is_err(), "{field}");
         }
-        let path = std::env::temp_dir().join("uninstalled-mashlytics");
+        let path = std::env::temp_dir().join("uninstalled-mash-insights");
         assert!(Analytics { executable: path }.validate().is_ok());
     }
 }

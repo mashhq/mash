@@ -40,7 +40,7 @@ async fn analytics_unavailable_runtime_is_explicit() {
     )
     .await
     .unwrap_err();
-    assert!(result.error.message.contains("optional Mashlytics"));
+    assert!(result.error.message.contains("optional Mash Insights"));
 }
 
 #[cfg(unix)]

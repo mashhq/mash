@@ -390,7 +390,7 @@ jobs:
         run: |
           bash tools/install-just.sh "$RUNNER_TEMP/just"
           echo "$RUNNER_TEMP/just" >> "$GITHUB_PATH"
-      - name: Verify Mashlytics lint, types and tests
+      - name: Verify Mash Insights lint, types and tests
         run: just DEV_RUN= analytics-check
       - name: Verify development API deployment rollback
         run: |
