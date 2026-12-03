@@ -2,6 +2,7 @@
 import { defineMeta } from "@storybook/addon-svelte-csf";
 import { defaultThemeControls, defaultThemePresentation } from "../lib/themeControls";
 import { themeTopicResult } from "../stories/fixtures";
+import { wordcloudPalette } from "../theme/wordcloud";
 import ThemeSettings from "./ThemeSettings.svelte";
 
 const options = {
@@ -35,4 +36,6 @@ const { Story } = defineMeta({
 <Story name="Categories" args={{ initialSection: "categories" }} />
 <Story name="Method" args={{ initialSection: "method", options: { ...options, action: "clusters", controls: { ...options.controls, categories: [] } } }} />
 <Story name="Display" args={{ initialSection: "display" }} />
+<Story name="Word colors" args={{ initialSection: "display", presentation: { ...defaultThemePresentation(), wordcloud_color_mode: "multicolor", word_colors: [{ term: "tests", color: wordcloudPalette[1] ?? "" }] } }} />
+<Story name="Word colors phone" args={{ initialSection: "display", presentation: { ...defaultThemePresentation(), wordcloud_color_mode: "multicolor", word_colors: [{ term: "tests", color: wordcloudPalette[1] ?? "" }] } }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Phone" args={{ initialSection: "categories" }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />

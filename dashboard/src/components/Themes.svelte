@@ -16,7 +16,7 @@ import { stableRead } from "../lib/queries";
 import { defaultThemePresentation, type ThemePresentation } from "../lib/themeControls";
 import { sameThemeSources } from "../lib/themePresentation";
 import { type SavedTheme, themeReportAction } from "../lib/themeReports";
-import { defaultThemeOptions, scopeLabel } from "../lib/themeScope";
+import { defaultThemeOptions, sameThemeOptions, scopeLabel } from "../lib/themeScope";
 import {
   previewThemes,
   runThemes,
@@ -133,7 +133,7 @@ function start(action: "topics" | "clusters"): void {
 }
 function applySettings(next: ThemeOptions, nextPresentation: ThemePresentation): void {
   presentation = nextPresentation;
-  const changed = JSON.stringify(next) !== JSON.stringify(options);
+  const changed = !sameThemeOptions(next, options);
   options = next;
   if (displayed && changed) run(next);
 }

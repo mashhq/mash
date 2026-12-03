@@ -1,6 +1,7 @@
 import type { Scalar } from "./insights";
 import type { ThemePresentation } from "./themeControls";
 import type { ThemeResult, ThemeSource } from "./themes";
+import { colorWordcloud } from "./themeWordcloud";
 import type { VegaChartSpec } from "./vegaChart";
 
 export function sameThemeSources(
@@ -130,6 +131,7 @@ export function presentThemes(result: ThemeResult, presentation: ThemePresentati
         __mash_row,
       }));
       const topic = cloud ? summaries.find((summary) => key === `wordcloud:${summary.id}`) : null;
+      const native = cloud ? colorWordcloud(chart.vega ?? null, presentation) : chart.vega;
       return [
         key,
         {
@@ -143,7 +145,7 @@ export function presentThemes(result: ThemeResult, presentation: ThemePresentati
           vega_lite: chartSpec(chart.vega_lite, values, labels, idField, cloud),
           ...(chart.vega === undefined
             ? {}
-            : { vega: chart.vega && topic ? { ...chart.vega, title: topic.label } : chart.vega }),
+            : { vega: native && topic ? { ...native, title: topic.label } : native }),
         },
       ];
     }),

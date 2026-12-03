@@ -12,9 +12,11 @@ import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import {
   defaultThemeControls,
   parseThemeControls,
+  parseThemePresentation,
   type ThemePresentation,
 } from "../lib/themeControls";
 import type { ThemeOptions } from "../lib/themes";
+import { wordcloudPalette } from "../theme/wordcloud";
 
 let {
   options,
@@ -46,9 +48,12 @@ let labelExcludes = $state("");
 let examples = $state<Record<string, string>>({});
 let showUngrouped = $state(true);
 let showExcluded = $state(false);
+let colorMode = $state<"single" | "multicolor">("single");
+let wordColors = $state<ThemePresentation["word_colors"]>([]);
 let failure = $state("");
 let lastOptions: ThemeOptions | null = null;
 let lastSection: string | null = null;
+let lastPresentation: ThemePresentation | null = null;
 const sections = [
   ["input", "What to read"],
   ["focus", "Focus"],
@@ -59,9 +64,15 @@ const sections = [
   ["display", "Display"],
 ] as const;
 $effect(() => {
-  if (lastOptions === options && lastSection === initialSection) return;
+  if (
+    lastOptions === options &&
+    lastSection === initialSection &&
+    lastPresentation === presentation
+  )
+    return;
   lastOptions = options;
   lastSection = initialSection;
+  lastPresentation = presentation;
   controls = parseThemeControls(options.controls);
   section = initialSection;
   action = options.action === "clusters" ? "clusters" : "topics";
@@ -83,6 +94,8 @@ $effect(() => {
   labelExcludes = controls.label_exclude_terms.join("\n");
   showUngrouped = presentation.show_ungrouped;
   showExcluded = presentation.show_excluded;
+  colorMode = presentation.wordcloud_color_mode;
+  wordColors = presentation.word_colors.map((word) => ({ ...word }));
 });
 function lines(value: string): string[] {
   return value
@@ -145,7 +158,13 @@ function apply(): void {
         seed,
         sample_size: sampleSize ?? null,
       },
-      { ...presentation, show_ungrouped: showUngrouped, show_excluded: showExcluded },
+      parseThemePresentation({
+        ...presentation,
+        show_ungrouped: showUngrouped,
+        show_excluded: showExcluded,
+        wordcloud_color_mode: colorMode,
+        word_colors: wordColors,
+      }),
     );
     onclose();
   } catch (reason) {
@@ -200,6 +219,17 @@ function apply(): void {
           {:else}<p>Categories use cosine similarity against the local embedding of each description and its examples.</p>{/if}
           <div class="fields"><label>Random seed<input type="number" min="0" max="4294967295" bind:value={seed} required /></label><label>Sample size<input type="number" min="1" max="100000" bind:value={sampleSize} placeholder="Use all selected dialogue" /></label></div>
         {:else if section === "display"}
+          {#if action === "topics"}
+            <h3>Word-cloud colors</h3>
+            <ToggleGroup.Root type="single" value={colorMode} onValueChange={(value) => { if (value === "single" || value === "multicolor") colorMode = value; }} aria-label="Word-cloud colors"><ToggleGroup.Item value="single">Single color</ToggleGroup.Item><ToggleGroup.Item value="multicolor">Multicolor</ToggleGroup.Item></ToggleGroup.Root>
+            <div class="palette" aria-label={`${colorMode === "single" ? "Single color" : "Multicolor"} preview`}>{#each (colorMode === "single" ? [wordcloudPalette[0]] : wordcloudPalette) as color (color)}<i style:background={color}></i>{/each}</div>
+            <p>Colors are decorative. Word size shows strength of association.</p>
+            <h3>Colors for specific words</h3><p>Match the displayed word exactly, including capital letters. These colors apply in both modes.</p>
+            {#each wordColors as word, index (index)}
+              <div class="word-color"><label>Word {index + 1}<input bind:value={word.term} required placeholder="retrieval" /></label><label>Color {index + 1}<div class="color-value"><input type="color" aria-label={`Pick color ${index + 1}`} value={/^#[0-9a-fA-F]{6}$/.test(word.color) ? word.color : wordcloudPalette[0]} oninput={(event) => word.color = event.currentTarget.value} /><input bind:value={word.color} aria-label={`Hex color ${index + 1}`} required pattern={"#[0-9a-fA-F]{6}"} placeholder={wordcloudPalette[1]} /></div></label><button class="btn icon" type="button" aria-label={`Remove word color ${index + 1}`} onclick={() => wordColors.splice(index, 1)}><Icon icon={TrashIcon} size={16} /></button></div>
+            {/each}
+            <button class="btn" type="button" disabled={wordColors.length >= 100} onclick={() => wordColors.push({ term: "", color: wordcloudPalette[wordColors.length % wordcloudPalette.length] ?? wordcloudPalette[0] ?? "" })}><Icon icon={PlusIcon} size={16} />Add word color</button>
+          {/if}
           <label class="switch"><span>Show ungrouped chats on the map</span><Switch bind:checked={showUngrouped} /></label><label class="switch"><span>Show themes below the qualification threshold</span><Switch bind:checked={showExcluded} /></label><p>Change a theme's display name from its result. Names stay attached to the same category or exact membership signature.</p>
         {/if}
         {#if failure}<p class="error" role="alert">{failure}</p>{/if}
@@ -227,6 +257,12 @@ function apply(): void {
   textarea { resize: vertical; line-height: 1.6; }
   .switch { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; padding: 10px 0; }
   .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .palette { display: flex; gap: 8px; }
+  .palette i { width: 24px; height: 24px; border-radius: var(--radius-pill); border: var(--border-outline); }
+  .word-color { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+  .color-value { display: flex; gap: 8px; }
+  .color-value input[type="color"] { width: 44px; min-width: 44px; height: 44px; padding: 3px; cursor: pointer; }
+  @media (max-width: 600px) { .word-color { grid-template-columns: minmax(0, 1fr) auto; } .word-color > label:first-child { grid-column: 1 / -1; } }
   h3 { margin: 8px 0 -12px; font-size: 15px; }
   fieldset { display: grid; gap: 16px; margin: 0; padding: 18px; border: var(--border-outline); border-radius: var(--radius-7); }
   .category-heading { display: flex; justify-content: space-between; align-items: center; }
