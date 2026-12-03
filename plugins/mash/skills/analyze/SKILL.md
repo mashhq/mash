@@ -1,11 +1,12 @@
 ---
 name: analyze
-description: Answer quantitative questions about indexed agent history with Mash Insights SQL, evidence and charts. Use /mash:analyze or ask for activity trends, counts by agent or project, repeated instructions, or a reproducible analysis of past chats.
+description: Analyse indexed agent history with Mash Insights SQL, themes, related-chat groups, evidence and charts. Use /mash:analyze or ask for activity trends, counts by agent or project, recurring subjects, groups of similar chats or turns, repeated instructions, or a reproducible analysis of past chats.
 ---
 
 # Analyze indexed agent history
 
-Use Mash's `describe_analytics` and `query_analytics` tools when available.
+Use Mash's `describe_analytics`, `query_analytics` and `analyze_history` tools
+when available.
 Hosts may prefix tool names. Read live tool help and the analytical schema
 before composing a query. Physical SQLite tables and provider files are outside
 this analytical contract.
@@ -31,9 +32,32 @@ Source coverage describes the indexed material available to this query.
 
 For interpretations, inspect supporting canonical messages with `view` and
 retain their machine and message identity. Exact repeated text is one explicit
-method for finding repeated instructions. A semantic grouping requires the
-person's permission to send selected excerpts to their configured model service.
-Show which excerpts will be sent before running that optional analysis.
+method for finding repeated instructions. Optional model-assisted interpretation
+requires permission to send selected excerpts to the person's configured model
+service. Show which excerpts will be sent before running that analysis.
+
+## Find themes and related conversations
+
+Use `analyze_history` for local topic modelling and clustering. Preview the
+selection, then request `topics` for overlapping recurring subjects or `clusters`
+for groups of related items. Use chats as the unit across conversations and
+turns to examine a conversation in detail. Keep source-qualified identities
+when narrowing to selected chats or turns. Date filters apply to messages.
+Use the person's messages by default and include assistant dialogue when the
+question calls for it. Tool payloads are excluded.
+
+Choose a fixed topic count and seed, record them with the answer, and check
+the returned labels against supporting chats. Automatic clustering may leave
+items ungrouped. Fixed-count clustering assigns every usable item. Both run
+locally without an API key. Clustering requires the installed embedding model.
+Keep missing-model installation behind an explicit setup request.
+
+Report sampled, empty, unusable and unknown-time exclusions. Request a smaller
+scope or an explicit seeded sample when a budget is exceeded. Theme weights
+are mixtures of subjects. Describe their meaning when showing percentages.
+Two-dimensional cluster maps use a projection, so proximity is approximate.
+Inspect supporting members before naming a group or explaining a trend.
+Retain the algorithm, selection, seed and provenance for reproduction.
 
 ## Present the result
 

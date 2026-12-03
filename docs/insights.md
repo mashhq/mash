@@ -2,8 +2,9 @@
 
 Open **Insights** in the Mash dashboard to chart activity across agents,
 projects and machines. Use **Explore** to ask a quantitative question with
-SQL, choose a chart and save the query as a report. The optional Insights
-runtime runs those queries locally and includes a Python SDK.
+SQL, choose a chart and save the query as a report. **Themes** finds recurring
+subjects and groups related chats. The optional Insights runtime runs these
+analyses locally and includes a Python SDK.
 
 ## Install Insights
 
@@ -36,6 +37,9 @@ and asks for permission before sending selected excerpts.
 
 - **Activity** charts conversations and messages by week, agent, project or
   machine.
+- **Themes** shows recurring subjects over time and groups related chats or
+  turns. Choose all chats, selected chats or one conversation. Read the
+  [Themes guide](themes.md) for dashboard and Python examples.
 - **Repeated instructions** finds exact repeated requests. Optional model
   assistance groups related guidance and links it to supporting messages.
 - **Recurring problems** uses model assistance to identify repeated issues
@@ -115,7 +119,8 @@ chart.save("activity.html")
 activity.save_csv("activity.csv")
 ```
 
-The HTML chart works offline. Exports include their source provenance and may
+Python and the dashboard use the same Vega-Lite chart specification. The HTML
+chart works offline. Exports include their source provenance and may
 include sensitive history. Choose what to share. Add the package's `dataframes`
 extra to use `activity.to_pandas()`.
 
@@ -124,18 +129,20 @@ views. They cover sources, chats, messages, turns, memories and evidence.
 Joins use both `source_id` and the row's ID to keep machines distinct. Timestamp
 columns include their time zone. Missing timestamps remain null.
 
-A connection holds one fixed snapshot. Open a new connection to read updated
-history. Use `insights.connect(shared=True)` to query the configured shared
-group. The analytical views have a versioned contract independent of the
-underlying storage schema.
+A connection pins source identities and revisions on its first read. Later
+queries and selections must match those revisions. If history changes, open a
+new connection. Use `insights.connect(shared=True)` to query the configured
+shared group. The analytical views have a versioned contract independent of
+the underlying storage schema.
 
 ## Ask an agent
 
 With Insights installed and the [Mash plugin](plugin.md) connected, ask
 “Chart my conversations by agent this month” or use `/mash:analyze`. The agent
 can discover the schema and run bounded queries through `describe_analytics`
-and `query_analytics`. It returns data and a chart specification; display
-depends on the agent's host. Open Insights to explore the chart interactively.
+and `query_analytics`, or find themes and related chats with `analyze_history`.
+It returns data and a chart specification. Display depends on the agent's
+host. Open Insights to explore the chart interactively.
 
 ## Remove the optional runtime
 
