@@ -1,11 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { insightFixture } from "../demo/insights";
 import { chartDomain, chartPoints, csv } from "./insightChart";
 import { parseInterpretation } from "./insightInterpret";
 import { activityQuery, builtInQuery, evidenceQuery } from "./insightQueries";
 import { parseReport } from "./insightReports";
-import { parseParameters, parseResult } from "./insights";
+import { insightRequest, parseParameters, parseResult } from "./insights";
 import { parseRoute } from "./route.svelte";
+import { send } from "./transport";
+
+vi.mock("./transport", () => ({ send: vi.fn() }));
 
 const filters = {
   since: "2026-10-01",
@@ -18,6 +21,24 @@ const query = activityQuery(filters);
 const result = insightFixture(query.sql, query.parameters, Date.UTC(2026, 10, 20));
 
 describe("Insights analytical boundary", () => {
+  it.each([
+    { status: 405, body: null },
+    { status: 502, body: "<html>Gateway unavailable</html>" },
+    { status: 500, body: '{"unexpected":"response"}' },
+  ])("describes HTTP $status failures even without an error record", async ({ status, body }) => {
+    vi.mocked(send).mockResolvedValueOnce(new Response(body, { status }));
+    await expect(insightRequest("query", new AbortController().signal, {})).rejects.toThrow(
+      `Insights request failed (${status}).`,
+    );
+  });
+  it("preserves a structured analytical failure", async () => {
+    vi.mocked(send).mockResolvedValueOnce(
+      Response.json({ error: { message: "Query exceeded its time limit." } }, { status: 400 }),
+    );
+    await expect(insightRequest("query", new AbortController().signal, {})).rejects.toThrow(
+      "Query exceeded its time limit.",
+    );
+  });
   it("keeps filters in bound parameters and joins by source", () => {
     expect(query.sql).not.toContain(filters.project);
     expect(query.parameters).toEqual({

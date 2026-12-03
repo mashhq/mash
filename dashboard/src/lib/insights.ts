@@ -176,13 +176,18 @@ export async function insightRequest(
       ? {}
       : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
-  const value: unknown = await response.json();
   if (!response.ok) {
     if (response.status === 401) void check();
-    const error = object(object(value).error);
-    throw new Error(text(error.message));
+    let detail = `Insights request failed (${response.status}). Check that the dashboard server is available.`;
+    try {
+      const value: unknown = await response.json();
+      detail = text(object(object(value).error).message);
+    } catch {
+      // HTTP intermediaries and middleware may return an empty or HTML body.
+    }
+    throw new Error(detail);
   }
-  return value;
+  return response.json();
 }
 export const insightStatusOptions = queryOptions({
   ...stableRead,
