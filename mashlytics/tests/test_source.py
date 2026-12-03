@@ -12,13 +12,17 @@ def test_real_source_process_with_space_in_executable(snapshot, tmp_path):
     payload.write_text(snapshot.model_dump_json())
     executable = tmp_path / "fake mash"
     executable.write_text(
-        '#!/bin/sh\n[ "$1" = "--config" ] && [ "$3" = "query" ] && '
-        '[ "$4" = "--analytics-source" ] && [ "$5" = "--shared" ] || exit 7\n'
+        '#!/bin/sh\n[ "$1" = "--config" ] && [ "$3" = "--db" ] && '
+        '[ "$4" = "custom silver.sqlite3" ] && [ "$5" = "query" ] && '
+        '[ "$6" = "--analytics-source" ] && [ "$7" = "--shared" ] || exit 7\n'
         f"cat {shlex.quote(str(payload))}\n"
     )
     executable.chmod(0o700)
     with connect(
-        executable=str(executable), config=tmp_path / "config file", shared=True
+        executable=str(executable),
+        config=tmp_path / "config file",
+        database="custom silver.sqlite3",
+        shared=True,
     ) as session:
         assert session.sql("SELECT count(*) AS n FROM chats").rows == [[2]]
 

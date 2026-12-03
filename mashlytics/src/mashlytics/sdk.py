@@ -65,6 +65,7 @@ def connect(
     snapshot: Snapshot | None = None,
     executable: str = "mash",
     config: str | Path | None = None,
+    database: str | Path | None = None,
     shared: bool = False,
 ) -> Session:
     """Read a fresh silver snapshot through Mash, or use an explicit typed snapshot.
@@ -73,5 +74,5 @@ def connect(
     No SQLite files or agent-provider histories are read by Python.
     """
     if snapshot is None:
-        snapshot = read_snapshot(executable, config, shared=shared)
+        snapshot = read_snapshot(executable, config, database=database, shared=shared)
     return Session(snapshot)

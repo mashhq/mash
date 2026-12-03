@@ -62,6 +62,8 @@ type requires a new contract version.
 Each connection holds a fixed snapshot. Open a new connection to read current
 history. Materialized results remain usable after the connection closes.
 Use `connect(shared=True)` for the configured shared node group.
+For a custom installation, pass `config=`, `database=` or `executable=` to
+`connect`; the Rust reader receives these paths directly as arguments.
 Source revisions and snapshot identity accompany every result. Large integers
 outside JavaScript's exact integer range and decimals are serialized as strings
 to preserve precision. Nested, binary, interval, and non-finite result values
