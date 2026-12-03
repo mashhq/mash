@@ -101,10 +101,23 @@ class DisplayLabel(Record):
     _text = field_validator("signature", "label")(nonblank)
 
 
+class WordColor(Record):
+    term: Term
+    color: Annotated[
+        str, Field(min_length=7, max_length=7, pattern=r"^#[0-9A-Fa-f]{6}$")
+    ]
+
+    _term = field_validator("term")(nonblank)
+
+
 class AnalysisPresentation(Record):
     show_ungrouped: bool = True
     show_excluded: bool = False
     labels: Annotated[list[DisplayLabel], Field(max_length=100)] = Field(
+        default_factory=list
+    )
+    wordcloud_color_mode: Literal["single", "multicolor"] = "single"
+    word_colors: Annotated[list[WordColor], Field(max_length=100)] = Field(
         default_factory=list
     )
 
@@ -112,6 +125,8 @@ class AnalysisPresentation(Record):
     def unique_labels(self):
         if len({entry.signature for entry in self.labels}) != len(self.labels):
             raise ValueError("Display label signatures must be unique.")
+        if len({entry.term for entry in self.word_colors}) != len(self.word_colors):
+            raise ValueError("Word color terms must be unique.")
         return self
 
     def label(self, signature: str | None, measured: str) -> str:
