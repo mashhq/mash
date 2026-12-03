@@ -132,6 +132,8 @@ themes.timeline(interval="week").chart(
     kind="stacked_area", x="period", y="weighted_units", color="label"
 ).save("themes.html")
 examples = themes.members(themes.topics[0].id, limit=20)
+cloud = themes.wordcloud(themes.topics[0].id)
+cloud.save("theme.svg")  # Also .png and self-contained .html
 ```
 
 `unit="chat"` combines selected messages from each chat. `unit="turn"` analyses
@@ -191,6 +193,10 @@ within-theme association weights, ordered from strongest to weakest. Each weight
 is its NMF coefficient divided by the sum across the full theme vocabulary, so
 the retained terms can sum to less than one. Older materialized results have an
 empty `terms` list until the analysis is rerun.
+`wordcloud(topic_id)` returns a normal `Chart` using these measured associations.
+Font sizes use square-root scaling. Word placement can vary between renders and
+font environments. Terms that cannot fit remain in `cloud.result.rows`. Older
+results ask you to rerun the analysis when requesting a word cloud.
 
 `AnalysisLimits` defaults to 10,000 units, 8 MB of selected text, 120 seconds and
 1 MB of response data. Budget overflow asks you to narrow the selection or set
@@ -215,13 +221,23 @@ snapshot or exported chart remains a copy after source history is forgotten.
 
 ## Shared chart rendering
 
-`Chart.to_dict()` produces the inline Vega-Lite definition used for SVG, PNG and
-HTML exports. Process results with a chart include this definition as
-`vega_lite`, for the dashboard's Vega renderer. Each datum includes `__mash_row`
+`Chart.to_dict()` produces the inline definition used for SVG, PNG and HTML
+exports. Word clouds use native Vega 5 and appear in the result's `vega` field.
+Other charts use Vega-Lite and appear in `vega_lite`. Each topic's word-cloud
+result is also available in `themes.charts[f"wordcloud:{topic_id}"]`.
+Each datum includes `__mash_row`
 for source-linked interactions. Very small SQL response budgets can omit this
 optional rendering object while retaining the chart settings and bounded rows.
 Supported marks include bars, stacked bars, lines, scatter plots, heatmaps and
-stacked areas. Exported files contain their source provenance and inline data.
+stacked areas and word clouds. Generic word clouds accept up to 25 rows with
+nonempty text and positive finite numeric weights. Exported files contain their
+source provenance and inline data.
+
+Native word-cloud exports require the pinned `vl-convert-python==2.0.0rc7`
+prerelease, whose Canvas 2D support provides the layout engine. SVG and PNG
+rendering runs in a separate process with a 30-second deadline, 32 MiB input
+and 64 MiB output limits. That worker disables external data, plugins and font
+downloads. HTML exports bundle the renderer for offline use.
 
 ## Process integration
 
