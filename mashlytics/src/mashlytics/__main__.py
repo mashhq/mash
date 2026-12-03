@@ -1,22 +1,37 @@
 """One JSON request per process; no shell, database path or provider inputs."""
 
+import argparse
 import sys
+from pathlib import Path
 
 import duckdb
 import orjson
+from filelock import Timeout
 from pydantic import TypeAdapter, ValidationError
 
 from .chart import Chart
 from .errors import AnalyticsError
-from .models import Error, Failure, QueryRequest, Request
+from .models import Error, Failure, QueryRequest
+from .protocol import ProcessRequest
+from .reports.models import ReportRequest
+from .reports.service import execute as execute_report
 from .schema import describe_schema
 from .sdk import connect
 
 MAX_INPUT_BYTES = 257 * 1024 * 1024
-REQUEST = TypeAdapter(Request)
+REQUEST = TypeAdapter(ProcessRequest)
 
 
-def execute(request: Request) -> dict:
+def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
+    if isinstance(request, ReportRequest):
+        if reports_dir is None:
+            raise AnalyticsError(
+                "reports_unavailable", "Saved report storage is not configured."
+            )
+        return {
+            "ok": True,
+            "result": execute_report(request, reports_dir).model_dump(mode="json"),
+        }
     if not isinstance(request, QueryRequest):
         return {"ok": True, "result": describe_schema().model_dump()}
     with connect(snapshot=request.snapshot) as session:
@@ -24,16 +39,20 @@ def execute(request: Request) -> dict:
         if request.chart is not None:
             Chart(result, request.chart)
             result.visualization = request.chart
+        result.enforce_byte_limit(request.limits.max_bytes)
         return {"ok": True, "result": result.model_dump()}
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Mashlytics analytical JSON runtime")
+    parser.add_argument("--reports-dir", type=Path)
+    arguments = parser.parse_args()
     try:
         raw = sys.stdin.buffer.read(MAX_INPUT_BYTES + 1)
         if len(raw) > MAX_INPUT_BYTES:
             raise AnalyticsError("input_too_large", "Request exceeds 257 MiB.")
         request = REQUEST.validate_json(raw)
-        response = execute(request)
+        response = execute(request, arguments.reports_dir)
     except ValidationError:
         response = Failure(
             error=Error(
@@ -49,6 +68,13 @@ def main() -> None:
         response = Failure(
             error=Error(
                 code="invalid_snapshot", message="Unable to load the silver snapshot."
+            )
+        ).model_dump()
+    except (OSError, Timeout):
+        response = Failure(
+            error=Error(
+                code="report_storage",
+                message="Saved report storage is unavailable or busy.",
             )
         ).model_dump()
     sys.stdout.buffer.write(orjson.dumps(response) + b"\n")

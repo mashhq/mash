@@ -8,6 +8,20 @@ specifications or proofs of the backing services.
 
 ## Run
 
+`AnalyticalReports` covers the private report-definition files in
+`mashlytics/src/mashlytics/reports/store.py`. `Acquire` maps to the cross-process
+file lock, `Check` to the revision check, and `Commit` to atomic replacement,
+unlink, or the final revision check before returning an in-memory query result.
+`Crash` covers interruption before replacement. Replacement followed by a lost
+response has the same durable state as `Commit`. Two edits, one deletion and one
+refresh start against the same revision. The model checks that a stale operation
+is rejected, and its missing-guard variant must violate `RevisionChecked`.
+It assumes the filesystem's atomic replacement and the file lock work as
+specified. It does not establish power-loss durability or the freshness of silver
+snapshots. Report result rows are never persisted. Python tests cover concurrent
+edits, delayed refresh after deletion, interruption before replacement, and
+definition-only persistence.
+
 `FleetJobs` covers dashboard fleet admission in
 `crates/mash-fleet/src/jobs.rs`. `Reserve` is create-new request-directory
 admission and acquisition of its worker lock. `Record` is the atomic receipt

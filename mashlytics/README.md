@@ -73,6 +73,35 @@ Python replacement scans, and configuration changes are disabled. DuckDB has a
 returned rows, and response bytes including provenance. A `threading.Event` passed as
 `cancel_event` can cancel an active query. Truncated results are marked explicitly.
 
+## Saved reports
+
+The report API saves query definitions, date rules and chart settings. Results
+stay in memory and are recomputed on refresh. The directory is chosen by the
+calling application. Updates and deletion require the current report revision.
+
+```python
+from pathlib import Path
+from mashlytics.reports import Definition, ReportStore, refresh_report
+
+store = ReportStore(Path.home() / ".local" / "share" / "my-mash-reports")
+saved = store.save(
+    Definition(
+        name="By agent",
+        sql="""
+    SELECT agent, count(*) AS conversations FROM chats GROUP BY agent
+""",
+    )
+)
+with mashlytics.connect() as mash:
+    refreshed = refresh_report(store, saved, mash)
+    print(refreshed.result)
+```
+
+Use `FixedPeriod(start=..., end=...)` or `RollingPeriod(days=...)` with a
+definition's `period` and IANA `time_zone` to bind `$from` and `$to`. The end is
+exclusive. `store.list()`, `store.get(id)`, `store.duplicate(id, revision, name)`
+and `store.delete(id, revision)` manage the same definitions used by Insights.
+
 ## Process integration
 
 The `mashlytics` executable and `python -m mashlytics` read one JSON request from
@@ -80,6 +109,9 @@ stdin and emit one JSON response. A schema request is `{"operation":"schema"}`.
 A query request carries `operation`, `snapshot`, `sql`, optional `parameters`,
 `limits`, and `chart`. Errors use `{"ok":false,"error":{"code":...,"message":...}}`.
 The Python Pydantic models own the protocol schema.
+Report requests use `operation="report"` with the snapshot and typed `request`
+action. The host supplies storage through `--reports-dir PATH`; the JSON
+request cannot choose a filesystem location.
 
 ## Development
 
