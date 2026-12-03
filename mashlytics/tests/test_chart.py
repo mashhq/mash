@@ -57,3 +57,16 @@ def test_grouped_bars_use_distinct_offsets(snapshot):
         result = session.sql("SELECT 'mash' AS project, 'Codex' AS agent, 4 AS chats")
     chart = result.chart(kind="bar", x="project", y="chats", color="agent")
     assert chart.to_dict()["encoding"]["xOffset"] == {"field": "agent"}
+
+
+def test_nominal_axes_preserve_query_order(snapshot):
+    with connect(snapshot=snapshot) as session:
+        result = session.sql(
+            "SELECT * FROM (VALUES ('Sep', 'Tuesday', 3), "
+            "('Oct', 'Monday', 4), ('Nov', 'Friday', 5)) AS data(month, day, n)"
+        )
+    chart = result.chart(kind="heatmap", x="month", y="day", color="n").to_dict()
+    assert chart["encoding"]["x"]["sort"] is None
+    assert chart["encoding"]["y"]["sort"] is None
+    assert "sort" not in chart["encoding"]["color"]
+    assert [row["month"] for row in chart["data"]["values"]] == ["Sep", "Oct", "Nov"]

@@ -83,6 +83,9 @@ class Chart:
 
         spec = self.specification
         channels = {"x": encoding(spec.x), "y": encoding(spec.y)}
+        for channel in channels.values():
+            if channel["type"] == "nominal":
+                channel["sort"] = None
         if spec.color is not None:
             channels["color"] = encoding(spec.color)
         if spec.type == "bar":
