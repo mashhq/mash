@@ -99,7 +99,7 @@ class Limits(Record):
 
 
 class ChartSpec(Record):
-    type: Literal["bar", "line", "scatter", "heatmap", "stacked_bar"]
+    type: Literal["bar", "line", "scatter", "heatmap", "stacked_bar", "stacked_area"]
     x: Annotated[str, Field(min_length=1, max_length=256)]
     y: Annotated[str, Field(min_length=1, max_length=256)]
     color: Annotated[str, Field(min_length=1, max_length=256)] | None = None

@@ -34,11 +34,13 @@ def test_bounded_source_output(monkeypatch, tmp_path):
     executable.chmod(0o700)
     monkeypatch.setattr(source, "MAX_SOURCE_BYTES", 10)
     with pytest.raises(AnalyticsError) as error:
-        connect(executable=str(executable))
+        with connect(executable=str(executable)) as session:
+            session.sql("SELECT 1")
     assert error.value.code == "source_too_large"
 
 
 def test_missing_source_executable(tmp_path):
     with pytest.raises(AnalyticsError) as error:
-        connect(executable=str(tmp_path / "nonexistent"))
+        with connect(executable=str(tmp_path / "nonexistent")) as session:
+            session.sql("SELECT 1")
     assert error.value.code == "source_unavailable"

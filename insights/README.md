@@ -64,8 +64,11 @@ The logical contract is independent of silver's physical schema. Additive
 columns can appear in version 1. Removing columns or changing their meaning or
 type requires a new contract version.
 
-Each connection holds a fixed snapshot. Open a new connection to read current
-history. Materialized results remain usable after the connection closes.
+Each connection pins source identities and revisions on its first read. Analysis
+reads selected dialogue through the Rust reader. Later selections and SQL reads
+must match the pinned revisions. If history has changed, reconnect after the
+`source_changed` error. An explicitly supplied `Snapshot` remains fixed.
+Materialized results remain usable after the connection closes.
 Use `connect(shared=True)` for the configured shared node group.
 For a custom installation, pass `config=`, `database=` or `executable=` to
 `connect`; the Rust reader receives these paths directly as arguments.
@@ -108,6 +111,101 @@ Use `FixedPeriod(start=..., end=...)` or `RollingPeriod(days=...)` with a
 definition's `period` and IANA `time_zone` to bind `$from` and `$to`. The end is
 exclusive. `store.list()`, `store.get(id)`, `store.duplicate(id, revision, name)`
 and `store.delete(id, revision)` manage the same definitions used by Insights.
+
+## Themes and related chats
+
+Themes use local TF-IDF and seeded nonnegative matrix factorization. Each chat
+can contribute to several themes, and its weights add up to one. Start by
+previewing a selection, then choose a fixed topic count.
+
+```python
+from datetime import UTC, datetime
+from mash import insights
+
+scope = insights.AnalysisScope(start=datetime(2026, 11, 1, tzinfo=UTC))
+with insights.connect() as mash:
+    preview = mash.preview_analysis(scope=scope)
+    print(preview.coverage)
+    themes = mash.topics(scope=scope, topic_count=6, seed=42)
+
+themes.timeline(interval="week").chart(
+    kind="stacked_area", x="period", y="weighted_units", color="label"
+).save("themes.html")
+examples = themes.members(themes.topics[0].id, limit=20)
+```
+
+`unit="chat"` combines selected messages from each chat. `unit="turn"` analyses
+individual turns. `text="user"` includes your messages. `text="dialogue"` also
+includes assistant messages. Both exclude tool payloads and use canonical masked
+text. Date bounds apply to message timestamps, with inclusive start and exclusive
+end, and require time zones. Unknown-time exclusions appear in coverage.
+
+Scopes can select `chats=(ChatRef(source_id=..., chat_id=...), ...)` or
+`turns=(TurnRef(source_id=..., chat_id=..., turn_id=...), ...)`. Turns require
+`unit="turn"`. All supplied filters intersect, including `projects`, `agents`
+and `sources`. An empty explicit selection is empty. Source-qualified references
+preserve separate copies across machines. Unknown references return an error.
+
+```python
+with insights.connect() as mash:
+    groups = mash.clusters(
+        unit="turn",
+        scope=insights.AnalysisScope(chats=(
+            insights.ChatRef(source_id="local-source", chat_id="chat-id"),
+        )),
+        text="dialogue",
+        group_count="auto",
+        seed=42,
+    )
+
+groups.map().chart(kind="scatter", x="x", y="y", color="label").save("groups.svg")
+ungrouped = groups.members(None, limit=20)
+```
+
+Clustering computes local embeddings through Mash's installed model. Run
+`mash models install` explicitly if those assets are missing. It uses no model
+API key. `LocalEmbeddings(device="cpu")` requests CPU execution. Automatic
+grouping uses HDBSCAN on normalized embeddings, with a minimum group size and
+minimum samples of five, reduced to the selection size for smaller selections.
+It can leave every item ungrouped. An integer `group_count` uses seeded KMeans
+and assigns every usable item. Counts above the distinct vectors are rejected.
+The map uses PCA for display while clustering uses the original embedding space.
+
+Topic and fixed group counts are bounded from 1 to 50. Topic counts above the
+usable units or vocabulary are rejected, and empty factors require fewer topics.
+Topic labels come from keywords. The result records software versions, algorithm,
+seed, selection, source revisions and embedding recipe. Seeds support repeatable
+runs within that environment. Keyword extraction uses Unicode words and bigrams,
+so interpretation quality depends on language, writing style and corpus size.
+
+`AnalysisLimits` defaults to 10,000 units, 8 MB of selected text, 120 seconds and
+1 MB of response data. Budget overflow asks you to narrow the selection or set
+an explicit `sample_size`. Sampling is seeded and reported in coverage. It never
+extrapolates sampled counts. Native fits run in killable workers. Pass a
+`threading.Event` as `cancel_event` to cancel topics or clustering. The deadline
+covers selected source reading, embedding and fitting. A complete source read
+for SQL has its separate existing 120-second limit.
+
+`members(..., cursor=...)` pages evidence. `table()` returns a normal chartable
+result. Topic timelines count each unit in every UTC period containing selected
+dialogue, so timeline totals can exceed summary totals. Results include exclusion
+counts and source coverage. Analysis provenance records the operation directly.
+
+Saved definitions can use `analysis=AnalysisOptions(action="topics", ...)`, from
+`mash.insights.analysis.models`, instead of `sql`. `refresh_report` runs either
+kind through the SDK. Rolling periods resolve when refreshed. Saved files contain
+definitions only, and refresh recomputes from current silver. A caller-owned
+snapshot or exported chart remains a copy after source history is forgotten.
+
+## Shared chart rendering
+
+`Chart.to_dict()` produces the inline Vega-Lite definition used for SVG, PNG and
+HTML exports. Process results with a chart include this definition as
+`vega_lite`, for the dashboard's Vega renderer. Each datum includes `__mash_row`
+for source-linked interactions. Very small SQL response budgets can omit this
+optional rendering object while retaining the chart settings and bounded rows.
+Supported marks include bars, stacked bars, lines, scatter plots, heatmaps and
+stacked areas. Exported files contain their source provenance and inline data.
 
 ## Process integration
 

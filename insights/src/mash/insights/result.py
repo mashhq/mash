@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Literal
 import orjson
 from pydantic import Field
 
+from .analysis.models import AnalysisProvenance
 from .errors import AnalyticsError
 from .models import ChartSpec, Column, Provenance, Record, Scalar
 
@@ -21,8 +22,9 @@ class QueryResult(Record):
     columns: list[Column]
     rows: list[list[Scalar]]
     truncated: bool = False
-    provenance: Provenance
+    provenance: Provenance | AnalysisProvenance
     visualization: ChartSpec | None = None
+    vega_lite: dict | None = None
     warnings: list[str] = Field(default_factory=list)
 
     def to_pandas(self):
@@ -34,7 +36,9 @@ class QueryResult(Record):
     def chart(
         self,
         *,
-        kind: Literal["bar", "line", "scatter", "heatmap", "stacked_bar"],
+        kind: Literal[
+            "bar", "line", "scatter", "heatmap", "stacked_bar", "stacked_area"
+        ],
         x: str,
         y: str,
         color: str | None = None,
@@ -44,6 +48,13 @@ class QueryResult(Record):
         from .chart import Chart
 
         return Chart(self, ChartSpec(type=kind, x=x, y=y, color=color, title=title))
+
+    def attach_chart(self) -> None:
+        """Publish the same inline Vega-Lite definition used by Python exports."""
+        from .chart import Chart
+
+        if self.visualization is not None:
+            self.vega_lite = Chart(self, self.visualization).to_dict()
 
     def to_csv(self) -> str:
         """Return RFC-style CSV. Null is an empty field."""
@@ -58,6 +69,7 @@ class QueryResult(Record):
 
     def enforce_byte_limit(self, maximum: int) -> None:
         """Trim rows after adding visualization metadata, retaining truthful status."""
+        self.vega_lite = None
         size = len(orjson.dumps({"ok": True, "result": self.model_dump()}))
         while size > maximum and self.rows:
             removed = self.rows.pop()
@@ -67,3 +79,9 @@ class QueryResult(Record):
             raise AnalyticsError(
                 "result_too_large", "Result metadata exceeds the byte limit."
             )
+        self.attach_chart()
+        if (
+            len(orjson.dumps({"ok": True, "result": self.model_dump(mode="json")}))
+            > maximum
+        ):
+            self.vega_lite = None

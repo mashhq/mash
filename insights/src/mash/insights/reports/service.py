@@ -1,10 +1,16 @@
 """Run saved reports through the same query engine as interactive analysis."""
 
+import time as clock
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from ..analysis.models import AnalysisOptions, AnalysisRequest
+from ..analysis.results import ClusterResult, TopicResult
+from ..analysis.runtime import run
+from ..analysis.worker import execute as run_inline
 from ..chart import Chart
+from ..errors import AnalyticsError
 from ..models import Scalar
 from ..sdk import Session, connect
 from .models import (
@@ -15,6 +21,7 @@ from .models import (
     GetReport,
     ListReports,
     RefreshReport,
+    ReportInspectRequest,
     ReportRequest,
     ReportResponse,
     SavedReport,
@@ -52,14 +59,114 @@ def bound_parameters(
 def refresh_report(
     store: ReportStore, report: SavedReport, session: Session
 ) -> SavedReport:
+    options = resolve_analysis(report.definition)
+    if options is not None:
+        if options.action == "topics":
+            analysis_result = session.topics(
+                unit=options.unit,
+                text=options.text,
+                scope=options.selection,
+                sample_size=options.sample_size,
+                seed=options.seed,
+                limits=options.limits,
+                topic_count=options.topic_count,
+            )
+        else:
+            analysis_result = session.clusters(
+                unit=options.unit,
+                text=options.text,
+                scope=options.selection,
+                sample_size=options.sample_size,
+                seed=options.seed,
+                limits=options.limits,
+                group_count=options.group_count,
+                embeddings=options.embeddings,
+            )
+        return store.complete_refresh(report.id, report.revision, analysis_result)
+    assert report.definition.sql is not None
     result = session.sql(report.definition.sql, bound_parameters(report.definition))
     if report.definition.chart is not None:
         Chart(result, report.definition.chart)
         result.visualization = report.definition.chart
+        result.attach_chart()
     return store.complete_refresh(report.id, report.revision, result)
 
 
-def execute(request: ReportRequest, directory: Path) -> ReportResponse:
+def resolve_analysis(definition: Definition) -> AnalysisOptions | None:
+    if definition.analysis is None:
+        return None
+    analysis = definition.analysis.model_copy(deep=True)
+    if definition.period is not None:
+        bounds = bound_parameters(definition)
+        analysis.selection.start = datetime.fromisoformat(str(bounds["from"]))
+        analysis.selection.end = datetime.fromisoformat(str(bounds["to"]))
+    return analysis
+
+
+def inspect(request: ReportInspectRequest, directory: Path) -> ReportResponse:
+    store = ReportStore(directory)
+    action = request.request
+    if isinstance(action, ListReports):
+        return ReportResponse(reports=store.list())
+    if not isinstance(action, (GetReport, RefreshReport)):
+        raise AnalyticsError("invalid_request", "Inspect accepts list, get or refresh.")
+    report = store.get(action.id)
+    if isinstance(action, RefreshReport):
+        store.check_revision(report, action.expected_revision)
+    refresh = (
+        isinstance(action, RefreshReport) or report.definition.refresh == "on_open"
+    )
+    return ReportResponse(
+        reports=[report],
+        resolved_analysis=resolve_analysis(report.definition) if refresh else None,
+        resolved_revision=report.revision if refresh else None,
+    )
+
+
+def refresh_analysis(
+    store: ReportStore, report: SavedReport, request: ReportRequest, *, isolated: bool
+) -> SavedReport:
+    if request.snapshot is None:
+        raise AnalyticsError(
+            "snapshot_required", "Refreshing an analysis requires current silver."
+        )
+    options = request.resolved_analysis or resolve_analysis(report.definition)
+    assert options is not None
+    if request.resolved_analysis is not None:
+        store.check_revision(report, request.resolved_revision)
+        expected = report.definition.analysis
+        assert expected is not None
+        # The host may bind rolling calendar dates once before reading silver.
+        candidate = options.model_copy(deep=True)
+        if report.definition.period is not None:
+            candidate.selection.start = expected.selection.start
+            candidate.selection.end = expected.selection.end
+        if candidate != expected:
+            raise AnalyticsError(
+                "report_conflict",
+                "The resolved analysis differs from its saved definition.",
+            )
+    analysis_request = AnalysisRequest(
+        operation="analysis",
+        snapshot=request.snapshot,
+        request=options,
+        embedding_batch=request.embedding_batch,
+    )
+    result = (
+        run(
+            analysis_request,
+            deadline=clock.monotonic() + options.limits.timeout_ms / 1000,
+        )
+        if isolated
+        else run_inline(analysis_request)
+    )
+    assert isinstance(result, (TopicResult, ClusterResult))
+    return store.complete_refresh(report.id, report.revision, result)
+
+
+def execute(
+    request: ReportRequest, directory: Path, *, isolated: bool = True
+) -> ReportResponse:
     store = ReportStore(directory)
     action = request.request
     if isinstance(action, ListReports):
@@ -84,6 +191,14 @@ def execute(request: ReportRequest, directory: Path) -> ReportResponse:
     if isinstance(action, RefreshReport) or (
         isinstance(action, GetReport) and report.definition.refresh == "on_open"
     ):
+        if report.definition.analysis is not None:
+            return ReportResponse(
+                reports=[refresh_analysis(store, report, request, isolated=isolated)]
+            )
+        if request.snapshot is None:
+            raise AnalyticsError(
+                "snapshot_required", "Refreshing a report requires current silver."
+            )
         with connect(snapshot=request.snapshot) as session:
             report = refresh_report(store, report, session)
     return ReportResponse(reports=[report])
