@@ -121,6 +121,29 @@ describe("Themes boundary", () => {
     expect(scopeLabel({ ...options, selection })).toBe("1 selected chat");
     expect(scopeLabel({ ...options, selection, unit: "turn" })).toBe("One chat, by turn");
   });
+  it("labels each combination of UTC date bounds truthfully", () => {
+    const start = "2026-11-01T00:00:00Z";
+    const end = "2026-12-01T00:00:00Z";
+    const format = new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+    const first = format.format(new Date(start));
+    const last = format.format(new Date("2026-11-30T00:00:00Z"));
+    expect(scopeLabel({ ...options, selection: { start, end: null, projects: ["mash"] } })).toBe(
+      `Since ${first} · mash`,
+    );
+    expect(scopeLabel({ ...options, selection: { start: null, end } })).toBe(
+      `Through ${last} · All projects`,
+    );
+    expect(scopeLabel({ ...options, selection: { start, end } })).toBe(
+      `${first}–${last} · All projects`,
+    );
+    expect(scopeLabel({ ...options, selection: { start: null, end: null } })).toBe(
+      "All time · All projects",
+    );
+  });
   it("preserves selected turns when running another analysis", () => {
     const first = parseThemeResult(themeFixture({ ...options, unit: "turn" }, now));
     const ref = Object.values(first.memberships)[0]?.[0]?.ref;
