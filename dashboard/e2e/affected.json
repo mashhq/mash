@@ -50,6 +50,7 @@
   ],
   "routes": {
     "overview": ["src/components/Overview.svelte"],
+    "insights": ["src/components/Insights.svelte"],
     "search": ["src/components/Search.svelte"],
     "history": ["src/components/History.svelte"],
     "export": ["src/components/Transfer.svelte"],
@@ -106,6 +107,7 @@
     "floating.spec.ts": ["chat", "assistant"],
     "frame.spec.ts": ["overview", "chat"],
     "highlight.spec.ts": ["chat"],
+    "insights.spec.ts": ["insights"],
     "live.spec.ts": ["chat"],
     "mashy.spec.ts": ["overview", "chat", "assistant"],
     "navigation.spec.ts": [
