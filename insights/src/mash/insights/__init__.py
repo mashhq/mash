@@ -1,5 +1,13 @@
 """Deterministic analytics over Mash silver snapshots."""
 
+from .analysis.controls import (
+    AnalysisCategory,
+    AnalysisControls,
+    AnalysisPresentation,
+    DisplayLabel,
+    SemanticFocus,
+    TopicQualification,
+)
 from .analysis.models import (
     AnalysisLimits,
     AnalysisOptions,
@@ -30,4 +38,10 @@ __all__ = [
     "TurnRef",
     "ClusterResult",
     "TopicResult",
+    "AnalysisCategory",
+    "AnalysisControls",
+    "AnalysisPresentation",
+    "DisplayLabel",
+    "SemanticFocus",
+    "TopicQualification",
 ]

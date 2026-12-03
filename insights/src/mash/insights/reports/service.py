@@ -70,6 +70,8 @@ def refresh_report(
                 seed=options.seed,
                 limits=options.limits,
                 topic_count=options.topic_count,
+                embeddings=options.embeddings,
+                controls=options.controls,
             )
         else:
             analysis_result = session.clusters(
@@ -81,8 +83,13 @@ def refresh_report(
                 limits=options.limits,
                 group_count=options.group_count,
                 embeddings=options.embeddings,
+                controls=options.controls,
             )
-        return store.complete_refresh(report.id, report.revision, analysis_result)
+        return store.complete_refresh(
+            report.id,
+            report.revision,
+            analysis_result.with_presentation(report.definition.analysis_presentation),
+        )
     assert report.definition.sql is not None
     result = session.sql(report.definition.sql, bound_parameters(report.definition))
     if report.definition.chart is not None:
@@ -161,7 +168,11 @@ def refresh_analysis(
         else run_inline(analysis_request)
     )
     assert isinstance(result, (TopicResult, ClusterResult))
-    return store.complete_refresh(report.id, report.revision, result)
+    return store.complete_refresh(
+        report.id,
+        report.revision,
+        result.with_presentation(report.definition.analysis_presentation),
+    )
 
 
 def execute(

@@ -17,11 +17,13 @@ def execute(request: AnalysisRequest) -> AnalysisResult:
     if request.request.action == "prepare":
         return prepared
     if request.request.action == "preview":
-        return AnalysisPreview(**prepared.model_dump(exclude={"kind", "units"}))
+        return AnalysisPreview(
+            **prepared.model_dump(exclude={"kind", "units", "guidance"})
+        )
     from .fit import clusters, topics
 
     result = (
-        topics(prepared, request.request)
+        topics(prepared, request.request, request.embedding_batch)
         if request.request.action == "topics"
         else clusters(prepared, request.request, request.embedding_batch)
     )

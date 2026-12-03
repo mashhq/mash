@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator, model_validator
 
+from ..analysis.controls import AnalysisPresentation
 from ..analysis.models import AnalysisOptions, EmbeddingBatch
 from ..analysis.results import ClusterResult, TopicResult
 from ..models import ChartSpec, Record, Scalar, Snapshot
@@ -48,6 +49,9 @@ class Definition(Record):
     show_legend: bool = True
     refresh: Literal["manual", "on_open"] = "manual"
     scope: Literal["local", "shared"] = "local"
+    analysis_presentation: AnalysisPresentation = Field(
+        default_factory=AnalysisPresentation
+    )
 
     @field_validator("name", "collection", "sql")
     @classmethod
