@@ -88,7 +88,7 @@ impl<'a> Reader<'a> {
         let sql = match selection {
             Some(_) => super::selection::MESSAGES,
             None => {
-                "SELECT id,chat_id,turn_id,ordinal,role,content,created_at FROM messages m WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=m.chat_id) ORDER BY id"
+                "SELECT id,chat_id,turn_id,ordinal,role,content,created_at,search_projection FROM messages m WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=m.chat_id) ORDER BY id"
             }
         };
         let parameters = selection
@@ -109,6 +109,7 @@ impl<'a> Reader<'a> {
                 role: row.get(4)?,
                 content: policy.text(&row.get::<_, String>(5)?),
                 created_at: row.get(6)?,
+                dialogue_text: optional_text(row, 7, policy)?,
             })
         })
     }

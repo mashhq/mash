@@ -2022,6 +2022,13 @@
               "null"
             ]
           },
+          "dialogue_text": {
+            "description": "Canonical dialogue override, including empty tool-only envelopes.\nSelected dialogue snapshots already project `content` and omit this.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "type": "string"
           },
