@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import Field, TypeAdapter
 
@@ -22,6 +22,9 @@ from .models import (
     PreparedAnalysis,
     Topic,
 )
+
+if TYPE_CHECKING:
+    from ..chart import Chart
 
 
 def member_page(
@@ -77,6 +80,41 @@ class TopicResult(Record):
     provenance: AnalysisProvenance
     warnings: list[str] = Field(default_factory=list)
     charts: dict[str, QueryResult] = Field(default_factory=dict)
+
+    def wordcloud(self, topic_id: str) -> Chart:
+        """Render measured term associations for one theme with native Vega."""
+        from ..chart import Chart
+
+        topic = next((topic for topic in self.topics if topic.id == topic_id), None)
+        if topic is None:
+            raise AnalyticsError(
+                "unknown_topic", "This topic does not exist in this run."
+            )
+        if not topic.terms:
+            raise AnalyticsError(
+                "topic_terms_unavailable",
+                "Rerun this analysis to obtain measured term weights "
+                "for its word cloud.",
+            )
+        specification = ChartSpec(
+            type="wordcloud",
+            x="term",
+            y="weight",
+            color="topic_id",
+            color_domain=[topic.id for topic in self.topics],
+            title=topic.label,
+        )
+        result = chart_table(
+            [("term", "VARCHAR"), ("weight", "DOUBLE"), ("topic_id", "VARCHAR")],
+            [[term.term, term.weight, topic.id] for term in topic.terms],
+            self.provenance,
+            specification,
+        )
+        result.warnings.append(
+            "Word placement can vary with the renderer and fonts. Terms that do not "
+            "fit remain available in the table."
+        )
+        return Chart(result, specification)
 
     def members(
         self, topic_id: str, *, limit: int = 100, cursor: str | None = None

@@ -6,12 +6,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import orjson
-import vl_convert
+from vl_convert import vl_convert
 
 from .analysis.models import AnalysisProvenance
 from .errors import AnalyticsError
 from .export import png_metadata, svg_metadata
 from .models import ChartSpec
+from .render import render_chart
+from .wordcloud import validate_wordcloud, wordcloud_spec
 
 if TYPE_CHECKING:
     from .result import QueryResult
@@ -75,9 +77,13 @@ class Chart:
             and not columns[specification.color].type.startswith(NUMERIC_TYPES)
         ):
             raise AnalyticsError("invalid_chart", "Heatmap color must be numeric.")
+        if specification.type == "wordcloud":
+            validate_wordcloud(result, specification)
 
     def to_dict(self) -> dict:
-        """Return a Vega-Lite specification containing only inline result data."""
+        """Return a Vega or Vega-Lite specification with inline result data."""
+        if self.specification.type == "wordcloud":
+            return wordcloud_spec(self.result, self.specification)
         columns = {column.name: column for column in self.result.columns}
 
         def encoding(field: str) -> dict:
@@ -250,11 +256,19 @@ class Chart:
         return {"image/svg+xml": self.to_svg()}
 
     def to_svg(self) -> str:
-        svg = vl_convert.vegalite_to_svg(self.to_dict(), allowed_base_urls=[])
-        return svg_metadata(svg, self.result.provenance)
+        svg = render_chart(
+            self.to_dict(),
+            grammar="vega" if self.specification.type == "wordcloud" else "vega-lite",
+            format="svg",
+        )
+        return svg_metadata(svg.decode(), self.result.provenance)
 
     def to_png(self) -> bytes:
-        png = vl_convert.vegalite_to_png(self.to_dict(), scale=2, allowed_base_urls=[])
+        png = render_chart(
+            self.to_dict(),
+            grammar="vega" if self.specification.type == "wordcloud" else "vega-lite",
+            format="png",
+        )
         return png_metadata(png, self.result.provenance)
 
     def to_html(self) -> str:

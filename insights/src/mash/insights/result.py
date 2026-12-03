@@ -25,6 +25,7 @@ class QueryResult(Record):
     provenance: Provenance | AnalysisProvenance
     visualization: ChartSpec | None = None
     vega_lite: dict | None = None
+    vega: dict | None = None
     warnings: list[str] = Field(default_factory=list)
 
     def to_pandas(self):
@@ -37,7 +38,13 @@ class QueryResult(Record):
         self,
         *,
         kind: Literal[
-            "bar", "line", "scatter", "heatmap", "stacked_bar", "stacked_area"
+            "bar",
+            "line",
+            "scatter",
+            "heatmap",
+            "stacked_bar",
+            "stacked_area",
+            "wordcloud",
         ],
         x: str,
         y: str,
@@ -62,11 +69,17 @@ class QueryResult(Record):
         )
 
     def attach_chart(self) -> None:
-        """Publish the same inline Vega-Lite definition used by Python exports."""
+        """Publish the same inline chart grammar used by Python exports."""
         from .chart import Chart
 
         if self.visualization is not None:
-            self.vega_lite = Chart(self, self.visualization).to_dict()
+            specification = Chart(self, self.visualization).to_dict()
+            self.vega_lite = None
+            self.vega = None
+            if self.visualization.type == "wordcloud":
+                self.vega = specification
+            else:
+                self.vega_lite = specification
 
     def to_csv(self) -> str:
         """Return RFC-style CSV. Null is an empty field."""
@@ -82,12 +95,16 @@ class QueryResult(Record):
     def enforce_byte_limit(self, maximum: int) -> None:
         """Trim rows after adding visualization metadata, retaining truthful status."""
         self.vega_lite = None
-        size = len(orjson.dumps({"ok": True, "result": self.model_dump()}))
+        self.vega = None
+        size = len(orjson.dumps({"ok": True, "result": self.model_dump(mode="json")}))
         while size > maximum and self.rows:
             removed = self.rows.pop()
             size -= len(orjson.dumps(removed)) + 1
             self.truncated = True
-        if len(orjson.dumps({"ok": True, "result": self.model_dump()})) > maximum:
+        if (
+            len(orjson.dumps({"ok": True, "result": self.model_dump(mode="json")}))
+            > maximum
+        ):
             raise AnalyticsError(
                 "result_too_large", "Result metadata exceeds the byte limit."
             )
@@ -97,3 +114,4 @@ class QueryResult(Record):
             > maximum
         ):
             self.vega_lite = None
+            self.vega = None
