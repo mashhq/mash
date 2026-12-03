@@ -187,7 +187,7 @@ fn bundle_for_antigravity_is_a_plugin_agy_can_install() {
     }
     assert_eq!(
         std::fs::read_dir(directory.join("skills")).unwrap().count(),
-        16
+        17
     );
 
     let manifest: Manifest = serde_json::from_slice(
@@ -301,7 +301,7 @@ fn bundle_for_cursor_is_a_plugin_in_cursors_format() {
     }
     assert_eq!(
         std::fs::read_dir(directory.join("skills")).unwrap().count(),
-        16
+        17
     );
     let note = directory
         .join("skills")
