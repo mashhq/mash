@@ -55,12 +55,62 @@ pub struct Definition {
     pub sql: Option<String>,
     pub analysis: Option<analysis::Options>,
     #[serde(default)]
+    pub analysis_presentation: AnalysisPresentation,
+    #[serde(default)]
     pub parameters: BTreeMap<String, Scalar>,
     pub period: Option<Period>,
     pub time_zone: String,
     pub chart: Option<Chart>,
     pub show_legend: bool,
     pub refresh: Refresh,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct AnalysisPresentation {
+    pub show_ungrouped: bool,
+    pub show_excluded: bool,
+    #[schemars(length(max = 100))]
+    pub labels: Vec<DisplayLabel>,
+}
+
+impl Default for AnalysisPresentation {
+    fn default() -> Self {
+        Self {
+            show_ungrouped: true,
+            show_excluded: false,
+            labels: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DisplayLabel {
+    #[schemars(length(min = 1, max = 256))]
+    pub signature: String,
+    #[schemars(length(min = 1, max = 200))]
+    pub label: String,
+}
+
+impl AnalysisPresentation {
+    pub(super) fn validate(&self) -> Result<(), crate::AppError> {
+        let mut signatures = std::collections::HashSet::new();
+        if self.labels.len() > 100
+            || self.labels.iter().any(|entry| {
+                entry.signature.trim().is_empty()
+                    || entry.signature.chars().count() > 256
+                    || entry.label.trim().is_empty()
+                    || entry.label.chars().count() > 200
+                    || !signatures.insert(&entry.signature)
+            })
+        {
+            return Err(crate::AppError::usage(
+                "analysis presentation requires at most 100 unique signatures and nonblank labels within their character limits",
+            ));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

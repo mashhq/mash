@@ -1,8 +1,14 @@
 //! Canonical selection, isolated inference and source-freshness checks for Themes.
+#[path = "analysis_controls.rs"]
+mod controls;
+#[path = "analysis_metadata.rs"]
+mod metadata;
 #[path = "analysis_types.rs"]
 mod types;
 use super::{embeddings, reports, runtime, types::ProcessRequest};
 use crate::{AppError, config::ResolvedConfig};
+pub use controls::*;
+pub use metadata::*;
 use std::path::Path;
 pub use types::*;
 
@@ -50,7 +56,7 @@ pub(super) async fn prepare_embeddings(
     snapshot: &crate::analytics::Snapshot,
     options: &Options,
 ) -> std::result::Result<Option<embeddings::Batch>, AppError> {
-    if options.action != Action::Clusters {
+    if !options.controls.requires_embeddings(options.action) {
         return Ok(None);
     }
     let mut request = options.clone();
@@ -67,7 +73,10 @@ pub(super) async fn prepare_embeddings(
     )
     .await?;
     validate_result(&prepared, Action::Prepare, &snapshot.snapshot_id)?;
-    let Result::Prepare { units, .. } = prepared else {
+    let Result::Prepare {
+        units, guidance, ..
+    } = prepared
+    else {
         return Err(AppError::usage(
             "Mash Insights returned invalid prepared units",
         ));
@@ -79,6 +88,10 @@ pub(super) async fn prepare_embeddings(
                 fingerprint: unit.fingerprint,
                 content: unit.content,
             })
+            .chain(guidance.into_iter().map(|text| embeddings::Text {
+                fingerprint: text.fingerprint,
+                content: text.content,
+            }))
             .collect(),
         device: options.embeddings.device,
         accelerated: None,
@@ -193,6 +206,9 @@ pub(super) fn validate(options: &Options) -> std::result::Result<(), AppError> {
     {
         return Err(AppError::usage("invalid analytical selection or limits"));
     }
+    options
+        .controls
+        .validate(options.action, &options.group_count)?;
     selection(options).map(|_| ())
 }
 

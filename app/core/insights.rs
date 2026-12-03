@@ -1,5 +1,8 @@
 //! Optional Mash Insights runtime. All callers share this bounded process bridge.
 pub mod analysis;
+#[cfg(test)]
+#[path = "insights/controls_tests.rs"]
+mod controls_tests;
 pub mod embeddings;
 pub mod reports;
 mod runtime;
@@ -141,7 +144,7 @@ async fn execute(
         Request::Report { scope, request } => {
             reports::run(configuration, database, models, scope, request)
                 .await
-                .map(Response::Report)
+                .map(|report| Response::Report(Box::new(report)))
         }
     }
 }

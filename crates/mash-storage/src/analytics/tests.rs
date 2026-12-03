@@ -61,6 +61,36 @@ fn analytics_source_rejects_foreign_schema_without_mutation() {
 }
 
 #[test]
+fn analytics_subagent_marker_uses_canonical_metadata_and_defaults_legacy() {
+    let (_directory, path, connection) = fixture();
+    let first = snapshot(&path, "local", redaction::Policy::ON).unwrap();
+    assert!(!first.chats[0].is_subagent);
+    connection
+        .execute(
+            "INSERT INTO chat_subagents(chat_id,role) VALUES('chat','worker')",
+            [],
+        )
+        .unwrap();
+    let marked =
+        snapshot_selected(&path, "local", redaction::Policy::ON, &Selection::default()).unwrap();
+    assert!(marked.chats[0].is_subagent);
+    assert_ne!(marked.snapshot_id, first.snapshot_id);
+    let mut legacy = serde_json::to_value(&marked.chats[0]).unwrap();
+    legacy.as_object_mut().unwrap().remove("is_subagent");
+    let decoded: Chat = serde_json::from_value(legacy).unwrap();
+    assert!(!decoded.is_subagent);
+    connection
+        .execute("DELETE FROM chat_subagents WHERE chat_id='chat'", [])
+        .unwrap();
+    assert!(
+        !snapshot(&path, "local", redaction::Policy::ON)
+            .unwrap()
+            .chats[0]
+            .is_subagent
+    );
+}
+
+#[test]
 fn analytics_memory_revisions_and_forgotten_evidence_change_identity() {
     let (_directory, path, connection) = fixture();
     let body=serde_json::json!({"statement":"Remember the test","rationale":"","review":"established","details":{"kind":"note","state":"active"},"effective_at":null,"recorded_by":"test"}).to_string();

@@ -46,6 +46,43 @@ pub struct Batch {
     pub dimensions: usize,
 }
 
+fn recipe() -> String {
+    format!(
+        "{}:chars512-token254-weighted-mean-l2:v1",
+        crate::semantic::SHARED_EMBEDDING_GENERATION
+    )
+}
+
+impl Batch {
+    fn validate(&self, input: &Input) -> Result<(), AppError> {
+        let expected = input
+            .texts
+            .iter()
+            .map(|text| text.fingerprint.as_str())
+            .collect::<std::collections::HashSet<_>>();
+        let mut actual = std::collections::HashSet::new();
+        if self.recipe != recipe()
+            || self.model != "all-MiniLM-L6-v2"
+            || self.dimensions != 384
+            || self.vectors.len() != expected.len()
+            || self.vectors.iter().any(|vector| {
+                let norm = vector.values.iter().map(|value| value * value).sum::<f64>();
+                !expected.contains(vector.fingerprint.as_str())
+                    || !actual.insert(vector.fingerprint.as_str())
+                    || vector.values.len() != self.dimensions
+                    || vector.values.iter().any(|value| !value.is_finite())
+                    || !norm.is_finite()
+                    || norm <= 0.0
+            })
+        {
+            return Err(AppError::usage(
+                "analytical embedding response has incompatible recipe, identities or vectors",
+            ));
+        }
+        Ok(())
+    }
+}
+
 impl Input {
     fn validate(&self) -> Result<(), AppError> {
         let bytes = self
@@ -102,10 +139,7 @@ pub async fn embed(models: &Path, accelerated: bool, input: Input) -> Result<Bat
         }
         Ok(Batch {
             vectors,
-            recipe: format!(
-                "{}:chars512-token254-weighted-mean-l2:v1",
-                crate::semantic::SHARED_EMBEDDING_GENERATION
-            ),
+            recipe: recipe(),
             device: engine.name().to_owned(),
             model: "all-MiniLM-L6-v2".to_owned(),
             dimensions: 384,
@@ -173,18 +207,20 @@ pub(super) async fn isolated(
     if configuration.loaded {
         arguments.extend(["--config".into(), configuration.path.as_os_str().to_owned()]);
     }
-    let input = serde_json::to_vec(&input)
+    let encoded = serde_json::to_vec(&input)
         .map_err(|_| AppError::usage("invalid analytical embedding input"))?;
     let output = crate::platform::process::exchange(
         &executable,
         &arguments,
-        input,
+        encoded,
         std::time::Duration::from_millis(u64::from(timeout_ms)),
         64_000_000,
     )
     .await?;
-    serde_json::from_slice(&output)
-        .map_err(|_| AppError::usage("invalid analytical embedding response"))
+    let batch: Batch = serde_json::from_slice(&output)
+        .map_err(|_| AppError::usage("invalid analytical embedding response"))?;
+    batch.validate(&input)?;
+    Ok(batch)
 }
 
 enum Engine {
@@ -228,5 +264,45 @@ mod tests {
         assert!(input.validate().is_err());
         input.texts.clear();
         assert!(input.validate().is_err());
+    }
+
+    #[test]
+    fn analytical_embeddings_verify_complete_recipe_and_vectors() {
+        let input = Input {
+            texts: vec![Text {
+                fingerprint: "guidance:focus".into(),
+                content: "search".into(),
+            }],
+            device: Device::Cpu,
+            accelerated: None,
+        };
+        let batch = Batch {
+            vectors: vec![Vector {
+                fingerprint: "guidance:focus".into(),
+                values: vec![1.0; 384],
+            }],
+            recipe: recipe(),
+            device: "cpu".into(),
+            model: "all-MiniLM-L6-v2".into(),
+            dimensions: 384,
+        };
+        assert!(batch.validate(&input).is_ok());
+        let mut changed = batch.clone();
+        changed.recipe = "other".into();
+        assert!(changed.validate(&input).is_err());
+        changed = batch.clone();
+        changed.vectors[0].fingerprint = "unexpected".into();
+        assert!(changed.validate(&input).is_err());
+        changed = batch.clone();
+        changed.vectors.push(changed.vectors[0].clone());
+        assert!(changed.validate(&input).is_err());
+        for value in [0.0, f64::NAN, f64::INFINITY, 1e-300, 1e300] {
+            changed = batch.clone();
+            changed.vectors[0].values = vec![value; 384];
+            assert!(changed.validate(&input).is_err());
+        }
+        changed = batch;
+        changed.vectors[0].values.pop();
+        assert!(changed.validate(&input).is_err());
     }
 }
