@@ -21,6 +21,7 @@ from .models import (
     Member,
     PreparedAnalysis,
     Topic,
+    TopicTerm,
 )
 from .results import ClusterResult, TopicResult
 
@@ -106,11 +107,9 @@ def topics(prepared: PreparedAnalysis, options: AnalysisOptions) -> TopicResult:
     summaries = []
     for index, components in enumerate(model.components_):
         topic_id = f"topic-{index + 1}"
-        keywords = [
-            str(words[word])
-            for word in np.argsort(-components, kind="stable")[:6]
-            if components[word] > 0
-        ]
+        order = np.argsort(-components, kind="stable")
+        normalized_terms = components / components.sum()
+        keywords = [str(words[word]) for word in order[:6] if components[word] > 0]
         members = [
             Member(
                 ref=unit.ref,
@@ -129,6 +128,13 @@ def topics(prepared: PreparedAnalysis, options: AnalysisOptions) -> TopicResult:
                 id=topic_id,
                 label=" · ".join(keywords[:3]),
                 keywords=keywords,
+                terms=[
+                    TopicTerm(
+                        term=str(words[word]), weight=float(normalized_terms[word])
+                    )
+                    for word in order[:25]
+                    if normalized_terms[word] > 0
+                ],
                 weighted_units=float(mixtures[:, index].sum()),
                 representative_units=[member.ref for member in members[:3]],
             )

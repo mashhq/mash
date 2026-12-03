@@ -174,11 +174,19 @@ class MemberPage(Record):
     next_cursor: str | None = None
 
 
+class TopicTerm(Record):
+    term: Annotated[str, Field(min_length=1)]
+    weight: Annotated[float, Field(gt=0, le=1)]
+
+
 class Topic(Record):
     id: str
     label: str
     label_method: Literal["keywords"] = "keywords"
     keywords: list[str]
+    terms: Annotated[list[TopicTerm], Field(max_length=25)] = Field(
+        default_factory=list
+    )
     weighted_units: float
     representative_units: list[UnitRef]
 
