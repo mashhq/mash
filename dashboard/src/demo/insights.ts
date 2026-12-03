@@ -9,6 +9,7 @@ import {
 } from "../lib/insights";
 import type { Answer } from "../lib/routes";
 import { chats, localMachine } from "./history";
+import { themeCatalogFixture, themeDemo, themeSavedFixtures } from "./themes";
 
 const DAY = 86_400_000;
 const source = {
@@ -56,6 +57,7 @@ const insightSchemaFixture: Answer<"/api/insights/schema"> = {
 };
 
 export const insightReads = {
+  "/api/insights/chats": () => themeCatalogFixture(Date.now()),
   "/api/insights/status": (): Answer<"/api/insights/status"> => ({
     available: true,
     message: "Mash Insights is ready.",
@@ -82,7 +84,17 @@ export function insightFixture(
   });
   let names: string[];
   let rows: Scalar[][];
-  if (sql.includes("AS chat_id")) {
+  if (sql.includes("SELECT c.source_id, c.id AS chat_id")) {
+    names = ["source_id", "chat_id", "title", "agent", "project", "node_id"];
+    rows = selected.map((chat) => [
+      `demo-${chat.machine}`,
+      chat.id,
+      chat.title,
+      chat.agent,
+      chat.project,
+      chat.machine,
+    ]);
+  } else if (sql.includes("AS chat_id")) {
     names = ["chat_id", "node_id", "title", "agent", "project", "started_at"];
     rows = selected.map((chat) => [
       chat.id,
@@ -156,6 +168,8 @@ export function insightDemo(
 ): { status: number; body: unknown } {
   try {
     const request = object(body);
+    const themes = themeDemo(path, request, now);
+    if (themes) return themes;
     if (path === "/api/insights/query") {
       const sql = text(request.sql);
       if (
@@ -172,7 +186,10 @@ export function insightDemo(
       throw new Error("This analysis is unavailable in the demo.");
     const action = text(request.action);
     if (action === "list")
-      return { status: 200, body: { reports: [...reports.values()], deleted: null } };
+      return {
+        status: 200,
+        body: { reports: [...reports.values(), ...themeSavedFixtures()], deleted: null },
+      };
     const id = typeof request.id === "string" ? request.id : "";
     const existing = reports.get(id);
     if (action === "get")

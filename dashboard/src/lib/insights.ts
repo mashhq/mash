@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/svelte-query";
 import { stableRead } from "./queries";
 import { check } from "./session.svelte";
 import { send } from "./transport";
+import { parseVegaChart, type VegaChartSpec } from "./vegaChart";
 
 export type Scalar = string | number | boolean | null;
 interface InsightSource {
@@ -13,7 +14,7 @@ interface InsightSource {
   readonly coverage: "complete" | "partial" | "unknown";
 }
 export interface ChartSpec {
-  readonly type: "bar" | "line" | "scatter" | "heatmap" | "stacked_bar";
+  readonly type: "bar" | "line" | "scatter" | "heatmap" | "stacked_bar" | "stacked_area";
   readonly x: string;
   readonly y: string;
   readonly color?: string | null;
@@ -31,6 +32,7 @@ export interface InsightResult {
   readonly truncated: boolean;
   readonly warnings: readonly string[];
   readonly visualization: ChartSpec | null;
+  readonly vega_lite?: VegaChartSpec | null;
   readonly provenance: {
     readonly snapshot_id: string;
     readonly sources: readonly InsightSource[];
@@ -89,7 +91,8 @@ export function parseChart(value: unknown): ChartSpec | null {
     type !== "line" &&
     type !== "scatter" &&
     type !== "heatmap" &&
-    type !== "stacked_bar"
+    type !== "stacked_bar" &&
+    type !== "stacked_area"
   )
     throw new Error("Mash returned an unsupported chart type.");
   return {
@@ -133,6 +136,7 @@ export function parseResult(value: unknown): InsightResult {
     truncated: boolean(row.truncated),
     warnings: list(row.warnings).map(text),
     visualization: parseChart(row.visualization),
+    ...(row.vega_lite === undefined ? {} : { vega_lite: parseVegaChart(row.vega_lite) }),
     provenance: {
       snapshot_id: text(provenance.snapshot_id),
       sources: list(provenance.sources).map(parseSource),
