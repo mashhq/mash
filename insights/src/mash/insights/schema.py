@@ -33,6 +33,8 @@ def describe_schema() -> Schema:
     for name, (model, description) in TABLES.items():
         columns = []
         for field in model.model_fields:
+            if name == "chats" and field == "is_subagent":
+                continue  # Preserve the version-one logical SQL view contract.
             sql_type = "VARCHAR"
             if field in TIMESTAMPS:
                 sql_type = "TIMESTAMP WITH TIME ZONE"

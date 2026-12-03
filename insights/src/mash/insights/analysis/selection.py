@@ -7,9 +7,11 @@ import orjson
 from ..errors import AnalyticsError
 from ..models import Message, Snapshot
 from ..snapshot import validate_identity
+from .cleaning import clean
 from .models import (
     AnalysisCoverage,
     AnalysisOptions,
+    Guidance,
     PreparedAnalysis,
     PreparedUnit,
     UnitRef,
@@ -88,11 +90,31 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
         messages = {
             key: items for key, items in messages.items() if key in date_matched
         }
+    selected_count = len(messages)
+    subagent_excluded = 0
+    if options.controls.exclude_subagents:
+        filtered = {
+            key: items
+            for key, items in messages.items()
+            if not chats[key[:2]].is_subagent
+        }
+        subagent_excluded = len(messages) - len(filtered)
+        messages = filtered
     eligible = {
         key: items
         for key, items in messages.items()
         if any(message.content.strip() for message in items)
     }
+    contents = {
+        key: "\n".join(
+            message.content
+            for message in sorted(items, key=lambda message: message.ordinal)
+        )
+        for key, items in eligible.items()
+    }
+    contents, changes = clean(contents, options.controls)
+    cleaned_empty = sum(not content.strip() for content in contents.values())
+    eligible = {key: items for key, items in eligible.items() if contents[key].strip()}
     keys = sorted(eligible, key=lambda key: orjson.dumps(key))
     if options.sample_size is not None and len(keys) > options.sample_size:
         keys = sorted(
@@ -112,7 +134,7 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
         selected = sorted(
             eligible[(source, chat, turn)], key=lambda message: message.ordinal
         )
-        content = "\n".join(message.content for message in selected)
+        content = contents[(source, chat, turn)]
         total_bytes += len(content.encode())
         if total_bytes > options.limits.max_text_bytes:
             raise AnalyticsError(
@@ -131,6 +153,7 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
                 content=content,
                 fingerprint=fingerprint,
                 first_message_id=selected[0].id,
+                project=chats[(source, chat)].project,
                 timestamps=sorted(
                     {
                         message.created_at // 86_400_000 * 86_400_000
@@ -141,8 +164,8 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
             )
         )
     coverage = AnalysisCoverage(
-        selected_units=len(messages),
-        empty_units=len(messages) - len(eligible),
+        selected_units=selected_count,
+        empty_units=len(messages) - len(eligible) - cleaned_empty,
         eligible_units=len(eligible),
         sampled_out_units=len(eligible) - len(keys),
         attempted_units=len(keys),
@@ -150,6 +173,8 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
         selected_messages=sum(len(items) for items in messages.values()),
         text_bytes=total_bytes,
         sampled=len(keys) < len(eligible),
+        subagent_excluded_units=subagent_excluded,
+        cleaned_empty_units=cleaned_empty,
     )
     return PreparedAnalysis(
         snapshot_id=snapshot.snapshot_id,
@@ -158,4 +183,27 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
         coverage=coverage,
         sources=snapshot.sources,
         units=units,
+        preparation_changes=changes,
+        guidance=guidance(options),
     )
+
+
+def guidance(options: AnalysisOptions) -> list[Guidance]:
+    texts: list[tuple[str, str]] = []
+    if options.controls.focus is not None:
+        texts.append(("focus", options.controls.focus.description))
+    for category in options.controls.categories:
+        texts.append((f"category:{category.id}:description", category.description))
+        texts.extend(
+            (f"category:{category.id}:example:{index}", text)
+            for index, text in enumerate(category.examples)
+        )
+    return [
+        Guidance(
+            key=key,
+            content=content,
+            fingerprint="guidance:"
+            + hashlib.sha256(orjson.dumps([key, content])).hexdigest(),
+        )
+        for key, content in texts
+    ]

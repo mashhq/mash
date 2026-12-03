@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from pydantic import Field, field_validator, model_validator
 
 from ..models import Record, Snapshot, Source
+from .controls import AnalysisControls, AnalysisPresentation
 
 
 class ChatRef(Record):
@@ -71,12 +72,33 @@ class AnalysisOptions(Record):
     topic_count: Annotated[int, Field(ge=1, le=50)] = 8
     group_count: Annotated[int, Field(ge=1, le=50)] | Literal["auto"] = "auto"
     embeddings: LocalEmbeddings = Field(default_factory=LocalEmbeddings)
+    controls: AnalysisControls = Field(default_factory=AnalysisControls)
 
     @model_validator(mode="after")
     def turn_units(self) -> AnalysisOptions:
         if self.selection.turns is not None and self.unit != "turn":
             raise ValueError("Selecting turns requires turn analysis.")
+        if self.action == "clusters":
+            controls = self.controls
+            if controls.categories:
+                raise ValueError("Categories require topic analysis.")
+            if controls.cluster_algorithm == "hdbscan" and self.group_count != "auto":
+                raise ValueError("HDBSCAN requires automatic group count.")
+            if controls.cluster_algorithm == "kmeans" and self.group_count == "auto":
+                raise ValueError("KMeans requires a fixed group count.")
+            if self.group_count != "auto" and (
+                controls.min_cluster_size is not None
+                or controls.min_samples is not None
+            ):
+                raise ValueError("Density parameters apply only to HDBSCAN.")
         return self
+
+    def needs_embeddings(self) -> bool:
+        return self.action in {"topics", "clusters"} and (
+            self.action == "clusters"
+            or self.controls.focus is not None
+            or bool(self.controls.categories)
+        )
 
 
 class AnalysisCoverage(Record):
@@ -91,6 +113,17 @@ class AnalysisCoverage(Record):
     selected_messages: int = 0
     text_bytes: int = 0
     sampled: bool = False
+    subagent_excluded_units: int = 0
+    cleaned_empty_units: int = 0
+    focus_excluded_units: int = 0
+    unclassified_units: int = 0
+
+
+class PreparationChanges(Record):
+    removed_paths: int = 0
+    removed_terms: int = 0
+    repeated_paragraphs: int = 0
+    affected_units: int = 0
 
 
 class PreviewFields(Record):
@@ -99,6 +132,7 @@ class PreviewFields(Record):
     text: Literal["user", "dialogue"]
     coverage: AnalysisCoverage
     sources: list[Source]
+    preparation_changes: PreparationChanges = Field(default_factory=PreparationChanges)
 
 
 class AnalysisPreview(PreviewFields):
@@ -112,11 +146,19 @@ class PreparedUnit(Record):
     fingerprint: str
     timestamps: list[int]
     first_message_id: str | None = None
+    project: str | None = None
+
+
+class Guidance(Record):
+    key: str
+    content: str
+    fingerprint: str
 
 
 class PreparedAnalysis(PreviewFields):
     kind: Literal["prepare"] = "prepare"
     units: list[PreparedUnit]
+    guidance: list[Guidance] = Field(default_factory=list)
 
 
 class EmbeddingVector(Record):
@@ -154,6 +196,7 @@ class AnalysisProvenance(Record):
     embedding_model: str | None = None
     device: str = "cpu"
     precision: str = "float64"
+    presentation: AnalysisPresentation = Field(default_factory=AnalysisPresentation)
 
 
 class Member(Record):
@@ -174,6 +217,27 @@ class MemberPage(Record):
     next_cursor: str | None = None
 
 
+class ScoredMember(Record):
+    member: Member
+    similarity: Annotated[float, Field(ge=-1, le=1)]
+
+
+class QualificationResult(Record):
+    status: Literal["qualified", "excluded"]
+    chats: int
+    days: int
+    projects: int
+    units: int
+    threshold: Annotated[float, Field(ge=0, le=1)]
+    reasons: list[Literal["min_chats", "min_days", "min_projects"]]
+
+
+class Projection(Record):
+    method: Literal["pca", "tsne"] = "pca"
+    seed: int = 0
+    perplexity: float | None = None
+
+
 class TopicTerm(Record):
     term: Annotated[str, Field(min_length=1)]
     weight: Annotated[float, Field(gt=0, le=1)]
@@ -182,13 +246,16 @@ class TopicTerm(Record):
 class Topic(Record):
     id: str
     label: str
-    label_method: Literal["keywords"] = "keywords"
+    label_method: Literal["keywords", "supplied"] = "keywords"
     keywords: list[str]
     terms: Annotated[list[TopicTerm], Field(max_length=25)] = Field(
         default_factory=list
     )
-    weighted_units: float
+    weighted_units: float | None
     representative_units: list[UnitRef]
+    matched_units: int | None = None
+    signature: str | None = None
+    qualification: QualificationResult | None = None
 
 
 class Cluster(Record):
@@ -198,3 +265,4 @@ class Cluster(Record):
     keywords: list[str]
     unit_count: int
     representative_units: list[UnitRef]
+    signature: str | None = None

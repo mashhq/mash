@@ -1,0 +1,121 @@
+"""Bounded controls shared by interactive analysis and saved definitions."""
+
+from typing import Annotated, Literal
+from unicodedata import category
+
+from pydantic import Field, field_validator, model_validator
+
+from ..models import Record
+
+Term = Annotated[str, Field(min_length=1, max_length=200)]
+Similarity = Annotated[float, Field(ge=0, le=1)]
+
+
+def nonblank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("Provide nonblank text.")
+    return value
+
+
+def identifier(value: str) -> str:
+    nonblank(value)
+    if any(category(char) == "Cc" for char in value):
+        raise ValueError("Identifiers cannot contain control characters.")
+    return value
+
+
+class SemanticFocus(Record):
+    description: Annotated[str, Field(min_length=1, max_length=4000)]
+    min_similarity: Similarity = 0.35
+
+    _description = field_validator("description")(nonblank)
+
+
+class AnalysisCategory(Record):
+    id: Annotated[str, Field(min_length=1, max_length=128)]
+    name: Term
+    description: Annotated[str, Field(min_length=1, max_length=4000)]
+    examples: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=2000)]], Field(max_length=20)
+    ] = Field(default_factory=list)
+
+    _text = field_validator("name", "description")(nonblank)
+    _id = field_validator("id")(identifier)
+
+    @field_validator("examples")
+    @classmethod
+    def example_text(cls, values: list[str]) -> list[str]:
+        for value in values:
+            nonblank(value)
+        return values
+
+
+class TopicQualification(Record):
+    min_chats: Annotated[int, Field(ge=1, le=100_000)] = 1
+    min_days: Annotated[int, Field(ge=0, le=100_000)] = 0
+    min_projects: Annotated[int, Field(ge=0, le=100_000)] = 0
+    min_weight: Similarity = 0.0
+
+
+class AnalysisControls(Record):
+    topic_algorithm: Literal["nmf", "lda"] = "nmf"
+    cluster_algorithm: Literal["auto", "hdbscan", "kmeans"] = "auto"
+    min_cluster_size: Annotated[int, Field(ge=2, le=100_000)] | None = None
+    min_samples: Annotated[int, Field(ge=1, le=100_000)] | None = None
+    projection: Literal["pca", "tsne"] = "pca"
+    exclude_subagents: bool = False
+    exclude_repeated_paragraphs: bool = False
+    exclude_terms: Annotated[list[Term], Field(max_length=100)] = Field(
+        default_factory=list
+    )
+    exclude_paths: bool = False
+    label_exclude_terms: Annotated[list[Term], Field(max_length=100)] = Field(
+        default_factory=list
+    )
+    label_exclude_paths: bool = False
+    focus: SemanticFocus | None = None
+    categories: Annotated[list[AnalysisCategory], Field(max_length=50)] = Field(
+        default_factory=list
+    )
+    category_threshold: Similarity = 0.35
+    qualification: TopicQualification = Field(default_factory=TopicQualification)
+
+    @field_validator("exclude_terms", "label_exclude_terms")
+    @classmethod
+    def term_text(cls, values: list[str]) -> list[str]:
+        for value in values:
+            nonblank(value)
+        return values
+
+    @model_validator(mode="after")
+    def unique_categories(self):
+        if len({category.id for category in self.categories}) != len(self.categories):
+            raise ValueError("Category IDs must be unique.")
+        return self
+
+
+class DisplayLabel(Record):
+    signature: Annotated[str, Field(min_length=1, max_length=256)]
+    label: Term
+
+    _text = field_validator("signature", "label")(nonblank)
+
+
+class AnalysisPresentation(Record):
+    show_ungrouped: bool = True
+    show_excluded: bool = False
+    labels: Annotated[list[DisplayLabel], Field(max_length=100)] = Field(
+        default_factory=list
+    )
+
+    @model_validator(mode="after")
+    def unique_labels(self):
+        if len({entry.signature for entry in self.labels}) != len(self.labels):
+            raise ValueError("Display label signatures must be unique.")
+        return self
+
+    def label(self, signature: str | None, measured: str) -> str:
+        return next(
+            (entry.label for entry in self.labels if entry.signature == signature),
+            measured,
+        )

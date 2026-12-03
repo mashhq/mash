@@ -166,11 +166,21 @@ def embed(
     if config is not None:
         command.extend(["--config", str(config)])
     command.extend(["query", "--analytics-embeddings"])
+    inputs = [*prepared.units, *prepared.guidance]
+    if (
+        len(inputs) > 10_000
+        or sum(len(item.content.encode()) for item in inputs) > 8_000_000
+    ):
+        raise AnalyticsError(
+            "analysis_budget",
+            "Selected units and guidance exceed the embedding budget "
+            "of 10,000 texts or 8 MB; narrow or sample.",
+        )
     payload = orjson.dumps(
         {
             "texts": [
                 {"fingerprint": unit.fingerprint, "content": unit.content}
-                for unit in prepared.units
+                for unit in inputs
             ],
             "device": device,
         }
