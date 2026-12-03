@@ -5,6 +5,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub mod process;
+
 /// Temporary directories readable only by the current user where the
 /// platform has Unix modes; elsewhere the user profile's access control applies.
 pub fn private_tempdir(builder: &mut tempfile::Builder<'_, '_>) {
