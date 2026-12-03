@@ -85,6 +85,8 @@ onDestroy(() => {
   void client.cancelQueries({ queryKey: ["insights", "themes", scope] });
 });
 function run(next: ThemeOptions): void {
+  generation += 1;
+  busy = false;
   options = next;
   submitted = next;
   sequence += 1;
@@ -129,7 +131,9 @@ async function reportAction(
   try {
     let response = await themeReportAction(
       scope,
-      { action, id: report.id, expected_revision: report.revision },
+      action === "get"
+        ? { action, id: report.id }
+        : { action, id: report.id, expected_revision: report.revision },
       AbortSignal.timeout(120_000),
     );
     if (generation !== current) return;
