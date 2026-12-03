@@ -1,6 +1,44 @@
 use super::*;
 
 #[test]
+fn analytics_topic_terms_preserve_old_results_and_measured_weights() {
+    let old = serde_json::json!({
+        "id": "theme-1", "label": "Testing", "label_method": "keywords",
+        "keywords": ["testing"], "weighted_units": 2.5, "representative_units": []
+    });
+    let topic: analysis::Topic = serde_json::from_value(old.clone()).unwrap();
+    assert!(topic.terms.is_empty());
+
+    let mut measured = old;
+    measured["terms"] = serde_json::json!([
+        {"term": "testing", "weight": 0.125},
+        {"term": "café", "weight": 0.0625}
+    ]);
+    let topic: analysis::Topic = serde_json::from_value(measured.clone()).unwrap();
+    assert_eq!(serde_json::to_value(topic).unwrap(), measured);
+    for terms in [
+        serde_json::json!([{"term": "", "weight": 0.1}]),
+        serde_json::json!([{"term": "testing", "weight": 0.0}]),
+        serde_json::json!([{"term": "testing", "weight": -0.1}]),
+        serde_json::json!([{"term": "testing", "weight": 1.1}]),
+        serde_json::json!([{"term": "testing", "weight": null}]),
+        serde_json::json!([{"term": "testing", "weight": "0.1"}]),
+        serde_json::json!([{"term": "testing", "weight": true}]),
+        serde_json::json!([{"term": 1, "weight": 0.1}]),
+        serde_json::json!(vec![
+            serde_json::json!({"term": "testing", "weight": 0.01});
+            26
+        ]),
+    ] {
+        measured["terms"] = terms;
+        assert!(serde_json::from_value::<analysis::Topic>(measured.clone()).is_err());
+    }
+    measured["terms"] = serde_json::json!([{"term": "testing", "weight": 1}]);
+    let topic: analysis::Topic = serde_json::from_value(measured).unwrap();
+    assert_eq!(topic.terms[0].weight, 1.0);
+}
+
+#[test]
 fn analytics_analysis_selection_preserves_instants_and_rejects_invalid_limits() {
     let mut options: analysis::Options = serde_json::from_str(
         r#"{
