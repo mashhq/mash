@@ -4,6 +4,7 @@ import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
 import CalendarBlankIcon from "phosphor-svelte/lib/CalendarBlankIcon";
 import CaretDownIcon from "phosphor-svelte/lib/CaretDownIcon";
 import ChatCircleIcon from "phosphor-svelte/lib/ChatCircleIcon";
+import SlidersHorizontalIcon from "phosphor-svelte/lib/SlidersHorizontalIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import { onDestroy } from "svelte";
@@ -12,6 +13,8 @@ import * as Dialog from "$lib/components/ui/dialog";
 import * as Select from "$lib/components/ui/select";
 import { onChange } from "../lib/live";
 import { stableRead } from "../lib/queries";
+import { defaultThemePresentation, type ThemePresentation } from "../lib/themeControls";
+import { sameThemeSources } from "../lib/themePresentation";
 import { type SavedTheme, themeReportAction } from "../lib/themeReports";
 import { defaultThemeOptions, scopeLabel } from "../lib/themeScope";
 import {
@@ -25,12 +28,17 @@ import QueryError from "./QueryError.svelte";
 import ThemeCard from "./ThemeCard.svelte";
 import ThemeResultView from "./ThemeResult.svelte";
 import ThemeScope from "./ThemeScope.svelte";
+import ThemeSettings from "./ThemeSettings.svelte";
 
 let { scope }: { scope: "local" | "shared" } = $props();
 const client = useQueryClient();
 let options = $state(defaultThemeOptions());
 let submitted = $state<ThemeOptions | null>(null);
 let displayed = $state<ThemeResult | null>(null);
+let previous = $state<ThemeResult | null>(null);
+let presentation = $state(defaultThemePresentation());
+let settingsOpen = $state(false);
+let settingsSection = $state("");
 let sequence = $state(0);
 let scopeOpen = $state(false);
 let oneChat = $state(false);
@@ -43,6 +51,7 @@ let notice = $state("");
 let failure = $state("");
 let deleting = $state<SavedTheme | null>(null);
 let generation = 0;
+let lastAnalysis: ThemeResult | null = null;
 const preview = createQuery(() => ({
   ...stableRead,
   queryKey: ["insights", "theme-preview", scope, options],
@@ -64,7 +73,14 @@ const saved = createQuery(() => ({
     themeReportAction(scope, { action: "list" }, signal),
 }));
 $effect(() => {
-  if (analysis.data) displayed = analysis.data;
+  if (analysis.data && analysis.data !== lastAnalysis) {
+    lastAnalysis = analysis.data;
+    previous =
+      displayed && sameThemeSources(displayed.provenance.sources, analysis.data.provenance.sources)
+        ? displayed
+        : null;
+    displayed = analysis.data;
+  }
 });
 $effect(() =>
   onChange(() => {
@@ -72,6 +88,7 @@ $effect(() =>
     void client.cancelQueries({ queryKey: ["insights", "themes"] });
     submitted = null;
     displayed = null;
+    previous = null;
     saving = false;
     busy = false;
     client.removeQueries({ queryKey: ["insights", "themes"] });
@@ -98,13 +115,27 @@ function changeScope(next: ThemeOptions): void {
   void client.cancelQueries({ queryKey: ["insights", "themes", scope] });
   options = next;
   displayed = null;
+  previous = null;
   submitted = null;
   busy = false;
   failure = "";
 }
 function start(action: "topics" | "clusters"): void {
   const count = preview.data?.coverage.attempted_units ?? options.topic_count;
-  run({ ...options, action, topic_count: Math.max(1, Math.min(8, count)) });
+  run({
+    ...options,
+    action,
+    topic_count: options.controls ? options.topic_count : Math.max(1, Math.min(8, count)),
+    ...(action === "clusters" && options.controls
+      ? { controls: { ...options.controls, categories: [] } }
+      : {}),
+  });
+}
+function applySettings(next: ThemeOptions, nextPresentation: ThemePresentation): void {
+  presentation = nextPresentation;
+  const changed = JSON.stringify(next) !== JSON.stringify(options);
+  options = next;
+  if (displayed && changed) run(next);
 }
 function reanalyse(members: readonly ThemeMember[], action: "topics" | "clusters"): void {
   const refs = members.map((member) => member.ref);
@@ -151,6 +182,8 @@ async function reportAction(
       const saved = response[0];
       if (saved) {
         options = saved.definition.analysis;
+        presentation = saved.definition.analysis_presentation ?? defaultThemePresentation();
+        previous = null;
         displayed = saved.result;
         notice =
           saved.needs_refresh || !saved.result
@@ -181,6 +214,7 @@ async function save(): Promise<void> {
           collection: "Themes",
           scope,
           analysis: displayed.provenance.request,
+          analysis_presentation: presentation,
           sql: null,
           parameters: {},
           period: savePeriod === "rolling" ? { mode: "rolling", days } : null,
@@ -210,24 +244,29 @@ async function save(): Promise<void> {
   {#if failure}<p class="notice" role="alert">{failure}</p>{/if}
   <QueryError title="Could not analyse this selection" query={analysis} />
   {#if analysis.isFetching}<div class="running" role="status"><strong>{submitted?.action === "topics" ? "Finding recurring themes…" : "Finding related chats…"}</strong><p>Reading the selected dialogue on this machine.</p><button class="btn" type="button" onclick={() => { void client.cancelQueries({ queryKey: ["insights", "themes"] }); notice = "Analysis cancelled."; }}>Cancel</button></div>{/if}
-  {#if displayed}<ThemeResultView result={displayed} {scope} busy={analysis.isFetching || busy} onback={() => { displayed = null; submitted = null; }} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = displayed?.kind === "topics" ? "My recurring themes" : "Related chats"; saving = true; }} onanalyse={reanalyse} />
+  {#if displayed}<ThemeResultView result={displayed} {previous} {presentation} onpresentation={(next) => presentation = next} onsettings={() => { settingsSection = ""; settingsOpen = true; }} {scope} busy={analysis.isFetching || busy} onback={() => { displayed = null; previous = null; submitted = null; }} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = displayed?.kind === "topics" ? "My recurring themes" : "Related chats"; saving = true; }} onanalyse={reanalyse} />
   {:else}
     <header><h2>Themes</h2><p>See what you keep coming back to, and find the conversations that belong together.</p></header>
     <button class="scope btn" type="button" onclick={() => { oneChat = false; scopeOpen = true; }}><Icon icon={CalendarBlankIcon} size={16} /><span>{scopeLabel(options)}</span>{#if preview.data}<small>{preview.data.coverage.selected_units.toLocaleString()} {options.unit}s</small>{/if}<Icon icon={CaretDownIcon} size={14} /></button>
+    <div class="refine"><button class="btn" type="button" onclick={() => { settingsSection = ""; settingsOpen = true; }}><Icon icon={SlidersHorizontalIcon} size={16} />Refine</button><button class="btn" type="button" onclick={() => { options = { ...options, action: "topics" }; settingsSection = "categories"; settingsOpen = true; }}>Use my categories</button>{#if options.controls?.categories.length}<span>{options.controls.categories.length} categories configured</span>{/if}</div>
     <QueryError title="Could not check the selection" query={preview} />
     {#if preview.data?.coverage.attempted_units === 0}<p class="notice">No usable dialogue in this selection. Try a wider date range or another chat.</p>{/if}
-    <div class="cards"><ThemeCard kind="topics" disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("topics")} /><ThemeCard kind="clusters" unit={options.unit} disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("clusters")} /></div>
+    {#if options.controls && preview.data}<p>{preview.data.coverage.attempted_units} {options.unit}s ready to analyse{options.controls.focus ? " before the focus filter" : ""}. {preview.data.coverage.subagent_excluded_units} subagent {options.unit}s excluded. {preview.data.preparation_changes.repeated_paragraphs} repeated passages removed.</p>{/if}
+    <div class="cards"><ThemeCard kind="topics" categories={!!options.controls?.categories.length} disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("topics")} /><ThemeCard kind="clusters" unit={options.unit} disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("clusters")} /></div>
     <div class="one-chat"><Icon icon={ChatCircleIcon} size={22} /><div><strong>Explore one conversation</strong><p>Find the themes and related turns inside a chat.</p></div><button class="btn" type="button" onclick={() => { oneChat = true; scopeOpen = true; }}>Choose a chat</button></div>
     <section class="saved"><h3>Saved views</h3><QueryError title="Could not load saved views" query={saved} />{#if saved.isPending}<p role="status">Loading saved views…</p>{:else if !saved.data?.length}<p>Save a view after exploring to come back to it here.</p>{:else}<div class="saved-grid">{#each saved.data as report (report.id)}<article><div class="saved-title"><h4>{report.definition.name}</h4><button class="btn icon sm" type="button" aria-label={`Delete ${report.definition.name}`} disabled={busy} onclick={() => deleting = report}><Icon icon={TrashIcon} size={15} /></button></div><p>{report.definition.analysis.action === "topics" ? "Recurring themes" : "Related chats"} · {report.definition.analysis.text === "user" ? "Your messages" : "Full dialogue"}</p><p>{report.definition.period?.mode === "rolling" ? `Last ${report.definition.period.days} days` : scopeLabel(report.definition.analysis)}</p><small>{report.needs_refresh ? "Ready to refresh" : `Updated ${new Date(report.updated_at).toLocaleDateString()}`}</small><div class="saved-actions"><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("get", report)}>Open</button><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("refresh", report)}><Icon icon={ArrowClockwiseIcon} size={15} />Refresh</button></div></article>{/each}</div>{/if}</section>
   {/if}
 </section>
 
 {#if scopeOpen}<ThemeScope {options} {scope} sources={preview.data?.sources ?? displayed?.provenance.sources ?? []} {oneChat} onclose={() => scopeOpen = false} onchange={changeScope} />{/if}
+{#if settingsOpen}<ThemeSettings {options} {presentation} initialSection={settingsSection} onapply={applySettings} onclose={() => settingsOpen = false} />{/if}
 <Dialog.Root bind:open={saving}><Dialog.Content class="w-[min(480px,96vw)] p-6" aria-describedby={undefined}><div class="saved-title"><Dialog.Title>Save this view</Dialog.Title><Dialog.Close class="btn icon" aria-label="Close save view"><Icon icon={XIcon} size={16} /></Dialog.Close></div><form onsubmit={(event) => { event.preventDefault(); void save(); }}><label>Name<input bind:value={saveName} required maxlength="160" /></label><label>Date range<Select.Root type="single" bind:value={savePeriod}><Select.Trigger aria-label="Saved date range">{savePeriod === "rolling" ? "Rolling window" : "Keep this selection"}</Select.Trigger><Select.Content><Select.Item value="fixed" label="Keep this selection" /><Select.Item value="rolling" label="Rolling window" /></Select.Content></Select.Root></label>{#if savePeriod === "rolling"}<label>Last days<input type="number" min="1" max="36500" bind:value={days} required /></label>{/if}<p>Saved views keep your selection and settings. Refresh runs them against the current history.</p>{#if failure}<p role="alert">{failure}</p>{/if}<button class="btn p" type="submit" disabled={busy}>{busy ? "Saving…" : "Save view"}</button></form></Dialog.Content></Dialog.Root>
 <Dialog.Root open={deleting !== null} onOpenChange={(open) => { if (!open) deleting = null; }}><Dialog.Content class="w-[min(460px,96vw)] p-6" aria-describedby={undefined}><Dialog.Title>Delete “{deleting?.definition.name}”?</Dialog.Title><p>This removes the saved selection and settings.</p><div class="saved-actions"><Dialog.Close class="btn">Cancel</Dialog.Close><button class="btn p" type="button" disabled={busy} onclick={() => { if (deleting) void reportAction("delete", deleting); }}>Delete view</button></div></Dialog.Content></Dialog.Root>
 
 <style>
   .themes { display: grid; gap: 24px; min-width: 0; }
+  .refine { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .refine span { color: var(--text-muted); font-size: 13px; }
   h2 { font-size: 32px; letter-spacing: -0.04em; margin: 0 0 10px; }
   header p { max-width: 620px; font-size: 15px; line-height: 1.65; }
   p { color: var(--text-muted); line-height: 1.6; font-size: 13px; margin: 0; }

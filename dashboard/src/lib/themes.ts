@@ -1,124 +1,29 @@
-import {
-  type ChartSpec,
-  insightRequest,
-  list,
-  object,
-  parseChart,
-  type Scalar,
-  text,
-} from "./insights";
-import { parseVegaChart, type VegaChartSpec } from "./vegaChart";
+import { insightRequest, list, object, parseChart, text } from "./insights";
+import { parseThemeControls, parseThemePresentation } from "./themeControls";
+import { parsePreparation, parseQualification } from "./themeMetadata";
+import type {
+  ThemeChart,
+  ThemeCoverage,
+  ThemeMember,
+  ThemeOptions,
+  ThemePreview,
+  ThemeProvenance,
+  ThemeResult,
+  ThemeSource,
+  ThemeSummary,
+  UnitRef,
+} from "./themeTypes";
+import { parseVegaChart } from "./vegaChart";
 
-export interface UnitRef {
-  readonly source_id: string;
-  readonly chat_id: string;
-  readonly turn_id?: string | null;
-}
-export interface ThemeSelection {
-  readonly chats?: readonly UnitRef[] | null;
-  readonly turns?: readonly UnitRef[] | null;
-  readonly start?: string | null;
-  readonly end?: string | null;
-  readonly projects?: readonly string[] | null;
-  readonly agents?: readonly string[] | null;
-  readonly sources?: readonly string[] | null;
-}
-export interface ThemeOptions {
-  readonly embeddings?: { readonly recipe: "configured"; readonly device: "auto" | "cpu" };
-  readonly limits?: {
-    readonly max_units: number;
-    readonly max_text_bytes: number;
-    readonly timeout_ms: number;
-    readonly max_response_bytes: number;
-  };
-  readonly action: "preview" | "topics" | "clusters";
-  readonly unit: "chat" | "turn";
-  readonly text: "user" | "dialogue";
-  readonly selection: ThemeSelection;
-  readonly topic_count: number;
-  readonly group_count: "auto" | number;
-  readonly seed: number;
-  readonly sample_size?: number | null;
-}
-interface ThemeCoverage {
-  readonly selected_units: number;
-  readonly empty_units: number;
-  readonly eligible_units: number;
-  readonly sampled_out_units: number;
-  readonly attempted_units: number;
-  readonly unusable_units: number;
-  readonly analysed_units: number;
-  readonly unknown_time_messages: number;
-  readonly selected_messages: number;
-  readonly text_bytes: number;
-  readonly sampled: boolean;
-}
-export interface ThemeSource {
-  readonly id: string;
-  readonly node: string;
-  readonly revision: number;
-  readonly coverage: string;
-}
-export interface ThemePreview {
-  readonly kind: "preview";
-  readonly snapshot_id: string;
-  readonly unit: "chat" | "turn";
-  readonly text: "user" | "dialogue";
-  readonly coverage: ThemeCoverage;
-  readonly sources: readonly ThemeSource[];
-}
-export interface ThemeMember {
-  readonly first_message_id: string | null;
-  readonly ref: UnitRef;
-  readonly title: string;
-  readonly timestamps: readonly number[];
-  readonly weight: number | null;
-  readonly cluster_id: string | null;
-  readonly x: number | null;
-  readonly y: number | null;
-}
-interface ThemeSummary {
-  readonly id: string;
-  readonly label: string;
-  readonly keywords: readonly string[];
-  readonly terms: readonly { readonly term: string; readonly weight: number }[];
-  readonly value: number;
-}
-interface ThemeChart {
-  readonly columns: readonly { readonly name: string; readonly type: string }[];
-  readonly rows: readonly (readonly Scalar[])[];
-  readonly visualization: ChartSpec | null;
-  readonly vega_lite: VegaChartSpec | null;
-  readonly vega?: VegaChartSpec | null;
-  readonly warnings: readonly string[];
-}
-interface ThemeProvenance {
-  readonly operation: "topics" | "clusters";
-  readonly snapshot_id: string;
-  readonly sources: readonly ThemeSource[];
-  readonly executed_at: string;
-  readonly run_id: string;
-  readonly request: ThemeOptions;
-  readonly algorithm: string;
-  readonly software: Readonly<Record<string, string>>;
-  readonly recipe: string;
-  readonly embedding_recipe: string | null;
-  readonly embedding_model: string | null;
-  readonly device: string;
-}
-export interface ThemeResult {
-  readonly kind: "topics" | "clusters";
-  readonly run_id: string;
-  readonly unit: "chat" | "turn";
-  readonly text: "user" | "dialogue";
-  readonly summaries: readonly ThemeSummary[];
-  readonly memberships: Readonly<Record<string, readonly ThemeMember[]>>;
-  readonly ungrouped_count: number;
-  readonly coverage: ThemeCoverage;
-  readonly provenance: ThemeProvenance;
-  readonly warnings: readonly string[];
-  readonly charts: Readonly<Record<string, ThemeChart>>;
-}
+export type {
+  ThemeMember,
+  ThemeOptions,
+  ThemePreview,
+  ThemeResult,
+  ThemeSelection,
+  ThemeSource,
+  UnitRef,
+} from "./themeTypes";
 export function numeric(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value))
     throw new Error("Mash returned an invalid analysis number.");
@@ -147,6 +52,7 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
   const embeddings = row.embeddings == null ? null : object(row.embeddings);
   return {
     action: row.action,
+    ...(row.controls === undefined ? {} : { controls: parseThemeControls(row.controls) }),
     ...(limits
       ? {
           limits: {
@@ -186,6 +92,10 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
 function coverage(value: unknown): ThemeCoverage {
   const row = object(value);
   return {
+    subagent_excluded_units: numeric(row.subagent_excluded_units ?? 0),
+    cleaned_empty_units: numeric(row.cleaned_empty_units ?? 0),
+    focus_excluded_units: numeric(row.focus_excluded_units ?? 0),
+    unclassified_units: numeric(row.unclassified_units ?? 0),
     selected_units: numeric(row.selected_units),
     empty_units: numeric(row.empty_units),
     eligible_units: numeric(row.eligible_units),
@@ -204,8 +114,10 @@ function sources(value: unknown): readonly ThemeSource[] {
     const row = object(value);
     return {
       id: text(row.id),
+      schema_version: row.schema_version == null ? null : numeric(row.schema_version),
       node: text(row.node),
       revision: numeric(row.revision),
+      record_revision: row.record_revision == null ? null : text(row.record_revision),
       coverage: text(row.coverage),
     };
   });
@@ -237,12 +149,37 @@ function chart(value: unknown): ThemeChart {
     return cells;
   });
   return {
+    provenance: row.provenance == null ? null : parseProvenance(row.provenance),
     columns,
     rows,
     visualization: parseChart(row.visualization),
     vega_lite: parseVegaChart(row.vega_lite),
     ...(row.vega === undefined ? {} : { vega: parseVegaChart(row.vega) }),
     warnings: list(row.warnings).map(text),
+  };
+}
+function parseProvenance(value: unknown): ThemeProvenance {
+  const row = object(value);
+  if (row.operation !== "topics" && row.operation !== "clusters")
+    throw new Error("Unsupported analysis provenance.");
+  return {
+    operation: row.operation,
+    snapshot_id: text(row.snapshot_id),
+    sources: sources(row.sources),
+    executed_at: text(row.executed_at),
+    run_id: text(row.run_id),
+    request: parseThemeOptions(row.request),
+    algorithm: text(row.algorithm),
+    software: Object.fromEntries(
+      Object.entries(object(row.software)).map(([key, value]) => [key, text(value)]),
+    ),
+    recipe: text(row.recipe),
+    embedding_recipe: row.embedding_recipe == null ? null : text(row.embedding_recipe),
+    embedding_model: row.embedding_model == null ? null : text(row.embedding_model),
+    device: text(row.device),
+    precision: row.precision === undefined ? "float64" : text(row.precision),
+    input_fingerprint: row.input_fingerprint == null ? null : text(row.input_fingerprint),
+    presentation: parseThemePresentation(row.presentation),
   };
 }
 function topicTerms(value: unknown): ThemeSummary["terms"] {
@@ -263,63 +200,83 @@ export function parseThemeResult(value: unknown): ThemeResult {
   if (row.format_version !== 1) throw new Error("This Themes result needs a newer dashboard.");
   const provenance = object(row.provenance);
   const request = parseThemeOptions(provenance.request);
+  const projection = row.projection == null ? null : object(row.projection);
+  if (projection && projection.method !== "pca" && projection.method !== "tsne")
+    throw new Error("Unsupported map projection.");
+  const scoreKind = row.score_kind ?? "mixture";
+  if (scoreKind !== "mixture" && scoreKind !== "cosine_similarity")
+    throw new Error("Unsupported theme score.");
   const summaries = list(row.kind === "topics" ? row.topics : row.clusters).map((value) => {
     const item = object(value);
     return {
       id: text(item.id),
+      signature: item.signature == null ? null : text(item.signature),
+      qualification: parseQualification(item.qualification),
       label: text(item.label),
       keywords: list(item.keywords).map(text),
       terms: row.kind === "topics" ? topicTerms(item.terms) : [],
-      value: numeric(row.kind === "topics" ? item.weighted_units : item.unit_count),
+      value: numeric(
+        row.kind === "topics"
+          ? scoreKind === "cosine_similarity"
+            ? item.matched_units
+            : item.weighted_units
+          : item.unit_count,
+      ),
     };
   });
   const memberships: Record<string, readonly ThemeMember[]> = {};
+  const allMemberships: Record<string, readonly ThemeMember[]> = {};
   if (row.kind === "topics") {
     const units = list(row.units).map(member);
     for (const [key, values] of Object.entries(object(row.topic_weights))) {
       const weights = list(values).map(numeric);
       if (weights.length !== units.length)
         throw new Error("Mash returned mismatched theme memberships.");
-      memberships[key] = units
+      allMemberships[key] = units
         .map((unit, index) => ({ ...unit, weight: weights[index] ?? 0 }))
-        .filter((unit) => unit.weight > 0)
         .sort((a, b) => b.weight - a.weight);
+      memberships[key] = allMemberships[key].filter(
+        (unit) =>
+          (unit.weight ?? 0) > 0 &&
+          (unit.weight ?? 0) >=
+            (summaries.find((summary) => summary.id === key)?.qualification?.threshold ?? 0),
+      );
     }
+    const unclassified = list(row.unclassified ?? []).map(member);
+    if (unclassified.length) memberships.unclassified = unclassified;
   } else
     for (const item of list(row.membership).map(member)) {
       const key = item.cluster_id ?? "ungrouped";
       memberships[key] = [...(memberships[key] ?? []), item];
     }
   return {
+    score_kind: scoreKind,
+    projection: projection
+      ? {
+          method: projection.method === "tsne" ? "tsne" : "pca",
+          seed: numeric(projection.seed),
+          perplexity: projection.perplexity == null ? null : numeric(projection.perplexity),
+        }
+      : null,
+    preparation_changes: parsePreparation(row.preparation_changes),
+    focus_excluded: list(row.focus_excluded ?? []).map((value) => {
+      const excluded = object(value);
+      return { member: member(excluded.member), similarity: numeric(excluded.similarity) };
+    }),
     kind: row.kind,
     run_id: text(row.run_id),
     unit: request.unit,
     text: request.text,
     summaries,
     memberships,
+    all_memberships: row.kind === "topics" ? allMemberships : memberships,
     ungrouped_count: row.kind === "clusters" ? numeric(row.ungrouped_count) : 0,
     coverage: coverage(row.coverage),
     warnings: list(row.warnings).map(text),
     charts: Object.fromEntries(
       Object.entries(object(row.charts)).map(([key, value]) => [key, chart(value)]),
     ),
-    provenance: {
-      operation: row.kind,
-      snapshot_id: text(provenance.snapshot_id),
-      sources: sources(provenance.sources),
-      executed_at: text(provenance.executed_at),
-      run_id: text(provenance.run_id),
-      request,
-      algorithm: text(provenance.algorithm),
-      software: Object.fromEntries(
-        Object.entries(object(provenance.software)).map(([key, value]) => [key, text(value)]),
-      ),
-      recipe: text(provenance.recipe),
-      embedding_recipe:
-        provenance.embedding_recipe == null ? null : text(provenance.embedding_recipe),
-      embedding_model: provenance.embedding_model == null ? null : text(provenance.embedding_model),
-      device: text(provenance.device),
-    },
+    provenance: parseProvenance(row.provenance),
   };
 }
 export async function runThemes(
@@ -340,6 +297,7 @@ export async function previewThemes(
   if (row.kind !== "preview") throw new Error("Mash did not return an analysis preview.");
   return {
     kind: "preview",
+    preparation_changes: parsePreparation(row.preparation_changes),
     snapshot_id: text(row.snapshot_id),
     unit: request.unit,
     text: request.text,

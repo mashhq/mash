@@ -1,6 +1,12 @@
 <script module lang="ts">
 import { defineMeta } from "@storybook/addon-svelte-csf";
-import { themeClusterResult, themeTopicResult } from "../stories/fixtures";
+import { defaultThemePresentation } from "../lib/themeControls";
+import {
+  themeCategoryResult,
+  themeClusterResult,
+  themeExcludedResult,
+  themeTopicResult,
+} from "../stories/fixtures";
 import ThemeResult from "./ThemeResult.svelte";
 
 const { Story } = defineMeta({
@@ -26,3 +32,7 @@ const { Story } = defineMeta({
 <Story name="Phone" tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Saved without term weights" args={{ result: { ...themeTopicResult, charts: Object.fromEntries(Object.entries(themeTopicResult.charts).filter(([name]) => !name.startsWith("wordcloud:"))), summaries: themeTopicResult.summaries.map((summary) => ({ ...summary, terms: [] })) } }} />
 <Story name="Related chats phone" args={{ result: themeClusterResult }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
+<Story name="Named categories" args={{ result: themeCategoryResult }} />
+<Story name="No qualifying themes" args={{ result: themeExcludedResult }} />
+<Story name="Excluded themes visible" args={{ result: themeExcludedResult, presentation: { ...defaultThemePresentation(), show_excluded: true } }} />
+<Story name="Renamed theme" args={{ presentation: { ...defaultThemePresentation(), labels: [{ signature: themeTopicResult.summaries[0]?.signature ?? "", label: "Testing and reliability" }] } }} />

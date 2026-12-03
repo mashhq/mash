@@ -1,4 +1,5 @@
 import type { InsightFilters } from "./insightQueries";
+import { defaultThemeControls, type ThemePresentation } from "./themeControls";
 import type { ThemeOptions, ThemeResult, ThemeSelection } from "./themes";
 
 export function defaultThemeOptions(): ThemeOptions {
@@ -44,7 +45,21 @@ export function filterSelection(filters: InsightFilters, source: string): ThemeS
   };
 }
 
-export function themePython(result: ThemeResult, shared: boolean): string {
+function pythonValue(value: unknown): string {
+  if (value === null || value === undefined) return "None";
+  if (typeof value === "boolean") return value ? "True" : "False";
+  if (Array.isArray(value)) return `[${value.map(pythonValue).join(", ")}]`;
+  if (typeof value === "object")
+    return `{${Object.entries(value)
+      .map(([key, item]) => `${JSON.stringify(key)}: ${pythonValue(item)}`)
+      .join(", ")}}`;
+  return JSON.stringify(value);
+}
+export function themePython(
+  result: ThemeResult,
+  shared: boolean,
+  presentation?: ThemePresentation,
+): string {
   const request = result.provenance.request;
   const lines = [
     "from mash import insights",
@@ -58,23 +73,42 @@ export function themePython(result: ThemeResult, shared: boolean): string {
     `        seed=${request.seed},`,
     `        sample_size=${request.sample_size ?? "None"},`,
   ];
+  if (request.controls) {
+    lines.push("        controls=insights.AnalysisControls(");
+    const defaults = defaultThemeControls();
+    for (const [key, value] of Object.entries(request.controls)) {
+      if (JSON.stringify(value) !== JSON.stringify(defaults[key as keyof typeof defaults]))
+        lines.push(`            ${key}=${pythonValue(value)},`);
+    }
+    lines.push("        ),");
+  }
   if (result.kind === "topics") lines.push(`        topic_count=${request.topic_count},`);
-  else
+  else lines.push(`        group_count=${JSON.stringify(request.group_count)},`);
+  if (
+    result.kind === "clusters" ||
+    request.embeddings ||
+    request.controls?.focus ||
+    request.controls?.categories.length
+  )
     lines.push(
-      `        group_count=${JSON.stringify(request.group_count)},`,
       `        embeddings=insights.LocalEmbeddings(device=${JSON.stringify(request.embeddings?.device ?? "auto")}),`,
     );
   if (request.limits)
     lines.push(
       `        limits=insights.AnalysisLimits.model_validate_json(${JSON.stringify(JSON.stringify(request.limits))}),`,
     );
+  lines.push("    )");
+  if (presentation)
+    lines.push(`    display = insights.AnalysisPresentation(**${pythonValue(presentation)})`);
+  const display = presentation ? "presentation=display" : "";
   lines.push(
-    "    )",
     result.kind === "topics"
-      ? '    result.timeline().chart(kind="stacked_area", x="period", y="weighted_units", color="label").save("themes.html")'
-      : '    result.map().chart(kind="scatter", x="x", y="y", color="label").save("related-chats.html")',
+      ? `    result.timeline(${display}).chart(kind="${result.score_kind === "cosine_similarity" ? "line" : "stacked_area"}", x="period", y="${result.score_kind === "cosine_similarity" ? "matched_units" : "weighted_units"}", color="label").save("themes.html")`
+      : `    result.map(${display}).chart(kind="scatter", x="x", y="y", color="label").save("related-chats.html")`,
   );
   if (result.kind === "topics")
-    lines.push('    result.wordcloud(result.topics[0].id).save("theme.svg")');
+    lines.push(
+      `    if result.topics:\n        result.wordcloud(result.topics[0].id${presentation ? ", presentation=display" : ""}).save("theme.svg")`,
+    );
   return lines.join("\n");
 }

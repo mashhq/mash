@@ -1,6 +1,8 @@
 import { type ChartSpec, object, type Scalar, text } from "../lib/insights";
+import { defaultThemeControls } from "../lib/themeControls";
 import { parseThemeOptions, type ThemeOptions } from "../lib/themes";
 import { chats } from "./history";
+import { themeChartFixture } from "./themeChart";
 import { themeCloudFixture, themeTerms } from "./themeClouds";
 
 const saved = new Map<string, Record<string, unknown>>();
@@ -42,6 +44,8 @@ export function themeCatalogFixture(now: number) {
 }
 
 export function themeFixture(options: ThemeOptions, now: number): Record<string, unknown> {
+  const controls = options.controls ?? defaultThemeControls();
+  const categories = options.action === "topics" ? controls.categories : [];
   const selection = options.selection;
   const selected = chats.filter((chat) => {
     const source = `demo-${chat.machine}`;
@@ -136,7 +140,7 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
     1,
     Math.min(
       options.action === "topics"
-        ? options.topic_count
+        ? categories.length || options.topic_count
         : options.group_count === "auto"
           ? 4
           : options.group_count,
@@ -145,9 +149,12 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
   );
   const groups = Array.from({ length: count }, (_, index) => ({
     id: `group-${index}`,
-    label: labels[index % labels.length] ?? "Other work",
+    signature: categories[index]
+      ? `category:${categories[index].id}`
+      : `demo-${options.action}-${index}`,
+    label: categories[index]?.name ?? labels[index % labels.length] ?? "Other work",
     keywords: (labels[index % labels.length] ?? "other").split(" · "),
-    label_method: "keywords",
+    label_method: categories.length ? "supplied" : "keywords",
     representative_units: units
       .filter((_, n) => n % count === index)
       .slice(0, 3)
@@ -159,86 +166,71 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
       units.map((_, n) => (n % count === index ? 0.8 + 0.2 / count : 0.2 / count)),
     ]),
   );
-  function chart(
-    names: string[],
-    rows: Scalar[][],
-    visualization: ChartSpec,
-  ): Record<string, unknown> {
-    const values = rows.map((row, __mash_row) => ({
-      ...Object.fromEntries(names.map((name, index) => [name, row[index]])),
-      __mash_row,
-    }));
-    return {
-      columns: names.map((name, index) => ({
-        name,
-        type: typeof rows[0]?.[index] === "number" ? "DOUBLE" : "VARCHAR",
-      })),
-      rows,
-      visualization,
-      warnings: [],
-      truncated: false,
-      provenance,
-      vega_lite: {
-        $schema: "https://vega.github.io/schema/vega-lite/v5.json",
-        data: { values },
-        mark: {
-          type:
-            visualization.type === "stacked_area"
-              ? "area"
-              : visualization.type === "scatter"
-                ? "point"
-                : "bar",
-          tooltip: true,
-          filled: true,
-          ...(visualization.type === "scatter" ? { size: 64, opacity: 0.8 } : {}),
-        },
-        encoding: {
-          x: {
-            field: visualization.x,
-            type:
-              visualization.type === "scatter"
-                ? "quantitative"
-                : visualization.type === "stacked_area"
-                  ? "temporal"
-                  : "nominal",
-            title: null,
-            ...(visualization.type === "scatter" ? { axis: null } : {}),
-          },
-          y: {
-            field: visualization.y,
-            type: "quantitative",
-            title: null,
-            ...(visualization.type === "scatter" ? { axis: null } : {}),
-          },
-          ...(visualization.color
-            ? {
-                color: {
-                  field: visualization.color,
-                  type: "nominal",
-                  title: null,
-                  sort: null,
-                  scale: { domain: groups.map((group) => group.label) },
-                },
-              }
-            : {}),
-        },
-      },
-    };
-  }
+  const chart = (names: string[], rows: Scalar[][], visualization: ChartSpec) =>
+    themeChartFixture(names, rows, visualization, provenance, groups);
   const warnings = [
     "Made-up demo history. Run this view in your installation to analyse your own chats.",
   ];
   if (options.action === "topics") {
-    const topics = groups.map((group, index) => ({
-      ...group,
-      terms: themeTerms(index),
-      weighted_units: weights[group.id]?.reduce((sum, value) => sum + value, 0) ?? 0,
-    }));
+    const threshold = Math.max(
+      controls.qualification.min_weight,
+      categories.length ? controls.category_threshold : 0,
+    );
+    const topics = groups.map((group, index) => {
+      const supporting = units.filter(
+        (_, n) => (weights[group.id]?.[n] ?? 0) > 0 && (weights[group.id]?.[n] ?? 0) >= threshold,
+      );
+      const chatCount = new Set(
+        supporting.map((unit) => `${unit.ref.source_id}:${unit.ref.chat_id}`),
+      ).size;
+      const days = new Set(
+        supporting.flatMap((unit) =>
+          unit.timestamps.map((time) => new Date(time).toISOString().slice(0, 10)),
+        ),
+      ).size;
+      const projects = new Set(
+        selected
+          .filter((chat) =>
+            supporting.some(
+              (unit) =>
+                unit.ref.chat_id === chat.id && unit.ref.source_id === `demo-${chat.machine}`,
+            ),
+          )
+          .map((chat) => chat.project),
+      ).size;
+      const reasons = [
+        chatCount < controls.qualification.min_chats ? "min_chats" : null,
+        days < controls.qualification.min_days ? "min_days" : null,
+        projects < controls.qualification.min_projects ? "min_projects" : null,
+      ].filter(Boolean);
+      return {
+        ...group,
+        terms: themeTerms(index),
+        weighted_units: categories.length
+          ? null
+          : (weights[group.id]?.reduce((sum, value) => sum + value, 0) ?? 0),
+        matched_units: categories.length ? supporting.length : null,
+        qualification: {
+          status: reasons.length ? "excluded" : "qualified",
+          chats: chatCount,
+          days,
+          projects,
+          units: supporting.length,
+          threshold,
+          reasons,
+        },
+      };
+    });
     const timeline = topics.flatMap((topic) => {
       const days = new Map<string, number>();
       units.forEach((unit, index) => {
         const day = new Date(unit.timestamps[0] ?? now).toISOString().slice(0, 10);
-        days.set(day, (days.get(day) ?? 0) + (weights[topic.id]?.[index] ?? 0));
+        const weight = weights[topic.id]?.[index] ?? 0;
+        days.set(
+          day,
+          (days.get(day) ?? 0) +
+            (categories.length ? (weight > 0 && weight >= threshold ? 1 : 0) : weight),
+        );
       });
       return [...days]
         .sort(([a], [b]) => a.localeCompare(b))
@@ -249,6 +241,12 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
       format_version: 1,
       run_id: provenance.run_id,
       topics,
+      score_kind: categories.length ? "cosine_similarity" : "mixture",
+      unclassified: categories.length
+        ? units.filter((_, index) =>
+            groups.every((group) => (weights[group.id]?.[index] ?? 0) < threshold),
+          )
+        : [],
       units,
       topic_weights: weights,
       provenance,
@@ -258,17 +256,31 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
           topics.map((topic) => [`wordcloud:${topic.id}`, themeCloudFixture(topic)]),
         ),
         summary: chart(
-          ["topic_id", "label", "weighted_units"],
-          topics.map((topic) => [topic.id, topic.label, topic.weighted_units]),
-          { type: "bar", x: "label", y: "weighted_units", color: "label", title: "Themes" },
+          ["topic_id", "label", categories.length ? "matched_units" : "weighted_units"],
+          topics.map((topic) => [
+            topic.id,
+            topic.label,
+            topic.matched_units ?? topic.weighted_units,
+          ]),
+          {
+            type: "bar",
+            x: "label",
+            y: categories.length ? "matched_units" : "weighted_units",
+            color: "label",
+            title: "Themes",
+          },
         ),
-        timeline: chart(["period", "topic_id", "label", "weighted_units"], timeline, {
-          type: "stacked_area",
-          x: "period",
-          y: "weighted_units",
-          color: "label",
-          title: "Themes over time",
-        }),
+        timeline: chart(
+          ["period", "topic_id", "label", categories.length ? "matched_units" : "weighted_units"],
+          timeline,
+          {
+            type: categories.length ? "line" : "stacked_area",
+            x: "period",
+            y: categories.length ? "matched_units" : "weighted_units",
+            color: "label",
+            title: "Themes over time",
+          },
+        ),
       },
     };
   }
