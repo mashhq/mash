@@ -13,7 +13,7 @@ import {
 import { parseSettings } from "../lib/settings";
 import { parseFirstRun } from "../lib/setup";
 import { parseStatus } from "../lib/status";
-import { type Reply, respond, terms } from "./backend";
+import { type Reply, respond, terms, transport } from "./backend";
 import { chats, localMachine } from "./history";
 import { records } from "./records";
 
@@ -29,6 +29,16 @@ function body<P extends ReadPath>(path: P, query = ""): Answer<P> {
 }
 
 describe("the demo answers in the shapes mash dash sends", () => {
+  it("routes analytical metadata through the typed read handlers", async () => {
+    expect(body("/api/status").configuration.analytics.executable).toBe("mashlytics");
+    for (const path of ["/api/insights/status", "/api/insights/schema"] as const) {
+      const response = await transport(path, {});
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(body(path));
+    }
+    expect(body("/api/insights/status").available).toBe(true);
+    expect(body("/api/insights/schema").tables.map((table) => table.name)).toContain("chats");
+  });
   it("lists every chat, on more than one machine and agent", () => {
     const catalog = parseCatalog(body("/api/chats"));
     expect(catalog.localNode).toBe(localMachine);
