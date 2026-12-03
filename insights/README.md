@@ -169,7 +169,12 @@ grouping uses HDBSCAN on normalized embeddings, with a minimum group size and
 minimum samples of five, reduced to the selection size for smaller selections.
 It can leave every item ungrouped. An integer `group_count` uses seeded KMeans
 and assigns every usable item. Counts above the distinct vectors are rejected.
+Automatic results above 50 groups ask for a narrower selection or a fixed count.
 The map uses PCA for display while clustering uses the original embedding space.
+Long units use consecutive windows of up to 512 Unicode characters, split further
+when they exceed 254 model tokens. Token-weighted pooling combines their normalized
+embeddings and normalizes the final vector. The recorded recipe identifies this
+processing, and the input fingerprint covers the complete selected text.
 
 Topic and fixed group counts are bounded from 1 to 50. Topic counts above the
 usable units or vocabulary are rejected, and empty factors require fewer topics.
@@ -185,14 +190,16 @@ extrapolates sampled counts. Native fits run in killable workers. Pass a
 `threading.Event` as `cancel_event` to cancel topics or clustering. The deadline
 covers selected source reading, embedding and fitting. A complete source read
 for SQL has its separate existing 120-second limit.
+Clustering's installed-model boundary caps input at 10,000 units and 8 MB even
+when a caller raises the general analytical limits.
 
 `members(..., cursor=...)` pages evidence. `table()` returns a normal chartable
 result. Topic timelines count each unit in every UTC period containing selected
 dialogue, so timeline totals can exceed summary totals. Results include exclusion
 counts and source coverage. Analysis provenance records the operation directly.
 
-Saved definitions can use `analysis=AnalysisOptions(action="topics", ...)`, from
-`mash.insights.analysis.models`, instead of `sql`. `refresh_report` runs either
+Saved definitions can use `analysis=insights.AnalysisOptions(action="topics", ...)`
+in place of `sql`. `refresh_report` runs either
 kind through the SDK. Rolling periods resolve when refreshed. Saved files contain
 definitions only, and refresh recomputes from current silver. A caller-owned
 snapshot or exported chart remains a copy after source history is forgotten.

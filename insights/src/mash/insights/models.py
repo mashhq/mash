@@ -49,6 +49,7 @@ class Message(Record):
     ordinal: int
     role: str
     content: str
+    dialogue_text: str | None = None
     created_at: int | None = None
 
 
@@ -103,6 +104,7 @@ class ChartSpec(Record):
     x: Annotated[str, Field(min_length=1, max_length=256)]
     y: Annotated[str, Field(min_length=1, max_length=256)]
     color: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    color_domain: Annotated[list[str], Field(max_length=100)] | None = None
     title: Annotated[str, Field(max_length=1000)] | None = None
 
 

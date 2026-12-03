@@ -70,6 +70,10 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
             continue
         if options.text == "user" and message.role != "user":
             continue
+        if message.dialogue_text is not None:
+            if not message.dialogue_text:
+                continue
+            message = message.model_copy(update={"content": message.dialogue_text})
         if dated:
             if message.created_at is None:
                 unknown_time += 1
