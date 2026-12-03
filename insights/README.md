@@ -180,8 +180,11 @@ Topic and fixed group counts are bounded from 1 to 50. Topic counts above the
 usable units or vocabulary are rejected, and empty factors require fewer topics.
 Topic labels come from keywords. The result records software versions, algorithm,
 seed, selection, source revisions and embedding recipe. Seeds support repeatable
-runs within that environment. Keyword extraction uses Unicode words and bigrams,
-so interpretation quality depends on language, writing style and corpus size.
+runs within that environment. Keyword extraction uses Unicode words and bigrams
+with scikit-learn's English stopword list. This is an English-focused baseline.
+Interpretation quality depends on language, writing style and corpus size.
+Repeated instructions and subagent prompts can appear as themes when they are
+part of the selected dialogue. Select the conversations relevant to your question.
 
 `AnalysisLimits` defaults to 10,000 units, 8 MB of selected text, 120 seconds and
 1 MB of response data. Budget overflow asks you to narrow the selection or set

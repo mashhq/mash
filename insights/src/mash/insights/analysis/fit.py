@@ -49,6 +49,7 @@ def vocabulary(contents: list[str]):
         ngram_range=(1, 2),
         sublinear_tf=True,
         strip_accents="unicode",
+        stop_words="english",
     )
     try:
         matrix = vectorizer.fit_transform(contents)
@@ -97,7 +98,9 @@ def topics(prepared: PreparedAnalysis, options: AnalysisOptions) -> TopicResult:
             "no_vocabulary", "The model could not represent this selection."
         )
     details = provenance(
-        prepared, options, "tfidf-unicode-1-2gram-20000;nmf-nndsvda-500;row-normalized"
+        prepared,
+        options,
+        "tfidf-unicode-1-2gram-20000-english-stopwords;nmf-nndsvda-500;row-normalized",
     )
     topic_weights = {}
     summaries = []
@@ -246,7 +249,12 @@ def clusters(
         coordinates[:, :dimensions] = PCA(
             n_components=dimensions, svd_solver="full"
         ).fit_transform(vectors)
-    details = provenance(prepared, options, algorithm + ";projection=pca-full")
+    details = provenance(
+        prepared,
+        options,
+        algorithm
+        + ";projection=pca-full;labels=tfidf-unicode-1-2gram-20000-english-stopwords",
+    )
     details.embedding_recipe = batch.recipe
     details.embedding_model = batch.model
     details.device = batch.device
