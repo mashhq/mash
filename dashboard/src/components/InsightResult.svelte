@@ -138,27 +138,36 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
       download(blob, "mash-insights.svg");
       return;
     }
-    const address = URL.createObjectURL(blob);
-    try {
-      const image = new Image();
+    const image = new Image();
+    const address = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(await blob.text())}`;
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        image.src = "";
+        reject(new Error("The chart image took too long to render. Try exporting SVG."));
+      }, 10_000);
+      image.onload = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      image.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error("The chart image could not be rendered. Try exporting SVG."));
+      };
       image.src = address;
-      await image.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = 1200;
-      canvas.height = image.naturalHeight;
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("This browser cannot export PNG images.");
-      context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(
-        "--surface-page",
-      );
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0);
-      const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-      if (!png) throw new Error("The chart could not be exported.");
-      download(png, "mash-insights.png");
-    } finally {
-      URL.revokeObjectURL(address);
-    }
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser cannot export PNG images.");
+    context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(
+      "--surface-page",
+    );
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0);
+    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!png) throw new Error("The chart could not be exported.");
+    download(png, "mash-insights.png");
   } catch (error) {
     downloadError = error instanceof Error ? error.message : "Export failed.";
   }
