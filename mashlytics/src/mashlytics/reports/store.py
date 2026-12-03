@@ -1,5 +1,6 @@
 """Private atomic report storage with revision checks across processes."""
 
+import builtins
 import os
 import re
 import tempfile
@@ -32,7 +33,7 @@ class ReportStore:
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.lock = FileLock(self.directory / ".lock", timeout=10, mode=0o600)
 
-    def list(self) -> list[SavedReport]:
+    def list(self) -> builtins.list[SavedReport]:
         with self.lock:
             paths = sorted(self.directory.glob("*.json"))
             if len(paths) > MAX_REPORTS:
