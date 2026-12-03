@@ -46,9 +46,10 @@ def qualify(
 
 
 def signature(algorithm: str, units: list[PreparedUnit], weights) -> str:
+    # Ignore numerical noise from equivalent SDK and Rust JSON round trips.
     members = sorted(
         (
-            (unit.ref.model_dump(), float(weight))
+            (unit.ref.model_dump(), round(float(weight), 10))
             for unit, weight in zip(units, weights, strict=True)
         ),
         key=lambda item: orjson.dumps(item[0]),

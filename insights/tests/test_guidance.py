@@ -9,6 +9,7 @@ from test_controls import batch, category_controls
 from mash import insights
 from mash.insights.analysis.fit import clusters, topics
 from mash.insights.analysis.models import AnalysisOptions, AnalysisProvenance
+from mash.insights.analysis.qualification import signature
 from mash.insights.analysis.selection import prepare
 from mash.insights.analysis.semantic import category_vectors
 
@@ -134,3 +135,20 @@ def test_chart_exports_retain_display_settings_without_changing_measurements(cor
     assert displayed.topic_weights == result.topic_weights
     assert displayed.topics == result.topics
     assert result.provenance.presentation.labels == []
+
+
+def test_display_signature_ignores_roundtrip_noise_but_tracks_result_changes(corpus):
+    options = AnalysisOptions(action="topics", topic_count=3)
+    units = prepare(corpus, options).units
+    weights = np.full(len(units), 0.2)
+    baseline = signature("nmf", units, weights)
+    assert signature("nmf", units, weights + 1e-14) == baseline
+    assert signature("nmf", units, weights + 0.001) != baseline
+    assert signature("lda", units, weights) != baseline
+    changed = units.copy()
+    changed[0] = units[0].model_copy(
+        update={"ref": units[0].ref.model_copy(update={"source_id": "other-source"})}
+    )
+    assert signature("nmf", changed, weights) != baseline
+    assert signature("nmf", units[:-1], weights[:-1]) != baseline
+    assert np.array_equal(weights, np.full(len(units), 0.2))
