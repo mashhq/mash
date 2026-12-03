@@ -186,6 +186,12 @@ Interpretation quality depends on language, writing style and corpus size.
 Repeated instructions and subagent prompts can appear as themes when they are
 part of the selected dialogue. Select the conversations relevant to your question.
 
+Each topic's `terms` contains up to 25 words or phrases with measured
+within-theme association weights, ordered from strongest to weakest. Each weight
+is its NMF coefficient divided by the sum across the full theme vocabulary, so
+the retained terms can sum to less than one. Older materialized results have an
+empty `terms` list until the analysis is rerun.
+
 `AnalysisLimits` defaults to 10,000 units, 8 MB of selected text, 120 seconds and
 1 MB of response data. Budget overflow asks you to narrow the selection or set
 an explicit `sample_size`. Sampling is seeded and reported in coverage. It never
