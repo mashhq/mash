@@ -129,6 +129,10 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   changes. **The
   machines band** (`MachinesBand.astro`) follows the showcase and shows three
   machines sharing one search through the reader's own server.
+- **Headings by the word**: `site/src/words.ts` wraps each word of a band's
+  heading in a span so the heading arrives a word at a time with its band.
+  The hero's picture also carries the quick search panel's photograph
+  (`site/src/art/quick-panel.png`, from the demo's `#/quick`) over its corner.
 - **Lit cards**: a card marked `data-lit` shows a soft butter light under a
   mouse pointer. `site/src/lit.ts` tells the card where the pointer is and
   `Welcome.astro` draws the light; nothing happens on touch.

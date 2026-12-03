@@ -158,6 +158,17 @@ export function mountSurfaces(root: HTMLElement): () => void {
   );
 
   const dock = tabs[0]?.parentElement;
+  /** While the pointer is over a tile, the tag names that tile; it goes back to the chosen one after. */
+  const label = (index: number) => {
+    area.style.setProperty("--at", String(index));
+    tag.textContent = tabs[index]?.getAttribute("aria-label") ?? "";
+  };
+  const onOver = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse") return;
+    const tab = (event.target as Element).closest<HTMLAnchorElement>('[role="tab"]');
+    label(tab ? tabs.indexOf(tab) : current);
+  };
+  const onOut = () => label(current);
   /** Moves the dock's spotlight under the pointer. */
   const onMove = (event: PointerEvent) => {
     if (!dock) return;
@@ -166,6 +177,8 @@ export function mountSurfaces(root: HTMLElement): () => void {
     dock.style.setProperty("--spot-y", `${event.clientY - box.top}px`);
   };
   dock?.addEventListener("pointermove", onMove, { passive: true });
+  dock?.addEventListener("pointerover", onOver);
+  dock?.addEventListener("pointerleave", onOut);
   dock?.addEventListener("click", onClick);
   dock?.addEventListener("keydown", onKey);
   stage.addEventListener("pointerdown", onDown);
@@ -185,6 +198,8 @@ export function mountSurfaces(root: HTMLElement): () => void {
     clearTimeout(rest);
     watch.disconnect();
     dock?.removeEventListener("pointermove", onMove);
+    dock?.removeEventListener("pointerover", onOver);
+    dock?.removeEventListener("pointerleave", onOut);
     dock?.removeEventListener("click", onClick);
     dock?.removeEventListener("keydown", onKey);
     stage.removeEventListener("pointerdown", onDown);
