@@ -25,7 +25,7 @@ pub enum Response {
     Status(Status),
     Schema(Schema),
     Query(Box<ResultSet>),
-    Report(super::reports::Reports),
+    Report(Box<super::reports::Reports>),
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

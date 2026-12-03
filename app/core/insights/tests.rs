@@ -15,6 +15,9 @@ fn analytics_topic_terms_preserve_old_results_and_measured_weights() {
         {"term": "café", "weight": 0.0625}
     ]);
     let topic: analysis::Topic = serde_json::from_value(measured.clone()).unwrap();
+    measured["signature"] = serde_json::Value::Null;
+    measured["qualification"] = serde_json::Value::Null;
+    measured["matched_units"] = serde_json::Value::Null;
     assert_eq!(serde_json::to_value(topic).unwrap(), measured);
     for terms in [
         serde_json::json!([{"term": "", "weight": 0.1}]),
