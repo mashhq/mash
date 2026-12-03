@@ -145,6 +145,13 @@ const t = Astro.locals.t;
     .mash-footer {
       grid-template-columns: minmax(0, 1fr);
     }
+    /* The licence line goes last, under the links. */
+    .brand {
+      display: contents;
+    }
+    .brand .name {
+      order: 3;
+    }
     /* Three columns still fit across a phone, a size smaller. */
     nav {
       grid-template-columns: repeat(3, auto);
