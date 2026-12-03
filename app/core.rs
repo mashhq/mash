@@ -8,6 +8,7 @@ mod chats;
 pub mod coverage;
 pub mod doctor;
 mod indexing;
+pub mod insights;
 mod inspection;
 pub mod installation;
 mod maintenance;
@@ -16,6 +17,7 @@ mod operation;
 pub mod output;
 pub(crate) mod qdrant;
 pub mod qdrant_prune;
+mod query;
 pub mod search;
 pub mod setup;
 mod traced;
@@ -387,44 +389,13 @@ async fn dispatch(
             .await
             .map(Response::Record)
         }
-        Operation::QuerySilver {
-            sql,
-            limit,
-            timeout_seconds,
-        } => {
-            let database = database.to_path_buf();
-            crate::blocking(move || {
-                crate::silver_query::run(
-                    &database,
-                    &sql,
-                    limit,
-                    std::time::Duration::from_secs(timeout_seconds),
-                )
-            })
+        Operation::Analytics(request) => insights::run(configuration, database, request)
             .await
-            .map(Response::Query)
-        }
-        Operation::QueryShared { request, node } => {
-            let config = required_shared(configuration)?;
-            crate::shared::query(config, node.as_deref(), &request)
-                .await
-                .map(Response::Query)
-        }
-        Operation::QueryStructured {
-            request,
-            timeout_seconds,
-        } => {
-            let database = database.to_path_buf();
-            crate::blocking(move || {
-                crate::silver_query::run_request(
-                    &database,
-                    &request,
-                    std::time::Duration::from_secs(timeout_seconds),
-                )
-            })
-            .await
-            .map(Response::Query)
-        }
+            .map(Response::Analytics),
+        query @ (Operation::AnalyticsSource { .. }
+        | Operation::QuerySilver { .. }
+        | Operation::QueryShared { .. }
+        | Operation::QueryStructured { .. }) => query::run(query, configuration, database).await,
         Operation::ExportSilver { directory } => {
             let database = database.to_path_buf();
             let source_node = configuration

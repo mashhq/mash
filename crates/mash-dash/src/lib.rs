@@ -28,6 +28,7 @@ mod assistant;
 mod attachment;
 mod contract;
 mod hardening;
+mod insights;
 mod live;
 mod open_in;
 mod project_choices;
@@ -84,9 +85,9 @@ fn api() -> (Router<Arc<Dash>>, aide::openapi::OpenApi) {
         },
         ..Default::default()
     };
-    let router = project_choices::routes(settings::routes(history_routes(setup::routes(
-        assistant::routes(live::routes(services::routes(shared_server::routes(
-            aide::axum::ApiRouter::new(),
+    let router = insights::routes(project_choices::routes(settings::routes(history_routes(
+        setup::routes(assistant::routes(live::routes(services::routes(
+            shared_server::routes(aide::axum::ApiRouter::new()),
         )))),
     ))))
     .finish_api(&mut document);
@@ -614,25 +615,7 @@ async fn console_call(
     }
 }
 
-fn json_result(result: Result<core::Response, AppError>) -> Response {
-    match result {
-        Ok(response) => usage::counted(response),
-        Err(error) => {
-            let status = if error.error.retryable {
-                StatusCode::SERVICE_UNAVAILABLE
-            } else if error.error.kind == crate::ErrorKind::NotFound {
-                StatusCode::NOT_FOUND
-            } else {
-                StatusCode::BAD_REQUEST
-            };
-            (
-                status,
-                axum::Json(serde_json::json!({ "error": error.error })),
-            )
-                .into_response()
-        }
-    }
-}
+use usage::json_result;
 
 async fn asset(uri: Uri) -> Response {
     let path = match uri.path() {

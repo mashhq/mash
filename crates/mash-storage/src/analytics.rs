@@ -1,0 +1,168 @@
+//! A complete, bounded read-only snapshot of canonical silver for analytics.
+mod reading;
+#[cfg(test)]
+mod tests;
+mod types;
+pub use types::*;
+
+use crate::{AppError, redaction};
+use rusqlite::{Connection, OpenFlags};
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+const MAX_BYTES: usize = 256 * 1024 * 1024 - 1024;
+const MAX_ROWS: usize = 2_000_000;
+const TIMEOUT: Duration = Duration::from_secs(30);
+
+/// A snapshot always contains every eligible row, or fails. Output limits must
+/// never turn a truncated source into apparently complete analytical totals.
+pub fn snapshot(
+    database: &Path,
+    node: &str,
+    policy: redaction::Policy,
+) -> Result<Snapshot, AppError> {
+    let mut connection = Connection::open_with_flags(
+        database,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(AppError::database)?;
+    snapshot_on(&mut connection, node, policy)
+}
+
+/// Shared-node databases use the identical canonical reader and transaction.
+pub fn snapshot_on(
+    connection: &mut Connection,
+    node: &str,
+    policy: redaction::Policy,
+) -> Result<Snapshot, AppError> {
+    connection
+        .busy_timeout(Duration::from_secs(5))
+        .map_err(AppError::database)?;
+    connection
+        .pragma_update(None, "query_only", true)
+        .map_err(AppError::database)?;
+    crate::storage::packed::register(connection).map_err(AppError::database)?;
+    let started = Instant::now();
+    connection
+        .progress_handler(10_000, Some(move || started.elapsed() > TIMEOUT))
+        .map_err(AppError::database)?;
+    let result = read_transaction(connection, node, policy);
+    connection
+        .progress_handler(0, None::<fn() -> bool>)
+        .map_err(AppError::database)?;
+    result
+}
+
+fn read_transaction(
+    connection: &mut Connection,
+    node: &str,
+    policy: redaction::Policy,
+) -> Result<Snapshot, AppError> {
+    let transaction = connection.transaction().map_err(AppError::database)?;
+    let schema_version: i64 = transaction
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .map_err(AppError::database)?;
+    if schema_version != crate::storage::schema::SCHEMA_VERSION {
+        return Err(crate::storage::schema::unsupported(schema_version));
+    }
+    let id: String = transaction
+        .query_row(
+            "SELECT instance FROM local_database_identity WHERE singleton=1",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(AppError::database)?;
+    let revision = transaction
+        .query_row(
+            "SELECT revision FROM silver_state WHERE singleton=1",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(AppError::database)?;
+    let (scans, incomplete): (i64, i64) = transaction
+        .query_row(
+            "SELECT count(*),coalesce(sum(state<>1),0) FROM silver_scans",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(AppError::database)?;
+    let coverage = match (scans, incomplete) {
+        (0, _) => Coverage::Unknown,
+        (_, 0) => Coverage::Complete,
+        _ => Coverage::Partial,
+    };
+    let mut reader = reading::Reader::new(&transaction, &id, policy);
+    let chats = reader.chats()?;
+    let messages = reader.messages()?;
+    let turns = reader.turns()?;
+    let memories = reader.memories()?;
+    let evidence = reader.evidence()?;
+    let record_revision = digest(&(&memories, &evidence))?;
+    let mut snapshot = Snapshot {
+        format_version: 1,
+        snapshot_id: String::new(),
+        sources: vec![Source {
+            id,
+            node: node.to_owned(),
+            revision,
+            record_revision,
+            schema_version,
+            coverage,
+        }],
+        chats,
+        messages,
+        turns,
+        memories,
+        evidence,
+    };
+    snapshot.snapshot_id = digest(&snapshot)?;
+    transaction.commit().map_err(AppError::database)?;
+    Ok(snapshot)
+}
+
+pub fn digest(value: &impl serde::Serialize) -> Result<String, AppError> {
+    let bytes = serde_json::to_vec(value)
+        .map_err(|error| AppError::usage(format!("cannot serialize analytics source: {error}")))?;
+    if bytes.len() > MAX_BYTES {
+        return Err(AppError::usage(
+            "analytics source exceeds its complete-snapshot byte limit",
+        ));
+    }
+    Ok(blake3::hash(&bytes).to_hex().to_string())
+}
+
+impl Snapshot {
+    pub fn merge(snapshots: Vec<Self>) -> Result<Self, AppError> {
+        let mut result = Self {
+            format_version: 1,
+            snapshot_id: String::new(),
+            sources: Vec::new(),
+            chats: Vec::new(),
+            messages: Vec::new(),
+            turns: Vec::new(),
+            memories: Vec::new(),
+            evidence: Vec::new(),
+        };
+        for snapshot in snapshots {
+            result.sources.extend(snapshot.sources);
+            result.chats.extend(snapshot.chats);
+            result.messages.extend(snapshot.messages);
+            result.turns.extend(snapshot.turns);
+            result.memories.extend(snapshot.memories);
+            result.evidence.extend(snapshot.evidence);
+            if result.chats.len()
+                + result.messages.len()
+                + result.turns.len()
+                + result.memories.len()
+                + result.evidence.len()
+                > MAX_ROWS
+            {
+                return Err(AppError::usage(
+                    "analytics sources exceed the complete-snapshot row limit",
+                ));
+            }
+        }
+        result.snapshot_id = digest(&result)?;
+        Ok(result)
+    }
+}

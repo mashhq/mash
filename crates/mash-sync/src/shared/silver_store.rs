@@ -173,6 +173,18 @@ impl SilverStore {
             .join(format!("{}.sqlite3", identity.node_id))
     }
 
+    /// Read canonical analytical data without schema initialization or writes.
+    pub fn analytics(
+        &self,
+        identity: &Identity,
+    ) -> Result<mash_storage::analytics::Snapshot, AppError> {
+        mash_storage::analytics::snapshot(
+            &self.path(identity),
+            &identity.node_id,
+            crate::redaction::Policy::ON,
+        )
+    }
+
     /// Remove one node's published history, leaving an empty database with no
     /// publication head, as before the node first published. The caller holds
     /// the node's lock; this process owns the directory.

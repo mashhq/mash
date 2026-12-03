@@ -34,6 +34,7 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route("/v1/view", post(view))
         .api_route("/v1/contexts", post(contexts::read))
         .api_route("/v1/query", post(query))
+        .api_route("/v1/analytics/source", get(super::analytics::source))
         .api_route("/v1/fingerprints", get(fingerprints))
         .api_route("/v1/attachments", post(attachments::list))
         .api_route("/v1/attachment", post(attachments::get))

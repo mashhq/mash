@@ -207,19 +207,22 @@ impl Cli {
             }
             Command::Doctor => Operation::Doctor,
             Command::Forget { id } => Operation::Forget { id },
-            Command::Query {
+            Command::Query(super::analytics::Query {
                 sql,
+                analytics_source,
                 request,
                 limit,
                 shared,
                 node,
                 timeout_seconds,
-            } => {
+            }) => {
                 let parsed = |request: String| {
                     serde_json::from_str(&request)
                         .map_err(|error| AppError::usage(format!("invalid query request: {error}")))
                 };
-                if shared {
+                if analytics_source {
+                    Operation::AnalyticsSource { shared }
+                } else if shared {
                     let Some(request) = request else {
                         return Err(AppError::usage("--shared requires --request"));
                     };

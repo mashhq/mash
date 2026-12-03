@@ -155,18 +155,6 @@ struct ListRecords {
 
 #[derive(Deserialize, serde::Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct View {
-    /// Copy lookup.view from a search hit or `list_chats` row; id is a message ID, not a chat ID.
-    id: String,
-    /// Number of adjacent messages on each side (default 0); message bodies are never truncated.
-    context: Option<u32>,
-    /// Publishing node ID only for evidence retrieved from the shared index.
-    /// Omit for local evidence, even when it includes this machine's `node_id`.
-    shared: Option<String>,
-}
-
-#[derive(Deserialize, serde::Serialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
 struct ListAttachments {
     message_id: String,
     shared: Option<String>,
@@ -180,25 +168,8 @@ struct GetAttachment {
     shared: Option<String>,
 }
 
-#[derive(Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct QuerySilver {
-    /// Typed, declarative query. Preferred over sql: it cannot name tables,
-    /// columns or SQL fragments and works the same way for shared silver.
-    request: Option<crate::silver_query::Request>,
-    /// One read-only SQL statement over local silver. Local diagnostics only.
-    sql: Option<String>,
-    /// Query the configured shared index instead of local silver. Requires
-    /// request; SQL is never sent to another machine.
-    #[serde(default)]
-    shared: bool,
-    /// Shared node to read; defaults to this node and must belong to the
-    /// token's group. Requires shared.
-    #[serde(default)]
-    node: Option<String>,
-    /// Maximum rows in sql mode; request carries its own limit.
-    limit: Option<usize>,
-}
+mod analytics;
+use analytics::{QuerySilver, View};
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -800,6 +771,27 @@ impl Mash {
                 "provide exactly one of request or sql",
             )]),
         }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, destructive_hint = false),
+        description = "Describe Mashlytics analytical views and their columns. Use these documented views for read-only analytical SQL over canonical silver history."
+    )]
+    async fn describe_analytics(&self) -> CallToolResult {
+        self.execute(Operation::Analytics(core::insights::Request::Schema))
+            .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, destructive_hint = false),
+        description = "Run parameterized read-only analytical SQL against Mashlytics views. Returns bounded rows, source provenance and optional chart specification. Inspect describe_analytics first; source coverage and truncation must qualify conclusions."
+    )]
+    async fn query_analytics(
+        &self,
+        Parameters(input): Parameters<core::insights::Query>,
+    ) -> CallToolResult {
+        self.execute(Operation::Analytics(core::insights::Request::Query(input)))
+            .await
     }
 
     #[tool(

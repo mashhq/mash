@@ -162,6 +162,26 @@ fn browser(agent: &str) -> String {
     family.to_owned()
 }
 
+pub(crate) fn json_result(result: Result<core::Response, mash_model::AppError>) -> Response {
+    match result {
+        Ok(response) => counted(response),
+        Err(error) => {
+            let status = if error.error.retryable {
+                axum::http::StatusCode::SERVICE_UNAVAILABLE
+            } else if error.error.kind == crate::ErrorKind::NotFound {
+                axum::http::StatusCode::NOT_FOUND
+            } else {
+                axum::http::StatusCode::BAD_REQUEST
+            };
+            (
+                status,
+                axum::Json(serde_json::json!({ "error": error.error })),
+            )
+                .into_response()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

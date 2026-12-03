@@ -5,6 +5,7 @@
 pub mod openapi;
 pub use mash_model::{message_context, provider, role, tools};
 pub mod silver;
+pub use mash_storage::analytics;
 pub use mash_storage::silver_query;
 
 // View materialization, retrieval models, policies and query-oriented views.

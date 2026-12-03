@@ -12,6 +12,7 @@ use clap::{Parser, Subcommand};
 use crate::AppError;
 use crate::core::{self, IndexRequest, Operation, Paths, Request};
 
+mod analytics;
 mod help;
 use help::version_info;
 mod dashboard;
@@ -296,29 +297,7 @@ enum Command {
     /// Use --request for the typed contract (target, filter, `group_by`, order,
     /// limit) or --sql for a read-only SQL escape hatch. Stable views are
     /// chats, messages and documents.
-    Query {
-        /// SQL to run; the connection is read-only and bounded.
-        #[arg(long, required_unless_present = "request", conflicts_with = "request")]
-        sql: Option<String>,
-        /// Typed request as JSON, e.g.
-        /// '{"target":"messages","filter":{"provider":"codex"},"limit":20}'.
-        #[arg(long, conflicts_with = "sql")]
-        request: Option<String>,
-        /// Maximum rows returned in --sql mode; --request carries its own.
-        #[arg(long)]
-        limit: Option<usize>,
-        /// Query the configured shared index instead of local silver. Requires
-        /// --request; SQL is never sent to the server.
-        #[arg(long, requires = "request", conflicts_with = "sql")]
-        shared: bool,
-        /// Shared node to read; defaults to this node and must belong to the
-        /// token's group. Requires --shared.
-        #[arg(long, requires = "shared")]
-        node: Option<String>,
-        /// Wall-clock budget in seconds for local queries.
-        #[arg(long, default_value_t = 10)]
-        timeout_seconds: u64,
-    },
+    Query(analytics::Query),
     /// Export local silver and retained attachments to a new private directory.
     Export { directory: PathBuf },
     /// Import verified silver into a new database; project views explicitly afterward.
