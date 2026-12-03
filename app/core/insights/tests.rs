@@ -77,6 +77,23 @@ fn analytics_existing_sql_reports_and_results_remain_readable() {
     .unwrap();
     assert!(matches!(result.provenance, Provenance::Query(_)));
     assert!(result.vega_lite.is_none());
+    assert!(result.vega.is_none());
+    let mut encoded = serde_json::to_value(result).unwrap();
+    encoded["visualization"] = serde_json::json!({
+        "type": "wordcloud", "x": "term", "y": "weight",
+        "color": "topic_id", "color_domain": ["theme-1"], "title": null
+    });
+    encoded["vega"] = serde_json::json!({
+        "$schema": "https://vega.github.io/schema/vega/v5.json",
+        "data": [{"name": "terms", "values": [{"term": "testing", "weight": 0.125}]}],
+        "marks": []
+    });
+    let wordcloud: ResultSet = serde_json::from_value(encoded.clone()).unwrap();
+    assert!(matches!(
+        wordcloud.visualization.as_ref().unwrap().kind,
+        ChartKind::Wordcloud
+    ));
+    assert_eq!(serde_json::to_value(wordcloud).unwrap(), encoded);
 }
 
 #[tokio::test]
