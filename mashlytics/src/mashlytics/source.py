@@ -13,11 +13,17 @@ MAX_SOURCE_BYTES = 256 * 1024 * 1024
 
 
 def read_snapshot(
-    executable: str, config: str | Path | None, *, shared: bool = False
+    executable: str,
+    config: str | Path | None,
+    *,
+    database: str | Path | None = None,
+    shared: bool = False,
 ) -> Snapshot:
     command = [executable]
     if config is not None:
         command.extend(["--config", str(config)])
+    if database is not None:
+        command.extend(["--db", str(database)])
     command.extend(["query", "--analytics-source"])
     if shared:
         command.append("--shared")
