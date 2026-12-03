@@ -111,9 +111,16 @@ export function themedSpec(
   });
   const styles = getComputedStyle(host);
   const token = (name: string) => styles.getPropertyValue(name).trim();
-  const colors = ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5", "--chart-6"].map(
-    token,
-  );
+  const colors = [
+    "--chart-1",
+    "--chart-2",
+    "--chart-3",
+    "--chart-4",
+    "--chart-5",
+    "--chart-6",
+    "--chart-7",
+    "--chart-8",
+  ].map(token);
   const labelExpr = `${JSON.stringify(Object.fromEntries(Object.entries(agents).map(([id, agent]) => [id, agent.name])))}[datum.label] || datum.label`;
   // Vega-Lite compiles the grammar. The boundary above restricts its IO.
   const definition: TopLevelSpec = {
@@ -143,7 +150,10 @@ export function themedSpec(
             labelColor: token("--text-muted"),
             titleColor: token("--text-body"),
             orient: "bottom",
-            labelLimit: 180,
+            columns: Math.max(1, Math.floor(width / 160)),
+            columnPadding: 12,
+            rowPadding: 8,
+            labelLimit: 130,
           }
         : { disable: true },
       title: { color: token("--text-strong") },
