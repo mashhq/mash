@@ -1154,7 +1154,8 @@
           "line",
           "scatter",
           "heatmap",
-          "stacked_bar"
+          "stacked_bar",
+          "wordcloud"
         ],
         "type": "string"
       },
@@ -6816,6 +6817,13 @@
           },
           "truncated": {
             "type": "boolean"
+          },
+          "vega": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "vega_lite": {
             "additionalProperties": true,
