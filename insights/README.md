@@ -273,11 +273,19 @@ excluded topics. Surviving mixture weights are never renormalized.
 controls charts. A `DisplayLabel(signature=..., label=...)` applies only to the
 matching result signature. `result.with_presentation(presentation)` returns a
 copy with regenerated charts and preserved measured summaries and memberships.
+Its chart helpers retain that styling after serialization. Pass an explicit
+`presentation=AnalysisPresentation()` to a helper to restore default styling.
 Discovered-result signatures round weights to ten decimal places to tolerate
 numerical serialization noise. Reported scores retain full precision.
 Save presentation in `Definition.analysis_presentation` to retain it on refresh.
 Each rendered chart records its display settings in `provenance.presentation`,
 including signature-bound names and visibility choices.
+Set `wordcloud_color_mode="multicolor"` to cycle through the chart palette.
+Use `word_colors=[WordColor(term="search", color="#85b8cc")]` to assign a
+color to an exact displayed word or phrase. Overrides take precedence in both
+single-color and multicolor modes. Colors are decorative. Word sizes continue
+to show measured association. Overrides accept up to 100 unique, case-sensitive
+terms of 1–200 characters and six-digit hexadecimal colors.
 The [Themes guide](../docs/themes.md#analyse-with-python) has worked examples.
 
 ## Shared chart rendering

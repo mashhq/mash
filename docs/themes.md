@@ -119,6 +119,11 @@ ungrouped points while retaining their counts, show excluded themes, and give
 a theme or group a display name. Names follow the exact result they describe,
 so a changed membership can require a new name.
 
+Word clouds offer a single accent or a multicolor palette. You can also choose
+colors for individual words or phrases. These choices are saved with the view
+and included in chart exports. Word size continues to show association, while
+color lets you style the cloud and emphasize words you choose.
+
 After changing settings, compare the previous and current counts and evidence.
 Comparisons are available while both results refer to the same source
 revisions. Changes to source history clear that comparison.
@@ -174,6 +179,23 @@ The returned terms can account for only part of that total. Results from older
 versions may have an empty `terms` list. Run the analysis again to obtain
 their weights. Word-cloud placement can vary with fonts and the rendering
 environment. The measured weights and source references remain reproducible.
+
+Color a cloud and emphasize one of its measured terms.
+
+```python
+theme = themes.topics[0]
+presentation = insights.AnalysisPresentation(
+    wordcloud_color_mode="multicolor",
+    word_colors=[
+        insights.WordColor(term=theme.terms[0].term, color="#85b8cc"),
+    ],
+)
+styled = themes.with_presentation(presentation)
+styled.wordcloud(theme.id).save("theme-colored.svg")
+```
+
+Color overrides match displayed words and phrases exactly, including case.
+Changing colors regenerates the chart from the existing result.
 
 Use typed controls to clean the input and require meaningful support.
 
