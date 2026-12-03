@@ -62,31 +62,49 @@ impl Selection {
 
     pub(super) fn for_metadata(&self, chats: &[Chat]) -> Self {
         let mut selected = self.clone();
-        if let Some(projects) = &self.projects {
-            // Project labels are masked at the canonical boundary. Match those
-            // labels before resolving IDs, so filtering agrees with Python.
-            selected.chats = Some(
-                chats
-                    .iter()
-                    .filter(|chat| {
+        // Resolve masked labels and source-qualified identities before reading
+        // bodies. The SQL can then seek through the existing chat index.
+        selected.chats = Some(
+            chats
+                .iter()
+                .filter(|chat| {
+                    self.projects.as_ref().is_none_or(|projects| {
                         chat.project
                             .as_ref()
                             .is_some_and(|project| projects.contains(project))
-                            && self.chats.as_ref().is_none_or(|references| {
-                                references.iter().any(|reference| {
-                                    reference.source_id == chat.source_id
-                                        && reference.chat_id == chat.id
-                                })
-                            })
                     })
-                    .map(|chat| ChatRef {
-                        source_id: chat.source_id.clone(),
-                        chat_id: chat.id.clone(),
+                })
+                .filter(|chat| {
+                    self.sources
+                        .as_ref()
+                        .is_none_or(|sources| sources.contains(&chat.source_id))
+                })
+                .filter(|chat| {
+                    self.agents
+                        .as_ref()
+                        .is_none_or(|agents| agents.contains(&chat.agent))
+                })
+                .filter(|chat| {
+                    self.chats.as_ref().is_none_or(|references| {
+                        references.iter().any(|reference| {
+                            reference.source_id == chat.source_id && reference.chat_id == chat.id
+                        })
                     })
-                    .collect(),
-            );
-            selected.projects = None;
-        }
+                })
+                .filter(|chat| {
+                    self.turns.as_ref().is_none_or(|references| {
+                        references.iter().any(|reference| {
+                            reference.source_id == chat.source_id && reference.chat_id == chat.id
+                        })
+                    })
+                })
+                .map(|chat| ChatRef {
+                    source_id: chat.source_id.clone(),
+                    chat_id: chat.id.clone(),
+                })
+                .collect(),
+        );
+        selected.projects = None;
         selected
     }
 }
@@ -94,13 +112,10 @@ impl Selection {
 // Every value comes from bound JSON. Unknown dates are retained so Python can
 // report their exclusion, and metadata validates references before modelling.
 pub(super) const MESSAGES: &str = "SELECT m.id,m.chat_id,m.turn_id,m.ordinal,m.role,m.content,m.created_at
- FROM messages m JOIN chats c ON c.id=m.chat_id
+ FROM json_each(?1,'$.chats') selected CROSS JOIN messages m
+ ON m.chat_id=selected.value->>'$.chat_id'
  WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=m.chat_id)
  AND (m.role='user' OR (json_extract(?1,'$.text')='dialogue' AND m.role='assistant'))
- AND (json_extract(?1,'$.sources') IS NULL OR ?2 IN (SELECT value FROM json_each(?1,'$.sources')))
- AND (json_extract(?1,'$.agents') IS NULL OR c.provider IN (SELECT value FROM json_each(?1,'$.agents')))
- AND (json_extract(?1,'$.chats') IS NULL OR m.chat_id IN
-   (SELECT value->>'$.chat_id' FROM json_each(?1,'$.chats') WHERE value->>'$.source_id'=?2))
  AND (json_extract(?1,'$.turns') IS NULL OR (m.chat_id,m.turn_id) IN
    (SELECT value->>'$.chat_id',value->>'$.turn_id' FROM json_each(?1,'$.turns') WHERE value->>'$.source_id'=?2))
  AND (m.created_at IS NULL OR json_extract(?1,'$.start') IS NULL OR m.created_at>=json_extract(?1,'$.start'))
