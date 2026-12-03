@@ -1,7 +1,7 @@
 from xml.etree import ElementTree
 
 import pytest
-import vl_convert
+from vl_convert import vl_convert
 
 from mash.insights import AnalyticsError, connect
 

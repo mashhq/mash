@@ -172,6 +172,12 @@ def topics(prepared: PreparedAnalysis, options: AnalysisOptions) -> TopicResult:
         warnings=notices,
     )
     result.charts = {"summary": result.table(), "timeline": result.timeline()}
+    result.charts.update(
+        {
+            f"wordcloud:{topic.id}": result.wordcloud(topic.id).result
+            for topic in result.topics
+        }
+    )
     return result
 
 
