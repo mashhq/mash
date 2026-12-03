@@ -244,8 +244,12 @@ const [first] = surfaces;
     transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1);
     content: "";
   }
-  .dock:hover::after {
-    opacity: 1;
+  /* Only a mouse moves the spotlight: a finger's tap would leave it on, in
+     the middle of the dock. */
+  @media (hover: hover) and (pointer: fine) {
+    .dock:hover::after {
+      opacity: 1;
+    }
   }
   .dock a {
     display: grid;

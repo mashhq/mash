@@ -29,7 +29,6 @@ gsap.registerPlugin(ScrollTrigger);
 export function mountMotion(page: ParentNode): Stop {
   const top = page.querySelector<HTMLElement>(".mash-hero");
   const welcome = page.querySelector<HTMLElement>(".mash-welcome");
-  let entered = false;
   const media = gsap.matchMedia();
   media.add(
     {
@@ -42,10 +41,7 @@ export function mountMotion(page: ParentNode): Stop {
       const wide = Boolean(conditions.wide);
       const screen: Screen = { wide, pins: wide && Boolean(conditions.tall) };
       const stops: Stop[] = [];
-      // The hero's entrance plays once, however the window is resized afterwards.
-      if (top) hero(top, screen, !entered);
-      entered = true;
-      if (top) delete top.dataset.motion;
+      if (top) hero(top, screen);
       if (welcome) {
         const band = (id: string) => welcome.querySelector<HTMLElement>(`#${id}`);
         const list = welcome.querySelector<HTMLElement>(".mash-agents ul");

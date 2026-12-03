@@ -27,22 +27,6 @@ const raycastMark = raycast
 ---
 
 <div class="mash-hero">
-  {/* The entrance belongs to the page's motion (motion.ts). This marks the
-      hero as waiting for it before the copy is drawn, so the copy does not
-      show and then hide; if the motion has not started in three seconds the
-      mark is dropped and the copy simply shows. Without scripting nothing
-      is marked. */}
-  <script is:inline data-astro-rerun>
-    {
-      const hero = document.currentScript?.parentElement ?? document.querySelector(".mash-hero");
-      if (hero) {
-        hero.dataset.motion = "pending";
-        setTimeout(() => {
-          if (hero.dataset.motion === "pending") delete hero.dataset.motion;
-        }, 3000);
-      }
-    }
-  </script>
   <div class="light" aria-hidden="true">
     <i class="streak s1"></i><i class="streak s2"></i><i class="streak s3"></i><i class="streak s4"></i>
     <i class="veil"></i>
@@ -275,13 +259,51 @@ const raycastMark = raycast
     stroke-dasharray: 310;
     stroke-dashoffset: 0;
   }
-  .mash-hero[data-motion="pending"] .draw {
-    stroke-dashoffset: 310;
+  /* The entrance: the app icon settles, the headline rises a line at a time,
+     the stroke is drawn under its word, and the rest follows. It is the
+     stylesheet's own, so it starts with the first paint and waits for no
+     script; each part ends as the stylesheet draws it. */
+  @keyframes hero-settle {
+    from {
+      opacity: 0;
+      scale: 0.92;
+    }
   }
-  /* Waiting for the entrance: only the script sets this, and it or the
-     motion takes it away again. */
-  .mash-hero[data-motion="pending"] :is(:global(.hero-icon), h1 > span, .tagline, .actions, .download-note) {
-    opacity: 0;
+  @keyframes hero-rise {
+    from {
+      opacity: 0;
+      translate: 0 1.25rem;
+    }
+  }
+  @keyframes hero-draw {
+    from {
+      stroke-dashoffset: 310;
+    }
+  }
+  .copy > :global(.hero-icon) {
+    animation: hero-settle 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  h1 > span,
+  .tagline,
+  .actions,
+  .download-note {
+    animation: hero-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  h1 > span:nth-child(1) {
+    animation-delay: 0.05s;
+  }
+  h1 > span:nth-child(2) {
+    animation-delay: 0.12s;
+  }
+  .tagline {
+    animation-delay: 0.2s;
+  }
+  .actions,
+  .download-note {
+    animation-delay: 0.26s;
+  }
+  .draw {
+    animation: hero-draw 0.6s cubic-bezier(0.65, 0, 0.35, 1) 0.55s backwards;
   }
   .tagline {
     max-width: 42.5rem;

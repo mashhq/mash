@@ -175,7 +175,10 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   motion storyboard on the design canvas. `site/src/welcome.ts` fetches that
   script on this page only, after the page is drawn; no other page loads GSAP.
   - The hero's app icon settles and its headline rises a line at a time on
-    load; the pools of butter light drift a few pixels.
+    load. This entrance is the stylesheet's own (`Hero.astro`), so it starts
+    with the first paint and does not wait for the motion script, which
+    arrives a second or more later on a slow phone. The script only drifts
+    the pools of butter light a few pixels.
     The stroke under the headline's last line is the icons' deep butter
     (`--butter-icon`, 4.0:1 on the page) in light, because the brand's
     butter is only about 1.5:1 there, and the brand's butter in dark.

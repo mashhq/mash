@@ -171,7 +171,7 @@ export function mountSurfaces(root: HTMLElement): () => void {
   const onOut = () => label(current);
   /** Moves the dock's spotlight under the pointer. */
   const onMove = (event: PointerEvent) => {
-    if (!dock) return;
+    if (!dock || event.pointerType !== "mouse") return;
     const box = dock.getBoundingClientRect();
     dock.style.setProperty("--spot-x", `${event.clientX - box.left}px`);
     dock.style.setProperty("--spot-y", `${event.clientY - box.top}px`);
