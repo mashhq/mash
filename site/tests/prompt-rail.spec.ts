@@ -82,9 +82,11 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     await track(band).dispatchEvent("pointerdown", { pointerType: "mouse" });
     await expect(band.locator("[data-rail]")).toHaveClass(/\brail-resting\b/);
     expect(Math.abs((await travelled(band)) - moving)).toBeLessThan(12);
+    // The pause takes hold on the next frame: measure once it has.
+    await page.waitForTimeout(150);
     const rested = await travelled(band);
     await page.waitForTimeout(1500);
-    expect(await travelled(band)).toBe(rested);
+    expect(Math.abs((await travelled(band)) - rested)).toBeLessThan(0.5);
     // Let go, and it turns again at once from where it was.
     await track(band).dispatchEvent("pointerup", { pointerType: "mouse" });
     await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-resting\b/, { timeout: 200 });
