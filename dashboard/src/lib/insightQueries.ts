@@ -101,7 +101,7 @@ export function builtInQuery(report: string, filters: InsightFilters): InsightQu
 export function repeatedEvidenceQuery(filters: InsightFilters, instruction: string): InsightQuery {
   const { clause, parameters } = where(filters);
   return {
-    sql: `SELECT c.id AS chat_id, s.node AS node_id, m.id AS message_id, c.title, c.agent, c.project, m.created_at\nFROM messages m\nJOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id\nJOIN sources s ON s.id = c.source_id\nWHERE m.role = 'user' AND m.content = $instruction AND ${clause}\nORDER BY m.created_at DESC`,
+    sql: `SELECT c.id AS chat_id, s.node AS node_id, m.id AS message_id, m.source_id AS source_id, c.title, c.agent, c.project, m.created_at\nFROM messages m\nJOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id\nJOIN sources s ON s.id = c.source_id\nWHERE m.role = 'user' AND m.content = $instruction AND ${clause}\nORDER BY m.created_at DESC`,
     parameters: { ...parameters, instruction },
   };
 }

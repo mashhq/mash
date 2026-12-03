@@ -58,6 +58,33 @@ export type ReportAction =
       readonly name: string;
     };
 
+export function previousPeriodParameters(
+  parameters: Readonly<Record<string, Scalar>>,
+  period: ReportPeriod | null,
+  timeZone: string,
+): Readonly<Record<string, Scalar>> {
+  const from = new Date(String(parameters.from)).getTime();
+  const to = new Date(String(parameters.to)).getTime();
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from)
+    throw new Error("This query needs valid $from and $to date parameters to compare periods.");
+  if (!period)
+    return {
+      ...parameters,
+      from: new Date(from - (to - from)).toISOString(),
+      to: new Date(from).toISOString(),
+    };
+  const days =
+    period.mode === "rolling"
+      ? period.days
+      : parseDate(period.end).compare(parseDate(period.start));
+  const start = parseAbsolute(new Date(from).toISOString(), timeZone);
+  return {
+    ...parameters,
+    from: start.subtract({ days }).toAbsoluteString(),
+    to: start.toAbsoluteString(),
+  };
+}
+
 function integer(value: unknown): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1)
     throw new Error("Mash returned an invalid report revision or period.");
@@ -113,3 +140,5 @@ export const reportListOptions = queryOptions({
   queryKey: ["insights", "reports"],
   queryFn: ({ signal }) => reportAction({ action: "list" }, signal),
 });
+
+import { parseAbsolute, parseDate } from "@internationalized/date";

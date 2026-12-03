@@ -8,6 +8,7 @@ import type { InsightFilters } from "../lib/insightQueries";
 import { onChange } from "../lib/live";
 import { chatHref } from "../lib/route.svelte";
 import CommandCopy from "./CommandCopy.svelte";
+import InsightActions from "./InsightActions.svelte";
 import InsightChart from "./InsightChart.svelte";
 
 let {
@@ -113,13 +114,14 @@ function continuation(index: number): string {
         {/if}
         <details><summary>{group.evidence.length} supporting messages</summary>{#each group.evidence as item, i (i)}<blockquote><p>{item.quote}</p><a href={chatHref(item.chat_id, result.sources.find((source) => source.id === item.source_id)?.node ?? "", item.message_id, scope === "shared")}>Open conversation</a></blockquote>{/each}</details>
         <details><summary>Continue this work in an agent</summary><CommandCopy text={continuation(index)} /></details>
+        {#if kind === "repeated_instructions"}<InsightActions title={group.title} instruction={group.summary} evidence={group.evidence.map((item) => ({ ...item, node: result?.sources.find((source) => source.id === item.source_id)?.node ?? "" }))} />{/if}
       </article>{/if}
     {/each}
     {#if excluded.length}<button class="btn sm" type="button" onclick={() => excluded = []}>Restore excluded findings</button>{/if}
   {/if}
 </section>
 
-<Dialog.Root bind:open={consent}><Dialog.Content class="w-[min(520px,96vw)] p-6" aria-describedby={undefined}><Dialog.Title>Send this analysis to your model?</Dialog.Title>
+<Dialog.Root bind:open={consent}><Dialog.Content class="h-fit w-[min(520px,96vw)] max-h-[90vh] overflow-auto p-6" aria-describedby={undefined}><Dialog.Title>Send this analysis to your model?</Dialog.Title>
   <p>{kind === "sql" ? "The question and analytical schema will be sent to your configured model service to draft SQL." : "Up to 80 matching dialogue messages and 64,000 characters will be sent to your configured model service. Each message is capped at 4,000 characters."}</p>
   <p>Source {scope === "shared" ? "shared index" : "this machine"} · {filters.since || "earliest"} through {filters.until || "latest"}{filters.project ? ` · ${filters.project}` : ""}{filters.agent ? ` · ${filters.agent}` : ""}{filters.machine ? ` · ${filters.machine}` : ""}</p>
   <p>This uses your configured API key. The service may charge for the request. You can review the model and key in Assistant settings.</p>

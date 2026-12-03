@@ -6,6 +6,7 @@ import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
 import * as Dialog from "$lib/components/ui/dialog";
 import * as Select from "$lib/components/ui/select";
+import type { InstructionEvidence } from "../lib/insightActions";
 import type { ChartSettings } from "../lib/insightChart";
 import {
   builtInQuery,
@@ -24,6 +25,7 @@ import {
 import { onChange } from "../lib/live";
 import { stableRead } from "../lib/queries";
 import CommandCopy from "./CommandCopy.svelte";
+import InsightActions from "./InsightActions.svelte";
 import InsightEditor from "./InsightEditor.svelte";
 import InsightFilters from "./InsightFilters.svelte";
 import InsightInterpret from "./InsightInterpret.svelte";
@@ -66,6 +68,23 @@ const evidenceResult = createQuery(() => ({
   queryFn: ({ signal }: { signal: AbortSignal }) =>
     evidence ? runInsight(evidence, signal) : Promise.reject(new Error("Choose evidence.")),
 }));
+const instruction = $derived(evidenceResult.data?.provenance.parameters.instruction);
+const instructionEvidence = $derived.by((): InstructionEvidence[] => {
+  if (!evidenceResult.data || typeof instruction !== "string") return [];
+  const columns = evidenceResult.data.columns.map((column) => column.name);
+  return evidenceResult.data.rows.flatMap((row) => {
+    const source = row[columns.indexOf("source_id")];
+    const node = row[columns.indexOf("node_id")];
+    const chat = row[columns.indexOf("chat_id")];
+    const message = row[columns.indexOf("message_id")];
+    return typeof source === "string" &&
+      typeof node === "string" &&
+      typeof chat === "string" &&
+      typeof message === "string"
+      ? [{ source_id: source, node, chat_id: chat, message_id: message, quote: instruction }]
+      : [];
+  });
+});
 let displayed = $state<InsightResult | null>(null);
 $effect(() => {
   if (result.data) displayed = result.data;
@@ -187,7 +206,7 @@ function showEvidence(row: number): void {
 
 {#if saving}<InsightSave query={saving} onclose={() => saving = null} onsaved={(report) => { savedNotice = `Saved ${report.definition.name}.`; saving = null; void client.invalidateQueries({ queryKey: reportListOptions.queryKey }); }} />{/if}
 
-<Dialog.Root bind:open={evidenceOpen}><Dialog.Content class="w-[min(900px,96vw)] max-h-[90vh] overflow-auto p-5" aria-describedby={undefined}><div class="section-heading"><Dialog.Title>Supporting conversations</Dialog.Title><Dialog.Close class="btn icon" aria-label="Close evidence"><Icon icon={XIcon} size={16} /></Dialog.Close></div><QueryError title="Could not read evidence" query={evidenceResult} />{#if evidenceResult.isFetching}<p>Loading conversations…</p>{:else if evidenceResult.data}<InsightTable result={evidenceResult.data} shared={scope === "shared"} />{/if}</Dialog.Content></Dialog.Root>
+<Dialog.Root bind:open={evidenceOpen}><Dialog.Content class="h-fit w-[min(900px,96vw)] max-h-[90vh] overflow-auto p-5" aria-describedby={undefined}><div class="section-heading"><Dialog.Title>Supporting conversations</Dialog.Title><Dialog.Close class="btn icon" aria-label="Close evidence"><Icon icon={XIcon} size={16} /></Dialog.Close></div><QueryError title="Could not read evidence" query={evidenceResult} />{#if evidenceResult.isFetching}<p>Loading conversations…</p>{:else if evidenceResult.data}<InsightTable result={evidenceResult.data} shared={scope === "shared"} />{#if typeof instruction === "string"}<p>{instruction}</p><InsightActions title="Reusable guidance" {instruction} evidence={instructionEvidence} />{/if}{/if}</Dialog.Content></Dialog.Root>
 
 <style>
   .insights { display: grid; gap: 24px; min-width: 0; padding-bottom: 30px; }
