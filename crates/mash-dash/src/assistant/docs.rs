@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 
 /// The guides, each with the page it is published at on the documentation
 /// site.
-const GUIDES: [(&str, &str, &str); 23] = [
+const GUIDES: [(&str, &str, &str); 24] = [
     (
         "quick-start",
         "Quick start",
@@ -67,6 +67,11 @@ const GUIDES: [(&str, &str, &str); 23] = [
         "insights",
         "Explore your history with Insights",
         include_str!("../../../../docs/insights.md"),
+    ),
+    (
+        "themes",
+        "Find themes and related chats",
+        include_str!("../../../../docs/themes.md"),
     ),
     (
         "dashboard-access",
@@ -386,6 +391,8 @@ mod tests {
     fn dashboard_task_guides_are_available() {
         assert!(page("insights"));
         assert!(look_up("", "insights").contains("just analytics-install"));
+        assert!(page("themes"));
+        assert!(look_up("", "themes").contains("Recurring themes"));
         assert!(page("mashy") && page("dashboard-access"));
         assert!(look_up("", "mashy").contains("API key"));
         assert!(look_up("", "dashboard-access").contains("mash dash remote"));
