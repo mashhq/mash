@@ -49,12 +49,8 @@ const OUT_OF_ROOM: &str =
 const NOTHING_TO_SAY: &str =
     "I couldn’t get to an answer in the lookups I had. Try asking about something narrower.";
 
-static CLIENT: LazyLock<Result<reqwest::Client, reqwest::Error>> = LazyLock::new(|| {
-    reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .connect_timeout(Duration::from_secs(10))
-        .build()
-});
+mod client;
+pub(super) use client::CLIENT;
 
 /// Whether this dashboard has an assistant.
 #[derive(serde::Serialize, schemars::JsonSchema)]
