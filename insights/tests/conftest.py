@@ -1,7 +1,7 @@
 import pytest
 
-from mashlytics import Snapshot
-from mashlytics.models import Chat, Evidence, Memory, Message, Source, Turn
+from mash_insights import Snapshot
+from mash_insights.models import Chat, Evidence, Memory, Message, Source, Turn
 
 
 @pytest.fixture

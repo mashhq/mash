@@ -163,10 +163,33 @@ async function fixture(page: Page): Promise<void> {
   });
 }
 
+test("offers Mash Insights setup when the optional runtime is unavailable", async ({ page }) => {
+  await fixture(page);
+  await page.route("**/api/insights/status", (route) =>
+    route.fulfill({
+      json: {
+        available: false,
+        message: "Mash Insights is unavailable.",
+        default_scope: "local",
+        shared_available: false,
+      },
+    }),
+  );
+  await page.goto("/#/insights");
+  await expect(page.getByRole("heading", { name: "Set up Mash Insights" })).toBeVisible();
+  await expect(page.getByText("just analytics-install", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Read the Insights setup guide" })).toHaveAttribute(
+    "href",
+    "https://getmash.io/insights/",
+  );
+  await expect(page.getByText(/Mashlytics|Powered by/i)).toHaveCount(0);
+});
+
 test("shows a chart, traces evidence and saves an inspectable rolling report", async ({ page }) => {
   await fixture(page);
   await page.goto("/#/insights");
   await expect(page.getByRole("img", { name: "Conversations by week" })).toBeVisible();
+  await expect(page.getByText(/Mashlytics|Powered by/i)).toHaveCount(0);
   await page.getByRole("button", { name: "2026-11-02, codex, 12", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("Ship the release");
   await expect(page.getByRole("link", { name: "Open conversation" })).toHaveAttribute(

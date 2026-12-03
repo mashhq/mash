@@ -4,7 +4,7 @@ pub(super) struct Query {
     /// SQL to run; the connection is read-only and bounded.
     #[arg(long, required_unless_present_any = ["request", "analytics_source"], conflicts_with_all = ["request", "analytics_source"])]
     pub(super) sql: Option<String>,
-    /// Complete read-only canonical snapshot for Mashlytics, with source revisions.
+    /// Complete read-only canonical snapshot for Mash Insights, with source revisions.
     #[arg(long, conflicts_with_all = ["sql", "request", "limit", "node"])]
     pub(super) analytics_source: bool,
     /// Typed request as JSON, e.g.

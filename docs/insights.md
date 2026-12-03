@@ -1,13 +1,13 @@
-# Explore your history with Insights
+# Explore your history with Mash Insights
 
 Open **Insights** in the Mash dashboard to chart activity across agents,
 projects and machines. Use **Explore** to ask a quantitative question with
-SQL, choose a chart and save the query as a report. Mashlytics, an optional
-Python component, runs those queries locally.
+SQL, choose a chart and save the query as a report. The optional Insights
+runtime runs those queries locally and includes a Python SDK.
 
-## Install Mashlytics
+## Install Insights
 
-Mashlytics currently installs from a source checkout of Mash. It requires
+The Insights runtime currently installs from a source checkout of Mash. It requires
 Python 3.12 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 From the checkout's root, run the following command and restart the dashboard.
 
@@ -15,7 +15,7 @@ From the checkout's root, run the following command and restart the dashboard.
 just analytics-install
 ```
 
-This installs the `mashlytics` executable and its Python dependencies in a
+This installs the `mash-insights` executable and its Python dependencies in a
 uv-managed environment. Your Mash binary must come from the same checkout so
 it provides the analytical data interface. Follow the [source build
 instructions](install-methods.md#build-from-source) if needed.
@@ -25,7 +25,7 @@ configuration. Use the actual path shown by `uv tool dir --bin`.
 
 ```toml
 [analytics]
-executable = "/home/you/.local/bin/mashlytics"
+executable = "/home/you/.local/bin/mash-insights"
 ```
 
 Ordinary activity charts and SQL need no model service or API key. Optional
@@ -88,15 +88,15 @@ displayed analytical results so you can request an updated view.
 Add the package from your checkout to your own Python project.
 
 ```sh
-uv add /path/to/mash/mashlytics
+uv add /path/to/mash/insights
 ```
 
 Run the same analytical query from a script or notebook.
 
 ```python
-import mashlytics
+import mash_insights
 
-with mashlytics.connect() as mash:
+with mash_insights.connect() as mash:
     activity = mash.sql(
         """
         SELECT agent, count(*) AS conversations
@@ -125,13 +125,13 @@ Joins use both `source_id` and the row's ID to keep machines distinct. Timestamp
 columns include their time zone. Missing timestamps remain null.
 
 A connection holds one fixed snapshot. Open a new connection to read updated
-history. Use `mashlytics.connect(shared=True)` to query the configured shared
+history. Use `mash_insights.connect(shared=True)` to query the configured shared
 group. The analytical views have a versioned contract independent of the
 underlying storage schema.
 
 ## Ask an agent
 
-With Mashlytics installed and the [Mash plugin](plugin.md) connected, ask
+With Insights installed and the [Mash plugin](plugin.md) connected, ask
 “Chart my conversations by agent this month” or use `/mash:analyze`. The agent
 can discover the schema and run bounded queries through `describe_analytics`
 and `query_analytics`. It returns data and a chart specification; display
@@ -140,8 +140,8 @@ depends on the agent's host. Open Insights to explore the chart interactively.
 ## Remove the optional runtime
 
 ```sh
-uv tool uninstall mashlytics
+uv tool uninstall mash-insights
 ```
 
 Your indexed conversations remain available through Mash's history features.
-Saved report definitions remain available if you reinstall Mashlytics.
+Saved report definitions remain available if you reinstall Insights.

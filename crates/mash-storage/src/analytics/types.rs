@@ -1,4 +1,4 @@
-//! Versioned canonical input to Mashlytics. No provider storage fields cross this boundary.
+//! Versioned canonical input to Mash Insights. No provider storage fields cross this boundary.
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

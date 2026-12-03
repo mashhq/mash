@@ -44,7 +44,9 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Mashlytics analytical JSON runtime")
+    parser = argparse.ArgumentParser(
+        description="Mash Insights analytical JSON runtime"
+    )
     parser.add_argument("--reports-dir", type=Path)
     arguments = parser.parse_args()
     try:

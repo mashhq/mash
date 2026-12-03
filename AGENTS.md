@@ -132,8 +132,9 @@ this to another agent.
   shims, alternate output modes, or a TUI. Portable silver export/import
   is supported; exclude deployment credentials, models and provider files.
   Clearly document that exports preserve sensitive canonical history.
-- Mashlytics is the optional Python/DuckDB analytical engine and SDK powering
-  Mash Insights, dashboard queries and analytical MCP tools. Its data comes
+- Mash Insights uses the optional Python/DuckDB analytical engine and SDK in
+  `insights/`, installed as `mash-insights` and imported as `mash_insights`.
+  The engine powers dashboard queries and analytical MCP tools. Its data comes
   exclusively from canonical silver through Mash's Rusqlite reader, including
   the existing packed-text codec, masking and schema validation. Keep bronze,
   provider files and ingestion checkpoints outside the analytical contract.

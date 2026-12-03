@@ -25,23 +25,23 @@ pub(super) async fn invoke<T: serde::de::DeserializeOwned + Send + 'static>(
         Duration::from_millis(u64::from(timeout_ms) + 30_000),
         20 * 1024 * 1024,
     ).await.map_err(|mut error| {
-        error.error.message = format!("Mashlytics {}", error.error.message);
+        error.error.message = format!("Mash Insights {}", error.error.message);
         if error.error.kind == crate::ErrorKind::Configuration {
-            error.error.message.push_str(". Install the optional Mashlytics package and configure [analytics].executable if it is outside PATH.");
+            error.error.message.push_str(". Install the optional Mash Insights package and configure [analytics].executable if it is outside PATH.");
         }
         error
     })?;
     crate::blocking(move || {
         let response: ProcessResponse<T> = serde_json::from_slice(&output)
-            .map_err(|_| AppError::usage("Mashlytics returned an incompatible response"))?;
+            .map_err(|_| AppError::usage("Mash Insights returned an incompatible response"))?;
         match response {
             ProcessResponse::Success { ok: true, result } => Ok(result),
             ProcessResponse::Failure { ok: false, error } => Err(AppError::usage(format!(
-                "Mashlytics {}: {}",
+                "Mash Insights {}: {}",
                 error.code, error.message
             ))),
             _ => Err(AppError::usage(
-                "Mashlytics returned an invalid success marker",
+                "Mash Insights returned an invalid success marker",
             )),
         }
     })

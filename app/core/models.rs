@@ -148,7 +148,7 @@ pub enum Operation {
         limit: usize,
         timeout_seconds: u64,
     },
-    /// Complete canonical source for the optional Mashlytics engine.
+    /// Complete canonical source for the optional Mash Insights engine.
     AnalyticsSource {
         shared: bool,
     },

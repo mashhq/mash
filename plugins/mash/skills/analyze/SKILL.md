@@ -1,6 +1,6 @@
 ---
 name: analyze
-description: Answer quantitative questions about indexed agent history with Mashlytics SQL, evidence and charts. Use /mash:analyze or ask for activity trends, counts by agent or project, repeated instructions, or a reproducible analysis of past chats.
+description: Answer quantitative questions about indexed agent history with Mash Insights SQL, evidence and charts. Use /mash:analyze or ask for activity trends, counts by agent or project, repeated instructions, or a reproducible analysis of past chats.
 ---
 
 # Analyze indexed agent history
@@ -39,7 +39,7 @@ Show which excerpts will be sent before running that optional analysis.
 
 Use a chart when it makes the answer easier to understand. Specify the chart's
 type and result-column names through `query_analytics`; the dashboard renders
-that specification. For requested standalone files, the optional Mashlytics
+that specification. For requested standalone files, the optional Mash Insights
 Python SDK can export SVG, PNG, offline HTML and CSV from the same query.
 Say when the host only exposes the chart specification and data.
 

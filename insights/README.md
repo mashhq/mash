@@ -1,27 +1,28 @@
-# Mashlytics
+# Mash Insights
 
-Mashlytics powers read-only analytical SQL and charts over Mash's canonical
-silver history. It obtains a typed snapshot from `mash query --analytics-source`
+The Python SDK for Mash Insights provides read-only analytical SQL and charts
+over Mash's canonical silver history. It obtains a typed snapshot from
+`mash query --analytics-source`
 and queries documented logical tables in an isolated in-memory DuckDB database.
 
 ## Install from this checkout
 
 ```sh
-uv tool install ./mashlytics
+uv tool install ./insights
 ```
 
 For notebook or script use, add the local package to your Python project.
 
 ```sh
-uv add ./mashlytics
+uv add ./insights
 ```
 
 ## Query and chart
 
 ```python
-import mashlytics
+import mash_insights
 
-with mashlytics.connect() as mash:
+with mash_insights.connect() as mash:
     print(mash.tables())
     print(mash.describe("chats"))
     activity = mash.sql(
@@ -87,7 +88,7 @@ calling application. Updates and deletion require the current report revision.
 
 ```python
 from pathlib import Path
-from mashlytics.reports import Definition, ReportStore, refresh_report
+from mash_insights.reports import Definition, ReportStore, refresh_report
 
 store = ReportStore(Path.home() / ".local" / "share" / "my-mash-reports")
 saved = store.save(
@@ -98,7 +99,7 @@ saved = store.save(
 """,
     )
 )
-with mashlytics.connect() as mash:
+with mash_insights.connect() as mash:
     refreshed = refresh_report(store, saved, mash)
     print(refreshed.result)
 ```
@@ -110,7 +111,7 @@ and `store.delete(id, revision)` manage the same definitions used by Insights.
 
 ## Process integration
 
-The `mashlytics` executable and `python -m mashlytics` read one JSON request from
+The `mash-insights` executable and `python -m mash_insights` read one JSON request from
 stdin and emit one JSON response. A schema request is `{"operation":"schema"}`.
 A query request carries `operation`, `snapshot`, `sql`, optional `parameters`,
 `limits`, and `chart`. Errors use `{"ok":false,"error":{"code":...,"message":...}}`.
