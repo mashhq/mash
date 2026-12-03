@@ -33,6 +33,7 @@ fi
     echo 'Unexpected cargo-mutants version' >&2; exit 2;
 }
 # No arbitrary arguments: keep baseline, source isolation and bounds mandatory.
+# Source now lives in workspace libraries; the root package only contains entry points.
 config=.cargo/mutants.toml
 diff_args=()
 if [[ -n ${MASH_MUTATION_DIFF:-} ]]; then
@@ -41,21 +42,21 @@ if [[ -n ${MASH_MUTATION_DIFF:-} ]]; then
 fi
 case "${1:-}" in
     '') [[ $# == 0 ]] || exit 2 ;;
-    --list) [[ $# == 1 ]] || exit 2; exec "$tool" mutants --config "$config" "${diff_args[@]}" --list ;;
+    --list) [[ $# == 1 ]] || exit 2; exec "$tool" mutants --workspace --config "$config" "${diff_args[@]}" --list ;;
     --runtime|--list-runtime)
         [[ $# == 1 ]] || exit 2
         config=.cargo/mutants-runtime.toml
-        if [[ $1 == --list-runtime ]]; then exec "$tool" mutants --config "$config" "${diff_args[@]}" --list; fi
+        if [[ $1 == --list-runtime ]]; then exec "$tool" mutants --workspace --config "$config" "${diff_args[@]}" --list; fi
         ;;
     --services|--list-services)
         [[ $# == 1 ]] || exit 2
         config=.cargo/mutants-services.toml
-        if [[ $1 == --list-services ]]; then exec "$tool" mutants --config "$config" "${diff_args[@]}" --list; fi
+        if [[ $1 == --list-services ]]; then exec "$tool" mutants --workspace --config "$config" "${diff_args[@]}" --list; fi
         ;;
     --certification|--list-certification)
         [[ $# == 1 ]] || exit 2
         config=.cargo/mutants-certification.toml
-        if [[ $1 == --list-certification ]]; then exec "$tool" mutants --config "$config" "${diff_args[@]}" --list; fi
+        if [[ $1 == --list-certification ]]; then exec "$tool" mutants --workspace --config "$config" "${diff_args[@]}" --list; fi
         [[ -n ${MASH_TEST_QDRANT_URL:-} ]] || { echo 'Set MASH_TEST_QDRANT_URL to disposable Qdrant 1.20+' >&2; exit 2; }
         [[ -n ${MASH_TEST_QDRANT_GRPC_URL:-} ]] || { echo 'Set MASH_TEST_QDRANT_GRPC_URL to the same disposable Qdrant instance' >&2; exit 2; }
         ;;
@@ -69,5 +70,5 @@ export CARGO_INCREMENTAL=1 RUSTC_WRAPPER=
 # Serialize use of the persistent target even across separate agent sessions.
 exec 9>"$artifacts/audit.lock"
 flock 9
-exec "$tool" mutants --config "$config" "${diff_args[@]}" --jobs 1 --jobserver-tasks 4 --timeout 120 \
+exec "$tool" mutants --workspace --config "$config" "${diff_args[@]}" --jobs 1 --jobserver-tasks 4 --timeout 120 \
     --build-timeout 600 --output "$run"
