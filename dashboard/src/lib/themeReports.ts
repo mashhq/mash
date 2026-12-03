@@ -1,4 +1,5 @@
 import { insightRequest, list, object, parseParameters, type Scalar, text } from "./insights";
+import { parseThemePresentation, type ThemePresentation } from "./themeControls";
 import {
   numeric,
   parseThemeOptions,
@@ -13,6 +14,7 @@ function flag(value: unknown): boolean {
 }
 
 export interface ThemeDefinition {
+  readonly analysis_presentation?: ThemePresentation;
   readonly name: string;
   readonly collection: string;
   readonly scope: "local" | "shared";
@@ -47,6 +49,7 @@ function parseSavedTheme(value: unknown): SavedTheme {
     needs_refresh: flag(row.needs_refresh),
     result: row.result == null ? null : parseThemeResult(row.result),
     definition: {
+      analysis_presentation: parseThemePresentation(definition.analysis_presentation),
       name: text(definition.name),
       collection: text(definition.collection),
       scope: definition.scope === "shared" ? "shared" : "local",

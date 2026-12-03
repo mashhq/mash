@@ -9,6 +9,7 @@ import { activityQuery, defaultInsightFilters } from "../lib/insightQueries";
 import { type NativeRecord, parseRecordPage, type Revision } from "../lib/records";
 import type { Answer, ReadPath } from "../lib/routes";
 import { type Machine, parseMachines } from "../lib/services.svelte";
+import { defaultThemeControls } from "../lib/themeControls";
 import { defaultThemeOptions } from "../lib/themeScope";
 import { parseThemeResult } from "../lib/themes";
 import type { ChatSummary } from "../lib/types";
@@ -20,6 +21,45 @@ export const themeTopicResult = parseThemeResult(
 );
 export const themeClusterResult = parseThemeResult(
   themeFixture({ ...defaultThemeOptions(), action: "clusters", selection: {} }, now),
+);
+export const themeCategoryResult = parseThemeResult(
+  themeFixture(
+    {
+      ...defaultThemeOptions(),
+      selection: {},
+      controls: {
+        ...defaultThemeControls(),
+        categories: [
+          {
+            id: "search",
+            name: "Search and indexing",
+            description: "Improving retrieval and index speed",
+            examples: [],
+          },
+          {
+            id: "design",
+            name: "Product design",
+            description: "Improving interface design and usability",
+            examples: [],
+          },
+        ],
+      },
+    },
+    now,
+  ),
+);
+export const themeExcludedResult = parseThemeResult(
+  themeFixture(
+    {
+      ...defaultThemeOptions(),
+      selection: {},
+      controls: {
+        ...defaultThemeControls(),
+        qualification: { min_chats: 10000, min_days: 0, min_projects: 0, min_weight: 0.2 },
+      },
+    },
+    now,
+  ),
 );
 const insightQuery = activityQuery(defaultInsightFilters());
 export const insightResult = {

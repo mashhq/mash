@@ -1,0 +1,207 @@
+import { describe, expect, it } from "vitest";
+import { themeFixture } from "../demo/themes";
+import { list, object } from "./insights";
+import {
+  defaultThemeControls,
+  defaultThemePresentation,
+  parseThemeControls,
+  parseThemePresentation,
+} from "./themeControls";
+import { presentThemes, sameThemeSources } from "./themePresentation";
+import { defaultThemeOptions, themePython } from "./themeScope";
+import { parseThemeOptions, parseThemeResult } from "./themes";
+
+const options = { ...defaultThemeOptions(), selection: {} };
+const now = Date.parse("2026-12-03T12:00:00Z");
+const qualification = {
+  status: "excluded",
+  chats: 1,
+  days: 1,
+  projects: 1,
+  units: 1,
+  threshold: 0.3,
+  reasons: ["min_chats"],
+};
+
+describe("Themes controls", () => {
+  it("loads old requests and presentation with compatible defaults", () => {
+    expect(parseThemeControls(undefined)).toEqual(defaultThemeControls());
+    expect(parseThemePresentation(undefined)).toEqual(defaultThemePresentation());
+    expect(parseThemeOptions(options).controls).toBeUndefined();
+  });
+  it("round trips every control and preserves stable category identity", () => {
+    const controls = {
+      ...defaultThemeControls(),
+      topic_algorithm: "lda" as const,
+      cluster_algorithm: "hdbscan" as const,
+      min_cluster_size: 3,
+      min_samples: 2,
+      projection: "tsne" as const,
+      exclude_subagents: true,
+      exclude_repeated_paragraphs: true,
+      exclude_terms: ["run this"],
+      exclude_paths: true,
+      label_exclude_terms: ["work"],
+      label_exclude_paths: true,
+      focus: { description: "Product decisions", min_similarity: 0.4 },
+      categories: [
+        {
+          id: "design",
+          name: "Product design",
+          description: "Interface design decisions",
+          examples: ["Improving navigation"],
+        },
+      ],
+      category_threshold: 0.4,
+      qualification: { min_chats: 3, min_days: 2, min_projects: 1, min_weight: 0.2 },
+    };
+    expect(parseThemeOptions({ ...options, controls }).controls).toEqual(controls);
+  });
+  it.each([
+    { topic_algorithm: "unknown" },
+    { cluster_algorithm: "dbscan" },
+    { projection: "umap" },
+    { category_threshold: Number.NaN },
+    { category_threshold: 1.1 },
+    { qualification: { min_weight: -1 } },
+    { qualification: { min_chats: 0 } },
+    { min_samples: 0 },
+    { exclude_subagents: "true" },
+    { exclude_terms: Array(101).fill("word") },
+    { exclude_terms: [" "] },
+    { focus: { description: "", min_similarity: 0.3 } },
+    {
+      categories: [
+        { id: "x", name: "A", description: "B" },
+        { id: "x", name: "C", description: "D" },
+      ],
+    },
+  ])("rejects malformed control %j", (controls) => {
+    expect(() => parseThemeControls(controls)).toThrow();
+  });
+  it("counts Unicode characters when validating text bounds", () => {
+    expect(parseThemeControls({ exclude_terms: ["🌱".repeat(200)] }).exclude_terms).toHaveLength(1);
+    expect(() => parseThemeControls({ exclude_terms: ["🌱".repeat(201)] })).toThrow();
+  });
+  it("rejects duplicate presentation signatures", () => {
+    expect(() =>
+      parseThemePresentation({
+        labels: [
+          { signature: "a", label: "First" },
+          { signature: "a", label: "Second" },
+        ],
+      }),
+    ).toThrow();
+  });
+});
+
+describe("Themes evidence and presentation", () => {
+  it("preserves excluded topics and weak scores without renormalizing memberships", () => {
+    const fixture = themeFixture(options, now);
+    const topics = list(fixture.topics).map((topic) => ({ ...object(topic), qualification }));
+    const result = parseThemeResult({ ...fixture, topics });
+    const presented = presentThemes(result, defaultThemePresentation());
+    expect(presented.summaries).toEqual([]);
+    expect(presented.charts.summary?.rows).toEqual([]);
+    expect(presented.all_memberships).toBe(result.all_memberships);
+    const shown = presentThemes(result, { ...defaultThemePresentation(), show_excluded: true });
+    expect(shown.summaries).toHaveLength(topics.length);
+    expect(shown.charts.summary?.rows.map((row) => row[2])).toEqual(
+      result.summaries.map((topic) => topic.value),
+    );
+    for (const summary of result.summaries) {
+      expect(result.memberships[summary.id]?.every((member) => (member.weight ?? 0) >= 0.3)).toBe(
+        true,
+      );
+      expect(result.all_memberships[summary.id]?.length).toBeGreaterThan(
+        result.memberships[summary.id]?.length ?? 0,
+      );
+    }
+  });
+  it("uses matched counts and cosine scores for supplied categories", () => {
+    const controls = {
+      ...defaultThemeControls(),
+      categories: [
+        { id: "search", name: "Search", description: "Improving retrieval", examples: [] },
+      ],
+    };
+    const result = parseThemeResult(themeFixture({ ...options, controls }, now));
+    expect(result.score_kind).toBe("cosine_similarity");
+    expect(result.summaries[0]?.value).toBe(result.coverage.analysed_units);
+    const python = themePython(result, false, defaultThemePresentation());
+    expect(python).toContain("insights.AnalysisControls(");
+    expect(python).toContain('categories=[{"id": "search"');
+    expect(python).toContain('y="matched_units"');
+    expect(python).toContain('kind="line"');
+    expect(python).toContain("presentation=display");
+  });
+  it("renames only exact signature matches even when measured names duplicate", () => {
+    const fixture = themeFixture({ ...options, topic_count: 2 }, now);
+    const topics = list(fixture.topics).map((topic, index) => ({
+      ...object(topic),
+      label: "Same",
+      signature: `sig-${index}`,
+    }));
+    const result = parseThemeResult({ ...fixture, topics });
+    const view = presentThemes(result, {
+      ...defaultThemePresentation(),
+      labels: [
+        { signature: "sig-1", label: "Renamed" },
+        { signature: "stale", label: "Wrong" },
+      ],
+    });
+    expect(view.summaries.map((summary) => summary.label)).toEqual(["Same", "Renamed"]);
+    expect(view.charts.summary?.provenance?.presentation.labels).toEqual([
+      { signature: "sig-1", label: "Renamed" },
+      { signature: "stale", label: "Wrong" },
+    ]);
+    expect(view.charts.summary?.rows.map((row) => row[1])).toEqual(["Same", "Renamed"]);
+    expect(view.summaries.map((summary) => summary.terms)).toEqual(
+      result.summaries.map((summary) => summary.terms),
+    );
+    expect(result.summaries.map((summary) => summary.label)).toEqual(["Same", "Same"]);
+  });
+  it("hides ungrouped points without mutating measured membership", () => {
+    const fixture = themeFixture({ ...options, action: "clusters" }, now);
+    const members = list(fixture.membership);
+    const charts = object(fixture.charts);
+    const map = object(charts.map);
+    const rows = list(map.rows).map((row, index) =>
+      index ? row : list(row).map((value, column) => (column === 2 ? null : value)),
+    );
+    const result = parseThemeResult({
+      ...fixture,
+      ungrouped_count: 1,
+      membership: members.map((member, index) =>
+        index ? member : { ...object(member), cluster_id: null },
+      ),
+      charts: { ...charts, map: { ...map, rows } },
+    });
+    const view = presentThemes(result, { ...defaultThemePresentation(), show_ungrouped: false });
+    expect(view.charts.map?.rows.length).toBe(rows.length - 1);
+    expect(view.memberships.ungrouped).toHaveLength(1);
+    expect(result.ungrouped_count).toBe(1);
+  });
+  it("compares only identical full source revision sets", () => {
+    const sources = parseThemeResult(themeFixture(options, now)).provenance.sources;
+    expect(sameThemeSources(sources, [...sources].reverse())).toBe(true);
+    expect(
+      sameThemeSources(
+        sources,
+        sources.map((source) => ({ ...source, record_revision: "changed" })),
+      ),
+    ).toBe(false);
+    expect(
+      sameThemeSources(
+        sources,
+        sources.map((source) => ({ ...source, revision: source.revision + 1 })),
+      ),
+    ).toBe(false);
+    expect(
+      sameThemeSources(
+        sources,
+        sources.map((source) => ({ ...source, record_revision: null })),
+      ),
+    ).toBe(false);
+  });
+});

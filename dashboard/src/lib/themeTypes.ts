@@ -1,0 +1,138 @@
+import type { ChartSpec, Scalar } from "./insights";
+import type { ThemeControls, ThemePresentation } from "./themeControls";
+import type { PreparationChanges, ThemeQualification } from "./themeMetadata";
+import type { VegaChartSpec } from "./vegaChart";
+
+export interface UnitRef {
+  readonly source_id: string;
+  readonly chat_id: string;
+  readonly turn_id?: string | null;
+}
+export interface ThemeSelection {
+  readonly chats?: readonly UnitRef[] | null;
+  readonly turns?: readonly UnitRef[] | null;
+  readonly start?: string | null;
+  readonly end?: string | null;
+  readonly projects?: readonly string[] | null;
+  readonly agents?: readonly string[] | null;
+  readonly sources?: readonly string[] | null;
+}
+export interface ThemeOptions {
+  readonly controls?: ThemeControls;
+  readonly embeddings?: { readonly recipe: "configured"; readonly device: "auto" | "cpu" };
+  readonly limits?: {
+    readonly max_units: number;
+    readonly max_text_bytes: number;
+    readonly timeout_ms: number;
+    readonly max_response_bytes: number;
+  };
+  readonly action: "preview" | "topics" | "clusters";
+  readonly unit: "chat" | "turn";
+  readonly text: "user" | "dialogue";
+  readonly selection: ThemeSelection;
+  readonly topic_count: number;
+  readonly group_count: "auto" | number;
+  readonly seed: number;
+  readonly sample_size?: number | null;
+}
+export interface ThemeCoverage {
+  readonly subagent_excluded_units: number;
+  readonly cleaned_empty_units: number;
+  readonly focus_excluded_units: number;
+  readonly unclassified_units: number;
+  readonly selected_units: number;
+  readonly empty_units: number;
+  readonly eligible_units: number;
+  readonly sampled_out_units: number;
+  readonly attempted_units: number;
+  readonly unusable_units: number;
+  readonly analysed_units: number;
+  readonly unknown_time_messages: number;
+  readonly selected_messages: number;
+  readonly text_bytes: number;
+  readonly sampled: boolean;
+}
+export interface ThemeSource {
+  readonly schema_version: number | null;
+  readonly record_revision: string | null;
+  readonly id: string;
+  readonly node: string;
+  readonly revision: number;
+  readonly coverage: string;
+}
+export interface ThemePreview {
+  readonly preparation_changes: PreparationChanges;
+  readonly kind: "preview";
+  readonly snapshot_id: string;
+  readonly unit: "chat" | "turn";
+  readonly text: "user" | "dialogue";
+  readonly coverage: ThemeCoverage;
+  readonly sources: readonly ThemeSource[];
+}
+export interface ThemeMember {
+  readonly first_message_id: string | null;
+  readonly ref: UnitRef;
+  readonly title: string;
+  readonly timestamps: readonly number[];
+  readonly weight: number | null;
+  readonly cluster_id: string | null;
+  readonly x: number | null;
+  readonly y: number | null;
+}
+export interface ThemeSummary {
+  readonly signature: string | null;
+  readonly qualification: ThemeQualification | null;
+  readonly id: string;
+  readonly label: string;
+  readonly keywords: readonly string[];
+  readonly terms: readonly { readonly term: string; readonly weight: number }[];
+  readonly value: number;
+}
+export interface ThemeChart {
+  readonly provenance: ThemeProvenance | null;
+  readonly columns: readonly { readonly name: string; readonly type: string }[];
+  readonly rows: readonly (readonly Scalar[])[];
+  readonly visualization: ChartSpec | null;
+  readonly vega_lite: VegaChartSpec | null;
+  readonly vega?: VegaChartSpec | null;
+  readonly warnings: readonly string[];
+}
+export interface ThemeProvenance {
+  readonly input_fingerprint: string | null;
+  readonly precision: string;
+  readonly presentation: ThemePresentation;
+  readonly operation: "topics" | "clusters";
+  readonly snapshot_id: string;
+  readonly sources: readonly ThemeSource[];
+  readonly executed_at: string;
+  readonly run_id: string;
+  readonly request: ThemeOptions;
+  readonly algorithm: string;
+  readonly software: Readonly<Record<string, string>>;
+  readonly recipe: string;
+  readonly embedding_recipe: string | null;
+  readonly embedding_model: string | null;
+  readonly device: string;
+}
+export interface ThemeResult {
+  readonly projection: {
+    readonly method: "pca" | "tsne";
+    readonly seed: number;
+    readonly perplexity: number | null;
+  } | null;
+  readonly score_kind: "mixture" | "cosine_similarity";
+  readonly preparation_changes: PreparationChanges;
+  readonly focus_excluded: readonly { readonly member: ThemeMember; readonly similarity: number }[];
+  readonly kind: "topics" | "clusters";
+  readonly run_id: string;
+  readonly unit: "chat" | "turn";
+  readonly text: "user" | "dialogue";
+  readonly summaries: readonly ThemeSummary[];
+  readonly memberships: Readonly<Record<string, readonly ThemeMember[]>>;
+  readonly all_memberships: Readonly<Record<string, readonly ThemeMember[]>>;
+  readonly ungrouped_count: number;
+  readonly coverage: ThemeCoverage;
+  readonly provenance: ThemeProvenance;
+  readonly warnings: readonly string[];
+  readonly charts: Readonly<Record<string, ThemeChart>>;
+}
