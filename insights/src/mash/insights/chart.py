@@ -26,6 +26,17 @@ NUMERIC_TYPES = (
     "DOUBLE",
     "FLOAT",
 )
+AGENT_LABELS = {
+    "claude-code": "Claude Code",
+    "codex": "Codex",
+    "opencode": "OpenCode",
+    "copilot": "GitHub Copilot",
+    "cursor": "Cursor",
+    "antigravity": "Antigravity",
+}
+AGENT_LABEL_EXPRESSION = (
+    f"({orjson.dumps(AGENT_LABELS).decode()})[datum.label] || datum.label"
+)
 
 
 class Chart:
@@ -33,6 +44,11 @@ class Chart:
         self.result = result
         self.specification = specification
         columns = {column.name: column for column in result.columns}
+        if "__mash_row" in columns:
+            raise AnalyticsError(
+                "invalid_chart",
+                "Rename the reserved __mash_row column before creating a chart.",
+            )
         fields = [specification.x, specification.y]
         if specification.color is not None:
             fields.append(specification.color)
@@ -113,6 +129,10 @@ class Chart:
             )
         if spec.color is not None:
             channels["color"] = encoding(spec.color)
+            if channels["color"]["type"] == "nominal":
+                channels["color"]["sort"] = None
+                if spec.color_domain is not None:
+                    channels["color"]["scale"] = {"domain": spec.color_domain}
             if temporal_bars and spec.color == spec.x:
                 channels["color"] = {
                     "field": channels["x"]["field"],
@@ -148,6 +168,7 @@ class Chart:
                 "padding": 20,
                 "view": {"stroke": None},
                 "axis": {
+                    "labelExpr": AGENT_LABEL_EXPRESSION,
                     "labelColor": "#e2ddd2",
                     "titleColor": "#f3efe6",
                     "gridColor": "#38352e",
@@ -158,6 +179,7 @@ class Chart:
                     "tickColor": "#38352e",
                 },
                 "legend": {
+                    "labelExpr": AGENT_LABEL_EXPRESSION,
                     "labelColor": "#e2ddd2",
                     "titleColor": "#f3efe6",
                     "orient": "bottom",

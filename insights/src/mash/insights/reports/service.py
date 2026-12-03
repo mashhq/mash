@@ -186,6 +186,8 @@ def execute(
         )
         return ReportResponse(reports=[report])
     report = store.get(action.id)
+    if request.resolved_revision is not None:
+        store.check_revision(report, request.resolved_revision)
     if isinstance(action, RefreshReport):
         store.check_revision(report, action.expected_revision)
     if isinstance(action, RefreshReport) or (

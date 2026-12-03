@@ -2,6 +2,7 @@
 
 from .analysis.models import (
     AnalysisLimits,
+    AnalysisOptions,
     AnalysisScope,
     ChatRef,
     LocalEmbeddings,
@@ -22,6 +23,7 @@ __all__ = [
     "Snapshot",
     "connect",
     "AnalysisLimits",
+    "AnalysisOptions",
     "AnalysisScope",
     "ChatRef",
     "LocalEmbeddings",

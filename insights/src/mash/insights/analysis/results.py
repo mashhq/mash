@@ -90,6 +90,7 @@ class TopicResult(Record):
             for member, weight in zip(
                 self.units, self.topic_weights[topic_id], strict=True
             )
+            if weight > 0
         ]
         members.sort(key=lambda member: -(member.weight or 0))
         return member_page(self.run_id, topic_id, members, limit, cursor)
@@ -103,7 +104,14 @@ class TopicResult(Record):
             ],
             [[topic.id, topic.label, topic.weighted_units] for topic in self.topics],
             self.provenance,
-            ChartSpec(type="bar", x="label", y="weighted_units", title="Themes"),
+            ChartSpec(
+                type="bar",
+                x="label",
+                y="weighted_units",
+                color="label",
+                title="Themes",
+                color_domain=[topic.label for topic in self.topics],
+            ),
         )
 
     def timeline(
@@ -144,6 +152,7 @@ class TopicResult(Record):
                 x="period",
                 y="weighted_units",
                 color="label",
+                color_domain=[topic.label for topic in self.topics],
                 title="Themes over time",
             ),
         )
@@ -192,7 +201,14 @@ class ClusterResult(Record):
             [("cluster_id", "VARCHAR"), ("label", "VARCHAR"), ("unit_count", "BIGINT")],
             rows,
             self.provenance,
-            ChartSpec(type="bar", x="label", y="unit_count", title="Related chats"),
+            ChartSpec(
+                type="bar",
+                x="label",
+                y="unit_count",
+                color="label",
+                title="Related chats",
+                color_domain=[str(row[1]) for row in rows],
+            ),
         )
 
     def map(self, *, max_points: int = 2000, seed: int = 0) -> QueryResult:
@@ -231,7 +247,13 @@ class ClusterResult(Record):
             ],
             self.provenance,
             ChartSpec(
-                type="scatter", x="x", y="y", color="label", title="Related chats"
+                type="scatter",
+                x="x",
+                y="y",
+                color="label",
+                title="Related chats",
+                color_domain=[group.label for group in self.clusters]
+                + (["Ungrouped"] if self.ungrouped_count else []),
             ),
         )
         result.truncated = len(selected) < len(self.membership)

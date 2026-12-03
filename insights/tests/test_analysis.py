@@ -3,6 +3,7 @@ import threading
 import time
 from datetime import UTC, datetime
 
+import numpy as np
 import orjson
 import pytest
 from pydantic import ValidationError
@@ -14,6 +15,7 @@ from mash.insights.analysis.models import (
     AnalysisRequest,
     EmbeddingBatch,
     EmbeddingVector,
+    UnitRef,
 )
 from mash.insights.analysis.runtime import invoke
 from mash.insights.analysis.selection import prepare
@@ -21,6 +23,7 @@ from mash.insights.analysis.worker import execute
 from mash.insights.models import Chat, Message, Snapshot, Source, Turn
 from mash.insights.reports.models import (
     Definition,
+    GetReport,
     RefreshReport,
     ReportInspectRequest,
     ReportRequest,
@@ -129,6 +132,33 @@ def test_scope_dates_source_identity_and_no_tool_text(corpus):
         insights.AnalysisScope(start=datetime(2025, 1, 1))
 
 
+def test_canonical_dialogue_projection_matches_selected_reader(corpus):
+    corpus.messages[0].dialogue_text = "actual user question"
+    corpus.messages[0].content = "actual user question\nTOOL OUTPUT"
+    corpus.messages[1].dialogue_text = ""
+    corpus.messages[1].content = "TOOL OUTPUT ONLY"
+    corpus.messages[1].created_at = None
+    selected_snapshot = corpus.model_copy(deep=True)
+    selected_snapshot.messages = [
+        message.model_copy(update={"content": message.dialogue_text or message.content})
+        for message in corpus.messages
+        if message.dialogue_text != ""
+    ]
+    for message in selected_snapshot.messages:
+        message.dialogue_text = None
+    for selection in (
+        insights.AnalysisScope(),
+        insights.AnalysisScope(start=datetime(2025, 1, 1, tzinfo=UTC)),
+    ):
+        options = AnalysisOptions(action="prepare", selection=selection)
+        full = prepare(corpus, options)
+        pushed_down = prepare(selected_snapshot, options)
+        assert full == pushed_down
+        assert full.units[0].content == "actual user question"
+        assert full.coverage.unknown_time_messages == 0
+        assert all("TOOL OUTPUT" not in unit.content for unit in full.units)
+
+
 def test_role_selection_matches_pushdown_and_counts_unknown_times(corpus):
     corpus.messages[0].role = "assistant"
     corpus.messages.append(
@@ -191,7 +221,7 @@ def test_topic_mixtures_evidence_chart_and_count_validation(corpus):
     assert (
         table.vega_lite
         == table.chart(
-            kind="bar", x="label", y="weighted_units", title="Themes"
+            kind="bar", x="label", y="weighted_units", color="label", title="Themes"
         ).to_dict()
     )
     assert table.vega_lite["data"]["values"][0]["__mash_row"] == 0
@@ -247,6 +277,33 @@ def test_clusters_semantic_vectors_noise_and_identity(corpus):
         clusters(prepared, options, batch)
 
 
+def test_automatic_group_count_is_bounded(corpus, monkeypatch):
+    options = AnalysisOptions(action="clusters")
+    prepared = prepare(corpus, options)
+    prepared.units = [
+        prepared.units[0].model_copy(
+            update={
+                "ref": UnitRef(source_id="laptop", chat_id=str(index)),
+                "fingerprint": str(index),
+            }
+        )
+        for index in range(51)
+    ]
+
+    class ManyGroups:
+        def fit_predict(self, vectors):
+            return np.arange(len(vectors))
+
+    monkeypatch.setattr(
+        "mash.insights.analysis.fit.HDBSCAN", lambda **kwargs: ManyGroups()
+    )
+    batch = embeddings(prepared)
+    for index, vector in enumerate(batch.vectors):
+        vector.values = [1.0, float(index), 0.0]
+    with pytest.raises(insights.AnalyticsError, match="more than 50"):
+        clusters(prepared, options, batch)
+
+
 def test_sdk_native_work_is_cancellable_and_times_out(corpus):
     cancelled = threading.Event()
     cancelled.set()
@@ -257,7 +314,11 @@ def test_sdk_native_work_is_cancellable_and_times_out(corpus):
             session.topics(topic_count=3, limits=insights.AnalysisLimits(timeout_ms=1))
         result = session.topics(topic_count=3)
     assert result.coverage.analysed_units == 9
-    assert len(result.members(result.topics[0].id).members) == 9
+    assert 0 < len(result.members(result.topics[0].id).members) <= 9
+    assert all(
+        member.weight is not None and member.weight > 0
+        for member in result.members(result.topics[0].id).members
+    )
     started = time.monotonic()
     with pytest.raises(insights.AnalyticsError, match="time limit"):
         invoke(
@@ -282,7 +343,8 @@ def test_sdk_native_work_is_cancellable_and_times_out(corpus):
                 sys.executable,
                 "-c",
                 'import sys; print(\'{"error":{"kind":"models_missing",'
-                '"message":"Run mash models install"}}\'); sys.exit(1)',
+                '"message":"Run mash models install"}}\', file=sys.stderr); '
+                "sys.exit(1)",
             ],
             b"",
             deadline=time.monotonic() + 2,
@@ -344,3 +406,44 @@ def test_analysis_process_and_saved_definitions_do_not_persist_results(
     assert "orchard" not in (tmp_path / f"{saved.id}.json").read_text()
     with pytest.raises(ValidationError, match="exactly one"):
         Definition(name="ambiguous", sql="SELECT 1", analysis=options)
+
+
+def test_inspected_analysis_cannot_turn_into_sql_before_refresh(corpus, tmp_path):
+    store = ReportStore(tmp_path)
+    saved = store.save(
+        Definition(
+            name="Themes",
+            refresh="on_open",
+            analysis=AnalysisOptions(action="topics", topic_count=3),
+        )
+    )
+    action = GetReport(action="get", id=saved.id)
+    inspected = inspect(
+        ReportInspectRequest(operation="report_inspect", request=action), tmp_path
+    )
+    store.save(
+        Definition(name="Count", sql="SELECT count(*) FROM chats", refresh="on_open"),
+        report_id=saved.id,
+        expected_revision=saved.revision,
+    )
+    with pytest.raises(insights.AnalyticsError, match="changed"):
+        report_execute(
+            ReportRequest(
+                operation="report",
+                snapshot=corpus,
+                request=action,
+                resolved_analysis=inspected.resolved_analysis,
+                resolved_revision=inspected.resolved_revision,
+            ),
+            tmp_path,
+        )
+
+
+def test_chart_reserved_row_identity_and_readable_agent_labels(corpus):
+    with insights.connect(snapshot=corpus) as session:
+        reserved = session.sql("SELECT 1 AS __mash_row, 2 AS y")
+        with pytest.raises(insights.AnalyticsError, match="reserved"):
+            reserved.chart(kind="bar", x="__mash_row", y="y")
+        agents = session.sql("SELECT agent, count(*) AS n FROM chats GROUP BY agent")
+    chart = agents.chart(kind="bar", x="agent", y="n").to_dict()
+    assert '"codex":"Codex"' in chart["config"]["axis"]["labelExpr"]

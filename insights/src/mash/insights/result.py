@@ -42,12 +42,24 @@ class QueryResult(Record):
         x: str,
         y: str,
         color: str | None = None,
+        color_domain: list[str] | None = None,
         title: str | None = None,
     ) -> Chart:
         """Build a validated, locally rendered chart from this materialized result."""
         from .chart import Chart
 
-        return Chart(self, ChartSpec(type=kind, x=x, y=y, color=color, title=title))
+        if (
+            color_domain is None
+            and self.visualization is not None
+            and self.visualization.color == color
+        ):
+            color_domain = self.visualization.color_domain
+        return Chart(
+            self,
+            ChartSpec(
+                type=kind, x=x, y=y, color=color, color_domain=color_domain, title=title
+            ),
+        )
 
     def attach_chart(self) -> None:
         """Publish the same inline Vega-Lite definition used by Python exports."""

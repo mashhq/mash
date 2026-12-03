@@ -117,6 +117,7 @@ def topics(prepared: PreparedAnalysis, options: AnalysisOptions) -> TopicResult:
                 weight=float(mixtures[row, index]),
             )
             for row, unit in enumerate(units)
+            if mixtures[row, index] > 0
         ]
         members.sort(key=lambda member: -(member.weight or 0))
         topic_weights[topic_id] = [float(weight) for weight in mixtures[:, index]]
@@ -218,6 +219,12 @@ def clusters(
             f"hdbscan-euclidean-normalized;min_cluster_size={minimum};"
             f"min_samples={minimum}"
         )
+        if len(set(labels) - {-1}) > 50:
+            raise AnalyticsError(
+                "group_count",
+                "Automatic grouping found more than 50 groups. "
+                "Narrow the selection or choose a fixed group count.",
+            )
     else:
         distinct = len(np.unique(vectors, axis=0))
         if options.group_count > distinct:
@@ -257,6 +264,7 @@ def clusters(
         )
         for row, unit in enumerate(units)
     ]
+    representative_order = list(range(len(units)))
     for label in sorted(set(labels) - {-1}):
         indices = np.flatnonzero(labels == label)
         keywords: list[str] = []
@@ -272,6 +280,8 @@ def clusters(
         ranked = sorted(
             indices, key=lambda index: float(np.linalg.norm(vectors[index] - center))
         )
+        for rank, index in enumerate(ranked):
+            representative_order[index] = rank
         summaries.append(
             Cluster(
                 id=f"group-{int(label) + 1}",
@@ -293,7 +303,16 @@ def clusters(
         text=options.text,
         clusters=summaries,
         ungrouped_count=int((labels < 0).sum()),
-        membership=members,
+        membership=[
+            member
+            for index, member in sorted(
+                enumerate(members),
+                key=lambda item: (
+                    item[1].cluster_id or "",
+                    representative_order[item[0]],
+                ),
+            )
+        ],
         coverage=coverage,
         provenance=details,
         warnings=["Fixed group counts partition every usable unit."]
