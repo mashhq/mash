@@ -31,8 +31,19 @@ impl<'a> Reader<'a> {
         sql: &str,
         map: impl FnMut(&Row<'_>) -> rusqlite::Result<T>,
     ) -> Result<Vec<T>, AppError> {
+        self.query_parameters(sql, [], map)
+    }
+
+    fn query_parameters<T: serde::Serialize>(
+        &mut self,
+        sql: &str,
+        parameters: impl rusqlite::Params,
+        map: impl FnMut(&Row<'_>) -> rusqlite::Result<T>,
+    ) -> Result<Vec<T>, AppError> {
         let mut statement = self.connection.prepare(sql).map_err(AppError::database)?;
-        let rows = statement.query_map([], map).map_err(AppError::database)?;
+        let rows = statement
+            .query_map(parameters, map)
+            .map_err(AppError::database)?;
         let mut output = Vec::new();
         for row in rows {
             let value = row.map_err(AppError::database)?;
@@ -68,11 +79,27 @@ impl<'a> Reader<'a> {
         })
     }
 
-    pub fn messages(&mut self) -> Result<Vec<Message>, AppError> {
+    pub fn messages(
+        &mut self,
+        selection: Option<&super::Selection>,
+    ) -> Result<Vec<Message>, AppError> {
         let source_id = self.source.to_owned();
         let policy = self.policy;
-        let sql = "SELECT id,chat_id,turn_id,ordinal,role,content,created_at FROM messages m WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=m.chat_id) ORDER BY id";
-        self.query(sql, |row| {
+        let sql = match selection {
+            Some(_) => super::selection::MESSAGES,
+            None => {
+                "SELECT id,chat_id,turn_id,ordinal,role,content,created_at FROM messages m WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=m.chat_id) ORDER BY id"
+            }
+        };
+        let parameters = selection
+            .map(|selection| {
+                serde_json::to_string(selection).map_err(|error| AppError::usage(error.to_string()))
+            })
+            .transpose()?;
+        let bound = parameters
+            .as_ref()
+            .map_or_default(|value| vec![value.as_str(), source_id.as_str()]);
+        self.query_parameters(sql, rusqlite::params_from_iter(bound), |row| {
             Ok(Message {
                 source_id: source_id.clone(),
                 id: row.get(0)?,

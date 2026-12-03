@@ -101,3 +101,175 @@ fn analytics_memory_revisions_and_forgotten_evidence_change_identity() {
     assert!(forgotten.memories.is_empty());
     assert!(forgotten.evidence.is_empty());
 }
+
+#[test]
+fn analytics_selected_dialogue_preserves_metadata_and_unknown_times() {
+    let (_directory, path, connection) = fixture();
+    connection.execute_batch("UPDATE chats SET project='mash';
+        UPDATE messages SET created_at=100;
+        INSERT INTO chats(id,provider,title,source_path) VALUES('empty','codex','Empty','/private/empty');
+        INSERT INTO turns(id,chat_id,revision,boundary,closed) VALUES('turn','chat','r1','start',0);
+        UPDATE messages SET turn_id='turn';
+        INSERT INTO messages(id,chat_id,ordinal,role,content_packed,created_at,turn_id) VALUES
+        ('assistant','chat',1,'assistant',silver_pack('explanation'),101,'turn'),
+        ('tool','chat',2,'tool',silver_pack('private output'),102,'turn'),
+        ('unknown','chat',3,'user',silver_pack('unknown time'),NULL,'turn'),
+        ('later','chat',4,'user',silver_pack('later text'),103,'turn');").unwrap();
+    let all = snapshot(&path, "local", redaction::Policy::ON).unwrap();
+    let selection = Selection {
+        text: Text::Dialogue,
+        start: Some(100),
+        end: Some(103),
+        projects: Some(vec!["mash".into()]),
+        ..Selection::default()
+    };
+    let selected = snapshot_selected(&path, "local", redaction::Policy::ON, &selection).unwrap();
+    assert_eq!(selected.chats.len(), all.chats.len());
+    assert_eq!(selected.turns.len(), all.turns.len());
+    assert_eq!(
+        selected
+            .messages
+            .iter()
+            .map(|message| message.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["assistant", "message", "unknown"]
+    );
+    assert_ne!(selected.snapshot_id, all.snapshot_id);
+    let user =
+        snapshot_selected(&path, "local", redaction::Policy::ON, &Selection::default()).unwrap();
+    assert_eq!(user.messages.len(), 3);
+    assert!(
+        user.messages
+            .iter()
+            .all(|message| message.role == crate::role::Role::User)
+    );
+    assert_eq!(user.sources[0].revision, all.sources[0].revision);
+}
+
+#[test]
+fn analytics_selected_references_are_source_scoped_and_values_are_bound() {
+    let (_directory, path, connection) = fixture();
+    connection.execute_batch("INSERT INTO turns(id,chat_id,revision,boundary,closed) VALUES('turn','chat','r1','start',0); UPDATE messages SET turn_id='turn';").unwrap();
+    let all = snapshot(&path, "local", redaction::Policy::ON).unwrap();
+    let reference = ChatRef {
+        source_id: all.sources[0].id.clone(),
+        chat_id: "chat".into(),
+    };
+    let mut selection = Selection {
+        chats: Some(vec![reference.clone()]),
+        ..Selection::default()
+    };
+    assert_eq!(
+        snapshot_selected(&path, "local", redaction::Policy::ON, &selection)
+            .unwrap()
+            .messages
+            .len(),
+        1
+    );
+    selection.chats = Some(vec![ChatRef {
+        source_id: "other-source".into(),
+        ..reference.clone()
+    }]);
+    assert!(
+        snapshot_selected(&path, "local", redaction::Policy::ON, &selection)
+            .unwrap()
+            .messages
+            .is_empty()
+    );
+    selection.chats = Some(vec![]);
+    assert!(
+        snapshot_selected(&path, "local", redaction::Policy::ON, &selection)
+            .unwrap()
+            .messages
+            .is_empty()
+    );
+    selection.chats = None;
+    selection.turns = Some(vec![TurnRef {
+        source_id: reference.source_id,
+        chat_id: reference.chat_id,
+        turn_id: "turn".into(),
+    }]);
+    assert_eq!(
+        snapshot_selected(&path, "local", redaction::Policy::ON, &selection)
+            .unwrap()
+            .messages
+            .len(),
+        1
+    );
+    selection.projects = Some(vec!["' OR 1=1 --".into()]);
+    assert!(
+        snapshot_selected(&path, "local", redaction::Policy::ON, &selection)
+            .unwrap()
+            .messages
+            .is_empty()
+    );
+    selection.projects = None;
+    connection
+        .execute(
+            "INSERT INTO tombstones(provider,chat_id,forgotten_at) VALUES('codex','chat',1)",
+            [],
+        )
+        .unwrap();
+    let forgotten = snapshot_selected(&path, "local", redaction::Policy::ON, &selection).unwrap();
+    assert!(forgotten.messages.is_empty());
+    assert!(forgotten.chats.is_empty());
+}
+
+#[test]
+fn analytics_selected_rejects_invalid_scope_and_schema() {
+    let (_directory, path, connection) = fixture();
+    for selection in [
+        Selection {
+            chats: Some(vec![]),
+            turns: Some(vec![]),
+            ..Selection::default()
+        },
+        Selection {
+            start: Some(2),
+            end: Some(1),
+            ..Selection::default()
+        },
+        Selection {
+            projects: Some(vec!["x".repeat(61 * 1024)]),
+            ..Selection::default()
+        },
+    ] {
+        assert!(snapshot_selected(&path, "local", redaction::Policy::ON, &selection).is_err());
+    }
+    connection
+        .pragma_update(None, "user_version", 9999)
+        .unwrap();
+    assert!(
+        snapshot_selected(&path, "local", redaction::Policy::ON, &Selection::default()).is_err()
+    );
+    assert_eq!(
+        connection
+            .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
+            .unwrap(),
+        9999
+    );
+}
+
+#[test]
+fn analytics_selected_projects_match_masked_canonical_labels() {
+    let (_directory, path, connection) = fixture();
+    connection
+        .execute("UPDATE chats SET project=?1", ["password=opaqueValue42"])
+        .unwrap();
+    connection
+        .execute(
+            "UPDATE messages SET content_packed=silver_pack(?1)",
+            ["password=opaqueValue42"],
+        )
+        .unwrap();
+    let all = snapshot(&path, "local", redaction::Policy::ON).unwrap();
+    let project = all.chats[0].project.clone().unwrap();
+    assert!(!project.contains("opaqueValue42"));
+    let selection = Selection {
+        projects: Some(vec![project]),
+        ..Selection::default()
+    };
+    let selected = snapshot_selected(&path, "local", redaction::Policy::ON, &selection).unwrap();
+    assert_eq!(selected.messages.len(), 1);
+    assert!(!selected.messages[0].content.contains("opaqueValue42"));
+}

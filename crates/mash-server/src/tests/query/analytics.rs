@@ -53,3 +53,65 @@ async fn analytics_sources_preserve_machine_identity_and_authenticated_group_sco
     assert_eq!(changed["messages"].as_array().unwrap().len(), 1);
     assert_eq!(other, service.get("analytics/source", OTHER).await);
 }
+
+#[tokio::test]
+async fn analytics_selected_sources_bind_filters_and_preserve_group_authorization() {
+    let service = Service::canonical().await;
+    for token in [FIRST, SECOND, OTHER] {
+        let storage = crate::storage::Storage::open(&database(&service, token)).unwrap();
+        storage.connection.execute_batch("INSERT INTO chats(id,provider,title,project) VALUES('chat','codex','Example','mash');
+            INSERT INTO messages(id,chat_id,ordinal,role,content_packed,created_at) VALUES
+            ('user','chat',0,'user','hello',100),
+            ('assistant','chat',1,'assistant','answer',101),
+            ('tool','chat',2,'tool','private output',102);").unwrap();
+    }
+    let unauthorized = reqwest::Client::new()
+        .post(format!("{}/v1/analytics/source", service.url))
+        .json(&json!({"text":"user"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unauthorized.status(), StatusCode::UNAUTHORIZED);
+    let full = service.get("analytics/source", FIRST).await;
+    let source_id = full["sources"][0]["id"].as_str().unwrap();
+    let selection =
+        json!({"text":"dialogue", "chats":[{"source_id":source_id,"chat_id":"chat"}], "end":102});
+    let selected = service
+        .request("analytics/source", FIRST)
+        .json(&selection)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(selected.status(), StatusCode::OK);
+    let selected: Value = selected.json().await.unwrap();
+    assert_eq!(selected["sources"].as_array().unwrap().len(), 2);
+    assert_eq!(selected["chats"].as_array().unwrap().len(), 2);
+    assert_eq!(selected["messages"].as_array().unwrap().len(), 2);
+    for message in selected["messages"].as_array().unwrap() {
+        assert_eq!(message["source_id"], source_id);
+        assert_ne!(message["role"], "tool");
+    }
+    let outside = service
+        .request("analytics/source", OTHER)
+        .json(&selection)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(outside.status(), StatusCode::OK);
+    let outside: Value = outside.json().await.unwrap();
+    assert_eq!(outside["messages"], json!([]));
+    assert_eq!(outside["sources"].as_array().unwrap().len(), 1);
+    for invalid in [
+        json!({"text":"tool"}),
+        json!({"sql":"DROP TABLE chats"}),
+        json!({"chats":[], "turns":[]}),
+    ] {
+        let response = service
+            .request("analytics/source", FIRST)
+            .json(&invalid)
+            .send()
+            .await
+            .unwrap();
+        assert!(response.status().is_client_error());
+    }
+}

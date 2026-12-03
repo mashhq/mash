@@ -3,7 +3,28 @@ use crate::AppError;
 
 /// A bounded, single-attempt snapshot read of the caller's authenticated group.
 pub async fn source(config: &SharedConfig) -> Result<mash_storage::analytics::Snapshot, AppError> {
-    let mut response = request(config, reqwest::Method::GET, Endpoint::AnalyticsSource)?
+    receive(request(
+        config,
+        reqwest::Method::GET,
+        Endpoint::AnalyticsSource,
+    )?)
+    .await
+}
+
+/// Selected dialogue uses the same authenticated group and canonical reader.
+pub async fn source_selected(
+    config: &SharedConfig,
+    selection: &mash_storage::analytics::Selection,
+) -> Result<mash_storage::analytics::Snapshot, AppError> {
+    selection.validate()?;
+    receive(request(config, reqwest::Method::POST, Endpoint::AnalyticsSource)?.json(selection))
+        .await
+}
+
+async fn receive(
+    request: reqwest::RequestBuilder,
+) -> Result<mash_storage::analytics::Snapshot, AppError> {
+    let mut response = request
         .send()
         .await
         .map_err(|_| AppError::shared("shared analytics source is unavailable"))?

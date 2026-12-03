@@ -799,6 +799,22 @@
         ],
         "type": "object"
       },
+      "ChatRef": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id"
+        ],
+        "type": "object"
+      },
       "ChatSubagent": {
         "additionalProperties": false,
         "properties": {
@@ -3143,6 +3159,88 @@
         ],
         "type": "string"
       },
+      "Selection": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "chats": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/ChatRef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "end": {
+            "default": null,
+            "description": "Exclusive UTC epoch milliseconds.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "projects": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sources": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "start": {
+            "default": null,
+            "description": "Inclusive UTC epoch milliseconds. Unknown dates remain for exclusion counts.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              }
+            ],
+            "default": "user"
+          },
+          "turns": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/TurnRef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SharedCheckIn": {
         "description": "What a machine says when it checks in.",
         "properties": {
@@ -3606,6 +3704,13 @@
         ],
         "type": "string"
       },
+      "Text": {
+        "enum": [
+          "user",
+          "dialogue"
+        ],
+        "type": "string"
+      },
       "TextPreparation": {
         "enum": [
           "preserve",
@@ -3800,6 +3905,26 @@
           "chat_id",
           "boundary",
           "closed"
+        ],
+        "type": "object"
+      },
+      "TurnRef": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "turn_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id",
+          "turn_id"
         ],
         "type": "object"
       },
@@ -4119,6 +4244,60 @@
               }
             },
             "description": ""
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Selection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
           }
         }
       }
