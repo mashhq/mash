@@ -355,7 +355,7 @@ export async function themeCatalog(
       return {
         source_id: text(row.source_id),
         id: text(row.id),
-        title: text(row.title),
+        title: row.title == null ? "Untitled chat" : text(row.title) || "Untitled chat",
         agent: text(row.agent),
         project: row.project == null ? null : text(row.project),
         started_at: row.started_at == null ? null : new Date(numeric(row.started_at)).toISOString(),
