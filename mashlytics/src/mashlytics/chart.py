@@ -83,17 +83,43 @@ class Chart:
 
         spec = self.specification
         channels = {"x": encoding(spec.x), "y": encoding(spec.y)}
+        temporal_bars = (
+            spec.type in {"bar", "stacked_bar"} and channels["x"]["type"] == "temporal"
+        )
+        if temporal_bars:
+            # Each SQL group gets a full-width band. Keep the original ISO value
+            # as its key, including fractions finer than JavaScript dates retain.
+            channels["x"]["type"] = "ordinal"
+            channels["x"].pop("scale")
         for channel in channels.values():
-            if channel["type"] == "nominal":
+            if channel["type"] in {"nominal", "ordinal"}:
                 channel["sort"] = None
-        if channels["x"]["type"] == "nominal":
+        if channels["x"]["type"] in {"nominal", "ordinal"}:
             channels["x"]["axis"] = {
                 "labelAngle": 0,
                 "labelOverlap": "greedy",
                 "labelLimit": 160,
             }
+        if temporal_bars:
+            channels["x"]["axis"].update(
+                labelLimit=260,
+                labelLineHeight=16,
+                labelExpr=(
+                    "datum.value === null ? 'Missing' : "
+                    r"test(/^\d{4}-\d{2}-\d{2}(?:T00:00:00(?:\.0+)?(?:Z|\+00:00)?)?$/, "
+                    "datum.label) ? [slice(datum.label, 5, 10), "
+                    "slice(datum.label, 0, 4)] : split(datum.label, 'T')"
+                ),
+            )
         if spec.color is not None:
             channels["color"] = encoding(spec.color)
+            if temporal_bars and spec.color == spec.x:
+                channels["color"] = {
+                    "field": channels["x"]["field"],
+                    "type": "nominal",
+                    "sort": None,
+                    "title": spec.color,
+                }
         if spec.type == "bar":
             channels["y"]["stack"] = None
             if spec.color is not None:
