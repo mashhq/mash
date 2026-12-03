@@ -146,7 +146,7 @@ const verbText = (edge: Edge) =>
   <div class="canvas-wrap">
     <div class="canvas" style:height="{height}px">
       {#if band}
-        <div class="band" style:top="0px" style:height="{band}px"><span class="band-l">{server ? "Shared server" : "Other machines"}{#if server}<span class="meta">&nbsp;· {shared}</span>{/if}</span></div>
+        <div class="band" style:top="0px" style:height="{band}px"><span class="band-l">{server ? "Machines sharing history" : "Other machines"}{#if server}<span class="meta">&nbsp;· {shared}</span>{/if}</span></div>
       {/if}
       {#if band}<div class="band" style:top="{top}px" style:height="{height - top - 8}px"><span class="band-l">This machine<span class="meta">&nbsp;· {id}</span></span></div>{/if}
       <svg class="edges" width="600" height={height} aria-hidden="true">
@@ -180,7 +180,7 @@ const verbText = (edge: Edge) =>
   <ol class="flow-list">
     {#if server || cards.length}
       <li class="flow-group">
-        <span class="band-l">{server ? "Shared server" : "Other machines"}{#if server}<span class="meta">&nbsp;· {shared}</span>{/if}</span>
+        <span class="band-l">{server ? "Machines sharing history" : "Other machines"}{#if server}<span class="meta">&nbsp;· {shared}</span>{/if}</span>
         {#if server}<MapNode place={server} href={placeHref(id, "server")} selected={selected === "server"} status={statusText(server)} {now} />{/if}
         {#if serverSearch}
           <span class="link {map.edges.find((edge) => edge.to === 'serverSearch')?.state ?? 'ok'}">builds</span>
