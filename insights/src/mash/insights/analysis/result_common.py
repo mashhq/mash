@@ -9,6 +9,17 @@ from .controls import AnalysisPresentation
 from .models import AnalysisProvenance, Member, MemberPage
 
 
+def presentation_for(
+    charts: dict[str, QueryResult], requested: AnalysisPresentation | None
+) -> AnalysisPresentation:
+    if requested is not None:
+        return requested
+    summary = charts.get("summary")
+    if summary is not None and isinstance(summary.provenance, AnalysisProvenance):
+        return summary.provenance.presentation
+    return AnalysisPresentation()
+
+
 def member_page(
     run_id: str, key: str, members: list[Member], limit: int, cursor: str | None
 ) -> MemberPage:

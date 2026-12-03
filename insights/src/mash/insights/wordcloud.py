@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import orjson
 
+from .analysis.models import AnalysisProvenance
 from .errors import AnalyticsError
 from .models import ChartSpec
 
@@ -36,10 +37,13 @@ COLORS = [
 
 def validate_wordcloud(result: QueryResult, specification: ChartSpec) -> None:
     names = [column.name for column in result.columns]
-    if len(result.rows) > 25 or any(name in LAYOUT_FIELDS for name in names):
+    if len(result.rows) > 25 or any(
+        name in [*LAYOUT_FIELDS, "__mash_color"] for name in names
+    ):
         raise AnalyticsError(
             "invalid_chart",
-            "Word clouds accept at most 25 rows and reserve __mash_ layout fields.",
+            "Word clouds accept at most 25 rows "
+            "and reserve __mash_ presentation fields.",
         )
     text_index, weight_index = (
         names.index(specification.x),
@@ -67,6 +71,15 @@ def wordcloud_spec(result: QueryResult, specification: ChartSpec) -> dict:
         {**dict(zip(names, row, strict=True)), "__mash_row": index}
         for index, row in enumerate(result.rows)
     ]
+    if isinstance(result.provenance, AnalysisProvenance):
+        presentation = result.provenance.presentation
+        overrides = {entry.term: entry.color for entry in presentation.word_colors}
+        for index, value in enumerate(values):
+            color = overrides.get(str(value[specification.x]))
+            if color is None and presentation.wordcloud_color_mode == "multicolor":
+                color = COLORS[index % len(COLORS)]
+            if color is not None:
+                value["__mash_color"] = color
     # Vega field references interpret punctuation as paths unless escaped.
     fields = {
         name: name.replace("\\", "\\\\")
@@ -141,7 +154,10 @@ def wordcloud_spec(result: QueryResult, specification: ChartSpec) -> dict:
                         "angle": {"field": "__mash_angle"},
                         "align": {"value": "center"},
                         "baseline": {"value": "alphabetic"},
-                        "fill": {"signal": f"cloudColor || {color_expression}"},
+                        "fill": {
+                            "signal": "datum.__mash_color || cloudColor || "
+                            + color_expression
+                        },
                         "opacity": {
                             "signal": "datum.__mash_row < 3 ? 1 : "
                             "datum.__mash_row < 10 ? 0.8 : 0.6"

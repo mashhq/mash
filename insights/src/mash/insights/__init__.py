@@ -7,6 +7,7 @@ from .analysis.controls import (
     DisplayLabel,
     SemanticFocus,
     TopicQualification,
+    WordColor,
 )
 from .analysis.models import (
     AnalysisLimits,
@@ -44,4 +45,5 @@ __all__ = [
     "DisplayLabel",
     "SemanticFocus",
     "TopicQualification",
+    "WordColor",
 ]
