@@ -1119,7 +1119,7 @@ export interface components {
             y: string;
         };
         /** @enum {string} */
-        ChartKind: "stacked_area" | "bar" | "line" | "scatter" | "heatmap" | "stacked_bar";
+        ChartKind: "stacked_area" | "bar" | "line" | "scatter" | "heatmap" | "stacked_bar" | "wordcloud";
         Chat: {
             chat_id: string;
             /** Format: int64 */
@@ -2818,6 +2818,9 @@ export interface components {
             provenance: components["schemas"]["Provenance2"];
             rows: components["schemas"]["Scalar"][][];
             truncated: boolean;
+            vega?: {
+                [key: string]: unknown;
+            } | null;
             vega_lite?: {
                 [key: string]: unknown;
             } | null;
