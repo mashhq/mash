@@ -33,6 +33,14 @@ const columns = $derived(result.columns.map((column) => column.name));
 const choices = $derived([...new Set(columns)]);
 const settings = $derived({ kind, x, y, series });
 const points = $derived(chartPoints(columns, result.rows, settings));
+const sharedSpec = $derived(
+  result.visualization?.type === kind &&
+    result.visualization.x === x &&
+    result.visualization.y === y &&
+    (result.visualization.color ?? "") === series
+    ? result.vega_lite
+    : null,
+);
 const partial = $derived(
   result.provenance.sources.some((source) => source.coverage !== "complete"),
 );
@@ -197,7 +205,7 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
       <label>Value<Select.Root type="single" bind:value={y}><Select.Trigger aria-label="Value axis">{y || "Choose column"}</Select.Trigger><Select.Content>{#each choices as column (column)}<Select.Item value={column} label={column} />{/each}</Select.Content></Select.Root></label>
       <label>Split by<Select.Root type="single" bind:value={series}><Select.Trigger aria-label="Chart series">{series || "None"}</Select.Trigger><Select.Content><Select.Item value="" label="None" />{#each choices as column (column)}<Select.Item value={column} label={column} />{/each}</Select.Content></Select.Root></label>
     </div></details>
-    <div bind:this={chartHost}><InsightChart {points} {kind} {showLegend} title={result.visualization?.title ?? "Analysis results"} {...onevidence ? { onselect: onevidence } : {}} /></div>
+    <div bind:this={chartHost}><InsightChart {points} {kind} {showLegend} spec={sharedSpec ?? null} title={result.visualization?.title ?? "Analysis results"} {...onevidence ? { onselect: onevidence } : {}} /></div>
   {:else if view === "table"}<InsightTable {result} {shared} {...onevidence ? { onselect: onevidence } : {}} />
   {:else if view === "query"}<pre>{result.provenance.sql}</pre><h3>Bound parameters</h3><pre>{JSON.stringify(result.provenance.parameters, null, 2)}</pre>
   {:else}

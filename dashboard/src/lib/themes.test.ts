@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { themeFixture } from "../demo/themes";
+import { parseResult } from "./insights";
+import { defaultThemeOptions, filterSelection, themePython } from "./themeScope";
+import { parseThemeResult } from "./themes";
+import { parseVegaChart, pointSpec } from "./vegaChart";
+
+const options = { ...defaultThemeOptions(), selection: {} };
+const now = Date.parse("2026-12-03T12:00:00Z");
+
+describe("Themes boundary", () => {
+  it("keeps source-qualified members aligned with each topic weight", () => {
+    const result = parseThemeResult(themeFixture(options, now));
+    expect(result.kind).toBe("topics");
+    for (const summary of result.summaries) {
+      const members = result.memberships[summary.id] ?? [];
+      expect(members.every((member) => member.ref.source_id && member.ref.chat_id)).toBe(true);
+      expect(members.reduce((sum, member) => sum + (member.weight ?? 0), 0)).toBeCloseTo(
+        summary.value,
+      );
+    }
+    expect(result.charts.timeline?.vega_lite?.$schema).toContain("vega-lite/v5");
+  });
+  it("rejects a truncated or misaligned membership vector", () => {
+    const result = themeFixture(options, now);
+    expect(() => parseThemeResult({ ...result, topic_weights: { "group-0": [1] } })).toThrow(
+      "mismatched theme memberships",
+    );
+  });
+  it("preserves selected turns when running another analysis", () => {
+    const first = parseThemeResult(themeFixture({ ...options, unit: "turn" }, now));
+    const ref = Object.values(first.memberships)[0]?.[0]?.ref;
+    expect(ref?.turn_id).toBeTruthy();
+    if (!ref) throw new Error("Missing fixture turn");
+    const next = parseThemeResult(
+      themeFixture(
+        { ...options, unit: "turn", action: "clusters", selection: { turns: [ref] } },
+        now,
+      ),
+    );
+    expect(
+      Object.values(next.memberships)
+        .flat()
+        .map((member) => member.ref),
+    ).toEqual([ref]);
+  });
+  it("includes inclusive UI dates as an exclusive UTC end", () => {
+    expect(
+      filterSelection(
+        {
+          since: "2026-11-01",
+          until: "2026-11-30",
+          project: "p",
+          agent: "claude-code",
+          machine: "",
+        },
+        "node-a",
+      ),
+    ).toEqual({
+      start: "2026-11-01T00:00:00Z",
+      end: "2026-12-01T00:00:00.000Z",
+      projects: ["p"],
+      agents: ["claude-code"],
+      sources: ["node-a"],
+    });
+  });
+  it("makes the SDK example carry selected refs, recipe and requested counts", () => {
+    const result = parseThemeResult(
+      themeFixture(
+        {
+          ...options,
+          action: "clusters",
+          group_count: 3,
+          seed: 42,
+          embeddings: { recipe: "configured", device: "cpu" },
+        },
+        now,
+      ),
+    );
+    const code = themePython(result, true);
+    expect(code).toContain("insights.connect(shared=True)");
+    expect(code).toContain("group_count=3");
+    expect(code).toContain("seed=42");
+    expect(code).toContain('LocalEmbeddings(device="cpu")');
+    expect(code).toContain('.chart(kind="scatter", x="x", y="y", color="label")');
+  });
+});
+
+describe("shared Vega-Lite definition", () => {
+  it("keeps real chart fields and original row identities", () => {
+    const spec = pointSpec([{ label: "a", series: "value", value: -2, row: 4 }], "bar");
+    expect(parseVegaChart(spec)).toBe(spec);
+    expect(spec.data).toEqual({ values: [{ label: "a", series: "value", value: -2, row: 4 }] });
+  });
+  it("refuses external data and link channels", () => {
+    const base = { $schema: "https://vega.github.io/schema/vega-lite/v5.json" };
+    expect(() => parseVegaChart({ ...base, data: { url: "https://example.com" } })).toThrow(
+      "external",
+    );
+    expect(() =>
+      parseVegaChart({ ...base, encoding: { href: { value: "https://example.com" } } }),
+    ).toThrow("external");
+  });
+  it("leaves existing SQL responses without a spec readable", () => {
+    const result = {
+      columns: [],
+      rows: [],
+      warnings: [],
+      visualization: null,
+      truncated: false,
+      provenance: {
+        sql: "select 1",
+        parameters: {},
+        snapshot_id: "s",
+        sources: [],
+        executed_at: "2026-12-03T12:00:00Z",
+      },
+    };
+    expect(parseResult(result)).toEqual(result);
+  });
+});

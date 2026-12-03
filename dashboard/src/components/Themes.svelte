@@ -1,0 +1,251 @@
+<script lang="ts">
+import { createQuery, useQueryClient } from "@tanstack/svelte-query";
+import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
+import CalendarBlankIcon from "phosphor-svelte/lib/CalendarBlankIcon";
+import CaretDownIcon from "phosphor-svelte/lib/CaretDownIcon";
+import ChatCircleIcon from "phosphor-svelte/lib/ChatCircleIcon";
+import TrashIcon from "phosphor-svelte/lib/TrashIcon";
+import XIcon from "phosphor-svelte/lib/XIcon";
+import { onDestroy } from "svelte";
+import Icon from "$lib/components/Icon.svelte";
+import * as Dialog from "$lib/components/ui/dialog";
+import * as Select from "$lib/components/ui/select";
+import { onChange } from "../lib/live";
+import { stableRead } from "../lib/queries";
+import { type SavedTheme, themeReportAction } from "../lib/themeReports";
+import { defaultThemeOptions, scopeLabel } from "../lib/themeScope";
+import {
+  previewThemes,
+  runThemes,
+  type ThemeMember,
+  type ThemeOptions,
+  type ThemeResult,
+} from "../lib/themes";
+import QueryError from "./QueryError.svelte";
+import ThemeCard from "./ThemeCard.svelte";
+import ThemeResultView from "./ThemeResult.svelte";
+import ThemeScope from "./ThemeScope.svelte";
+
+let { scope }: { scope: "local" | "shared" } = $props();
+const client = useQueryClient();
+let options = $state(defaultThemeOptions());
+let submitted = $state<ThemeOptions | null>(null);
+let displayed = $state<ThemeResult | null>(null);
+let sequence = $state(0);
+let scopeOpen = $state(false);
+let oneChat = $state(false);
+let saving = $state(false);
+let saveName = $state("");
+let savePeriod = $state("fixed");
+let days = $state(30);
+let busy = $state(false);
+let notice = $state("");
+let failure = $state("");
+let deleting = $state<SavedTheme | null>(null);
+let generation = 0;
+const preview = createQuery(() => ({
+  ...stableRead,
+  queryKey: ["insights", "theme-preview", scope, options],
+  queryFn: ({ signal }: { signal: AbortSignal }) => previewThemes(scope, options, signal),
+}));
+const analysis = createQuery(() => ({
+  ...stableRead,
+  queryKey: ["insights", "themes", scope, submitted, sequence],
+  enabled: submitted !== null,
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    submitted
+      ? runThemes(scope, submitted, signal)
+      : Promise.reject(new Error("Choose an analysis.")),
+}));
+const saved = createQuery(() => ({
+  ...stableRead,
+  queryKey: ["insights", "theme-reports", scope],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    themeReportAction(scope, { action: "list" }, signal),
+}));
+$effect(() => {
+  if (analysis.data) displayed = analysis.data;
+});
+$effect(() =>
+  onChange(() => {
+    generation += 1;
+    void client.cancelQueries({ queryKey: ["insights", "themes"] });
+    submitted = null;
+    displayed = null;
+    saving = false;
+    busy = false;
+    client.removeQueries({ queryKey: ["insights", "themes"] });
+    void client.invalidateQueries({ queryKey: ["insights", "theme-preview"] });
+    void client.invalidateQueries({ queryKey: ["insights", "theme-reports"] });
+    notice = "History changed. Run your view again to see the current history.";
+  }),
+);
+onDestroy(() => {
+  generation += 1;
+  void client.cancelQueries({ queryKey: ["insights", "themes", scope] });
+});
+function run(next: ThemeOptions): void {
+  options = next;
+  submitted = next;
+  sequence += 1;
+  notice = "";
+  failure = "";
+}
+function changeScope(next: ThemeOptions): void {
+  generation += 1;
+  void client.cancelQueries({ queryKey: ["insights", "themes", scope] });
+  options = next;
+  displayed = null;
+  submitted = null;
+  busy = false;
+  failure = "";
+}
+function start(action: "topics" | "clusters"): void {
+  const count = preview.data?.coverage.attempted_units ?? options.topic_count;
+  run({ ...options, action, topic_count: Math.max(1, Math.min(8, count)) });
+}
+function reanalyse(members: readonly ThemeMember[], action: "topics" | "clusters"): void {
+  const refs = members.map((member) => member.ref);
+  const selection =
+    (displayed?.unit ?? options.unit) === "turn"
+      ? { turns: refs }
+      : { chats: refs.map(({ source_id, chat_id }) => ({ source_id, chat_id })) };
+  const next = {
+    ...(displayed?.provenance.request ?? options),
+    action,
+    selection,
+    topic_count: Math.max(1, Math.min(8, refs.length)),
+  };
+  displayed = null;
+  run(next);
+}
+async function reportAction(
+  action: "get" | "refresh" | "delete",
+  report: SavedTheme,
+): Promise<void> {
+  const current = generation;
+  busy = true;
+  failure = "";
+  try {
+    let response = await themeReportAction(
+      scope,
+      { action, id: report.id, expected_revision: report.revision },
+      AbortSignal.timeout(120_000),
+    );
+    if (generation !== current) return;
+    const opened = response[0];
+    if (action === "get" && opened && !opened.result) {
+      response = await themeReportAction(
+        scope,
+        { action: "refresh", id: opened.id, expected_revision: opened.revision },
+        AbortSignal.timeout(120_000),
+      );
+      if (generation !== current) return;
+    }
+    if (action === "delete") deleting = null;
+    else {
+      const saved = response[0];
+      if (saved) {
+        options = saved.definition.analysis;
+        displayed = saved.result;
+        notice =
+          saved.needs_refresh || !saved.result
+            ? "Refresh this saved view to analyse the current history."
+            : "";
+      }
+    }
+    await client.invalidateQueries({ queryKey: ["insights", "theme-reports"] });
+  } catch (reason) {
+    if (generation !== current) return;
+    failure = reason instanceof Error ? reason.message : "Could not open this view.";
+  } finally {
+    if (generation === current) busy = false;
+  }
+}
+async function save(): Promise<void> {
+  if (!displayed) return;
+  const current = generation;
+  busy = true;
+  failure = "";
+  try {
+    await themeReportAction(
+      scope,
+      {
+        action: "save",
+        definition: {
+          name: saveName,
+          collection: "Themes",
+          scope,
+          analysis: displayed.provenance.request,
+          sql: null,
+          parameters: {},
+          period: savePeriod === "rolling" ? { mode: "rolling", days } : null,
+          time_zone: "UTC",
+          chart: null,
+          show_legend: true,
+          refresh: "manual",
+        },
+      },
+      AbortSignal.timeout(30_000),
+    );
+    if (generation !== current) return;
+    saving = false;
+    notice = `Saved “${saveName}”. Refresh it whenever you want an updated result.`;
+    await client.invalidateQueries({ queryKey: ["insights", "theme-reports"] });
+  } catch (reason) {
+    if (generation !== current) return;
+    failure = reason instanceof Error ? reason.message : "Could not save this view.";
+  } finally {
+    if (generation === current) busy = false;
+  }
+}
+</script>
+
+<section class="themes">
+  {#if notice}<p class="notice" role="status">{notice}</p>{/if}
+  {#if failure}<p class="notice" role="alert">{failure}</p>{/if}
+  <QueryError title="Could not analyse this selection" query={analysis} />
+  {#if analysis.isFetching}<div class="running" role="status"><strong>{submitted?.action === "topics" ? "Finding recurring themes…" : "Finding related chats…"}</strong><p>Reading the selected dialogue on this machine.</p><button class="btn" type="button" onclick={() => { void client.cancelQueries({ queryKey: ["insights", "themes"] }); notice = "Analysis cancelled."; }}>Cancel</button></div>{/if}
+  {#if displayed}<ThemeResultView result={displayed} {scope} busy={analysis.isFetching || busy} onback={() => { displayed = null; submitted = null; }} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = displayed?.kind === "topics" ? "My recurring themes" : "Related chats"; saving = true; }} onanalyse={reanalyse} />
+  {:else}
+    <header><h2>Themes</h2><p>See what you keep coming back to, and find the conversations that belong together.</p></header>
+    <button class="scope btn" type="button" onclick={() => { oneChat = false; scopeOpen = true; }}><Icon icon={CalendarBlankIcon} size={16} /><span>{scopeLabel(options)}</span>{#if preview.data}<small>{preview.data.coverage.selected_units.toLocaleString()} {options.unit}s</small>{/if}<Icon icon={CaretDownIcon} size={14} /></button>
+    <QueryError title="Could not check the selection" query={preview} />
+    {#if preview.data?.coverage.attempted_units === 0}<p class="notice">No usable dialogue in this selection. Try a wider date range or another chat.</p>{/if}
+    <div class="cards"><ThemeCard kind="topics" disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("topics")} /><ThemeCard kind="clusters" disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("clusters")} /></div>
+    <div class="one-chat"><Icon icon={ChatCircleIcon} size={22} /><div><strong>Explore one conversation</strong><p>Find the themes and related turns inside a chat.</p></div><button class="btn" type="button" onclick={() => { oneChat = true; scopeOpen = true; }}>Choose a chat</button></div>
+    <section class="saved"><h3>Saved views</h3><QueryError title="Could not load saved views" query={saved} />{#if saved.isPending}<p role="status">Loading saved views…</p>{:else if !saved.data?.length}<p>Save a view after exploring to come back to it here.</p>{:else}<div class="saved-grid">{#each saved.data as report (report.id)}<article><div class="saved-title"><h4>{report.definition.name}</h4><button class="btn icon sm" type="button" aria-label={`Delete ${report.definition.name}`} disabled={busy} onclick={() => deleting = report}><Icon icon={TrashIcon} size={15} /></button></div><p>{report.definition.analysis.action === "topics" ? "Recurring themes" : "Related chats"} · {report.definition.analysis.text === "user" ? "Your messages" : "Full dialogue"}</p><p>{report.definition.period?.mode === "rolling" ? `Last ${report.definition.period.days} days` : scopeLabel(report.definition.analysis)}</p><small>{report.needs_refresh ? "Ready to refresh" : `Updated ${new Date(report.updated_at).toLocaleDateString()}`}</small><div class="saved-actions"><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("get", report)}>Open</button><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("refresh", report)}><Icon icon={ArrowClockwiseIcon} size={15} />Refresh</button></div></article>{/each}</div>{/if}</section>
+  {/if}
+</section>
+
+{#if scopeOpen}<ThemeScope {options} {scope} sources={preview.data?.sources ?? displayed?.provenance.sources ?? []} {oneChat} onclose={() => scopeOpen = false} onchange={changeScope} />{/if}
+<Dialog.Root bind:open={saving}><Dialog.Content class="w-[min(480px,96vw)] p-6" aria-describedby={undefined}><div class="saved-title"><Dialog.Title>Save this view</Dialog.Title><Dialog.Close class="btn icon" aria-label="Close save view"><Icon icon={XIcon} size={16} /></Dialog.Close></div><form onsubmit={(event) => { event.preventDefault(); void save(); }}><label>Name<input bind:value={saveName} required maxlength="160" /></label><label>Date range<Select.Root type="single" bind:value={savePeriod}><Select.Trigger aria-label="Saved date range">{savePeriod === "rolling" ? "Rolling window" : "Keep this selection"}</Select.Trigger><Select.Content><Select.Item value="fixed" label="Keep this selection" /><Select.Item value="rolling" label="Rolling window" /></Select.Content></Select.Root></label>{#if savePeriod === "rolling"}<label>Last days<input type="number" min="1" max="36500" bind:value={days} required /></label>{/if}<p>Saved views keep your selection and settings. Refresh runs them against the current history.</p>{#if failure}<p role="alert">{failure}</p>{/if}<button class="btn p" type="submit" disabled={busy}>{busy ? "Saving…" : "Save view"}</button></form></Dialog.Content></Dialog.Root>
+<Dialog.Root open={deleting !== null} onOpenChange={(open) => { if (!open) deleting = null; }}><Dialog.Content class="w-[min(460px,96vw)] p-6" aria-describedby={undefined}><Dialog.Title>Delete “{deleting?.definition.name}”?</Dialog.Title><p>This removes the saved selection and settings.</p><div class="saved-actions"><Dialog.Close class="btn">Cancel</Dialog.Close><button class="btn p" type="button" disabled={busy} onclick={() => { if (deleting) void reportAction("delete", deleting); }}>Delete view</button></div></Dialog.Content></Dialog.Root>
+
+<style>
+  .themes { display: grid; gap: 24px; min-width: 0; }
+  h2 { font-size: 32px; letter-spacing: -0.04em; margin: 0 0 10px; }
+  header p { max-width: 620px; font-size: 15px; line-height: 1.65; }
+  p { color: var(--text-muted); line-height: 1.6; font-size: 13px; margin: 0; }
+  .scope { width: fit-content; max-width: 100%; border-radius: var(--radius-pill); gap: 10px; min-height: 42px; }
+  .scope span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  small { font-size: 12px; color: var(--text-faint); }
+  .cards, .saved-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .one-chat { display: flex; align-items: center; gap: 16px; padding: 18px 0 26px; border-bottom: var(--border-divider); }
+  .one-chat > div { flex: 1; }
+  .one-chat strong { font-size: 14px; }
+  .one-chat p { margin-top: 5px; }
+  h3 { font-size: 19px; margin: 0 0 18px; }
+  h4 { font-size: 16px; margin: 0; }
+  .saved-grid article { padding: 20px; background: var(--surface-raised); border: var(--border-outline); border-radius: var(--radius-9); }
+  .saved-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .saved-grid p { margin-bottom: 6px; }
+  .saved-actions { display: flex; gap: 8px; margin-top: 20px; }
+  .saved-actions > * { flex: 1; }
+  .notice, .running { padding: 16px; border-radius: var(--radius-7); background: var(--surface-muted); }
+  .running { display: grid; gap: 10px; justify-items: start; }
+  form { display: grid; gap: 18px; }
+  label { display: grid; gap: 7px; color: var(--text-muted); font-size: 13px; }
+  input { padding: 10px 12px; color: var(--text-body); background: var(--surface-field); border: var(--border-strong); border-radius: var(--radius-field); }
+  @media (max-width: 700px) { .cards, .saved-grid { grid-template-columns: 1fr; } .one-chat { flex-wrap: wrap; } .one-chat button { width: 100%; } .scope small { display: none; } }
+</style>

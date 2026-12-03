@@ -54,6 +54,15 @@
         "type": "object"
       },
       "Action2": {
+        "enum": [
+          "preview",
+          "prepare",
+          "topics",
+          "clusters"
+        ],
+        "type": "string"
+      },
+      "Action3": {
         "oneOf": [
           {
             "additionalProperties": false,
@@ -648,6 +657,12 @@
         ],
         "type": "object"
       },
+      "Automatic": {
+        "enum": [
+          "auto"
+        ],
+        "type": "string"
+      },
       "Availability": {
         "enum": [
           "not_uploaded",
@@ -834,6 +849,32 @@
           "actions",
           "services",
           "dashboard_restarts"
+        ],
+        "type": "object"
+      },
+      "Catalog2": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/Chat2"
+            },
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source2"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sources",
+          "chats",
+          "truncated"
         ],
         "type": "object"
       },
@@ -1099,6 +1140,7 @@
       },
       "ChartKind": {
         "enum": [
+          "stacked_area",
           "bar",
           "line",
           "scatter",
@@ -1194,6 +1236,58 @@
           "chat_id",
           "provider",
           "node_id"
+        ],
+        "type": "object"
+      },
+      "Chat2": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "id": {
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repository": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "started_at": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "source_id",
+          "id",
+          "agent"
         ],
         "type": "object"
       },
@@ -1527,6 +1621,22 @@
         ],
         "type": "object"
       },
+      "ChatRef": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id"
+        ],
+        "type": "object"
+      },
       "ChatSubagent": {
         "additionalProperties": false,
         "properties": {
@@ -1688,6 +1798,46 @@
           "missing",
           "attention",
           "unverified"
+        ],
+        "type": "object"
+      },
+      "Cluster": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": "string"
+          },
+          "label_method": {
+            "$ref": "#/components/schemas/LabelMethod"
+          },
+          "representative_units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitRef"
+            },
+            "type": "array"
+          },
+          "unit_count": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "label_method",
+          "keywords",
+          "unit_count",
+          "representative_units"
         ],
         "type": "object"
       },
@@ -1945,6 +2095,78 @@
         ],
         "type": "string"
       },
+      "Coverage2": {
+        "additionalProperties": false,
+        "properties": {
+          "analysed_units": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "attempted_units": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "eligible_units": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "empty_units": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sampled": {
+            "type": "boolean"
+          },
+          "sampled_out_units": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "selected_messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "selected_units": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text_bytes": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unknown_time_messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unusable_units": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "selected_units",
+          "empty_units",
+          "eligible_units",
+          "sampled_out_units",
+          "attempted_units",
+          "unusable_units",
+          "analysed_units",
+          "unknown_time_messages",
+          "selected_messages",
+          "text_bytes",
+          "sampled"
+        ],
+        "type": "object"
+      },
       "CoverageReport": {
         "properties": {
           "absence_proven": {
@@ -2133,6 +2355,16 @@
       "Definition": {
         "additionalProperties": false,
         "properties": {
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Options"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "chart": {
             "anyOf": [
               {
@@ -2181,7 +2413,10 @@
             "type": "boolean"
           },
           "sql": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "time_zone": {
             "type": "string"
@@ -2190,7 +2425,6 @@
         "required": [
           "name",
           "collection",
-          "sql",
           "time_zone",
           "show_legend",
           "refresh"
@@ -2288,6 +2522,13 @@
             "type": "object"
           }
         ]
+      },
+      "Device": {
+        "enum": [
+          "auto",
+          "cpu"
+        ],
+        "type": "string"
       },
       "Diagnostic": {
         "properties": {
@@ -2498,6 +2739,28 @@
             "type": "object"
           }
         ]
+      },
+      "Embeddings2": {
+        "additionalProperties": false,
+        "properties": {
+          "device": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Device"
+              }
+            ],
+            "default": "auto"
+          },
+          "recipe": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Recipe"
+              }
+            ],
+            "default": "configured"
+          }
+        },
+        "type": "object"
       },
       "ErrorBody": {
         "properties": {
@@ -3153,6 +3416,18 @@
           }
         },
         "type": "object"
+      },
+      "GroupCount": {
+        "anyOf": [
+          {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "$ref": "#/components/schemas/Automatic"
+          }
+        ]
       },
       "Health": {
         "properties": {
@@ -4007,6 +4282,12 @@
         ],
         "type": "string"
       },
+      "LabelMethod": {
+        "enum": [
+          "keywords"
+        ],
+        "type": "string"
+      },
       "LexicalManifest": {
         "additionalProperties": false,
         "properties": {
@@ -4057,6 +4338,36 @@
         "type": "string"
       },
       "Limits": {
+        "additionalProperties": false,
+        "properties": {
+          "max_response_bytes": {
+            "default": 1000000,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_text_bytes": {
+            "default": 8000000,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_units": {
+            "default": 10000,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "timeout_ms": {
+            "default": 120000,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Limits2": {
         "additionalProperties": false,
         "properties": {
           "max_bytes": {
@@ -4459,6 +4770,73 @@
         ],
         "type": "object"
       },
+      "Member2": {
+        "additionalProperties": false,
+        "properties": {
+          "cluster_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ref": {
+            "$ref": "#/components/schemas/UnitRef"
+          },
+          "timestamps": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "ungrouped_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UngroupedReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weight": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "x": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ref",
+          "title",
+          "timestamps"
+        ],
+        "type": "object"
+      },
       "MemoryTier": {
         "enum": [
           "durable",
@@ -4812,6 +5190,109 @@
         ],
         "type": "object"
       },
+      "Operation": {
+        "enum": [
+          "topics",
+          "clusters"
+        ],
+        "type": "string"
+      },
+      "Options": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action2"
+          },
+          "embeddings": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Embeddings2"
+              }
+            ],
+            "default": {
+              "device": "auto",
+              "recipe": "configured"
+            }
+          },
+          "group_count": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupCount"
+              }
+            ],
+            "default": "auto"
+          },
+          "limits": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              }
+            ],
+            "default": {
+              "max_response_bytes": 1000000,
+              "max_text_bytes": 8000000,
+              "max_units": 10000,
+              "timeout_ms": 120000
+            }
+          },
+          "sample_size": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "seed": {
+            "default": 0,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "selection": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Selection2"
+              }
+            ],
+            "default": {
+              "agents": null,
+              "chats": null,
+              "end": null,
+              "projects": null,
+              "sources": null,
+              "start": null,
+              "turns": null
+            }
+          },
+          "text": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              }
+            ],
+            "default": "user"
+          },
+          "topic_count": {
+            "default": 8,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Unit2"
+              }
+            ],
+            "default": "chat"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
       "Origin": {
         "oneOf": [
           {
@@ -4998,6 +5479,44 @@
         ],
         "type": "string"
       },
+      "PreparedUnit": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "first_message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ref": {
+            "$ref": "#/components/schemas/UnitRef"
+          },
+          "timestamps": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "title",
+          "content",
+          "fingerprint",
+          "timestamps"
+        ],
+        "type": "object"
+      },
       "Progress": {
         "properties": {
           "progress": {
@@ -5066,36 +5585,86 @@
       "Provenance": {
         "additionalProperties": false,
         "properties": {
+          "algorithm": {
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          },
+          "embedding_model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "embedding_recipe": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "executed_at": {
             "type": "string"
           },
-          "parameters": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/Scalar"
-            },
-            "type": "object"
+          "input_fingerprint": {
+            "type": "string"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/Operation"
+          },
+          "precision": {
+            "type": "string"
+          },
+          "recipe": {
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/Options"
+          },
+          "run_id": {
+            "type": "string"
           },
           "snapshot_id": {
             "type": "string"
+          },
+          "software": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
           },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/Source2"
             },
             "type": "array"
-          },
-          "sql": {
-            "type": "string"
           }
         },
         "required": [
+          "operation",
           "snapshot_id",
           "sources",
-          "sql",
-          "parameters",
-          "executed_at"
+          "executed_at",
+          "run_id",
+          "request",
+          "input_fingerprint",
+          "algorithm",
+          "software",
+          "recipe",
+          "device",
+          "precision"
         ],
         "type": "object"
+      },
+      "Provenance2": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/QueryProvenance"
+          },
+          {
+            "$ref": "#/components/schemas/Provenance"
+          }
+        ]
       },
       "Provider": {
         "enum": [
@@ -5302,6 +5871,26 @@
       "Query2": {
         "additionalProperties": false,
         "properties": {
+          "request": {
+            "$ref": "#/components/schemas/Options"
+          },
+          "scope": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Scope3"
+              }
+            ],
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "type": "object"
+      },
+      "Query3": {
+        "additionalProperties": false,
+        "properties": {
           "chart": {
             "anyOf": [
               {
@@ -5315,7 +5904,7 @@
           "limits": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Limits"
+                "$ref": "#/components/schemas/Limits2"
               }
             ],
             "default": {
@@ -5345,6 +5934,40 @@
         },
         "required": [
           "sql"
+        ],
+        "type": "object"
+      },
+      "QueryProvenance": {
+        "additionalProperties": false,
+        "properties": {
+          "executed_at": {
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Scalar"
+            },
+            "type": "object"
+          },
+          "snapshot_id": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source2"
+            },
+            "type": "array"
+          },
+          "sql": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "sources",
+          "sql",
+          "parameters",
+          "executed_at"
         ],
         "type": "object"
       },
@@ -5429,6 +6052,12 @@
           "total"
         ],
         "type": "object"
+      },
+      "Recipe": {
+        "enum": [
+          "configured"
+        ],
+        "type": "string"
       },
       "RecommendedAction": {
         "oneOf": [
@@ -5747,6 +6376,16 @@
         ],
         "type": "string"
       },
+      "ReportResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ResultSet"
+          },
+          {
+            "$ref": "#/components/schemas/Result"
+          }
+        ]
+      },
       "ReportScope": {
         "properties": {
           "scope": {
@@ -5774,6 +6413,24 @@
               "$ref": "#/components/schemas/Saved"
             },
             "type": "array"
+          },
+          "resolved_analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Options"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resolved_revision": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -5893,6 +6550,240 @@
           }
         ]
       },
+      "Result": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "coverage": {
+                "$ref": "#/components/schemas/Coverage2"
+              },
+              "kind": {
+                "const": "preview",
+                "type": "string"
+              },
+              "snapshot_id": {
+                "type": "string"
+              },
+              "sources": {
+                "items": {
+                  "$ref": "#/components/schemas/Source2"
+                },
+                "type": "array"
+              },
+              "text": {
+                "$ref": "#/components/schemas/Text"
+              },
+              "unit": {
+                "$ref": "#/components/schemas/Unit2"
+              }
+            },
+            "required": [
+              "kind",
+              "snapshot_id",
+              "unit",
+              "text",
+              "coverage",
+              "sources"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "coverage": {
+                "$ref": "#/components/schemas/Coverage2"
+              },
+              "kind": {
+                "const": "prepare",
+                "type": "string"
+              },
+              "snapshot_id": {
+                "type": "string"
+              },
+              "sources": {
+                "items": {
+                  "$ref": "#/components/schemas/Source2"
+                },
+                "type": "array"
+              },
+              "text": {
+                "$ref": "#/components/schemas/Text"
+              },
+              "unit": {
+                "$ref": "#/components/schemas/Unit2"
+              },
+              "units": {
+                "items": {
+                  "$ref": "#/components/schemas/PreparedUnit"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "snapshot_id",
+              "unit",
+              "text",
+              "coverage",
+              "sources",
+              "units"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "charts": {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ResultSet"
+                },
+                "type": "object"
+              },
+              "coverage": {
+                "$ref": "#/components/schemas/Coverage2"
+              },
+              "format_version": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "kind": {
+                "const": "topics",
+                "type": "string"
+              },
+              "provenance": {
+                "$ref": "#/components/schemas/Provenance"
+              },
+              "run_id": {
+                "type": "string"
+              },
+              "text": {
+                "$ref": "#/components/schemas/Text"
+              },
+              "topic_weights": {
+                "additionalProperties": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              "topics": {
+                "items": {
+                  "$ref": "#/components/schemas/Topic"
+                },
+                "type": "array"
+              },
+              "unit": {
+                "$ref": "#/components/schemas/Unit2"
+              },
+              "units": {
+                "items": {
+                  "$ref": "#/components/schemas/Member2"
+                },
+                "type": "array"
+              },
+              "warnings": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "format_version",
+              "run_id",
+              "unit",
+              "text",
+              "topics",
+              "units",
+              "topic_weights",
+              "coverage",
+              "provenance",
+              "warnings",
+              "charts"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "charts": {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ResultSet"
+                },
+                "type": "object"
+              },
+              "clusters": {
+                "items": {
+                  "$ref": "#/components/schemas/Cluster"
+                },
+                "type": "array"
+              },
+              "coverage": {
+                "$ref": "#/components/schemas/Coverage2"
+              },
+              "format_version": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "kind": {
+                "const": "clusters",
+                "type": "string"
+              },
+              "membership": {
+                "items": {
+                  "$ref": "#/components/schemas/Member2"
+                },
+                "type": "array"
+              },
+              "provenance": {
+                "$ref": "#/components/schemas/Provenance"
+              },
+              "run_id": {
+                "type": "string"
+              },
+              "text": {
+                "$ref": "#/components/schemas/Text"
+              },
+              "ungrouped_count": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unit": {
+                "$ref": "#/components/schemas/Unit2"
+              },
+              "warnings": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "format_version",
+              "run_id",
+              "unit",
+              "text",
+              "clusters",
+              "ungrouped_count",
+              "membership",
+              "coverage",
+              "provenance",
+              "warnings",
+              "charts"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "ResultSet": {
         "additionalProperties": false,
         "properties": {
@@ -5903,7 +6794,7 @@
             "type": "array"
           },
           "provenance": {
-            "$ref": "#/components/schemas/Provenance"
+            "$ref": "#/components/schemas/Provenance2"
           },
           "rows": {
             "items": {
@@ -5916,6 +6807,13 @@
           },
           "truncated": {
             "type": "boolean"
+          },
+          "vega_lite": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "visualization": {
             "anyOf": [
@@ -6033,7 +6931,7 @@
           "result": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ResultSet"
+                "$ref": "#/components/schemas/ReportResult"
               },
               {
                 "type": "null"
@@ -6563,6 +7461,69 @@
           "machine",
           "service"
         ],
+        "type": "object"
+      },
+      "Selection2": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "projects": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "start": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnRef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "ServerTarget": {
@@ -7991,6 +8952,13 @@
         ],
         "type": "string"
       },
+      "Text": {
+        "enum": [
+          "user",
+          "dialogue"
+        ],
+        "type": "string"
+      },
       "TextPreparation": {
         "enum": [
           "preserve",
@@ -8260,6 +9228,45 @@
         },
         "type": "object"
       },
+      "Topic": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": "string"
+          },
+          "label_method": {
+            "$ref": "#/components/schemas/LabelMethod"
+          },
+          "representative_units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitRef"
+            },
+            "type": "array"
+          },
+          "weighted_units": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "label_method",
+          "keywords",
+          "weighted_units",
+          "representative_units"
+        ],
+        "type": "object"
+      },
       "Turn": {
         "additionalProperties": false,
         "properties": {
@@ -8276,6 +9283,32 @@
         ],
         "type": "object"
       },
+      "TurnRef": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "turn_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id",
+          "turn_id"
+        ],
+        "type": "object"
+      },
+      "UngroupedReason": {
+        "enum": [
+          "density_noise"
+        ],
+        "type": "string"
+      },
       "Unit": {
         "enum": [
           "bytes",
@@ -8283,6 +9316,35 @@
           "chats"
         ],
         "type": "string"
+      },
+      "Unit2": {
+        "enum": [
+          "chat",
+          "turn"
+        ],
+        "type": "string"
+      },
+      "UnitRef": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "turn_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id"
+        ],
+        "type": "object"
       },
       "Update": {
         "description": "The merged ranking so far, and every source's state.",
@@ -8958,6 +10020,113 @@
         "summary": "The build this dashboard is running."
       }
     },
+    "/api/insights/analysis": {
+      "post": {
+        "operationId": "postApiInsightsAnalysis",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Query2"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Discover themes and related chats from canonical silver dialogue."
+      }
+    },
+    "/api/insights/chats": {
+      "get": {
+        "operationId": "getApiInsightsChats",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "schema": {
+              "$ref": "#/components/schemas/Scope3",
+              "default": "local"
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog2"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Canonical chat identities for selecting analytical history."
+      }
+    },
     "/api/insights/interpret": {
       "post": {
         "operationId": "postApiInsightsInterpret",
@@ -9033,7 +10202,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Query2"
+                "$ref": "#/components/schemas/Query3"
               }
             }
           },
@@ -9112,7 +10281,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Action2"
+                "$ref": "#/components/schemas/Action3"
               }
             }
           },

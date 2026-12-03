@@ -133,7 +133,9 @@ export async function reportAction(
   scope: "local" | "shared" = "local",
 ): Promise<readonly SavedReport[]> {
   const value = object(await insightRequest(`reports?scope=${scope}`, signal, action));
-  return list(value.reports).map(parseReport);
+  return list(value.reports)
+    .filter((value) => object(object(value).definition).analysis == null)
+    .map(parseReport);
 }
 export const reportListOptions = queryOptions({
   ...stableRead,

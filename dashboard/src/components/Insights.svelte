@@ -34,6 +34,7 @@ import InsightResultView from "./InsightResult.svelte";
 import InsightSave from "./InsightSave.svelte";
 import InsightTable from "./InsightTable.svelte";
 import QueryError from "./QueryError.svelte";
+import Themes from "./Themes.svelte";
 
 let { params }: { params: string } = $props();
 const client = useQueryClient();
@@ -175,14 +176,15 @@ function showEvidence(row: number): void {
 </script>
 
 <div class="insights">
-  <header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div></header>
-  <nav aria-label="Insights pages"><a href="#/insights" aria-current={tab === "overview" ? "page" : undefined}>Overview</a><a href="#/insights?tab=explore" aria-current={tab === "explore" ? "page" : undefined}>Explore</a><a href="#/insights?tab=saved" aria-current={tab === "saved" ? "page" : undefined}>Saved reports</a></nav>
+  {#if tab !== "themes"}<header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div></header>{/if}
+  <nav aria-label="Insights pages"><a href="#/insights" aria-current={tab === "overview" ? "page" : undefined}>Overview</a><a href="#/insights?tab=explore" aria-current={tab === "explore" ? "page" : undefined}>Explore</a><a href="#/insights?tab=themes" aria-current={tab === "themes" ? "page" : undefined}>Themes</a><a href="#/insights?tab=saved" aria-current={tab === "saved" ? "page" : undefined}>Saved reports</a></nav>
   <QueryError title="Could not check Mash Insights" query={status} />
   {#if status.isPending}<p role="status">Checking Mash Insights…</p>
   {:else if status.data && !status.data.available}<section class="setup"><Icon icon={ChartBarIcon} size={36} /><h2>Set up Mash Insights</h2><p>{status.data.message}</p><p>Install the optional analytics runtime from your Mash source checkout. It requires a matching source-built Mash.</p><CommandCopy text="just analytics-install" /><p><a href="https://getmash.io/insights/" target="_blank" rel="noreferrer">Read the Insights setup guide</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
   {:else if status.data?.available}
     <div class="source-scope"><Select.Root type="single" value={scope} onValueChange={(value) => { if (value === "local" || value === "shared") { scope = value; displayed = null; submitted = null; loadedReport = ""; } }}><Select.Trigger aria-label="Analytics source">{scope === "local" ? "This machine’s index" : "Shared index"}</Select.Trigger><Select.Content><Select.Item value="local" label="This machine’s index" /><Select.Item value="shared" label="Shared index" /></Select.Content></Select.Root></div>
-    {#if tab === "saved"}{#key scope}<InsightReports {scope} />{/key}
+    {#if tab === "themes"}{#key scope}<Themes {scope} />{/key}
+    {:else if tab === "saved"}{#key scope}<InsightReports {scope} />{/key}
     {:else}
       <InsightFilters value={filters} onchange={(value) => filters = value} />
       {#if tab === "explore"}{#key scope}<InsightInterpret kind="sql" {filters} {scope} onsql={(sql) => draft = { sql, parameters: {} }} />{/key}<InsightEditor {filters} {...draft ? { initial: draft } : {}} running={result.isFetching} onrun={run} oncancel={cancel} />

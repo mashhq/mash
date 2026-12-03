@@ -190,6 +190,7 @@ test("shows a chart, traces evidence and saves an inspectable rolling report", a
   await page.goto("/#/insights");
   await expect(page.getByRole("img", { name: "Conversations by week" })).toBeVisible();
   await expect(page.getByText(/Mashlytics|Powered by/i)).toHaveCount(0);
+  await page.getByText("Inspect chart values", { exact: true }).click();
   await page.getByRole("button", { name: "2026-11-02, codex, 12", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("Ship the release");
   await expect(page.getByRole("link", { name: "Open conversation" })).toHaveAttribute(

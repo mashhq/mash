@@ -64,7 +64,12 @@ describe("the theme is defined in one place", () => {
 
   it("names typefaces only through the theme's type tokens", () => {
     expect(offences(/font-family:(?!\s*(?:var\(--type-|inherit))/g)).toEqual([]);
-    expect(offences(/\bfont:(?![^;]*var\(--type-)(?!\s*inherit)/g)).toEqual([]);
+    // Vega takes resolved font values, read through the same theme tokens.
+    expect(
+      offences(/\bfont:(?![^;]*var\(--type-)(?!\s*inherit)/g, (line) =>
+        /font:\s*token\("--type-/.test(line),
+      ),
+    ).toEqual([]);
     expect(offences(/@fontsource\//g)).toEqual([]);
   });
 
