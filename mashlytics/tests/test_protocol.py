@@ -9,9 +9,12 @@ from mashlytics.protocol import schemas
 from mashlytics.result import QueryResult
 
 
-def run(request):
+def run(request, reports_dir=None):
+    arguments = [sys.executable, "-m", "mashlytics"]
+    if reports_dir is not None:
+        arguments += ["--reports-dir", str(reports_dir)]
     process = subprocess.run(
-        [sys.executable, "-m", "mashlytics"],
+        arguments,
         input=orjson.dumps(request),
         capture_output=True,
         check=True,
@@ -75,3 +78,37 @@ def test_protocol_schemas_generated_from_models():
     schema = schemas()
     assert "Snapshot" in schema["request"]["$defs"]
     assert "QueryResult" in schema["response"]["$defs"]
+    assert "ReportRequest" in schema["request"]["$defs"]
+
+
+def test_report_process_round_trip(tmp_path, snapshot):
+    base = {"operation": "report", "snapshot": snapshot.model_dump()}
+    save = {
+        **base,
+        "request": {
+            "action": "save",
+            "definition": {
+                "name": "Count",
+                "sql": "SELECT count(*) AS n FROM chats",
+            },
+        },
+    }
+    assert run(save)["error"]["code"] == "reports_unavailable"
+    response = run(save, tmp_path)
+    assert response["ok"]
+    report = response["result"]["reports"][0]
+    refreshed = run(
+        {
+            **base,
+            "request": {
+                "action": "refresh",
+                "id": report["id"],
+                "expected_revision": report["revision"],
+            },
+        },
+        tmp_path,
+    )
+    assert refreshed["ok"]
+    assert refreshed["result"]["reports"][0]["result"]["rows"] == [[2]]
+    stored = orjson.loads((tmp_path / f"{report['id']}.json").read_bytes())
+    assert "result" not in stored
