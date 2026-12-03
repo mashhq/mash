@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 
 const source = {
@@ -93,6 +94,7 @@ async function fixture(page: Page): Promise<void> {
           json: { error: { message: "Syntax error near bad" } },
         });
       const evidence = request.sql.includes("AS chat_id");
+      const repeated = request.sql.includes("AS instruction");
       return route.fulfill({
         json: {
           columns: evidence
@@ -100,13 +102,25 @@ async function fixture(page: Page): Promise<void> {
                 { name: "chat_id", type: "VARCHAR" },
                 { name: "node_id", type: "VARCHAR" },
                 { name: "title", type: "VARCHAR" },
+                { name: "message_id", type: "VARCHAR" },
+                { name: "source_id", type: "VARCHAR" },
               ]
-            : [
-                { name: "week", type: "VARCHAR" },
-                { name: "agent", type: "VARCHAR" },
-                { name: "conversations", type: "BIGINT" },
-              ],
-          rows: evidence ? [["example-chat", "laptop", "Ship the release"]] : rows,
+            : repeated
+              ? [
+                  { name: "instruction", type: "VARCHAR" },
+                  { name: "occurrences", type: "BIGINT" },
+                  { name: "conversations", type: "BIGINT" },
+                ]
+              : [
+                  { name: "week", type: "VARCHAR" },
+                  { name: "agent", type: "VARCHAR" },
+                  { name: "conversations", type: "BIGINT" },
+                ],
+          rows: evidence
+            ? [["example-chat", "laptop", "Ship the release", "guidance", "local"]]
+            : repeated
+              ? [["Run focused tests before committing.", 2, 2]]
+              : rows,
           truncated: false,
           warnings: [],
           visualization: request.chart ?? null,
@@ -213,7 +227,14 @@ test("phone layout contains the chart and exports SVG and CSV", async ({ page })
   for (const format of ["SVG", "CSV"]) {
     const downloaded = page.waitForEvent("download");
     await page.getByRole("button", { name: format, exact: true }).click();
-    expect((await downloaded).suggestedFilename()).toBe(`mash-insights.${format.toLowerCase()}`);
+    const file = await downloaded;
+    expect(file.suggestedFilename()).toBe(`mash-insights.${format.toLowerCase()}`);
+    if (format === "SVG") {
+      const contents = await readFile((await file.path()) ?? "", "utf8");
+      expect(contents).toContain(">Conversations by week</text>");
+      expect(contents).toContain(">Codex</text>");
+      expect(contents).toContain(">Claude Code</text>");
+    }
   }
 });
 
@@ -239,4 +260,112 @@ test("model analysis requires explicit consent and links its measured evidence",
   );
   await page.getByRole("button", { name: "Exclude from this view" }).click();
   await expect(page.getByRole("heading", { name: "Search experiment" })).toBeHidden();
+});
+
+test("repeated instructions prepare an evidence handoff and an editable skill download", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.goto("/#/insights?report=repeated-instructions");
+  await page.getByRole("radio", { name: "Table", exact: true }).click();
+  await page.getByRole("button", { name: "Evidence", exact: true }).click();
+  await page.getByRole("button", { name: "Prepare memory handoff", exact: true }).click();
+  const handoff = page.getByLabel("Memory handoff", { exact: true });
+  await expect(handoff).toHaveValue(/\/mash:save-memory/);
+  await expect(handoff).toHaveValue(/Run focused tests before committing\./);
+  await expect(handoff).toHaveValue(/"message_id": "guidance"/);
+  await page.getByRole("button", { name: "Close draft", exact: true }).click();
+  await page.getByRole("button", { name: "Draft skill", exact: true }).click();
+  const draft = page.getByLabel("SKILL.md draft", { exact: true });
+  await expect(draft).toHaveValue(/Run focused tests before committing\./);
+  await draft.fill(
+    "---\nname: tested-guidance\ndescription: Check changes.\n---\n\nRun the focused checks.\n",
+  );
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download SKILL.md", exact: true }).click();
+  const file = await downloaded;
+  expect(file.suggestedFilename()).toBe("SKILL.md");
+  const path = await file.path();
+  expect(path).not.toBeNull();
+  expect(await readFile(path ?? "", "utf8")).toBe(await draft.inputValue());
+});
+
+test("saved reports preserve refresh and legend settings and compare calendar days", async ({
+  page,
+}) => {
+  await fixture(page);
+  const definition = {
+    name: "Calendar activity",
+    collection: "My reports",
+    scope: "local",
+    sql: "SELECT agent, count(*) FROM chats GROUP BY agent",
+    parameters: {},
+    period: { mode: "fixed", start: "2026-03-30", end: "2026-03-31" },
+    time_zone: "Europe/Berlin",
+    show_legend: false,
+    refresh: "on_open",
+    chart: {
+      type: "bar",
+      x: "agent",
+      y: "conversations",
+      color: "agent",
+      title: "Calendar activity",
+    },
+  };
+  const report = {
+    id: "2".repeat(32),
+    revision: 1,
+    created_at: "2026-03-30T12:00:00Z",
+    updated_at: "2026-03-30T12:00:00Z",
+    definition,
+    needs_refresh: false,
+    result: {
+      columns: [
+        { name: "agent", type: "VARCHAR" },
+        { name: "conversations", type: "BIGINT" },
+      ],
+      rows: [["codex", 2]],
+      truncated: false,
+      warnings: [],
+      visualization: definition.chart,
+      provenance: {
+        sql: definition.sql,
+        parameters: { from: "2026-03-30T00:00:00+02:00", to: "2026-03-31T00:00:00+02:00" },
+        snapshot_id: "fixture-1",
+        sources: [source],
+        executed_at: "2026-03-31T12:00:00Z",
+      },
+    },
+  };
+  await page.route("**/api/insights/reports*", async (route) => {
+    const request = route.request().postDataJSON();
+    return route.fulfill({
+      json: {
+        reports: [{ ...report, definition: request.definition ?? definition }],
+        deleted: null,
+      },
+    });
+  });
+  await page.goto("/#/insights?tab=saved");
+  await page.getByRole("button", { name: /Calendar activity/ }).click();
+  await expect(page.getByText("Europe/Berlin · Refresh on open", { exact: true })).toBeVisible();
+  await expect(page.locator("figcaption")).toHaveCount(0);
+  const compared = page.waitForRequest((request) => request.url().endsWith("/api/insights/query"));
+  await page.getByRole("button", { name: "Compare previous period", exact: true }).click();
+  expect((await compared).postDataJSON().parameters).toEqual({
+    from: "2026-03-28T23:00:00.000Z",
+    to: "2026-03-29T22:00:00.000Z",
+  });
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByRole("switch", { name: "Show chart legend" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Refresh when opening" })).toBeChecked();
+  const saved = page.waitForRequest(
+    (request) =>
+      request.url().includes("/api/insights/reports") && request.postDataJSON().action === "save",
+  );
+  await page.getByRole("button", { name: "Save report", exact: true }).last().click();
+  expect((await saved).postDataJSON().definition).toMatchObject({
+    refresh: "on_open",
+    show_legend: false,
+  });
 });

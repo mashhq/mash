@@ -7,11 +7,13 @@ let {
   kind = "bar",
   title,
   onselect,
+  showLegend = true,
 }: {
   points: readonly ChartPoint[];
   kind?: ChartKind;
   title: string;
   onselect?: (row: number) => void;
+  showLegend?: boolean;
 } = $props();
 const sums = $derived(
   [...new Set(points.map((point) => point.label))].flatMap((label) =>
@@ -130,9 +132,9 @@ const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumF
         </g>
       {/each}
     </svg>
-    <figcaption>
+    {#if showLegend}<figcaption>
       {#each series as name, index (name)}<span><i style:background={color(index)}></i>{labelText(name)}</span>{/each}
-    </figcaption>
+    </figcaption>{/if}
     {#if onselect}
       <details><summary>Inspect chart values</summary><div class="values">
         {#each points as point (point.row)}

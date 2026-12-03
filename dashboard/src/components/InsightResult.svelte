@@ -13,11 +13,13 @@ let {
   onevidence,
   onsave,
   shared = false,
+  showLegend = true,
 }: {
   result: InsightResult;
   onevidence?: (row: number) => void;
   onsave?: (settings: ChartSettings) => void;
   shared?: boolean;
+  showLegend?: boolean;
 } = $props();
 let view = $state("chart");
 let kind = $state<ChartKind>("bar");
@@ -46,7 +48,7 @@ $effect(() => {
       ?.name ??
     "";
   series = chart?.color ?? "";
-  view = chart || y ? "chart" : "table";
+  view = chart ? "chart" : "table";
 });
 
 function download(blob: Blob, name: string): void {
@@ -76,12 +78,53 @@ function svgBlob(): Blob {
     for (const name of ["fill", "stroke", "font-family", "font-size"])
       node.setAttribute(name, computed.getPropertyValue(name));
   }
+  const namespace = "http://www.w3.org/2000/svg";
+  const plot = document.createElementNS(namespace, "g");
+  plot.setAttribute("transform", "translate(0 32)");
+  plot.append(...Array.from(svg.childNodes));
+  svg.append(plot);
+  const width = original.viewBox.baseVal.width;
+  const height = original.viewBox.baseVal.height;
+  const textColor = getComputedStyle(document.documentElement).getPropertyValue("--text-body");
+  const font = getComputedStyle(original).fontFamily;
+  function caption(value: string, x: number, y: number): void {
+    const text = document.createElementNS(namespace, "text");
+    text.setAttribute("x", String(x));
+    text.setAttribute("y", String(y));
+    text.setAttribute("fill", textColor);
+    text.setAttribute("font-family", font);
+    text.setAttribute("font-size", "12");
+    text.textContent = value;
+    svg.append(text);
+  }
+  caption(result.visualization?.title ?? "Analysis results", 16, 20);
+  let legendX = 16;
+  let legendY = height + 54;
+  const legend = chartHost?.querySelectorAll("figcaption span") ?? [];
+  for (const entry of legend) {
+    const label = entry.textContent ?? "";
+    const labelWidth = label.length * 7 + 34;
+    if (legendX > 16 && legendX + labelWidth > width - 16) {
+      legendX = 16;
+      legendY += 24;
+    }
+    const swatch = document.createElementNS(namespace, "rect");
+    swatch.setAttribute("x", String(legendX));
+    swatch.setAttribute("y", String(legendY - 9));
+    swatch.setAttribute("width", "9");
+    swatch.setAttribute("height", "9");
+    swatch.setAttribute("rx", "2");
+    const marker = entry.querySelector("i");
+    swatch.setAttribute("fill", marker ? getComputedStyle(marker).backgroundColor : textColor);
+    svg.append(swatch);
+    caption(label, legendX + 15, legendY);
+    legendX += labelWidth;
+  }
+  const exportHeight = legend.length ? legendY + 16 : height + 32;
+  svg.setAttribute("viewBox", `0 0 ${width} ${exportHeight}`);
   svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   svg.setAttribute("width", "1200");
-  svg.setAttribute(
-    "height",
-    String(Math.round((1200 * original.viewBox.baseVal.height) / original.viewBox.baseVal.width)),
-  );
+  svg.setAttribute("height", String(Math.round((1200 * exportHeight) / width)));
   svg.style.background = getComputedStyle(document.documentElement).getPropertyValue(
     "--surface-page",
   );
@@ -145,7 +188,7 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
       <label>Value<Select.Root type="single" bind:value={y}><Select.Trigger aria-label="Value axis">{y || "Choose column"}</Select.Trigger><Select.Content>{#each choices as column (column)}<Select.Item value={column} label={column} />{/each}</Select.Content></Select.Root></label>
       <label>Split by<Select.Root type="single" bind:value={series}><Select.Trigger aria-label="Chart series">{series || "None"}</Select.Trigger><Select.Content><Select.Item value="" label="None" />{#each choices as column (column)}<Select.Item value={column} label={column} />{/each}</Select.Content></Select.Root></label>
     </div></details>
-    <div bind:this={chartHost}><InsightChart {points} {kind} title={result.visualization?.title ?? "Analysis results"} {...onevidence ? { onselect: onevidence } : {}} /></div>
+    <div bind:this={chartHost}><InsightChart {points} {kind} {showLegend} title={result.visualization?.title ?? "Analysis results"} {...onevidence ? { onselect: onevidence } : {}} /></div>
   {:else if view === "table"}<InsightTable {result} {shared} {...onevidence ? { onselect: onevidence } : {}} />
   {:else if view === "query"}<pre>{result.provenance.sql}</pre><h3>Bound parameters</h3><pre>{JSON.stringify(result.provenance.parameters, null, 2)}</pre>
   {:else}

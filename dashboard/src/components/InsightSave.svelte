@@ -2,6 +2,7 @@
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
 import * as Dialog from "$lib/components/ui/dialog";
+import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { reportAction, type SavedReport } from "../lib/insightReports";
 import type { InsightQuery } from "../lib/insights";
@@ -25,6 +26,8 @@ let start = $state("");
 let end = $state("");
 let zone = $state("UTC");
 let busy = $state(false);
+let showLegend = $state(true);
+let refreshOnOpen = $state(false);
 let failure = $state("");
 let initialized = false;
 $effect(() => {
@@ -33,6 +36,8 @@ $effect(() => {
   name = existing?.definition.name ?? query.chart?.title ?? "My analysis";
   collection = existing?.definition.collection ?? "My reports";
   zone = existing?.definition.time_zone ?? "UTC";
+  showLegend = existing?.definition.show_legend ?? true;
+  refreshOnOpen = existing?.definition.refresh === "on_open";
   const period = existing?.definition.period;
   mode = period?.mode ?? "parameters";
   if (period?.mode === "fixed") {
@@ -66,8 +71,8 @@ async function save(): Promise<void> {
                 : null,
           time_zone: zone,
           chart: query.chart ?? null,
-          show_legend: true,
-          refresh: "manual",
+          show_legend: showLegend,
+          refresh: refreshOnOpen ? "on_open" : "manual",
         },
       },
       AbortSignal.timeout(30_000),
@@ -85,7 +90,7 @@ async function save(): Promise<void> {
 </script>
 
 <Dialog.Root open onOpenChange={(open) => { if (!open && !busy) onclose(); }}>
-  <Dialog.Content class="w-[min(520px,96vw)] max-h-[90vh] overflow-auto p-6" aria-describedby={undefined}>
+  <Dialog.Content class="h-fit w-[min(520px,96vw)] max-h-[90vh] overflow-auto p-6" aria-describedby={undefined}>
     <header><Dialog.Title>{existing ? "Edit report" : "Save report"}</Dialog.Title><button class="btn icon" type="button" aria-label="Close save report" disabled={busy} onclick={onclose}><Icon icon={XIcon} size={16} /></button></header>
     <form onsubmit={(event) => { event.preventDefault(); void save(); }}>
       <label>Name<input bind:value={name} required maxlength="160" /></label>
@@ -94,7 +99,9 @@ async function save(): Promise<void> {
       {#if mode === "rolling"}<label>Last days<input type="number" min="1" max="36500" bind:value={days} required /></label>{/if}
       {#if mode === "fixed"}<div class="dates"><label>From<input type="date" bind:value={start} required /></label><label>Before<input type="date" bind:value={end} required /></label></div>{/if}
       {#if mode !== "parameters"}<label>Time zone<input bind:value={zone} required placeholder="Europe/Berlin" /></label><p>The date range supplies the query’s $from and $to parameters. The end is exclusive.</p>{/if}
-      <p>Saved reports refresh when you ask. Source changes invalidate saved results.</p>
+      <label class="option"><span>Show chart legend</span><Switch bind:checked={showLegend} /></label>
+      <label class="option"><span>Refresh when opening</span><Switch bind:checked={refreshOnOpen} /></label>
+      <p>Source changes clear displayed results. You can refresh a report at any time.</p>
       {#if failure}<p role="alert">{failure}</p>{/if}
       <button class="btn p" type="submit" disabled={busy}>{busy ? "Saving…" : "Save report"}</button>
     </form>
@@ -102,6 +109,7 @@ async function save(): Promise<void> {
 </Dialog.Root>
 
 <style>
+  .option { display: flex; flex-direction: row; justify-content: space-between; align-items: center; }
   header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
   form { display: grid; gap: 16px; }
   label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-muted); }

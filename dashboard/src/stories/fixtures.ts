@@ -18,6 +18,19 @@ export const insightResult = {
   visualization: insightQuery.chart ?? null,
   warnings: [],
 };
+export const instructionFinding = {
+  title: "Check the focused tests",
+  instruction: "Run the focused tests before committing the change.",
+  evidence: [
+    {
+      source_id: "demo-laptop",
+      node: "laptop",
+      chat_id: "demo-test-guidance",
+      message_id: "demo-message-1",
+      quote: "Run the focused tests before committing the change.",
+    },
+  ],
+};
 
 /** The demo's answer to one read, as `mash dash` would send it. */
 export function demoAnswer<P extends ReadPath>(path: P, query = ""): Answer<P> {
