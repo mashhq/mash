@@ -218,13 +218,20 @@ test("source changes clear the displayed result until an explicit refresh", asyn
   await expect(page.getByRole("img", { name: "Conversations by week" })).toBeVisible();
 });
 
-test("phone layout contains the chart and exports SVG and CSV", async ({ page }) => {
+test("phone layout exports charts under the dashboard image security policy", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page);
+  await page.route("http://127.0.0.1:4179/", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), "content-security-policy": "img-src 'self' data:" },
+    });
+  });
   await page.goto("/#/insights");
   await expect(page.getByRole("img", { name: "Conversations by week" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  for (const format of ["SVG", "CSV"]) {
+  for (const format of ["SVG", "CSV", "PNG"]) {
     const downloaded = page.waitForEvent("download");
     await page.getByRole("button", { name: format, exact: true }).click();
     const file = await downloaded;
@@ -235,7 +242,28 @@ test("phone layout contains the chart and exports SVG and CSV", async ({ page })
       expect(contents).toContain(">Codex</text>");
       expect(contents).toContain(">Claude Code</text>");
     }
+    if (format === "PNG") {
+      const contents = await readFile((await file.path()) ?? "");
+      expect(contents.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    }
   }
+});
+
+test("chart image failures produce an actionable export error", async ({ page }) => {
+  await fixture(page);
+  await page.route("http://127.0.0.1:4179/", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), "content-security-policy": "img-src 'none'" },
+    });
+  });
+  await page.goto("/#/insights");
+  await page.getByRole("img", { name: "Conversations by week" }).waitFor();
+  await page.getByRole("button", { name: "PNG", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "The chart image could not be rendered. Try exporting SVG.",
+  );
 });
 
 test("model analysis requires explicit consent and links its measured evidence", async ({
