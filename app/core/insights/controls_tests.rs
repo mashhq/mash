@@ -152,12 +152,22 @@ fn analytics_export_provenance_preserves_display_settings_and_legacy_defaults() 
     let mut provenance: analysis::Provenance = serde_json::from_value(legacy).unwrap();
     assert!(provenance.presentation.show_ungrouped);
     assert!(provenance.presentation.labels.is_empty());
+    assert_eq!(
+        provenance.presentation.wordcloud_color_mode,
+        reports::WordcloudColorMode::Single
+    );
+    assert!(provenance.presentation.word_colors.is_empty());
     provenance.presentation = reports::AnalysisPresentation {
         show_ungrouped: false,
         show_excluded: true,
         labels: vec![reports::DisplayLabel {
             signature: "category:a".into(),
             label: "Readable name".into(),
+        }],
+        wordcloud_color_mode: reports::WordcloudColorMode::Multicolor,
+        word_colors: vec![reports::WordColor {
+            term: "Mashy".into(),
+            color: "#aB12Ef".into(),
         }],
     };
     let encoded = serde_json::to_value(provenance).unwrap();
@@ -166,4 +176,97 @@ fn analytics_export_provenance_preserves_display_settings_and_legacy_defaults() 
     assert!(roundtrip.presentation.show_excluded);
     assert_eq!(roundtrip.presentation.labels[0].signature, "category:a");
     assert_eq!(roundtrip.presentation.labels[0].label, "Readable name");
+    assert_eq!(
+        roundtrip.presentation.wordcloud_color_mode,
+        reports::WordcloudColorMode::Multicolor
+    );
+    assert_eq!(roundtrip.presentation.word_colors[0].term, "Mashy");
+    assert_eq!(roundtrip.presentation.word_colors[0].color, "#aB12Ef");
+}
+
+#[test]
+fn analytics_wordcloud_colors_validate_exact_terms_and_strict_hex() {
+    let mut presentation: reports::AnalysisPresentation =
+        serde_json::from_value(serde_json::json!({
+            "word_colors":[{"term":"Mash","color":"#Ab12eF"},{"term":"mash","color":"#000000"}]
+        }))
+        .unwrap();
+    assert!(presentation.validate().is_ok());
+    presentation.word_colors[1].term = "Mash".into();
+    assert!(presentation.validate().is_err());
+    presentation.word_colors.pop();
+    for term in [String::new(), " \n\t".into(), "界".repeat(201)] {
+        presentation.word_colors[0].term = term;
+        assert!(presentation.validate().is_err());
+    }
+    presentation.word_colors[0].term = "界".repeat(200);
+    assert!(presentation.validate().is_ok());
+    for color in [
+        "#fff",
+        "123456",
+        "#12345678",
+        "#GG1234",
+        "#１２３",
+        "#123456\n",
+    ] {
+        presentation.word_colors[0].color = color.into();
+        assert!(presentation.validate().is_err(), "accepted {color:?}");
+    }
+    presentation.word_colors = (0..100)
+        .map(|index| reports::WordColor {
+            term: format!("term-{index}"),
+            color: "#abcdef".into(),
+        })
+        .collect();
+    assert!(presentation.validate().is_ok());
+    presentation.word_colors.push(reports::WordColor {
+        term: "overflow".into(),
+        color: "#abcdef".into(),
+    });
+    assert!(presentation.validate().is_err());
+    assert!(
+        serde_json::from_value::<reports::AnalysisPresentation>(serde_json::json!({
+            "wordcloud_color_mode":"rainbow"
+        }))
+        .is_err()
+    );
+}
+
+#[test]
+fn analytics_wordcloud_colors_saved_definition_and_schema_roundtrip() {
+    let legacy = serde_json::json!({
+        "name":"Themes", "collection":"", "sql":null,
+        "analysis":{"action":"topics"}, "period":null, "time_zone":"UTC",
+        "chart":null, "show_legend":true, "refresh":"manual"
+    });
+    let mut definition: reports::Definition = serde_json::from_value(legacy).unwrap();
+    assert_eq!(
+        definition.analysis_presentation.wordcloud_color_mode,
+        reports::WordcloudColorMode::Single
+    );
+    assert!(definition.analysis_presentation.word_colors.is_empty());
+    definition.analysis_presentation = serde_json::from_value(serde_json::json!({
+        "wordcloud_color_mode":"multicolor", "word_colors":[{"term":" Search ","color":"#aBc123"}]
+    }))
+    .unwrap();
+    assert!(definition.analysis_presentation.validate().is_ok());
+    let roundtrip: reports::Definition =
+        serde_json::from_value(serde_json::to_value(definition).unwrap()).unwrap();
+    assert_eq!(
+        roundtrip.analysis_presentation.word_colors[0].term,
+        " Search "
+    );
+    assert_eq!(
+        roundtrip.analysis_presentation.word_colors[0].color,
+        "#aBc123"
+    );
+    let schema = serde_json::to_value(schemars::schema_for!(reports::Action)).unwrap();
+    assert_eq!(
+        schema["$defs"]["AnalysisPresentation"]["properties"]["word_colors"]["maxItems"],
+        100
+    );
+    assert_eq!(
+        schema["$defs"]["WordColor"]["properties"]["color"]["pattern"],
+        "^#[0-9A-Fa-f]{6}$"
+    );
 }
