@@ -61,6 +61,7 @@ type requires a new contract version.
 
 Each connection holds a fixed snapshot. Open a new connection to read current
 history. Materialized results remain usable after the connection closes.
+Use `connect(shared=True)` for the configured shared node group.
 Source revisions and snapshot identity accompany every result. Large integers
 outside JavaScript's exact integer range and decimals are serialized as strings
 to preserve precision. Nested, binary, interval, and non-finite result values
@@ -69,7 +70,7 @@ require an explicit SQL text cast.
 Queries accept one SELECT statement. File and network access, extension loading,
 Python replacement scans, and configuration changes are disabled. DuckDB has a
 256 MB query-memory budget and two worker threads. `Limits` controls query time,
-returned rows, and returned data bytes. A `threading.Event` passed as
+returned rows, and response bytes including provenance. A `threading.Event` passed as
 `cancel_event` can cancel an active query. Truncated results are marked explicitly.
 
 ## Process integration

@@ -14,6 +14,8 @@ def test_chart_exports_and_notebook(snapshot, tmp_path):
         assert path.stat().st_size > 100
     assert "<svg" in chart._repr_mimebundle_()["image/svg+xml"]
     assert (tmp_path / "chart.png").read_bytes().startswith(b"\x89PNG")
+    assert b"fixture-v1" in (tmp_path / "chart.png").read_bytes()
+    assert "fixture-v1" in (tmp_path / "chart.svg").read_text()
     assert "<script src=" not in (tmp_path / "chart.html").read_text()
     result.save_csv(tmp_path / "data.csv")
     assert "agent,n" in (tmp_path / "data.csv").read_text()
@@ -38,3 +40,20 @@ def test_untrusted_labels_are_escaped(snapshot):
     chart = result.chart(kind="bar", x="category", y="n")
     assert "<img src=x" not in chart.to_svg()
     assert "</script><img" not in chart.to_html()
+
+
+@pytest.mark.parametrize("kind", ["bar", "line", "scatter", "heatmap", "stacked_bar"])
+def test_all_supported_charts_render(snapshot, kind):
+    with connect(snapshot=snapshot) as session:
+        result = session.sql(
+            "SELECT range AS x, range + 1 AS y, range % 2 AS series FROM range(4)"
+        )
+    chart = result.chart(kind=kind, x="x", y="y", color="series")
+    assert "<svg" in chart.to_svg()
+
+
+def test_grouped_bars_use_distinct_offsets(snapshot):
+    with connect(snapshot=snapshot) as session:
+        result = session.sql("SELECT 'mash' AS project, 'Codex' AS agent, 4 AS chats")
+    chart = result.chart(kind="bar", x="project", y="chats", color="agent")
+    assert chart.to_dict()["encoding"]["xOffset"] == {"field": "agent"}

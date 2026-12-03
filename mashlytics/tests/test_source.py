@@ -1,0 +1,40 @@
+import os
+import shlex
+
+import pytest
+
+from mashlytics import AnalyticsError, connect, source
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Fixture executable uses a POSIX shell")
+def test_real_source_process_with_space_in_executable(snapshot, tmp_path):
+    payload = tmp_path / "snapshot.json"
+    payload.write_text(snapshot.model_dump_json())
+    executable = tmp_path / "fake mash"
+    executable.write_text(
+        '#!/bin/sh\n[ "$1" = "--config" ] && [ "$3" = "query" ] && '
+        '[ "$4" = "--analytics-source" ] && [ "$5" = "--shared" ] || exit 7\n'
+        f"cat {shlex.quote(str(payload))}\n"
+    )
+    executable.chmod(0o700)
+    with connect(
+        executable=str(executable), config=tmp_path / "config file", shared=True
+    ) as session:
+        assert session.sql("SELECT count(*) AS n FROM chats").rows == [[2]]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Fixture executable uses a POSIX shell")
+def test_bounded_source_output(monkeypatch, tmp_path):
+    executable = tmp_path / "fake-mash"
+    executable.write_text("#!/bin/sh\nprintf '12345678901234567890'\n")
+    executable.chmod(0o700)
+    monkeypatch.setattr(source, "MAX_SOURCE_BYTES", 10)
+    with pytest.raises(AnalyticsError) as error:
+        connect(executable=str(executable))
+    assert error.value.code == "source_too_large"
+
+
+def test_missing_source_executable(tmp_path):
+    with pytest.raises(AnalyticsError) as error:
+        connect(executable=str(tmp_path / "nonexistent"))
+    assert error.value.code == "source_unavailable"

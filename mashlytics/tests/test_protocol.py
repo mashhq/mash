@@ -4,6 +4,10 @@ import sys
 import orjson
 import pytest
 
+from mashlytics.__main__ import REQUEST, execute
+from mashlytics.protocol import schemas
+from mashlytics.result import QueryResult
+
 
 def run(request):
     process = subprocess.run(
@@ -48,3 +52,26 @@ def test_invalid_requests_are_structured(payload):
     response = run(payload)
     assert response["ok"] is False
     assert response["error"]["code"] == "invalid_request"
+
+
+def test_full_response_byte_limit(snapshot):
+    request = REQUEST.validate_python(
+        {
+            "operation": "query",
+            "snapshot": snapshot.model_dump(),
+            "sql": "SELECT range AS x, range AS y FROM range(1000)",
+            "limits": {"max_bytes": 1024},
+            "chart": {"type": "line", "x": "x", "y": "y"},
+        }
+    )
+    response = execute(request)
+    result = QueryResult.model_validate(response["result"])
+    result.enforce_byte_limit(1024)
+    assert result.truncated
+    assert len(orjson.dumps({"ok": True, "result": result.model_dump()})) <= 1024
+
+
+def test_protocol_schemas_generated_from_models():
+    schema = schemas()
+    assert "Snapshot" in schema["request"]["$defs"]
+    assert "QueryResult" in schema["response"]["$defs"]

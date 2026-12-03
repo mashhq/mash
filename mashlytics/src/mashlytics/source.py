@@ -12,11 +12,15 @@ from .models import Snapshot
 MAX_SOURCE_BYTES = 256 * 1024 * 1024
 
 
-def read_snapshot(executable: str, config: str | Path | None) -> Snapshot:
+def read_snapshot(
+    executable: str, config: str | Path | None, *, shared: bool = False
+) -> Snapshot:
     command = [executable]
     if config is not None:
         command.extend(["--config", str(config)])
     command.extend(["query", "--analytics-source"])
+    if shared:
+        command.append("--shared")
     timed_out = threading.Event()
     try:
         with subprocess.Popen(
