@@ -39,3 +39,6 @@ def test_session_owns_snapshot_copy(snapshot):
         result = session.sql("SELECT count(*) AS n FROM chats")
         assert result.rows == [[2]]
         assert result.provenance.sources[0].revision == 3
+        result.provenance.sources[0].revision = 1000
+        following = session.sql("SELECT count(*) AS n FROM chats")
+        assert following.provenance.sources[0].revision == 3

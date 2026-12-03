@@ -151,7 +151,9 @@ class Engine:
                 rows=[],
                 provenance=Provenance(
                     snapshot_id=self.snapshot.snapshot_id,
-                    sources=self.snapshot.sources,
+                    sources=[
+                        source.model_copy(deep=True) for source in self.snapshot.sources
+                    ],
                     sql=sql,
                     parameters=parameters,
                     executed_at=datetime.now(UTC).isoformat(),
