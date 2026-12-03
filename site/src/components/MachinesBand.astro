@@ -112,12 +112,27 @@ const found: { agent: Agent; title: string; machine: string; system: System }[] 
   }
   /* The server, on the line that joins the machines to the search. */
   .fleet-hub {
+    position: relative;
     display: flex;
     justify-content: center;
-    padding-block: 1.25rem;
+    padding-block: 1.75rem 1.25rem;
     background: linear-gradient(var(--line-strong), var(--line-strong)) center / 1px 100% no-repeat;
   }
+  /* A bracket from the first machine to the third, so all three reach the
+     line down to the server. */
+  .fleet-hub::before {
+    position: absolute;
+    top: 0;
+    left: 16.67%;
+    right: 16.67%;
+    height: 0.875rem;
+    border: 1px solid var(--line-strong);
+    border-top: 0;
+    border-radius: 0 0 var(--radius-6) var(--radius-6);
+    content: "";
+  }
   .fleet-hub span {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
