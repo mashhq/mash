@@ -229,7 +229,7 @@ uv remove mashlytics
 uv add /path/to/mash/insights
 ```
 
-Use `import mash_insights` and `mash_insights.connect()` in your scripts.
+Use `from mash import insights` and `insights.connect()` in your scripts.
 See the [Insights guide](insights.md#use-python) for a complete example.
 
 ### Coming from Qdrant 1.19

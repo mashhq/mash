@@ -9,7 +9,7 @@ specifications or proofs of the backing services.
 ## Run
 
 `AnalyticalReports` covers the private report-definition files in
-`insights/src/mash_insights/reports/store.py`. `Acquire` maps to the cross-process
+`insights/src/mash/insights/reports/store.py`. `Acquire` maps to the cross-process
 file lock, `Check` to the revision check, and `Commit` to atomic replacement,
 unlink, or the final revision check before returning an in-memory query result.
 `Crash` covers interruption before replacement. Replacement followed by a lost

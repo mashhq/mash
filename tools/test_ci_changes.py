@@ -36,7 +36,7 @@ class AreaTests(unittest.TestCase):
 
     def test_insights_changes_run_the_tooling_job(self):
         for path in (
-            "insights/src/mash_insights/engine.py",
+            "insights/src/mash/insights/engine.py",
             "insights/tests/test_engine.py",
             "insights/pyproject.toml",
             "insights/uv.lock",

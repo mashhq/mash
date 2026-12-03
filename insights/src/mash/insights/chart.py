@@ -172,7 +172,7 @@ class Chart:
                 },
                 "mark": {"color": "#f0be3c"},
             },
-            "usermeta": {"mash_insights": self.result.provenance.model_dump()},
+            "usermeta": {"mash.insights": self.result.provenance.model_dump()},
         }
         if spec.title is not None:
             result["title"] = spec.title

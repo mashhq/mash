@@ -66,7 +66,7 @@ mod tests {
             "executable = '../mash-insights'",
             "executable = '.'",
             "executable = \"bad\\nname\"",
-            "command = 'python -m mash_insights'",
+            "command = 'python -m mash.insights'",
             "executable = 'mash-insights'\narguments = ['--unsafe']",
         ] {
             let config = format!("version = 1\n[providers]\n[analytics]\n{field}\n");

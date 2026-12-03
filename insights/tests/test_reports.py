@@ -6,16 +6,16 @@ import orjson
 import pytest
 from pydantic import ValidationError
 
-from mash_insights import connect
-from mash_insights.errors import AnalyticsError
-from mash_insights.reports.models import (
+from mash.insights import connect
+from mash.insights.errors import AnalyticsError
+from mash.insights.reports.models import (
     Definition,
     FixedPeriod,
     ReportRequest,
     RollingPeriod,
 )
-from mash_insights.reports.service import bound_parameters, execute
-from mash_insights.reports.store import ReportStore
+from mash.insights.reports.service import bound_parameters, execute
+from mash.insights.reports.store import ReportStore
 
 
 def definition(**changes):
@@ -109,7 +109,7 @@ def test_failed_replace_preserves_previous_report(tmp_path, monkeypatch):
     def fail_replace(*args):
         raise OSError("simulated interruption before replace")
 
-    monkeypatch.setattr("mash_insights.reports.store.os.replace", fail_replace)
+    monkeypatch.setattr("mash.insights.reports.store.os.replace", fail_replace)
     with pytest.raises(OSError):
         store.save(definition(), report_id=report.id, expected_revision=report.revision)
     assert path.read_bytes() == before
