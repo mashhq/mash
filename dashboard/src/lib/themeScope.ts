@@ -27,10 +27,17 @@ export function scopeLabel(options: ThemeOptions): string {
         ? "One chat, by turn"
         : "1 selected chat"
       : `${selection.chats.length} selected chats`;
-  const dates =
-    selection.start && selection.end
-      ? `${new Date(selection.start).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })}–${new Date(new Date(selection.end).getTime() - 1).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })}`
-      : "All time";
+  const format = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  const start = selection.start ? format.format(new Date(selection.start)) : null;
+  const end = selection.end ? format.format(new Date(selection.end).getTime() - 1) : null;
+  let dates = "All time";
+  if (start && end) dates = `${start}–${end}`;
+  else if (start) dates = `Since ${start}`;
+  else if (end) dates = `Through ${end}`;
   return `${dates} · ${selection.projects?.join(", ") || "All projects"}`;
 }
 export function filterSelection(filters: InsightFilters, source: string): ThemeSelection {
