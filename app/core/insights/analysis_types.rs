@@ -212,6 +212,8 @@ pub struct Provenance {
     pub embedding_model: Option<String>,
     pub device: String,
     pub precision: String,
+    #[serde(default)]
+    pub presentation: super::super::reports::AnalysisPresentation,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
