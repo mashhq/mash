@@ -58,6 +58,7 @@ fn legacy_provider_root_environment_variables_are_ignored() {
         serde_json::json!({
             "path": home.join(".mash/config.toml"),
             "loaded": false,
+            "analytics": {"executable": "mashlytics"},
             "records": {"enabled": true, "backfill_since": null},
             "attachments": {"allowed_roots": [], "share_files": false},
             "embeddings": {"backend": "local"},

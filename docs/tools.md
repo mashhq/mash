@@ -134,6 +134,32 @@ history.
 </div>
 </details>
 
+## Analyze history
+
+<details class="mash-tool read" id="tool-describe_analytics">
+<summary><span class="badge">READ</span><code>describe_analytics</code><span class="about">Describe Mashlytics analytical views and their columns.</span></summary>
+<ul>
+<li>Use these documented views for read-only analytical SQL over canonical silver history.</li>
+</ul>
+<p class="none">Takes no parameters.</p>
+</details>
+
+<details class="mash-tool read" id="tool-query_analytics">
+<summary><span class="badge">READ</span><code>query_analytics</code><span class="about">Run parameterized read-only analytical SQL against Mashlytics views.</span></summary>
+<ul>
+<li>Returns bounded rows, source provenance and optional chart specification.</li>
+<li>Inspect describe_analytics first; source coverage and truncation must qualify conclusions.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>sql</code><small>text</small><b>required</b></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>chart</code><small>object</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>limits</code><small>object</small></span><span class="about"><small>Default <code>{"max_bytes":1000000,"max_rows":1000,"timeout_ms":10000}</code>.</small></span></div>
+<div class="param"><span class="name"><code>parameters</code><small>object</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>scope</code><small>one of <code>local</code>, <code>shared</code></small></span><span class="about"></span></div>
+</div>
+</details>
+
 ## Save and recall records
 
 <details class="mash-tool write" id="tool-record">
