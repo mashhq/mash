@@ -91,10 +91,10 @@ describe("the services map's shared band", () => {
   });
 
   it("says what it knows of the server and of this machine's last publish", () => {
-    expect(bandWords(report)).toBe("https://mash.harbor.example");
-    expect(bandWords({ kind: "none" })).toBe("address not reported");
+    expect(bandWords(report)).toBe("through the shared server at https://mash.harbor.example");
+    expect(bandWords({ kind: "none" })).toBe("shared server address not reported");
     expect(bandWords({ kind: "unreachable", address: "x", message: "m" })).toBe(
-      "didn't report its status",
+      "the shared server didn't report its status",
     );
     const own =
       report.kind === "reported" ? report.machines.find((m) => m.id === "laptop") : undefined;

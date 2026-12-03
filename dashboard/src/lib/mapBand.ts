@@ -31,10 +31,17 @@ export function bandCards(others: readonly Machine[], report: ServerReport, open
     }));
 }
 
-/** What the band says after "Shared server". */
+/**
+ * What the band says after "Machines sharing history": which server they
+ * share through. The band holds the machines and the server they publish to,
+ * so it is named for the machines, and the server is named here and on its
+ * own box.
+ */
 export function bandWords(report: ServerReport): string {
-  if (report.kind === "reported") return report.address;
-  return report.kind === "unreachable" ? "didn't report its status" : "address not reported";
+  if (report.kind === "reported") return `through the shared server at ${report.address}`;
+  return report.kind === "unreachable"
+    ? "the shared server didn't report its status"
+    : "shared server address not reported";
 }
 
 /** A box's colour class for a state; null is a place with no state of its own. */
