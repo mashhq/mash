@@ -158,6 +158,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/interpret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Interpret selected silver dialogue or draft analytical SQL with explicit model consent. */
+        post: operations["postApiInsightsInterpret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run bounded read-only SQL over canonical silver. */
+        post: operations["postApiInsightsQuery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read and manage saved analytical report definitions. */
+        post: operations["postApiInsightsReports"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Documented versioned analytical views. */
+        get: operations["getApiInsightsSchema"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Availability of the optional Mashlytics engine. */
+        get: operations["getApiInsightsStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/open-in": {
         parameters: {
             query?: never;
@@ -645,6 +730,40 @@ export interface components {
             /** @description `GROUP/NODE`. */
             target: string;
         };
+        Action2: {
+            /** @constant */
+            action: "list";
+        } | {
+            /** @constant */
+            action: "get";
+            id: string;
+        } | {
+            /** @constant */
+            action: "save";
+            definition: components["schemas"]["Definition"];
+            /** Format: uint64 */
+            expected_revision?: number | null;
+            id?: string | null;
+        } | {
+            /** @constant */
+            action: "delete";
+            /** Format: uint64 */
+            expected_revision: number;
+            id: string;
+        } | {
+            /** @constant */
+            action: "duplicate";
+            /** Format: uint64 */
+            expected_revision: number;
+            id: string;
+            name: string;
+        } | {
+            /** @constant */
+            action: "refresh";
+            /** Format: uint64 */
+            expected_revision: number;
+            id: string;
+        };
         ActionRequest: {
             action: components["schemas"]["ServiceAction"];
             control_revision: string;
@@ -702,6 +821,13 @@ export interface components {
             /** @description The machine has this agent's data or CLI, so an integration is expected. */
             expected: boolean;
             steps: components["schemas"]["Step"][];
+        };
+        Analytics: {
+            /**
+             * @description An executable on PATH or an absolute path, invoked without a shell.
+             * @default mashlytics
+             */
+            executable: string;
         };
         /**
          * @description A tool's answer as an agent receives it: the structured reply and the text
@@ -941,6 +1067,15 @@ export interface components {
         };
         /** @enum {string} */
         ChangeKind: "add" | "replace" | "remove" | "delete";
+        Chart: {
+            color?: string | null;
+            title?: string | null;
+            type: components["schemas"]["ChartKind"];
+            x: string;
+            y: string;
+        };
+        /** @enum {string} */
+        ChartKind: "bar" | "line" | "scatter" | "heatmap" | "stacked_bar";
         Chat: {
             chat_id: string;
             /** Format: int64 */
@@ -1126,6 +1261,10 @@ export interface components {
             vector_search: components["schemas"]["Search"];
             version: string;
         };
+        Column: {
+            name: string;
+            type: string;
+        };
         Compatibility: {
             blocked: string;
             /** Format: int64 */
@@ -1141,6 +1280,7 @@ export interface components {
         Completeness: "unverified" | "pending" | "incomplete" | "complete";
         Component: ("configuration" | "plugin" | "skill" | "hooks" | "hook_trust" | "mcp" | "probe" | "index" | "runtime") | "qdrant";
         ConfigurationStatus: {
+            analytics: components["schemas"]["Analytics"];
             attachments: components["schemas"]["AttachmentConfiguration"];
             embeddings: components["schemas"]["Embeddings"];
             index: components["schemas"]["IndexStatus"];
@@ -1171,6 +1311,8 @@ export interface components {
             arguments?: string | null;
             name: string;
         };
+        /** @enum {string} */
+        Coverage: "complete" | "partial" | "unknown";
         CoverageReport: {
             /** @description False: scan success and retained rows do not prove complete provider history. */
             absence_proven: boolean;
@@ -1236,6 +1378,22 @@ export interface components {
         DecidedBy: "user" | "agent";
         /** @enum {string} */
         DecisionState: "proposed" | "accepted" | "superseded" | "withdrawn";
+        Definition: {
+            chart?: components["schemas"]["Chart"] | null;
+            collection: string;
+            name: string;
+            /** @default {} */
+            parameters: {
+                [key: string]: components["schemas"]["Scalar"];
+            };
+            period?: components["schemas"]["Period"] | null;
+            refresh: components["schemas"]["Refresh"];
+            /** @default local */
+            scope: components["schemas"]["Scope3"];
+            show_legend: boolean;
+            sql: string;
+            time_zone: string;
+        };
         /** @enum {string} */
         DenseContent: "all-visible" | "user-messages";
         Details: {
@@ -1657,6 +1815,78 @@ export interface components {
             /** @constant */
             state: "failed";
         };
+        InsightsInterpretEvidence: {
+            chat_id: string;
+            message_id: string;
+            quote: string;
+            source_id: string;
+        };
+        InsightsInterpretFilters: {
+            /** @default [] */
+            agents: components["schemas"]["Provider"][];
+            /**
+             * Format: int64
+             * @default null
+             */
+            from: number | null;
+            /** @default [] */
+            nodes: string[];
+            /** @default [] */
+            projects: string[];
+            /**
+             * Format: int64
+             * @default null
+             */
+            to: number | null;
+        };
+        InsightsInterpretGroup: {
+            evidence: components["schemas"]["InsightsInterpretEvidence"][];
+            measurements: components["schemas"]["InsightsInterpretMeasurement"][];
+            summary: string;
+            title: string;
+        };
+        /** @enum {string} */
+        InsightsInterpretKind: "sql" | "repeated_instructions" | "recurring_problems" | "open_questions" | "experiments";
+        InsightsInterpretMeasurement: {
+            name: string;
+            unit?: string | null;
+            /** @description A reported observation, preserved with its unit and experiment context. */
+            value: string;
+        };
+        InsightsInterpretRequest: {
+            consent: boolean;
+            /**
+             * @default {
+             *       "agents": [],
+             *       "from": null,
+             *       "nodes": [],
+             *       "projects": [],
+             *       "to": null
+             *     }
+             */
+            filters: components["schemas"]["InsightsInterpretFilters"];
+            kind: components["schemas"]["InsightsInterpretKind"];
+            question: string;
+            /** @default local */
+            scope: components["schemas"]["Scope3"];
+        };
+        InsightsInterpretResponse: {
+            /** Format: uint */
+            analyzed_messages: number;
+            groups: components["schemas"]["InsightsInterpretGroup"][];
+            kind: components["schemas"]["InsightsInterpretKind"];
+            /** Format: uint */
+            matched_messages: number;
+            model: string;
+            snapshot_id: string;
+            sources: components["schemas"]["InsightsInterpretSource"][];
+            sql?: string | null;
+            truncated: boolean;
+        };
+        InsightsInterpretSource: {
+            id: string;
+            node: string;
+        };
         Intent: "related-discussion" | "exact-mention";
         Job: {
             /** Format: uint64 */
@@ -1736,6 +1966,23 @@ export interface components {
         Lifecycle: "proposed" | "accepted" | "active" | "superseded" | "withdrawn";
         /** @enum {string} */
         Limitation: "source-freshness-not-checked" | "historical-scan-scope-unrecorded" | "shared-provider-scan-state-unreported";
+        Limits: {
+            /**
+             * Format: uint32
+             * @default 1000000
+             */
+            max_bytes: number;
+            /**
+             * Format: uint32
+             * @default 1000
+             */
+            max_rows: number;
+            /**
+             * Format: uint32
+             * @default 10000
+             */
+            timeout_ms: number;
+        };
         Link: {
             relation: components["schemas"]["Relation"];
             source_id: string;
@@ -1983,6 +2230,17 @@ export interface components {
             next_offset?: number | null;
             records: components["schemas"]["Record"][];
         };
+        Period: {
+            end: string;
+            /** @constant */
+            mode: "fixed";
+            start: string;
+        } | {
+            /** Format: uint32 */
+            days: number;
+            /** @constant */
+            mode: "rolling";
+        };
         /** @enum {string} */
         Phase: "waiting_for_capacity" | "receiving" | "waiting_for_node" | "checking_views" | "applying_silver" | "finalizing_silver" | "committing_silver" | "writing_views" | "certifying_views" | "optimizing_views" | "checking_search" | "attachment";
         Policy: {
@@ -2015,6 +2273,15 @@ export interface components {
             end_char: number;
             /** Format: uint */
             start_char: number;
+        };
+        Provenance: {
+            executed_at: string;
+            parameters: {
+                [key: string]: components["schemas"]["Scalar"];
+            };
+            snapshot_id: string;
+            sources: components["schemas"]["Source2"][];
+            sql: string;
         };
         /** @enum {string} */
         Provider: "claude-code" | "codex" | "opencode" | "copilot" | "cursor" | "antigravity";
@@ -2088,6 +2355,23 @@ export interface components {
             /** @default chats */
             unit: components["schemas"]["SearchUnit"];
         };
+        Query2: {
+            chart?: components["schemas"]["Chart"] | null;
+            /**
+             * @default {
+             *       "max_bytes": 1000000,
+             *       "max_rows": 1000,
+             *       "timeout_ms": 10000
+             *     }
+             */
+            limits: components["schemas"]["Limits"];
+            /** @default {} */
+            parameters: {
+                [key: string]: components["schemas"]["Scalar"];
+            };
+            scope?: components["schemas"]["Scope3"];
+            sql: string;
+        };
         /**
          * @description Query-only ranking over the active lexical and dense candidate artifacts.
          * @enum {string}
@@ -2122,7 +2406,7 @@ export interface components {
             node_id?: string | null;
             owner: string;
             revisions: components["schemas"]["RecordRevision"][];
-            scope: components["schemas"]["Scope"];
+            scope: components["schemas"]["Scope2"];
         };
         RecordDetailParams: {
             /** Format: int64 */
@@ -2206,7 +2490,17 @@ export interface components {
             publication: boolean;
         };
         /** @enum {string} */
+        Refresh: "manual" | "on_open";
+        /** @enum {string} */
         Relation: "supersedes" | "supports" | "contradicts";
+        ReportScope: {
+            /** @default local */
+            scope: components["schemas"]["Scope3"];
+        };
+        Reports: {
+            deleted?: string | null;
+            reports: components["schemas"]["Saved"][];
+        };
         /** @enum {string} */
         Representations: "lexical-and-dense" | "lexical-only";
         /** @description Where contextual reranking ran. One search pass uses one engine. */
@@ -2236,6 +2530,14 @@ export interface components {
             token_env: string;
             url: string;
         };
+        ResultSet: {
+            columns: components["schemas"]["Column"][];
+            provenance: components["schemas"]["Provenance"];
+            rows: components["schemas"]["Scalar"][][];
+            truncated: boolean;
+            visualization?: components["schemas"]["Chart"] | null;
+            warnings: string[];
+        };
         Results: components["schemas"]["ChatHit"][] | components["schemas"]["SearchHit"][];
         Retained: {
             /** Format: uint64 */
@@ -2255,6 +2557,19 @@ export interface components {
         /** @enum {string} */
         Review: "candidate" | "established";
         Role: string;
+        Saved: {
+            created_at: string;
+            definition: components["schemas"]["Definition"];
+            /** Format: uint32 */
+            format_version: number;
+            id: string;
+            needs_refresh: boolean;
+            result?: components["schemas"]["ResultSet"] | null;
+            /** Format: uint64 */
+            revision: number;
+            updated_at: string;
+        };
+        Scalar: null | boolean | number | string;
         Scan: {
             configured: boolean;
             provider: components["schemas"]["Provider"];
@@ -2263,7 +2578,12 @@ export interface components {
             /** @description Completion of a recorded scan, not completeness of all historical chats. */
             state: components["schemas"]["Completeness"];
         };
-        Scope: {
+        Schema: {
+            /** Format: uint32 */
+            format_version: number;
+            tables: components["schemas"]["Table"][];
+        };
+        Scope2: {
             /** @constant */
             kind: "personal";
         } | {
@@ -2279,6 +2599,8 @@ export interface components {
             /** @constant */
             kind: "chat";
         };
+        /** @enum {string} */
+        Scope3: "local" | "shared";
         Search: {
             /** @constant */
             algorithm: "exact";
@@ -2656,6 +2978,16 @@ export interface components {
         Sort: "relevance" | "recent";
         /** @enum {string} */
         Source: "local" | "shared";
+        Source2: {
+            coverage: components["schemas"]["Coverage"];
+            id: string;
+            node: string;
+            record_revision: string;
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            schema_version: number;
+        };
         /** @enum {string} */
         SourceField: "cwd" | "session.title" | "threads.title" | "session.directory" | "project.worktree";
         /** @description Where one source has got to. */
@@ -2694,6 +3026,12 @@ export interface components {
             enabled: boolean;
             /** @description The configured model's name, when the assistant is on. */
             model?: string | null;
+        };
+        Status2: {
+            available: boolean;
+            default_scope: components["schemas"]["Scope3"];
+            message: string;
+            shared_available: boolean;
         };
         StatusResponse: {
             /** Format: uint64 */
@@ -2799,6 +3137,11 @@ export interface components {
         };
         /** @enum {string} */
         Supervisor: "systemd_user" | "launch_agent" | "scheduled_task";
+        Table: {
+            columns: components["schemas"]["Column"][];
+            description: string;
+            name: string;
+        };
         Target: {
             /**
              * @description One line on what the operation found or why it failed. These are the
@@ -3378,6 +3721,241 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsInterpret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InsightsInterpretRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightsInterpretResponse"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Query2"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultSet"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsReports: {
+        parameters: {
+            query?: {
+                scope?: components["schemas"]["Scope3"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Action2"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reports"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiInsightsSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schema"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiInsightsStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Status2"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

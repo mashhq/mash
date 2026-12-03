@@ -3528,6 +3528,248 @@
           }
         ]
       },
+      "InsightsInterpretEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id",
+          "message_id",
+          "quote"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": "array"
+          },
+          "from": {
+            "default": null,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "nodes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "projects": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "to": {
+            "default": null,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "InsightsInterpretGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/InsightsInterpretEvidence"
+            },
+            "type": "array"
+          },
+          "measurements": {
+            "items": {
+              "$ref": "#/components/schemas/InsightsInterpretMeasurement"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "evidence",
+          "measurements"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretKind": {
+        "enum": [
+          "sql",
+          "repeated_instructions",
+          "recurring_problems",
+          "open_questions",
+          "experiments"
+        ],
+        "type": "string"
+      },
+      "InsightsInterpretMeasurement": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "description": "A reported observation, preserved with its unit and experiment context.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "type": "boolean"
+          },
+          "filters": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InsightsInterpretFilters"
+              }
+            ],
+            "default": {
+              "agents": [],
+              "from": null,
+              "nodes": [],
+              "projects": [],
+              "to": null
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/InsightsInterpretKind"
+          },
+          "question": {
+            "type": "string"
+          },
+          "scope": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Scope3"
+              }
+            ],
+            "default": "local"
+          }
+        },
+        "required": [
+          "kind",
+          "question",
+          "consent"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretResponse": {
+        "properties": {
+          "analyzed_messages": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/InsightsInterpretGroup"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/InsightsInterpretKind"
+          },
+          "matched_messages": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "snapshot_id": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/InsightsInterpretSource"
+            },
+            "type": "array"
+          },
+          "sql": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "model",
+          "snapshot_id",
+          "sources",
+          "analyzed_messages",
+          "matched_messages",
+          "truncated",
+          "groups"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretSource": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "node"
+        ],
+        "type": "object"
+      },
       "Intent": {
         "oneOf": [
           {
@@ -8714,6 +8956,74 @@
           }
         },
         "summary": "The build this dashboard is running."
+      }
+    },
+    "/api/insights/interpret": {
+      "post": {
+        "operationId": "postApiInsightsInterpret",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsightsInterpretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightsInterpretResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Interpret selected silver dialogue or draft analytical SQL with explicit model consent."
       }
     },
     "/api/insights/query": {
