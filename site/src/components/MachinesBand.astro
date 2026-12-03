@@ -40,7 +40,7 @@ const found: { agent: Agent; title: string; machine: string; system: System }[] 
         ))}
       </ul>
       <p class="fleet-hub" aria-hidden="true"><span><LineIcon name="server" size="1rem" />Your Mash server</span></p>
-      <div class="fleet-found" aria-hidden="true">
+      <div class="fleet-found" aria-hidden="true" data-lit>
         <p class="fleet-q"><LineIcon name="search" size="0.875rem" />checkout<span>All machines</span></p>
         <ul>
           {found.map(({ agent, title, machine, system }) => (

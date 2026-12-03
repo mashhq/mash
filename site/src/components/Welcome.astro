@@ -219,7 +219,7 @@ const quick: {
       <div class="head">
         <h2 id="welcome-speed-title">Fast, and light on your machine.</h2>
       </div>
-      <dl class="stats">
+      <dl class="stats" data-lit>
         <div>
           <span class="ico"><LineIcon name="zap" /></span>
           <dt><b>66</b><small> ms</small></dt>
@@ -312,7 +312,7 @@ const quick: {
   </section>
 
   <section class="close" aria-labelledby="welcome-close">
-    <div class="closing" data-reveal>
+    <div class="closing" data-reveal data-lit>
       <i class="close-glow" aria-hidden="true"></i>
       <AppIcon id="close-icon" class="close-icon" />
       <h2 id="welcome-close">Butter up your agents with Mash.</h2>
@@ -339,6 +339,37 @@ const quick: {
 </script>
 
 <style>
+  /* Lit cards: a soft butter light under the pointer, drawn over the card's
+     own fill and clipped to its corners. lit.ts says where the pointer is. */
+  .mash-welcome :global([data-lit]) {
+    --lit-x: 50%;
+    --lit-y: 0%;
+    position: relative;
+  }
+  .mash-welcome :global([data-lit])::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      16rem circle at var(--lit-x) var(--lit-y),
+      color-mix(in srgb, var(--butter) 11%, transparent),
+      transparent 70%
+    );
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+    content: "";
+  }
+  .mash-welcome :global([data-lit]:hover)::after {
+    opacity: 1;
+  }
+  /* The stats' gauge and dots arrive with the band, as its bars do. */
+  :global(.mash-welcome.reveal [data-reveal]:not(.shown)) .dots i {
+    opacity: 0;
+  }
+  .dots i {
+    transition: opacity 0.6s ease-out 0.3s;
+  }
   /* An onward link is a full finger tall, without moving what is around it. */
   .more {
     margin-block: -0.625rem;
