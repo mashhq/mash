@@ -77,16 +77,16 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     const scrolledTo = await left(band);
     await page.waitForTimeout(300);
     expect(await left(band)).toBe(scrolledTo);
-    // A finger down rests it where it is, without a jump, however long it stays.
+    // A mouse button down rests it where it is, without a jump, however long it stays.
     const moving = await travelled(band);
-    await track(band).dispatchEvent("pointerdown");
+    await track(band).dispatchEvent("pointerdown", { pointerType: "mouse" });
     await expect(band.locator("[data-rail]")).toHaveClass(/\brail-resting\b/);
     expect(Math.abs((await travelled(band)) - moving)).toBeLessThan(12);
     const rested = await travelled(band);
     await page.waitForTimeout(1500);
     expect(await travelled(band)).toBe(rested);
     // Let go, and it turns again at once from where it was.
-    await track(band).dispatchEvent("pointerup");
+    await track(band).dispatchEvent("pointerup", { pointerType: "mouse" });
     await expect(band.locator("[data-rail]")).not.toHaveClass(/\brail-resting\b/, { timeout: 200 });
     await page.waitForTimeout(600);
     expect((await travelled(band)) - rested).toBeGreaterThan(20);

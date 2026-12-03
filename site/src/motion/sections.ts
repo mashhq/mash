@@ -85,22 +85,24 @@ export function ferris(drawing: SVGElement): void {
   const timeline = gsap.timeline({ paused: true });
   gsap.set(strokes, { strokeDasharray: 1, strokeDashoffset: 1, opacity: 0 });
   gsap.set(solids, { opacity: 0 });
-  timeline.set(strokes, { opacity: 1, stagger: 0.14 }, 0.15);
+  // Long strokes that start close together and ease gently, so the pen never
+  // seems to stop between one and the next.
+  const draw = { duration: 1.4, stagger: 0.07 };
+  timeline.set(strokes, { opacity: 1, stagger: draw.stagger }, 0.15);
   timeline.to(
     strokes,
     {
       strokeDashoffset: 0,
-      duration: 0.9,
-      ease: "power2.inOut",
-      stagger: 0.14,
+      ease: "sine.inOut",
+      ...draw,
       clearProps: "strokeDasharray,strokeDashoffset,opacity",
     },
     0.15,
   );
   timeline.to(
     solids,
-    { opacity: 1, duration: 0.3, ease: "power2.out", stagger: 0.06, clearProps: "opacity" },
-    0.15 + 0.9 + 0.14 * (strokes.length - 1) - 0.2,
+    { opacity: 1, duration: 0.4, ease: "sine.out", stagger: 0.06, clearProps: "opacity" },
+    0.15 + draw.duration + draw.stagger * (strokes.length - 1) - 0.45,
   );
   playOnce(drawing, timeline, "top 85%");
 }

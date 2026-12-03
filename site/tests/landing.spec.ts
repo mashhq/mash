@@ -686,6 +686,9 @@ test("Ferris stands over the stack chips, which have logos, and the close offers
   await expect(heart).toHaveText("<3");
   await expect(heart).toHaveCSS("color", orange);
   await expect(heart).toHaveCSS("text-decoration-color", orange);
+  // It is underlined by the headline's own tapered stroke, in the same orange.
+  await expect(heart).toHaveCSS("text-decoration-line", "none");
+  await expect(heart.locator("svg.heart-rule path")).toHaveCSS("fill", orange);
   await expect(crab.locator("path[pathLength]").first()).toHaveCSS("stroke", orange);
   await expect(crab.locator(".dot").first()).toHaveCSS("fill", orange);
   const [crabBox, chipsBox] = [

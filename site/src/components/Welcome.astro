@@ -281,7 +281,7 @@ const quick: {
   <section class="band" id="welcome-rust" aria-labelledby="welcome-rust-title">
     <div class="wrapper split rust" data-reveal>
       <div class="words">
-        <h2 id="welcome-rust-title">Written with <span class="under" style={`color: ${ferrisOrange}; text-decoration-color: ${ferrisOrange}`}>&lt;3</span> in Rust.</h2>
+        <h2 id="welcome-rust-title">Written with <span class="under" style={`color: ${ferrisOrange}; text-decoration-color: ${ferrisOrange}`}>&lt;3<svg class="heart-rule" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M1 9.5 C 40 5.5, 150 2.2, 299.5 4.2 C 200 6.8, 90 9.8, 10 12.2 C 5 12.6, 0 11.5, 1 9.5 Z" /></svg></span> in Rust.</h2>
         <p class="blurb">
           Mash is free and open source under the MIT and Apache 2.0 licenses. Ideas, issues and pull
           requests are welcome.
@@ -389,17 +389,40 @@ const quick: {
       color-mix(in srgb, var(--butter) 55%, transparent),
       transparent 70%
     );
-    mask:
-      linear-gradient(black, black) content-box exclude,
-      linear-gradient(black, black);
+    /* Only the rim shows: the box less its content. Written the old way as
+       well, because without it the whole card would be covered. */
+    -webkit-mask: linear-gradient(black, black) content-box, linear-gradient(black, black);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(black, black) content-box, linear-gradient(black, black);
+    mask-composite: exclude;
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.35s cubic-bezier(0.23, 1, 0.32, 1);
     content: "";
   }
-  .mash-welcome :global([data-lit]:hover)::before,
-  .mash-welcome :global([data-lit]:hover)::after {
-    opacity: 1;
+  /* Only a mouse lights a card: a finger's tap would leave the light on. */
+  @media (hover: hover) and (pointer: fine) {
+    .mash-welcome :global([data-lit]:hover)::before,
+    .mash-welcome :global([data-lit]:hover)::after {
+      opacity: 1;
+    }
+  }
+  /* The heart is underlined by the headline's own stroke, in Ferris's orange. */
+  #welcome-rust-title .under {
+    position: relative;
+    display: inline-block;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .heart-rule {
+    position: absolute;
+    top: 0.9em;
+    left: 0;
+    width: 100%;
+    height: 0.24em;
+    overflow: visible;
+    fill: currentColor;
+    pointer-events: none;
   }
   /* The stats' gauge and dots arrive with the band, as its bars do. */
   :global(.mash-welcome.reveal [data-reveal]:not(.shown)) .dots i {

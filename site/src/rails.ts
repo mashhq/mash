@@ -93,9 +93,9 @@ function mountRail(rail: HTMLElement): Stop {
  * smooth; the rail's scroll position does not change while it turns. The
  * belt and the reader's own scrolling add up, so a swipe, a wheel or an
  * arrow moves the cards while the belt goes on under them, with no pause
- * before or after. The turn rests only while the rail is held (a finger or
- * the mouse button down on it, a mouse over a card, the keyboard's focus
- * inside) or off screen, and goes on the moment it is let go. It turns
+ * before or after. The turn rests only while the rail is held (the mouse
+ * button down on it, a mouse over a card, the keyboard's focus inside) or
+ * off screen, and goes on the moment it is let go. It turns
  * whatever the reader's motion setting. While the rail carries `data-hold`
  * it stays still on its first card, which is how a picture of the page is
  * taken.
@@ -155,7 +155,7 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   };
   // The belt slides by transform and the reader scrolls the track, so the
   // two add up: a swipe, a wheel or an arrow moves the cards while the belt
-  // goes on under them. It rests only while it is held: a finger or button
+  // goes on under them. It rests only while it is held: the mouse button
   // down, a mouse over a card, or the keyboard's focus inside.
   const rest = () =>
     rail.classList.toggle(
@@ -214,9 +214,12 @@ function autoplay(rail: HTMLElement, track: HTMLElement): Stop {
   // the rail still after a click.
   track.addEventListener("pointerenter", enter);
   track.addEventListener("pointerleave", leave);
-  const down = ["pointerdown", "touchstart"] as const;
-  const up = ["pointerup", "pointercancel", "touchend", "touchcancel"] as const;
-  const press = () => {
+  const down = ["pointerdown"] as const;
+  const up = ["pointerup", "pointercancel"] as const;
+  // Only a mouse button holds the belt. Under a finger it goes on: pausing
+  // and restarting the belt for every tap made the cards flicker on a phone.
+  const press = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse") return;
     pressed = true;
     rest();
   };

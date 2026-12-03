@@ -54,8 +54,10 @@ const asks: readonly (readonly [Agent, string])[] = [
   .ask-card {
     transition: translate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
   }
-  .ask-card:hover {
-    translate: 0 -2px;
+  @media (hover: hover) and (pointer: fine) {
+    .ask-card:hover {
+      translate: 0 -2px;
+    }
   }
   /* A message, as the reader would send it: who it is to, then the words. */
   .ask-card {

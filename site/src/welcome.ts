@@ -12,12 +12,6 @@ import { mountRails } from "./rails.ts";
 import { mountSurfaces } from "./surfaces.ts";
 import { mountWords } from "./words.ts";
 
-/** Lets the hero show if the motion never takes over its entrance. */
-function showHero(): void {
-  for (const hero of document.querySelectorAll<HTMLElement>(".mash-hero[data-motion]"))
-    delete hero.dataset.motion;
-}
-
 /** Starts the page; returns what stops it again. */
 export function mountWelcome(root: HTMLElement): () => void {
   const chats = [...root.querySelectorAll<HTMLElement>("[data-mashy-chat]")].map(mountMashyChat);
@@ -33,11 +27,11 @@ export function mountWelcome(root: HTMLElement): () => void {
       stopMotion = mountMotion(document);
       root.classList.add("reveal");
     })
-    .catch(showHero);
+    // Without the motion the page is simply shown.
+    .catch(() => {});
   return () => {
     stopped = true;
     stopMotion?.();
-    showHero();
     for (const stop of [...chats, ...showcases, rails, lit, words]) stop();
     root.classList.remove("reveal");
   };
