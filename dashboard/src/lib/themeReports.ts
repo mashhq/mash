@@ -70,10 +70,11 @@ export async function themeReportAction(
   scope: "local" | "shared",
   action:
     | { readonly action: "list" }
+    | { readonly action: "get"; readonly id: string }
     | {
-        readonly action: "get" | "delete" | "refresh";
+        readonly action: "delete" | "refresh";
         readonly id: string;
-        readonly expected_revision?: number;
+        readonly expected_revision: number;
       }
     | { readonly action: "save"; readonly definition: ThemeDefinition },
   signal: AbortSignal,
