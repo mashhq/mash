@@ -77,6 +77,11 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         .unwrap();
     assert!(analytics.input_schema["properties"].get("sql").is_some());
     assert!(analytics.input_schema["properties"].get("scope").is_some());
+    let analysis = tools
+        .iter()
+        .find(|tool| tool.name == "analyze_history")
+        .unwrap();
+    assert!(analysis.input_schema["properties"].get("request").is_some());
     let threads = tools.iter().find(|tool| tool.name == "list_chats").unwrap();
     let properties = &threads.input_schema["properties"];
     assert_eq!(properties["limit"]["minimum"], 1);
@@ -90,6 +95,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
     assert_eq!(
         names,
         [
+            "analyze_history",
             "describe_analytics",
             "doctor",
             "export_silver",

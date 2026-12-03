@@ -1,8 +1,11 @@
 //! Saved report definitions share the query engine's versioned contract.
-use super::{Chart, ResultSet, Scalar};
+use super::{Chart, ResultSet, Scalar, analysis};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+#[path = "report_runtime.rs"]
+mod runtime;
+pub(super) use runtime::run;
 
 pub(super) fn directory(database: &std::path::Path) -> std::path::PathBuf {
     let mut name = database.file_name().unwrap_or_default().to_os_string();
@@ -49,7 +52,8 @@ pub struct Definition {
     pub scope: super::Scope,
     pub name: String,
     pub collection: String,
-    pub sql: String,
+    pub sql: Option<String>,
+    pub analysis: Option<analysis::Options>,
     #[serde(default)]
     pub parameters: BTreeMap<String, Scalar>,
     pub period: Option<Period>,
@@ -82,7 +86,7 @@ pub struct Saved {
     pub created_at: String,
     pub updated_at: String,
     pub definition: Definition,
-    pub result: Option<ResultSet>,
+    pub result: Option<ReportResult>,
     pub needs_refresh: bool,
 }
 
@@ -91,4 +95,13 @@ pub struct Saved {
 pub struct Reports {
     pub reports: Vec<Saved>,
     pub deleted: Option<String>,
+    pub resolved_analysis: Option<analysis::Options>,
+    pub resolved_revision: Option<u64>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum ReportResult {
+    Query(Box<ResultSet>),
+    Analysis(Box<analysis::Result>),
 }

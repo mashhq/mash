@@ -1,6 +1,71 @@
 use super::*;
 
 #[test]
+fn analytics_selected_cli_reads_dialogue_and_preserves_chat_identity() {
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("silver.sqlite3");
+    let config = directory.path().join("config.toml");
+    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
+    let storage = mash_app::storage::Storage::open(&database).unwrap();
+    storage.connection.execute_batch("INSERT INTO chats(id,provider,title) VALUES('chat','codex','Example');
+        INSERT INTO messages(id,chat_id,ordinal,role,content_packed) VALUES
+        ('user-message','chat',0,'user','hello'),('assistant-message','chat',1,'assistant','reply');").unwrap();
+    let output = Command::cargo_bin("mash")
+        .unwrap()
+        .args([
+            "--config",
+            config.to_str().unwrap(),
+            "--db",
+            database.to_str().unwrap(),
+            "query",
+            "--analytics-selection",
+        ])
+        .write_stdin(r#"{"text":"user"}"#)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let result: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(result["chats"][0]["id"], "chat");
+    assert_eq!(result["messages"].as_array().unwrap().len(), 1);
+    assert_eq!(result["messages"][0]["id"], "user-message");
+    assert_eq!(
+        result["messages"][0]["source_id"],
+        result["sources"][0]["id"]
+    );
+}
+
+#[test]
+fn analytics_embeddings_cli_rejects_empty_input_before_models() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = directory.path().join("config.toml");
+    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
+    let output = Command::cargo_bin("mash")
+        .unwrap()
+        .args([
+            "--config",
+            config.to_str().unwrap(),
+            "query",
+            "--analytics-embeddings",
+        ])
+        .write_stdin(r#"{"texts":[],"device":"cpu"}"#)
+        .assert()
+        .failure()
+        .get_output()
+        .stderr
+        .clone();
+    let result: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(result["error"]["kind"], "usage");
+    assert!(
+        result["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("nonempty texts")
+    );
+}
+
+#[test]
 fn analytics_source_cli_reads_complete_silver_without_models() {
     let directory = tempfile::tempdir().unwrap();
     let database = directory.path().join("silver.sqlite3");

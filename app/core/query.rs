@@ -6,9 +6,31 @@ pub(super) async fn run(
     operation: Operation,
     configuration: &ResolvedConfig,
     database: &Path,
+    models: &Path,
 ) -> Result<Response, AppError> {
     match operation {
-        Operation::AnalyticsSource { shared } => {
+        Operation::Analytics(request) => {
+            super::insights::run_with_models(configuration, database, models, request)
+                .await
+                .map(Response::Analytics)
+        }
+        Operation::AnalyticsSource {
+            shared,
+            selection: Some(selection),
+        } => {
+            let scope = if shared {
+                super::insights::Scope::Shared
+            } else {
+                super::insights::Scope::Local
+            };
+            super::insights::analysis::source(configuration, database, scope, selection)
+                .await
+                .map(Response::AnalyticsSource)
+        }
+        Operation::AnalyticsSource {
+            shared,
+            selection: None,
+        } => {
             if shared {
                 return crate::shared::client::analytics::source(required_shared(configuration)?)
                     .await
