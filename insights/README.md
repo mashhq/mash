@@ -20,9 +20,9 @@ uv add ./insights
 ## Query and chart
 
 ```python
-import mash_insights
+from mash import insights
 
-with mash_insights.connect() as mash:
+with insights.connect() as mash:
     print(mash.tables())
     print(mash.describe("chats"))
     activity = mash.sql(
@@ -88,7 +88,7 @@ calling application. Updates and deletion require the current report revision.
 
 ```python
 from pathlib import Path
-from mash_insights.reports import Definition, ReportStore, refresh_report
+from mash.insights.reports import Definition, ReportStore, refresh_report
 
 store = ReportStore(Path.home() / ".local" / "share" / "my-mash-reports")
 saved = store.save(
@@ -99,7 +99,7 @@ saved = store.save(
 """,
     )
 )
-with mash_insights.connect() as mash:
+with insights.connect() as mash:
     refreshed = refresh_report(store, saved, mash)
     print(refreshed.result)
 ```
@@ -111,7 +111,7 @@ and `store.delete(id, revision)` manage the same definitions used by Insights.
 
 ## Process integration
 
-The `mash-insights` executable and `python -m mash_insights` read one JSON request from
+The `mash-insights` executable and `python -m mash.insights` read one JSON request from
 stdin and emit one JSON response. A schema request is `{"operation":"schema"}`.
 A query request carries `operation`, `snapshot`, `sql`, optional `parameters`,
 `limits`, and `chart`. Errors use `{"ok":false,"error":{"code":...,"message":...}}`.

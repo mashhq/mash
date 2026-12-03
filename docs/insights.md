@@ -94,9 +94,9 @@ uv add /path/to/mash/insights
 Run the same analytical query from a script or notebook.
 
 ```python
-import mash_insights
+from mash import insights
 
-with mash_insights.connect() as mash:
+with insights.connect() as mash:
     activity = mash.sql(
         """
         SELECT agent, count(*) AS conversations
@@ -125,7 +125,7 @@ Joins use both `source_id` and the row's ID to keep machines distinct. Timestamp
 columns include their time zone. Missing timestamps remain null.
 
 A connection holds one fixed snapshot. Open a new connection to read updated
-history. Use `mash_insights.connect(shared=True)` to query the configured shared
+history. Use `insights.connect(shared=True)` to query the configured shared
 group. The analytical views have a versioned contract independent of the
 underlying storage schema.
 

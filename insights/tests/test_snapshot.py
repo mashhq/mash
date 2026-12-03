@@ -1,7 +1,7 @@
 import pytest
 
-from mash_insights import AnalyticsError, connect
-from mash_insights.models import Chat
+from mash.insights import AnalyticsError, connect
+from mash.insights.models import Chat
 
 
 @pytest.mark.parametrize(

@@ -3,7 +3,7 @@ import shlex
 
 import pytest
 
-from mash_insights import AnalyticsError, connect, source
+from mash.insights import AnalyticsError, connect, source
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Fixture executable uses a POSIX shell")

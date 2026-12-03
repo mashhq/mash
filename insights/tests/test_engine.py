@@ -4,8 +4,8 @@ from typing import cast
 import pytest
 from pydantic import ValidationError
 
-from mash_insights import AnalyticsError, Limits, connect
-from mash_insights.models import Chat, Scalar
+from mash.insights import AnalyticsError, Limits, connect
+from mash.insights.models import Chat, Scalar
 
 
 def test_real_sql_parameters_dates_and_source_scoped_joins(snapshot):
@@ -39,7 +39,7 @@ def test_real_sql_parameters_dates_and_source_scoped_joins(snapshot):
         "SET enable_external_access=true",
         "INSTALL httpfs",
         "LOAD httpfs",
-        "COPY chats TO '/tmp/mash_insights-escape.csv'",
+        "COPY chats TO '/tmp/mash.insights-escape.csv'",
         "ATTACH '/etc/passwd' AS stolen",
         "SELECT 1; SELECT 2",
         "PRAGMA enable_profiling",

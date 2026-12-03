@@ -3,14 +3,14 @@ from xml.etree import ElementTree
 import pytest
 import vl_convert
 
-from mash_insights import AnalyticsError, connect
+from mash.insights import AnalyticsError, connect
 
 
 def test_chart_exports_and_notebook(snapshot, tmp_path):
     with connect(snapshot=snapshot) as session:
         result = session.sql("SELECT agent, count(*) AS n FROM chats GROUP BY agent")
     chart = result.chart(kind="bar", x="agent", y="n", title="Agent activity")
-    assert chart.to_dict()["usermeta"]["mash_insights"]["snapshot_id"] == "fixture-v1"
+    assert chart.to_dict()["usermeta"]["mash.insights"]["snapshot_id"] == "fixture-v1"
     for extension in ("svg", "png", "html"):
         path = tmp_path / f"chart.{extension}"
         chart.save(path)
