@@ -273,6 +273,8 @@ excluded topics. Surviving mixture weights are never renormalized.
 controls charts. A `DisplayLabel(signature=..., label=...)` applies only to the
 matching result signature. `result.with_presentation(presentation)` returns a
 copy with regenerated charts and preserved measured summaries and memberships.
+Discovered-result signatures round weights to ten decimal places to tolerate
+numerical serialization noise. Reported scores retain full precision.
 Save presentation in `Definition.analysis_presentation` to retain it on refresh.
 Each rendered chart records its display settings in `provenance.presentation`,
 including signature-bound names and visibility choices.
