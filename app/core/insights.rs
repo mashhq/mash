@@ -19,7 +19,7 @@ pub async fn run(
         .await
         .map_err(|_| AppError::internal("analytics capacity unavailable"))?;
     let executable = &configuration.analytics.executable;
-    let reports_directory = database.with_file_name("insights-reports");
+    let reports_directory = reports::directory(database);
     match request {
         Request::Status => {
             let checked = runtime::invoke::<Schema>(
@@ -28,7 +28,8 @@ pub async fn run(
                 types::ProcessRequest::Schema,
                 10_000,
             )
-            .await;
+            .await
+            .and_then(validate_schema);
             let status = match checked {
                 Ok(_) => Status {
                     available: true,
@@ -52,6 +53,7 @@ pub async fn run(
             10_000,
         )
         .await
+        .and_then(validate_schema)
         .map(Response::Schema),
         Request::Query(query) => {
             validate(&query)?;
@@ -79,17 +81,28 @@ pub async fn run(
             }
             let snapshot = source(configuration, database, scope).await?;
             let snapshot_id = snapshot.snapshot_id.clone();
-            let result = runtime::invoke(
+            let result: reports::Reports = runtime::invoke(
                 executable,
                 &reports_directory.join(scope.name()),
                 types::ProcessRequest::Report { snapshot, request },
                 120_000,
             )
             .await?;
-            current(configuration, database, scope, &snapshot_id).await?;
+            if result.reports.iter().any(|report| report.result.is_some()) {
+                current(configuration, database, scope, &snapshot_id).await?;
+            }
             Ok(Response::Report(result))
         }
     }
+}
+
+fn validate_schema(schema: Schema) -> Result<Schema, AppError> {
+    if schema.format_version != 1 {
+        return Err(AppError::usage(
+            "Mashlytics returned an unsupported schema version",
+        ));
+    }
+    Ok(schema)
 }
 
 pub async fn source(

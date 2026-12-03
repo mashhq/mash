@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod analytics;
+
 #[tokio::test]
 async fn shared_typed_queries_are_group_scoped_and_reject_sql() {
     let service = Service::qdrant(384).await;

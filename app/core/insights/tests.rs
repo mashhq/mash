@@ -1,6 +1,17 @@
 use super::*;
 
 #[test]
+fn analytics_reports_are_namespaced_by_full_database_filename() {
+    let first = std::path::Path::new("history/first.sqlite3");
+    let second = std::path::Path::new("history/first.db");
+    assert_eq!(
+        reports::directory(first),
+        std::path::Path::new("history/first.sqlite3.insights-reports")
+    );
+    assert_ne!(reports::directory(first), reports::directory(second));
+}
+
+#[test]
 fn analytics_query_rejects_invalid_limits_and_hides_transport_scope() {
     let mut query: Query = serde_json::from_str(r#"{"sql":"SELECT 1","scope":"shared"}"#).unwrap();
     assert!(validate(&query).is_ok());
@@ -9,6 +20,13 @@ fn analytics_query_rejects_invalid_limits_and_hides_transport_scope() {
     assert!(encoded.get("scope").is_none());
     query.limits.max_rows = 0;
     assert!(validate(&query).is_err());
+    assert!(
+        validate_schema(Schema {
+            format_version: 2,
+            tables: Vec::new()
+        })
+        .is_err()
+    );
 }
 
 #[tokio::test]

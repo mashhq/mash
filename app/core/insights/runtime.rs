@@ -87,3 +87,13 @@ async fn read(stream: impl AsyncRead + Unpin, limit: u64) -> Result<Vec<u8>, App
     }
     Ok(output)
 }
+
+#[cfg(test)]
+mod tests {
+    #[tokio::test]
+    async fn analytics_process_output_is_bounded() {
+        assert_eq!(super::read(&b"abc"[..], 3).await.unwrap(), b"abc");
+        let error = super::read(&b"abcd"[..], 3).await.unwrap_err();
+        assert!(error.error.message.contains("byte limit"));
+    }
+}

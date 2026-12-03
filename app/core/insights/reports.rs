@@ -4,6 +4,12 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub(super) fn directory(database: &std::path::Path) -> std::path::PathBuf {
+    let mut name = database.file_name().unwrap_or_default().to_os_string();
+    name.push(".insights-reports");
+    database.with_file_name(name)
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
