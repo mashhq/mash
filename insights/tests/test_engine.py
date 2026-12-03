@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from mash.insights import AnalyticsError, Limits, connect
-from mash.insights.models import Chat, Scalar
+from mash.insights.models import Chat, Provenance, Scalar
 
 
 def test_real_sql_parameters_dates_and_source_scoped_joins(snapshot):
@@ -24,6 +24,7 @@ def test_real_sql_parameters_dates_and_source_scoped_joins(snapshot):
             ["codex", 1, "2025-01-01T00:00:00+00:00"],
         ]
         assert result.provenance.snapshot_id == "fixture-v1"
+        assert isinstance(result.provenance, Provenance)
         assert result.provenance.parameters == {"project": "mash"}
         assert not result.truncated
         assert session.describe("chats").columns[0].name == "source_id"

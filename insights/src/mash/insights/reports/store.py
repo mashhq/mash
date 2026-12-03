@@ -12,6 +12,7 @@ import orjson
 from filelock import FileLock
 from pydantic import ValidationError
 
+from ..analysis.results import ClusterResult, TopicResult
 from ..errors import AnalyticsError
 from ..result import QueryResult
 from .models import Definition, SavedReport
@@ -86,7 +87,10 @@ class ReportStore:
             return report
 
     def complete_refresh(
-        self, report_id: str, expected_revision: int, result: QueryResult
+        self,
+        report_id: str,
+        expected_revision: int,
+        result: QueryResult | TopicResult | ClusterResult,
     ) -> SavedReport:
         with self.lock:
             report = self._read(report_id)

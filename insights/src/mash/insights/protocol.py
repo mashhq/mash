@@ -6,8 +6,10 @@ from typing import Annotated, Literal
 import orjson
 from pydantic import Field, TypeAdapter
 
+from .analysis.models import AnalysisRequest
+from .analysis.results import AnalysisResult
 from .models import Failure, Record, Request
-from .reports.models import ReportRequest, ReportResponse
+from .reports.models import ReportInspectRequest, ReportRequest, ReportResponse
 from .result import QueryResult
 from .schema import Schema
 
@@ -27,8 +29,16 @@ class ReportSuccess(Record):
     result: ReportResponse
 
 
-ProcessRequest = Annotated[Request | ReportRequest, Field(discriminator="operation")]
-Response = QuerySuccess | SchemaSuccess | ReportSuccess | Failure
+class AnalysisSuccess(Record):
+    ok: Literal[True] = True
+    result: AnalysisResult
+
+
+ProcessRequest = Annotated[
+    Request | ReportRequest | ReportInspectRequest | AnalysisRequest,
+    Field(discriminator="operation"),
+]
+Response = QuerySuccess | SchemaSuccess | ReportSuccess | AnalysisSuccess | Failure
 
 
 def schemas() -> dict:

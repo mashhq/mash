@@ -124,16 +124,20 @@ class Chart:
             channels["y"]["stack"] = None
             if spec.color is not None:
                 channels["xOffset"] = {"field": channels["color"]["field"]}
-        mark = {"scatter": "point", "heatmap": "rect", "stacked_bar": "bar"}.get(
-            spec.type, spec.type
-        )
+        mark = {
+            "scatter": "point",
+            "heatmap": "rect",
+            "stacked_bar": "bar",
+            "stacked_area": "area",
+        }.get(spec.type, spec.type)
         result = {
             "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
             "width": 640,
             "height": 360,
             "data": {
                 "values": [
-                    dict(zip(columns, row, strict=True)) for row in self.result.rows
+                    {**dict(zip(columns, row, strict=True)), "__mash_row": index}
+                    for index, row in enumerate(self.result.rows)
                 ]
             },
             "mark": {"type": mark, "tooltip": True},
@@ -172,7 +176,9 @@ class Chart:
                 },
                 "mark": {"color": "#f0be3c"},
             },
-            "usermeta": {"mash.insights": self.result.provenance.model_dump()},
+            "usermeta": {
+                "mash.insights": self.result.provenance.model_dump(mode="json")
+            },
         }
         if spec.title is not None:
             result["title"] = spec.title

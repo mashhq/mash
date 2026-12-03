@@ -16,6 +16,7 @@ from mash.insights.reports.models import (
 )
 from mash.insights.reports.service import bound_parameters, execute
 from mash.insights.reports.store import ReportStore
+from mash.insights.result import QueryResult
 
 
 def definition(**changes):
@@ -41,10 +42,11 @@ def test_report_lifecycle_and_revision_conflicts(tmp_path, snapshot):
     report = store.save(definition())
     assert store.list() == [report]
     with connect(snapshot=snapshot) as session:
+        assert report.definition.sql is not None
         result = session.sql(report.definition.sql)
     cached = store.complete_refresh(report.id, report.revision, result)
     assert cached.revision == report.revision
-    assert cached.result is not None
+    assert isinstance(cached.result, QueryResult)
     assert cached.result.rows == [[1]]
     assert not cached.needs_refresh
     updated = store.save(
@@ -66,9 +68,10 @@ def test_results_stay_in_memory_and_deleted_report_cannot_be_refreshed(
     store = ReportStore(tmp_path)
     report = store.save(Definition(name="Dialogue", sql="SELECT content FROM messages"))
     with connect(snapshot=snapshot) as session:
+        assert report.definition.sql is not None
         result = session.sql(report.definition.sql)
     refreshed = store.complete_refresh(report.id, report.revision, result)
-    assert refreshed.result is not None
+    assert isinstance(refreshed.result, QueryResult)
     assert refreshed.result.rows == [["Hello"]]
     reopened = store.get(report.id)
     assert reopened.needs_refresh and reopened.result is None
@@ -163,7 +166,7 @@ def test_service_refresh_and_reopen_use_real_duckdb(tmp_path, snapshot):
         ),
         tmp_path,
     ).reports[0]
-    assert refreshed.result is not None
+    assert isinstance(refreshed.result, QueryResult)
     assert refreshed.result.rows == [[1]]
     assert refreshed.result.provenance.snapshot_id == snapshot.snapshot_id
     reopened = execute(request(snapshot, action="get", id=saved.id), tmp_path).reports[
@@ -197,6 +200,6 @@ def test_fixed_period_round_trip_and_on_open_refresh(tmp_path, snapshot):
         tmp_path,
     ).reports[0]
     opened = execute(request(snapshot, action="get", id=saved.id), tmp_path).reports[0]
-    assert opened.result is not None
+    assert isinstance(opened.result, QueryResult)
     assert opened.result.rows == [[1]]
     assert opened.definition.period == specification.period

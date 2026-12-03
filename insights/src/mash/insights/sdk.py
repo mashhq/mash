@@ -1,12 +1,24 @@
 """Public Python session API."""
 
 import threading
+import time
 from pathlib import Path
 from types import TracebackType
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import TypeAdapter
 
+from .analysis import runtime
+from .analysis.models import (
+    AnalysisLimits,
+    AnalysisOptions,
+    AnalysisPreview,
+    AnalysisRequest,
+    AnalysisScope,
+    LocalEmbeddings,
+    PreparedAnalysis,
+)
+from .analysis.results import ClusterResult, TopicResult
 from .engine import Engine
 from .errors import AnalyticsError
 from .models import Limits, Scalar, Snapshot, validate_parameters
@@ -20,8 +32,22 @@ PARAMETERS = TypeAdapter(dict[str, Scalar])
 class Session:
     """An immutable source snapshot with serialized read-only query execution."""
 
-    def __init__(self, snapshot: Snapshot):
-        self._engine = Engine(snapshot)
+    def __init__(
+        self,
+        snapshot: Snapshot | None = None,
+        *,
+        executable: str = "mash",
+        config: str | Path | None = None,
+        database: str | Path | None = None,
+        shared: bool = False,
+    ):
+        self._snapshot = snapshot.model_copy(deep=True) if snapshot else None
+        self._engine = Engine(snapshot) if snapshot else None
+        self._executable, self._config = executable, config
+        self._database, self._shared = database, shared
+        self._sources = snapshot.sources if snapshot else None
+        self._source_lock = threading.RLock()
+        self._closed = False
 
     def __enter__(self) -> Self:
         return self
@@ -35,7 +61,10 @@ class Session:
         self.close()
 
     def close(self) -> None:
-        self._engine.close()
+        with self._source_lock:
+            self._closed = True
+            if self._engine is not None:
+                self._engine.close()
 
     def tables(self) -> list[str]:
         return [table.name for table in describe_schema().tables]
@@ -54,10 +83,162 @@ class Session:
         limits: Limits | None = None,
         cancel_event: threading.Event | None = None,
     ) -> QueryResult:
+        with self._source_lock:
+            self._check_open()
+            if self._engine is None:
+                snapshot = read_snapshot(
+                    self._executable,
+                    self._config,
+                    database=self._database,
+                    shared=self._shared,
+                )
+                self._pin_sources(snapshot)
+                self._snapshot = snapshot
+                self._engine = Engine(self._snapshot)
         parameters = validate_parameters(
             PARAMETERS.validate_python(params or {}, strict=True)
         )
         return self._engine.query(sql, parameters, limits or Limits(), cancel_event)
+
+    def _check_open(self) -> None:
+        if self._closed:
+            raise AnalyticsError("session_closed", "This analytical session is closed.")
+
+    def _pin_sources(self, snapshot: Snapshot) -> None:
+        with self._source_lock:
+            self._check_open()
+            if self._sources is not None and sorted(
+                self._sources, key=lambda source: source.id
+            ) != sorted(snapshot.sources, key=lambda source: source.id):
+                raise AnalyticsError(
+                    "source_changed",
+                    "History changed during this session. "
+                    "Reconnect to analyse its current version.",
+                )
+            self._sources = [
+                source.model_copy(deep=True) for source in snapshot.sources
+            ]
+
+    def _analyse(
+        self, options: AnalysisOptions, cancel_event: threading.Event | None = None
+    ):
+        self._check_open()
+        deadline = time.monotonic() + options.limits.timeout_ms / 1000
+        snapshot = self._snapshot
+        if snapshot is None:
+            snapshot = read_snapshot(
+                self._executable,
+                self._config,
+                database=self._database,
+                shared=self._shared,
+                analysis=options,
+                deadline=deadline,
+                cancel_event=cancel_event,
+            )
+            self._pin_sources(snapshot)
+        request = AnalysisRequest(
+            operation="analysis", snapshot=snapshot, request=options
+        )
+        if options.action == "clusters":
+            prepared = runtime.run(
+                request.model_copy(
+                    update={"request": options.model_copy(update={"action": "prepare"})}
+                ),
+                deadline=deadline,
+                cancel_event=cancel_event,
+            )
+            assert isinstance(prepared, PreparedAnalysis)
+            request.embedding_batch = runtime.embed(
+                prepared,
+                executable=self._executable,
+                config=self._config,
+                device=options.embeddings.device,
+                deadline=deadline,
+                cancel_event=cancel_event,
+            )
+        return runtime.run(request, deadline=deadline, cancel_event=cancel_event)
+
+    def preview_analysis(
+        self,
+        *,
+        unit: Literal["chat", "turn"] = "chat",
+        text: Literal["user", "dialogue"] = "user",
+        scope: AnalysisScope | None = None,
+        sample_size: int | None = None,
+        seed: int = 0,
+        limits: AnalysisLimits | None = None,
+    ) -> AnalysisPreview:
+        result = self._analyse(
+            AnalysisOptions(
+                action="preview",
+                unit=unit,
+                text=text,
+                selection=scope or AnalysisScope(),
+                sample_size=sample_size,
+                seed=seed,
+                limits=limits or AnalysisLimits(),
+            )
+        )
+        assert isinstance(result, AnalysisPreview)
+        return result
+
+    def topics(
+        self,
+        *,
+        unit: Literal["chat", "turn"] = "chat",
+        text: Literal["user", "dialogue"] = "user",
+        scope: AnalysisScope | None = None,
+        topic_count: int = 8,
+        sample_size: int | None = None,
+        seed: int = 0,
+        limits: AnalysisLimits | None = None,
+        cancel_event: threading.Event | None = None,
+    ) -> TopicResult:
+        result = self._analyse(
+            AnalysisOptions(
+                action="topics",
+                unit=unit,
+                text=text,
+                selection=scope or AnalysisScope(),
+                topic_count=topic_count,
+                sample_size=sample_size,
+                seed=seed,
+                limits=limits or AnalysisLimits(),
+            ),
+            cancel_event,
+        )
+        assert isinstance(result, TopicResult)
+        return result
+
+    def clusters(
+        self,
+        *,
+        unit: Literal["chat", "turn"] = "chat",
+        text: Literal["user", "dialogue"] = "user",
+        scope: AnalysisScope | None = None,
+        group_count: int | Literal["auto"] = "auto",
+        embeddings: LocalEmbeddings | None = None,
+        sample_size: int | None = None,
+        seed: int = 0,
+        limits: AnalysisLimits | None = None,
+        cancel_event: threading.Event | None = None,
+    ) -> ClusterResult:
+        result = self._analyse(
+            AnalysisOptions(
+                action="clusters",
+                unit=unit,
+                text=text,
+                selection=scope or AnalysisScope(),
+                group_count=group_count,
+                embeddings=embeddings or LocalEmbeddings(),
+                sample_size=sample_size,
+                seed=seed,
+                limits=limits or AnalysisLimits(),
+            ),
+            cancel_event,
+        )
+        assert isinstance(result, ClusterResult)
+        return result
 
 
 def connect(
@@ -68,11 +249,13 @@ def connect(
     database: str | Path | None = None,
     shared: bool = False,
 ) -> Session:
-    """Read a fresh silver snapshot through Mash, or use an explicit typed snapshot.
+    """Connect to canonical silver, or use an explicit typed snapshot.
 
-    Each connection keeps its snapshot fixed. Reconnect for fresh history.
-    No SQLite files or agent-provider histories are read by Python.
+    The first operation pins source revisions. Analytical reads request selected
+    dialogue; later selections and SQL reads must match those revisions or fail
+    with source_changed. Reconnect for fresh history. Supplied snapshots remain
+    fixed. Python never reads SQLite files or agent-provider histories.
     """
-    if snapshot is None:
-        snapshot = read_snapshot(executable, config, database=database, shared=shared)
-    return Session(snapshot)
+    return Session(
+        snapshot, executable=executable, config=config, database=database, shared=shared
+    )

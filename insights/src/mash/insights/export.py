@@ -6,11 +6,12 @@ from html import escape
 
 import orjson
 
+from .analysis.models import AnalysisProvenance
 from .models import Provenance
 
 
-def svg_metadata(svg: str, provenance: Provenance) -> str:
-    metadata = escape(orjson.dumps(provenance.model_dump()).decode())
+def svg_metadata(svg: str, provenance: Provenance | AnalysisProvenance) -> str:
+    metadata = escape(orjson.dumps(provenance.model_dump(mode="json")).decode())
     position = svg.index(">") + 1
     return (
         svg[:position]
@@ -19,9 +20,11 @@ def svg_metadata(svg: str, provenance: Provenance) -> str:
     )
 
 
-def png_metadata(png: bytes, provenance: Provenance) -> bytes:
+def png_metadata(png: bytes, provenance: Provenance | AnalysisProvenance) -> bytes:
     # PNG iTXt carries UTF-8 metadata without converting international labels.
-    payload = b"mash.insights\0\0\0\0\0" + orjson.dumps(provenance.model_dump())
+    payload = b"mash.insights\0\0\0\0\0" + orjson.dumps(
+        provenance.model_dump(mode="json")
+    )
     kind = b"iTXt"
     chunk = struct.pack(">I", len(payload)) + kind + payload
     chunk += struct.pack(">I", zlib.crc32(kind + payload))
