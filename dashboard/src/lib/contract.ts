@@ -1112,6 +1112,7 @@ export interface components {
         ChangeKind: "add" | "replace" | "remove" | "delete";
         Chart: {
             color?: string | null;
+            color_domain?: string[] | null;
             title?: string | null;
             type: components["schemas"]["ChartKind"];
             x: string;

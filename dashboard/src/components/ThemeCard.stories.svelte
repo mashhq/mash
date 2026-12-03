@@ -10,4 +10,5 @@ const { Story } = defineMeta({
 </script>
 <Story name="Themes" />
 <Story name="Related chats" args={{ kind: "clusters" }} />
+<Story name="Related turns" args={{ kind: "clusters", unit: "turn" }} />
 <Story name="Loading" args={{ disabled: true }} />

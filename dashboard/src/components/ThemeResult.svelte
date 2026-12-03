@@ -47,6 +47,8 @@ const colors = [
   "var(--chart-4)",
   "var(--chart-5)",
   "var(--chart-6)",
+  "var(--chart-7)",
+  "var(--chart-8)",
 ];
 $effect(() => {
   if (seen === result.run_id) return;
@@ -130,7 +132,7 @@ function exportTable(): void {
 
 <section class="results">
   <div class="result-heading"><button class="btn sm" type="button" onclick={onback}><Icon icon={ArrowLeftIcon} size={16} />Themes</button><button class="btn" type="button" onclick={onsave}>Save view</button></div>
-  <div><h2>{result.kind === "topics" ? "Your recurring themes" : "Chats that belong together"}</h2><p>{result.coverage.analysed_units.toLocaleString()} {result.unit === "chat" ? "chats" : "turns"} · {result.text === "user" ? "Your messages" : "Full dialogue"}</p></div>
+  <div><h2>{result.kind === "topics" ? "Your recurring themes" : `${result.unit === "turn" ? "Turns" : "Chats"} that belong together`}</h2><p>{result.coverage.analysed_units.toLocaleString()} {result.unit === "chat" ? "chats" : "turns"} · {result.text === "user" ? "Your messages" : "Full dialogue"}</p></div>
   <div class="scope"><span>{scopeLabel(result.provenance.request)}</span><div><button class="btn sm" type="button" onclick={onchange}>Change</button><button class="btn sm" type="button" onclick={() => details = true}>Details</button><button class="btn sm" type="button" disabled={busy} onclick={() => onrefresh(result.provenance.request)}><Icon icon={ArrowClockwiseIcon} size={14} />Refresh</button></div></div>
   {#if result.provenance.sources.some((source) => source.coverage !== "complete")}<p class="notice">These results cover the indexed history available on the selected machines.</p>{/if}
   {#if result.coverage.sampled}<p class="notice">Analysed a repeatable sample of {result.coverage.attempted_units.toLocaleString()} from {result.coverage.eligible_units.toLocaleString()} eligible {result.unit}s.</p>{/if}
@@ -139,9 +141,10 @@ function exportTable(): void {
   <div class="plot">
     <div class="plot-heading"><ToggleGroup.Root type="single" value={view} onValueChange={(value) => { if (value) view = value; }} aria-label="Themes chart"><ToggleGroup.Item value="main">{result.kind === "topics" ? "Over time" : "Map"}</ToggleGroup.Item><ToggleGroup.Item value="summary">Summary</ToggleGroup.Item></ToggleGroup.Root><div><button class="btn sm" type="button" onclick={exportChart}>SVG</button><button class="btn sm" type="button" onclick={exportTable}>CSV</button></div></div>
     <div bind:this={host}>{#if chart}<InsightChart {points} spec={chart.vega_lite} kind={chart.visualization?.type ?? "bar"} title={chart.visualization?.title ?? "Themes"} onselect={evidence} height={340} />{/if}</div>
+    {#if result.kind === "clusters" && view === "main"}<p class="caption">Each point is a {result.unit}. Distances in this two-dimensional view are approximate.</p>{/if}
     {#each chart?.warnings ?? [] as warning (warning)}<p class="caption">{warning}</p>{/each}
   </div>
-  <div class="groups">{#each result.summaries as group, index (group.id)}<button class="group" type="button" onclick={() => selected = group.id}><i style:background={colors[index % colors.length]}></i><div><strong>{group.label}</strong><span>{result.kind === "topics" ? `${group.value.toFixed(1)} weighted ${result.unit}s` : `${group.value} ${result.unit}s`}</span></div><Icon icon={ArrowSquareOutIcon} size={16} /></button>{/each}{#if result.ungrouped_count}<button class="group" type="button" onclick={() => selected = "ungrouped"}><div><strong>Ungrouped</strong><span>{result.ungrouped_count} {result.unit}s with no close group</span></div><Icon icon={ArrowSquareOutIcon} size={16} /></button>{/if}</div>
+  <div class="groups">{#each result.summaries as group, index (group.id)}<button class="group" type="button" onclick={() => selected = group.id}><i style:background={colors[index % colors.length]}></i><div><strong>{group.label}</strong><span>{result.kind === "topics" ? `${group.value.toFixed(1)} weighted ${result.unit}s` : `${group.value} ${result.unit}s`}</span></div><Icon icon={ArrowSquareOutIcon} size={16} /></button>{/each}{#if result.ungrouped_count}<button class="group" type="button" onclick={() => selected = "ungrouped"}><i style:background={colors[result.summaries.length % colors.length]}></i><div><strong>Ungrouped</strong><span>{result.ungrouped_count} {result.unit}s with no close group</span></div><Icon icon={ArrowSquareOutIcon} size={16} /></button>{/if}</div>
   {#if result.kind === "topics"}<p class="caption">A chat can contribute to several themes. Weighted counts show how its attention is shared.</p>{/if}
   <p class="caption">Updated {new Date(result.provenance.executed_at).toLocaleString()}</p>
 </section>
