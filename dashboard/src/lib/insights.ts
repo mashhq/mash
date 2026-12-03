@@ -14,7 +14,14 @@ interface InsightSource {
   readonly coverage: "complete" | "partial" | "unknown";
 }
 export interface ChartSpec {
-  readonly type: "bar" | "line" | "scatter" | "heatmap" | "stacked_bar" | "stacked_area";
+  readonly type:
+    | "bar"
+    | "line"
+    | "scatter"
+    | "heatmap"
+    | "stacked_bar"
+    | "stacked_area"
+    | "wordcloud";
   readonly x: string;
   readonly y: string;
   readonly color?: string | null;
@@ -33,6 +40,7 @@ export interface InsightResult {
   readonly warnings: readonly string[];
   readonly visualization: ChartSpec | null;
   readonly vega_lite?: VegaChartSpec | null;
+  readonly vega?: VegaChartSpec | null;
   readonly provenance: {
     readonly snapshot_id: string;
     readonly sources: readonly InsightSource[];
@@ -92,7 +100,8 @@ export function parseChart(value: unknown): ChartSpec | null {
     type !== "scatter" &&
     type !== "heatmap" &&
     type !== "stacked_bar" &&
-    type !== "stacked_area"
+    type !== "stacked_area" &&
+    type !== "wordcloud"
   )
     throw new Error("Mash returned an unsupported chart type.");
   return {
@@ -137,6 +146,7 @@ export function parseResult(value: unknown): InsightResult {
     warnings: list(row.warnings).map(text),
     visualization: parseChart(row.visualization),
     ...(row.vega_lite === undefined ? {} : { vega_lite: parseVegaChart(row.vega_lite) }),
+    ...(row.vega === undefined ? {} : { vega: parseVegaChart(row.vega) }),
     provenance: {
       snapshot_id: text(provenance.snapshot_id),
       sources: list(provenance.sources).map(parseSource),

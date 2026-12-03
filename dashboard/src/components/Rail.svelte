@@ -159,14 +159,22 @@ function measure(): void {
 $effect(() => {
   const list = nav;
   if (!list) return;
-  measure();
-  const resized = new ResizeObserver(measure);
+  let frame = 0;
+  // Update fade classes after observer delivery, with no reactive fade read
+  // in this effect that would recreate the observer when the classes change.
+  const schedule = (): void => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(measure);
+  };
+  schedule();
+  const resized = new ResizeObserver(schedule);
   resized.observe(list);
-  const changed = new MutationObserver(measure);
+  const changed = new MutationObserver(schedule);
   changed.observe(list, { childList: true, subtree: true });
   return () => {
     resized.disconnect();
     changed.disconnect();
+    cancelAnimationFrame(frame);
   };
 });
 

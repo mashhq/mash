@@ -70,14 +70,26 @@ test("Themes entry renders both previews and evidence stays source-linked", asyn
   await expect(page.locator("figure svg")).toHaveCount(2);
   await page.getByRole("button", { name: "See themes", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
-  await expect(page.locator("figure svg")).toHaveCount(1);
-  await page.getByRole("button", { name: /tests · reliability.*weighted/ }).click();
+  await expect(page.locator(".cloud-plot svg")).toHaveCount(1);
+  await expect(page.locator(".cloud-thumbnail svg")).toHaveCount(8);
+  await expect(page.locator(".cloud-plot svg text").first()).toHaveText("tests");
+  await page.getByRole("radio", { name: /schema · migration,.*weight/ }).click();
+  await expect(page.locator(".stage-heading")).toContainText("schema · migration");
+  await page.getByText("Inspect chart values", { exact: true }).click();
+  await page.locator(".cloud-plot .values button").first().click();
+  await expect(page.locator(".term-detail")).toContainText("Term weight");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: /^View all / }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("link").first()).toHaveAttribute(
     "href",
     /#\/chat\/.*node=/,
   );
   await page.keyboard.press("Escape");
+  await page.getByRole("radio", { name: "Over time", exact: true }).click();
+  await expect(page.locator("figure svg")).toHaveCount(1);
+  await page.getByRole("radio", { name: "Summary", exact: true }).click();
+  await expect(page.locator("figure svg")).toHaveCount(1);
   await page.getByRole("button", { name: "Details", exact: true }).click();
   await page.getByText("Reproduce with Python", { exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText('chart(kind="stacked_area"');
@@ -90,6 +102,66 @@ test("Themes entry renders both previews and evidence stays source-linked", asyn
   await expect(
     page.getByText("History changed. Run your view again to see the current history."),
   ).toBeVisible();
+});
+
+test("word clouds measure terms after their web font loads", async ({ page }) => {
+  await fixture(page);
+  let releaseFonts = () => {};
+  const fontsReleased = new Promise<void>((resolve) => {
+    releaseFonts = resolve;
+  });
+  await page.route("**/*.woff2", async (route) => {
+    await fontsReleased;
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    const measurements: boolean[] = [];
+    Reflect.set(window, "cloudFontMeasurements", measurements);
+    const measureText = CanvasRenderingContext2D.prototype.measureText;
+    CanvasRenderingContext2D.prototype.measureText = function (text) {
+      if (text === "tests" || text === "fixtures")
+        measurements.push(document.fonts.check(this.font));
+      return measureText.call(this, text);
+    };
+  });
+  try {
+    await page.goto("/#/insights?tab=themes", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "See themes", exact: true }).click();
+    await expect(page.locator(".cloud-plot figure")).toBeAttached();
+    await page.evaluate(async () => {
+      for (let frame = 0; frame < 3; frame++)
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    });
+    expect(await page.evaluate(() => document.fonts.status)).toBe("loading");
+  } finally {
+    releaseFonts();
+  }
+  await expect(page.locator(".cloud-plot svg text").first()).toHaveText("tests");
+  const measurements: boolean[] = await page.evaluate(() =>
+    Reflect.get(window, "cloudFontMeasurements"),
+  );
+  expect(measurements.length).toBeGreaterThan(0);
+  expect(measurements.every(Boolean)).toBe(true);
+});
+
+test("Themes resize between desktop and phone without browser errors", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await fixture(page);
+  await page.goto("/#/insights?tab=themes");
+  await page.getByRole("button", { name: "See themes", exact: true }).click();
+  for (const width of [1440, 390, 1440, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator(".cloud-plot svg text").first()).toHaveText("tests");
+    await page.evaluate(async () => {
+      for (let frame = 0; frame < 3; frame++)
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  }
+  expect(errors).toEqual([]);
 });
 
 test("phone selects one chat, clusters its turns, and reruns the exact evidence", async ({
@@ -130,6 +202,10 @@ test("phone selects one chat, clusters its turns, and reruns the exact evidence"
   expect(again.selection.turns?.every((ref) => ref.turn_id)).toBe(true);
   await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.locator(".cloud-plot svg")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
 });
 
 test("exploring one conversation clears a previous multi-chat selection", async ({ page }) => {

@@ -7,6 +7,7 @@
 // motion and the caret are off, fonts and images have arrived, and what is
 // not the dashboard's own is hidden (still.css) or masked.
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { seedChartLayout } from "./chartLayout";
 
 /** Friday evening, so the overview greets with "Good evening". */
 const now = new Date("2026-11-20T19:30:00Z");
@@ -64,7 +65,8 @@ const shots: readonly Shot[] = [
     prepare: async (page) => {
       await page.getByRole("button", { name: "See themes", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
-      await expect(page.locator("figure svg")).toHaveCount(1);
+      await expect(page.locator(".cloud-plot svg text").first()).toHaveText("tests");
+      await expect(page.locator(".cloud-thumbnail svg")).toHaveCount(8);
     },
   },
   { name: "search", route: "#/search?q=checkout", shows: "Fix the flaky checkout test" },
@@ -159,6 +161,7 @@ async function settle(page: Page): Promise<void> {
 for (const shot of shots) {
   test(shot.name, async ({ page }) => {
     await page.clock.setFixedTime(now);
+    if (shot.name === "themes-result") await seedChartLayout(page);
     await page.goto(shot.route);
     await expect(page.getByText(shot.shows).filter({ visible: true }).first()).toBeVisible();
     await settle(page);

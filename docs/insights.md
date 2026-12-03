@@ -119,8 +119,9 @@ chart.save("activity.html")
 activity.save_csv("activity.csv")
 ```
 
-Python and the dashboard use the same Vega-Lite chart specification. The HTML
-chart works offline. Exports include their source provenance and may
+Python and the dashboard share Vega-Lite chart specifications and native Vega
+word-cloud specifications. The HTML chart works offline. Exports include their
+source provenance and may
 include sensitive history. Choose what to share. Add the package's `dataframes`
 extra to use `activity.to_pandas()`.
 

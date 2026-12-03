@@ -89,6 +89,7 @@ interface ThemeChart {
   readonly rows: readonly (readonly Scalar[])[];
   readonly visualization: ChartSpec | null;
   readonly vega_lite: VegaChartSpec | null;
+  readonly vega?: VegaChartSpec | null;
   readonly warnings: readonly string[];
 }
 interface ThemeProvenance {
@@ -240,6 +241,7 @@ function chart(value: unknown): ThemeChart {
     rows,
     visualization: parseChart(row.visualization),
     vega_lite: parseVegaChart(row.vega_lite),
+    ...(row.vega === undefined ? {} : { vega: parseVegaChart(row.vega) }),
     warnings: list(row.warnings).map(text),
   };
 }

@@ -10,6 +10,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { seedChartLayout } from "./chartLayout";
 
 /** The same moment the pages are pictured at (pages.spec.ts). */
 const now = new Date("2026-11-20T19:30:00Z");
@@ -75,6 +76,11 @@ for (const story of stories()) {
   test(story.id, async ({ page }) => {
     if (tags.includes("phone")) await page.setViewportSize(phone);
     await page.clock.setFixedTime(now);
+    if (
+      story.id.startsWith("blocks-themeresult--") ||
+      story.id.startsWith("blocks-insightchart--word-cloud")
+    )
+      await seedChartLayout(page);
     await page.addInitScript(watchStory);
     await page.goto(`iframe.html?id=${story.id}&viewMode=story`);
     const ended = await page.waitForFunction(

@@ -5,7 +5,14 @@ export interface ChartPoint {
   readonly row: number;
 }
 
-export type ChartKind = "bar" | "stacked_bar" | "stacked_area" | "line" | "scatter" | "heatmap";
+export type ChartKind =
+  | "bar"
+  | "stacked_bar"
+  | "stacked_area"
+  | "line"
+  | "scatter"
+  | "heatmap"
+  | "wordcloud";
 
 export interface ChartSettings {
   readonly kind: ChartKind;

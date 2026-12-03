@@ -24,3 +24,5 @@ const { Story } = defineMeta({
 <Story name="Partial coverage" args={{ result: { ...themeTopicResult, provenance: { ...themeTopicResult.provenance, sources: themeTopicResult.provenance.sources.map((source) => ({ ...source, coverage: "partial" })) } } }} />
 <Story name="Sampled" args={{ result: { ...themeTopicResult, coverage: { ...themeTopicResult.coverage, sampled: true, sampled_out_units: 200 } } }} />
 <Story name="Phone" tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
+<Story name="Saved without term weights" args={{ result: { ...themeTopicResult, charts: Object.fromEntries(Object.entries(themeTopicResult.charts).filter(([name]) => !name.startsWith("wordcloud:"))), summaries: themeTopicResult.summaries.map((summary) => ({ ...summary, terms: [] })) } }} />
+<Story name="Related chats phone" args={{ result: themeClusterResult }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />

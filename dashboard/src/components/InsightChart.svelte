@@ -13,6 +13,7 @@ let {
   showLegend = true,
   spec = null,
   height = 280,
+  accentIndex,
 }: {
   points?: readonly ChartPoint[];
   kind?: ChartKind;
@@ -21,6 +22,7 @@ let {
   showLegend?: boolean;
   spec?: VegaChartSpec | null;
   height?: number;
+  accentIndex?: number;
 } = $props();
 let host = $state<HTMLDivElement>();
 let width = $state(600);
@@ -34,7 +36,13 @@ $effect(() => {
   const currentHeight = height;
   const legend = showLegend;
   const select = onselect;
-  if (!container || (!spec && points.length === 0)) return;
+  const accent = accentIndex;
+  if (!container) return;
+  if (!chart || (!spec && points.length === 0)) {
+    container.replaceChildren();
+    error = "";
+    return;
+  }
   let disposed = false;
   let rendered: Result | undefined;
   error = "";
@@ -46,12 +54,16 @@ $effect(() => {
     throw new Error("External chart resources are disabled.");
   };
   async function render(container: HTMLDivElement): Promise<void> {
+    if (!chart) return;
     try {
+      // Canvas word measurements must use the same loaded fonts as the SVG text.
+      await document.fonts.ready;
+      if (disposed) return;
       parseVegaChart(chart);
       const target = document.createElement("div");
       const result = await embed(
         target,
-        themedSpec($state.snapshot(chart), container, currentWidth, currentHeight, legend),
+        themedSpec($state.snapshot(chart), container, currentWidth, currentHeight, legend, accent),
         {
           actions: false,
           renderer: "svg",
@@ -73,20 +85,26 @@ $effect(() => {
         if (typeof row === "number" && Number.isSafeInteger(row) && row >= 0) select?.(row);
       });
     } catch (reason) {
-      if (!disposed)
+      if (!disposed) {
+        container.replaceChildren();
         error = reason instanceof Error ? reason.message : "The chart could not be drawn.";
+      }
     }
   }
-  void render(container);
+  // Width bindings run in ResizeObserver. Draw on the next frame to avoid
+  // feeding SVG layout changes back into that observer's current delivery.
+  const frame = requestAnimationFrame(() => void render(container));
   return () => {
     disposed = true;
+    cancelAnimationFrame(frame);
     rendered?.finalize();
   };
 });
 </script>
 
 <figure aria-label={title} bind:clientWidth={width}>
-  {#if !spec && points.length === 0}<div class="empty">Choose a numeric column to draw a chart.</div>{/if}
+  {#if !definition}<div class="empty">Run this analysis again to draw its word cloud.</div>{/if}
+  {#if definition && !spec && points.length === 0}<div class="empty">Choose a numeric column to draw a chart.</div>{/if}
   <div bind:this={host} class="chart" role="img" aria-label={title}></div>
   {#if error}<p role="alert">{error}</p>{/if}
   {#if onselect && points.length}
