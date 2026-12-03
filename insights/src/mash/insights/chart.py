@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import orjson
 import vl_convert
 
+from .analysis.models import AnalysisProvenance
 from .errors import AnalyticsError
 from .export import png_metadata, svg_metadata
 from .models import ChartSpec
@@ -142,15 +143,19 @@ class Chart:
                 }
         if spec.type == "bar":
             channels["y"]["stack"] = None
-            if spec.color is not None:
+            if spec.color is not None and spec.color != spec.x:
                 channels["xOffset"] = {"field": channels["color"]["field"]}
+            elif spec.color == spec.x:
+                channels["color"]["legend"] = None
+                if channels["x"]["type"] in {"nominal", "ordinal"}:
+                    channels["x"]["axis"]["labelAngle"] = -35
         mark = {
             "scatter": "point",
             "heatmap": "rect",
             "stacked_bar": "bar",
             "stacked_area": "area",
         }.get(spec.type, spec.type)
-        result = {
+        result: dict = {
             "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
             "width": 640,
             "height": 360,
@@ -184,6 +189,8 @@ class Chart:
                     "titleColor": "#f3efe6",
                     "orient": "bottom",
                     "labelFontSize": 12,
+                    "columns": 2,
+                    "labelLimit": 280,
                 },
                 "title": {
                     "color": "#f3efe6",
@@ -194,7 +201,16 @@ class Chart:
                 "line": {"strokeWidth": 2.5},
                 "bar": {"cornerRadiusEnd": 3},
                 "range": {
-                    "category": ["#f0be3c", "#77b9cf", "#bd9bd5", "#8dc69c", "#ed9478"]
+                    "category": [
+                        "#f0be3c",
+                        "#85b8cc",
+                        "#bb9ad7",
+                        "#83b398",
+                        "#df9b7c",
+                        "#cf9ab6",
+                        "#c4c0af",
+                        "#629da3",
+                    ]
                 },
                 "mark": {"color": "#f0be3c"},
             },
@@ -204,6 +220,19 @@ class Chart:
         }
         if spec.title is not None:
             result["title"] = spec.title
+        if (
+            spec.type == "scatter"
+            and isinstance(self.result.provenance, AnalysisProvenance)
+            and self.result.provenance.operation == "clusters"
+        ):
+            channels["x"].update(axis=None, title=None)
+            channels["y"].update(axis=None, title=None)
+            result["mark"] = {
+                **result["mark"],
+                "filled": True,
+                "size": 64,
+                "opacity": 0.8,
+            }
         return result
 
     def _repr_mimebundle_(self, include=None, exclude=None) -> dict:
