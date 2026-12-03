@@ -1,5 +1,5 @@
 import type { InsightFilters } from "./insightQueries";
-import { defaultThemeControls, type ThemePresentation } from "./themeControls";
+import { defaultThemeControls, parseThemeControls, type ThemePresentation } from "./themeControls";
 import type { ThemeOptions, ThemeResult, ThemeSelection } from "./themes";
 
 export function defaultThemeOptions(): ThemeOptions {
@@ -17,6 +17,27 @@ export function defaultThemeOptions(): ThemeOptions {
     group_count: "auto",
     seed: 0,
   };
+}
+export function sameThemeOptions(left: ThemeOptions, right: ThemeOptions): boolean {
+  const normalize = (options: ThemeOptions) => {
+    const controls = parseThemeControls(options.controls);
+    if (controls.cluster_algorithm === "auto" && typeof options.group_count === "number")
+      controls.cluster_algorithm = "kmeans";
+    return [
+      options.action,
+      options.unit,
+      options.text,
+      options.selection,
+      options.topic_count,
+      options.group_count,
+      options.seed,
+      options.sample_size ?? null,
+      options.embeddings ?? null,
+      options.limits ?? null,
+      controls,
+    ];
+  };
+  return JSON.stringify(normalize(left)) === JSON.stringify(normalize(right));
 }
 export function scopeLabel(options: ThemeOptions): string {
   const selection = options.selection;

@@ -27,6 +27,8 @@ export interface ThemePresentation {
   show_ungrouped: boolean;
   show_excluded: boolean;
   labels: { signature: string; label: string }[];
+  wordcloud_color_mode: "single" | "multicolor";
+  word_colors: { term: string; color: string }[];
 }
 export function defaultThemeControls(): ThemeControls {
   return {
@@ -48,7 +50,13 @@ export function defaultThemeControls(): ThemeControls {
   };
 }
 export function defaultThemePresentation(): ThemePresentation {
-  return { show_ungrouped: true, show_excluded: false, labels: [] };
+  return {
+    show_ungrouped: true,
+    show_excluded: false,
+    labels: [],
+    wordcloud_color_mode: "single",
+    word_colors: [],
+  };
 }
 function choice<T extends string>(value: unknown, values: readonly T[], fallback: T): T {
   if (value === undefined) return fallback;
@@ -155,9 +163,23 @@ export function parseThemePresentation(value: unknown): ThemePresentation {
   });
   if (new Set(labels.map((label) => label.signature)).size !== labels.length)
     throw new Error("Mash returned duplicate display names.");
+  const colors = row.word_colors === undefined ? [] : list(row.word_colors);
+  if (colors.length > 100) throw new Error("Use at most 100 word colors.");
+  const wordColors = colors.map((entry) => {
+    const word = object(entry);
+    const term = boundedText(word.term, 200);
+    const color = text(word.color);
+    if (color.length !== 7 || !/^#[0-9a-fA-F]{6}$/.test(color))
+      throw new Error("Enter a # followed by six hexadecimal digits for the color.");
+    return { term, color };
+  });
+  if (new Set(wordColors.map((word) => word.term)).size !== wordColors.length)
+    throw new Error("Each exact word can have only one color.");
   return {
     show_ungrouped: flag(row.show_ungrouped, true),
     show_excluded: flag(row.show_excluded),
     labels,
+    wordcloud_color_mode: choice(row.wordcloud_color_mode, ["single", "multicolor"], "single"),
+    word_colors: wordColors,
   };
 }

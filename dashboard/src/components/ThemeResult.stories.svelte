@@ -7,6 +7,7 @@ import {
   themeExcludedResult,
   themeTopicResult,
 } from "../stories/fixtures";
+import { wordcloudPalette } from "../theme/wordcloud";
 import ThemeResult from "./ThemeResult.svelte";
 
 const { Story } = defineMeta({
@@ -25,6 +26,8 @@ const { Story } = defineMeta({
 });
 </script>
 <Story name="Recurring themes" />
+<Story name="Multicolor clouds" args={{ presentation: { ...defaultThemePresentation(), wordcloud_color_mode: "multicolor" } }} />
+<Story name="Custom word colors" args={{ presentation: { ...defaultThemePresentation(), word_colors: [{ term: "tests", color: wordcloudPalette[1] ?? "" }, { term: "reliability", color: wordcloudPalette[2] ?? "" }] } }} />
 <Story name="Related chats" args={{ result: themeClusterResult }} />
 <Story name="Refreshing" args={{ busy: true }} />
 <Story name="Partial coverage" args={{ result: { ...themeTopicResult, provenance: { ...themeTopicResult.provenance, sources: themeTopicResult.provenance.sources.map((source) => ({ ...source, coverage: "partial" })) } } }} />
