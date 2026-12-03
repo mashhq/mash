@@ -181,6 +181,9 @@ pub(super) fn takes_post(path: &str) -> bool {
             | "/api/services/assistant"
             | "/api/services/setup"
             | "/api/assistant"
+            | "/api/insights/query"
+            | "/api/insights/reports"
+            | "/api/insights/interpret"
             | "/api/projects/choices"
             | "/api/shared/join"
             | "/api/shared/admin/key"
@@ -201,6 +204,9 @@ pub(crate) fn allowed_hosts(address: SocketAddr) -> Vec<String> {
     }
     hosts
 }
+
+#[cfg(test)]
+mod insights;
 
 #[cfg(test)]
 mod tests {
