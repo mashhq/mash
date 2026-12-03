@@ -150,9 +150,9 @@ preserve separate copies across machines. Unknown references return an error.
 with insights.connect() as mash:
     groups = mash.clusters(
         unit="turn",
-        scope=insights.AnalysisScope(chats=(
-            insights.ChatRef(source_id="local-source", chat_id="chat-id"),
-        )),
+        scope=insights.AnalysisScope(
+            chats=(insights.ChatRef(source_id="local-source", chat_id="chat-id"),)
+        ),
         text="dialogue",
         group_count="auto",
         seed=42,
