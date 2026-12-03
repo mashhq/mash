@@ -130,7 +130,12 @@ async fn current(
     expected: &str,
 ) -> Result<(), AppError> {
     if source(configuration, database, scope).await?.snapshot_id != expected {
-        return Err(AppError::source_changed());
+        return Err(AppError::new(
+            9,
+            crate::ErrorKind::SourceChanged,
+            "History changed while this analysis was running. Run it again for current results.",
+            false,
+        ));
     }
     Ok(())
 }
