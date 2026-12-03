@@ -77,6 +77,13 @@
   /* Accent: links and hover, and the stronger accent for lines that mark something. */
   --accent: #f0be3c;
   --accent-strong: #f5c84b;
+  /* Distinguishable analytical series on the dark dashboard surface. */
+  --chart-1: #f0be3c;
+  --chart-2: #85b8cc;
+  --chart-3: #bb9ad7;
+  --chart-4: #83b398;
+  --chart-5: #df9b7c;
+  --chart-6: #cf9ab6;
   --focus: #f5c84b;
   /* The main action on a screen. */
   --action-bg: #f3efe6;

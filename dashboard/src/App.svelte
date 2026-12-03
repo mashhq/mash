@@ -10,6 +10,7 @@ import Console from "./components/Console.svelte";
 import ContextMenu from "./components/ContextMenu.svelte";
 import Fleet from "./components/Fleet.svelte";
 import History from "./components/History.svelte";
+import Insights from "./components/Insights.svelte";
 import MachineExtras from "./components/MachineExtras.svelte";
 import MachineIcon from "./components/MachineIcon.svelte";
 import Mashy from "./components/Mashy.svelte";
@@ -70,6 +71,10 @@ $effect(() => {
     5000,
   );
   const off = onChange((change) => {
+    // Analytical results may contain excerpts from removed source history.
+    client.removeQueries({ queryKey: ["insights", "query"], type: "inactive" });
+    client.removeQueries({ queryKey: ["insights", "evidence"], type: "inactive" });
+    client.removeQueries({ queryKey: ["insights", "reports"], type: "inactive" });
     refresh();
     if (change.all || change.records) memories();
   });
@@ -214,6 +219,8 @@ function skip(event: MouseEvent): void {
       {/if}
       {#if route.page === "overview"}
         <Overview />
+      {:else if route.page === "insights"}
+        <Insights params={route.params} />
       {:else if route.page === "search"}
         <!-- Rendered above so it survives opening a chat. -->
       {:else if route.page === "history"}
