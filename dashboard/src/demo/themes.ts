@@ -189,6 +189,7 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
                 : "bar",
           tooltip: true,
           filled: true,
+          ...(visualization.type === "scatter" ? { size: 64, opacity: 0.8 } : {}),
         },
         encoding: {
           x: {
@@ -200,8 +201,14 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
                   ? "temporal"
                   : "nominal",
             title: null,
+            ...(visualization.type === "scatter" ? { axis: null } : {}),
           },
-          y: { field: visualization.y, type: "quantitative", title: null },
+          y: {
+            field: visualization.y,
+            type: "quantitative",
+            title: null,
+            ...(visualization.type === "scatter" ? { axis: null } : {}),
+          },
           ...(visualization.color
             ? {
                 color: {
@@ -209,7 +216,7 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
                   type: "nominal",
                   title: null,
                   sort: null,
-                  scale: { domain: [...groups.map((group) => group.label), "Ungrouped"] },
+                  scale: { domain: groups.map((group) => group.label) },
                 },
               }
             : {}),

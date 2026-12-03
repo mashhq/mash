@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { themeFixture } from "../demo/themes";
 import { parseResult } from "./insights";
-import { defaultThemeOptions, filterSelection, themePython } from "./themeScope";
+import { defaultThemeOptions, filterSelection, scopeLabel, themePython } from "./themeScope";
 import { parseThemeResult } from "./themes";
 import { parseVegaChart, pointSpec } from "./vegaChart";
 
@@ -26,6 +26,28 @@ describe("Themes boundary", () => {
     expect(() => parseThemeResult({ ...result, topic_weights: { "group-0": [1] } })).toThrow(
       "mismatched theme memberships",
     );
+  });
+  it("only offers positively weighted units as topic evidence", () => {
+    const raw = themeFixture(options, now);
+    const original = parseThemeResult(raw);
+    const weights = Object.fromEntries(
+      original.summaries.map((topic) => [
+        topic.id,
+        Array.from({ length: original.coverage.analysed_units }, (_, index) =>
+          index === 0 ? 1 : 0,
+        ),
+      ]),
+    );
+    const result = parseThemeResult({ ...raw, topic_weights: weights });
+    for (const members of Object.values(result.memberships)) {
+      expect(members).toHaveLength(1);
+      expect(members[0]?.weight).toBe(1);
+    }
+  });
+  it("distinguishes one selected whole chat from its individual turns", () => {
+    const selection = { chats: [{ source_id: "a", chat_id: "one" }] };
+    expect(scopeLabel({ ...options, selection })).toBe("1 selected chat");
+    expect(scopeLabel({ ...options, selection, unit: "turn" })).toBe("One chat, by turn");
   });
   it("preserves selected turns when running another analysis", () => {
     const first = parseThemeResult(themeFixture({ ...options, unit: "turn" }, now));

@@ -106,12 +106,12 @@ test("phone selects one chat, clusters its turns, and reruns the exact evidence"
       request.url().endsWith("/api/insights/analysis") &&
       requestedOptions(request.postDataJSON()).action === "clusters",
   );
-  await page.getByRole("button", { name: "Find related chats", exact: true }).click();
+  await page.getByRole("button", { name: "Find related turns", exact: true }).click();
   const options = requestedOptions((await requested).postDataJSON());
   expect(options.unit).toBe("turn");
   expect(options.selection.chats).toHaveLength(1);
   expect(options.selection.start).toBeUndefined();
-  await expect(page.getByRole("heading", { name: "Chats that belong together" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Turns that belong together" })).toBeVisible();
   await expect(page.locator("figure svg")).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,

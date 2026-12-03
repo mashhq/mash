@@ -6,16 +6,24 @@ import InsightChart from "./InsightChart.svelte";
 
 let {
   kind,
+  unit = "chat",
   disabled = false,
   onclick,
-}: { kind: "topics" | "clusters"; disabled?: boolean; onclick: () => void } = $props();
-const title = $derived(kind === "topics" ? "What have I been working on?" : "Find related chats");
+}: {
+  kind: "topics" | "clusters";
+  unit?: "chat" | "turn";
+  disabled?: boolean;
+  onclick: () => void;
+} = $props();
+const title = $derived(
+  kind === "topics" ? "What have I been working on?" : `Find related ${unit}s`,
+);
 const spec = $derived(themeIllustration(kind));
 </script>
 
 <article>
   <div class="illustration"><span>Illustration</span><InsightChart {spec} title={kind === "topics" ? "Illustration of themes changing over time" : "Illustration of chats grouped by similarity"} height={180} showLegend={false} /></div>
-  <div class="body"><h2>{title}</h2><p>{kind === "topics" ? "Recurring themes and how they’ve changed." : "Conversations about similar work, side by side."}</p><button class:p={kind === "topics"} class="btn" type="button" {disabled} {onclick}>{kind === "topics" ? "See themes" : "Find related chats"}<Icon icon={ArrowRightIcon} size={16} /></button></div>
+  <div class="body"><h2>{title}</h2><p>{kind === "topics" ? "Recurring themes and how they’ve changed." : "Conversations about similar work, side by side."}</p><button class:p={kind === "topics"} class="btn" type="button" {disabled} {onclick}>{kind === "topics" ? "See themes" : `Find related ${unit}s`}<Icon icon={ArrowRightIcon} size={16} /></button></div>
 </article>
 
 <style>
