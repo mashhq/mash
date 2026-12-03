@@ -339,3 +339,69 @@ test("qualification keeps excluded evidence and a source-safe comparison", async
   ).toHaveCount(0);
   await page.unrouteAll({ behavior: "wait" });
 });
+
+test("word colors update locally, survive saves and appear in SVG exports", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page);
+  let fits = 0;
+  page.on("request", (request) => {
+    if (
+      request.url().includes("/api/insights/analysis") &&
+      request.postDataJSON()?.request?.action === "topics"
+    )
+      fits += 1;
+  });
+  await page.goto("/#/insights?tab=themes");
+  await page.getByRole("button", { name: "See themes", exact: true }).click();
+  await expect(page.locator(".cloud-plot svg text").first()).toHaveText("tests");
+  const fitted = fits;
+  await page.getByRole("button", { name: "Refine", exact: true }).click();
+  await page.getByRole("button", { name: /^Display/ }).click();
+  await page.getByRole("radio", { name: "Multicolor", exact: true }).click();
+  await page.getByRole("button", { name: "Add word color", exact: true }).click();
+  await page.getByLabel("Word 1", { exact: true }).fill("tests");
+  await page.getByLabel("Hex color 1", { exact: true }).fill("#ABC123");
+  await page.getByRole("button", { name: "Apply settings", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".cloud-plot svg text").filter({ hasText: /^tests$/ })).toHaveAttribute(
+    "fill",
+    "#ABC123",
+  );
+  expect(fits).toBe(fitted);
+  expect(
+    await page
+      .locator(".cloud-plot svg text")
+      .evaluateAll((words) => new Set(words.map((word) => word.getAttribute("fill"))).size),
+  ).toBeGreaterThan(2);
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: "SVG", exact: true }).click();
+  const path = await (await downloaded).path();
+  if (!path) throw new Error("Missing SVG export");
+  const svg = await readFile(path, "utf8");
+  expect(svg).toContain('fill="#ABC123"');
+  expect(svg).toContain("wordcloud_color_mode");
+  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Colorful themes");
+  await page.getByRole("dialog").getByRole("button", { name: "Save view", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Themes", exact: true }).click();
+  await page
+    .locator(".saved-grid article")
+    .filter({ hasText: "Colorful themes" })
+    .getByRole("button", { name: "Open", exact: true })
+    .click();
+  await expect(page.locator(".cloud-plot svg text").filter({ hasText: /^tests$/ })).toHaveAttribute(
+    "fill",
+    "#ABC123",
+  );
+  await page.getByRole("button", { name: "Refine", exact: true }).click();
+  await page.getByRole("button", { name: /^Display/ }).click();
+  await expect(page.getByLabel("Hex color 1", { exact: true })).toHaveValue("#ABC123");
+  await page.getByRole("radio", { name: "Single color", exact: true }).click();
+  await page.getByRole("button", { name: "Remove word color 1", exact: true }).click();
+  await page.getByRole("button", { name: "Apply settings", exact: true }).click();
+  await expect(page.locator(".cloud-plot svg text").first()).not.toHaveAttribute("fill", "#ABC123");
+  expect(fits).toBe(fitted);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.unrouteAll({ behavior: "wait" });
+});
