@@ -76,6 +76,12 @@ const results = [
     height: 1.1em;
     margin-inline-start: -0.25rem;
     background: var(--butter);
+    animation: caret 1.1s steps(1) infinite;
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
   }
   .head {
     color: var(--text-faint);

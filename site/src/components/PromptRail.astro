@@ -27,7 +27,7 @@ const asks: readonly (readonly [Agent, string])[] = [
     <h2 class="asks-title" id="welcome-asks-title">See what Mash can do</h2>
     <CardRail label="Things you can ask your agents once Mash remembers" href="/pick-up-work/" more="See how it works" auto>
       {asks.map(([agent, ask]) => (
-        <li class="ask-card">
+        <li class="ask-card" data-lit>
           <span class="ask-mark" aria-hidden="true" style={`color: ${agents[agent].tint}`} set:html={agents[agent].logo} />
           <span class="ask-quote" aria-hidden="true">“</span>
           <span class="ask-says"><span class="sr-only">To {agents[agent].name}: </span>{ask}</span>

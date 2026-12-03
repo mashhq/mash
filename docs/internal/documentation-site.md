@@ -129,6 +129,9 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   changes. **The
   machines band** (`MachinesBand.astro`) follows the showcase and shows three
   machines sharing one search through the reader's own server.
+- **Lit cards**: a card marked `data-lit` shows a soft butter light under a
+  mouse pointer. `site/src/lit.ts` tells the card where the pointer is and
+  `Welcome.astro` draws the light; nothing happens on touch.
 - **The surface showcase** (`Surfaces.astro`, one file per surface in
   `components/surfaces/`) comes next: one of Mash's surfaces in its
   window (the dashboard, the menu bar panel, the Raycast extension, an
