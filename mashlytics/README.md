@@ -47,6 +47,10 @@ use. Data and SQL provenance are embedded in chart exports. Exported files may
 therefore contain sensitive history. Install the `dataframes` extra to use
 `activity.to_pandas()`.
 
+Bar and stacked-bar charts give each date or timestamp group a discrete position
+in query order. Weekly aggregates display their actual week-start dates. Line
+charts use elapsed time for spacing. Timestamp groups retain their full precision.
+
 ## Analytical contract
 
 Version 1 exposes `sources`, `chats`, `messages`, `turns`, `memories`, and
