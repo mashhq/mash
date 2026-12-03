@@ -273,3 +273,54 @@ fn analytics_selected_projects_match_masked_canonical_labels() {
     assert_eq!(selected.messages.len(), 1);
     assert!(!selected.messages[0].content.contains("opaqueValue42"));
 }
+
+#[test]
+fn analytics_selected_seeks_chat_index_and_intersects_metadata_filters() {
+    let (_directory, path, connection) = fixture();
+    let all = snapshot(&path, "local", redaction::Policy::ON).unwrap();
+    let mut selection = Selection {
+        sources: Some(vec![all.sources[0].id.clone()]),
+        agents: Some(vec![all.chats[0].agent]),
+        ..Selection::default()
+    };
+    let resolved = selection.for_metadata(&all.chats);
+    let encoded = serde_json::to_string(&resolved).unwrap();
+    let mut statement = connection
+        .prepare(&format!(
+            "EXPLAIN QUERY PLAN {}",
+            super::selection::MESSAGES
+        ))
+        .unwrap();
+    let plan = statement
+        .query_map([encoded.as_str(), all.sources[0].id.as_str()], |row| {
+            row.get::<_, String>(3)
+        })
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert!(
+        plan.iter()
+            .any(|step| step.contains("SEARCH m USING INDEX messages_chat")),
+        "{plan:?}"
+    );
+    assert_eq!(
+        snapshot_selected(&path, "local", redaction::Policy::ON, &selection)
+            .unwrap()
+            .messages
+            .len(),
+        1
+    );
+    for (sources, agents) in [
+        (Some(vec!["another-source".into()]), None),
+        (None, Some(vec![])),
+    ] {
+        selection.sources = sources;
+        selection.agents = agents;
+        assert!(
+            snapshot_selected(&path, "local", redaction::Policy::ON, &selection)
+                .unwrap()
+                .messages
+                .is_empty()
+        );
+    }
+}
