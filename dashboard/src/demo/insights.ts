@@ -7,6 +7,7 @@ import {
   type Scalar,
   text,
 } from "../lib/insights";
+import type { Answer } from "../lib/routes";
 import { chats, localMachine } from "./history";
 
 const DAY = 86_400_000;
@@ -21,7 +22,7 @@ const source = {
 const reports = new Map<string, SavedReport>();
 let serial = 1;
 
-const insightSchemaFixture = {
+const insightSchemaFixture: Answer<"/api/insights/schema"> = {
   format_version: 1,
   tables: [
     {
@@ -52,6 +53,16 @@ const insightSchemaFixture = {
       })),
     },
   ],
+};
+
+export const insightReads = {
+  "/api/insights/status": (): Answer<"/api/insights/status"> => ({
+    available: true,
+    message: "Mashlytics is ready.",
+    default_scope: "local",
+    shared_available: true,
+  }),
+  "/api/insights/schema": () => insightSchemaFixture,
 };
 
 export function insightFixture(
@@ -144,17 +155,6 @@ export function insightDemo(
   now: number,
 ): { status: number; body: unknown } {
   try {
-    if (path === "/api/insights/status")
-      return {
-        status: 200,
-        body: {
-          available: true,
-          message: "Mashlytics is ready.",
-          default_scope: "local",
-          shared_available: true,
-        },
-      };
-    if (path === "/api/insights/schema") return { status: 200, body: insightSchemaFixture };
     const request = object(body);
     if (path === "/api/insights/query") {
       const sql = text(request.sql);

@@ -1,10 +1,9 @@
-// Answers dashboard requests in the browser from demo history. The tests run
-// the responses through the same parsers used by `mash dash`.
+// Answers dashboard requests from demo history, validated by the real API parsers in tests.
 
 import type { Answer, ReadPath } from "../lib/routes";
 import type { Transport } from "../lib/transport";
 import { chats, type DemoChat, type DemoMessage, localMachine } from "./history";
-import { insightDemo } from "./insights";
+import { insightDemo, insightReads } from "./insights";
 import { record, recordList } from "./memory";
 import { records } from "./records";
 import { messageMatcher, searchSnippet, terms } from "./search";
@@ -223,6 +222,7 @@ function status(): Answer<"/api/status"> {
       loaded: true,
       providers: perAgent((paths) => ({ roots: paths })),
       attachments: { share_files: false, allowed_roots: [] },
+      analytics: { executable: "mashlytics" },
       index: { since_days: 90, destination: "both" },
       embeddings: { backend: "local" },
       reranking: { backend: "local" },
@@ -342,10 +342,9 @@ function machine(now: number): Answer<"/api/services/local"> {
 
 type Read<P extends ReadPath> = (params: URLSearchParams, now: number) => Answer<P> | Refusal;
 
-// One entry for every route the contract lists, each answering with that
-// route's type: a route added to the server does not compile here until the
-// demo answers it or declines to.
+// Every contracted read route must have a typed demo answer or refusal.
 const reads: { readonly [P in ReadPath]: Read<P> } = {
+  ...insightReads,
   "/api/health": () => ({ build: tools.build_revision }),
   "/api/assistant": () => ({ enabled: false, model: null }), // the demo has no model to ask
   "/api/assistant/models": () => refuse(404, "No assistant is configured in the demo."),
@@ -479,15 +478,16 @@ function stream(params: URLSearchParams, now: number): Reply {
 /** Installed by the demo's entry point in place of requests to `mash dash`. */
 export const transport: Transport = (path, init) => {
   const url = new URL(path, "http://demo.invalid");
-  const answer = url.pathname.startsWith("/api/insights/")
-    ? insightDemo(
-        url.pathname,
-        typeof init.body === "string" ? JSON.parse(init.body) : null,
-        Date.now(),
-      )
-    : url.pathname === "/api/search/stream" && (init.method ?? "GET") === "GET"
-      ? stream(url.searchParams, Date.now())
-      : respond(path, init.method ?? "GET", Date.now());
+  const answer =
+    init.method === "POST" && url.pathname.startsWith("/api/insights/")
+      ? insightDemo(
+          url.pathname,
+          typeof init.body === "string" ? JSON.parse(init.body) : null,
+          Date.now(),
+        )
+      : url.pathname === "/api/search/stream" && (init.method ?? "GET") === "GET"
+        ? stream(url.searchParams, Date.now())
+        : respond(path, init.method ?? "GET", Date.now());
   return Promise.resolve(
     new Response(JSON.stringify(answer.body), {
       status: answer.status,
