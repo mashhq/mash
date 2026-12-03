@@ -9261,6 +9261,14 @@
             },
             "type": "array"
           },
+          "terms": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TopicTerm"
+            },
+            "maxItems": 25,
+            "type": "array"
+          },
           "weighted_units": {
             "format": "double",
             "type": "number"
@@ -9273,6 +9281,26 @@
           "keywords",
           "weighted_units",
           "representative_units"
+        ],
+        "type": "object"
+      },
+      "TopicTerm": {
+        "additionalProperties": false,
+        "properties": {
+          "term": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "weight": {
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "maximum": 1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "term",
+          "weight"
         ],
         "type": "object"
       },

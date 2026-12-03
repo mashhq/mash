@@ -229,8 +229,38 @@ pub struct Topic {
     pub label: String,
     pub label_method: LabelMethod,
     pub keywords: Vec<String>,
+    #[serde(default, deserialize_with = "topic_terms")]
+    #[schemars(length(max = 25))]
+    pub terms: Vec<TopicTerm>,
     pub weighted_units: f64,
     pub representative_units: Vec<UnitRef>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TopicTerm {
+    #[schemars(length(min = 1))]
+    pub term: String,
+    #[schemars(extend("exclusiveMinimum" = 0, "maximum" = 1))]
+    pub weight: f64,
+}
+
+fn topic_terms<'de, D>(deserializer: D) -> std::result::Result<Vec<TopicTerm>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let terms = Vec::<TopicTerm>::deserialize(deserializer)?;
+    if terms.len() > 25
+        || terms.iter().any(|term| {
+            term.term.is_empty()
+                || !term.weight.is_finite()
+                || term.weight <= 0.0
+                || term.weight > 1.0
+        })
+    {
+        return Err(serde::de::Error::custom("invalid weighted topic terms"));
+    }
+    Ok(terms)
 }
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

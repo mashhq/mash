@@ -3572,8 +3572,15 @@ export interface components {
             label: string;
             label_method: components["schemas"]["LabelMethod"];
             representative_units: components["schemas"]["UnitRef"][];
+            /** @default [] */
+            terms: components["schemas"]["TopicTerm"][];
             /** Format: double */
             weighted_units: number;
+        };
+        TopicTerm: {
+            term: string;
+            /** Format: double */
+            weight: number;
         };
         Turn: {
             content: string;
