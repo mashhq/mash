@@ -74,5 +74,7 @@ export function themePython(result: ThemeResult, shared: boolean): string {
       ? '    result.timeline().chart(kind="stacked_area", x="period", y="weighted_units", color="label").save("themes.html")'
       : '    result.map().chart(kind="scatter", x="x", y="y", color="label").save("related-chats.html")',
   );
+  if (result.kind === "topics")
+    lines.push('    result.wordcloud(result.topics[0].id).save("theme.svg")');
   return lines.join("\n");
 }

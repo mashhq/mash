@@ -31,7 +31,14 @@ describe("Themes boundary", () => {
   });
   it("keeps older topics and cluster summaries without measured terms empty", () => {
     for (const action of ["topics", "clusters"] as const) {
-      const result = parseThemeResult(themeFixture({ ...options, action }, now));
+      const fixture = themeFixture({ ...options, action }, now);
+      if (action === "topics")
+        fixture.topics = list(fixture.topics).map((topic) => {
+          const previous = { ...object(topic) };
+          delete previous.terms;
+          return previous;
+        });
+      const result = parseThemeResult(fixture);
       expect(result.summaries.every((summary) => summary.terms.length === 0)).toBe(true);
     }
   });
@@ -177,7 +184,7 @@ describe("shared Vega-Lite definition", () => {
   it("keeps real chart fields and original row identities", () => {
     const spec = pointSpec([{ label: "a", series: "value", value: -2, row: 4 }], "bar");
     expect(parseVegaChart(spec)).toBe(spec);
-    expect(spec.data).toEqual({ values: [{ label: "a", series: "value", value: -2, row: 4 }] });
+    expect(spec?.data).toEqual({ values: [{ label: "a", series: "value", value: -2, row: 4 }] });
   });
   it("refuses external data and link channels", () => {
     const base = { $schema: "https://vega.github.io/schema/vega-lite/v5.json" };

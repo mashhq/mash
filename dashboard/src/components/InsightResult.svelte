@@ -38,7 +38,7 @@ const sharedSpec = $derived(
     result.visualization.x === x &&
     result.visualization.y === y &&
     (result.visualization.color ?? "") === series
-    ? result.vega_lite
+    ? (result.vega ?? result.vega_lite)
     : null,
 );
 const partial = $derived(

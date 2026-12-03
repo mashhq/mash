@@ -1,3 +1,4 @@
+import type { Spec } from "vega";
 import type { TopLevelSpec } from "vega-lite";
 import { agents } from "./agents";
 import type { ChartKind, ChartPoint } from "./insightChart";
@@ -9,8 +10,11 @@ export function parseVegaChart(value: unknown): VegaChartSpec | null {
   if (typeof value !== "object" || Array.isArray(value))
     throw new Error("Mash returned an invalid chart definition.");
   const spec = value as Record<string, unknown>;
-  if (spec.$schema !== "https://vega.github.io/schema/vega-lite/v5.json")
-    throw new Error("This chart needs a supported Vega-Lite definition.");
+  if (
+    spec.$schema !== "https://vega.github.io/schema/vega-lite/v5.json" &&
+    spec.$schema !== "https://vega.github.io/schema/vega/v5.json"
+  )
+    throw new Error("This chart needs a supported Vega or Vega-Lite definition.");
   function inspect(value: unknown): void {
     if (!value || typeof value !== "object") return;
     if (Array.isArray(value)) {
@@ -28,7 +32,8 @@ export function parseVegaChart(value: unknown): VegaChartSpec | null {
 }
 
 /** Local chart settings and model-produced measurements also use Vega-Lite. */
-export function pointSpec(points: readonly ChartPoint[], kind: ChartKind): VegaChartSpec {
+export function pointSpec(points: readonly ChartPoint[], kind: ChartKind): VegaChartSpec | null {
+  if (kind === "wordcloud") return null;
   const labelExpr = `${JSON.stringify(Object.fromEntries(Object.entries(agents).map(([id, agent]) => [id, agent.name])))}[datum.label] || datum.label`;
   const x = {
     field: "label",
@@ -88,7 +93,10 @@ export function themedSpec(
   width: number,
   height: number,
   showLegend: boolean,
-): TopLevelSpec {
+  accentIndex?: number,
+): TopLevelSpec | Spec {
+  if (spec.$schema === "https://vega.github.io/schema/vega/v5.json")
+    return themedWordcloud(spec, host, width, height, accentIndex);
   const mark =
     typeof spec.mark === "object" && spec.mark !== null ? spec.mark : { type: spec.mark };
   const type = "type" in mark ? mark.type : undefined;
@@ -161,4 +169,58 @@ export function themedSpec(
     },
   };
   return definition;
+}
+
+/** Native Vega owns word placement and sizing for both SDK exports and the dashboard. */
+function themedWordcloud(
+  spec: VegaChartSpec,
+  host: HTMLElement,
+  width: number,
+  height: number,
+  accentIndex?: number,
+): Spec {
+  const data = spec.data;
+  const marks = spec.marks;
+  if (
+    !Array.isArray(data) ||
+    data.length !== 1 ||
+    !data[0] ||
+    !Array.isArray(data[0].values) ||
+    data[0].values.length > 25 ||
+    !Array.isArray(data[0].transform) ||
+    data[0].transform.length !== 1 ||
+    data[0].transform[0]?.type !== "wordcloud" ||
+    !Array.isArray(marks) ||
+    marks.length !== 1 ||
+    marks[0]?.type !== "text"
+  )
+    throw new Error("Mash word clouds require bounded inline words and a text mark.");
+  const styles = getComputedStyle(host);
+  const token = (name: string) => styles.getPropertyValue(name).trim();
+  const colors = Array.from({ length: 8 }, (_, index) => token(`--chart-${index + 1}`));
+  const signals = Array.isArray(spec.signals) ? spec.signals : [];
+  const config = spec.config && typeof spec.config === "object" ? spec.config : {};
+  const definition = { ...spec };
+  delete definition.title;
+  // Vega validates the grammar on embedding. The local loader denies all external IO.
+  return {
+    ...definition,
+    width: Math.max(100, width),
+    height,
+    padding: 0,
+    background: "transparent",
+    autosize: { type: "fit", contains: "padding", resize: true },
+    signals: [
+      ...signals.filter((signal) => signal.name !== "cloudFont" && signal.name !== "cloudColor"),
+      { name: "cloudFont", value: token("--type-sans") },
+      {
+        name: "cloudColor",
+        value:
+          accentIndex === undefined
+            ? null
+            : colors[Math.abs(Math.trunc(accentIndex)) % colors.length],
+      },
+    ],
+    config: { ...config, range: { category: colors } },
+  };
 }

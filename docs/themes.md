@@ -7,9 +7,12 @@ Insights runtime first. [Install Insights](insights.md#install-insights)
 
 ## Explore your history
 
-**Recurring themes** shows subjects over time, labelled with recurring words.
-A conversation can contribute to several themes. Select a theme to open its
-supporting chats, or switch to **Summary** to compare their overall weight.
+**Recurring themes** shows word clouds labelled with recurring words. Choose a
+theme card to explore its words and supporting chats. Larger words have stronger
+association with that theme. **Inspect chart values** includes every returned
+term and its weight, including words that could not fit in the cloud.
+A conversation can contribute to several themes. Switch to **Over time** to
+see weekly activity or **Summary** to compare overall weights.
 
 **Related chats** groups conversations by meaning. Select a group to see its
 members. Automatic grouping can leave unusual conversations ungrouped. The
@@ -77,7 +80,23 @@ themes.timeline(interval="week").chart(
 ).save("themes.html")
 
 examples = themes.members(themes.topics[0].id, limit=20)
+themes.wordcloud(themes.topics[0].id).save("theme.svg")
 ```
+
+Inspect the words associated with a theme when building your own visualization.
+
+```python
+theme = themes.topics[0]
+for term in theme.terms:
+    print(term.term, term.weight)
+```
+
+Each theme includes up to 25 weighted words or phrases. The weights measure
+association within that theme and are normalized across its full vocabulary.
+The returned terms can account for only part of that total. Results from older
+versions may have an empty `terms` list. Run the analysis again to obtain
+their weights. Word-cloud placement can vary with fonts and the rendering
+environment. The measured weights and source references remain reproducible.
 
 Use the source-qualified chat references from your results to examine a smaller
 selection. This example groups the turns in one chat.
@@ -104,6 +123,6 @@ result's coverage. Theme weights describe each item's mixture of subjects.
 A chat active in several weeks contributes to each of those weeks.
 
 The SDK records the algorithm, settings, source revisions and software versions
-with each result. The chart uses the same Vega-Lite specification as the
-dashboard and can also be exported as PNG, SVG or offline HTML. Continue with
-the [SQL and chart examples](insights.md#use-python).
+with each result. Charts share their Vega-Lite specifications with the dashboard,
+and word clouds use native Vega. Both can be exported as PNG, SVG or offline HTML.
+Continue with the [SQL and chart examples](insights.md#use-python).

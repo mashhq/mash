@@ -228,7 +228,7 @@ result is also available in `themes.charts[f"wordcloud:{topic_id}"]`.
 Each datum includes `__mash_row`
 for source-linked interactions. Very small SQL response budgets can omit this
 optional rendering object while retaining the chart settings and bounded rows.
-Supported marks include bars, stacked bars, lines, scatter plots, heatmaps and
+Supported marks include bars, stacked bars, lines, scatter plots, heatmaps,
 stacked areas and word clouds. Generic word clouds accept up to 25 rows with
 nonempty text and positive finite numeric weights. Exported files contain their
 source provenance and inline data.

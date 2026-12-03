@@ -1,6 +1,7 @@
 import { type ChartSpec, object, type Scalar, text } from "../lib/insights";
 import { parseThemeOptions, type ThemeOptions } from "../lib/themes";
 import { chats } from "./history";
+import { themeCloudFixture, themeTerms } from "./themeClouds";
 
 const saved = new Map<string, Record<string, unknown>>();
 let serial = 1;
@@ -228,8 +229,9 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
     "Made-up demo history. Run this view in your installation to analyse your own chats.",
   ];
   if (options.action === "topics") {
-    const topics = groups.map((group) => ({
+    const topics = groups.map((group, index) => ({
       ...group,
+      terms: themeTerms(index),
       weighted_units: weights[group.id]?.reduce((sum, value) => sum + value, 0) ?? 0,
     }));
     const timeline = topics.flatMap((topic) => {
@@ -252,6 +254,9 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
       provenance,
       warnings,
       charts: {
+        ...Object.fromEntries(
+          topics.map((topic) => [`wordcloud:${topic.id}`, themeCloudFixture(topic)]),
+        ),
         summary: chart(
           ["topic_id", "label", "weighted_units"],
           topics.map((topic) => [topic.id, topic.label, topic.weighted_units]),
