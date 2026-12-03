@@ -1,4 +1,5 @@
 //! Insights uses the same optional analytical engine as MCP and the SDK.
+mod interpret;
 use crate::{AppError, Dash};
 use aide::axum::{
     ApiRouter,
@@ -14,7 +15,7 @@ use std::sync::Arc;
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
     use crate::contract::{changes, reads};
-    router
+    interpret::routes(router)
         .api_route(
             "/api/insights/reports",
             post_with(

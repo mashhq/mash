@@ -1,0 +1,173 @@
+//! Explicitly consented, source-grounded model assistance for Insights.
+mod model;
+mod selection;
+#[cfg(test)]
+mod tests;
+mod types;
+
+use crate::{AppError, Dash, config, redaction};
+use aide::axum::{ApiRouter, routing::post_with};
+use axum::{
+    Json,
+    extract::{State, rejection::JsonRejection},
+    http::StatusCode,
+    response::{IntoResponse, Response as HttpResponse},
+};
+use mash_app::core::{self, insights};
+use std::sync::Arc;
+use types::{Kind, Request, Response, Source};
+
+pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
+    router.api_route("/api/insights/interpret", post_with(handle, crate::contract::changes::<Response>(
+        "/api/insights/interpret", "Interpret selected silver dialogue or draft analytical SQL with explicit model consent.",
+    )))
+}
+
+async fn handle(
+    State(state): State<Arc<Dash>>,
+    input: Result<Json<Request>, JsonRejection>,
+) -> HttpResponse {
+    let Ok(Json(request)) = input else {
+        return error(AppError::usage(
+            "Invalid analytical interpretation request.",
+        ));
+    };
+    match run(&state, request).await {
+        Ok(response) => Json(response).into_response(),
+        Err(failure) => error(failure),
+    }
+}
+
+fn error(failure: AppError) -> HttpResponse {
+    (StatusCode::BAD_REQUEST, Json(failure)).into_response()
+}
+
+async fn run(state: &Dash, mut request: Request) -> Result<Response, AppError> {
+    validate(&request)?;
+    let _permit = state.questions.try_acquire().map_err(|_| {
+        AppError::configuration("The model is busy. Wait for the current question to finish.")
+    })?;
+    if state.shared_only {
+        request.scope = insights::Scope::Shared;
+    }
+    let path = state.paths.config.clone();
+    let (configuration, assistant, token) = tokio::task::spawn_blocking(move || {
+        let configuration = config::load(path.as_deref())?;
+        let assistant = configuration
+            .assistant
+            .clone()
+            .filter(|assistant| assistant.enabled)
+            .ok_or_else(|| {
+                AppError::configuration("Enable Mashy and configure your own model API key first.")
+            })?;
+        let token = assistant
+            .token()
+            .ok_or_else(|| AppError::configuration("Set the configured Mashy API key first."))?;
+        Ok::<_, AppError>((configuration, assistant, token))
+    })
+    .await
+    .map_err(|_| AppError::internal("load analytical assistant configuration"))??;
+    let database = state
+        .paths
+        .db
+        .clone()
+        .unwrap_or_else(core::default_database_path);
+    let snapshot = insights::source(&configuration, &database, request.scope).await?;
+    let selected = if request.kind == Kind::Sql {
+        selection::Selection {
+            messages: Vec::new(),
+            matched: 0,
+            truncated: false,
+        }
+    } else {
+        selection::select(&snapshot, &request.filters)
+    };
+    let schema = if request.kind == Kind::Sql {
+        let insights::Response::Schema(schema) =
+            insights::run(&configuration, &database, insights::Request::Schema).await?
+        else {
+            return Err(AppError::internal("read analytical schema"));
+        };
+        Some(schema)
+    } else {
+        None
+    };
+    let mut interpretation = if selected.messages.is_empty() && request.kind != Kind::Sql {
+        types::Interpretation {
+            sql: None,
+            groups: Vec::new(),
+        }
+    } else {
+        model::interpret(
+            &assistant,
+            &token,
+            request.kind,
+            &redaction::Policy::ON.text(&request.question),
+            &request.filters,
+            schema.as_ref(),
+            &selected,
+        )
+        .await?
+    };
+    selection::validate(&mut interpretation, request.kind, &selected)?;
+    if insights::source(&configuration, &database, request.scope)
+        .await?
+        .snapshot_id
+        != snapshot.snapshot_id
+    {
+        return Err(AppError::new(
+            9,
+            crate::ErrorKind::SourceChanged,
+            "History changed during interpretation. The result was discarded; run it again to use current history.",
+            false,
+        ));
+    }
+    Ok(Response {
+        kind: request.kind,
+        model: assistant.model,
+        snapshot_id: snapshot.snapshot_id,
+        sources: snapshot
+            .sources
+            .into_iter()
+            .map(|source| Source {
+                id: source.id,
+                node: source.node,
+            })
+            .collect(),
+        analyzed_messages: selected.messages.len(),
+        matched_messages: selected.matched,
+        truncated: selected.truncated,
+        sql: interpretation.sql,
+        groups: interpretation.groups,
+    })
+}
+
+fn validate(request: &Request) -> Result<(), AppError> {
+    if !request.consent {
+        return Err(AppError::usage(
+            "Confirm sending this question and selected dialogue to your configured model service.",
+        ));
+    }
+    if request.question.trim().is_empty() || request.question.chars().count() > 4000 {
+        return Err(AppError::usage(
+            "Provide a question of 1 to 4000 characters.",
+        ));
+    }
+    let filters = &request.filters;
+    if filters.agents.len() > 6
+        || filters.projects.len() > 100
+        || filters.nodes.len() > 100
+        || filters
+            .projects
+            .iter()
+            .chain(&filters.nodes)
+            .any(|value| value.len() > 1000)
+        || filters
+            .from
+            .zip(filters.to)
+            .is_some_and(|(from, to)| from >= to)
+    {
+        return Err(AppError::usage("Invalid analytical source filters."));
+    }
+    Ok(())
+}
