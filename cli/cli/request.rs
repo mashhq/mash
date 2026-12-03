@@ -210,6 +210,8 @@ impl Cli {
             Command::Query(super::analytics::Query {
                 sql,
                 analytics_source,
+                analytics_embeddings,
+                analytics_selection,
                 request,
                 limit,
                 shared,
@@ -220,8 +222,20 @@ impl Cli {
                     serde_json::from_str(&request)
                         .map_err(|error| AppError::usage(format!("invalid query request: {error}")))
                 };
-                if analytics_source {
-                    Operation::AnalyticsSource { shared }
+                if analytics_selection {
+                    Operation::AnalyticsSource {
+                        shared,
+                        selection: Some(super::analytics::selection()?),
+                    }
+                } else if analytics_embeddings {
+                    Operation::Analytics(crate::core::insights::Request::Embeddings(
+                        super::analytics::embeddings()?,
+                    ))
+                } else if analytics_source {
+                    Operation::AnalyticsSource {
+                        shared,
+                        selection: None,
+                    }
                 } else if shared {
                     let Some(request) = request else {
                         return Err(AppError::usage("--shared requires --request"));

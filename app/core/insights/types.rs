@@ -4,6 +4,9 @@ use std::collections::BTreeMap;
 
 #[derive(Debug, Clone)]
 pub enum Request {
+    Catalog(Scope),
+    Analysis(super::analysis::Query),
+    Embeddings(super::embeddings::Input),
     Status,
     Schema,
     Query(Query),
@@ -16,10 +19,21 @@ pub enum Request {
 #[derive(Debug, Clone, Serialize)]
 #[serde(untagged)]
 pub enum Response {
+    Catalog(Catalog),
+    Analysis(Box<super::analysis::Result>),
+    Embeddings(super::embeddings::Batch),
     Status(Status),
     Schema(Schema),
     Query(Box<ResultSet>),
     Report(super::reports::Reports),
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Catalog {
+    pub sources: Vec<crate::analytics::Source>,
+    pub chats: Vec<crate::analytics::Chat>,
+    pub truncated: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -70,12 +84,14 @@ pub struct Chart {
     pub x: String,
     pub y: String,
     pub color: Option<String>,
+    pub color_domain: Option<Vec<String>>,
     pub title: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ChartKind {
+    StackedArea,
     Bar,
     Line,
     Scatter,
@@ -140,11 +156,21 @@ pub struct ResultSet {
     pub provenance: Provenance,
     pub visualization: Option<Chart>,
     pub warnings: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vega_lite: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct Provenance {
+#[serde(untagged)]
+pub enum Provenance {
+    Query(QueryProvenance),
+    Analysis(Box<super::analysis::Provenance>),
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct QueryProvenance {
     pub snapshot_id: String,
     pub sources: Vec<crate::analytics::Source>,
     pub sql: String,
@@ -155,6 +181,11 @@ pub struct Provenance {
 #[derive(Serialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub(super) enum ProcessRequest {
+    Analysis {
+        snapshot: crate::analytics::Snapshot,
+        request: super::analysis::Options,
+        embedding_batch: Option<super::embeddings::Batch>,
+    },
     Schema,
     Query {
         snapshot: crate::analytics::Snapshot,
@@ -162,7 +193,13 @@ pub(super) enum ProcessRequest {
         query: Query,
     },
     Report {
-        snapshot: crate::analytics::Snapshot,
+        snapshot: Option<crate::analytics::Snapshot>,
+        request: super::reports::Action,
+        embedding_batch: Option<super::embeddings::Batch>,
+        resolved_analysis: Option<super::analysis::Options>,
+        resolved_revision: Option<u64>,
+    },
+    ReportInspect {
         request: super::reports::Action,
     },
 }

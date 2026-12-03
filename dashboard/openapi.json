@@ -1115,6 +1115,15 @@
               "null"
             ]
           },
+          "color_domain": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "title": {
             "type": [
               "string",

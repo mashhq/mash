@@ -23,6 +23,7 @@ async fn analytics_post_routes_reach_handlers_behind_origin_and_sign_in_checks()
     let client = reqwest::Client::new();
     for (path, message) in [
         ("/api/insights/query", "invalid analytical query"),
+        ("/api/insights/analysis", "invalid analysis request"),
         ("/api/insights/reports", "invalid report request"),
     ] {
         let url = format!("http://{address}{path}");

@@ -1,6 +1,68 @@
 use super::*;
 
 #[test]
+fn analytics_analysis_selection_preserves_instants_and_rejects_invalid_limits() {
+    let mut options: analysis::Options = serde_json::from_str(
+        r#"{
+        "action":"topics","selection":{"start":"2026-01-02T03:04:05.123+01:00"}
+    }"#,
+    )
+    .unwrap();
+    assert!(analysis::validate(&options).is_ok());
+    let selected = analysis::selection(&options).unwrap();
+    assert_eq!(selected.start, Some(1_767_319_445_123));
+    options.selection.start = Some("2026-01-02T03:04:05".into());
+    assert!(analysis::validate(&options).is_err());
+    options.selection.start = None;
+    options.limits.timeout_ms = 0;
+    assert!(analysis::validate(&options).is_err());
+}
+
+#[test]
+fn analytics_existing_sql_reports_and_results_remain_readable() {
+    let definition: reports::Definition = serde_json::from_str(
+        r#"{
+        "name":"Messages","collection":"My reports","sql":"SELECT 1",
+        "time_zone":"UTC","show_legend":true,"refresh":"manual"
+    }"#,
+    )
+    .unwrap();
+    assert!(definition.analysis.is_none());
+    assert_eq!(definition.sql.as_deref(), Some("SELECT 1"));
+    let result: ResultSet = serde_json::from_str(
+        r#"{
+        "columns":[],"rows":[],"truncated":false,"warnings":[],
+        "provenance":{"snapshot_id":"snapshot","sources":[],"sql":"SELECT 1",
+        "parameters":{},"executed_at":"2026-01-02T03:04:05Z"}
+    }"#,
+    )
+    .unwrap();
+    assert!(matches!(result.provenance, Provenance::Query(_)));
+    assert!(result.vega_lite.is_none());
+}
+
+#[tokio::test]
+async fn analytics_embeddings_missing_assets_do_not_install() {
+    let directory = tempfile::tempdir().unwrap();
+    let models = directory.path().join("models");
+    let result = embeddings::embed(
+        &models,
+        false,
+        embeddings::Input {
+            texts: vec![embeddings::Text {
+                fingerprint: "source/unit".into(),
+                content: "hello world".into(),
+            }],
+            device: embeddings::Device::Cpu,
+            accelerated: None,
+        },
+    )
+    .await;
+    assert!(result.is_err());
+    assert!(!models.join("installed.json").exists());
+}
+
+#[test]
 fn analytics_reports_are_namespaced_by_full_database_filename() {
     let first = std::path::Path::new("history/first.sqlite3");
     let second = std::path::Path::new("history/first.db");

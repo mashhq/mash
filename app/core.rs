@@ -389,13 +389,13 @@ async fn dispatch(
             .await
             .map(Response::Record)
         }
-        Operation::Analytics(request) => insights::run(configuration, database, request)
-            .await
-            .map(Response::Analytics),
-        query @ (Operation::AnalyticsSource { .. }
+        query @ (Operation::Analytics(_)
+        | Operation::AnalyticsSource { .. }
         | Operation::QuerySilver { .. }
         | Operation::QueryShared { .. }
-        | Operation::QueryStructured { .. }) => query::run(query, configuration, database).await,
+        | Operation::QueryStructured { .. }) => {
+            query::run(query, configuration, database, models).await
+        }
         Operation::ExportSilver { directory } => {
             let database = database.to_path_buf();
             let source_node = configuration

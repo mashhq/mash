@@ -151,6 +151,7 @@ pub enum Operation {
     /// Complete canonical source for the optional Mash Insights engine.
     AnalyticsSource {
         shared: bool,
+        selection: Option<crate::analytics::Selection>,
     },
     Analytics(super::insights::Request),
     /// A typed, declarative query over the stable views.
