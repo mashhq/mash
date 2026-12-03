@@ -86,6 +86,12 @@ class Chart:
         for channel in channels.values():
             if channel["type"] == "nominal":
                 channel["sort"] = None
+        if channels["x"]["type"] == "nominal":
+            channels["x"]["axis"] = {
+                "labelAngle": 0,
+                "labelOverlap": "greedy",
+                "labelLimit": 160,
+            }
         if spec.color is not None:
             channels["color"] = encoding(spec.color)
         if spec.type == "bar":
