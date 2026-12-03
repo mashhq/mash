@@ -98,10 +98,9 @@ const steps = [
     color: var(--text-body);
     scroll-snap-align: start;
   }
-  /* A card answers the pointer: its edge brightens and it lifts a little. */
+  /* A card answers the pointer: its edge brightens. */
   .flow-card:hover {
     box-shadow: var(--shadow-float), 0 0 0 1px var(--line-strong);
-    translate: 0 -2px;
   }
   /* The words, under the picture: a quiet number, a short title, one line. */
   .flow-foot {
@@ -260,6 +259,12 @@ const steps = [
     }
     .flow-card {
       height: 22.5rem;
+    }
+    /* A short picture sits in the middle of its card, not at the top of an
+       empty one. */
+    .flow-picture {
+      justify-content: center;
+      padding-top: 1.25rem;
     }
     /* Each card's line under its title still keeps to one line. */
     .flow-foot {

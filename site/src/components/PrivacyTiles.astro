@@ -46,11 +46,19 @@ import LineIcon from "./LineIcon.astro";
     box-shadow: var(--shadow-card);
     transition:
       box-shadow 0.2s cubic-bezier(0.23, 1, 0.32, 1),
-      translate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+      opacity 0.6s ease-out,
+      translate 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  /* The tiles come in one after the other as the band arrives. */
+  :global(.mash-welcome.reveal [data-reveal]:not(.shown)) .tiles li {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+  .tiles li:nth-child(2) {
+    transition-delay: 0s, 0.15s, 0.15s;
   }
   .tiles li:hover {
     box-shadow: var(--shadow-card), 0 0 0 1px var(--line-strong);
-    translate: 0 -2px;
   }
   .tiles h3 {
     margin: 0;
