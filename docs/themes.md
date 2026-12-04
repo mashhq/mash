@@ -83,6 +83,13 @@ requires at least 20% of a chat's topic weight.
 That share is relative to the other discovered themes. A short message can
 have a large share with little evidence, so check the supporting dialogue.
 
+New dashboard analyses start with a 20% association threshold and support from
+three chats, two UTC days and one project. Selecting fewer chats or a shorter
+period adjusts these starting requirements. A single-chat selection starts with
+one supporting chat and no minimum days or projects. Review the values under
+**Refine → What counts as a theme**. Once you customize them, your choices stay
+fixed when the selection changes. Saved views retain their recorded settings.
+
 Support counts use distinct chats across machines, UTC days and recorded
 project names. Chats without a project cannot contribute a project. With turn
 analysis, several turns from one chat still contribute just one distinct chat.
