@@ -1,3 +1,6 @@
+import { parse, View } from "vega";
+import { expressionInterpreter } from "vega-interpreter";
+import { compile } from "vega-lite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { themeCloudFixture, themeTerms } from "../demo/themeClouds";
 import { parseChart, parseResult } from "./insights";
@@ -8,6 +11,51 @@ const spec = parseVegaChart(cloud.vega);
 const host = {} as HTMLElement;
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("Vega-Lite runtime compatibility", () => {
+  it.each(["v5", "v6", "v6.4.1"])(
+    "renders %s with interpreted expressions and stable row identities",
+    async (version) => {
+      vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "" }));
+      const definition = parseVegaChart({
+        $schema: `https://vega.github.io/schema/vega-lite/${version}.json`,
+        data: { values: [{ label: "Tests", value: 3, __mash_row: 7 }] },
+        mark: "bar",
+        encoding: {
+          x: { field: "label", type: "nominal" },
+          y: { field: "value", type: "quantitative" },
+        },
+      });
+      if (!definition) throw new Error("Missing test chart");
+      const themed = themedSpec(definition, host, 320, 240, false);
+      if (!("mark" in themed)) throw new Error("Expected a Vega-Lite unit chart");
+      const compiled = compile(themed).spec;
+      const view = new View(parse(compiled, undefined, { ast: true }), {
+        expr: expressionInterpreter,
+        renderer: "none",
+      });
+      try {
+        await view.runAsync();
+        expect(view.data("source_0")[0]).toMatchObject({ __mash_row: 7, value: 3 });
+        expect(await view.toSVG()).toContain("Tests");
+      } finally {
+        view.finalize();
+      }
+    },
+  );
+
+  it("rejects unsupported schemas and external data in version six", () => {
+    expect(() =>
+      parseVegaChart({ $schema: "https://vega.github.io/schema/vega-lite/v7.json" }),
+    ).toThrow("supported");
+    expect(() =>
+      parseVegaChart({
+        $schema: "https://vega.github.io/schema/vega-lite/v6.4.1.json",
+        data: { url: "https://example.com/data.json" },
+      }),
+    ).toThrow("external");
+  });
+});
 
 describe("native Vega word clouds", () => {
   it("preserves measured rows and their click identities through the API boundary", () => {

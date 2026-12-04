@@ -16,7 +16,7 @@ const rows = [
   ["2026-11-09", "claude-code", 11],
 ];
 
-async function fixture(page: Page): Promise<void> {
+async function fixture(page: Page, vegaSix = false): Promise<void> {
   await page.addInitScript(() => {
     let change: ((event: MessageEvent) => void) | undefined;
     class Events {
@@ -124,6 +124,26 @@ async function fixture(page: Page): Promise<void> {
           truncated: false,
           warnings: [],
           visualization: request.chart ?? null,
+          vega_lite:
+            vegaSix && !evidence && !repeated
+              ? {
+                  $schema: "https://vega.github.io/schema/vega-lite/v6.4.1.json",
+                  data: {
+                    values: rows.map(([week, agent, conversations], __mash_row) => ({
+                      week,
+                      agent,
+                      conversations,
+                      __mash_row,
+                    })),
+                  },
+                  mark: "bar",
+                  encoding: {
+                    x: { field: "week", type: "nominal" },
+                    y: { field: "conversations", type: "quantitative" },
+                    color: { field: "agent", type: "nominal" },
+                  },
+                }
+              : null,
           provenance: {
             sql: request.sql,
             parameters: request.parameters,
@@ -183,6 +203,34 @@ test("offers Mash Insights setup when the optional runtime is unavailable", asyn
     "https://getmash.io/insights/",
   );
   await expect(page.getByText(/Mashlytics|Powered by/i)).toHaveCount(0);
+});
+
+test("Vega-Lite six renders without eval and keeps SVG evidence identities on phones", async ({
+  page,
+}) => {
+  await fixture(page, true);
+  await page.route("http://127.0.0.1:4179/", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: {
+        ...response.headers(),
+        "content-security-policy": "script-src 'self' 'unsafe-inline'; img-src 'self' data:",
+      },
+    });
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/#/insights");
+  const bars = page.locator(".chart svg .mark-rect.role-mark path");
+  await expect(bars).toHaveCount(4);
+  await bars.first().click();
+  await expect(page.getByRole("dialog")).toContainText("Ship the release");
+  await page.getByRole("button", { name: "Close evidence" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(bars).toHaveCount(4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
 });
 
 test("shows a chart, traces evidence and saves an inspectable rolling report", async ({ page }) => {
