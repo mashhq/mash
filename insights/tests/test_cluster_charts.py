@@ -223,3 +223,7 @@ def test_region_layout_stays_fixed_when_renaming_and_hiding_ungrouped(corpus):
         kind="scatter", x="x", y="y", color="cluster_id", facet="cluster_id"
     )
     assert facet.to_dict()["facet"]["field"] == "cluster_id"
+    assert facet.to_dict()["resolve"]["scale"] == {
+        "x": "independent",
+        "y": "independent",
+    }
