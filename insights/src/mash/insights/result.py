@@ -51,6 +51,7 @@ class QueryResult(Record):
         color: str | None = None,
         color_domain: list[str] | None = None,
         title: str | None = None,
+        facet: str | None = None,
     ) -> Chart:
         """Build a validated, locally rendered chart from this materialized result."""
         from .chart import Chart
@@ -61,10 +62,18 @@ class QueryResult(Record):
             and self.visualization.color == color
         ):
             color_domain = self.visualization.color_domain
+        if facet is None and self.visualization is not None:
+            facet = self.visualization.facet
         return Chart(
             self,
             ChartSpec(
-                type=kind, x=x, y=y, color=color, color_domain=color_domain, title=title
+                type=kind,
+                x=x,
+                y=y,
+                color=color,
+                color_domain=color_domain,
+                title=title,
+                facet=facet,
             ),
         )
 

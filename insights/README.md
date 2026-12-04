@@ -214,7 +214,9 @@ with insights.connect() as mash:
         seed=42,
     )
 
-groups.map().chart(kind="scatter", x="x", y="y", color="label").save("groups.svg")
+groups.map(layout="groups").chart(
+    kind="scatter", x="x", y="y", color="cluster_id"
+).save("groups.svg")
 ungrouped = groups.members(None, limit=20)
 ```
 
@@ -226,9 +228,20 @@ minimum samples of five, reduced to the selection size for smaller selections.
 It can leave every item ungrouped. An integer `group_count` uses seeded KMeans
 and assigns every usable item. Counts above the distinct vectors are rejected.
 Automatic results above 50 groups ask for a narrower selection or a fixed count.
-The map defaults to PCA. `AnalysisControls(projection="tsne")` requests t-SNE,
-with its effective perplexity and seed recorded in `projection`. Both projections
-use the same memberships fitted in the original embedding space.
+Fresh SDK calls with omitted controls use UMAP for the map. Explicit controls
+can select UMAP, PCA or t-SNE independently of membership. Effective parameters
+are recorded in `provenance.algorithm`, with the method, seed and fitting status
+in `projection`. `map(layout="groups")` gives each group its own labelled panel,
+zoomed to its measured points. `map()` shows all
+points together. Panel spacing carries no similarity meaning.
+
+To try semantic density grouping, pass
+`controls=insights.AnalysisControls(cluster_algorithm="semantic", projection="umap")`.
+This experimental option applies five-dimensional UMAP before HDBSCAN. It needs
+at least five usable items with varying embeddings. Smaller or identical inputs
+remain ungrouped with a recorded reason. Group membership can vary with the seed,
+so inspect the supporting conversations when evaluating its results.
+
 Long units use consecutive windows of up to 512 Unicode characters, split further
 when they exceed 254 model tokens. Token-weighted pooling combines their normalized
 embeddings and normalizes the final vector. The recorded recipe identifies this
@@ -282,15 +295,17 @@ snapshot or exported chart remains a copy after source history is forgotten.
 ### Typed analysis controls
 
 Pass `controls=insights.AnalysisControls(...)` to `topics`, `clusters` or
-`preview_analysis`. Defaults preserve the original behavior. The request and
-saved definition retain every effective control.
+`preview_analysis`. Explicit `AnalysisControls()` retains the original auto/PCA
+defaults, including when reading older saved definitions. Omit controls from
+`clusters()` to use the original grouping dispatch and a UMAP display. The
+request and saved definition retain every effective control.
 
 | Field | Behavior |
 | --- | --- |
 | `topic_algorithm` | `nmf`, `lda` or optional `bertopic` |
-| `cluster_algorithm` | `auto` preserves the `group_count` dispatch, or choose `hdbscan` or `kmeans` explicitly |
+| `cluster_algorithm` | `semantic` uses UMAP5 then HDBSCAN. `auto` preserves the original `group_count` dispatch. Full-embedding `hdbscan` and `kmeans` are also available. |
 | `min_cluster_size`, `min_samples` | HDBSCAN controls for automatic related-chat grouping and automatic BERTopic themes |
-| `projection` | `pca` or `tsne`, with unchanged memberships |
+| `projection` | `umap`, `pca` or `tsne`, with unchanged memberships |
 | `exclude_subagents` | Uses the canonical provider marker |
 | `exclude_repeated_paragraphs` | Removes whitespace-normalized paragraphs of at least 80 characters found in three distinct selected chats, before sampling |
 | `exclude_runtime_notices` | Removes complete standalone `side-sessions-event` notices from analytical text, preserving quoted, fenced and incomplete examples |
@@ -301,8 +316,8 @@ saved definition retain every effective control.
 | `categories` | List of `AnalysisCategory(id=..., name=..., description=..., examples=...)` |
 | `category_threshold` | Minimum category cosine similarity, default `0.35` |
 
-Explicit HDBSCAN requires `group_count="auto"`. Explicit KMeans requires an
-integer group count and rejects density controls. Exclusion terms are literal,
+Semantic grouping and explicit HDBSCAN require `group_count="auto"`. Explicit
+KMeans requires an integer group count and rejects density controls. Exclusion terms are literal,
 case-insensitive words or phrases matched at word boundaries. Repeated-passage
 matching preserves case and punctuation. Preparation reports removed occurrences
 and affected units in `preparation_changes`.

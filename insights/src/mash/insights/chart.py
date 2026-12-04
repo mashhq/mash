@@ -32,10 +32,21 @@ class Chart:
         fields = [specification.x, specification.y]
         if specification.color is not None:
             fields.append(specification.color)
+        if specification.facet is not None:
+            fields.append(specification.facet)
         if any(field not in columns for field in fields):
             raise AnalyticsError(
                 "invalid_chart", "Chart fields must name result columns."
             )
+        if specification.facet is not None:
+            facet_index = list(columns).index(specification.facet)
+            if (
+                specification.type != "scatter"
+                or len({row[facet_index] for row in result.rows}) > 51
+            ):
+                raise AnalyticsError(
+                    "invalid_chart", "Use at most 51 panels in a scatter chart."
+                )
         if specification.type == "heatmap" and specification.color is None:
             raise AnalyticsError("invalid_chart", "A heatmap requires a color column.")
         if specification.type != "heatmap" and not columns[

@@ -278,7 +278,7 @@ def test_clusters_semantic_vectors_noise_and_identity(corpus):
     assert spec["encoding"]["y"]["axis"] is None
     assert spec["mark"]["filled"]
     assert spec["encoding"]["color"]["scale"]["domain"] == [
-        group.label for group in result.clusters
+        group.id for group in result.clusters
     ]
     auto = clusters(
         prepared,

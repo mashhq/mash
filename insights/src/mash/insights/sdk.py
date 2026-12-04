@@ -242,7 +242,11 @@ class Session:
                 sample_size=sample_size,
                 seed=seed,
                 limits=limits or AnalysisLimits(),
-                controls=controls or AnalysisControls(),
+                controls=controls
+                or AnalysisControls(
+                    cluster_algorithm="auto",
+                    projection="umap",
+                ),
             ),
             cancel_event,
         )
