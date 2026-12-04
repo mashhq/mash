@@ -1,70 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { ThemeOptions } from "../src/lib/themes";
+import { fixture } from "./themes.fixture";
 
 function requestedOptions(value: unknown): ThemeOptions {
   return (value as { request: ThemeOptions }).request;
-}
-
-async function fixture(page: Page, longTitle = ""): Promise<void> {
-  await page.addInitScript(() => {
-    let change: ((event: MessageEvent) => void) | undefined;
-    class Events {
-      addEventListener(_name: string, handler: (event: MessageEvent) => void) {
-        change = handler;
-      }
-      close() {}
-    }
-    Object.defineProperty(window, "EventSource", { value: Events });
-    Object.defineProperty(window, "themeHistoryChanged", {
-      value: () =>
-        change?.(
-          new MessageEvent("change", {
-            data: JSON.stringify({ node: null, chats: [], all: true, records: true }),
-          }),
-        ),
-    });
-  });
-  await page.route("**/api/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === "/api/insights/status")
-      return route.fulfill({
-        json: { available: true, message: "Ready", default_scope: "local", shared_available: true },
-      });
-    if (["/api/insights/chats", "/api/insights/analysis", "/api/insights/reports"].includes(path)) {
-      const body: unknown = route.request().postDataJSON();
-      const response = await page.evaluate(
-        async ({ path, body, longTitle }) => {
-          const fixturePath = "/src/demo/themes.ts";
-          const modelPath = "/src/lib/themes.ts";
-          const fixtures = await import(/* @vite-ignore */ fixturePath);
-          const { parseThemeOptions } = await import(/* @vite-ignore */ modelPath);
-          const request = body as { action?: string; request?: unknown } | null;
-          if (path.endsWith("/chats")) return fixtures.themeCatalogFixture(Date.now());
-          if (path.endsWith("/analysis")) {
-            const result = fixtures.themeFixture(parseThemeOptions(request?.request), Date.now());
-            if (longTitle && result.units?.length) result.units[0].title = longTitle;
-            return result;
-          }
-          if (request?.action === "list")
-            return { reports: fixtures.themeSavedFixtures(), deleted: null };
-          return (
-            fixtures.themeDemo(path, request, Date.now())?.body ?? { reports: [], deleted: null }
-          );
-        },
-        { path, body, longTitle },
-      );
-      return route.fulfill({ json: response });
-    }
-    if (path === "/api/session")
-      return route.fulfill({ json: { required: false, signed_in: false } });
-    if (path === "/api/setup") return route.fulfill({ status: 404 });
-    if (path === "/api/chats")
-      return route.fulfill({ json: { local_node: "laptop", chats: [], truncated: false } });
-    if (path === "/api/services/fleet")
-      return route.fulfill({ json: { enabled: false, revision: null, actions: [], services: [] } });
-    return route.fulfill({ json: {} });
-  });
 }
 
 test("Themes entry renders both previews and evidence stays source-linked", async ({ page }) => {

@@ -12,7 +12,12 @@ import { chatHref } from "../lib/route.svelte";
 import { defaultThemePresentation, type ThemePresentation } from "../lib/themeControls";
 import { presentThemes } from "../lib/themePresentation";
 import { scopeLabel } from "../lib/themeScope";
-import type { ThemeMember, ThemeOptions, ThemeResult } from "../lib/themes";
+import {
+  supportingExamples,
+  type ThemeMember,
+  type ThemeOptions,
+  type ThemeResult,
+} from "../lib/themes";
 import type { VegaChartSpec } from "../lib/vegaChart";
 import InsightChart from "./InsightChart.svelte";
 import ThemeDetails from "./ThemeDetails.svelte";
@@ -97,6 +102,7 @@ const chart = $derived(
 );
 const totalWeight = $derived(original.summaries.reduce((sum, item) => sum + item.value, 0));
 const supporting = $derived(result.memberships[activeTopic] ?? []);
+const examples = $derived(supportingExamples(result, activeTopic));
 const points = $derived(
   chart?.visualization
     ? chartPoints(
@@ -237,7 +243,8 @@ function exportTable(): void {
           {#if chart}<p class="caption">Word size shows the strength of association within this theme. Open Inspect chart values for all terms and weights.</p>{/if}
           {#if term}<p class="term-detail"><strong>{term.label}</strong><span>Term weight {term.value.toPrecision(3)}</span><button class="btn sm" type="button" onclick={() => activeTerm = null}>Clear</button></p>{/if}
           <div class="supporting"><div class="result-heading"><h4>Supporting {result.unit}s</h4><button class="btn sm" type="button" onclick={() => selected = activeTopic}>View all {supporting.length}<Icon icon={ArrowSquareOutIcon} size={14} /></button></div>
-            {#each supporting.slice(0, 3) as member (`${member.ref.source_id}:${member.ref.chat_id}:${member.ref.turn_id ?? ""}`)}<a href={link(member)}><span>{member.title}</span><Icon icon={ArrowSquareOutIcon} size={14} /></a>{/each}
+            {#each examples as member (`${member.ref.source_id}:${member.ref.chat_id}:${member.ref.turn_id ?? ""}`)}<a href={link(member)}><span>{member.title}</span><Icon icon={ArrowSquareOutIcon} size={14} /></a>{/each}
+            {#if !examples.length}<p>No representative examples are available for this theme.</p>{/if}
           </div>
         {/if}
       </div>

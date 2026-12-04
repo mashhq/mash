@@ -210,6 +210,9 @@ export function parseThemeResult(value: unknown): ThemeResult {
     const item = object(value);
     return {
       id: text(item.id),
+      ...(item.representative_units === undefined
+        ? {}
+        : { representative_units: list(item.representative_units).map(parseRef) }),
       signature: item.signature == null ? null : text(item.signature),
       qualification: parseQualification(item.qualification),
       label: text(item.label),
@@ -278,6 +281,24 @@ export function parseThemeResult(value: unknown): ThemeResult {
     ),
     provenance: parseProvenance(row.provenance),
   };
+}
+export function supportingExamples(result: ThemeResult, id: string): readonly ThemeMember[] {
+  const summary = result.summaries.find((item) => item.id === id);
+  if (!summary) return [];
+  const members = result.memberships[id] ?? [];
+  if (summary.representative_units === undefined) return members.slice(0, 3);
+  const examples: ThemeMember[] = [];
+  for (const ref of summary.representative_units) {
+    const member = members.find(
+      (item) =>
+        item.ref.source_id === ref.source_id &&
+        item.ref.chat_id === ref.chat_id &&
+        (item.ref.turn_id ?? null) === (ref.turn_id ?? null),
+    );
+    if (member && !examples.includes(member)) examples.push(member);
+    if (examples.length === 3) break;
+  }
+  return examples;
 }
 export async function runThemes(
   scope: "local" | "shared",

@@ -1,0 +1,75 @@
+import type { Page } from "@playwright/test";
+
+export async function fixture(page: Page, longTitle = "", quality = false): Promise<void> {
+  await page.addInitScript(() => {
+    let change: ((event: MessageEvent) => void) | undefined;
+    class Events {
+      addEventListener(_name: string, handler: (event: MessageEvent) => void) {
+        change = handler;
+      }
+      close() {}
+    }
+    Object.defineProperty(window, "EventSource", { value: Events });
+    Object.defineProperty(window, "themeHistoryChanged", {
+      value: () =>
+        change?.(
+          new MessageEvent("change", {
+            data: JSON.stringify({ node: null, chats: [], all: true, records: true }),
+          }),
+        ),
+    });
+  });
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/insights/status")
+      return route.fulfill({
+        json: { available: true, message: "Ready", default_scope: "local", shared_available: true },
+      });
+    if (["/api/insights/chats", "/api/insights/analysis", "/api/insights/reports"].includes(path)) {
+      const body: unknown = route.request().postDataJSON();
+      const response = await page.evaluate(
+        async ({ path, body, longTitle, quality }) => {
+          const fixturePath = "/src/demo/themes.ts";
+          const modelPath = "/src/lib/themes.ts";
+          const fixtures = await import(/* @vite-ignore */ fixturePath);
+          const { parseThemeOptions } = await import(/* @vite-ignore */ modelPath);
+          const request = body as { action?: string; request?: unknown } | null;
+          if (path.endsWith("/chats")) return fixtures.themeCatalogFixture(Date.now());
+          if (path.endsWith("/analysis")) {
+            const options = parseThemeOptions(request?.request);
+            const result = fixtures.themeFixture(options, Date.now());
+            if (quality) {
+              result.preparation_changes = {
+                runtime_notices: options.controls?.exclude_runtime_notices ? 4 : 0,
+              };
+              const representative = result.units?.at(-1);
+              if (representative) {
+                representative.title = "Selected representative";
+                result.units[0].title = "Highest mixture member";
+                for (const topic of result.topics)
+                  topic.representative_units = [representative.ref];
+              }
+            }
+            if (longTitle && result.units?.length) result.units[0].title = longTitle;
+            return result;
+          }
+          if (request?.action === "list")
+            return { reports: fixtures.themeSavedFixtures(), deleted: null };
+          return (
+            fixtures.themeDemo(path, request, Date.now())?.body ?? { reports: [], deleted: null }
+          );
+        },
+        { path, body, longTitle, quality },
+      );
+      return route.fulfill({ json: response });
+    }
+    if (path === "/api/session")
+      return route.fulfill({ json: { required: false, signed_in: false } });
+    if (path === "/api/setup") return route.fulfill({ status: 404 });
+    if (path === "/api/chats")
+      return route.fulfill({ json: { local_node: "laptop", chats: [], truncated: false } });
+    if (path === "/api/services/fleet")
+      return route.fulfill({ json: { enabled: false, revision: null, actions: [], services: [] } });
+    return route.fulfill({ json: {} });
+  });
+}
