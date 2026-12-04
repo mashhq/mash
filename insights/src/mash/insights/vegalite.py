@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 import altair as alt
+import orjson
 
 from .analysis.models import AnalysisProvenance
 from .chart_style import AGENT_LABEL_EXPRESSION, configuration
@@ -109,7 +110,7 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
         field=literal_field(spec.x),
         type=x_type,
         title=None if cluster_map else titles.get(spec.x, spec.x),
-        scale=scale(x_type),
+        scale=alt.Scale(zero=False) if cluster_map else scale(x_type),
         sort=order(x_type),
         axis=None if cluster_map else axis(x_type, temporal_bars, same_color),
     )
@@ -117,7 +118,7 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
         field=literal_field(spec.y),
         type=y_type,
         title=None if cluster_map else titles.get(spec.y, spec.y),
-        scale=scale(y_type),
+        scale=alt.Scale(zero=False) if cluster_map else scale(y_type),
         sort=order(y_type),
         axis=None if cluster_map else alt.Undefined,
         stack=None if spec.type == "bar" else alt.Undefined,
@@ -148,24 +149,89 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
         type=MARKS[spec.type],
         tooltip=True,
         filled=True if cluster_map else alt.Undefined,
-        size=64 if cluster_map else alt.Undefined,
+        size=90 if cluster_map else alt.Undefined,
         opacity=0.8 if cluster_map else alt.Undefined,
     )
     rows = [
         {**dict(zip(columns, row, strict=True)), "__mash_row": index}
         for index, row in enumerate(result.rows)
     ]
+    labels = {
+        str(row.get("cluster_id")): str(row.get("label"))
+        for row in rows
+        if cluster_map and row.get("cluster_id") is not None
+    }
+    label_expression = (
+        "datum.value == null ? 'Ungrouped' : "
+        f"(({orjson.dumps(labels).decode()})[datum.value] || (datum.value))"
+    )
+    if cluster_map and spec.color in {"cluster_id", "label"}:
+        domain = spec.color_domain or (
+            list(labels) if spec.color == "cluster_id" else list(labels.values())
+        )
+        color = alt.Color(
+            field=spec.color,
+            type="nominal",
+            title=None,
+            scale=alt.Scale(domain=domain),
+            legend=None
+            if spec.facet
+            else alt.Legend(
+                values=list(labels)
+                if spec.color == "cluster_id"
+                else list(dict.fromkeys(labels.values())),
+                labelExpr=label_expression
+                if spec.color == "cluster_id"
+                else alt.Undefined,
+            ),
+        )
+    opacity = alt.Undefined
+    if cluster_map and isinstance(color, alt.Color):
+        color = alt.condition("datum.cluster_id === null", alt.value("#79766f"), color)
+        opacity = alt.condition(
+            "datum.cluster_id === null", alt.value(0.45), alt.value(0.9)
+        )
     # Named InlineData bypasses caller-installed dataframe transformers and
     # dataset consolidation, preserving local data and exact row identities.
-    chart = alt.Chart(
+    chart: alt.Chart | alt.FacetChart = alt.Chart(
         data=alt.InlineData(name="mash", values=rows),
         mark=mark,
         width=640,
         height=360,
-        config=configuration(),
-        title=spec.title if spec.title is not None else alt.Undefined,
+    ).encode(x=x, y=y, color=color, xOffset=offset, opacity=opacity)
+    if spec.facet is not None:
+        chart = alt.FacetChart(
+            data=chart.data,
+            spec=chart.properties(data=alt.Undefined, width=280, height=140),
+            facet=alt.Facet(
+                field=literal_field(spec.facet),
+                type="nominal",
+                sort=spec.color_domain if spec.facet == spec.color else None,
+                title=None,
+                header=alt.Header(
+                    labelExpr=label_expression if cluster_map else alt.Undefined,
+                    labelColor="#f3efe6",
+                    labelFontSize=13,
+                    labelLimit=280,
+                    labelOrient="top",
+                    labelPadding=14,
+                ),
+            ),
+            columns=2,
+            spacing=24,
+            resolve=alt.Resolve(
+                scale=alt.ScaleResolveMap(x="independent", y="independent")
+            ),
+        )
+    config = configuration()
+    if cluster_map and spec.facet is not None:
+        config.view = alt.ViewConfig(stroke="#38352e", cornerRadius=6)
+    chart = chart.properties(
+        config=config,
         usermeta={"mash.insights": result.provenance.model_dump(mode="json")},
-    ).encode(x=x, y=y, color=color, xOffset=offset)
+    )
+    if spec.title is not None:
+        chart = chart.properties(title=spec.title)
     # Skip global themes and pre-transform plugins without mutating their
     # registries. Altair still validates every typed chart against its schema.
     output = chart.to_dict(context={"top_level": False, "pre_transform": False})

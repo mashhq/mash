@@ -62,6 +62,11 @@ class ClusterResult(Record):
         result = self.model_copy(deep=True)
         result.charts = {
             "summary": self.table(presentation=presentation),
+            "groups": self.map(
+                seed=self.provenance.request.seed,
+                presentation=presentation,
+                layout="groups",
+            ),
             "map": self.map(
                 seed=self.provenance.request.seed, presentation=presentation
             ),
@@ -101,7 +106,16 @@ class ClusterResult(Record):
         max_points: int = 2000,
         seed: int = 0,
         presentation: AnalysisPresentation | None = None,
+        layout: Literal["map", "groups"] = "map",
     ) -> QueryResult:
+        """Show semantic coordinates together or in separate membership panels.
+
+        Group panels retain each point's measured coordinates and identity.
+        Their independent axes make within-group structure easier to inspect.
+        Panel position and spacing carry no similarity measurement.
+        """
+        if layout not in {"map", "groups"}:
+            raise AnalyticsError("invalid_map", "Choose map or groups layout.")
         if not 1 <= max_points <= 10000:
             raise AnalyticsError("invalid_map", "Map limit must be 1 through 10000.")
         presentation = presentation_for(self.charts, presentation)
@@ -149,21 +163,24 @@ class ClusterResult(Record):
                 type="scatter",
                 x="x",
                 y="y",
-                color="label",
+                color="cluster_id",
                 title="Related chats",
-                color_domain=list(labels.values())
-                + (
-                    ["Ungrouped"]
-                    if self.ungrouped_count and presentation.show_ungrouped
-                    else []
-                ),
+                facet="cluster_id" if layout == "groups" else None,
+                color_domain=list(labels),
             ),
             presentation,
         )
         result.truncated = len(selected) < len(eligible)
-        result.warnings.append(
-            f"{self.projection.method.upper()} projection is a two-dimensional "
-            "view of groups fitted "
-            "in the original embedding space."
-        )
+        caption = "Map distances approximate dialogue similarity."
+        if layout == "groups":
+            caption = (
+                "Each panel shows one group's chats. "
+                "Panel spacing carries no similarity meaning."
+            )
+        if not self.projection.fitted:
+            caption = (
+                "This selection has too few distinct points for the chosen map. "
+                "Point positions carry no similarity meaning."
+            )
+        result.warnings.append(caption)
         return result

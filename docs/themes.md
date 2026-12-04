@@ -17,10 +17,11 @@ association score. NMF and LDA let a conversation contribute to several themes.
 BERTopic assigns each conversation to at most one theme. Switch to **Over time**
 to see weekly activity or **Summary** to compare overall weights or assigned counts.
 
-**Related chats** groups conversations by meaning. Select a group to see its
-members. Automatic grouping can leave unusual conversations ungrouped. The
-map places similar conversations near one another through a two-dimensional
-projection, so some detail from the original similarities is lost.
+**Related chats** groups conversations by meaning. **Groups** gives each group
+its own labelled panel, zoomed to its points. Select a point or group to explore
+its supporting chats. Automatic grouping can leave unusual conversations
+ungrouped. **Map** places all conversations in a shared two-dimensional view.
+That projection loses some detail, so members of a group can appear far apart.
 
 The selection controls determine what gets analysed.
 
@@ -137,11 +138,13 @@ chat to one theme. Choose **Topic model → BERTopic · semantic groups**, then
 **Automatic** or **Fixed count** under **Number of themes**.
 [Install the BERTopic extra](insights.md#install-insights)
 
-For related chats, HDBSCAN's minimum group size and `min_samples` control which
-density patterns form groups. KMeans
-assigns every usable item to a group.
+Automatic related-chat analyses use HDBSCAN on embeddings. Its minimum group
+size and `min_samples` control which density patterns form groups. The optional
+semantic density method first reduces embeddings to five dimensions with UMAP.
+Its groups can vary with the seed, so inspect their supporting chats when
+trying it. KMeans assigns every usable item to a group.
 
-PCA and t-SNE offer different two-dimensional views of the same group
+UMAP, PCA and t-SNE offer different two-dimensional views of the same group
 memberships. Inspect the supporting chats when judging a group. You can hide
 ungrouped points while retaining their counts, show excluded themes, and give
 a theme or group a display name. Names follow the exact result they describe,
@@ -334,8 +337,8 @@ with insights.connect() as mash:
         scope=scope, unit="turn", text="dialogue", group_count="auto", seed=42
     )
 
-groups.map().chart(
-    kind="scatter", x="x", y="y", color="label"
+groups.map(layout="groups").chart(
+    kind="scatter", x="x", y="y", color="cluster_id"
 ).save("related-turns.svg")
 ```
 
