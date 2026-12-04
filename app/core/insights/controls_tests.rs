@@ -14,9 +14,99 @@ fn analytics_controls_legacy_defaults_and_embedding_requirements() {
     );
     assert_eq!(legacy.controls.qualification.min_chats, 1);
     assert!(!legacy.controls.exclude_subagents);
+    assert!(!legacy.controls.exclude_runtime_notices);
     let encoded = serde_json::to_value(&legacy).unwrap();
     assert_eq!(encoded["controls"]["category_threshold"], 0.35);
     assert_eq!(encoded["controls"]["qualification"]["min_weight"], 0.0);
+}
+
+#[test]
+fn analytics_runtime_notice_control_is_strict_and_saved_with_legacy_defaults() {
+    let legacy = serde_json::json!({
+        "name":"Themes", "collection":"", "sql":null,
+        "analysis":{"action":"topics"}, "period":null, "time_zone":"UTC",
+        "chart":null, "show_legend":true, "refresh":"manual"
+    });
+    let mut definition: reports::Definition = serde_json::from_value(legacy).unwrap();
+    assert!(
+        !definition
+            .analysis
+            .as_ref()
+            .unwrap()
+            .controls
+            .exclude_runtime_notices
+    );
+    definition
+        .analysis
+        .as_mut()
+        .unwrap()
+        .controls
+        .exclude_runtime_notices = true;
+    let encoded = serde_json::to_value(definition).unwrap();
+    assert_eq!(
+        encoded["analysis"]["controls"]["exclude_runtime_notices"],
+        true
+    );
+    let roundtrip: reports::Definition = serde_json::from_value(encoded).unwrap();
+    assert!(roundtrip.analysis.unwrap().controls.exclude_runtime_notices);
+    for invalid in [
+        serde_json::Value::Null,
+        serde_json::json!(0),
+        serde_json::json!(1),
+        serde_json::json!("true"),
+        serde_json::json!([]),
+    ] {
+        assert!(
+            serde_json::from_value::<analysis::Options>(serde_json::json!({
+                "action":"topics", "controls":{"exclude_runtime_notices":invalid}
+            }))
+            .is_err()
+        );
+    }
+    let schema = serde_json::to_value(schemars::schema_for!(analysis::Query)).unwrap();
+    let field = &schema["$defs"]["Controls"]["properties"]["exclude_runtime_notices"];
+    assert_eq!(field["type"], "boolean");
+    assert_eq!(field["default"], false);
+}
+
+#[test]
+fn analytics_runtime_notice_counts_default_and_reject_invalid_wire_values() {
+    let legacy: analysis::PreparationChanges = serde_json::from_value(serde_json::json!({
+        "removed_paths":1, "repeated_paragraphs":2, "affected_units":3
+    }))
+    .unwrap();
+    assert_eq!(legacy.runtime_notices, 0);
+    assert_eq!(legacy.repeated_paragraphs, 2);
+    for count in [0, 17, u64::MAX] {
+        let changes: analysis::PreparationChanges = serde_json::from_value(serde_json::json!({
+            "runtime_notices":count, "affected_units":3
+        }))
+        .unwrap();
+        assert_eq!(changes.runtime_notices, count);
+        let encoded = serde_json::to_value(changes).unwrap();
+        assert_eq!(encoded["runtime_notices"], count);
+        assert_eq!(encoded["affected_units"], 3);
+    }
+    for invalid in [
+        serde_json::Value::Null,
+        serde_json::json!(-1),
+        serde_json::json!(1.5),
+        serde_json::json!(true),
+        serde_json::json!("1"),
+    ] {
+        assert!(
+            serde_json::from_value::<analysis::PreparationChanges>(serde_json::json!({
+                "runtime_notices":invalid
+            }))
+            .is_err()
+        );
+    }
+    assert!(
+        serde_json::from_value::<analysis::PreparationChanges>(serde_json::json!({
+            "runtime_notices":1, "unknown_count":2
+        }))
+        .is_err()
+    );
 }
 
 #[test]

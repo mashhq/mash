@@ -9,6 +9,7 @@ pub struct PreparationChanges {
     pub removed_paths: u64,
     pub removed_terms: u64,
     pub repeated_paragraphs: u64,
+    pub runtime_notices: u64,
     pub affected_units: u64,
 }
 

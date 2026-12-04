@@ -1423,6 +1423,11 @@ export interface components {
              */
             exclude_repeated_paragraphs: boolean;
             /**
+             * @description Remove complete standalone side-sessions-event notices from analytical text.
+             * @default false
+             */
+            exclude_runtime_notices: boolean;
+            /**
              * @description Exclude chats marked as subagents by their canonical provider metadata.
              * @default false
              */
@@ -2484,6 +2489,7 @@ export interface components {
              *       "cluster_algorithm": "auto",
              *       "exclude_paths": false,
              *       "exclude_repeated_paragraphs": false,
+             *       "exclude_runtime_notices": false,
              *       "exclude_subagents": false,
              *       "exclude_terms": [],
              *       "focus": null,
@@ -2620,6 +2626,11 @@ export interface components {
              * @default 0
              */
             repeated_paragraphs: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            runtime_notices: number;
         };
         PreparedUnit: {
             content: string;
@@ -2996,7 +3007,8 @@ export interface components {
              *       "affected_units": 0,
              *       "removed_paths": 0,
              *       "removed_terms": 0,
-             *       "repeated_paragraphs": 0
+             *       "repeated_paragraphs": 0,
+             *       "runtime_notices": 0
              *     }
              */
             preparation_changes: components["schemas"]["PreparationChanges"];
@@ -3015,7 +3027,8 @@ export interface components {
              *       "affected_units": 0,
              *       "removed_paths": 0,
              *       "removed_terms": 0,
-             *       "repeated_paragraphs": 0
+             *       "repeated_paragraphs": 0,
+             *       "runtime_notices": 0
              *     }
              */
             preparation_changes: components["schemas"]["PreparationChanges"];
@@ -3040,7 +3053,8 @@ export interface components {
              *       "affected_units": 0,
              *       "removed_paths": 0,
              *       "removed_terms": 0,
-             *       "repeated_paragraphs": 0
+             *       "repeated_paragraphs": 0,
+             *       "runtime_notices": 0
              *     }
              */
             preparation_changes: components["schemas"]["PreparationChanges"];
@@ -3076,7 +3090,8 @@ export interface components {
              *       "affected_units": 0,
              *       "removed_paths": 0,
              *       "removed_terms": 0,
-             *       "repeated_paragraphs": 0
+             *       "repeated_paragraphs": 0,
+             *       "runtime_notices": 0
              *     }
              */
             preparation_changes: components["schemas"]["PreparationChanges"];
