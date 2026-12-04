@@ -64,10 +64,32 @@ pub struct FocusExcluded {
     pub similarity: f64,
 }
 
-#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Projection {
     pub method: ProjectionMethod,
     pub seed: u32,
     pub perplexity: Option<f64>,
+    pub fitted: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<ProjectionReason>,
+}
+
+impl Default for Projection {
+    fn default() -> Self {
+        Self {
+            method: ProjectionMethod::default(),
+            seed: 0,
+            perplexity: None,
+            fitted: true,
+            reason: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ProjectionReason {
+    InsufficientUnits,
+    InsufficientVariation,
 }

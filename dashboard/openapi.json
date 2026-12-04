@@ -1196,6 +1196,14 @@
               "null"
             ]
           },
+          "facet": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "title": {
             "type": [
               "string",
@@ -1937,6 +1945,7 @@
       "ClusterAlgorithm": {
         "enum": [
           "auto",
+          "semantic",
           "hdbscan",
           "kmeans"
         ],
@@ -5986,6 +5995,10 @@
       "Projection": {
         "additionalProperties": false,
         "properties": {
+          "fitted": {
+            "default": true,
+            "type": "boolean"
+          },
           "method": {
             "allOf": [
               {
@@ -6002,6 +6015,16 @@
               "null"
             ]
           },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectionReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "seed": {
             "default": 0,
             "format": "uint32",
@@ -6014,7 +6037,15 @@
       "ProjectionMethod": {
         "enum": [
           "pca",
-          "tsne"
+          "tsne",
+          "umap"
+        ],
+        "type": "string"
+      },
+      "ProjectionReason": {
+        "enum": [
+          "insufficient_units",
+          "insufficient_variation"
         ],
         "type": "string"
       },
@@ -7360,6 +7391,7 @@
                   }
                 ],
                 "default": {
+                  "fitted": true,
                   "method": "pca",
                   "perplexity": null,
                   "seed": 0
@@ -10056,7 +10088,9 @@
       },
       "UngroupedReason": {
         "enum": [
-          "density_noise"
+          "density_noise",
+          "insufficient_units",
+          "insufficient_variation"
         ],
         "type": "string"
       },

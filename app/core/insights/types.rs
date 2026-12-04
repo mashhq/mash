@@ -86,6 +86,24 @@ pub struct Chart {
     pub color: Option<String>,
     pub color_domain: Option<Vec<String>>,
     pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1, max = 256))]
+    pub facet: Option<String>,
+}
+
+impl Chart {
+    pub(super) fn validate(&self) -> Result<(), crate::AppError> {
+        if self.facet.as_ref().is_some_and(|facet| {
+            facet.is_empty()
+                || facet.chars().count() > 256
+                || !matches!(self.kind, ChartKind::Scatter)
+        }) {
+            return Err(crate::AppError::usage(
+                "chart facets require a scatter chart and a column name of 1–256 characters",
+            ));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

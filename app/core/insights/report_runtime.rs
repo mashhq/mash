@@ -21,6 +21,9 @@ pub(in crate::core::insights) async fn run(
             ));
         }
         definition.analysis_presentation.validate()?;
+        if let Some(chart) = &definition.chart {
+            chart.validate()?;
+        }
         if let Some(options) = &definition.analysis {
             analysis::validate(options)?;
         }
