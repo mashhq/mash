@@ -237,6 +237,7 @@ saved definition retain every effective control.
 | `projection` | `pca` or `tsne`, with unchanged memberships |
 | `exclude_subagents` | Uses the canonical provider marker |
 | `exclude_repeated_paragraphs` | Removes whitespace-normalized paragraphs of at least 80 characters found in three distinct selected chats, before sampling |
+| `exclude_runtime_notices` | Removes complete standalone `side-sessions-event` notices from analytical text, preserving quoted, fenced and incomplete examples |
 | `exclude_terms`, `exclude_paths` | Transform analysis input while preserving canonical sources |
 | `label_exclude_terms`, `label_exclude_paths` | Filter extracted terms without changing fitting or memberships |
 | `qualification` | `TopicQualification(min_chats=1, min_days=0, min_projects=0, min_weight=0)` |
@@ -249,6 +250,8 @@ integer group count and rejects density controls. Exclusion terms are literal,
 case-insensitive words or phrases matched at word boundaries. Repeated-passage
 matching preserves case and punctuation. Preparation reports removed occurrences
 and affected units in `preparation_changes`.
+`preparation_changes.runtime_notices` counts removed notices. Runtime-notice
+cleanup defaults to `False` and preserves the canonical messages and their links.
 
 Semantic focus embeds its description using the units' local model and recipe.
 It filters units before fitting, preserving excluded references and scores in
@@ -268,6 +271,15 @@ For categories the effective threshold is the greater of `min_weight` and
 in `qualification`. All topics and original scores remain available, including
 excluded topics. Surviving mixture weights are never renormalized.
 `members(topic_id, qualifying_only=False)` also exposes weaker associations.
+
+For discovered themes, `representative_units` selects up to three eligible
+examples by cosine similarity between each document's vocabulary vector and
+the fitted topic component. This reduces the prominence of short messages
+whose small amount of evidence happens to belong mostly to one theme. Supplied
+categories select examples by their embedding similarity. The dashboard uses
+these references for its first supporting examples. `members()` keeps descending
+topic-score order, and representative selection preserves mixture weights,
+qualification counts and result signatures.
 
 `AnalysisPresentation(show_ungrouped=True, show_excluded=False, labels=...)`
 controls charts. A `DisplayLabel(signature=..., label=...)` applies only to the
