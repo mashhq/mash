@@ -56,6 +56,21 @@ pass, with the CPU as the fallback. The dashboard assistant, Mashy, is the
 only part of Mash that calls a language model: an OpenAI-compatible service
 named in `[assistant]`, with read-only lookups and the key kept server-side.
 
+## Insights analysis and charts
+
+`app/core/insights` connects the dashboard and MCP analytical operations to the
+optional `insights/` Python runtime. Canonical masked history comes through
+`crates/mash-storage/src/analytics` and its Rusqlite reader. DuckDB exposes the
+versioned analytical views over that snapshot. Source identities and revisions
+accompany queries, fitted analyses and chart exports.
+
+NMF and LDA use local word statistics. Optional BERTopic consumes Mash's canonical
+local embedding batches and applies its topic representation to fitted groups.
+Altair 6 constructs and validates generic Vega-Lite 6 charts. Native word clouds
+use Vega 5. Both use the same bounded offline export worker and source-linked
+dashboard rendering. The maintained algorithm, result and rendering contracts
+are in the [Insights SDK reference](../../insights/README.md).
+
 ## Code organization
 
 CLI and MCP are wrappers around the same typed application core in `app/core.rs`.

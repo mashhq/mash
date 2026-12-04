@@ -21,6 +21,17 @@ uv-managed environment. Your Mash binary must come from the same checkout so
 it provides the analytical data interface. Follow the [source build
 instructions](install-methods.md#build-from-source) if needed.
 
+To enable optional BERTopic theme discovery, install its extra from the same
+checkout root and restart the dashboard.
+
+```sh
+uv tool install --force './insights[bertopic]'
+```
+
+BERTopic uses Mash's installed local embedding model. Install missing model
+assets with `mash models install`. The [Themes guide](themes.md#use-bertopic-from-python)
+shows how to run it from Python.
+
 If Mash cannot find the executable, set its full path in your node's TOML
 configuration. Use the actual path shown by `uv tool dir --bin`.
 
@@ -119,8 +130,8 @@ chart.save("activity.html")
 activity.save_csv("activity.csv")
 ```
 
-Python and the dashboard share Vega-Lite chart specifications and native Vega
-word-cloud specifications. The HTML chart works offline. Exports include their
+Altair builds the Vega-Lite charts shared by Python and the dashboard. Word
+clouds use native Vega. The HTML chart works offline. Exports include their
 source provenance and may
 include sensitive history. Choose what to share. Add the package's `dataframes`
 extra to use `activity.to_pandas()`.

@@ -115,9 +115,10 @@ and `store.delete(id, revision)` manage the same definitions used by Insights.
 ## Themes and related chats
 
 Discovered themes default to local TF-IDF and seeded nonnegative matrix
-factorization. `AnalysisControls(topic_algorithm="lda")` uses LDA on counts.
-Each chat can contribute to several themes, and its weights add up to one. Start by
-previewing a selection, then choose a fixed topic count.
+factorization with eight topics. `AnalysisControls(topic_algorithm="lda")` uses
+LDA on counts. With either method, each chat can contribute to several themes,
+and its weights add up to one. Start by previewing a selection, then choose a
+fixed topic count.
 
 ```python
 from datetime import UTC, datetime
@@ -136,6 +137,58 @@ examples = themes.members(themes.topics[0].id, limit=20)
 cloud = themes.wordcloud(themes.topics[0].id)
 cloud.save("theme.svg")  # Also .png and self-contained .html
 ```
+
+### Semantic themes with BERTopic
+
+Install the optional `bertopic` extra in the environment running Insights.
+The runtime installation command is in the
+[Insights guide](../docs/insights.md#install-insights). For an SDK project, use
+`uv add '/path/to/mash/insights[bertopic]'`.
+
+```python
+from mash import insights
+
+with insights.connect() as mash:
+    semantic_themes = mash.topics(
+        topic_count="auto",
+        controls=insights.AnalysisControls(topic_algorithm="bertopic"),
+        embeddings=insights.LocalEmbeddings(),
+        seed=42,
+    )
+
+print(semantic_themes.score_kind)  # assignment
+print(len(semantic_themes.unclassified))
+semantic_themes.timeline().chart(
+    kind="stacked_area", x="period", y="matched_units", color="label"
+).save("semantic-themes.html")
+if semantic_themes.topics:
+    semantic_themes.wordcloud(semantic_themes.topics[0].id).save("semantic-theme.svg")
+```
+
+BERTopic receives canonical local embeddings from Mash's installed model.
+Install missing model assets explicitly with `mash models install`. Fitting uses
+the supplied vectors and runs offline. The optional package includes BERTopic's
+required Torch dependency. This checkout's uv configuration selects CPU Torch on
+Linux and Windows.
+
+Automatic topic counts use seeded UMAP with five dimensions, cosine distance,
+up to 15 neighbours and random initialization, followed by scikit-learn HDBSCAN.
+The default `min_cluster_size=5` and `min_samples=3` can be set through
+`AnalysisControls`. Automatic fitting needs at least five usable units and enough
+units for both density settings, with at least two distinct embeddings. It can
+return zero themes, with all units
+unclassified. A fixed integer `topic_count` uses seeded KMeans on full embeddings
+and assigns every usable unit. The count cannot exceed distinct embeddings.
+
+BERTopic returns `score_kind="assignment"` and binary `topic_weights` of zero or
+one. Summaries use integer `matched_units` and `weighted_units=None`. Chart counts
+describe assigned units. Word clouds use measured class-based TF-IDF terms.
+Supporting examples are ranked by proximity to the group's mean embedding.
+Unassigned units and members of themes excluded by qualification appear in
+`unclassified`. Supplying categories takes precedence over the topic algorithm
+and returns the existing cosine-similarity results.
+
+### Scope and related chats
 
 `unit="chat"` combines selected messages from each chat. `unit="turn"` analyses
 individual turns. `text="user"` includes your messages. `text="dialogue"` also
@@ -181,13 +234,16 @@ when they exceed 254 model tokens. Token-weighted pooling combines their normali
 embeddings and normalizes the final vector. The recorded recipe identifies this
 processing, and the input fingerprint covers the complete selected text.
 
-Topic and fixed group counts are bounded from 1 to 50. Topic counts above the
-usable units or vocabulary are rejected, and empty factors require fewer topics.
+Fixed topic and group counts are bounded from 1 to 50. NMF and LDA topic counts
+above the usable units or vocabulary are rejected, and empty factors require
+fewer topics. Automatic BERTopic results above 50 themes require a narrower
+selection or a larger minimum group size.
 Topic labels come from keywords. The result records software versions, algorithm,
 seed, selection, source revisions and embedding recipe. Seeds support repeatable
 runs within that environment. Keyword extraction uses Unicode words and bigrams
-with scikit-learn's English stopword list. This is an English-focused baseline.
-Interpretation quality depends on language, writing style and corpus size.
+with scikit-learn's English stopword list. BERTopic also preserves Unicode word
+tokenization. Interpretation quality depends on language, writing style, corpus
+size and the installed embedding model's language coverage for semantic methods.
 Repeated instructions and subagent prompts can appear as themes when they are
 part of the selected dialogue. The controls below refine those inputs explicitly.
 
@@ -231,9 +287,9 @@ saved definition retain every effective control.
 
 | Field | Behavior |
 | --- | --- |
-| `topic_algorithm` | `nmf` or `lda` |
+| `topic_algorithm` | `nmf`, `lda` or optional `bertopic` |
 | `cluster_algorithm` | `auto` preserves the `group_count` dispatch, or choose `hdbscan` or `kmeans` explicitly |
-| `min_cluster_size`, `min_samples` | Optional HDBSCAN controls, validated against the fitted sample |
+| `min_cluster_size`, `min_samples` | HDBSCAN controls for automatic related-chat grouping and automatic BERTopic themes |
 | `projection` | `pca` or `tsne`, with unchanged memberships |
 | `exclude_subagents` | Uses the canonical provider marker |
 | `exclude_repeated_paragraphs` | Removes whitespace-normalized paragraphs of at least 80 characters found in three distinct selected chats, before sampling |
@@ -272,7 +328,7 @@ in `qualification`. All topics and original scores remain available, including
 excluded topics. Surviving mixture weights are never renormalized.
 `members(topic_id, qualifying_only=False)` also exposes weaker associations.
 
-For discovered themes, `representative_units` selects up to three eligible
+For NMF and LDA themes, `representative_units` selects up to three eligible
 examples by cosine similarity between each document's vocabulary vector and
 the fitted topic component. This reduces the prominence of short messages
 whose small amount of evidence happens to belong mostly to one theme. Supplied
@@ -304,7 +360,8 @@ The [Themes guide](../docs/themes.md#analyse-with-python) has worked examples.
 
 `Chart.to_dict()` produces the inline definition used for SVG, PNG and HTML
 exports. Word clouds use native Vega 5 and appear in the result's `vega` field.
-Other charts use Vega-Lite and appear in `vega_lite`. Each topic's word-cloud
+Other charts are constructed and schema-validated through Altair 6, use
+Vega-Lite 6 and appear in `vega_lite`. Each topic's word-cloud
 result is also available in `themes.charts[f"wordcloud:{topic_id}"]`.
 Each datum includes `__mash_row`
 for source-linked interactions. Very small SQL response budgets can omit this
@@ -313,6 +370,10 @@ Supported marks include bars, stacked bars, lines, scatter plots, heatmaps,
 stacked areas and word clouds. Generic word clouds accept up to 25 rows with
 nonempty text and positive finite numeric weights. Exported files contain their
 source provenance and inline data.
+
+The SDK's `Chart` interface is shared across these charts. `to_dict()` includes
+Altair's schema version, inline rows and provenance. Mash applies its own theme
+and keeps caller-configured Altair themes and data transformers unchanged.
 
 Native word-cloud exports require the pinned `vl-convert-python==2.0.0rc7`
 prerelease, whose Canvas 2D support provides the layout engine. SVG and PNG
