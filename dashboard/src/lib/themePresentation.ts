@@ -78,6 +78,9 @@ function chartSpec(
   const plot = spec.spec && typeof spec.spec === "object" ? (spec.spec as VegaChartSpec) : spec;
   const encoding = plot.encoding && typeof plot.encoding === "object" ? plot.encoding : {};
   const labelExpr = `${JSON.stringify(labels)}[datum.label] || datum.label`;
+  const resolve = spec.resolve && typeof spec.resolve === "object" ? spec.resolve : {};
+  const scale =
+    "scale" in resolve && resolve.scale && typeof resolve.scale === "object" ? resolve.scale : {};
   const channels = {
     ...encoding,
     color: {
@@ -121,6 +124,9 @@ function chartSpec(
                   },
                 },
                 spec: { ...plot, encoding: channels },
+                ...(idField === "cluster_id"
+                  ? { resolve: { ...resolve, scale: { ...scale, x: "shared", y: "shared" } } }
+                  : {}),
               }
             : { encoding: channels }),
         }),

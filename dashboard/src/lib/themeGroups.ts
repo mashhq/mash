@@ -15,7 +15,7 @@ export function groupedChart(map: ThemeChart | undefined): ThemeChart | undefine
       ...root,
       facet: { field: "cluster_id", type: "nominal", header: { title: null } },
       columns: 2,
-      resolve: { scale: { x: "independent", y: "independent" } },
+      resolve: { scale: { x: "shared", y: "shared" } },
       spec: { mark, encoding },
     },
   };
