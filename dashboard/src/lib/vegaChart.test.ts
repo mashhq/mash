@@ -42,6 +42,12 @@ describe("Vega-Lite runtime compatibility", () => {
       const themed = themedSpec(definition, host, width, 380, false);
       if (!("facet" in themed)) throw new Error("Expected a Vega-Lite facet chart");
       expect(themed.columns).toBe(width < 560 ? 1 : 2);
+      const independent = { scale: { x: "independent", y: "independent" } };
+      expect(
+        themedSpec({ ...definition, resolve: independent }, host, width, 380, false),
+      ).toMatchObject({
+        resolve: independent,
+      });
       const view = new View(parse(compile(themed).spec, undefined, { ast: true }), {
         expr: expressionInterpreter,
         renderer: "none",
