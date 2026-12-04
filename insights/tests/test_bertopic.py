@@ -98,6 +98,7 @@ def installed(monkeypatch):
 def test_assignments_terms_and_duplicate_text_identities(prepared, installed):
     result = topics(prepared, options(), batch(prepared))
     assert result.score_kind == "assignment"
+    assert result.warnings == []
     assert [topic.matched_units for topic in result.topics] == [4, 4, 4]
     assert all(topic.weighted_units is None for topic in result.topics)
     assert result.unclassified == []
