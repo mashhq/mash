@@ -9,7 +9,27 @@ import sklearn
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 
 from ..errors import AnalyticsError
-from .models import AnalysisOptions, AnalysisProvenance, PreparedAnalysis
+from .cleaning import display_mask
+from .models import AnalysisOptions, AnalysisProvenance, PreparedAnalysis, TopicTerm
+
+
+def terms(components, words, contents: list[str], options: AnalysisOptions):
+    allowed = display_mask(list(words), contents, options.controls)
+    order = [
+        index
+        for index in np.argsort(-components, kind="stable")
+        if components[index] > 0 and allowed[index]
+    ]
+    total = components.sum()
+    measured = (
+        [
+            TopicTerm(term=str(words[index]), weight=float(components[index] / total))
+            for index in order[:25]
+        ]
+        if total > 0
+        else []
+    )
+    return [str(words[index]) for index in order[:6]], measured
 
 
 def provenance(

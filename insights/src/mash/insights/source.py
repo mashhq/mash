@@ -1,5 +1,7 @@
 """Bounded invocation of the canonical Rust snapshot reader."""
 
+from __future__ import annotations
+
 import subprocess
 import threading
 import time

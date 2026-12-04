@@ -97,6 +97,7 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
         titles = {
             "weighted_units": f"{unit} contribution",
             "unit_count": f"{unit}s",
+            "matched_units": f"{unit}s",
             "label": None,
             "period": None,
         }

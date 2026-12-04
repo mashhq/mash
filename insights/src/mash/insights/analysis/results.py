@@ -43,7 +43,7 @@ class TopicResult(Record):
     provenance: AnalysisProvenance
     warnings: list[str] = Field(default_factory=list)
     charts: dict[str, QueryResult] = Field(default_factory=dict)
-    score_kind: Literal["mixture", "cosine_similarity"] = "mixture"
+    score_kind: Literal["mixture", "cosine_similarity", "assignment"] = "mixture"
     unclassified: list[Member] = Field(default_factory=list)
     focus_excluded: list[ScoredMember] = Field(default_factory=list)
     preparation_changes: PreparationChanges = Field(default_factory=PreparationChanges)
@@ -62,7 +62,7 @@ class TopicResult(Record):
             )
         if not topic.terms:
             filtered = (
-                self.score_kind == "cosine_similarity"
+                self.score_kind != "mixture"
                 or self.provenance.request.controls.label_exclude_terms
                 or self.provenance.request.controls.label_exclude_paths
             )
@@ -157,18 +157,14 @@ class TopicResult(Record):
     def table(self, *, presentation: AnalysisPresentation | None = None) -> QueryResult:
         presentation = presentation_for(self.charts, presentation)
         topics = self.visible_topics(presentation)
-        value = (
-            "matched_units"
-            if self.score_kind == "cosine_similarity"
-            else "weighted_units"
-        )
+        value = "matched_units" if self.score_kind != "mixture" else "weighted_units"
         return chart_table(
             [
                 ("topic_id", "VARCHAR"),
                 ("label", "VARCHAR"),
                 (
                     value,
-                    "BIGINT" if self.score_kind == "cosine_similarity" else "DOUBLE",
+                    "BIGINT" if self.score_kind != "mixture" else "DOUBLE",
                 ),
             ],
             [
@@ -176,7 +172,7 @@ class TopicResult(Record):
                     topic.id,
                     topic.label,
                     topic.matched_units
-                    if self.score_kind == "cosine_similarity"
+                    if self.score_kind != "mixture"
                     else topic.weighted_units,
                 ]
                 for topic in topics
@@ -205,12 +201,13 @@ class TopicResult(Record):
         presentation = presentation_for(self.charts, presentation)
         topics = self.visible_topics(presentation)
         categories = self.score_kind == "cosine_similarity"
-        value = "matched_units" if categories else "weighted_units"
+        counts = self.score_kind != "mixture"
+        value = "matched_units" if counts else "weighted_units"
         for topic in topics:
             for member, weight in zip(
                 self.units, self.topic_weights[topic.id], strict=True
             ):
-                if categories:
+                if counts:
                     threshold = (
                         topic.qualification.threshold
                         if topic.qualification
@@ -233,10 +230,10 @@ class TopicResult(Record):
                 ("period", "DATE"),
                 ("topic_id", "VARCHAR"),
                 ("label", "VARCHAR"),
-                (value, "BIGINT" if categories else "DOUBLE"),
+                (value, "BIGINT" if counts else "DOUBLE"),
             ],
             [
-                [period, topic, labels[topic], int(total) if categories else total]
+                [period, topic, labels[topic], int(total) if counts else total]
                 for (period, topic), total in sorted(totals.items())
             ],
             self.provenance,
@@ -250,13 +247,21 @@ class TopicResult(Record):
             ),
             presentation,
         )
-        result.warnings.append(
-            "Matching units are counted in every period containing selected dialogue; "
-            "categories can overlap."
-            if categories
-            else "Each unit contributes its topic weight in every period "
-            "containing selected dialogue; totals may exceed the summary."
-        )
+        if self.score_kind == "assignment":
+            result.warnings.append(
+                "Assigned units are counted in every period containing selected "
+                "dialogue; totals across periods may exceed the summary."
+            )
+        elif categories:
+            result.warnings.append(
+                "Matching units are counted in every period containing selected "
+                "dialogue; categories can overlap."
+            )
+        else:
+            result.warnings.append(
+                "Each unit contributes its topic weight in every period "
+                "containing selected dialogue; totals may exceed the summary."
+            )
         return result
 
 

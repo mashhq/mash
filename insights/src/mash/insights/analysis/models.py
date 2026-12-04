@@ -69,13 +69,19 @@ class AnalysisOptions(Record):
     sample_size: Annotated[int, Field(ge=1, le=100_000)] | None = None
     seed: Annotated[int, Field(ge=0, le=2**32 - 1)] = 0
     limits: AnalysisLimits = Field(default_factory=AnalysisLimits)
-    topic_count: Annotated[int, Field(ge=1, le=50)] = 8
+    topic_count: Annotated[int, Field(ge=1, le=50)] | Literal["auto"] = 8
     group_count: Annotated[int, Field(ge=1, le=50)] | Literal["auto"] = "auto"
     embeddings: LocalEmbeddings = Field(default_factory=LocalEmbeddings)
     controls: AnalysisControls = Field(default_factory=AnalysisControls)
 
     @model_validator(mode="after")
     def turn_units(self) -> AnalysisOptions:
+        if (
+            self.topic_count == "auto"
+            and self.controls.topic_algorithm != "bertopic"
+            and not self.controls.categories
+        ):
+            raise ValueError("Automatic topic count requires BERTopic.")
         if self.selection.turns is not None and self.unit != "turn":
             raise ValueError("Selecting turns requires turn analysis.")
         if self.action == "clusters":
@@ -96,6 +102,7 @@ class AnalysisOptions(Record):
     def needs_embeddings(self) -> bool:
         return self.action in {"topics", "clusters"} and (
             self.action == "clusters"
+            or self.controls.topic_algorithm == "bertopic"
             or self.controls.focus is not None
             or bool(self.controls.categories)
         )
