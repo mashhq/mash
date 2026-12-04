@@ -1133,6 +1133,7 @@ export interface components {
             color?: string | null;
             color_domain?: string[] | null;
             facet?: string | null;
+            layout?: components["schemas"]["ChartLayout"] | null;
             title?: string | null;
             type: components["schemas"]["ChartKind"];
             x: string;
@@ -1140,6 +1141,8 @@ export interface components {
         };
         /** @enum {string} */
         ChartKind: "stacked_area" | "bar" | "line" | "scatter" | "heatmap" | "stacked_bar" | "wordcloud";
+        /** @enum {string} */
+        ChartLayout: "regions";
         Chat: {
             chat_id: string;
             /** Format: int64 */
