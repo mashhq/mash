@@ -110,6 +110,7 @@ class ChartSpec(Record):
     color_domain: Annotated[list[str], Field(max_length=100)] | None = None
     title: Annotated[str, Field(max_length=1000)] | None = None
     facet: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    layout: Literal["regions"] | None = None
 
 
 class Column(Record):
