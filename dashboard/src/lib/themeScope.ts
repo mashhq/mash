@@ -1,5 +1,10 @@
 import type { InsightFilters } from "./insightQueries";
-import { defaultThemeControls, parseThemeControls, type ThemePresentation } from "./themeControls";
+import {
+  defaultThemeControls,
+  parseThemeControls,
+  type ThemeControls,
+  type ThemePresentation,
+} from "./themeControls";
 import type { ThemeOptions, ThemeResult, ThemeSelection } from "./themes";
 
 export function defaultThemeOptions(): ThemeOptions {
@@ -16,6 +21,28 @@ export function defaultThemeOptions(): ThemeOptions {
     topic_count: 8,
     group_count: "auto",
     seed: 0,
+    controls: { ...defaultThemeControls(), qualification: startingThemeQualification({}) },
+  };
+}
+export function startingThemeQualification(
+  selection: ThemeSelection,
+): ThemeControls["qualification"] {
+  const refs = selection.turns ?? selection.chats;
+  const chatCount = refs
+    ? new Set(refs.map((ref) => JSON.stringify([ref.source_id, ref.chat_id]))).size
+    : null;
+  if (chatCount === 1) return { min_chats: 1, min_days: 0, min_projects: 0, min_weight: 0.2 };
+  const start = Date.parse(selection.start ?? "");
+  const end = Date.parse(selection.end ?? "");
+  const days =
+    Number.isFinite(start) && Number.isFinite(end)
+      ? Math.max(1, Math.floor((end - 1) / 86_400_000) - Math.floor(start / 86_400_000) + 1)
+      : 2;
+  return {
+    min_chats: Math.min(3, chatCount || 3),
+    min_days: Math.min(2, days),
+    min_projects: 1,
+    min_weight: 0.2,
   };
 }
 export function sameThemeOptions(left: ThemeOptions, right: ThemeOptions): boolean {

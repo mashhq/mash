@@ -98,7 +98,7 @@ describe("word-cloud presentation", () => {
     expect(
       sameThemeOptions(options, {
         ...options,
-        controls: defaultThemeControls(),
+        controls: { ...defaultThemeControls(), ...options.controls },
         sample_size: null,
       }),
     ).toBe(true);
@@ -114,7 +114,7 @@ describe("word-cloud presentation", () => {
         {
           ...options,
           group_count: 3,
-          controls: { ...defaultThemeControls(), cluster_algorithm: "kmeans" },
+          controls: { ...defaultThemeControls(), ...options.controls, cluster_algorithm: "kmeans" },
         },
       ),
     ).toBe(true);

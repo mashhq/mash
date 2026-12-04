@@ -85,10 +85,13 @@ describe("Themes boundary", () => {
     const result = parseThemeResult(themeFixture(options, now));
     expect(result.kind).toBe("topics");
     for (const summary of result.summaries) {
-      const members = result.memberships[summary.id] ?? [];
+      const members = result.all_memberships[summary.id] ?? [];
       expect(members.every((member) => member.ref.source_id && member.ref.chat_id)).toBe(true);
       expect(members.reduce((sum, member) => sum + (member.weight ?? 0), 0)).toBeCloseTo(
         summary.value,
+      );
+      expect(result.memberships[summary.id]?.every((member) => (member.weight ?? 0) >= 0.2)).toBe(
+        true,
       );
     }
     expect(result.charts.timeline?.vega_lite?.$schema).toContain("vega-lite/v5");

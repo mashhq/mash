@@ -27,7 +27,9 @@ describe("Themes controls", () => {
   it("loads old requests and presentation with compatible defaults", () => {
     expect(parseThemeControls(undefined)).toEqual(defaultThemeControls());
     expect(parseThemePresentation(undefined)).toEqual(defaultThemePresentation());
-    expect(parseThemeOptions(options).controls).toBeUndefined();
+    const legacy = { ...options };
+    delete legacy.controls;
+    expect(parseThemeOptions(legacy).controls).toBeUndefined();
   });
   it("round trips every control and preserves stable category identity", () => {
     const controls = {

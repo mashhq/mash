@@ -106,8 +106,8 @@ function apply(): void {
     <div class="filters">
       <label>From<input type="date" bind:value={filters.since} /></label><label>Through<input type="date" bind:value={filters.until} /></label>
       <label>Project<input placeholder="All projects" bind:value={filters.project} /></label>
-      <label>Agent<Select.Root type="single" bind:value={filters.agent}><Select.Trigger aria-label="Agent">{Object.entries(agents).find(([id]) => id === filters.agent)?.[1].name ?? "All agents"}</Select.Trigger><Select.Content><Select.Item value="" label="All agents" />{#each Object.entries(agents) as [id, agent] (id)}<Select.Item value={id} label={agent.name} />{/each}</Select.Content></Select.Root></label>
-      <label>Machine<Select.Root type="single" bind:value={source}><Select.Trigger aria-label="Machine">{machines.find((item) => item.id === source)?.node ?? "All machines"}</Select.Trigger><Select.Content><Select.Item value="" label="All machines" />{#each machines as item (item.id)}<Select.Item value={item.id} label={item.node} />{/each}</Select.Content></Select.Root></label>
+      <label>Agent<Select.Root type="single" bind:value={filters.agent}><Select.Trigger aria-label="Agent">{Object.entries(agents).find(([id]) => id === filters.agent)?.[1].name ?? "All agents"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="" label="All agents" />{#each Object.entries(agents) as [id, agent] (id)}<Select.Item value={id} label={agent.name} />{/each}</Select.Content></Select.Root></label>
+      <label>Machine<Select.Root type="single" bind:value={source}><Select.Trigger aria-label="Machine">{machines.find((item) => item.id === source)?.node ?? "All machines"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="" label="All machines" />{#each machines as item (item.id)}<Select.Item value={item.id} label={item.node} />{/each}</Select.Content></Select.Root></label>
     </div>
     {#if mode !== "all"}
       <p>These filters help find chats. The analysis will use the complete chats you select.</p>
@@ -118,8 +118,8 @@ function apply(): void {
       <p>{selected.length} selected{choices.data?.truncated ? " · The catalog contains the first 10,000 indexed chats." : ""}</p>
     {/if}
     <div class="filters">
-      {#if mode !== "one"}<label>Compare<Select.Root type="single" value={unit} onValueChange={(value) => { if (value === "chat" || value === "turn") unit = value; }}><Select.Trigger aria-label="Analysis unit">{unit === "chat" ? "Whole chats" : "Individual turns"}</Select.Trigger><Select.Content><Select.Item value="chat" label="Whole chats" /><Select.Item value="turn" label="Individual turns" /></Select.Content></Select.Root></label>{/if}
-      <label>Include<Select.Root type="single" value={text} onValueChange={(value) => { if (value === "user" || value === "dialogue") text = value; }}><Select.Trigger aria-label="Text to analyse">{text === "user" ? "Your messages" : "Full dialogue"}</Select.Trigger><Select.Content><Select.Item value="user" label="Your messages" /><Select.Item value="dialogue" label="Full dialogue" /></Select.Content></Select.Root></label>
+      {#if mode !== "one"}<label>Compare<Select.Root type="single" value={unit} onValueChange={(value) => { if (value === "chat" || value === "turn") unit = value; }}><Select.Trigger aria-label="Analysis unit">{unit === "chat" ? "Whole chats" : "Individual turns"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="chat" label="Whole chats" /><Select.Item value="turn" label="Individual turns" /></Select.Content></Select.Root></label>{/if}
+      <label>Include<Select.Root type="single" value={text} onValueChange={(value) => { if (value === "user" || value === "dialogue") text = value; }}><Select.Trigger aria-label="Text to analyse">{text === "user" ? "Your messages" : "Full dialogue"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="user" label="Your messages" /><Select.Item value="dialogue" label="Full dialogue" /></Select.Content></Select.Root></label>
     </div>
     <button class="btn p apply" type="button" disabled={mode !== "all" && selected.length === 0} onclick={apply}>Use this selection</button>
   </Dialog.Content>

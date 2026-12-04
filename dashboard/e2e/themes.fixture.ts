@@ -1,6 +1,11 @@
 import type { Page } from "@playwright/test";
 
-export async function fixture(page: Page, longTitle = "", quality = false): Promise<void> {
+export async function fixture(
+  page: Page,
+  longTitle = "",
+  quality = false,
+  legacy = false,
+): Promise<void> {
   await page.addInitScript(() => {
     let change: ((event: MessageEvent) => void) | undefined;
     class Events {
@@ -28,7 +33,7 @@ export async function fixture(page: Page, longTitle = "", quality = false): Prom
     if (["/api/insights/chats", "/api/insights/analysis", "/api/insights/reports"].includes(path)) {
       const body: unknown = route.request().postDataJSON();
       const response = await page.evaluate(
-        async ({ path, body, longTitle, quality }) => {
+        async ({ path, body, longTitle, quality, legacy }) => {
           const fixturePath = "/src/demo/themes.ts";
           const modelPath = "/src/lib/themes.ts";
           const fixtures = await import(/* @vite-ignore */ fixturePath);
@@ -42,7 +47,7 @@ export async function fixture(page: Page, longTitle = "", quality = false): Prom
               result.preparation_changes = {
                 runtime_notices: options.controls?.exclude_runtime_notices ? 4 : 0,
               };
-              const representative = result.units?.at(-1);
+              const representative = result.units?.[result.topics?.length];
               if (representative) {
                 representative.title = "Selected representative";
                 result.units[0].title = "Highest mixture member";
@@ -53,13 +58,43 @@ export async function fixture(page: Page, longTitle = "", quality = false): Prom
             if (longTitle && result.units?.length) result.units[0].title = longTitle;
             return result;
           }
+          if (request?.action === "list" && legacy && fixtures.themeSavedFixtures().length === 0) {
+            fixtures.themeDemo(
+              path,
+              {
+                action: "save",
+                definition: {
+                  name: "Older saved view",
+                  collection: "Themes",
+                  scope: "local",
+                  analysis: {
+                    action: "topics",
+                    unit: "chat",
+                    text: "user",
+                    selection: {},
+                    topic_count: 8,
+                    group_count: "auto",
+                    seed: 0,
+                  },
+                  sql: null,
+                  parameters: {},
+                  period: null,
+                  time_zone: "UTC",
+                  chart: null,
+                  show_legend: true,
+                  refresh: "manual",
+                },
+              },
+              Date.now(),
+            );
+          }
           if (request?.action === "list")
             return { reports: fixtures.themeSavedFixtures(), deleted: null };
           return (
             fixtures.themeDemo(path, request, Date.now())?.body ?? { reports: [], deleted: null }
           );
         },
-        { path, body, longTitle, quality },
+        { path, body, longTitle, quality, legacy },
       );
       return route.fulfill({ json: response });
     }

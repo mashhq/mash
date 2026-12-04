@@ -34,7 +34,9 @@ const { Story } = defineMeta({
 <Story name="Input phone" args={{ initialSection: "input" }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Focus" args={{ initialSection: "focus" }} />
 <Story name="Words and paths" args={{ initialSection: "words" }} />
-<Story name="Qualification" args={{ initialSection: "qualification" }} />
+<Story name="Qualification" args={{ initialSection: "qualification", options: { ...options, controls: { ...options.controls, categories: [] } } }} />
+<Story name="One chat qualification" args={{ initialSection: "qualification", options: { ...options, unit: "turn", selection: { chats: [{ source_id: "demo-laptop", chat_id: "release-0-2" }] }, controls: { ...options.controls, categories: [], qualification: { min_chats: 1, min_days: 0, min_projects: 0, min_weight: 0.2 } } } }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
+<Story name="Older saved qualification" args={{ initialSection: "qualification", options: { ...options, controls: defaultThemeControls() } }} />
 <Story name="Categories" args={{ initialSection: "categories" }} />
 <Story name="Method" args={{ initialSection: "method", options: { ...options, action: "clusters", controls: { ...options.controls, categories: [] } } }} />
 <Story name="Display" args={{ initialSection: "display" }} />

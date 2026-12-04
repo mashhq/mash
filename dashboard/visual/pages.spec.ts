@@ -66,7 +66,7 @@ const shots: readonly Shot[] = [
       await page.getByRole("button", { name: "See themes", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
       await expect(page.locator(".cloud-plot svg text").first()).toHaveText("tests");
-      await expect(page.locator(".cloud-thumbnail svg")).toHaveCount(8);
+      await expect(page.locator(".cloud-thumbnail svg")).toHaveCount(7);
     },
   },
   { name: "search", route: "#/search?q=checkout", shows: "Fix the flaky checkout test" },

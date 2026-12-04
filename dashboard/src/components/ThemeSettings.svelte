@@ -203,7 +203,8 @@ function apply(): void {
         {:else if section === "qualification"}
           <p>A theme qualifies when its supporting dialogue meets every condition. You can inspect excluded themes after the run.</p>
           <div class="fields"><label>Minimum chats<input type="number" min="1" max="100000" bind:value={controls.qualification.min_chats} required /></label><label>Minimum active days<input type="number" min="0" max="100000" bind:value={controls.qualification.min_days} required /></label><label>Minimum projects<input type="number" min="0" max="100000" bind:value={controls.qualification.min_projects} required /></label><label>Minimum association<input type="number" min="0" max="1" step="0.01" bind:value={controls.qualification.min_weight} required /></label></div>
-          <p>Support counts distinct chats, UTC days and known projects. Association is a theme's share of a chat or turn. For your categories, it is cosine similarity and also respects the category threshold.</p>
+          <p>Support counts distinct chats, UTC days and known projects. Zero days or projects means any.</p>
+          <p>{#if mode === "categories"}A chat or turn counts as support when its cosine similarity reaches both the minimum association and category thresholds.{:else if controls.qualification.min_weight === 0}Any positive topic weight counts as support.{:else}A chat or turn counts as support when this theme has at least {Math.round(controls.qualification.min_weight * 100)}% of its topic weight. Lower-scoring matches remain available under View all.{/if}</p>
         {:else if section === "categories"}
           <ToggleGroup.Root type="single" value={mode} onValueChange={(value) => { if (value) mode = value; }} aria-label="Theme discovery"><ToggleGroup.Item value="discover">Discover themes</ToggleGroup.Item><ToggleGroup.Item value="categories">Use my categories</ToggleGroup.Item></ToggleGroup.Root>
           {#if mode === "categories"}
