@@ -15,7 +15,8 @@ test("Themes entry renders both previews and evidence stays source-linked", asyn
   await page.getByRole("button", { name: "See themes", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
   await expect(page.locator(".cloud-plot svg")).toHaveCount(1);
-  await expect(page.locator(".cloud-thumbnail svg")).toHaveCount(8);
+  // The eighth demo topic has only two supporting chats in the default period.
+  await expect(page.locator(".cloud-thumbnail svg")).toHaveCount(7);
   await expect(page.locator(".cloud-plot svg text").first()).toHaveText("tests");
   await page.getByRole("radio", { name: /schema · migration,.*weight/ }).click();
   await expect(page.locator(".stage-heading")).toContainText("schema · migration");

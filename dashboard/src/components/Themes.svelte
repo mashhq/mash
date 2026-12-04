@@ -16,7 +16,12 @@ import { stableRead } from "../lib/queries";
 import { defaultThemePresentation, type ThemePresentation } from "../lib/themeControls";
 import { sameThemeSources } from "../lib/themePresentation";
 import { type SavedTheme, themeReportAction } from "../lib/themeReports";
-import { defaultThemeOptions, sameThemeOptions, scopeLabel } from "../lib/themeScope";
+import {
+  defaultThemeOptions,
+  sameThemeOptions,
+  scopeLabel,
+  startingThemeQualification,
+} from "../lib/themeScope";
 import {
   previewThemes,
   runThemes,
@@ -33,6 +38,8 @@ import ThemeSettings from "./ThemeSettings.svelte";
 let { scope }: { scope: "local" | "shared" } = $props();
 const client = useQueryClient();
 let options = $state(defaultThemeOptions());
+let automaticQualification = $state(true);
+let automaticTopicCount = $state(true);
 let submitted = $state<ThemeOptions | null>(null);
 let displayed = $state<ThemeResult | null>(null);
 let previous = $state<ThemeResult | null>(null);
@@ -52,6 +59,15 @@ let failure = $state("");
 let deleting = $state<SavedTheme | null>(null);
 let generation = 0;
 let lastAnalysis: ThemeResult | null = null;
+const preparationEnabled = $derived(
+  options.controls &&
+    (options.controls.exclude_subagents ||
+      options.controls.exclude_repeated_paragraphs ||
+      options.controls.exclude_runtime_notices ||
+      options.controls.exclude_paths ||
+      options.controls.exclude_terms.length ||
+      options.controls.focus),
+);
 const preview = createQuery(() => ({
   ...stableRead,
   queryKey: ["insights", "theme-preview", scope, options],
@@ -113,25 +129,37 @@ function run(next: ThemeOptions): void {
 function changeScope(next: ThemeOptions): void {
   generation += 1;
   void client.cancelQueries({ queryKey: ["insights", "themes", scope] });
-  options = next;
+  options = scopeDefaults(next);
   displayed = null;
   previous = null;
   submitted = null;
   busy = false;
   failure = "";
 }
+function scopeDefaults(next: ThemeOptions): ThemeOptions {
+  if (!automaticQualification || !next.controls) return next;
+  return {
+    ...next,
+    controls: { ...next.controls, qualification: startingThemeQualification(next.selection) },
+  };
+}
 function start(action: "topics" | "clusters"): void {
   const count = preview.data?.coverage.attempted_units ?? options.topic_count;
   run({
     ...options,
     action,
-    topic_count: options.controls ? options.topic_count : Math.max(1, Math.min(8, count)),
+    topic_count: automaticTopicCount ? Math.max(1, Math.min(8, count)) : options.topic_count,
     ...(action === "clusters" && options.controls
       ? { controls: { ...options.controls, categories: [] } }
       : {}),
   });
 }
 function applySettings(next: ThemeOptions, nextPresentation: ThemePresentation): void {
+  if (
+    JSON.stringify(next.controls?.qualification) !== JSON.stringify(options.controls?.qualification)
+  )
+    automaticQualification = false;
+  if (next.topic_count !== options.topic_count) automaticTopicCount = false;
   presentation = nextPresentation;
   const changed = !sameThemeOptions(next, options);
   options = next;
@@ -150,7 +178,7 @@ function reanalyse(members: readonly ThemeMember[], action: "topics" | "clusters
     topic_count: Math.max(1, Math.min(8, refs.length)),
   };
   displayed = null;
-  run(next);
+  run(scopeDefaults(next));
 }
 async function reportAction(
   action: "get" | "refresh" | "delete",
@@ -181,6 +209,8 @@ async function reportAction(
     else {
       const saved = response[0];
       if (saved) {
+        automaticQualification = false;
+        automaticTopicCount = false;
         options = saved.definition.analysis;
         presentation = saved.definition.analysis_presentation ?? defaultThemePresentation();
         previous = null;
@@ -251,7 +281,7 @@ async function save(): Promise<void> {
     <div class="refine"><button class="btn" type="button" onclick={() => { settingsSection = ""; settingsOpen = true; }}><Icon icon={SlidersHorizontalIcon} size={16} />Refine</button><button class="btn" type="button" onclick={() => { options = { ...options, action: "topics" }; settingsSection = "categories"; settingsOpen = true; }}>Use my categories</button>{#if options.controls?.categories.length}<span>{options.controls.categories.length} categories configured</span>{/if}</div>
     <QueryError title="Could not check the selection" query={preview} />
     {#if preview.data?.coverage.attempted_units === 0}<p class="notice">No usable dialogue in this selection. Try a wider date range or another chat.</p>{/if}
-    {#if options.controls && preview.data}<p>{preview.data.coverage.attempted_units} {options.unit}s ready to analyse{options.controls.focus ? " before the focus filter" : ""}. {preview.data.coverage.subagent_excluded_units} subagent {options.unit}s excluded. {preview.data.preparation_changes.repeated_paragraphs} repeated passages removed. {preview.data.preparation_changes.runtime_notices} runtime notices removed.</p>{/if}
+    {#if preparationEnabled && preview.data}<p>{preview.data.coverage.attempted_units} {options.unit}s ready to analyse{options.controls?.focus ? " before the focus filter" : ""}. {preview.data.coverage.subagent_excluded_units} subagent {options.unit}s excluded. {preview.data.preparation_changes.repeated_paragraphs} repeated passages removed. {preview.data.preparation_changes.runtime_notices} runtime notices removed.</p>{/if}
     <div class="cards"><ThemeCard kind="topics" categories={!!options.controls?.categories.length} disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("topics")} /><ThemeCard kind="clusters" unit={options.unit} disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("clusters")} /></div>
     <div class="one-chat"><Icon icon={ChatCircleIcon} size={22} /><div><strong>Explore one conversation</strong><p>Find the themes and related turns inside a chat.</p></div><button class="btn" type="button" onclick={() => { oneChat = true; scopeOpen = true; }}>Choose a chat</button></div>
     <section class="saved"><h3>Saved views</h3><QueryError title="Could not load saved views" query={saved} />{#if saved.isPending}<p role="status">Loading saved views…</p>{:else if !saved.data?.length}<p>Save a view after exploring to come back to it here.</p>{:else}<div class="saved-grid">{#each saved.data as report (report.id)}<article><div class="saved-title"><h4>{report.definition.name}</h4><button class="btn icon sm" type="button" aria-label={`Delete ${report.definition.name}`} disabled={busy} onclick={() => deleting = report}><Icon icon={TrashIcon} size={15} /></button></div><p>{report.definition.analysis.action === "topics" ? "Recurring themes" : "Related chats"} · {report.definition.analysis.text === "user" ? "Your messages" : "Full dialogue"}</p><p>{report.definition.period?.mode === "rolling" ? `Last ${report.definition.period.days} days` : scopeLabel(report.definition.analysis)}</p><small>{report.needs_refresh ? "Ready to refresh" : `Updated ${new Date(report.updated_at).toLocaleDateString()}`}</small><div class="saved-actions"><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("get", report)}>Open</button><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("refresh", report)}><Icon icon={ArrowClockwiseIcon} size={15} />Refresh</button></div></article>{/each}</div>{/if}</section>
