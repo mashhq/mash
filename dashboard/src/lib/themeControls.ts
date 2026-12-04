@@ -110,12 +110,7 @@ export function parseThemeControls(value: unknown): ThemeControls {
   const categories = entries.map((entry) => {
     const category = object(entry);
     const id = boundedText(category.id, 128);
-    if (
-      Array.from(id).some(
-        (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
-      )
-    )
-      throw new Error("Mash returned an invalid category ID.");
+    if (/\p{Cc}/u.test(id)) throw new Error("Mash returned an invalid category ID.");
     return {
       id,
       name: boundedText(category.name, 200),

@@ -89,6 +89,14 @@ describe("Themes controls", () => {
     expect(parseThemeControls({ exclude_terms: ["🌱".repeat(200)] }).exclude_terms).toHaveLength(1);
     expect(() => parseThemeControls({ exclude_terms: ["🌱".repeat(201)] })).toThrow();
   });
+  it.each(["\u0000", "\u007f", "\u0080", "\u0085", "\u009f"])(
+    "rejects category IDs containing Unicode control character %j",
+    (control) => {
+      expect(() =>
+        parseThemeControls({ categories: [{ id: `a${control}b`, name: "A", description: "B" }] }),
+      ).toThrow("category ID");
+    },
+  );
   it("rejects duplicate presentation signatures", () => {
     expect(() =>
       parseThemePresentation({
