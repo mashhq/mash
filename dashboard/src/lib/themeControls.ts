@@ -7,7 +7,7 @@ interface ThemeCategory {
   examples: string[];
 }
 export interface ThemeControls {
-  topic_algorithm: "nmf" | "lda";
+  topic_algorithm: "nmf" | "lda" | "bertopic";
   cluster_algorithm: "auto" | "hdbscan" | "kmeans";
   min_cluster_size: number | null;
   min_samples: number | null;
@@ -121,7 +121,7 @@ export function parseThemeControls(value: unknown): ThemeControls {
   if (new Set(categories.map((entry) => entry.id)).size !== categories.length)
     throw new Error("Mash returned duplicate category IDs.");
   return {
-    topic_algorithm: choice(row.topic_algorithm, ["nmf", "lda"], "nmf"),
+    topic_algorithm: choice(row.topic_algorithm, ["nmf", "lda", "bertopic"], "nmf"),
     cluster_algorithm: choice(row.cluster_algorithm, ["auto", "hdbscan", "kmeans"], "auto"),
     min_cluster_size:
       row.min_cluster_size == null ? null : number(row.min_cluster_size, 2, 2, 100000),

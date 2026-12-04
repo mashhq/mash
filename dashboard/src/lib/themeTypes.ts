@@ -30,7 +30,7 @@ export interface ThemeOptions {
   readonly unit: "chat" | "turn";
   readonly text: "user" | "dialogue";
   readonly selection: ThemeSelection;
-  readonly topic_count: number;
+  readonly topic_count: number | "auto";
   readonly group_count: "auto" | number;
   readonly seed: number;
   readonly sample_size?: number | null;
@@ -121,7 +121,7 @@ export interface ThemeResult {
     readonly seed: number;
     readonly perplexity: number | null;
   } | null;
-  readonly score_kind: "mixture" | "cosine_similarity";
+  readonly score_kind: "mixture" | "cosine_similarity" | "assignment";
   readonly preparation_changes: PreparationChanges;
   readonly focus_excluded: readonly { readonly member: ThemeMember; readonly similarity: number }[];
   readonly kind: "topics" | "clusters";

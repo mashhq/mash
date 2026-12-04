@@ -144,11 +144,14 @@ function scopeDefaults(next: ThemeOptions): ThemeOptions {
   };
 }
 function start(action: "topics" | "clusters"): void {
-  const count = preview.data?.coverage.attempted_units ?? options.topic_count;
+  const count = preview.data?.coverage.attempted_units ?? 8;
   run({
     ...options,
     action,
-    topic_count: automaticTopicCount ? Math.max(1, Math.min(8, count)) : options.topic_count,
+    topic_count:
+      automaticTopicCount && options.topic_count !== "auto"
+        ? Math.max(1, Math.min(8, count))
+        : options.topic_count,
     ...(action === "clusters" && options.controls
       ? { controls: { ...options.controls, categories: [] } }
       : {}),
@@ -171,11 +174,11 @@ function reanalyse(members: readonly ThemeMember[], action: "topics" | "clusters
     (displayed?.unit ?? options.unit) === "turn"
       ? { turns: refs }
       : { chats: refs.map(({ source_id, chat_id }) => ({ source_id, chat_id })) };
-  const next = {
+  const next: ThemeOptions = {
     ...(displayed?.provenance.request ?? options),
     action,
     selection,
-    topic_count: Math.max(1, Math.min(8, refs.length)),
+    topic_count: options.topic_count === "auto" ? "auto" : Math.max(1, Math.min(8, refs.length)),
   };
   displayed = null;
   run(scopeDefaults(next));

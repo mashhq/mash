@@ -2,6 +2,7 @@
 import { defineMeta } from "@storybook/addon-svelte-csf";
 import { defaultThemePresentation } from "../lib/themeControls";
 import {
+  themeAssignmentResult,
   themeCategoryResult,
   themeClusterResult,
   themeExcludedResult,
@@ -42,6 +43,10 @@ const comparisonResult = {
   ),
 };
 
+const unassignedMembers = (Object.values(themeAssignmentResult.all_memberships)[0] ?? []).map(
+  (member) => ({ ...member, weight: null }),
+);
+
 const { Story } = defineMeta({
   title: "Blocks/ThemeResult",
   component: ThemeResult,
@@ -58,6 +63,9 @@ const { Story } = defineMeta({
 });
 </script>
 <Story name="Recurring themes" />
+<Story name="Semantic themes" args={{ result: themeAssignmentResult }} />
+<Story name="Semantic themes phone" args={{ result: themeAssignmentResult }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
+<Story name="No semantic groups" args={{ result: { ...themeAssignmentResult, summaries: [], memberships: { unclassified: unassignedMembers }, coverage: { ...themeAssignmentResult.coverage, unclassified_units: unassignedMembers.length }, charts: {} } }} />
 <Story name="No representative examples" args={{ result: { ...themeTopicResult, summaries: themeTopicResult.summaries.map((summary) => ({ ...summary, representative_units: [] })) } }} />
 <Story name="Multicolor clouds" args={{ presentation: { ...defaultThemePresentation(), wordcloud_color_mode: "multicolor" } }} />
 <Story name="Custom word colors" args={{ presentation: { ...defaultThemePresentation(), word_colors: [{ term: "tests", color: wordcloudPalette[1] ?? "" }, { term: "reliability", color: wordcloudPalette[2] ?? "" }] } }} />

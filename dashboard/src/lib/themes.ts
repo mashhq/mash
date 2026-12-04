@@ -50,9 +50,17 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
   if (row.text !== "user" && row.text !== "dialogue") throw new Error("Unsupported analysis text.");
   const limits = row.limits == null ? null : object(row.limits);
   const embeddings = row.embeddings == null ? null : object(row.embeddings);
+  const controls = row.controls === undefined ? undefined : parseThemeControls(row.controls);
+  const topicCount = row.topic_count === "auto" ? "auto" : numeric(row.topic_count ?? 8);
+  if (
+    topicCount === "auto"
+      ? controls?.topic_algorithm !== "bertopic" && !controls?.categories.length
+      : !Number.isInteger(topicCount) || topicCount < 1 || topicCount > 50
+  )
+    throw new Error("Mash returned an invalid theme count.");
   return {
     action: row.action,
-    ...(row.controls === undefined ? {} : { controls: parseThemeControls(row.controls) }),
+    ...(controls === undefined ? {} : { controls }),
     ...(limits
       ? {
           limits: {
@@ -73,7 +81,7 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
       : {}),
     unit: row.unit,
     text: row.text,
-    topic_count: numeric(row.topic_count ?? 8),
+    topic_count: topicCount,
     group_count:
       row.group_count === "auto" || row.group_count == null ? "auto" : numeric(row.group_count),
     seed: numeric(row.seed ?? 0),
@@ -204,7 +212,7 @@ export function parseThemeResult(value: unknown): ThemeResult {
   if (projection && projection.method !== "pca" && projection.method !== "tsne")
     throw new Error("Unsupported map projection.");
   const scoreKind = row.score_kind ?? "mixture";
-  if (scoreKind !== "mixture" && scoreKind !== "cosine_similarity")
+  if (scoreKind !== "mixture" && scoreKind !== "cosine_similarity" && scoreKind !== "assignment")
     throw new Error("Unsupported theme score.");
   const summaries = list(row.kind === "topics" ? row.topics : row.clusters).map((value) => {
     const item = object(value);
@@ -220,9 +228,9 @@ export function parseThemeResult(value: unknown): ThemeResult {
       terms: row.kind === "topics" ? topicTerms(item.terms) : [],
       value: numeric(
         row.kind === "topics"
-          ? scoreKind === "cosine_similarity"
-            ? item.matched_units
-            : item.weighted_units
+          ? scoreKind === "mixture"
+            ? item.weighted_units
+            : item.matched_units
           : item.unit_count,
       ),
     };
@@ -235,6 +243,8 @@ export function parseThemeResult(value: unknown): ThemeResult {
       const weights = list(values).map(numeric);
       if (weights.length !== units.length)
         throw new Error("Mash returned mismatched theme memberships.");
+      if (scoreKind === "assignment" && weights.some((weight) => weight !== 0 && weight !== 1))
+        throw new Error("Mash returned an invalid theme assignment.");
       allMemberships[key] = units
         .map((unit, index) => ({ ...unit, weight: weights[index] ?? 0 }))
         .sort((a, b) => b.weight - a.weight);
