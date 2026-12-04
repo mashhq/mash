@@ -1,4 +1,4 @@
-use super::{Chart, Query, analysis, reports};
+use super::{Chart, ChartLayout, Query, ResultSet, analysis, reports};
 
 #[test]
 fn analytics_semantic_clustering_is_explicit_and_automatic() {
@@ -88,6 +88,7 @@ fn analytics_scatter_facets_are_bounded_and_preserved_in_saved_reports() {
     });
     let chart: Chart = serde_json::from_value(legacy.clone()).unwrap();
     assert!(chart.facet.is_none());
+    assert!(chart.layout.is_none());
     assert_eq!(serde_json::to_value(chart).unwrap(), legacy);
     let mut definition: reports::Definition = serde_json::from_value(serde_json::json!({
         "name":"Groups", "collection":"", "sql":"SELECT 1", "analysis":null,
@@ -118,4 +119,68 @@ fn analytics_scatter_facets_are_bounded_and_preserved_in_saved_reports() {
     let facet = &schema["$defs"]["Chart"]["properties"]["facet"];
     assert_eq!(facet["minLength"], 1);
     assert_eq!(facet["maxLength"], 256);
+}
+
+#[test]
+fn analytics_cluster_regions_roundtrip_rows_and_native_vega() {
+    let wire = serde_json::json!({
+        "columns":[{"name":"x","type":"DOUBLE"},{"name":"y","type":"DOUBLE"},
+            {"name":"cluster_id","type":"VARCHAR"},{"name":"chat_id","type":"VARCHAR"}],
+        "rows":[[1.25,-2.5,"group-1","chat-a"],[7.0,4.0,"group-1","chat-b"]],
+        "truncated":false,"warnings":[],
+        "provenance":{"snapshot_id":"snapshot","sources":[],"sql":"SELECT 1",
+            "parameters":{},"executed_at":"2026-12-04T00:00:00Z"},
+        "visualization":{"type":"scatter","x":"x","y":"y","color":"cluster_id",
+            "color_domain":["group-1"],"title":"Related chats","layout":"regions"},
+        "vega":{"$schema":"https://vega.github.io/schema/vega/v5.json",
+            "data":[{"name":"members","values":[{"__mash_row":0},{"__mash_row":1}]}],
+            "marks":[]}
+    });
+    let result: ResultSet = serde_json::from_value(wire.clone()).unwrap();
+    let chart = result.visualization.as_ref().unwrap();
+    assert_eq!(chart.layout, Some(ChartLayout::Regions));
+    assert!(chart.validate().is_ok());
+    assert_eq!(serde_json::to_value(result).unwrap(), wire);
+
+    let definition = serde_json::json!({
+        "name":"Groups","collection":"","sql":"SELECT 1","analysis":null,
+        "period":null,"time_zone":"UTC","chart":wire["visualization"],
+        "show_legend":true,"refresh":"manual"
+    });
+    let report: reports::Definition = serde_json::from_value(definition).unwrap();
+    let roundtrip: reports::Definition =
+        serde_json::from_value(serde_json::to_value(report).unwrap()).unwrap();
+    assert_eq!(roundtrip.chart.unwrap().layout, Some(ChartLayout::Regions));
+
+    let schema = serde_json::to_value(schemars::schema_for!(Query)).unwrap();
+    assert_eq!(
+        schema["$defs"]["ChartLayout"]["enum"],
+        serde_json::json!(["regions"])
+    );
+    for invalid in [
+        serde_json::json!("unknown"),
+        serde_json::json!(1),
+        serde_json::json!(false),
+    ] {
+        let mut chart = wire["visualization"].clone();
+        chart["layout"] = invalid;
+        assert!(serde_json::from_value::<Chart>(chart).is_err());
+    }
+}
+
+#[test]
+fn analytics_cluster_regions_validate_scatter_color_and_facet() {
+    for (kind, color, facet, valid) in [
+        ("scatter", Some("group"), None, true),
+        ("bar", Some("group"), None, false),
+        ("scatter", None, None, false),
+        ("scatter", Some("group"), Some("group"), false),
+    ] {
+        let query: Query = serde_json::from_value(serde_json::json!({
+            "sql":"SELECT 1", "chart":{"type":kind, "x":"x", "y":"y",
+                "color":color, "facet":facet, "layout":"regions"}
+        }))
+        .unwrap();
+        assert_eq!(super::validate(&query).is_ok(), valid);
+    }
 }
