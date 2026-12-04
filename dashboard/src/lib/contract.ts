@@ -1132,6 +1132,7 @@ export interface components {
         Chart: {
             color?: string | null;
             color_domain?: string[] | null;
+            facet?: string | null;
             title?: string | null;
             type: components["schemas"]["ChartKind"];
             x: string;
@@ -1340,7 +1341,7 @@ export interface components {
             unit_count: number;
         };
         /** @enum {string} */
-        ClusterAlgorithm: "auto" | "hdbscan" | "kmeans";
+        ClusterAlgorithm: "auto" | "semantic" | "hdbscan" | "kmeans";
         CollectionSettings: {
             build: components["schemas"]["Build"];
             /** Format: uint */
@@ -2652,6 +2653,8 @@ export interface components {
             pinned: string[];
         };
         Projection: {
+            /** @default true */
+            fitted: boolean;
             /** @default pca */
             method: components["schemas"]["ProjectionMethod"];
             /**
@@ -2659,6 +2662,7 @@ export interface components {
              * @default null
              */
             perplexity: number | null;
+            reason?: components["schemas"]["ProjectionReason"] | null;
             /**
              * Format: uint32
              * @default 0
@@ -2666,7 +2670,9 @@ export interface components {
             seed: number;
         };
         /** @enum {string} */
-        ProjectionMethod: "pca" | "tsne";
+        ProjectionMethod: "pca" | "tsne" | "umap";
+        /** @enum {string} */
+        ProjectionReason: "insufficient_units" | "insufficient_variation";
         /** @description Half-open Unicode-scalar character offsets, not bytes or canonical offsets. */
         ProjectionSpan: {
             /** Format: uint */
@@ -3094,6 +3100,7 @@ export interface components {
             preparation_changes: components["schemas"]["PreparationChanges"];
             /**
              * @default {
+             *       "fitted": true,
              *       "method": "pca",
              *       "perplexity": null,
              *       "seed": 0
@@ -3917,7 +3924,7 @@ export interface components {
             turn_id: string;
         };
         /** @enum {string} */
-        UngroupedReason: "density_noise";
+        UngroupedReason: "density_noise" | "insufficient_units" | "insufficient_variation";
         /** @enum {string} */
         Unit: "bytes" | "records" | "chats";
         /** @enum {string} */

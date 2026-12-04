@@ -19,6 +19,7 @@ pub enum TopicAlgorithm {
 pub enum ClusterAlgorithm {
     #[default]
     Auto,
+    Semantic,
     Hdbscan,
     Kmeans,
 }
@@ -29,6 +30,7 @@ pub enum ProjectionMethod {
     #[default]
     Pca,
     Tsne,
+    Umap,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -184,12 +186,15 @@ impl Controls {
     fn validate_clustering(&self, count: &GroupCount) -> Result<(), AppError> {
         let fixed = matches!(count, GroupCount::Fixed(_));
         if !self.categories.is_empty()
-            || (self.cluster_algorithm == ClusterAlgorithm::Hdbscan && fixed)
+            || (matches!(
+                self.cluster_algorithm,
+                ClusterAlgorithm::Hdbscan | ClusterAlgorithm::Semantic
+            ) && fixed)
             || (self.cluster_algorithm == ClusterAlgorithm::Kmeans && !fixed)
             || (fixed && (self.min_cluster_size.is_some() || self.min_samples.is_some()))
         {
             return Err(AppError::usage(
-                "clusters require automatic HDBSCAN or fixed-count KMeans; categories belong to topics and density controls require HDBSCAN",
+                "clusters require automatic semantic clustering or HDBSCAN, or fixed-count KMeans; categories belong to topics and density controls require automatic clustering",
             ));
         }
         Ok(())

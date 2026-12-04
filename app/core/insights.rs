@@ -4,6 +4,8 @@ pub mod analysis;
 #[path = "insights/bertopic_tests.rs"]
 mod bertopic_tests;
 #[cfg(test)]
+mod cluster_contract_tests;
+#[cfg(test)]
 #[path = "insights/controls_tests.rs"]
 mod controls_tests;
 pub mod embeddings;
@@ -197,6 +199,9 @@ async fn current(
 }
 
 fn validate(query: &Query) -> Result<(), AppError> {
+    if let Some(chart) = &query.chart {
+        chart.validate()?;
+    }
     if query.sql.is_empty()
         || query.sql.len() > 100_000
         || query.parameters.len() > 1000

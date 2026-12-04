@@ -226,6 +226,8 @@ pub enum LabelMethod {
 #[serde(rename_all = "snake_case")]
 pub enum UngroupedReason {
     DensityNoise,
+    InsufficientUnits,
+    InsufficientVariation,
 }
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
