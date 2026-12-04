@@ -53,6 +53,12 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
   const controls = row.controls === undefined ? undefined : parseThemeControls(row.controls);
   const topicCount = row.topic_count === "auto" ? "auto" : numeric(row.topic_count ?? 8);
   if (
+    row.action === "clusters" &&
+    controls?.cluster_algorithm === "semantic" &&
+    typeof row.group_count === "number"
+  )
+    throw new Error("Semantic grouping requires an automatic group count.");
+  if (
     topicCount === "auto"
       ? controls?.topic_algorithm !== "bertopic" && !controls?.categories.length
       : !Number.isInteger(topicCount) || topicCount < 1 || topicCount > 50
@@ -209,8 +215,19 @@ export function parseThemeResult(value: unknown): ThemeResult {
   const provenance = object(row.provenance);
   const request = parseThemeOptions(provenance.request);
   const projection = row.projection == null ? null : object(row.projection);
-  if (projection && projection.method !== "pca" && projection.method !== "tsne")
+  if (
+    projection &&
+    projection.method !== "pca" &&
+    projection.method !== "tsne" &&
+    projection.method !== "umap"
+  )
     throw new Error("Unsupported map projection.");
+  if (
+    projection?.reason != null &&
+    projection.reason !== "insufficient_units" &&
+    projection.reason !== "insufficient_variation"
+  )
+    throw new Error("Unsupported map projection status.");
   const scoreKind = row.score_kind ?? "mixture";
   if (scoreKind !== "mixture" && scoreKind !== "cosine_similarity" && scoreKind !== "assignment")
     throw new Error("Unsupported theme score.");
@@ -266,9 +283,16 @@ export function parseThemeResult(value: unknown): ThemeResult {
     score_kind: scoreKind,
     projection: projection
       ? {
-          method: projection.method === "tsne" ? "tsne" : "pca",
+          method:
+            projection.method === "umap" ? "umap" : projection.method === "tsne" ? "tsne" : "pca",
           seed: numeric(projection.seed),
           perplexity: projection.perplexity == null ? null : numeric(projection.perplexity),
+          fitted: projection.fitted === undefined ? true : flag(projection.fitted),
+          reason:
+            projection.reason === "insufficient_units" ||
+            projection.reason === "insufficient_variation"
+              ? projection.reason
+              : null,
         }
       : null,
     preparation_changes: parsePreparation(row.preparation_changes),

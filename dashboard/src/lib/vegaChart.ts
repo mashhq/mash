@@ -100,8 +100,23 @@ export function themedSpec(
 ): TopLevelSpec | Spec {
   if (spec.$schema === "https://vega.github.io/schema/vega/v5.json")
     return themedWordcloud(spec, host, width, height, accentIndex);
+  const facet = spec.facet;
+  const unit = facet ? spec.spec : spec;
+  if (!unit || typeof unit !== "object" || Array.isArray(unit))
+    throw new Error("Mash facets require one inline chart.");
+  const plot = unit as VegaChartSpec;
+  if (
+    facet &&
+    (typeof facet !== "object" ||
+      !("field" in facet) ||
+      typeof facet.field !== "string" ||
+      plot.data ||
+      plot.facet ||
+      plot.layer)
+  )
+    throw new Error("Mash facets require one field and one shared inline dataset.");
   const mark =
-    typeof spec.mark === "object" && spec.mark !== null ? spec.mark : { type: spec.mark };
+    typeof plot.mark === "object" && plot.mark !== null ? plot.mark : { type: plot.mark };
   const type = "type" in mark ? mark.type : undefined;
   if (
     type !== "bar" &&
@@ -120,6 +135,7 @@ export function themedSpec(
       throw new Error("Mash returned an invalid chart row.");
     return value;
   });
+  if (values.length > 100000) throw new Error("This chart has too many rows.");
   const styles = getComputedStyle(host);
   const token = (name: string) => styles.getPropertyValue(name).trim();
   const colors = [
@@ -168,9 +184,73 @@ export function themedSpec(
           }
         : { disable: true },
       title: { color: token("--text-strong") },
+      header: {
+        labelColor: token("--text-strong"),
+        labelFontSize: 13,
+        labelFontWeight: 500,
+        labelPadding: 16,
+        labelLimit: Math.max(100, width / (width < 560 ? 1 : 2) - 48),
+        title: null,
+      },
       range: { category: colors, heatmap: [token("--surface-muted"), token("--chart-1")] },
     },
   };
+  const encoding = plot.encoding && typeof plot.encoding === "object" ? plot.encoding : {};
+  const color =
+    "color" in encoding && encoding.color && typeof encoding.color === "object"
+      ? encoding.color
+      : {};
+  const colorScale =
+    "scale" in color && color.scale && typeof color.scale === "object" ? color.scale : {};
+  const colorDomain =
+    "domain" in colorScale && Array.isArray(colorScale.domain) ? colorScale.domain : null;
+  const pointEncoding = {
+    ...encoding,
+    ...((type === "point" || type === "circle") && values.some((row) => "cluster_id" in row)
+      ? {
+          color: {
+            ...color,
+            ...(colorDomain
+              ? {
+                  scale: {
+                    ...colorScale,
+                    range: colorDomain.map((id, index) =>
+                      id === "ungrouped" ? token("--text-faint") : colors[index % colors.length],
+                    ),
+                  },
+                }
+              : {}),
+            condition: { test: "datum.cluster_id === 'ungrouped'", value: token("--text-faint") },
+          },
+        }
+      : {}),
+  };
+  if (facet && typeof facet === "object" && "field" in facet && typeof facet.field === "string") {
+    if (new Set(values.map((row) => row[facet.field as keyof typeof row])).size > 51)
+      throw new Error("This chart has too many groups.");
+    const columns = width < 560 ? 1 : 2;
+    const root = { ...spec };
+    delete root.width;
+    delete root.height;
+    return {
+      ...root,
+      data: { values },
+      facet: { ...facet, field: facet.field, type: "nominal" },
+      columns,
+      spacing: 24,
+      autosize: { type: "pad", contains: "padding" },
+      background: "transparent",
+      config: { ...definition.config, view: { stroke: token("--line-divider"), strokeWidth: 1 } },
+      spec: {
+        ...plot,
+        mark: { ...mark, type },
+        encoding: pointEncoding,
+        width: Math.max(100, (width - 32 - 40 * (columns - 1)) / columns),
+        height: columns === 1 ? 120 : 140,
+      },
+    };
+  }
+  definition.encoding = pointEncoding;
   return definition;
 }
 

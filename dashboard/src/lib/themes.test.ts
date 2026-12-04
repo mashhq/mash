@@ -202,7 +202,12 @@ describe("Themes boundary", () => {
     expect(code).toContain("group_count=3");
     expect(code).toContain("seed=42");
     expect(code).toContain('LocalEmbeddings(device="cpu")');
-    expect(code).toContain('.chart(kind="scatter", x="x", y="y", color="label")');
+    expect(code).toContain(
+      '.map(layout="groups").chart(kind="scatter", x="x", y="y", color="cluster_id")',
+    );
+    expect(themePython(result, true, undefined, "map")).toContain(
+      '.map().chart(kind="scatter", x="x", y="y", color="label")',
+    );
   });
 });
 

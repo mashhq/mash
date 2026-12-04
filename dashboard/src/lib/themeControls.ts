@@ -8,10 +8,10 @@ interface ThemeCategory {
 }
 export interface ThemeControls {
   topic_algorithm: "nmf" | "lda" | "bertopic";
-  cluster_algorithm: "auto" | "hdbscan" | "kmeans";
+  cluster_algorithm: "auto" | "semantic" | "hdbscan" | "kmeans";
   min_cluster_size: number | null;
   min_samples: number | null;
-  projection: "pca" | "tsne";
+  projection: "pca" | "tsne" | "umap";
   exclude_subagents: boolean;
   exclude_repeated_paragraphs: boolean;
   exclude_runtime_notices: boolean;
@@ -122,11 +122,15 @@ export function parseThemeControls(value: unknown): ThemeControls {
     throw new Error("Mash returned duplicate category IDs.");
   return {
     topic_algorithm: choice(row.topic_algorithm, ["nmf", "lda", "bertopic"], "nmf"),
-    cluster_algorithm: choice(row.cluster_algorithm, ["auto", "hdbscan", "kmeans"], "auto"),
+    cluster_algorithm: choice(
+      row.cluster_algorithm,
+      ["auto", "semantic", "hdbscan", "kmeans"],
+      "auto",
+    ),
     min_cluster_size:
       row.min_cluster_size == null ? null : number(row.min_cluster_size, 2, 2, 100000),
     min_samples: row.min_samples == null ? null : number(row.min_samples, 1, 1, 100000),
-    projection: choice(row.projection, ["pca", "tsne"], "pca"),
+    projection: choice(row.projection, ["pca", "tsne", "umap"], "pca"),
     exclude_subagents: flag(row.exclude_subagents),
     exclude_repeated_paragraphs: flag(row.exclude_repeated_paragraphs),
     exclude_runtime_notices: flag(row.exclude_runtime_notices),
