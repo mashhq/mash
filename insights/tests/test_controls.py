@@ -117,7 +117,7 @@ def test_cleanup_boundaries_repetition_and_canonical_subagents(corpus):
     values: dict[tuple[str, str, str | None], str] = {
         ("source", "chat", str(i)): boilerplate for i in range(3)
     }
-    cleaned, changes = clean(values, controls)
+    cleaned, changes = clean({key: [value] for key, value in values.items()}, controls)
     assert cleaned == values and changes.repeated_paragraphs == 0
     chat_schema = next(
         table for table in describe_schema().tables if table.name == "chats"

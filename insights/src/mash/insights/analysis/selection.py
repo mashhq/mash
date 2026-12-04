@@ -105,14 +105,14 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
         for key, items in messages.items()
         if any(message.content.strip() for message in items)
     }
-    contents = {
-        key: "\n".join(
+    message_contents = {
+        key: [
             message.content
             for message in sorted(items, key=lambda message: message.ordinal)
-        )
+        ]
         for key, items in eligible.items()
     }
-    contents, changes = clean(contents, options.controls)
+    contents, changes = clean(message_contents, options.controls)
     cleaned_empty = sum(not content.strip() for content in contents.values())
     eligible = {key: items for key, items in eligible.items() if contents[key].strip()}
     keys = sorted(eligible, key=lambda key: orjson.dumps(key))

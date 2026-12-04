@@ -124,6 +124,7 @@ class PreparationChanges(Record):
     removed_terms: int = 0
     repeated_paragraphs: int = 0
     affected_units: int = 0
+    runtime_notices: Annotated[int, Field(ge=0, le=2**64 - 1)] = 0
 
 
 class PreviewFields(Record):
