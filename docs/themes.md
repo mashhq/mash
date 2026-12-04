@@ -17,12 +17,14 @@ association score. NMF and LDA let a conversation contribute to several themes.
 BERTopic assigns each conversation to at most one theme. Switch to **Over time**
 to see weekly activity or **Summary** to compare overall weights or assigned counts.
 
-**Related chats** groups conversations by meaning. **Groups** gives each group
-its own labelled panel. All panels use the same scale so you can compare their
-spread. Select a point or group to explore its supporting chats. Automatic
-grouping can leave unusual conversations
-ungrouped. **Map** places all conversations in a shared two-dimensional view.
-That projection loses some detail, so members of a group can appear far apart.
+**Related chats** groups conversations by meaning. **Groups** arranges chats in
+compact, coloured regions on one chart. Each point is a chat, and its region
+shows which group it belongs to. Select a point or group to explore its
+supporting chats. Automatic grouping can leave unusual conversations ungrouped.
+
+**Map** positions conversations by their projected similarity. That projection
+loses some detail, so members of a group can appear far apart. Use this view to
+explore the relationships within and between groups.
 
 The selection controls determine what gets analysed.
 
