@@ -1,13 +1,18 @@
 """Local semantic clustering, independent from its map projection."""
 
+from importlib.metadata import version
+from typing import Literal
+
 import numpy as np
 from sklearn.cluster import HDBSCAN, KMeans
 from sklearn.decomposition import PCA
 from sklearn.manifold import TSNE
 
 from ..errors import AnalyticsError
-from .cleaning import display_mask
-from .fit_common import provenance, vocabulary
+from .cluster_labels import keywords
+from .fit_common import provenance
+from .fit_common import vocabulary as vocabulary
+from .manifold import reduce
 from .models import (
     AnalysisOptions,
     Cluster,
@@ -26,8 +31,18 @@ def project(vectors, options: AnalysisOptions, dimensions: int):
     settings = Projection(method=options.controls.projection, seed=options.seed)
     coordinates = np.zeros((len(vectors), 2))
     if len(vectors) <= 1 or not np.any(np.ptp(vectors, axis=0)):
+        settings.fitted = False
+        settings.reason = (
+            "insufficient_units" if len(vectors) <= 1 else "insufficient_variation"
+        )
         return coordinates, settings
-    if options.controls.projection == "tsne":
+    if options.controls.projection == "umap":
+        if len(vectors) < 3:
+            settings.fitted = False
+            settings.reason = "insufficient_units"
+            return coordinates, settings
+        coordinates, _ = reduce(vectors, 2, options.seed)
+    elif options.controls.projection == "tsne":
         settings.perplexity = float(min(30, max(1, (len(vectors) - 1) / 3)))
         coordinates = TSNE(
             n_components=2,
@@ -62,9 +77,15 @@ def clusters(
     original = prepared
     prepared, vectors, _, excluded = semantic_inputs(prepared, options, batch)
     units = prepared.units
+    ungrouped_reason: Literal[
+        "density_noise", "insufficient_units", "insufficient_variation"
+    ] = "density_noise"
     if options.group_count == "auto":
-        minimum = options.controls.min_cluster_size or min(5, max(2, len(units)))
-        samples = options.controls.min_samples or minimum
+        semantic = options.controls.cluster_algorithm == "semantic"
+        minimum = options.controls.min_cluster_size or (
+            5 if semantic else min(5, max(2, len(units)))
+        )
+        samples = options.controls.min_samples or (3 if semantic else minimum)
         if units and (
             (options.controls.min_cluster_size is not None and minimum > len(units))
             or (options.controls.min_samples is not None and samples > len(units))
@@ -74,6 +95,21 @@ def clusters(
                 "Density settings exceed the usable selected sample; "
                 "lower them or include more chats.",
             )
+        fitting = vectors
+        reduction = ""
+        enough_support = len(units) >= 2
+        if semantic:
+            enough_support = len(units) >= max(5, minimum, samples)
+            varied = len(np.unique(vectors, axis=0)) >= 2
+            if enough_support and varied:
+                fitting, reduction = reduce(vectors, 5, options.seed)
+            else:
+                enough_support = False
+                reason = (
+                    "insufficient_variation" if not varied else "insufficient_units"
+                )
+                ungrouped_reason = reason
+                reduction = f"umap-5-skipped={reason}"
         labels = (
             HDBSCAN(
                 min_cluster_size=minimum,
@@ -81,14 +117,17 @@ def clusters(
                 metric="euclidean",
                 n_jobs=1,
                 copy=True,
-            ).fit_predict(vectors)
-            if len(units) >= 2
+            ).fit_predict(fitting)
+            if enough_support
             else np.full(len(units), -1)
         )
         algorithm = (
-            f"hdbscan-euclidean-normalized;min_cluster_size={minimum};"
+            f"hdbscan-euclidean-{'umap5' if semantic else 'normalized'};"
+            f"min_cluster_size={minimum};"
             f"min_samples={samples}"
         )
+        if semantic:
+            algorithm = reduction + ";" + algorithm
         if len(set(labels) - {-1}) > 50:
             raise AnalyticsError(
                 "group_count",
@@ -115,15 +154,28 @@ def clusters(
         )
         algorithm = "kmeans-normalized;n_init=10;max_iter=300"
     coordinates, projection = project(vectors, options, batch.dimensions)
+    projection_recipe = f"projection={projection.method};"
+    if projection.method == "umap":
+        projection_recipe += (
+            f"umap_version={version('umap-learn')};"
+            f"dimensions=2;metric=cosine;neighbors={min(15, max(0, len(units) - 1))};"
+            f"min_dist=0;init=random;seed={options.seed};n_jobs=1;"
+            f"compatibility_layout=true;fitted={str(projection.fitted).lower()};"
+            f"reason={projection.reason or 'none'};"
+        )
     details = provenance(
         original,
         options,
-        algorithm + f";projection={projection.method};"
-        "labels=tfidf-unicode-1-2gram-20000-english-stopwords",
+        algorithm
+        + ";"
+        + projection_recipe
+        + "labels=grouped-tfidf-sublinear-unicode-1-2gram-20000-english-stopwords",
     )
     details.embedding_recipe = batch.recipe
     details.embedding_model = batch.model
     details.device = batch.device
+    if options.controls.cluster_algorithm == "semantic" or projection.method == "umap":
+        details.software["umap-learn"] = version("umap-learn")
     members = [
         Member(
             ref=unit.ref,
@@ -131,7 +183,7 @@ def clusters(
             timestamps=unit.timestamps,
             first_message_id=unit.first_message_id,
             cluster_id=f"group-{int(labels[row]) + 1}" if labels[row] >= 0 else None,
-            ungrouped_reason="density_noise" if labels[row] < 0 else None,
+            ungrouped_reason=ungrouped_reason if labels[row] < 0 else None,
             x=float(coordinates[row, 0]),
             y=float(coordinates[row, 1]),
         )
@@ -139,22 +191,10 @@ def clusters(
     ]
     representative_order = list(range(len(units)))
     summaries = []
+    group_keywords = keywords(units, labels, options.controls)
     for label in sorted(set(labels) - {-1}):
         indices = np.flatnonzero(labels == label)
-        contents = [units[index].content for index in indices]
-        keywords: list[str] = []
-        try:
-            matrix, words = vocabulary(contents)
-            scores = np.asarray(matrix.sum(axis=0)).ravel()
-            allowed = display_mask(list(words), contents, options.controls)
-            keywords = [
-                str(words[index])
-                for index in np.argsort(-scores, kind="stable")
-                if allowed[index]
-            ][:6]
-        except AnalyticsError as error:
-            if error.code != "no_vocabulary":
-                raise
+        words = group_keywords[label]
         center = vectors[indices].mean(axis=0)
         ranked = sorted(
             indices, key=lambda index: float(np.linalg.norm(vectors[index] - center))
@@ -164,8 +204,8 @@ def clusters(
         summaries.append(
             Cluster(
                 id=f"group-{int(label) + 1}",
-                label=" · ".join(keywords[:3]) or f"Group {int(label) + 1}",
-                keywords=keywords,
+                label=" · ".join(words[:3]) or f"Group {int(label) + 1}",
+                keywords=words,
                 unit_count=len(indices),
                 representative_units=[units[index].ref for index in ranked[:3]],
                 signature=signature(

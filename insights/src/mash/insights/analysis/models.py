@@ -90,6 +90,8 @@ class AnalysisOptions(Record):
                 raise ValueError("Categories require topic analysis.")
             if controls.cluster_algorithm == "hdbscan" and self.group_count != "auto":
                 raise ValueError("HDBSCAN requires automatic group count.")
+            if controls.cluster_algorithm == "semantic" and self.group_count != "auto":
+                raise ValueError("Semantic density requires automatic group count.")
             if controls.cluster_algorithm == "kmeans" and self.group_count == "auto":
                 raise ValueError("KMeans requires a fixed group count.")
             if self.group_count != "auto" and (
@@ -214,7 +216,9 @@ class Member(Record):
     first_message_id: str | None = None
     weight: float | None = None
     cluster_id: str | None = None
-    ungrouped_reason: Literal["density_noise"] | None = None
+    ungrouped_reason: (
+        Literal["density_noise", "insufficient_units", "insufficient_variation"] | None
+    ) = None
     x: float | None = None
     y: float | None = None
 
@@ -241,9 +245,11 @@ class QualificationResult(Record):
 
 
 class Projection(Record):
-    method: Literal["pca", "tsne"] = "pca"
+    method: Literal["pca", "tsne", "umap"] = "pca"
     seed: int = 0
     perplexity: float | None = None
+    fitted: bool = True
+    reason: Literal["insufficient_units", "insufficient_variation"] | None = None
 
 
 class TopicTerm(Record):

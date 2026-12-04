@@ -14,6 +14,7 @@ dependencies = [
     "pytz>=2026.6",
     "scikit-learn>=1.6,<2",
     "numpy>=2,<3",
+    "umap-learn>=0.6,<0.7",
 ]
 
 [project.scripts]
@@ -21,7 +22,7 @@ mash-insights = "mash.insights.__main__:main"
 
 [project.optional-dependencies]
 dataframes = ["pandas>=2.2,<4"]
-bertopic = ["bertopic>=0.17.4,<0.18", "umap-learn>=0.6,<0.7", "torch>=2.6,<3"]
+bertopic = ["bertopic>=0.17.4,<0.18", "torch>=2.6,<3"]
 
 # BERTopic consumes Mash's embeddings. Its required Torch dependency only needs
 # the CPU distribution here, avoiding unrelated CUDA downloads in uv installs.
