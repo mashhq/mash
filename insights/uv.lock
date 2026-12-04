@@ -582,6 +582,7 @@ dependencies = [
     { name = "pytz" },
     { name = "scikit-learn" },
     { name = "tzdata" },
+    { name = "umap-learn" },
     { name = "vl-convert-python" },
 ]
 
@@ -590,7 +591,6 @@ bertopic = [
     { name = "bertopic" },
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' and sys_platform != 'win32'" },
     { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
-    { name = "umap-learn" },
 ]
 dataframes = [
     { name = "pandas" },
@@ -618,7 +618,7 @@ requires-dist = [
     { name = "torch", marker = "(sys_platform == 'linux' and extra == 'bertopic') or (sys_platform == 'win32' and extra == 'bertopic')", specifier = ">=2.6,<3", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "mash-insights", extra = "bertopic" } },
     { name = "torch", marker = "sys_platform != 'linux' and sys_platform != 'win32' and extra == 'bertopic'", specifier = ">=2.6,<3" },
     { name = "tzdata", specifier = ">=2026.6" },
-    { name = "umap-learn", marker = "extra == 'bertopic'", specifier = ">=0.6,<0.7" },
+    { name = "umap-learn", specifier = ">=0.6,<0.7" },
     { name = "vl-convert-python", specifier = "==2.0.0rc7" },
 ]
 provides-extras = ["dataframes", "bertopic"]
