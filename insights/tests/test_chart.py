@@ -45,7 +45,9 @@ def test_untrusted_labels_are_escaped(snapshot):
     assert "</script><img" not in chart.to_html()
 
 
-@pytest.mark.parametrize("kind", ["bar", "line", "scatter", "heatmap", "stacked_bar"])
+@pytest.mark.parametrize(
+    "kind", ["bar", "line", "scatter", "heatmap", "stacked_bar", "stacked_area"]
+)
 def test_all_supported_charts_render(snapshot, kind):
     with connect(snapshot=snapshot) as session:
         result = session.sql(
