@@ -166,7 +166,7 @@ export function themePython(
   lines.push(
     result.kind === "topics"
       ? `    result.timeline(${display}).chart(kind="${result.score_kind === "cosine_similarity" ? "line" : "stacked_area"}", x="period", y="${result.score_kind === "mixture" ? "weighted_units" : "matched_units"}", color="label").save("themes.html")`
-      : `    result.map(${clusterLayout === "groups" ? `layout="groups"${display ? `, ${display}` : ""}` : display}).chart(kind="scatter", x="x", y="y", color="${clusterLayout === "groups" ? "cluster_id" : "label"}").save("related-chats.html")`,
+      : `    result.map(${clusterLayout === "groups" ? `layout="groups"${display ? `, ${display}` : ""}` : display}).chart(kind="scatter", x="x", y="y", color="cluster_id").save("related-chats.html")`,
   );
   if (result.kind === "topics")
     lines.push(

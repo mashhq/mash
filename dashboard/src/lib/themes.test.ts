@@ -206,7 +206,7 @@ describe("Themes boundary", () => {
       '.map(layout="groups").chart(kind="scatter", x="x", y="y", color="cluster_id")',
     );
     expect(themePython(result, true, undefined, "map")).toContain(
-      '.map().chart(kind="scatter", x="x", y="y", color="label")',
+      '.map().chart(kind="scatter", x="x", y="y", color="cluster_id")',
     );
   });
 });
