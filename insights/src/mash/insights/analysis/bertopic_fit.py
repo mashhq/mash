@@ -168,17 +168,4 @@ def discover(
                 signature=signature(algorithm, units, membership),
             )
         )
-    return (
-        units,
-        weights,
-        summaries,
-        algorithm,
-        [
-            "BERTopic assigns each chat or turn to at most one theme. "
-            "Assignments are binary membership indicators.",
-            "Automatic grouping may leave dialogue unassigned. Fixed topic counts "
-            "partition every usable unit in the original embedding space.",
-            "Theme words use class-based TF-IDF. Supporting examples are selected "
-            "by proximity to the group's mean canonical embedding.",
-        ],
-    )
+    return units, weights, summaries, algorithm, []
