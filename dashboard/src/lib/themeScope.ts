@@ -137,11 +137,13 @@ export function themePython(
     }
     lines.push("        ),");
   }
-  if (result.kind === "topics") lines.push(`        topic_count=${request.topic_count},`);
+  if (result.kind === "topics")
+    lines.push(`        topic_count=${JSON.stringify(request.topic_count)},`);
   else lines.push(`        group_count=${JSON.stringify(request.group_count)},`);
   if (
     result.kind === "clusters" ||
     request.embeddings ||
+    request.controls?.topic_algorithm === "bertopic" ||
     request.controls?.focus ||
     request.controls?.categories.length
   )
@@ -158,7 +160,7 @@ export function themePython(
   const display = presentation ? "presentation=display" : "";
   lines.push(
     result.kind === "topics"
-      ? `    result.timeline(${display}).chart(kind="${result.score_kind === "cosine_similarity" ? "line" : "stacked_area"}", x="period", y="${result.score_kind === "cosine_similarity" ? "matched_units" : "weighted_units"}", color="label").save("themes.html")`
+      ? `    result.timeline(${display}).chart(kind="${result.score_kind === "cosine_similarity" ? "line" : "stacked_area"}", x="period", y="${result.score_kind === "mixture" ? "weighted_units" : "matched_units"}", color="label").save("themes.html")`
       : `    result.map(${display}).chart(kind="scatter", x="x", y="y", color="label").save("related-chats.html")`,
   );
   if (result.kind === "topics")

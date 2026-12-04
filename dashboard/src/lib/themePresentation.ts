@@ -47,15 +47,14 @@ function topicRows(
   for (const topic of summaries) {
     const totals = new Map<string, number>();
     const members =
-      result.score_kind === "cosine_similarity"
-        ? result.memberships[topic.id]
-        : result.all_memberships[topic.id];
+      result.score_kind === "mixture"
+        ? result.all_memberships[topic.id]
+        : result.memberships[topic.id];
     for (const member of members ?? []) {
       for (const period of new Set(member.timestamps.map(week))) {
         totals.set(
           period,
-          (totals.get(period) ?? 0) +
-            (result.score_kind === "cosine_similarity" ? 1 : (member.weight ?? 0)),
+          (totals.get(period) ?? 0) + (result.score_kind === "mixture" ? (member.weight ?? 0) : 1),
         );
       }
     }

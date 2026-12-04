@@ -122,7 +122,9 @@ const members = $derived(
   selected === "focus-excluded"
     ? original.focus_excluded.map((entry) => ({ ...entry.member, weight: entry.similarity }))
     : selected
-      ? ((weak ? result.all_memberships : result.memberships)[selected] ?? [])
+      ? ((weak && result.score_kind !== "assignment" ? result.all_memberships : result.memberships)[
+          selected
+        ] ?? [])
       : [],
 );
 const selectedSummary = $derived(original.summaries.find((summary) => summary.id === selected));
@@ -130,13 +132,16 @@ const name = $derived(
   selected === "focus-excluded"
     ? "Outside the focus"
     : selected === "unclassified"
-      ? "Unclassified"
+      ? result.score_kind === "assignment"
+        ? "Unassigned"
+        : "Unclassified"
       : selected === "ungrouped"
         ? "Ungrouped"
         : (result.summaries.find((item) => item.id === selected)?.label ?? "Supporting chats"),
 );
 function amount(value: number): string {
   if (result.score_kind === "cosine_similarity") return `${value} matching ${result.unit}s`;
+  if (result.score_kind === "assignment") return `${value} assigned ${result.unit}s`;
   return totalWeight > 0
     ? `${((value / totalWeight) * 100).toFixed(1)}% of ${result.unit} weight`
     : `${value.toFixed(1)} weighted ${result.unit}s`;
@@ -224,8 +229,8 @@ function exportTable(): void {
   <div class="result-heading"><button class="btn sm" type="button" onclick={onback}><Icon icon={ArrowLeftIcon} size={16} />Themes</button><button class="btn" type="button" onclick={onsave}>Save view</button></div>
   <div><h2>{result.kind === "topics" ? result.score_kind === "cosine_similarity" ? "Your categories" : "Your recurring themes" : `${result.unit === "turn" ? "Turns" : "Chats"} that belong together`}</h2><p>{result.coverage.analysed_units.toLocaleString()} {result.unit === "chat" ? "chats" : "turns"} · {result.text === "user" ? "Your messages" : "Full dialogue"}</p></div>
   <div class="scope"><span>{scopeLabel(result.provenance.request)}</span><div><button class="btn sm" type="button" onclick={onchange}>Change</button><button class="btn sm" type="button" onclick={onsettings}>Refine</button><button class="btn sm" type="button" onclick={() => details = true}>Details{previous ? " and comparison" : ""}</button><button class="btn sm" type="button" disabled={busy} onclick={() => onrefresh(result.provenance.request)}><Icon icon={ArrowClockwiseIcon} size={14} />Refresh</button></div></div>
-  <div class="display-settings">{#if original.summaries.some((summary) => summary.qualification?.status === "excluded")}<label><Switch checked={presentation.show_excluded} onCheckedChange={(checked) => onpresentation({ ...presentation, show_excluded: checked })} />Show excluded themes</label>{/if}{#if original.ungrouped_count}<label><Switch checked={presentation.show_ungrouped} onCheckedChange={(checked) => onpresentation({ ...presentation, show_ungrouped: checked })} />Show ungrouped</label>{/if}{#if original.focus_excluded.length}<button class="btn sm" type="button" onclick={() => selected = "focus-excluded"}>{original.focus_excluded.length} outside the focus</button>{/if}{#if original.memberships.unclassified?.length}<button class="btn sm" type="button" onclick={() => selected = "unclassified"}>{original.memberships.unclassified.length} unclassified</button>{/if}</div>
-  {#if !result.summaries.length}<div class="missing-cloud"><h3>{result.kind === "topics" ? "No themes meet these settings" : "No close groups found"}</h3><p>{result.kind === "topics" ? "Adjust qualification or focus settings, or inspect the excluded themes and their supporting dialogue." : "Inspect the ungrouped chats or adjust clustering settings."}</p><button class="btn" type="button" onclick={onsettings}>Refine settings</button></div>{/if}
+  <div class="display-settings">{#if original.summaries.some((summary) => summary.qualification?.status === "excluded")}<label><Switch checked={presentation.show_excluded} onCheckedChange={(checked) => onpresentation({ ...presentation, show_excluded: checked })} />Show excluded themes</label>{/if}{#if original.ungrouped_count}<label><Switch checked={presentation.show_ungrouped} onCheckedChange={(checked) => onpresentation({ ...presentation, show_ungrouped: checked })} />Show ungrouped</label>{/if}{#if original.focus_excluded.length}<button class="btn sm" type="button" onclick={() => selected = "focus-excluded"}>{original.focus_excluded.length} outside the focus</button>{/if}{#if original.memberships.unclassified?.length}<button class="btn sm" type="button" onclick={() => selected = "unclassified"}>{original.memberships.unclassified.length} {result.score_kind === "assignment" ? "unassigned" : "unclassified"}</button>{/if}</div>
+  {#if !result.summaries.length}<div class="missing-cloud"><h3>{result.kind === "topics" ? original.summaries.length ? "No themes meet these settings" : "No themes found" : "No close groups found"}</h3><p>{result.kind === "topics" ? result.score_kind === "assignment" && !original.summaries.length ? "Inspect the unassigned dialogue, try a fixed theme count or choose a broader selection." : "Adjust qualification or focus settings, or inspect the excluded themes and their supporting dialogue." : "Inspect the ungrouped chats or adjust clustering settings."}</p><button class="btn" type="button" onclick={onsettings}>Refine settings</button></div>{/if}
   {#if result.provenance.sources.some((source) => source.coverage !== "complete")}<p class="notice">These results cover the indexed history available on the selected machines.</p>{/if}
   {#if result.coverage.sampled}<p class="notice">Analysed a repeatable sample of {result.coverage.attempted_units.toLocaleString()} from {result.coverage.eligible_units.toLocaleString()} eligible {result.unit}s.</p>{/if}
   {#if result.coverage.empty_units || result.coverage.unusable_units}<p class="notice">{result.coverage.empty_units + result.coverage.unusable_units} {result.unit}s had too little usable text for this analysis.</p>{/if}
@@ -263,18 +268,18 @@ function exportTable(): void {
     {#each chart?.warnings ?? [] as warning (warning)}<p class="caption">{warning}</p>{/each}
   </div>{/if}
   {#if !cloud}<div class="groups">{#each result.summaries as group, index (group.id)}<button class="group" type="button" onclick={() => selected = group.id}><i style:background={colors[index % colors.length]}></i><div><strong>{group.label}</strong><span>{result.kind === "topics" ? amount(group.value) : `${group.value} ${result.unit}s`}</span></div><Icon icon={ArrowSquareOutIcon} size={16} /></button>{/each}{#if result.ungrouped_count}<button class="group" type="button" onclick={() => selected = "ungrouped"}><i style:background={colors[result.summaries.length % colors.length]}></i><div><strong>Ungrouped</strong><span>{result.ungrouped_count} {result.unit}s with no close group</span></div><Icon icon={ArrowSquareOutIcon} size={16} /></button>{/if}</div>{/if}
-  {#if result.kind === "topics"}<p class="caption">{result.score_kind === "cosine_similarity" ? "A chat can match several categories. Counts show matches at your similarity threshold." : "A chat can contribute to several themes. Weighted counts show how its attention is shared."}</p>{/if}
+  {#if result.kind === "topics"}<p class="caption">{result.score_kind === "cosine_similarity" ? "A chat can match several categories. Counts show matches at your similarity threshold." : result.score_kind === "assignment" ? `Each ${result.unit} is assigned to at most one theme. Counts show assigned ${result.unit}s. Other dialogue remains unassigned.` : "A chat can contribute to several themes. Weighted counts show how its attention is shared."}</p>{/if}
   <p class="caption">Updated {new Date(result.provenance.executed_at).toLocaleString()}</p>
 </section>
 
 <Dialog.Root open={selected !== null} onOpenChange={(open) => { if (!open) selected = null; }}>
   <Dialog.Content class="w-[min(700px,96vw)] max-h-[90vh] overflow-auto p-6" aria-describedby={undefined}>
     <div class="result-heading"><Dialog.Title>{name}</Dialog.Title><Dialog.Close class="btn icon" aria-label="Close supporting chats"><Icon icon={XIcon} size={16} /></Dialog.Close></div>
-    {#if selectedSummary?.qualification}<p>{selectedSummary.qualification.chats} chats · {selectedSummary.qualification.days} UTC days · {selectedSummary.qualification.projects} projects · minimum association {selectedSummary.qualification.threshold}</p>{#if selectedSummary.qualification.reasons.length}<p>Below the minimum for {selectedSummary.qualification.reasons.map((reason) => reason.replace("min_", "")).join(", ")}.</p>{/if}{/if}
+    {#if selectedSummary?.qualification}<p>{selectedSummary.qualification.chats} chats · {selectedSummary.qualification.days} UTC days · {selectedSummary.qualification.projects} projects{#if result.score_kind !== "assignment"} · minimum association {selectedSummary.qualification.threshold}{/if}</p>{#if selectedSummary.qualification.reasons.length}<p>Below the minimum for {selectedSummary.qualification.reasons.map((reason) => reason.replace("min_", "")).join(", ")}.</p>{/if}{/if}
     {#if selectedSummary?.signature}<form class="rename" onsubmit={(event) => { event.preventDefault(); renameSelected(); }}><label>Display name<input bind:value={rename} maxlength="200" required /></label><button class="btn" type="submit">Rename</button></form>{/if}
-    {#if selectedSummary && result.kind === "topics"}<label class="weak"><Switch bind:checked={weak} />Include weaker associations</label>{/if}
+    {#if selectedSummary && result.kind === "topics" && result.score_kind !== "assignment"}<label class="weak"><Switch bind:checked={weak} />Include weaker associations</label>{/if}
     <p>{members.length} {selected === "focus-excluded" || selected === "unclassified" ? "" : "supporting "}{result.unit}s</p>
-    <div class="evidence">{#each members as member (`${member.ref.source_id}:${member.ref.chat_id}:${member.ref.turn_id ?? ""}`)}<a href={link(member)}><span><strong>{member.title}</strong>{#if member.ref.turn_id}<small>Turn {member.ref.turn_id}</small>{/if}</span>{#if member.weight !== null}<span>{selected === "focus-excluded" || result.score_kind === "cosine_similarity" ? `Similarity ${member.weight.toFixed(3)}` : `${Math.round(member.weight * 100)}%`}</span>{/if}<Icon icon={ArrowSquareOutIcon} size={16} /></a>{/each}</div>
+    <div class="evidence">{#each members as member (`${member.ref.source_id}:${member.ref.chat_id}:${member.ref.turn_id ?? ""}`)}<a href={link(member)}><span><strong>{member.title}</strong>{#if member.ref.turn_id}<small>Turn {member.ref.turn_id}</small>{/if}</span>{#if member.weight !== null}<span>{selected === "focus-excluded" || result.score_kind === "cosine_similarity" ? `Similarity ${member.weight.toFixed(3)}` : result.score_kind === "assignment" ? "Assigned" : `${Math.round(member.weight * 100)}%`}</span>{/if}<Icon icon={ArrowSquareOutIcon} size={16} /></a>{/each}</div>
     <div class="reanalyse"><button class="btn" type="button" disabled={!members.length} onclick={() => onanalyse(members, "topics")}>Find themes in these</button><button class="btn" type="button" disabled={!members.length} onclick={() => onanalyse(members, "clusters")}>Group these</button></div>
   </Dialog.Content>
 </Dialog.Root>

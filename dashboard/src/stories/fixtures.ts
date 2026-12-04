@@ -19,6 +19,17 @@ export const now = Date.now();
 export const themeTopicResult = parseThemeResult(
   themeFixture({ ...defaultThemeOptions(), selection: {} }, now),
 );
+export const themeAssignmentResult = parseThemeResult(
+  themeFixture(
+    {
+      ...defaultThemeOptions(),
+      topic_count: "auto",
+      selection: {},
+      controls: { ...defaultThemeControls(), topic_algorithm: "bertopic" },
+    },
+    now,
+  ),
+);
 export const themeClusterResult = parseThemeResult(
   themeFixture({ ...defaultThemeOptions(), action: "clusters", selection: {} }, now),
 );

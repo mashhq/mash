@@ -39,6 +39,9 @@ const { Story } = defineMeta({
 <Story name="Older saved qualification" args={{ initialSection: "qualification", options: { ...options, controls: defaultThemeControls() } }} />
 <Story name="Categories" args={{ initialSection: "categories" }} />
 <Story name="Method" args={{ initialSection: "method", options: { ...options, action: "clusters", controls: { ...options.controls, categories: [] } } }} />
+<Story name="Semantic method phone" args={{ initialSection: "method", options: { ...options, topic_count: "auto", controls: { ...options.controls, categories: [], topic_algorithm: "bertopic" } } }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
+<Story name="Semantic fixed count" args={{ initialSection: "method", options: { ...options, topic_count: 2, controls: { ...options.controls, categories: [], topic_algorithm: "bertopic" } } }} />
+<Story name="Semantic qualification" args={{ initialSection: "qualification", options: { ...options, topic_count: "auto", controls: { ...options.controls, categories: [], topic_algorithm: "bertopic" } } }} />
 <Story name="Display" args={{ initialSection: "display" }} />
 <Story name="Word colors" args={{ initialSection: "display", presentation: { ...defaultThemePresentation(), wordcloud_color_mode: "multicolor", word_colors: [{ term: "tests", color: wordcloudPalette[1] ?? "" }] } }} />
 <Story name="Word colors phone" args={{ initialSection: "display", presentation: { ...defaultThemePresentation(), wordcloud_color_mode: "multicolor", word_colors: [{ term: "tests", color: wordcloudPalette[1] ?? "" }] } }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />

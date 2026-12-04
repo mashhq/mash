@@ -27,7 +27,10 @@ const counts = $derived([
   ["Subagents excluded", result.coverage.subagent_excluded_units],
   ["Empty after cleaning", result.coverage.cleaned_empty_units],
   ["Outside the focus", result.coverage.focus_excluded_units],
-  ["Unclassified", result.coverage.unclassified_units],
+  [
+    result.score_kind === "assignment" ? "Unassigned" : "Unclassified",
+    result.coverage.unclassified_units,
+  ],
   ["Sampled out", result.coverage.sampled_out_units],
   ["Repeated passages removed", result.preparation_changes.repeated_paragraphs],
   ["Runtime notices removed", result.preparation_changes.runtime_notices],
@@ -46,7 +49,7 @@ function settings(value: ThemeResult): string {
       ? "Repeated passages removed"
       : "Repeated passages included",
     control.exclude_runtime_notices ? "Runtime notices removed" : "Runtime notices included",
-    `${control.qualification.min_chats}+ chats, ${control.qualification.min_days}+ days, association ${control.qualification.min_weight}`,
+    `${control.qualification.min_chats}+ chats, ${control.qualification.min_days}+ days${value.score_kind === "assignment" ? ", assigned dialogue" : `, association ${control.qualification.min_weight}`}`,
     control.focus ? `Focus ${control.focus.description}` : "All subjects",
   ].join(" · ");
 }
@@ -82,8 +85,8 @@ function representatives(value: ThemeResult) {
   <p>{result.provenance.algorithm} · {result.provenance.device}</p>
   {#if result.provenance.embedding_model}<p>{result.provenance.embedding_model}</p>{/if}
   <h3>Coverage</h3><dl>{#each counts as [label, value] (label)}<div><dt>{label}</dt><dd>{value.toLocaleString()}</dd></div>{/each}</dl>
-  <h3>Effective settings</h3><dl><div><dt>Focus</dt><dd>{controls.focus?.description ?? "Everything selected"}</dd></div><div><dt>Supporting chats / days / projects</dt><dd>{controls.qualification.min_chats} / {controls.qualification.min_days} / {controls.qualification.min_projects}</dd></div><div><dt>Minimum association</dt><dd>{controls.qualification.min_weight}</dd></div><div><dt>Random seed</dt><dd>{result.provenance.request.seed}</dd></div>{#if result.kind === "clusters"}<div><dt>Projection</dt><dd>{controls.projection === "pca" ? "PCA" : "t-SNE"}</dd></div>{/if}{#if result.projection?.perplexity != null}<div><dt>Effective t-SNE perplexity</dt><dd>{result.projection.perplexity}</dd></div>{/if}</dl>
-  {#if previous}<h3>Previous run and this run</h3><p>Both use the same source revisions. Selection and settings can differ.</p><div class="comparison">{#each [previous, result] as run, index (index)}<article><h4>{index === 0 ? "Previous" : "Current"}</h4><p>{scopeLabel(run.provenance.request)}</p><p>{run.provenance.algorithm}</p><p>{settings(run)}</p><strong>{run.coverage.analysed_units} {run.unit}s · {qualified(run)} {run.kind === "topics" ? "qualified themes" : "groups"}</strong><p>{run.ungrouped_count} ungrouped · {run.coverage.unclassified_units} unclassified</p><p>{run.summaries.filter((item) => item.qualification?.status !== "excluded").slice(0, 3).map((item) => item.label).join(" · ") || "No qualifying themes"}</p>{#each representatives(run) as evidence (evidence.id)}<a href={evidence.href}><strong>{evidence.label}</strong><span>{evidence.title}</span></a>{/each}</article>{/each}</div>{/if}
+  <h3>Effective settings</h3><dl><div><dt>Focus</dt><dd>{controls.focus?.description ?? "Everything selected"}</dd></div><div><dt>Supporting chats / days / projects</dt><dd>{controls.qualification.min_chats} / {controls.qualification.min_days} / {controls.qualification.min_projects}</dd></div>{#if result.score_kind !== "assignment"}<div><dt>Minimum association</dt><dd>{controls.qualification.min_weight}</dd></div>{/if}<div><dt>Random seed</dt><dd>{result.provenance.request.seed}</dd></div>{#if result.kind === "clusters"}<div><dt>Projection</dt><dd>{controls.projection === "pca" ? "PCA" : "t-SNE"}</dd></div>{/if}{#if result.projection?.perplexity != null}<div><dt>Effective t-SNE perplexity</dt><dd>{result.projection.perplexity}</dd></div>{/if}</dl>
+  {#if previous}<h3>Previous run and this run</h3><p>Both use the same source revisions. Selection and settings can differ.</p><div class="comparison">{#each [previous, result] as run, index (index)}<article><h4>{index === 0 ? "Previous" : "Current"}</h4><p>{scopeLabel(run.provenance.request)}</p><p>{run.provenance.algorithm}</p><p>{settings(run)}</p><strong>{run.coverage.analysed_units} {run.unit}s · {qualified(run)} {run.kind === "topics" ? "qualified themes" : "groups"}</strong><p>{run.ungrouped_count} ungrouped · {run.coverage.unclassified_units} {run.score_kind === "assignment" ? "unassigned" : "unclassified"}</p><p>{run.summaries.filter((item) => item.qualification?.status !== "excluded").slice(0, 3).map((item) => item.label).join(" · ") || "No qualifying themes"}</p>{#each representatives(run) as evidence (evidence.id)}<a href={evidence.href}><strong>{evidence.label}</strong><span>{evidence.title}</span></a>{/each}</article>{/each}</div>{/if}
   <h3>Sources</h3>{#each result.provenance.sources as source (source.id)}<p>{source.node} · revision {source.revision} · {source.coverage}</p>{/each}
   <h3>Use the same settings in Python</h3><pre>{themePython(result, scope === "shared", presentation)}</pre>
 </Dialog.Content></Dialog.Root>

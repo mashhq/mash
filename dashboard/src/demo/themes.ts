@@ -47,6 +47,12 @@ export function themeCatalogFixture(now: number) {
 export function themeFixture(options: ThemeOptions, now: number): Record<string, unknown> {
   const controls = options.controls ?? defaultThemeControls();
   const categories = options.action === "topics" ? controls.categories : [];
+  const assignment =
+    options.action === "topics" &&
+    controls.topic_algorithm === "bertopic" &&
+    categories.length === 0;
+  const automatic = assignment && options.topic_count === "auto";
+  const counted = assignment || categories.length > 0;
   const selection = options.selection;
   const selected = chats.filter((chat) => {
     const source = `demo-${chat.machine}`;
@@ -118,6 +124,10 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
     sources,
   };
   if (options.action === "preview") return common;
+  if (options.action === "topics" && automatic && units.length < 5)
+    throw new Error(
+      "Automatic BERTopic needs at least 5 usable chats or turns. Choose a fixed theme count for this selection.",
+    );
   const provenance = {
     operation: options.action,
     snapshot_id: "demo-silver-1",
@@ -128,7 +138,7 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
     input_fingerprint: "synthetic-history",
     algorithm:
       options.action === "topics"
-        ? "TF-IDF + seeded NMF (illustrative demo)"
+        ? `${assignment ? "BERTopic semantic groups" : categories.length ? "Local category similarity" : `TF-IDF + seeded ${controls.topic_algorithm.toUpperCase()}`} (illustrative demo)`
         : "Local embeddings + clustering (illustrative demo)",
     software: { demo: "1" },
     recipe: "synthetic-dialogue-v1",
@@ -141,7 +151,7 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
     1,
     Math.min(
       options.action === "topics"
-        ? categories.length || options.topic_count
+        ? categories.length || (options.topic_count === "auto" ? 4 : options.topic_count)
         : options.group_count === "auto"
           ? 4
           : options.group_count,
@@ -152,19 +162,27 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
     id: `group-${index}`,
     signature: categories[index]
       ? `category:${categories[index].id}`
-      : `demo-${options.action}-${index}`,
+      : assignment
+        ? `demo-bertopic-${options.topic_count}-${index}`
+        : `demo-${options.action}-${index}`,
     label: categories[index]?.name ?? labels[index % labels.length] ?? "Other work",
     keywords: (labels[index % labels.length] ?? "other").split(" · "),
     label_method: categories.length ? "supplied" : "keywords",
     representative_units: units
-      .filter((_, n) => n % count === index)
+      .filter((_, n) => n % count === index && (!automatic || n % 7 !== 0))
       .slice(0, 3)
       .map((unit) => unit.ref),
   }));
   const weights = Object.fromEntries(
     groups.map((group, index) => [
       group.id,
-      units.map((_, n) => (n % count === index ? 0.8 + 0.2 / count : 0.2 / count)),
+      units.map((_, n) =>
+        assignment
+          ? Number(n % count === index && (!automatic || n % 7 !== 0))
+          : n % count === index
+            ? 0.8 + 0.2 / count
+            : 0.2 / count,
+      ),
     ]),
   );
   const chart = (names: string[], rows: Scalar[][], visualization: ChartSpec) =>
@@ -207,10 +225,10 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
       return {
         ...group,
         terms: themeTerms(index),
-        weighted_units: categories.length
+        weighted_units: counted
           ? null
           : (weights[group.id]?.reduce((sum, value) => sum + value, 0) ?? 0),
-        matched_units: categories.length ? supporting.length : null,
+        matched_units: counted ? supporting.length : null,
         qualification: {
           status: reasons.length ? "excluded" : "qualified",
           chats: chatCount,
@@ -229,25 +247,30 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
         const weight = weights[topic.id]?.[index] ?? 0;
         days.set(
           day,
-          (days.get(day) ?? 0) +
-            (categories.length ? (weight > 0 && weight >= threshold ? 1 : 0) : weight),
+          (days.get(day) ?? 0) + (counted ? (weight > 0 && weight >= threshold ? 1 : 0) : weight),
         );
       });
       return [...days]
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([day, weight]) => [day, topic.id, topic.label, weight]);
     });
+    const unclassified = counted
+      ? units.filter((_, index) =>
+          groups.every(
+            (group) =>
+              (weights[group.id]?.[index] ?? 0) === 0 ||
+              (weights[group.id]?.[index] ?? 0) < threshold,
+          ),
+        )
+      : [];
     return {
       ...common,
+      coverage: { ...coverage, unclassified_units: unclassified.length },
       format_version: 1,
       run_id: provenance.run_id,
       topics,
-      score_kind: categories.length ? "cosine_similarity" : "mixture",
-      unclassified: categories.length
-        ? units.filter((_, index) =>
-            groups.every((group) => (weights[group.id]?.[index] ?? 0) < threshold),
-          )
-        : [],
+      score_kind: categories.length ? "cosine_similarity" : assignment ? "assignment" : "mixture",
+      unclassified,
       units,
       topic_weights: weights,
       provenance,
@@ -257,7 +280,7 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
           topics.map((topic) => [`wordcloud:${topic.id}`, themeCloudFixture(topic)]),
         ),
         summary: chart(
-          ["topic_id", "label", categories.length ? "matched_units" : "weighted_units"],
+          ["topic_id", "label", counted ? "matched_units" : "weighted_units"],
           topics.map((topic) => [
             topic.id,
             topic.label,
@@ -266,18 +289,18 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
           {
             type: "bar",
             x: "label",
-            y: categories.length ? "matched_units" : "weighted_units",
+            y: counted ? "matched_units" : "weighted_units",
             color: "label",
             title: "Themes",
           },
         ),
         timeline: chart(
-          ["period", "topic_id", "label", categories.length ? "matched_units" : "weighted_units"],
+          ["period", "topic_id", "label", counted ? "matched_units" : "weighted_units"],
           timeline,
           {
             type: categories.length ? "line" : "stacked_area",
             x: "period",
-            y: categories.length ? "matched_units" : "weighted_units",
+            y: counted ? "matched_units" : "weighted_units",
             color: "label",
             title: "Themes over time",
           },

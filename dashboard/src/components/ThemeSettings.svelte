@@ -37,6 +37,7 @@ let action = $state<"topics" | "clusters">("topics");
 let mode = $state("discover");
 let text = $state<"user" | "dialogue">("user");
 let topicCount = $state(8);
+let topicCountMode = $state("auto");
 let groupCount = $state(8);
 let seed = $state(0);
 let sampleSize = $state<number | undefined>();
@@ -54,6 +55,10 @@ let failure = $state("");
 let lastOptions: ThemeOptions | null = null;
 let lastSection: string | null = null;
 let lastPresentation: ThemePresentation | null = null;
+const assignments = $derived(mode !== "categories" && controls.topic_algorithm === "bertopic");
+const topicMethod = $derived(
+  controls.topic_algorithm === "bertopic" ? "BERTopic" : controls.topic_algorithm.toUpperCase(),
+);
 const sections = [
   ["input", "What to read"],
   ["focus", "Focus"],
@@ -81,7 +86,9 @@ $effect(() => {
     controls.categories.map((category) => [category.id, category.examples.join("\n")]),
   );
   text = options.text;
-  topicCount = options.topic_count;
+  topicCount = typeof options.topic_count === "number" ? options.topic_count : 8;
+  topicCountMode =
+    options.topic_count === "auto" || controls.topic_algorithm !== "bertopic" ? "auto" : "fixed";
   groupCount = typeof options.group_count === "number" ? options.group_count : 8;
   if (controls.cluster_algorithm === "auto" && typeof options.group_count === "number")
     controls.cluster_algorithm = "kmeans";
@@ -112,14 +119,14 @@ function summary(key: string): string {
     case "words":
       return `${lines(excludes).length} input exclusions · ${lines(labelExcludes).length} label exclusions`;
     case "qualification":
-      return `${controls.qualification.min_chats}+ chats · ${controls.qualification.min_days}+ days · association ${controls.qualification.min_weight}`;
+      return `${controls.qualification.min_chats}+ chats · ${controls.qualification.min_days}+ days${assignments ? " · assigned dialogue" : ` · association ${controls.qualification.min_weight}`}`;
     case "categories":
       return mode === "categories"
         ? `${controls.categories.length} named categories`
         : "Discover themes automatically";
     case "method":
       return action === "topics"
-        ? `${mode === "categories" ? "Local similarity" : controls.topic_algorithm.toUpperCase()} · seed ${seed}`
+        ? `${mode === "categories" ? "Local similarity" : topicMethod} · seed ${seed}`
         : `${controls.cluster_algorithm === "kmeans" ? `${groupCount} groups` : "Automatic groups"} · ${controls.projection === "pca" ? "PCA" : "t-SNE"}`;
     default:
       return `${showUngrouped ? "Show" : "Hide"} ungrouped · ${showExcluded ? "show" : "hide"} excluded themes`;
@@ -153,7 +160,7 @@ function apply(): void {
         action,
         text,
         controls: next,
-        topic_count: topicCount,
+        topic_count: assignments && topicCountMode === "auto" ? "auto" : topicCount,
         group_count: next.cluster_algorithm === "kmeans" ? groupCount : "auto",
         seed,
         sample_size: sampleSize ?? null,
@@ -202,9 +209,9 @@ function apply(): void {
           <p>Up to 100 literal words or phrases per list. Matches ignore case and respect word boundaries.</p>
         {:else if section === "qualification"}
           <p>A theme qualifies when its supporting dialogue meets every condition. You can inspect excluded themes after the run.</p>
-          <div class="fields"><label>Minimum chats<input type="number" min="1" max="100000" bind:value={controls.qualification.min_chats} required /></label><label>Minimum active days<input type="number" min="0" max="100000" bind:value={controls.qualification.min_days} required /></label><label>Minimum projects<input type="number" min="0" max="100000" bind:value={controls.qualification.min_projects} required /></label><label>Minimum association<input type="number" min="0" max="1" step="0.01" bind:value={controls.qualification.min_weight} required /></label></div>
+          <div class="fields"><label>Minimum chats<input type="number" min="1" max="100000" bind:value={controls.qualification.min_chats} required /></label><label>Minimum active days<input type="number" min="0" max="100000" bind:value={controls.qualification.min_days} required /></label><label>Minimum projects<input type="number" min="0" max="100000" bind:value={controls.qualification.min_projects} required /></label>{#if !assignments}<label>Minimum association<input type="number" min="0" max="1" step="0.01" bind:value={controls.qualification.min_weight} required /></label>{/if}</div>
           <p>Support counts distinct chats, UTC days and known projects. Zero days or projects means any.</p>
-          <p>{#if mode === "categories"}A chat or turn counts as support when its cosine similarity reaches both the minimum association and category thresholds.{:else if controls.qualification.min_weight === 0}Any positive topic weight counts as support.{:else}A chat or turn counts as support when this theme has at least {Math.round(controls.qualification.min_weight * 100)}% of its topic weight. Lower-scoring matches remain available under View all.{/if}</p>
+          <p>{#if mode === "categories"}A chat or turn counts as support when its cosine similarity reaches both the minimum association and category thresholds.{:else if assignments}Each assigned chat or turn counts as one supporting item.{:else if controls.qualification.min_weight === 0}Any positive topic weight counts as support.{:else}A chat or turn counts as support when this theme has at least {Math.round(controls.qualification.min_weight * 100)}% of its topic weight. Lower-scoring matches remain available under View all.{/if}</p>
         {:else if section === "categories"}
           <ToggleGroup.Root type="single" value={mode} onValueChange={(value) => { if (value) mode = value; }} aria-label="Theme discovery"><ToggleGroup.Item value="discover">Discover themes</ToggleGroup.Item><ToggleGroup.Item value="categories">Use my categories</ToggleGroup.Item></ToggleGroup.Root>
           {#if mode === "categories"}
@@ -214,7 +221,9 @@ function apply(): void {
             <label>Minimum category similarity<input type="number" min="0" max="1" step="0.01" bind:value={controls.category_threshold} required /></label><p>Matches use local embeddings. Similarity scores range from −1 to 1. This cutoff accepts scores from 0 to 1.</p>
           {:else}<p>Mash finds recurring subjects from the selected dialogue. Use qualification settings to decide which subjects deserve to appear.</p>{/if}
         {:else if section === "method"}
-          {#if action === "topics" && mode !== "categories"}<label>Topic model<Select.Root type="single" value={controls.topic_algorithm} onValueChange={(value) => { if (value === "nmf" || value === "lda") controls.topic_algorithm = value; }}><Select.Trigger aria-label="Topic model">{controls.topic_algorithm.toUpperCase()}</Select.Trigger><Select.Content><Select.Item value="nmf" label="NMF · weighted words" /><Select.Item value="lda" label="LDA · word counts" /></Select.Content></Select.Root></label><label>Number of themes<input type="number" min="1" max="50" bind:value={topicCount} required /></label>
+          {#if action === "topics" && mode !== "categories"}<label>Topic model<Select.Root type="single" value={controls.topic_algorithm} onValueChange={(value) => { if (value === "nmf" || value === "lda" || value === "bertopic") controls.topic_algorithm = value; }}><Select.Trigger aria-label="Topic model">{topicMethod}</Select.Trigger><Select.Content class="z-80"><Select.Item value="nmf" label="NMF · weighted words" /><Select.Item value="lda" label="LDA · word counts" /><Select.Item value="bertopic" label="BERTopic · semantic groups" /></Select.Content></Select.Root></label>
+            {#if assignments}<p>Groups chats or turns using local semantic embeddings. Each can belong to one theme or remain unassigned. Requires the optional BERTopic package on the machine running Insights.</p><ToggleGroup.Root type="single" value={topicCountMode} onValueChange={(value) => { if (value) topicCountMode = value; }} aria-label="Number of themes"><ToggleGroup.Item value="auto">Automatic</ToggleGroup.Item><ToggleGroup.Item value="fixed">Fixed count</ToggleGroup.Item></ToggleGroup.Root>{/if}
+            {#if !assignments || topicCountMode === "fixed"}<label>Number of themes<input type="number" min="1" max="50" bind:value={topicCount} required /></label>{:else}<p>Finds dense groups and leaves other dialogue unassigned. Needs at least 5 usable chats or turns. Choose a fixed count for a smaller selection.</p>{/if}
           {:else if action === "clusters"}<label>Clustering method<Select.Root type="single" value={controls.cluster_algorithm} onValueChange={(value) => { if (value === "auto" || value === "hdbscan" || value === "kmeans") controls.cluster_algorithm = value; }}><Select.Trigger aria-label="Clustering method">{controls.cluster_algorithm === "kmeans" ? "KMeans · fixed groups" : "HDBSCAN · discover groups"}</Select.Trigger><Select.Content><Select.Item value="hdbscan" label="HDBSCAN · discover groups" /><Select.Item value="kmeans" label="KMeans · fixed groups" /></Select.Content></Select.Root></label>
             {#if controls.cluster_algorithm === "kmeans"}<label>Number of groups<input type="number" min="1" max="50" bind:value={groupCount} required /></label>{:else}<div class="fields"><label>Minimum group size<input type="number" min="2" max="100000" value={controls.min_cluster_size ?? ""} oninput={(event) => controls.min_cluster_size = event.currentTarget.value === "" ? null : event.currentTarget.valueAsNumber} placeholder="Automatic" /></label><label>Minimum nearby points<input type="number" min="1" max="100000" value={controls.min_samples ?? ""} oninput={(event) => controls.min_samples = event.currentTarget.value === "" ? null : event.currentTarget.valueAsNumber} placeholder="Automatic" /></label></div>{/if}
             <label>Map projection<Select.Root type="single" value={controls.projection} onValueChange={(value) => { if (value === "pca" || value === "tsne") controls.projection = value; }}><Select.Trigger aria-label="Map projection">{controls.projection === "pca" ? "PCA" : "t-SNE"}</Select.Trigger><Select.Content><Select.Item value="pca" label="PCA" /><Select.Item value="tsne" label="t-SNE" /></Select.Content></Select.Root></label><p>Projection changes the map layout. Group membership stays the same.</p>
