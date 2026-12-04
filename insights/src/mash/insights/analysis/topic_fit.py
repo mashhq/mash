@@ -1,6 +1,7 @@
 """Discovered lexical themes and explicitly supplied semantic categories."""
 
 import warnings
+from importlib.metadata import version
 
 import numpy as np
 from sklearn.decomposition import NMF, LatentDirichletAllocation
@@ -8,34 +9,16 @@ from sklearn.exceptions import ConvergenceWarning
 from sklearn.metrics.pairwise import cosine_similarity
 
 from ..errors import AnalyticsError
-from .cleaning import display_mask
-from .fit_common import provenance, vocabulary
-from .models import AnalysisOptions, EmbeddingBatch, PreparedAnalysis, Topic, TopicTerm
+from .fit_common import provenance, terms, vocabulary
+from .models import AnalysisOptions, EmbeddingBatch, PreparedAnalysis, Topic
 from .qualification import qualify, signature
 from .results import TopicResult
 from .semantic import category_vectors, member, semantic_inputs
 
 
-def terms(components, words, contents: list[str], options: AnalysisOptions):
-    allowed = display_mask(list(words), contents, options.controls)
-    order = [
-        index
-        for index in np.argsort(-components, kind="stable")
-        if components[index] > 0 and allowed[index]
-    ]
-    total = components.sum()
-    measured = (
-        [
-            TopicTerm(term=str(words[index]), weight=float(components[index] / total))
-            for index in order[:25]
-        ]
-        if total > 0
-        else []
-    )
-    return [str(words[index]) for index in order[:6]], measured
-
-
 def discover(prepared: PreparedAnalysis, options: AnalysisOptions):
+    if options.topic_count == "auto":
+        raise AnalyticsError("topic_count", "Automatic topic count requires BERTopic.")
     contents = [unit.content for unit in prepared.units]
     lda = options.controls.topic_algorithm == "lda"
     matrix, words = vocabulary(contents, counts=lda)
@@ -186,6 +169,13 @@ def topics(
         units, weights, summaries, algorithm, notices = supplied(
             prepared, options, vectors, guidance
         )
+    elif prepared.units and options.controls.topic_algorithm == "bertopic":
+        from .bertopic_fit import discover as semantic_topics
+
+        assert vectors is not None
+        units, weights, summaries, algorithm, notices = semantic_topics(
+            prepared, options, vectors
+        )
     elif prepared.units:
         units, weights, summaries, algorithm, notices = discover(prepared, options)
     else:
@@ -195,6 +185,14 @@ def topics(
             ["No selected chats meet the semantic focus threshold."],
         )
     details = provenance(original, options, algorithm)
+    assignment = (
+        options.controls.topic_algorithm == "bertopic"
+        and not options.controls.categories
+    )
+    if assignment and prepared.units:
+        details.software["bertopic"] = version("bertopic")
+        if options.topic_count == "auto":
+            details.software["umap-learn"] = version("umap-learn")
     if batch is not None:
         details.embedding_recipe, details.embedding_model, details.device = (
             batch.recipe,
@@ -233,7 +231,13 @@ def topics(
         coverage=coverage,
         provenance=details,
         warnings=notices,
-        score_kind="cosine_similarity" if options.controls.categories else "mixture",
+        score_kind=(
+            "cosine_similarity"
+            if options.controls.categories
+            else "assignment"
+            if assignment
+            else "mixture"
+        ),
         unclassified=unclassified,
         focus_excluded=excluded,
         preparation_changes=prepared.preparation_changes,

@@ -58,7 +58,7 @@ class TopicQualification(Record):
 
 
 class AnalysisControls(Record):
-    topic_algorithm: Literal["nmf", "lda"] = "nmf"
+    topic_algorithm: Literal["nmf", "lda", "bertopic"] = "nmf"
     cluster_algorithm: Literal["auto", "hdbscan", "kmeans"] = "auto"
     min_cluster_size: Annotated[int, Field(ge=2, le=100_000)] | None = None
     min_samples: Annotated[int, Field(ge=1, le=100_000)] | None = None

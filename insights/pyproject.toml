@@ -21,6 +21,19 @@ mash-insights = "mash.insights.__main__:main"
 
 [project.optional-dependencies]
 dataframes = ["pandas>=2.2,<4"]
+bertopic = ["bertopic>=0.17.4,<0.18", "umap-learn>=0.6,<0.7", "torch>=2.6,<3"]
+
+# BERTopic consumes Mash's embeddings. Its required Torch dependency only needs
+# the CPU distribution here, avoiding unrelated CUDA downloads in uv installs.
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "bertopic", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.14", "ty>=0.0.1"]

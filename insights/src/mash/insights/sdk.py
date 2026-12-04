@@ -191,7 +191,7 @@ class Session:
         unit: Literal["chat", "turn"] = "chat",
         text: Literal["user", "dialogue"] = "user",
         scope: AnalysisScope | None = None,
-        topic_count: int = 8,
+        topic_count: int | Literal["auto"] = 8,
         embeddings: LocalEmbeddings | None = None,
         sample_size: int | None = None,
         seed: int = 0,
