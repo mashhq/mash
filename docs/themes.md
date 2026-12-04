@@ -11,10 +11,11 @@ Insights runtime first. [Install Insights](insights.md#install-insights)
 theme card to explore its words and supporting chats. Larger words have stronger
 association with that theme. **Inspect chart values** includes every returned
 term and its weight, including words that could not fit in the cloud.
-The first supporting chats are chosen for how closely their words match the
-theme. **View all** opens the full list ordered by association score.
-A conversation can contribute to several themes. Switch to **Over time** to
-see weekly activity or **Summary** to compare overall weights.
+With the default method, the first supporting chats are chosen for how closely
+their words match the theme. **View all** opens the full list ordered by
+association score. NMF and LDA let a conversation contribute to several themes.
+BERTopic assigns each conversation to at most one theme. Switch to **Over time**
+to see weekly activity or **Summary** to compare overall weights or assigned counts.
 
 **Related chats** groups conversations by meaning. Select a group to see its
 members. Automatic grouping can leave unusual conversations ungrouped. The
@@ -38,9 +39,9 @@ Python example with the current selection and settings. The result
 shows how many chats or turns were analysed. If a selection exceeds the run's
 limits, narrow it before trying again.
 
-All three modes run locally without an API key. Discovering themes uses word
-frequencies. Related chats, semantic focus and supplied categories use your
-installed embedding model. Install missing models explicitly with
+All three modes run locally without an API key. Default theme discovery uses
+word frequencies. BERTopic, related chats, semantic focus and supplied categories
+use your installed embedding model. Install missing models explicitly with
 `mash models install`.
 
 Labels are extracted keywords. Common English words are omitted, and repeated
@@ -78,15 +79,19 @@ Your original conversations remain available through their source links.
 
 Require a theme to have support from a minimum number of distinct chats,
 active days or projects. The association threshold determines which chats
-count as supporting a theme. For discovered themes, a threshold of `0.2`
+count as supporting a theme. For NMF and LDA themes, a threshold of `0.2`
 requires at least 20% of a chat's topic weight.
 That share is relative to the other discovered themes. A short message can
 have a large share with little evidence, so check the supporting dialogue.
+BERTopic gives each assigned chat a membership value of one. Its support counts
+are based on assigned chats. The theme must meet the chosen minimum chat, day
+and project requirements.
 
-New dashboard analyses start with a 20% association threshold and support from
-three chats, two UTC days and one project. Selecting fewer chats or a shorter
-period adjusts these starting requirements. A single-chat selection starts with
-one supporting chat and no minimum days or projects. Review the values under
+New dashboard analyses start with support from three chats, two UTC days and
+one project. NMF and LDA also start with a 20% association threshold. Selecting
+fewer chats or a shorter period adjusts these starting requirements. A
+single-chat selection starts with one supporting chat and no minimum days or
+projects. Review the values under
 **Refine → What counts as a theme**. Once you customize them, your choices stay
 fixed when the selection changes. Saved views retain their recorded settings.
 
@@ -123,9 +128,17 @@ Minimum chat, day and project requirements also apply to categories.
 
 ### Change the method or display
 
-Advanced settings offer NMF or LDA for discovering themes, HDBSCAN for
-automatic groups and KMeans for a chosen group count. HDBSCAN's minimum group
-size and `min_samples` control which density patterns form groups. KMeans
+Advanced settings offer NMF, LDA or optional BERTopic for discovering themes,
+HDBSCAN for automatic related-chat groups and KMeans for a chosen group count.
+BERTopic discovers themes using local embeddings and labels them with recurring
+words. Automatic theme counts can leave conversations unclassified, including
+all conversations when no group forms. A fixed theme count assigns each usable
+chat to one theme. Choose **Topic model → BERTopic · semantic groups**, then
+**Automatic** or **Fixed count** under **Number of themes**.
+[Install the BERTopic extra](insights.md#install-insights)
+
+For related chats, HDBSCAN's minimum group size and `min_samples` control which
+density patterns form groups. KMeans
 assigns every usable item to a group.
 
 PCA and t-SNE offer different two-dimensional views of the same group
@@ -179,6 +192,47 @@ themes.timeline(interval="week").chart(
 examples = themes.members(themes.topics[0].id, limit=20)
 themes.wordcloud(themes.topics[0].id).save("theme.svg")
 ```
+
+### Use BERTopic from Python
+
+Add the optional extra to the Python project where you run the SDK. Mash's local
+embedding model must already be installed.
+
+```sh
+uv add '/path/to/mash/insights[bertopic]'
+```
+
+Find semantic themes with an automatically chosen count and chart how many chats
+belong to each theme over time.
+
+```python
+from mash import insights
+
+with insights.connect() as mash:
+    semantic_themes = mash.topics(
+        topic_count="auto",
+        controls=insights.AnalysisControls(topic_algorithm="bertopic"),
+        embeddings=insights.LocalEmbeddings(),
+        seed=42,
+    )
+
+semantic_themes.timeline().chart(
+    kind="stacked_area", x="period", y="matched_units", color="label"
+).save("semantic-themes.html")
+print(len(semantic_themes.unclassified), "unclassified chats")
+if semantic_themes.topics:
+    theme = semantic_themes.topics[0]
+    print(theme.label, theme.matched_units)
+    semantic_themes.wordcloud(theme.id).save("semantic-theme.svg")
+```
+
+Automatic discovery needs at least five usable chats or turns. Raising the
+minimum group size or minimum samples can require a larger selection. Some
+selections produce no themes. Set an integer such as `topic_count=6` to request
+a fixed count. BERTopic's chart values count assigned chats or turns. Supplying
+your own categories uses the category descriptions and similarity scores.
+
+### Inspect and style the result
 
 Inspect the words associated with a theme when building your own visualization.
 
@@ -288,10 +342,11 @@ groups.map().chart(
 Use `insights.connect(shared=True)` for your configured shared group.
 `mash.preview_analysis(scope=scope)` reports selection coverage before fitting
 a model. An explicit `sample_size` requests a seeded sample, recorded in the
-result's coverage. Discovered theme weights describe each item's mixture of subjects.
-A chat active in several weeks contributes to each of those weeks.
+result's coverage. NMF and LDA theme weights describe each item's mixture of
+subjects. A chat active in several weeks contributes to each of those weeks.
 
 The SDK records the algorithm, settings, source revisions and software versions
-with each result. Charts share their Vega-Lite specifications with the dashboard,
-and word clouds use native Vega. Both can be exported as PNG, SVG or offline HTML.
+with each result. Altair builds charts that share their Vega-Lite specifications
+with the dashboard, and word clouds use native Vega. Both can be exported as
+PNG, SVG or offline HTML.
 Continue with the [SQL and chart examples](insights.md#use-python).
