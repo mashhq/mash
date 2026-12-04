@@ -24,6 +24,29 @@ const qualification = {
 };
 
 describe("Themes controls", () => {
+  it("starts a UMAP display while keeping semantic clustering explicit and preserving legacy defaults", () => {
+    expect(defaultThemeOptions("clusters").controls).toMatchObject({
+      cluster_algorithm: "auto",
+      projection: "umap",
+    });
+    expect(parseThemeControls({})).toMatchObject({ cluster_algorithm: "auto", projection: "pca" });
+    const next = defaultThemeOptions("clusters");
+    expect(parseThemeOptions(next).controls).toEqual(next.controls);
+    const semantic = {
+      ...next,
+      controls: {
+        ...defaultThemeControls(),
+        cluster_algorithm: "semantic" as const,
+        projection: "umap" as const,
+      },
+    };
+    expect(() => parseThemeOptions({ ...semantic, group_count: 5 })).toThrow(
+      "automatic group count",
+    );
+    const result = parseThemeResult(themeFixture({ ...semantic, selection: {} }, now));
+    expect(themePython(result, false)).toContain('cluster_algorithm="semantic"');
+    expect(themePython(result, false)).toContain('projection="umap"');
+  });
   it("loads old requests and presentation with compatible defaults", () => {
     expect(parseThemeControls(undefined)).toEqual(defaultThemeControls());
     expect(parseThemePresentation(undefined)).toEqual(defaultThemePresentation());
@@ -66,7 +89,7 @@ describe("Themes controls", () => {
   it.each([
     { topic_algorithm: "unknown" },
     { cluster_algorithm: "dbscan" },
-    { projection: "umap" },
+    { projection: "unknown" },
     { category_threshold: Number.NaN },
     { category_threshold: 1.1 },
     { qualification: { min_weight: -1 } },
@@ -195,8 +218,32 @@ describe("Themes evidence and presentation", () => {
     });
     const view = presentThemes(result, { ...defaultThemePresentation(), show_ungrouped: false });
     expect(view.charts.map?.rows.length).toBe(rows.length - 1);
+    expect(view.charts.groups?.rows).toEqual(view.charts.map?.rows);
+    const mapValues = object(view.charts.map?.vega_lite?.data).values;
+    const groupValues = object(view.charts.groups?.vega_lite?.data).values;
+    expect(groupValues).toEqual(mapValues);
+    expect(list(groupValues).map((row) => object(row).__mash_row)).toEqual(
+      rows.slice(1).map((_, index) => index + 1),
+    );
     expect(view.memberships.ungrouped).toHaveLength(1);
     expect(result.ungrouped_count).toBe(1);
+  });
+  it("renames facet headers without changing map coordinates, IDs or color order", () => {
+    const result = parseThemeResult(themeFixture({ ...options, action: "clusters" }, now));
+    const first = result.summaries[0];
+    if (!first?.signature) throw new Error("Missing group signature");
+    const renamed = presentThemes(result, {
+      ...defaultThemePresentation(),
+      labels: [{ signature: first.signature, label: "Renamed group" }],
+    });
+    const groups = renamed.charts.groups?.vega_lite;
+    expect(object(object(groups?.facet).header).labelExpr).toContain("Renamed group");
+    expect(object(object(groups?.spec).encoding).color).toMatchObject({
+      scale: { domain: [...result.summaries.map((group) => group.id), "ungrouped"] },
+    });
+    expect(
+      renamed.charts.groups?.rows.map((row) => [row[0], row[1], row[2], row[4], row[5]]),
+    ).toEqual(result.charts.map?.rows.map((row) => [row[0], row[1], row[2], row[4], row[5]]));
   });
   it("compares only identical full source revision sets", () => {
     const sources = parseThemeResult(themeFixture(options, now)).provenance.sources;

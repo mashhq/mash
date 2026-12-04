@@ -59,6 +59,16 @@ const assignments = $derived(mode !== "categories" && controls.topic_algorithm =
 const topicMethod = $derived(
   controls.topic_algorithm === "bertopic" ? "BERTopic" : controls.topic_algorithm.toUpperCase(),
 );
+const clusterMethod = $derived(
+  controls.cluster_algorithm === "semantic"
+    ? "Semantic · experimental"
+    : controls.cluster_algorithm === "kmeans"
+      ? "KMeans · fixed groups"
+      : "HDBSCAN · full embeddings",
+);
+const projectionName = $derived(
+  controls.projection === "tsne" ? "t-SNE" : controls.projection.toUpperCase(),
+);
 const sections = [
   ["input", "What to read"],
   ["focus", "Focus"],
@@ -127,7 +137,7 @@ function summary(key: string): string {
     case "method":
       return action === "topics"
         ? `${mode === "categories" ? "Local similarity" : topicMethod} · seed ${seed}`
-        : `${controls.cluster_algorithm === "kmeans" ? `${groupCount} groups` : "Automatic groups"} · ${controls.projection === "pca" ? "PCA" : "t-SNE"}`;
+        : `${controls.cluster_algorithm === "kmeans" ? `${groupCount} groups` : "Automatic groups"} · ${projectionName}`;
     default:
       return `${showUngrouped ? "Show" : "Hide"} ungrouped · ${showExcluded ? "show" : "hide"} excluded themes`;
   }
@@ -224,9 +234,10 @@ function apply(): void {
           {#if action === "topics" && mode !== "categories"}<label>Topic model<Select.Root type="single" value={controls.topic_algorithm} onValueChange={(value) => { if (value === "nmf" || value === "lda" || value === "bertopic") controls.topic_algorithm = value; }}><Select.Trigger aria-label="Topic model">{topicMethod}</Select.Trigger><Select.Content class="z-80"><Select.Item value="nmf" label="NMF · weighted words" /><Select.Item value="lda" label="LDA · word counts" /><Select.Item value="bertopic" label="BERTopic · semantic groups" /></Select.Content></Select.Root></label>
             {#if assignments}<p>Groups chats or turns using local semantic embeddings. Each can belong to one theme or remain unassigned. Requires the optional BERTopic package on the machine running Insights.</p><ToggleGroup.Root type="single" value={topicCountMode} onValueChange={(value) => { if (value) topicCountMode = value; }} aria-label="Number of themes"><ToggleGroup.Item value="auto">Automatic</ToggleGroup.Item><ToggleGroup.Item value="fixed">Fixed count</ToggleGroup.Item></ToggleGroup.Root>{/if}
             {#if !assignments || topicCountMode === "fixed"}<label>Number of themes<input type="number" min="1" max="50" bind:value={topicCount} required /></label>{:else}<p>Finds dense groups and leaves other dialogue unassigned. Needs at least 5 usable chats or turns. Choose a fixed count for a smaller selection.</p>{/if}
-          {:else if action === "clusters"}<label>Clustering method<Select.Root type="single" value={controls.cluster_algorithm} onValueChange={(value) => { if (value === "auto" || value === "hdbscan" || value === "kmeans") controls.cluster_algorithm = value; }}><Select.Trigger aria-label="Clustering method">{controls.cluster_algorithm === "kmeans" ? "KMeans · fixed groups" : "HDBSCAN · discover groups"}</Select.Trigger><Select.Content><Select.Item value="hdbscan" label="HDBSCAN · discover groups" /><Select.Item value="kmeans" label="KMeans · fixed groups" /></Select.Content></Select.Root></label>
+          {:else if action === "clusters"}<label>Clustering method<Select.Root type="single" value={controls.cluster_algorithm} onValueChange={(value) => { if (value === "semantic" || value === "auto" || value === "hdbscan" || value === "kmeans") controls.cluster_algorithm = value; }}><Select.Trigger aria-label="Clustering method">{clusterMethod}</Select.Trigger><Select.Content><Select.Item value="semantic" label="Semantic · experimental" /><Select.Item value="hdbscan" label="HDBSCAN · full embeddings" /><Select.Item value="kmeans" label="KMeans · fixed groups" /></Select.Content></Select.Root></label>
+            {#if controls.cluster_algorithm === "semantic"}<p>Finds groups using UMAP and HDBSCAN with local semantic embeddings. Other chats remain ungrouped.</p>{/if}
             {#if controls.cluster_algorithm === "kmeans"}<label>Number of groups<input type="number" min="1" max="50" bind:value={groupCount} required /></label>{:else}<div class="fields"><label>Minimum group size<input type="number" min="2" max="100000" value={controls.min_cluster_size ?? ""} oninput={(event) => controls.min_cluster_size = event.currentTarget.value === "" ? null : event.currentTarget.valueAsNumber} placeholder="Automatic" /></label><label>Minimum nearby points<input type="number" min="1" max="100000" value={controls.min_samples ?? ""} oninput={(event) => controls.min_samples = event.currentTarget.value === "" ? null : event.currentTarget.valueAsNumber} placeholder="Automatic" /></label></div>{/if}
-            <label>Map projection<Select.Root type="single" value={controls.projection} onValueChange={(value) => { if (value === "pca" || value === "tsne") controls.projection = value; }}><Select.Trigger aria-label="Map projection">{controls.projection === "pca" ? "PCA" : "t-SNE"}</Select.Trigger><Select.Content><Select.Item value="pca" label="PCA" /><Select.Item value="tsne" label="t-SNE" /></Select.Content></Select.Root></label><p>Projection changes the map layout. Group membership stays the same.</p>
+            <label>Map projection<Select.Root type="single" value={controls.projection} onValueChange={(value) => { if (value === "pca" || value === "tsne" || value === "umap") controls.projection = value; }}><Select.Trigger aria-label="Map projection">{projectionName}</Select.Trigger><Select.Content><Select.Item value="umap" label="UMAP" /><Select.Item value="pca" label="PCA" /><Select.Item value="tsne" label="t-SNE" /></Select.Content></Select.Root></label><p>Projection changes the map layout. Group membership stays the same.</p>
           {:else}<p>Categories use cosine similarity against the local embedding of each description and its examples.</p>{/if}
           <div class="fields"><label>Random seed<input type="number" min="0" max="4294967295" bind:value={seed} required /></label><label>Sample size<input type="number" min="1" max="100000" bind:value={sampleSize} placeholder="Use all selected dialogue" /></label></div>
         {:else if section === "display"}

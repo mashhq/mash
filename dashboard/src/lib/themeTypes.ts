@@ -117,9 +117,11 @@ export interface ThemeProvenance {
 }
 export interface ThemeResult {
   readonly projection: {
-    readonly method: "pca" | "tsne";
+    readonly method: "pca" | "tsne" | "umap";
     readonly seed: number;
     readonly perplexity: number | null;
+    readonly fitted: boolean;
+    readonly reason: "insufficient_units" | "insufficient_variation" | null;
   } | null;
   readonly score_kind: "mixture" | "cosine_similarity" | "assignment";
   readonly preparation_changes: PreparationChanges;

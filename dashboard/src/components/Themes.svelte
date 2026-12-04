@@ -13,7 +13,11 @@ import * as Dialog from "$lib/components/ui/dialog";
 import * as Select from "$lib/components/ui/select";
 import { onChange } from "../lib/live";
 import { stableRead } from "../lib/queries";
-import { defaultThemePresentation, type ThemePresentation } from "../lib/themeControls";
+import {
+  defaultThemePresentation,
+  parseThemeControls,
+  type ThemePresentation,
+} from "../lib/themeControls";
 import { sameThemeSources } from "../lib/themePresentation";
 import { type SavedTheme, themeReportAction } from "../lib/themeReports";
 import {
@@ -153,7 +157,14 @@ function start(action: "topics" | "clusters"): void {
         ? Math.max(1, Math.min(8, count))
         : options.topic_count,
     ...(action === "clusters" && options.controls
-      ? { controls: { ...options.controls, categories: [] } }
+      ? {
+          controls: {
+            ...options.controls,
+            ...(options.action !== "clusters" ? { projection: "umap" as const } : {}),
+            categories: [],
+          },
+          group_count: options.action === "clusters" ? options.group_count : ("auto" as const),
+        }
       : {}),
   });
 }
@@ -179,6 +190,17 @@ function reanalyse(members: readonly ThemeMember[], action: "topics" | "clusters
     action,
     selection,
     topic_count: options.topic_count === "auto" ? "auto" : Math.max(1, Math.min(8, refs.length)),
+    ...(action === "clusters" && displayed?.kind !== "clusters"
+      ? {
+          group_count: "auto" as const,
+          controls: {
+            ...parseThemeControls(options.controls),
+            cluster_algorithm: "auto" as const,
+            projection: "umap" as const,
+            categories: [],
+          },
+        }
+      : {}),
   };
   displayed = null;
   run(scopeDefaults(next));

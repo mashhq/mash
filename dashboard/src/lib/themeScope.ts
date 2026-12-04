@@ -7,21 +7,25 @@ import {
 } from "./themeControls";
 import type { ThemeOptions, ThemeResult, ThemeSelection } from "./themes";
 
-export function defaultThemeOptions(): ThemeOptions {
+export function defaultThemeOptions(action: "topics" | "clusters" = "topics"): ThemeOptions {
   const end = new Date();
   end.setUTCHours(0, 0, 0, 0);
   end.setUTCDate(end.getUTCDate() + 1);
   const start = new Date(end);
   start.setUTCDate(start.getUTCDate() - 30);
   return {
-    action: "topics",
+    action,
     unit: "chat",
     text: "user",
     selection: { start: start.toISOString(), end: end.toISOString() },
     topic_count: 8,
     group_count: "auto",
     seed: 0,
-    controls: { ...defaultThemeControls(), qualification: startingThemeQualification({}) },
+    controls: {
+      ...defaultThemeControls(),
+      ...(action === "clusters" ? { projection: "umap" as const } : {}),
+      qualification: startingThemeQualification({}),
+    },
   };
 }
 export function startingThemeQualification(
@@ -114,6 +118,7 @@ export function themePython(
   result: ThemeResult,
   shared: boolean,
   presentation?: ThemePresentation,
+  clusterLayout: "map" | "groups" = "groups",
 ): string {
   const request = result.provenance.request;
   const lines = [
@@ -161,7 +166,7 @@ export function themePython(
   lines.push(
     result.kind === "topics"
       ? `    result.timeline(${display}).chart(kind="${result.score_kind === "cosine_similarity" ? "line" : "stacked_area"}", x="period", y="${result.score_kind === "mixture" ? "weighted_units" : "matched_units"}", color="label").save("themes.html")`
-      : `    result.map(${display}).chart(kind="scatter", x="x", y="y", color="label").save("related-chats.html")`,
+      : `    result.map(${clusterLayout === "groups" ? `layout="groups"${display ? `, ${display}` : ""}` : display}).chart(kind="scatter", x="x", y="y", color="${clusterLayout === "groups" ? "cluster_id" : "label"}").save("related-chats.html")`,
   );
   if (result.kind === "topics")
     lines.push(

@@ -1,5 +1,6 @@
 import type { Scalar } from "./insights";
 import type { ThemePresentation } from "./themeControls";
+import { chartRows, groupedChart } from "./themeGroups";
 import type { ThemeResult, ThemeSource } from "./themes";
 import { colorWordcloud } from "./themeWordcloud";
 import type { VegaChartSpec } from "./vegaChart";
@@ -70,28 +71,66 @@ function chartSpec(
   labels: Readonly<Record<string, string>>,
   idField: string,
   cloud: boolean,
+  colorDomain: readonly string[],
 ): VegaChartSpec | null {
   if (!spec) return null;
   if (Array.isArray(spec.data)) return spec;
-  const encoding = spec.encoding && typeof spec.encoding === "object" ? spec.encoding : {};
+  const plot = spec.spec && typeof spec.spec === "object" ? (spec.spec as VegaChartSpec) : spec;
+  const encoding = plot.encoding && typeof plot.encoding === "object" ? plot.encoding : {};
+  const labelExpr = `${JSON.stringify(labels)}[datum.label] || datum.label`;
+  const channels = {
+    ...encoding,
+    color: {
+      field: idField,
+      type: "nominal",
+      title: null,
+      scale: { domain: colorDomain },
+      legend: spec.facet ? null : { labelExpr, values: Object.keys(labels) },
+    },
+    ...(idField === "cluster_id" &&
+    "x" in encoding &&
+    typeof encoding.x === "object" &&
+    encoding.x &&
+    "field" in encoding.x &&
+    encoding.x.field === "x"
+      ? {
+          x: mapScale("x" in encoding ? encoding.x : null),
+          y: mapScale("y" in encoding ? encoding.y : null),
+          size: { condition: { test: "datum.cluster_id === 'ungrouped'", value: 30 }, value: 86 },
+          opacity: {
+            condition: { test: "datum.cluster_id === 'ungrouped'", value: 0.35 },
+            value: 0.85,
+          },
+        }
+      : {}),
+  };
   return {
     ...spec,
     data: { values },
     ...(cloud
       ? {}
       : {
-          encoding: {
-            ...encoding,
-            color: {
-              field: idField,
-              type: "nominal",
-              title: null,
-              scale: { domain: Object.keys(labels) },
-              legend: { labelExpr: `${JSON.stringify(labels)}[datum.label] || datum.label` },
-            },
-          },
+          ...(spec.facet && typeof spec.facet === "object"
+            ? {
+                facet: {
+                  ...spec.facet,
+                  sort: Object.keys(labels),
+                  header: {
+                    title: null,
+                    labelExpr: `${JSON.stringify(labels)}[datum.value] || datum.value`,
+                  },
+                },
+                spec: { ...plot, encoding: channels },
+              }
+            : { encoding: channels }),
         }),
   };
+}
+function mapScale(channel: unknown): unknown {
+  if (!channel || typeof channel !== "object") return channel;
+  const scale =
+    "scale" in channel && channel.scale && typeof channel.scale === "object" ? channel.scale : {};
+  return { ...channel, scale: { ...scale, zero: false } };
 }
 export function presentThemes(result: ThemeResult, presentation: ThemePresentation): ThemeResult {
   const summaries = result.summaries
@@ -106,28 +145,39 @@ export function presentThemes(result: ThemeResult, presentation: ThemePresentati
   const idField = result.kind === "topics" ? "topic_id" : "cluster_id";
   if (result.kind === "clusters" && presentation.show_ungrouped && result.ungrouped_count)
     labels.ungrouped = "Ungrouped";
+  const colorDomain = [...result.summaries.map((summary) => summary.id), "ungrouped"];
+  const groups =
+    result.kind === "clusters"
+      ? (result.charts.groups ?? groupedChart(result.charts.map))
+      : undefined;
+  const availableCharts = groups ? { ...result.charts, groups } : result.charts;
   const charts = Object.fromEntries(
-    Object.entries(result.charts).map(([key, chart]) => {
+    Object.entries(availableCharts).map(([key, chart]) => {
       const idIndex = chart.columns.findIndex((column) => column.name === idField);
       const labelIndex = chart.columns.findIndex((column) => column.name === "label");
       const cloud = key.startsWith("wordcloud:");
       const rebuilt = presentation.show_excluded ? topicRows(result, key, summaries) : null;
-      const rows = (rebuilt ?? chart.rows)
-        .filter((row) => {
+      const selectedRows = (rebuilt ?? chart.rows)
+        .map((row, index) => ({ row, index }))
+        .filter(({ row }) => {
           if (cloud || idIndex < 0) return true;
           return String(row[idIndex] ?? "ungrouped") in labels;
-        })
-        .map((row) =>
-          row.map((value, index) =>
-            index === labelIndex ? (labels[String(row[idIndex] ?? "ungrouped")] ?? value) : value,
-          ),
-        );
-      const values = rows.map((row, __mash_row) => ({
+        });
+      const sourceRows = chartRows(chart);
+      const rows = selectedRows.map(({ row }) =>
+        row.map((value, index) =>
+          index === labelIndex ? (labels[String(row[idIndex] ?? "ungrouped")] ?? value) : value,
+        ),
+      );
+      const values = rows.map((row, index) => ({
         ...Object.fromEntries(
           chart.columns.map((column, index) => [column.name, row[index] ?? null]),
         ),
         ...(result.kind === "clusters" ? { cluster_id: row[idIndex] ?? "ungrouped" } : {}),
-        __mash_row,
+        __mash_row:
+          typeof sourceRows[selectedRows[index]?.index ?? index]?.__mash_row === "number"
+            ? Number(sourceRows[selectedRows[index]?.index ?? index]?.__mash_row)
+            : (selectedRows[index]?.index ?? index),
       }));
       const topic = cloud ? summaries.find((summary) => key === `wordcloud:${summary.id}`) : null;
       const native = cloud ? colorWordcloud(chart.vega ?? null, presentation) : chart.vega;
@@ -141,7 +191,7 @@ export function presentThemes(result: ThemeResult, presentation: ThemePresentati
             chart.visualization && topic
               ? { ...chart.visualization, title: topic.label }
               : chart.visualization,
-          vega_lite: chartSpec(chart.vega_lite, values, labels, idField, cloud),
+          vega_lite: chartSpec(chart.vega_lite, values, labels, idField, cloud, colorDomain),
           ...(chart.vega === undefined
             ? {}
             : { vega: native && topic ? { ...native, title: topic.label } : native }),

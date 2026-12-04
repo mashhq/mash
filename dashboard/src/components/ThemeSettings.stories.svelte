@@ -39,6 +39,8 @@ const { Story } = defineMeta({
 <Story name="Older saved qualification" args={{ initialSection: "qualification", options: { ...options, controls: defaultThemeControls() } }} />
 <Story name="Categories" args={{ initialSection: "categories" }} />
 <Story name="Method" args={{ initialSection: "method", options: { ...options, action: "clusters", controls: { ...options.controls, categories: [] } } }} />
+<Story name="Semantic clustering" args={{ initialSection: "method", options: { ...options, action: "clusters", controls: { ...options.controls, categories: [], cluster_algorithm: "semantic", projection: "umap" } } }} />
+<Story name="Semantic clustering phone" args={{ initialSection: "method", options: { ...options, action: "clusters", controls: { ...options.controls, categories: [], cluster_algorithm: "semantic", projection: "umap" } } }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Semantic method phone" args={{ initialSection: "method", options: { ...options, topic_count: "auto", controls: { ...options.controls, categories: [], topic_algorithm: "bertopic" } } }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Semantic fixed count" args={{ initialSection: "method", options: { ...options, topic_count: 2, controls: { ...options.controls, categories: [], topic_algorithm: "bertopic" } } }} />
 <Story name="Semantic qualification" args={{ initialSection: "qualification", options: { ...options, topic_count: "auto", controls: { ...options.controls, categories: [], topic_algorithm: "bertopic" } } }} />

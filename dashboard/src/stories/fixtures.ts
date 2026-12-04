@@ -31,7 +31,7 @@ export const themeAssignmentResult = parseThemeResult(
   ),
 );
 export const themeClusterResult = parseThemeResult(
-  themeFixture({ ...defaultThemeOptions(), action: "clusters", selection: {} }, now),
+  themeFixture({ ...defaultThemeOptions("clusters"), selection: {} }, now),
 );
 export const themeCategoryResult = parseThemeResult(
   themeFixture(

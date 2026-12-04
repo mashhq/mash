@@ -70,6 +70,7 @@ const { Story } = defineMeta({
 <Story name="Multicolor clouds" args={{ presentation: { ...defaultThemePresentation(), wordcloud_color_mode: "multicolor" } }} />
 <Story name="Custom word colors" args={{ presentation: { ...defaultThemePresentation(), word_colors: [{ term: "tests", color: wordcloudPalette[1] ?? "" }, { term: "reliability", color: wordcloudPalette[2] ?? "" }] } }} />
 <Story name="Related chats" args={{ result: themeClusterResult }} />
+<Story name="Renamed group" args={{ result: themeClusterResult, presentation: { ...defaultThemePresentation(), labels: [{ signature: themeClusterResult.summaries[0]?.signature ?? "", label: "Testing and reliability" }] } }} />
 <Story name="Refreshing" args={{ busy: true }} />
 <Story name="Partial coverage" args={{ result: { ...themeTopicResult, provenance: { ...themeTopicResult.provenance, sources: themeTopicResult.provenance.sources.map((source) => ({ ...source, coverage: "partial" })) } } }} />
 <Story name="Sampled" args={{ result: { ...themeTopicResult, coverage: { ...themeTopicResult.coverage, sampled: true, sampled_out_units: 200 } } }} />

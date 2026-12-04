@@ -13,6 +13,65 @@ const host = {} as HTMLElement;
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Vega-Lite runtime compatibility", () => {
+  it.each([320, 900])(
+    "renders shared-scale group facets at width %s with stable click identities",
+    async (width) => {
+      vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#777777" }));
+      const definition = {
+        $schema: "https://vega.github.io/schema/vega-lite/v6.4.1.json",
+        data: {
+          values: [
+            { x: 1, y: 1, cluster_id: "one", __mash_row: 7 },
+            { x: 8, y: 4, cluster_id: "two", __mash_row: 12 },
+          ],
+        },
+        facet: {
+          field: "cluster_id",
+          type: "nominal",
+          header: { labelExpr: "datum.value === 'one' ? 'Renamed' : datum.value" },
+        },
+        spec: {
+          mark: "point",
+          encoding: {
+            x: { field: "x", type: "quantitative", axis: null },
+            y: { field: "y", type: "quantitative", axis: null },
+            color: { field: "cluster_id", type: "nominal", legend: null },
+          },
+        },
+      };
+      const themed = themedSpec(definition, host, width, 380, false);
+      if (!("facet" in themed)) throw new Error("Expected a Vega-Lite facet chart");
+      expect(themed.columns).toBe(width < 560 ? 1 : 2);
+      const view = new View(parse(compile(themed).spec, undefined, { ast: true }), {
+        expr: expressionInterpreter,
+        renderer: "none",
+      });
+      try {
+        await view.runAsync();
+        expect(view.data("source_0").map((row) => row.__mash_row)).toEqual([7, 12]);
+        const svg = await view.toSVG();
+        expect(svg).toContain("Renamed");
+        expect(svg).toContain("two");
+      } finally {
+        view.finalize();
+      }
+      expect(() =>
+        themedSpec(
+          { ...definition, spec: { ...definition.spec, data: { values: [] } } },
+          host,
+          width,
+          380,
+          false,
+        ),
+      ).toThrow("shared inline");
+      expect(() =>
+        parseVegaChart({
+          ...definition,
+          spec: { ...definition.spec, data: { url: "https://example.com" } },
+        }),
+      ).toThrow("external");
+    },
+  );
   it.each(["v5", "v6", "v6.4.1"])(
     "renders %s with interpreted expressions and stable row identities",
     async (version) => {
