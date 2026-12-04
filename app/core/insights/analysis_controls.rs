@@ -95,6 +95,8 @@ pub struct Controls {
     pub exclude_subagents: bool,
     /// Remove normalized paragraphs repeated in at least three selected chats.
     pub exclude_repeated_paragraphs: bool,
+    /// Remove complete standalone side-sessions-event notices from analytical text.
+    pub exclude_runtime_notices: bool,
     #[schemars(length(max = 100))]
     pub exclude_terms: Vec<String>,
     pub exclude_paths: bool,
@@ -119,6 +121,7 @@ impl Default for Controls {
             projection: ProjectionMethod::default(),
             exclude_subagents: false,
             exclude_repeated_paragraphs: false,
+            exclude_runtime_notices: false,
             exclude_terms: Vec::new(),
             exclude_paths: false,
             label_exclude_terms: Vec::new(),

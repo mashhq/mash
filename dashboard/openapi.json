@@ -2223,6 +2223,11 @@
             "description": "Remove normalized paragraphs repeated in at least three selected chats.",
             "type": "boolean"
           },
+          "exclude_runtime_notices": {
+            "default": false,
+            "description": "Remove complete standalone side-sessions-event notices from analytical text.",
+            "type": "boolean"
+          },
           "exclude_subagents": {
             "default": false,
             "description": "Exclude chats marked as subagents by their canonical provider metadata.",
@@ -5556,6 +5561,7 @@
               "cluster_algorithm": "auto",
               "exclude_paths": false,
               "exclude_repeated_paragraphs": false,
+              "exclude_runtime_notices": false,
               "exclude_subagents": false,
               "exclude_terms": [],
               "focus": null,
@@ -5871,6 +5877,12 @@
             "type": "integer"
           },
           "repeated_paragraphs": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "runtime_notices": {
             "default": 0,
             "format": "uint64",
             "minimum": 0,
@@ -7077,7 +7089,8 @@
                   "affected_units": 0,
                   "removed_paths": 0,
                   "removed_terms": 0,
-                  "repeated_paragraphs": 0
+                  "repeated_paragraphs": 0,
+                  "runtime_notices": 0
                 }
               },
               "snapshot_id": {
@@ -7133,7 +7146,8 @@
                   "affected_units": 0,
                   "removed_paths": 0,
                   "removed_terms": 0,
-                  "repeated_paragraphs": 0
+                  "repeated_paragraphs": 0,
+                  "runtime_notices": 0
                 }
               },
               "snapshot_id": {
@@ -7207,7 +7221,8 @@
                   "affected_units": 0,
                   "removed_paths": 0,
                   "removed_terms": 0,
-                  "repeated_paragraphs": 0
+                  "repeated_paragraphs": 0,
+                  "runtime_notices": 0
                 }
               },
               "provenance": {
@@ -7332,7 +7347,8 @@
                   "affected_units": 0,
                   "removed_paths": 0,
                   "removed_terms": 0,
-                  "repeated_paragraphs": 0
+                  "repeated_paragraphs": 0,
+                  "runtime_notices": 0
                 }
               },
               "projection": {
