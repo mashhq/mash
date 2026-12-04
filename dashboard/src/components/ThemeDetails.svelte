@@ -13,14 +13,19 @@ let {
   scope,
   presentation,
   onclose,
+  clusterLayout = "groups",
 }: {
   result: ThemeResult;
   previous: ThemeResult | null;
   scope: "local" | "shared";
   presentation: ThemePresentation;
   onclose: () => void;
+  clusterLayout?: "map" | "groups";
 } = $props();
 const controls = $derived(result.provenance.request.controls ?? defaultThemeControls());
+const projectionName = $derived(
+  controls.projection === "tsne" ? "t-SNE" : controls.projection.toUpperCase(),
+);
 const counts = $derived([
   ["Selected", result.coverage.selected_units],
   ["Analysed", result.coverage.analysed_units],
@@ -84,11 +89,12 @@ function representatives(value: ThemeResult) {
   <p>{scopeLabel(result.provenance.request)} · {result.text === "user" ? "Your messages" : "Full dialogue"}</p>
   <p>{result.provenance.algorithm} · {result.provenance.device}</p>
   {#if result.provenance.embedding_model}<p>{result.provenance.embedding_model}</p>{/if}
+  {#if result.projection && !result.projection.fitted}<p>{result.projection.reason === "insufficient_units" ? "Too few chats or turns to fit a map." : "The embeddings have too little variation to fit a map."} Points share the centre until there is enough data.</p>{/if}
   <h3>Coverage</h3><dl>{#each counts as [label, value] (label)}<div><dt>{label}</dt><dd>{value.toLocaleString()}</dd></div>{/each}</dl>
-  <h3>Effective settings</h3><dl><div><dt>Focus</dt><dd>{controls.focus?.description ?? "Everything selected"}</dd></div><div><dt>Supporting chats / days / projects</dt><dd>{controls.qualification.min_chats} / {controls.qualification.min_days} / {controls.qualification.min_projects}</dd></div>{#if result.score_kind !== "assignment"}<div><dt>Minimum association</dt><dd>{controls.qualification.min_weight}</dd></div>{/if}<div><dt>Random seed</dt><dd>{result.provenance.request.seed}</dd></div>{#if result.kind === "clusters"}<div><dt>Projection</dt><dd>{controls.projection === "pca" ? "PCA" : "t-SNE"}</dd></div>{/if}{#if result.projection?.perplexity != null}<div><dt>Effective t-SNE perplexity</dt><dd>{result.projection.perplexity}</dd></div>{/if}</dl>
+  <h3>Effective settings</h3><dl><div><dt>Focus</dt><dd>{controls.focus?.description ?? "Everything selected"}</dd></div><div><dt>Supporting chats / days / projects</dt><dd>{controls.qualification.min_chats} / {controls.qualification.min_days} / {controls.qualification.min_projects}</dd></div>{#if result.score_kind !== "assignment"}<div><dt>Minimum association</dt><dd>{controls.qualification.min_weight}</dd></div>{/if}<div><dt>Random seed</dt><dd>{result.provenance.request.seed}</dd></div>{#if result.kind === "clusters"}<div><dt>Projection</dt><dd>{projectionName}</dd></div>{/if}{#if result.projection?.perplexity != null}<div><dt>Effective t-SNE perplexity</dt><dd>{result.projection.perplexity}</dd></div>{/if}</dl>
   {#if previous}<h3>Previous run and this run</h3><p>Both use the same source revisions. Selection and settings can differ.</p><div class="comparison">{#each [previous, result] as run, index (index)}<article><h4>{index === 0 ? "Previous" : "Current"}</h4><p>{scopeLabel(run.provenance.request)}</p><p>{run.provenance.algorithm}</p><p>{settings(run)}</p><strong>{run.coverage.analysed_units} {run.unit}s · {qualified(run)} {run.kind === "topics" ? "qualified themes" : "groups"}</strong><p>{run.ungrouped_count} ungrouped · {run.coverage.unclassified_units} {run.score_kind === "assignment" ? "unassigned" : "unclassified"}</p><p>{run.summaries.filter((item) => item.qualification?.status !== "excluded").slice(0, 3).map((item) => item.label).join(" · ") || "No qualifying themes"}</p>{#each representatives(run) as evidence (evidence.id)}<a href={evidence.href}><strong>{evidence.label}</strong><span>{evidence.title}</span></a>{/each}</article>{/each}</div>{/if}
   <h3>Sources</h3>{#each result.provenance.sources as source (source.id)}<p>{source.node} · revision {source.revision} · {source.coverage}</p>{/each}
-  <h3>Use the same settings in Python</h3><pre>{themePython(result, scope === "shared", presentation)}</pre>
+  <h3>Use the same settings in Python</h3><pre>{themePython(result, scope === "shared", presentation, clusterLayout)}</pre>
 </Dialog.Content></Dialog.Root>
 
 <style>

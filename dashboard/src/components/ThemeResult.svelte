@@ -10,6 +10,7 @@ import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { chartPoints, csv } from "../lib/insightChart";
 import { chatHref } from "../lib/route.svelte";
 import { defaultThemePresentation, type ThemePresentation } from "../lib/themeControls";
+import { chartRows } from "../lib/themeGroups";
 import { presentThemes } from "../lib/themePresentation";
 import { scopeLabel } from "../lib/themeScope";
 import {
@@ -94,7 +95,9 @@ const chart = $derived(
     view === "summary"
       ? "summary"
       : result.kind === "clusters"
-        ? "map"
+        ? view === "main" && result.charts.groups
+          ? "groups"
+          : "map"
         : view === "timeline"
           ? "timeline"
           : `wordcloud:${activeTopic}`
@@ -103,6 +106,7 @@ const chart = $derived(
 const totalWeight = $derived(original.summaries.reduce((sum, item) => sum + item.value, 0));
 const supporting = $derived(result.memberships[activeTopic] ?? []);
 const examples = $derived(supportingExamples(result, activeTopic));
+const plottedRows = $derived(chartRows(chart));
 const points = $derived(
   chart?.visualization
     ? chartPoints(
@@ -114,7 +118,13 @@ const points = $derived(
           y: chart.visualization.y,
           series: chart.visualization.color ?? "",
         },
-      )
+      ).map((point) => ({
+        ...point,
+        row:
+          typeof plottedRows[point.row]?.__mash_row === "number"
+            ? Number(plottedRows[point.row]?.__mash_row)
+            : point.row,
+      }))
     : [],
 );
 const term = $derived(points.find((point) => point.row === activeTerm));
@@ -165,7 +175,9 @@ function evidence(row: number): void {
   const column = chart.columns.findIndex(
     (column) => column.name === (result.kind === "topics" ? "topic_id" : "cluster_id"),
   );
-  const value = chart.rows[row]?.[column];
+  const plotted = plottedRows.find((value) => value.__mash_row === row);
+  const value =
+    plotted?.[result.kind === "topics" ? "topic_id" : "cluster_id"] ?? chart.rows[row]?.[column];
   selected = typeof value === "string" ? value : result.kind === "clusters" ? "ungrouped" : null;
 }
 function link(member: ThemeMember): string {
@@ -236,7 +248,7 @@ function exportTable(): void {
   {#if result.coverage.empty_units || result.coverage.unusable_units}<p class="notice">{result.coverage.empty_units + result.coverage.unusable_units} {result.unit}s had too little usable text for this analysis.</p>{/if}
   {#each result.warnings as warning (warning)}<p class="notice">{warning}</p>{/each}
   {#if result.summaries.length || result.kind === "clusters"}<div class="plot">
-    <div class="plot-heading"><ToggleGroup.Root type="single" value={view} onValueChange={(value) => { if (value) view = value; }} aria-label="Themes chart"><ToggleGroup.Item value="main">{result.kind === "topics" ? "Word clouds" : "Map"}</ToggleGroup.Item>{#if result.kind === "topics"}<ToggleGroup.Item value="timeline">Over time</ToggleGroup.Item>{/if}<ToggleGroup.Item value="summary">Summary</ToggleGroup.Item></ToggleGroup.Root><div><button class="btn sm" type="button" disabled={!chart} onclick={exportChart}>SVG</button><button class="btn sm" type="button" disabled={!chart} onclick={exportTable}>CSV</button></div></div>
+    <div class="plot-heading"><ToggleGroup.Root type="single" value={view} onValueChange={(value) => { if (value) view = value; }} aria-label="Themes chart"><ToggleGroup.Item value="main">{result.kind === "topics" ? "Word clouds" : result.charts.groups ? "Groups" : "Map"}</ToggleGroup.Item>{#if result.kind === "clusters" && result.charts.groups}<ToggleGroup.Item value="map">Map</ToggleGroup.Item>{/if}{#if result.kind === "topics"}<ToggleGroup.Item value="timeline">Over time</ToggleGroup.Item>{/if}<ToggleGroup.Item value="summary">Summary</ToggleGroup.Item></ToggleGroup.Root><div><button class="btn sm" type="button" disabled={!chart} onclick={exportChart}>SVG</button><button class="btn sm" type="button" disabled={!chart} onclick={exportTable}>CSV</button></div></div>
     <div class:theme-layout={cloud}>
       <div class="stage">
         {#if cloud && topic}<div class="stage-heading"><h3><i style:background={colors[topicIndex % colors.length]}></i>{topic.label}</h3><p>{amount(topic.value)}</p>{#if topic.qualification}<p>{topic.qualification.chats} supporting chats · {topic.qualification.days} active days · {topic.qualification.projects} projects{topic.qualification.status === "excluded" ? " · below qualification threshold" : ""}</p>{/if}</div>{/if}
@@ -264,10 +276,10 @@ function exportTable(): void {
         {/each}
       </ToggleGroup.Root></div>{/if}
     </div>
-    {#if result.kind === "clusters" && view === "main"}<p class="caption">Each point is a {result.unit}. Distances in this two-dimensional view are approximate.</p>{/if}
+    {#if result.kind === "clusters" && view !== "summary"}<p class="caption">{#if result.projection && !result.projection.fitted}{result.projection.reason === "insufficient_units" ? "Too few chats or turns to position these points." : "The embeddings have too little variation to position these points."} Open a group to inspect its dialogue.{:else}{view === "main" && result.charts.groups ? "Each panel shows one group, zoomed to its points. " : ""}Each point is a {result.unit}. Map distances are approximate. Select a point to explore its group.{/if}</p>{/if}
     {#each chart?.warnings ?? [] as warning (warning)}<p class="caption">{warning}</p>{/each}
   </div>{/if}
-  {#if !cloud}<div class="groups">{#each result.summaries as group, index (group.id)}<button class="group" type="button" onclick={() => selected = group.id}><i style:background={colors[index % colors.length]}></i><div><strong>{group.label}</strong><span>{result.kind === "topics" ? amount(group.value) : `${group.value} ${result.unit}s`}</span></div><Icon icon={ArrowSquareOutIcon} size={16} /></button>{/each}{#if result.ungrouped_count}<button class="group" type="button" onclick={() => selected = "ungrouped"}><i style:background={colors[result.summaries.length % colors.length]}></i><div><strong>Ungrouped</strong><span>{result.ungrouped_count} {result.unit}s with no close group</span></div><Icon icon={ArrowSquareOutIcon} size={16} /></button>{/if}</div>{/if}
+  {#if !cloud}<div class="groups">{#each result.summaries as group (group.id)}<button class="group" type="button" onclick={() => selected = group.id}><i style:background={colors[original.summaries.findIndex((summary) => summary.id === group.id) % colors.length]}></i><div><strong>{group.label}</strong><span>{result.kind === "topics" ? amount(group.value) : `${group.value} ${result.unit}s`}</span></div><Icon icon={ArrowSquareOutIcon} size={16} /></button>{/each}{#if result.ungrouped_count}<button class="group" type="button" onclick={() => selected = "ungrouped"}><i style:background="var(--text-faint)"></i><div><strong>Ungrouped</strong><span>{result.ungrouped_count} {result.unit}s with no close group</span></div><Icon icon={ArrowSquareOutIcon} size={16} /></button>{/if}</div>{/if}
   {#if result.kind === "topics"}<p class="caption">{result.score_kind === "cosine_similarity" ? "A chat can match several categories. Counts show matches at your similarity threshold." : result.score_kind === "assignment" ? `Each ${result.unit} is assigned to at most one theme. Counts show assigned ${result.unit}s. Other dialogue remains unassigned.` : "A chat can contribute to several themes. Weighted counts show how its attention is shared."}</p>{/if}
   <p class="caption">Updated {new Date(result.provenance.executed_at).toLocaleString()}</p>
 </section>
@@ -284,7 +296,7 @@ function exportTable(): void {
   </Dialog.Content>
 </Dialog.Root>
 
-{#if details}<ThemeDetails result={original} {previous} {scope} {presentation} onclose={() => details = false} />{/if}
+{#if details}<ThemeDetails result={original} {previous} {scope} {presentation} clusterLayout={view === "map" || !result.charts.groups ? "map" : "groups"} onclose={() => details = false} />{/if}
 
 <style>
   .results { display: grid; gap: 20px; min-width: 0; }

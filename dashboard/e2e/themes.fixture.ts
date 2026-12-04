@@ -5,6 +5,7 @@ export async function fixture(
   longTitle = "",
   quality = false,
   legacy = false,
+  clusterNoise = false,
 ): Promise<void> {
   await page.addInitScript(() => {
     let change: ((event: MessageEvent) => void) | undefined;
@@ -33,7 +34,7 @@ export async function fixture(
     if (["/api/insights/chats", "/api/insights/analysis", "/api/insights/reports"].includes(path)) {
       const body: unknown = route.request().postDataJSON();
       const response = await page.evaluate(
-        async ({ path, body, longTitle, quality, legacy }) => {
+        async ({ path, body, longTitle, quality, legacy, clusterNoise }) => {
           const fixturePath = "/src/demo/themes.ts";
           const modelPath = "/src/lib/themes.ts";
           const fixtures = await import(/* @vite-ignore */ fixturePath);
@@ -43,6 +44,13 @@ export async function fixture(
           if (path.endsWith("/analysis")) {
             const options = parseThemeOptions(request?.request);
             const result = fixtures.themeFixture(options, Date.now());
+            if (clusterNoise && options.action === "clusters" && result.membership.length) {
+              result.membership[0].cluster_id = null;
+              result.membership[0].ungrouped_reason = "density_noise";
+              result.ungrouped_count = 1;
+              result.charts.map.rows[0][2] = null;
+              result.charts.map.rows[0][3] = "Ungrouped";
+            }
             if (quality) {
               result.preparation_changes = {
                 runtime_notices: options.controls?.exclude_runtime_notices ? 4 : 0,
@@ -94,7 +102,7 @@ export async function fixture(
             fixtures.themeDemo(path, request, Date.now())?.body ?? { reports: [], deleted: null }
           );
         },
-        { path, body, longTitle, quality, legacy },
+        { path, body, longTitle, quality, legacy, clusterNoise },
       );
       return route.fulfill({ json: response });
     }
