@@ -39,6 +39,7 @@ describe("Themes controls", () => {
       projection: "tsne" as const,
       exclude_subagents: true,
       exclude_repeated_paragraphs: true,
+      exclude_runtime_notices: true,
       exclude_terms: ["run this"],
       exclude_paths: true,
       label_exclude_terms: ["work"],
@@ -56,6 +57,9 @@ describe("Themes controls", () => {
       qualification: { min_chats: 3, min_days: 2, min_projects: 1, min_weight: 0.2 },
     };
     expect(parseThemeOptions({ ...options, controls }).controls).toEqual(controls);
+    expect(
+      themePython(parseThemeResult(themeFixture({ ...options, controls }, now)), false),
+    ).toContain("exclude_runtime_notices=True");
   });
   it.each([
     { topic_algorithm: "unknown" },
@@ -67,6 +71,8 @@ describe("Themes controls", () => {
     { qualification: { min_chats: 0 } },
     { min_samples: 0 },
     { exclude_subagents: "true" },
+    { exclude_runtime_notices: "true" },
+    { exclude_runtime_notices: null },
     { exclude_terms: Array(101).fill("word") },
     { exclude_terms: [" "] },
     { focus: { description: "", min_similarity: 0.3 } },

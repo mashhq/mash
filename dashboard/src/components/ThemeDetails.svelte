@@ -30,6 +30,7 @@ const counts = $derived([
   ["Unclassified", result.coverage.unclassified_units],
   ["Sampled out", result.coverage.sampled_out_units],
   ["Repeated passages removed", result.preparation_changes.repeated_paragraphs],
+  ["Runtime notices removed", result.preparation_changes.runtime_notices],
   ["Paths removed", result.preparation_changes.removed_paths],
   ["Words and phrases removed", result.preparation_changes.removed_terms],
 ] as const);
@@ -44,6 +45,7 @@ function settings(value: ThemeResult): string {
     control.exclude_repeated_paragraphs
       ? "Repeated passages removed"
       : "Repeated passages included",
+    control.exclude_runtime_notices ? "Runtime notices removed" : "Runtime notices included",
     `${control.qualification.min_chats}+ chats, ${control.qualification.min_days}+ days, association ${control.qualification.min_weight}`,
     control.focus ? `Focus ${control.focus.description}` : "All subjects",
   ].join(" · ");

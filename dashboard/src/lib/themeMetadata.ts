@@ -13,6 +13,7 @@ export interface PreparationChanges {
   readonly removed_paths: number;
   readonly removed_terms: number;
   readonly repeated_paragraphs: number;
+  readonly runtime_notices: number;
   readonly affected_units: number;
 }
 function count(value: unknown): number {
@@ -26,6 +27,7 @@ export function parsePreparation(value: unknown): PreparationChanges {
     removed_paths: count(row.removed_paths ?? 0),
     removed_terms: count(row.removed_terms ?? 0),
     repeated_paragraphs: count(row.repeated_paragraphs ?? 0),
+    runtime_notices: count(row.runtime_notices === undefined ? 0 : row.runtime_notices),
     affected_units: count(row.affected_units ?? 0),
   };
 }

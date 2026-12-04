@@ -30,6 +30,8 @@ const { Story } = defineMeta({
 </script>
 <Story name="Overview" />
 <Story name="Input" args={{ initialSection: "input" }} />
+<Story name="Runtime notices" args={{ initialSection: "input", options: { ...options, controls: { ...options.controls, exclude_runtime_notices: true } } }} />
+<Story name="Input phone" args={{ initialSection: "input" }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Focus" args={{ initialSection: "focus" }} />
 <Story name="Words and paths" args={{ initialSection: "words" }} />
 <Story name="Qualification" args={{ initialSection: "qualification" }} />

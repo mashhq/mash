@@ -14,6 +14,7 @@ export interface ThemeControls {
   projection: "pca" | "tsne";
   exclude_subagents: boolean;
   exclude_repeated_paragraphs: boolean;
+  exclude_runtime_notices: boolean;
   exclude_terms: string[];
   exclude_paths: boolean;
   label_exclude_terms: string[];
@@ -39,6 +40,7 @@ export function defaultThemeControls(): ThemeControls {
     projection: "pca",
     exclude_subagents: false,
     exclude_repeated_paragraphs: false,
+    exclude_runtime_notices: false,
     exclude_terms: [],
     exclude_paths: false,
     label_exclude_terms: [],
@@ -132,6 +134,7 @@ export function parseThemeControls(value: unknown): ThemeControls {
     projection: choice(row.projection, ["pca", "tsne"], "pca"),
     exclude_subagents: flag(row.exclude_subagents),
     exclude_repeated_paragraphs: flag(row.exclude_repeated_paragraphs),
+    exclude_runtime_notices: flag(row.exclude_runtime_notices),
     exclude_terms: texts(row.exclude_terms, 100, 200),
     exclude_paths: flag(row.exclude_paths),
     label_exclude_terms: texts(row.label_exclude_terms, 100, 200),

@@ -58,6 +58,7 @@ const { Story } = defineMeta({
 });
 </script>
 <Story name="Recurring themes" />
+<Story name="No representative examples" args={{ result: { ...themeTopicResult, summaries: themeTopicResult.summaries.map((summary) => ({ ...summary, representative_units: [] })) } }} />
 <Story name="Multicolor clouds" args={{ presentation: { ...defaultThemePresentation(), wordcloud_color_mode: "multicolor" } }} />
 <Story name="Custom word colors" args={{ presentation: { ...defaultThemePresentation(), word_colors: [{ term: "tests", color: wordcloudPalette[1] ?? "" }, { term: "reliability", color: wordcloudPalette[2] ?? "" }] } }} />
 <Story name="Related chats" args={{ result: themeClusterResult }} />

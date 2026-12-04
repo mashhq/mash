@@ -106,7 +106,7 @@ function lines(value: string): string[] {
 function summary(key: string): string {
   switch (key) {
     case "input":
-      return `${text === "user" ? "Your messages" : "Full dialogue"}${controls.exclude_subagents ? " · main chats" : ""}${controls.exclude_repeated_paragraphs ? " · repeated passages removed" : ""}`;
+      return `${text === "user" ? "Your messages" : "Full dialogue"}${controls.exclude_subagents ? " · main chats" : ""}${controls.exclude_repeated_paragraphs ? " · repeated passages removed" : ""}${controls.exclude_runtime_notices ? " · runtime notices removed" : ""}`;
     case "focus":
       return focusEnabled ? focusDescription || "Describe a focus" : "Everything in the selection";
     case "words":
@@ -188,6 +188,7 @@ function apply(): void {
           <label>Dialogue to analyse<Select.Root type="single" value={text} onValueChange={(value) => { if (value === "user" || value === "dialogue") text = value; }}><Select.Trigger aria-label="Dialogue to analyse">{text === "user" ? "Your messages" : "Full dialogue"}</Select.Trigger><Select.Content><Select.Item value="user" label="Your messages" /><Select.Item value="dialogue" label="Full dialogue" /></Select.Content></Select.Root></label>
           <label class="switch"><span><strong>Exclude subagent chats</strong><small>Uses the agent's recorded subagent marker.</small></span><Switch bind:checked={controls.exclude_subagents} /></label>
           <label class="switch"><span><strong>Remove repeated passages</strong><small>Removes paragraphs of 80+ characters repeated in at least three selected chats. Whitespace is normalized.</small></span><Switch bind:checked={controls.exclude_repeated_paragraphs} /></label>
+          <label class="switch"><span><strong>Remove runtime notices</strong><small>Removes recognized agent-session notices from the analysis text. Quoted and code examples stay included.</small></span><Switch bind:checked={controls.exclude_runtime_notices} aria-label="Remove runtime notices" /></label>
         {:else if section === "focus"}
           <label class="switch"><span><strong>Focus on a subject</strong><small>Keep dialogue that matches your description using local embeddings.</small></span><Switch bind:checked={focusEnabled} /></label>
           {#if focusEnabled}<label>Subject<textarea bind:value={focusDescription} maxlength="4000" required placeholder="Improving search, indexing and retrieval performance" rows="4"></textarea></label><label>Minimum similarity<input type="number" min="0" max="1" step="0.01" bind:value={focusThreshold} required /></label><p>Higher values keep closer matches. Selection previews show counts before this filter. Excluded chats remain available as evidence.</p>{/if}

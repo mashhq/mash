@@ -80,6 +80,7 @@ export interface ThemeMember {
   readonly y: number | null;
 }
 export interface ThemeSummary {
+  readonly representative_units?: readonly UnitRef[];
   readonly signature: string | null;
   readonly qualification: ThemeQualification | null;
   readonly id: string;
