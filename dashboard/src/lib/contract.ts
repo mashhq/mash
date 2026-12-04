@@ -858,6 +858,18 @@ export interface components {
             expected: boolean;
             steps: components["schemas"]["Step"][];
         };
+        AnalysisPresentation: {
+            /** @default [] */
+            labels: components["schemas"]["DisplayLabel"][];
+            /** @default false */
+            show_excluded: boolean;
+            /** @default true */
+            show_ungrouped: boolean;
+            /** @default [] */
+            word_colors: components["schemas"]["WordColor"][];
+            /** @default single */
+            wordcloud_color_mode: components["schemas"]["WordcloudColorMode"];
+        };
         Analytics: {
             /**
              * @description An executable on PATH or an absolute path, invoked without a shell.
@@ -1043,6 +1055,13 @@ export interface components {
             contract_fingerprint: string;
             tools: components["schemas"]["Tool"][];
         };
+        Category: {
+            description: string;
+            /** @default [] */
+            examples: string[];
+            id: string;
+            name: string;
+        };
         Certificate: {
             completeness: components["schemas"]["Completeness"];
             /** Format: uint32 */
@@ -1153,6 +1172,8 @@ export interface components {
         Chat2: {
             agent: components["schemas"]["Provider"];
             id: string;
+            /** @default false */
+            is_subagent: boolean;
             project?: string | null;
             repository?: string | null;
             source_id: string;
@@ -1313,9 +1334,13 @@ export interface components {
             label: string;
             label_method: components["schemas"]["LabelMethod"];
             representative_units: components["schemas"]["UnitRef"][];
+            /** @default null */
+            signature: string | null;
             /** Format: uint64 */
             unit_count: number;
         };
+        /** @enum {string} */
+        ClusterAlgorithm: "auto" | "hdbscan" | "kmeans";
         CollectionSettings: {
             build: components["schemas"]["Build"];
             /** Format: uint */
@@ -1380,6 +1405,60 @@ export interface components {
             arguments?: string | null;
             name: string;
         };
+        Controls: {
+            /** @default [] */
+            categories: components["schemas"]["Category"][];
+            /**
+             * Format: double
+             * @default 0.35
+             */
+            category_threshold: number;
+            /** @default auto */
+            cluster_algorithm: components["schemas"]["ClusterAlgorithm"];
+            /** @default false */
+            exclude_paths: boolean;
+            /**
+             * @description Remove normalized paragraphs repeated in at least three selected chats.
+             * @default false
+             */
+            exclude_repeated_paragraphs: boolean;
+            /**
+             * @description Exclude chats marked as subagents by their canonical provider metadata.
+             * @default false
+             */
+            exclude_subagents: boolean;
+            /** @default [] */
+            exclude_terms: string[];
+            /** @default null */
+            focus: components["schemas"]["Focus"] | null;
+            /** @default false */
+            label_exclude_paths: boolean;
+            /** @default [] */
+            label_exclude_terms: string[];
+            /**
+             * Format: uint32
+             * @default null
+             */
+            min_cluster_size: number | null;
+            /**
+             * Format: uint32
+             * @default null
+             */
+            min_samples: number | null;
+            /** @default pca */
+            projection: components["schemas"]["ProjectionMethod"];
+            /**
+             * @default {
+             *       "min_chats": 1,
+             *       "min_days": 0,
+             *       "min_projects": 0,
+             *       "min_weight": 0
+             *     }
+             */
+            qualification: components["schemas"]["Qualification"];
+            /** @default nmf */
+            topic_algorithm: components["schemas"]["TopicAlgorithm"];
+        };
         /** @enum {string} */
         Coverage: "complete" | "partial" | "unknown";
         Coverage2: {
@@ -1387,10 +1466,20 @@ export interface components {
             analysed_units: number;
             /** Format: uint64 */
             attempted_units: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            cleaned_empty_units: number;
             /** Format: uint64 */
             eligible_units: number;
             /** Format: uint64 */
             empty_units: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            focus_excluded_units: number;
             sampled: boolean;
             /** Format: uint64 */
             sampled_out_units: number;
@@ -1398,8 +1487,18 @@ export interface components {
             selected_messages: number;
             /** Format: uint64 */
             selected_units: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            subagent_excluded_units: number;
             /** Format: uint64 */
             text_bytes: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            unclassified_units: number;
             /** Format: uint64 */
             unknown_time_messages: number;
             /** Format: uint64 */
@@ -1472,6 +1571,16 @@ export interface components {
         DecisionState: "proposed" | "accepted" | "superseded" | "withdrawn";
         Definition: {
             analysis?: components["schemas"]["Options"] | null;
+            /**
+             * @default {
+             *       "labels": [],
+             *       "show_excluded": false,
+             *       "show_ungrouped": true,
+             *       "word_colors": [],
+             *       "wordcloud_color_mode": "single"
+             *     }
+             */
+            analysis_presentation: components["schemas"]["AnalysisPresentation"];
             chart?: components["schemas"]["Chart"] | null;
             collection: string;
             name: string;
@@ -1556,6 +1665,10 @@ export interface components {
         };
         /** @enum {string} */
         DiagnosticsScope: "local" | "shared" | "combined";
+        DisplayLabel: {
+            label: string;
+            signature: string;
+        };
         /** @enum {string} */
         EmbeddingText: "dialogue" | "title-and-dialogue";
         /** Format: uint32 */
@@ -1758,6 +1871,16 @@ export interface components {
         };
         /** @enum {string} */
         FleetAction: "status" | "preflight" | "deploy" | "sync" | "local-views" | "replay-views" | "watch-start" | "watch-stop" | "watch-status" | "watch-logs";
+        Focus: {
+            description: string;
+            /** Format: double */
+            min_similarity: number;
+        };
+        FocusExcluded: {
+            member: components["schemas"]["Member2"];
+            /** Format: double */
+            similarity: number;
+        };
         Freshness: {
             activity?: components["schemas"]["ActivityReport"] | null;
             /** @description Most recent progressive baseline for the node, if one was started. */
@@ -1797,6 +1920,11 @@ export interface components {
             semantic_weight: number;
         };
         GroupCount: number | components["schemas"]["Automatic"];
+        Guidance: {
+            content: string;
+            fingerprint: string;
+            key: string;
+        };
         Health: {
             build: string;
         };
@@ -2053,7 +2181,7 @@ export interface components {
         /** @enum {string} */
         Kind: "decision" | "preference" | "note";
         /** @enum {string} */
-        LabelMethod: "keywords";
+        LabelMethod: "keywords" | "supplied";
         LexicalManifest: {
             /**
              * Format: uint32
@@ -2351,6 +2479,31 @@ export interface components {
             action: components["schemas"]["Action2"];
             /**
              * @default {
+             *       "categories": [],
+             *       "category_threshold": 0.35,
+             *       "cluster_algorithm": "auto",
+             *       "exclude_paths": false,
+             *       "exclude_repeated_paragraphs": false,
+             *       "exclude_subagents": false,
+             *       "exclude_terms": [],
+             *       "focus": null,
+             *       "label_exclude_paths": false,
+             *       "label_exclude_terms": [],
+             *       "min_cluster_size": null,
+             *       "min_samples": null,
+             *       "projection": "pca",
+             *       "qualification": {
+             *         "min_chats": 1,
+             *         "min_days": 0,
+             *         "min_projects": 0,
+             *         "min_weight": 0
+             *       },
+             *       "topic_algorithm": "nmf"
+             *     }
+             */
+            controls: components["schemas"]["Controls"];
+            /**
+             * @default {
              *       "device": "auto",
              *       "recipe": "configured"
              *     }
@@ -2446,10 +2599,34 @@ export interface components {
         };
         /** @enum {string} */
         PreferenceState: "active" | "superseded" | "withdrawn";
+        PreparationChanges: {
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            affected_units: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            removed_paths: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            removed_terms: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            repeated_paragraphs: number;
+        };
         PreparedUnit: {
             content: string;
             fingerprint: string;
             first_message_id?: string | null;
+            /** @default null */
+            project: string | null;
             ref: components["schemas"]["UnitRef"];
             timestamps: number[];
             title: string;
@@ -2466,6 +2643,22 @@ export interface components {
             hidden: string[];
             pinned: string[];
         };
+        Projection: {
+            /** @default pca */
+            method: components["schemas"]["ProjectionMethod"];
+            /**
+             * Format: double
+             * @default null
+             */
+            perplexity: number | null;
+            /**
+             * Format: uint32
+             * @default 0
+             */
+            seed: number;
+        };
+        /** @enum {string} */
+        ProjectionMethod: "pca" | "tsne";
         /** @description Half-open Unicode-scalar character offsets, not bytes or canonical offsets. */
         ProjectionSpan: {
             /** Format: uint */
@@ -2482,6 +2675,16 @@ export interface components {
             input_fingerprint: string;
             operation: components["schemas"]["Operation"];
             precision: string;
+            /**
+             * @default {
+             *       "labels": [],
+             *       "show_excluded": false,
+             *       "show_ungrouped": true,
+             *       "word_colors": [],
+             *       "wordcloud_color_mode": "single"
+             *     }
+             */
+            presentation: components["schemas"]["AnalysisPresentation"];
             recipe: string;
             request: components["schemas"]["Options"];
             run_id: string;
@@ -2537,6 +2740,32 @@ export interface components {
              */
             vector_search: components["schemas"]["Search"];
         };
+        Qualification: {
+            /**
+             * Format: uint32
+             * @default 1
+             */
+            min_chats: number;
+            /**
+             * Format: uint32
+             * @default 0
+             */
+            min_days: number;
+            /**
+             * Format: uint32
+             * @default 0
+             */
+            min_projects: number;
+            /**
+             * Format: double
+             * @default 0
+             */
+            min_weight: number;
+        };
+        /** @enum {string} */
+        QualificationReason: "min_chats" | "min_days" | "min_projects";
+        /** @enum {string} */
+        QualificationStatus: "qualified" | "excluded";
         Query: {
             /**
              * @description Include read-only local indexing freshness warnings with search results.
@@ -2762,14 +2991,34 @@ export interface components {
             coverage: components["schemas"]["Coverage2"];
             /** @constant */
             kind: "preview";
+            /**
+             * @default {
+             *       "affected_units": 0,
+             *       "removed_paths": 0,
+             *       "removed_terms": 0,
+             *       "repeated_paragraphs": 0
+             *     }
+             */
+            preparation_changes: components["schemas"]["PreparationChanges"];
             snapshot_id: string;
             sources: components["schemas"]["Source2"][];
             text: components["schemas"]["Text"];
             unit: components["schemas"]["Unit2"];
         } | {
             coverage: components["schemas"]["Coverage2"];
+            /** @default [] */
+            guidance: components["schemas"]["Guidance"][];
             /** @constant */
             kind: "prepare";
+            /**
+             * @default {
+             *       "affected_units": 0,
+             *       "removed_paths": 0,
+             *       "removed_terms": 0,
+             *       "repeated_paragraphs": 0
+             *     }
+             */
+            preparation_changes: components["schemas"]["PreparationChanges"];
             snapshot_id: string;
             sources: components["schemas"]["Source2"][];
             text: components["schemas"]["Text"];
@@ -2780,17 +3029,32 @@ export interface components {
                 [key: string]: components["schemas"]["ResultSet"];
             };
             coverage: components["schemas"]["Coverage2"];
+            /** @default [] */
+            focus_excluded: components["schemas"]["FocusExcluded"][];
             /** Format: uint32 */
             format_version: number;
             /** @constant */
             kind: "topics";
+            /**
+             * @default {
+             *       "affected_units": 0,
+             *       "removed_paths": 0,
+             *       "removed_terms": 0,
+             *       "repeated_paragraphs": 0
+             *     }
+             */
+            preparation_changes: components["schemas"]["PreparationChanges"];
             provenance: components["schemas"]["Provenance"];
             run_id: string;
+            /** @default mixture */
+            score_kind: components["schemas"]["ScoreKind"];
             text: components["schemas"]["Text"];
             topic_weights: {
                 [key: string]: number[];
             };
             topics: components["schemas"]["Topic"][];
+            /** @default [] */
+            unclassified: components["schemas"]["Member2"][];
             unit: components["schemas"]["Unit2"];
             units: components["schemas"]["Member2"][];
             warnings: string[];
@@ -2800,11 +3064,30 @@ export interface components {
             };
             clusters: components["schemas"]["Cluster"][];
             coverage: components["schemas"]["Coverage2"];
+            /** @default [] */
+            focus_excluded: components["schemas"]["FocusExcluded"][];
             /** Format: uint32 */
             format_version: number;
             /** @constant */
             kind: "clusters";
             membership: components["schemas"]["Member2"][];
+            /**
+             * @default {
+             *       "affected_units": 0,
+             *       "removed_paths": 0,
+             *       "removed_terms": 0,
+             *       "repeated_paragraphs": 0
+             *     }
+             */
+            preparation_changes: components["schemas"]["PreparationChanges"];
+            /**
+             * @default {
+             *       "method": "pca",
+             *       "perplexity": null,
+             *       "seed": 0
+             *     }
+             */
+            projection: components["schemas"]["Projection"];
             provenance: components["schemas"]["Provenance"];
             run_id: string;
             text: components["schemas"]["Text"];
@@ -2890,6 +3173,8 @@ export interface components {
         };
         /** @enum {string} */
         Scope3: "local" | "shared";
+        /** @enum {string} */
+        ScoreKind: "mixture" | "cosine_similarity";
         Search: {
             /** @constant */
             algorithm: "exact";
@@ -3574,11 +3859,36 @@ export interface components {
             keywords: string[];
             label: string;
             label_method: components["schemas"]["LabelMethod"];
+            /**
+             * Format: uint64
+             * @default null
+             */
+            matched_units: number | null;
+            /** @default null */
+            qualification: components["schemas"]["TopicQualification"] | null;
             representative_units: components["schemas"]["UnitRef"][];
+            /** @default null */
+            signature: string | null;
             /** @default [] */
             terms: components["schemas"]["TopicTerm"][];
             /** Format: double */
-            weighted_units: number;
+            weighted_units?: number | null;
+        };
+        /** @enum {string} */
+        TopicAlgorithm: "nmf" | "lda";
+        TopicQualification: {
+            /** Format: uint64 */
+            chats: number;
+            /** Format: uint64 */
+            days: number;
+            /** Format: uint64 */
+            projects: number;
+            reasons: components["schemas"]["QualificationReason"][];
+            status: components["schemas"]["QualificationStatus"];
+            /** Format: double */
+            threshold: number;
+            /** Format: uint64 */
+            units: number;
         };
         TopicTerm: {
             term: string;
@@ -3699,6 +4009,12 @@ export interface components {
             schema_version: number;
             silver: components["schemas"]["Certificate"];
         };
+        WordColor: {
+            color: string;
+            term: string;
+        };
+        /** @enum {string} */
+        WordcloudColorMode: "single" | "multicolor";
     };
     responses: never;
     parameters: never;

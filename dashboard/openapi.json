@@ -410,6 +410,44 @@
         ],
         "type": "object"
       },
+      "AnalysisPresentation": {
+        "additionalProperties": false,
+        "properties": {
+          "labels": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DisplayLabel"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "show_excluded": {
+            "default": false,
+            "type": "boolean"
+          },
+          "show_ungrouped": {
+            "default": true,
+            "type": "boolean"
+          },
+          "word_colors": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WordColor"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "wordcloud_color_mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WordcloudColorMode"
+              }
+            ],
+            "default": "single"
+          }
+        },
+        "type": "object"
+      },
       "Analytics": {
         "additionalProperties": false,
         "properties": {
@@ -901,6 +939,40 @@
         ],
         "type": "object"
       },
+      "Category": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "examples": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description"
+        ],
+        "type": "object"
+      },
       "Certificate": {
         "additionalProperties": false,
         "properties": {
@@ -1257,6 +1329,10 @@
           },
           "id": {
             "type": "string"
+          },
+          "is_subagent": {
+            "default": false,
+            "type": "boolean"
           },
           "project": {
             "type": [
@@ -1835,6 +1911,13 @@
             },
             "type": "array"
           },
+          "signature": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unit_count": {
             "format": "uint64",
             "minimum": 0,
@@ -1850,6 +1933,14 @@
           "representative_units"
         ],
         "type": "object"
+      },
+      "ClusterAlgorithm": {
+        "enum": [
+          "auto",
+          "hdbscan",
+          "kmeans"
+        ],
+        "type": "string"
       },
       "CollectionSettings": {
         "additionalProperties": false,
@@ -2097,6 +2188,129 @@
         ],
         "type": "object"
       },
+      "Controls": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "category_threshold": {
+            "default": 0.35,
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "cluster_algorithm": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClusterAlgorithm"
+              }
+            ],
+            "default": "auto"
+          },
+          "exclude_paths": {
+            "default": false,
+            "type": "boolean"
+          },
+          "exclude_repeated_paragraphs": {
+            "default": false,
+            "description": "Remove normalized paragraphs repeated in at least three selected chats.",
+            "type": "boolean"
+          },
+          "exclude_subagents": {
+            "default": false,
+            "description": "Exclude chats marked as subagents by their canonical provider metadata.",
+            "type": "boolean"
+          },
+          "exclude_terms": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Focus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "label_exclude_paths": {
+            "default": false,
+            "type": "boolean"
+          },
+          "label_exclude_terms": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "min_cluster_size": {
+            "default": null,
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 2,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "min_samples": {
+            "default": null,
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "projection": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProjectionMethod"
+              }
+            ],
+            "default": "pca"
+          },
+          "qualification": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Qualification"
+              }
+            ],
+            "default": {
+              "min_chats": 1,
+              "min_days": 0,
+              "min_projects": 0,
+              "min_weight": 0.0
+            }
+          },
+          "topic_algorithm": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TopicAlgorithm"
+              }
+            ],
+            "default": "nmf"
+          }
+        },
+        "type": "object"
+      },
       "Coverage": {
         "enum": [
           "complete",
@@ -2118,12 +2332,24 @@
             "minimum": 0,
             "type": "integer"
           },
+          "cleaned_empty_units": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "eligible_units": {
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
           },
           "empty_units": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "focus_excluded_units": {
+            "default": 0,
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -2146,7 +2372,19 @@
             "minimum": 0,
             "type": "integer"
           },
+          "subagent_excluded_units": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "text_bytes": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unclassified_units": {
+            "default": 0,
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -2374,6 +2612,20 @@
                 "type": "null"
               }
             ]
+          },
+          "analysis_presentation": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisPresentation"
+              }
+            ],
+            "default": {
+              "labels": [],
+              "show_excluded": false,
+              "show_ungrouped": true,
+              "word_colors": [],
+              "wordcloud_color_mode": "single"
+            }
           },
           "chart": {
             "anyOf": [
@@ -2682,6 +2934,26 @@
           "combined"
         ],
         "type": "string"
+      },
+      "DisplayLabel": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "signature": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "signature",
+          "label"
+        ],
+        "type": "object"
       },
       "EmbeddingText": {
         "enum": [
@@ -3332,6 +3604,44 @@
         ],
         "type": "string"
       },
+      "Focus": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "min_similarity": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "description",
+          "min_similarity"
+        ],
+        "type": "object"
+      },
+      "FocusExcluded": {
+        "additionalProperties": false,
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/Member2"
+          },
+          "similarity": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "member",
+          "similarity"
+        ],
+        "type": "object"
+      },
       "Freshness": {
         "properties": {
           "activity": {
@@ -3438,6 +3748,26 @@
             "$ref": "#/components/schemas/Automatic"
           }
         ]
+      },
+      "Guidance": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "content",
+          "fingerprint"
+        ],
+        "type": "object"
       },
       "Health": {
         "properties": {
@@ -4294,7 +4624,8 @@
       },
       "LabelMethod": {
         "enum": [
-          "keywords"
+          "keywords",
+          "supplied"
         ],
         "type": "string"
       },
@@ -5213,6 +5544,35 @@
           "action": {
             "$ref": "#/components/schemas/Action2"
           },
+          "controls": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Controls"
+              }
+            ],
+            "default": {
+              "categories": [],
+              "category_threshold": 0.35,
+              "cluster_algorithm": "auto",
+              "exclude_paths": false,
+              "exclude_repeated_paragraphs": false,
+              "exclude_subagents": false,
+              "exclude_terms": [],
+              "focus": null,
+              "label_exclude_paths": false,
+              "label_exclude_terms": [],
+              "min_cluster_size": null,
+              "min_samples": null,
+              "projection": "pca",
+              "qualification": {
+                "min_chats": 1,
+                "min_days": 0,
+                "min_projects": 0,
+                "min_weight": 0.0
+              },
+              "topic_algorithm": "nmf"
+            }
+          },
           "embeddings": {
             "allOf": [
               {
@@ -5489,6 +5849,36 @@
         ],
         "type": "string"
       },
+      "PreparationChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "affected_units": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "removed_paths": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "removed_terms": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "repeated_paragraphs": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PreparedUnit": {
         "additionalProperties": false,
         "properties": {
@@ -5499,6 +5889,13 @@
             "type": "string"
           },
           "first_message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "default": null,
             "type": [
               "string",
               "null"
@@ -5572,6 +5969,41 @@
         ],
         "type": "object"
       },
+      "Projection": {
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProjectionMethod"
+              }
+            ],
+            "default": "pca"
+          },
+          "perplexity": {
+            "default": null,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "seed": {
+            "default": 0,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ProjectionMethod": {
+        "enum": [
+          "pca",
+          "tsne"
+        ],
+        "type": "string"
+      },
       "ProjectionSpan": {
         "description": "Half-open Unicode-scalar character offsets, not bytes or canonical offsets.",
         "properties": {
@@ -5624,6 +6056,20 @@
           },
           "precision": {
             "type": "string"
+          },
+          "presentation": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisPresentation"
+              }
+            ],
+            "default": {
+              "labels": [],
+              "show_excluded": false,
+              "show_ungrouped": true,
+              "word_colors": [],
+              "wordcloud_color_mode": "single"
+            }
           },
           "recipe": {
             "type": "string"
@@ -5823,6 +6269,55 @@
           }
         },
         "type": "object"
+      },
+      "Qualification": {
+        "additionalProperties": false,
+        "properties": {
+          "min_chats": {
+            "default": 1,
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "min_days": {
+            "default": 0,
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "min_projects": {
+            "default": 0,
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "min_weight": {
+            "default": 0.0,
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "QualificationReason": {
+        "enum": [
+          "min_chats",
+          "min_days",
+          "min_projects"
+        ],
+        "type": "string"
+      },
+      "QualificationStatus": {
+        "enum": [
+          "qualified",
+          "excluded"
+        ],
+        "type": "string"
       },
       "Query": {
         "additionalProperties": false,
@@ -6572,6 +7067,19 @@
                 "const": "preview",
                 "type": "string"
               },
+              "preparation_changes": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PreparationChanges"
+                  }
+                ],
+                "default": {
+                  "affected_units": 0,
+                  "removed_paths": 0,
+                  "removed_terms": 0,
+                  "repeated_paragraphs": 0
+                }
+              },
               "snapshot_id": {
                 "type": "string"
               },
@@ -6604,9 +7112,29 @@
               "coverage": {
                 "$ref": "#/components/schemas/Coverage2"
               },
+              "guidance": {
+                "default": [],
+                "items": {
+                  "$ref": "#/components/schemas/Guidance"
+                },
+                "type": "array"
+              },
               "kind": {
                 "const": "prepare",
                 "type": "string"
+              },
+              "preparation_changes": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PreparationChanges"
+                  }
+                ],
+                "default": {
+                  "affected_units": 0,
+                  "removed_paths": 0,
+                  "removed_terms": 0,
+                  "repeated_paragraphs": 0
+                }
               },
               "snapshot_id": {
                 "type": "string"
@@ -6653,6 +7181,13 @@
               "coverage": {
                 "$ref": "#/components/schemas/Coverage2"
               },
+              "focus_excluded": {
+                "default": [],
+                "items": {
+                  "$ref": "#/components/schemas/FocusExcluded"
+                },
+                "type": "array"
+              },
               "format_version": {
                 "format": "uint32",
                 "minimum": 0,
@@ -6662,11 +7197,32 @@
                 "const": "topics",
                 "type": "string"
               },
+              "preparation_changes": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PreparationChanges"
+                  }
+                ],
+                "default": {
+                  "affected_units": 0,
+                  "removed_paths": 0,
+                  "removed_terms": 0,
+                  "repeated_paragraphs": 0
+                }
+              },
               "provenance": {
                 "$ref": "#/components/schemas/Provenance"
               },
               "run_id": {
                 "type": "string"
+              },
+              "score_kind": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ScoreKind"
+                  }
+                ],
+                "default": "mixture"
               },
               "text": {
                 "$ref": "#/components/schemas/Text"
@@ -6684,6 +7240,13 @@
               "topics": {
                 "items": {
                   "$ref": "#/components/schemas/Topic"
+                },
+                "type": "array"
+              },
+              "unclassified": {
+                "default": [],
+                "items": {
+                  "$ref": "#/components/schemas/Member2"
                 },
                 "type": "array"
               },
@@ -6737,6 +7300,13 @@
               "coverage": {
                 "$ref": "#/components/schemas/Coverage2"
               },
+              "focus_excluded": {
+                "default": [],
+                "items": {
+                  "$ref": "#/components/schemas/FocusExcluded"
+                },
+                "type": "array"
+              },
               "format_version": {
                 "format": "uint32",
                 "minimum": 0,
@@ -6751,6 +7321,31 @@
                   "$ref": "#/components/schemas/Member2"
                 },
                 "type": "array"
+              },
+              "preparation_changes": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PreparationChanges"
+                  }
+                ],
+                "default": {
+                  "affected_units": 0,
+                  "removed_paths": 0,
+                  "removed_terms": 0,
+                  "repeated_paragraphs": 0
+                }
+              },
+              "projection": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Projection"
+                  }
+                ],
+                "default": {
+                  "method": "pca",
+                  "perplexity": null,
+                  "seed": 0
+                }
               },
               "provenance": {
                 "$ref": "#/components/schemas/Provenance"
@@ -7119,6 +7714,13 @@
         "enum": [
           "local",
           "shared"
+        ],
+        "type": "string"
+      },
+      "ScoreKind": {
+        "enum": [
+          "mixture",
+          "cosine_similarity"
         ],
         "type": "string"
       },
@@ -9263,11 +9865,38 @@
           "label_method": {
             "$ref": "#/components/schemas/LabelMethod"
           },
+          "matched_units": {
+            "default": null,
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "qualification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicQualification"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "representative_units": {
             "items": {
               "$ref": "#/components/schemas/UnitRef"
             },
             "type": "array"
+          },
+          "signature": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "terms": {
             "default": [],
@@ -9279,7 +9908,10 @@
           },
           "weighted_units": {
             "format": "double",
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "required": [
@@ -9287,8 +9919,62 @@
           "label",
           "label_method",
           "keywords",
-          "weighted_units",
           "representative_units"
+        ],
+        "type": "object"
+      },
+      "TopicAlgorithm": {
+        "enum": [
+          "nmf",
+          "lda"
+        ],
+        "type": "string"
+      },
+      "TopicQualification": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "days": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "projects": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/QualificationReason"
+            },
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/QualificationStatus"
+          },
+          "threshold": {
+            "format": "double",
+            "type": "number"
+          },
+          "units": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "chats",
+          "days",
+          "projects",
+          "units",
+          "threshold",
+          "reasons"
         ],
         "type": "object"
       },
@@ -9599,6 +10285,32 @@
           "silver"
         ],
         "type": "object"
+      },
+      "WordColor": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "type": "string"
+          },
+          "term": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "color"
+        ],
+        "type": "object"
+      },
+      "WordcloudColorMode": {
+        "enum": [
+          "single",
+          "multicolor"
+        ],
+        "type": "string"
       }
     }
   },
