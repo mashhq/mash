@@ -1204,6 +1204,16 @@
               "null"
             ]
           },
+          "layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChartLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "type": [
               "string",
@@ -1236,6 +1246,12 @@
           "heatmap",
           "stacked_bar",
           "wordcloud"
+        ],
+        "type": "string"
+      },
+      "ChartLayout": {
+        "enum": [
+          "regions"
         ],
         "type": "string"
       },

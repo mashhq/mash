@@ -89,10 +89,21 @@ pub struct Chart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(length(min = 1, max = 256))]
     pub facet: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<ChartLayout>,
 }
 
 impl Chart {
     pub(super) fn validate(&self) -> Result<(), crate::AppError> {
+        if self.layout.is_some()
+            && (!matches!(self.kind, ChartKind::Scatter)
+                || self.color.is_none()
+                || self.facet.is_some())
+        {
+            return Err(crate::AppError::usage(
+                "regions layout requires a scatter chart, a color column and no facet",
+            ));
+        }
         if self.facet.as_ref().is_some_and(|facet| {
             facet.is_empty()
                 || facet.chars().count() > 256
@@ -104,6 +115,12 @@ impl Chart {
         }
         Ok(())
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartLayout {
+    Regions,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
