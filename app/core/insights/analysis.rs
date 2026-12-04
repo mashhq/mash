@@ -197,7 +197,7 @@ pub(super) fn validate(options: &Options) -> std::result::Result<(), AppError> {
         || !(1..=64_000_000).contains(&options.limits.max_text_bytes)
         || !(1..=120_000).contains(&options.limits.timeout_ms)
         || !(1024..=16_000_000).contains(&options.limits.max_response_bytes)
-        || !(1..=50).contains(&options.topic_count)
+        || matches!(options.topic_count, GroupCount::Fixed(value) if !(1..=50).contains(&value))
         || matches!(options.group_count, GroupCount::Fixed(value) if !(1..=50).contains(&value))
         || options
             .sample_size
@@ -205,6 +205,14 @@ pub(super) fn validate(options: &Options) -> std::result::Result<(), AppError> {
         || (options.selection.turns.is_some() && options.unit != Unit::Turn)
     {
         return Err(AppError::usage("invalid analytical selection or limits"));
+    }
+    if matches!(options.topic_count, GroupCount::Automatic(_))
+        && options.controls.topic_algorithm != TopicAlgorithm::Bertopic
+        && options.controls.categories.is_empty()
+    {
+        return Err(AppError::usage(
+            "automatic topic counts require BERTopic or supplied categories",
+        ));
     }
     options
         .controls

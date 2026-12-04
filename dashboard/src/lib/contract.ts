@@ -2547,11 +2547,8 @@ export interface components {
             selection: components["schemas"]["Selection2"];
             /** @default user */
             text: components["schemas"]["Text"];
-            /**
-             * Format: uint32
-             * @default 8
-             */
-            topic_count: number;
+            /** @default 8 */
+            topic_count: components["schemas"]["GroupCount"];
             /** @default chat */
             unit: components["schemas"]["Unit2"];
         };
@@ -3189,7 +3186,7 @@ export interface components {
         /** @enum {string} */
         Scope3: "local" | "shared";
         /** @enum {string} */
-        ScoreKind: "mixture" | "cosine_similarity";
+        ScoreKind: "mixture" | "cosine_similarity" | "assignment";
         Search: {
             /** @constant */
             algorithm: "exact";
@@ -3890,7 +3887,7 @@ export interface components {
             weighted_units?: number | null;
         };
         /** @enum {string} */
-        TopicAlgorithm: "nmf" | "lda";
+        TopicAlgorithm: "nmf" | "lda" | "bertopic";
         TopicQualification: {
             /** Format: uint64 */
             chats: number;

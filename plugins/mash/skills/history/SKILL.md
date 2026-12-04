@@ -13,7 +13,7 @@ installed skill may describe another release; live help is authoritative.
 <!-- Generated from Rust MCP definitions; do not edit. -->
 
 ```json mcp:help
-{"expected_contract":"d1e3e4dd6ba6846439de5bc0605e12229ffb1abcc7b9bd5bc759540418c3b80a","tool":"search","topic":"discovery"}
+{"expected_contract":"1896c1f4c3ce1f1836010f7a4cfd394c84fc28682b89887690d7e426aa989895","tool":"search","topic":"discovery"}
 ```
 
 

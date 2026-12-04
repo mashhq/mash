@@ -61,7 +61,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Discover themes or cluster related chats and turns from canonical dialogue. Preview the selected scope first. Controls configure algorithms, input and label exclusions, supporting-chat/day/project thresholds, semantic focus and supplied categories. Clusters, focus and categories require installed local embeddings. Category scores are cosine similarities; matches can overlap or remain unclassified. Returns measured support, source-linked exclusions, provenance and Vega-Lite/native Vega charts. No model key or downloads."
+        description = "Discover themes or cluster related chats and turns from canonical dialogue. Preview the selected scope first. Choose NMF or LDA for overlapping word-based themes, or BERTopic for semantic topic assignments. BERTopic topic_count accepts auto for density-based discovery with unclassified units or an integer for fixed-count grouping. BERTopic, clusters, focus and supplied categories require installed local embeddings. Supplied categories take precedence over topic_algorithm and use cosine similarity with overlapping matches. Controls also set input and label exclusions and supporting-chat/day/project thresholds. Returns measured support, source-linked exclusions, provenance and Vega-Lite/native Vega charts. No model key or downloads."
     )]
     async fn analyze_history(
         &self,

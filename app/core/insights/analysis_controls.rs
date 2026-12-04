@@ -11,6 +11,7 @@ pub enum TopicAlgorithm {
     #[default]
     Nmf,
     Lda,
+    Bertopic,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -137,7 +138,10 @@ impl Default for Controls {
 impl Controls {
     pub(super) fn requires_embeddings(&self, action: Action) -> bool {
         action == Action::Clusters
-            || (action == Action::Topics && (self.focus.is_some() || !self.categories.is_empty()))
+            || (action == Action::Topics
+                && (self.topic_algorithm == TopicAlgorithm::Bertopic
+                    || self.focus.is_some()
+                    || !self.categories.is_empty()))
     }
 
     pub(super) fn validate(&self, action: Action, count: &GroupCount) -> Result<(), AppError> {
@@ -230,6 +234,27 @@ pub(super) fn bounded_text(value: &str, maximum: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn analytics_bertopic_requires_embeddings_only_for_fitting() {
+        for algorithm in [
+            TopicAlgorithm::Nmf,
+            TopicAlgorithm::Lda,
+            TopicAlgorithm::Bertopic,
+        ] {
+            let controls = Controls {
+                topic_algorithm: algorithm,
+                ..Controls::default()
+            };
+            assert_eq!(
+                controls.requires_embeddings(Action::Topics),
+                algorithm == TopicAlgorithm::Bertopic
+            );
+            assert!(controls.requires_embeddings(Action::Clusters));
+            assert!(!controls.requires_embeddings(Action::Preview));
+            assert!(!controls.requires_embeddings(Action::Prepare));
+        }
+    }
 
     #[test]
     fn analytics_embedding_requirement_includes_focus_and_categories() {
