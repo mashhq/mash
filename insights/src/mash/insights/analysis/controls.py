@@ -59,10 +59,10 @@ class TopicQualification(Record):
 
 class AnalysisControls(Record):
     topic_algorithm: Literal["nmf", "lda", "bertopic"] = "nmf"
-    cluster_algorithm: Literal["auto", "hdbscan", "kmeans"] = "auto"
+    cluster_algorithm: Literal["auto", "hdbscan", "kmeans", "semantic"] = "auto"
     min_cluster_size: Annotated[int, Field(ge=2, le=100_000)] | None = None
     min_samples: Annotated[int, Field(ge=1, le=100_000)] | None = None
-    projection: Literal["pca", "tsne"] = "pca"
+    projection: Literal["pca", "tsne", "umap"] = "pca"
     exclude_subagents: bool = False
     exclude_repeated_paragraphs: bool = False
     exclude_runtime_notices: bool = False
