@@ -5,6 +5,7 @@ from collections import defaultdict
 
 from .controls import AnalysisControls
 from .models import PreparationChanges
+from .runtime_notices import remove_runtime_notices
 
 Identity = tuple[str, str, str | None]
 PARAGRAPHS = re.compile(r"\n\s*\n")
@@ -25,9 +26,20 @@ def phrase_pattern(terms: list[str]) -> re.Pattern[str] | None:
 
 
 def clean(
-    contents: dict[Identity, str], controls: AnalysisControls
+    messages: dict[Identity, list[str]], controls: AnalysisControls
 ) -> tuple[dict[Identity, str], PreparationChanges]:
     changes = PreparationChanges()
+    originals = {key: "\n".join(texts) for key, texts in messages.items()}
+    contents = originals
+    if controls.exclude_runtime_notices:
+        contents = {}
+        for key, texts in messages.items():
+            kept = []
+            for text in texts:
+                text, removed = remove_runtime_notices(text)
+                changes.runtime_notices += removed
+                kept.append(text)
+            contents[key] = "\n".join(kept)
     repeated: set[str] = set()
     if controls.exclude_repeated_paragraphs:
         occurrences: dict[str, set[tuple[str, str]]] = defaultdict(set)
@@ -55,7 +67,7 @@ def clean(
         if phrases is not None:
             content, removed = phrases.subn(" ", content)
             changes.removed_terms += removed
-        changes.affected_units += int(content != original)
+        changes.affected_units += int(content != originals[key])
         cleaned[key] = content
     return cleaned, changes
 

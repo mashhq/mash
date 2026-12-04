@@ -5,6 +5,7 @@ import warnings
 import numpy as np
 from sklearn.decomposition import NMF, LatentDirichletAllocation
 from sklearn.exceptions import ConvergenceWarning
+from sklearn.metrics.pairwise import cosine_similarity
 
 from ..errors import AnalyticsError
 from .cleaning import display_mask
@@ -74,6 +75,7 @@ def discover(prepared: PreparedAnalysis, options: AnalysisOptions):
     totals = mixtures.sum(axis=1)
     modeled = totals > 0
     mixtures = mixtures[modeled] / totals[modeled, None]
+    evidence = cosine_similarity(matrix[modeled], model.components_)
     units = [unit for unit, keep in zip(units, modeled, strict=True) if keep]
     algorithm = (
         "count-unicode-1-2gram-20000-english-stopwords;lda-batch-50;row-normalized"
@@ -86,7 +88,7 @@ def discover(prepared: PreparedAnalysis, options: AnalysisOptions):
         weights = mixtures[:, index]
         support = qualify(units, weights, options)
         keywords, measured = terms(components, words, contents, options)
-        ranked = sorted(range(len(units)), key=lambda row: -float(weights[row]))
+        ranked = sorted(range(len(units)), key=lambda row: -float(evidence[row, index]))
         summaries.append(
             Topic(
                 id=f"topic-{index + 1}",
@@ -104,7 +106,9 @@ def discover(prepared: PreparedAnalysis, options: AnalysisOptions):
             )
         )
     notices = [
-        "Topic weights describe overlapping mixtures and sum to one per analysed unit."
+        "Topic weights describe overlapping mixtures and sum to one per analysed unit.",
+        "Supporting examples are chosen by how closely their wording "
+        "matches each theme.",
     ]
     if caught:
         notices.append(
