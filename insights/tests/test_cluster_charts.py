@@ -1,4 +1,4 @@
-"""Group panels retain measured coordinates and source-linked point identities."""
+"""Membership regions retain canonical coordinates and source-linked identities."""
 
 import re
 from xml.etree import ElementTree
@@ -19,29 +19,26 @@ def grouped(corpus):
     return clusters(prepared, options, embeddings(prepared))
 
 
-def test_group_panels_preserve_coordinates_membership_and_source_rows(corpus):
+def test_group_regions_preserve_coordinates_membership_and_source_rows(corpus):
     result = grouped(corpus)
     plain = result.map(seed=4)
     panels = result.map(seed=4, layout="groups")
     assert panels.rows == plain.rows
-    spec = panels.vega_lite
+    spec = panels.vega
     assert spec is not None
     assert plain.vega_lite is not None
-    assert spec["facet"]["field"] == "cluster_id"
-    assert spec["spec"]["mark"]["type"] == "point"
-    assert spec["resolve"]["scale"] == {"x": "shared", "y": "shared"}
-    assert spec["columns"] == 2
-    assert spec["spec"]["encoding"]["x"]["scale"]["zero"] is False
-    assert spec["spec"]["encoding"]["y"]["scale"]["zero"] is False
+    assert spec["usermeta"]["mash.layout"] == "cluster-regions-v1"
+    assert panels.vega_lite is None
     assert (
         spec["usermeta"]["mash.insights"]
         == plain.vega_lite["usermeta"]["mash.insights"]
     )
-    for index, row in enumerate(spec["data"]["values"]):
+    for index, row in enumerate(spec["data"][0]["values"]):
         assert row["__mash_row"] == index
         assert row["chat_id"] == panels.rows[index][5]
         assert (row["x"], row["y"]) == tuple(panels.rows[index][:2])
-    assert result.charts["groups"].visualization.facet == "cluster_id"
+    assert result.charts["groups"].visualization.layout == "regions"
+    assert result.charts["groups"].visualization.facet is None
 
 
 def test_group_headers_exports_and_duplicate_display_labels(corpus, tmp_path):
@@ -55,14 +52,11 @@ def test_group_headers_exports_and_duplicate_display_labels(corpus, tmp_path):
     table = result.map(layout="groups", presentation=display)
     chart = table.chart(kind="scatter", x="x", y="y", color="cluster_id")
     spec = chart.to_dict()
-    assert spec["facet"]["field"] == "cluster_id"
-    assert spec["spec"]["encoding"]["color"]["scale"]["domain"] == [
-        group.id for group in result.clusters
-    ]
+    assert spec["scales"][0]["domain"] == [group.id for group in result.clusters]
     svg = chart.to_svg()
     labels = [node.text for node in ElementTree.fromstring(svg).iter()]
     assert labels.count("Same name") == 3
-    assert svg.count('aria-label="x:') == 9
+    assert svg.count('aria-label="Chat ') == 9
     for suffix in ("png", "svg", "html"):
         path = tmp_path / f"groups.{suffix}"
         chart.save(path)
@@ -70,7 +64,7 @@ def test_group_headers_exports_and_duplicate_display_labels(corpus, tmp_path):
     assert "<script src=" not in (tmp_path / "groups.html").read_text()
 
 
-def test_rendered_group_panels_preserve_relative_spread(corpus):
+def test_rendered_regions_use_membership_and_preserve_original_map(corpus):
     result = grouped(corpus)
     table = result.map(layout="groups")
     table.rows = [row.copy() for row in table.rows[:4]]
@@ -82,22 +76,11 @@ def test_rendered_group_panels_preserve_relative_spread(corpus):
     ):
         row[:4] = [coordinate, coordinate, group.id, group.label]
     chart = table.chart(kind="scatter", x="x", y="y", color="cluster_id")
-    positions = {}
-    for node in ElementTree.fromstring(chart.to_svg()).iter():
-        label = node.get("aria-label", "")
-        if not label.startswith("x:"):
-            continue
-        coordinate = float(label.split(";", 1)[0].removeprefix("x:"))
-        transform = re.fullmatch(
-            r"translate\(([^,]+),([^\)]+)\)", node.attrib["transform"]
-        )
-        assert transform is not None
-        positions[coordinate] = tuple(float(value) for value in transform.groups())
+    positions = point_positions(chart.to_svg())
     assert len(positions) == 4
-    for dimension in (0, 1):
-        compact_span = abs(positions[1.0][dimension] - positions[0.0][dimension])
-        broad_span = abs(positions[20.0][dimension] - positions[10.0][dimension])
-        assert compact_span / broad_span == pytest.approx(0.1)
+    assert positions[0][0] < positions[2][0]
+    assert table.rows[3][0] == 20.0
+    assert result.map().vega_lite is not None
 
 
 def test_group_panels_bound_sampling_and_keep_ungrouped_evidence(corpus):
@@ -107,9 +90,9 @@ def test_group_panels_bound_sampling_and_keep_ungrouped_evidence(corpus):
     table = result.map(layout="groups", max_points=2)
     assert table.truncated and len(table.rows) == 2
     assert all(row[2] is None for row in table.rows)
-    spec = table.vega_lite
+    spec = table.vega
     assert spec is not None
-    assert spec["spec"]["encoding"]["color"]["condition"]["value"] == "#79766f"
+    assert spec["marks"][2]["encode"]["update"]["fill"] == {"signal": "regionMuted"}
     assert (
         "Ungrouped"
         in table.chart(kind="scatter", x="x", y="y", color="cluster_id").to_svg()
@@ -121,6 +104,21 @@ def test_group_panels_bound_sampling_and_keep_ungrouped_evidence(corpus):
     assert hidden.rows == []
     with pytest.raises(insights.AnalyticsError, match="layout"):
         result.map(layout="invalid")  # ty: ignore[invalid-argument-type]
+
+
+def point_positions(svg):
+    positions = {}
+    for node in ElementTree.fromstring(svg).iter():
+        label = node.get("aria-label", "")
+        if not label.startswith("Chat "):
+            continue
+        row = int(label.split(",", 1)[0].removeprefix("Chat "))
+        transform = re.fullmatch(
+            r"translate\(([^,]+),([^\)]+)\)", node.attrib["transform"]
+        )
+        assert transform is not None
+        positions[row] = tuple(float(value) for value in transform.groups())
+    return positions
 
 
 def test_generic_facet_column_and_panel_bounds(snapshot):
@@ -190,3 +188,38 @@ def test_fresh_sdk_map_default_preserves_explicit_legacy_controls(corpus, monkey
         "pca",
         "pca",
     ]
+
+
+def test_region_layout_stays_fixed_when_renaming_and_hiding_ungrouped(corpus):
+    result = grouped(corpus)
+    result.membership[-1].cluster_id = None
+    result.ungrouped_count = 1
+    shown = result.map(layout="groups", max_points=8)
+    presentation = insights.AnalysisPresentation(
+        show_ungrouped=False,
+        labels=[
+            insights.DisplayLabel(signature=group.signature, label="Same name")
+            for group in result.clusters
+        ],
+    )
+    hidden = result.map(layout="groups", max_points=8, presentation=presentation)
+    shown_points = point_positions(
+        shown.chart(kind="scatter", x="x", y="y", color="cluster_id").to_svg()
+    )
+    hidden_points = point_positions(
+        hidden.chart(kind="scatter", x="x", y="y", color="cluster_id").to_svg()
+    )
+    original_by_source = {
+        tuple(row[4:7]): shown_points[index]
+        for index, row in enumerate(shown.rows)
+        if row[2] is not None
+    }
+    assert {
+        tuple(row[4:7]): hidden_points[index] for index, row in enumerate(hidden.rows)
+    } == original_by_source
+    # Explicit caller faceting stays available, including on analysis results.
+    shown.visualization = None
+    facet = shown.chart(
+        kind="scatter", x="x", y="y", color="cluster_id", facet="cluster_id"
+    )
+    assert facet.to_dict()["facet"]["field"] == "cluster_id"

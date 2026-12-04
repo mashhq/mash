@@ -11,6 +11,7 @@ from vl_convert import vl_convert
 from .errors import AnalyticsError
 from .export import png_metadata, svg_metadata
 from .models import ChartSpec
+from .regions import region_spec, validate_regions
 from .render import render_chart
 from .vegalite import NUMERIC_TYPES, chart_spec
 from .wordcloud import validate_wordcloud, wordcloud_spec
@@ -67,28 +68,38 @@ class Chart:
             raise AnalyticsError("invalid_chart", "Heatmap color must be numeric.")
         if specification.type == "wordcloud":
             validate_wordcloud(result, specification)
+        if specification.layout == "regions":
+            validate_regions(result, specification)
 
     def to_dict(self) -> dict:
         """Return a Vega or Vega-Lite specification with inline result data."""
         if self.specification.type == "wordcloud":
             return wordcloud_spec(self.result, self.specification)
+        if self.specification.layout == "regions":
+            return region_spec(self.result, self.specification)
         return chart_spec(self.result, self.specification)
 
     def _repr_mimebundle_(self, include=None, exclude=None) -> dict:
         return {"image/svg+xml": self.to_svg()}
 
     def to_svg(self) -> str:
+        specification = self.to_dict()
         svg = render_chart(
-            self.to_dict(),
-            grammar="vega" if self.specification.type == "wordcloud" else "vega-lite",
+            specification,
+            grammar="vega"
+            if specification["$schema"].endswith("/vega/v5.json")
+            else "vega-lite",
             format="svg",
         )
         return svg_metadata(svg.decode(), self.result.provenance)
 
     def to_png(self) -> bytes:
+        specification = self.to_dict()
         png = render_chart(
-            self.to_dict(),
-            grammar="vega" if self.specification.type == "wordcloud" else "vega-lite",
+            specification,
+            grammar="vega"
+            if specification["$schema"].endswith("/vega/v5.json")
+            else "vega-lite",
             format="png",
         )
         return png_metadata(png, self.result.provenance)

@@ -52,6 +52,7 @@ class QueryResult(Record):
         color_domain: list[str] | None = None,
         title: str | None = None,
         facet: str | None = None,
+        layout: Literal["regions"] | None = None,
     ) -> Chart:
         """Build a validated, locally rendered chart from this materialized result."""
         from .chart import Chart
@@ -64,6 +65,15 @@ class QueryResult(Record):
             color_domain = self.visualization.color_domain
         if facet is None and self.visualization is not None:
             facet = self.visualization.facet
+        if (
+            layout is None
+            and facet is None
+            and kind == "scatter"
+            and color is not None
+            and self.visualization is not None
+            and self.visualization.color == color
+        ):
+            layout = self.visualization.layout
         return Chart(
             self,
             ChartSpec(
@@ -74,6 +84,7 @@ class QueryResult(Record):
                 color_domain=color_domain,
                 title=title,
                 facet=facet,
+                layout=layout,
             ),
         )
 
@@ -85,7 +96,7 @@ class QueryResult(Record):
             specification = Chart(self, self.visualization).to_dict()
             self.vega_lite = None
             self.vega = None
-            if self.visualization.type == "wordcloud":
+            if specification["$schema"].endswith("/vega/v5.json"):
                 self.vega = specification
             else:
                 self.vega_lite = specification

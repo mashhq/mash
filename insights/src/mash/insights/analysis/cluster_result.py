@@ -108,11 +108,11 @@ class ClusterResult(Record):
         presentation: AnalysisPresentation | None = None,
         layout: Literal["map", "groups"] = "map",
     ) -> QueryResult:
-        """Show semantic coordinates together or in separate membership panels.
+        """Show the semantic map or compact membership regions on one canvas.
 
-        Group panels retain each point's measured coordinates and identity.
-        Shared axes keep the spread of different groups comparable.
-        Panel position and spacing carry no similarity measurement.
+        Both tables retain original coordinates and source identity. Regions pack
+        group centers and scale each group's projected shape into its own area.
+        Display position expresses membership.
         """
         if layout not in {"map", "groups"}:
             raise AnalyticsError("invalid_map", "Choose map or groups layout.")
@@ -122,7 +122,9 @@ class ClusterResult(Record):
         eligible = [
             member
             for member in self.membership
-            if presentation.show_ungrouped or member.cluster_id is not None
+            if layout == "groups"
+            or presentation.show_ungrouped
+            or member.cluster_id is not None
         ]
         selected = sorted(
             eligible,
@@ -130,6 +132,9 @@ class ClusterResult(Record):
                 f"{seed}:{member.ref.model_dump_json()}".encode()
             ).digest(),
         )[:max_points]
+        truncated = len(selected) < len(eligible)
+        if layout == "groups" and not presentation.show_ungrouped:
+            selected = [member for member in selected if member.cluster_id is not None]
         labels = {
             group.id: presentation.label(group.signature, group.label)
             for group in self.clusters
@@ -165,13 +170,13 @@ class ClusterResult(Record):
                 y="y",
                 color="cluster_id",
                 title="Related chats",
-                facet="cluster_id" if layout == "groups" else None,
+                layout="regions" if layout == "groups" else None,
                 color_domain=list(labels),
             ),
             presentation,
         )
-        result.truncated = len(selected) < len(eligible)
-        if not self.projection.fitted:
+        result.truncated = truncated
+        if layout == "map" and not self.projection.fitted:
             result.warnings.append(
                 "This selection has too few distinct points for the chosen map. "
                 "Point positions carry no similarity meaning."
