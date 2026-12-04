@@ -26,6 +26,7 @@ export interface ChartSpec {
   readonly y: string;
   readonly color?: string | null;
   readonly title?: string | null;
+  readonly layout?: "regions" | null;
 }
 export interface InsightQuery {
   readonly scope?: "local" | "shared";
@@ -104,12 +105,15 @@ export function parseChart(value: unknown): ChartSpec | null {
     type !== "wordcloud"
   )
     throw new Error("Mash returned an unsupported chart type.");
+  if (row.layout != null && row.layout !== "regions")
+    throw new Error("Mash returned an unsupported chart layout.");
   return {
     type,
     x: text(row.x),
     y: text(row.y),
     color: row.color == null ? null : text(row.color),
     title: row.title == null ? null : text(row.title),
+    ...(row.layout == null ? {} : { layout: "regions" as const }),
   };
 }
 function parseSource(value: unknown): InsightSource {
