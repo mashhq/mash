@@ -500,6 +500,10 @@
           "id": {
             "type": "string"
           },
+          "is_subagent": {
+            "default": false,
+            "type": "boolean"
+          },
           "project": {
             "type": [
               "string",
