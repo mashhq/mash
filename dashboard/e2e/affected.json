@@ -153,6 +153,7 @@
     "theme.spec.ts": ["overview", "settings"],
     "theme-quality.spec.ts": ["insights"],
     "theme-clusters.spec.ts": ["insights"],
+    "theme-cluster-scale.spec.ts": ["insights"],
     "themes.spec.ts": ["insights"],
     "transfer.spec.ts": ["overview", "export"],
     "update-banner.spec.ts": ["overview", "settings"],

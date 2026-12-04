@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { themeFixture } from "../demo/themes";
+import { clusterSpreadFixture } from "../stories/clusterSpreadFixture";
 import { list, object } from "./insights";
 import {
   defaultThemeControls,
@@ -7,6 +8,7 @@ import {
   parseThemeControls,
   parseThemePresentation,
 } from "./themeControls";
+import { chartRows } from "./themeGroups";
 import { presentThemes, sameThemeSources } from "./themePresentation";
 import { defaultThemeOptions, themePython } from "./themeScope";
 import { parseThemeOptions, parseThemeResult } from "./themes";
@@ -220,7 +222,7 @@ describe("Themes evidence and presentation", () => {
     expect(view.charts.map?.rows.length).toBe(rows.length - 1);
     expect(view.charts.groups?.rows).toEqual(view.charts.map?.rows);
     const mapValues = object(view.charts.map?.vega_lite?.data).values;
-    const groupValues = object(view.charts.groups?.vega_lite?.data).values;
+    const groupValues = chartRows(view.charts.groups);
     expect(groupValues).toEqual(mapValues);
     expect(list(groupValues).map((row) => object(row).__mash_row)).toEqual(
       rows.slice(1).map((_, index) => index + 1),
@@ -228,7 +230,7 @@ describe("Themes evidence and presentation", () => {
     expect(view.memberships.ungrouped).toHaveLength(1);
     expect(result.ungrouped_count).toBe(1);
   });
-  it("renames facet headers without changing map coordinates, IDs or color order", () => {
+  it("renames group labels without changing semantic coordinates, IDs or color order", () => {
     const result = parseThemeResult(themeFixture({ ...options, action: "clusters" }, now));
     const first = result.summaries[0];
     if (!first?.signature) throw new Error("Missing group signature");
@@ -236,38 +238,34 @@ describe("Themes evidence and presentation", () => {
       ...defaultThemePresentation(),
       labels: [{ signature: first.signature, label: "Renamed group" }],
     });
-    const groups = renamed.charts.groups?.vega_lite;
-    expect(groups?.resolve).toEqual({ scale: { x: "shared", y: "shared" } });
-    expect(object(object(groups?.facet).header).labelExpr).toContain("Renamed group");
-    expect(object(object(groups?.spec).encoding).color).toMatchObject({
-      scale: { domain: [...result.summaries.map((group) => group.id), "ungrouped"] },
-    });
+    const groups = renamed.charts.groups?.vega;
+    expect(
+      chartRows(renamed.charts.groups)
+        .filter((row) => row.cluster_id === first.id)
+        .every((row) => row.label === "Renamed group"),
+    ).toBe(true);
+    expect(
+      list(groups?.scales)
+        .map(object)
+        .find((scale) => scale.name === "groups")?.domain,
+    ).toEqual(result.summaries.map((group) => group.id));
     expect(
       renamed.charts.groups?.rows.map((row) => [row[0], row[1], row[2], row[4], row[5]]),
     ).toEqual(result.charts.map?.rows.map((row) => [row[0], row[1], row[2], row[4], row[5]]));
   });
-  it("overrides independently zoomed saved cluster panels while preserving other resolution choices", () => {
-    const result = parseThemeResult(themeFixture({ ...options, action: "clusters" }, now));
-    const groups = presentThemes(result, defaultThemePresentation()).charts.groups;
-    if (!groups?.vega_lite) throw new Error("Missing group chart");
-    const resolve = {
-      scale: { x: "independent", y: "independent", color: "independent" },
-      axis: { x: "independent" },
-    };
-    const saved = {
-      ...result,
-      charts: {
-        ...result.charts,
-        groups: { ...groups, vega_lite: { ...groups.vega_lite, resolve } },
-      },
-    };
+  it("replaces saved cluster panels with a membership layout", () => {
+    const saved = parseThemeResult(clusterSpreadFixture(now));
     const presented = presentThemes(saved, defaultThemePresentation());
-    expect(presented.charts.groups?.vega_lite?.resolve).toEqual({
-      scale: { x: "shared", y: "shared", color: "independent" },
-      axis: { x: "independent" },
+    expect(presented.charts.groups?.vega_lite).toBeNull();
+    expect(presented.charts.groups?.vega?.usermeta).toMatchObject({
+      "mash.layout": "cluster-regions-v1",
     });
-    expect(saved.charts.groups.vega_lite.resolve).toEqual(resolve);
-    expect(presented.charts.groups?.rows).toEqual(saved.charts.groups.rows);
+    expect(saved.charts.groups?.vega_lite?.resolve).toEqual({
+      scale: { x: "independent", y: "independent" },
+    });
+    expect(presented.charts.groups?.rows.map((row) => row.slice(0, 3))).toEqual(
+      saved.charts.groups?.rows.map((row) => row.slice(0, 3)),
+    );
   });
   it("compares only identical full source revision sets", () => {
     const sources = parseThemeResult(themeFixture(options, now)).provenance.sources;

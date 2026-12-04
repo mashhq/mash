@@ -1,6 +1,7 @@
 import type { Spec } from "vega";
 import type { TopLevelSpec } from "vega-lite";
 import { agents } from "./agents";
+import { isClusterRegions, themedClusterRegions } from "./clusterRegions";
 import type { ChartKind, ChartPoint } from "./insightChart";
 
 export type VegaChartSpec = Readonly<Record<string, unknown>>;
@@ -99,7 +100,9 @@ export function themedSpec(
   accentIndex?: number,
 ): TopLevelSpec | Spec {
   if (spec.$schema === "https://vega.github.io/schema/vega/v5.json")
-    return themedWordcloud(spec, host, width, height, accentIndex);
+    return isClusterRegions(spec)
+      ? themedClusterRegions(spec, host, width, height)
+      : themedWordcloud(spec, host, width, height, accentIndex);
   const facet = spec.facet;
   const unit = facet ? spec.spec : spec;
   if (!unit || typeof unit !== "object" || Array.isArray(unit))
