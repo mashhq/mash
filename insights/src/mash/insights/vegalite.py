@@ -1,0 +1,171 @@
+"""Typed Vega-Lite construction for materialized analytical results."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal
+
+import altair as alt
+
+from .analysis.models import AnalysisProvenance
+from .chart_style import AGENT_LABEL_EXPRESSION, configuration
+
+if TYPE_CHECKING:
+    from .models import ChartSpec
+    from .result import QueryResult
+
+NUMERIC_TYPES = (
+    "INT",
+    "BIGINT",
+    "SMALLINT",
+    "TINYINT",
+    "HUGEINT",
+    "UBIGINT",
+    "DECIMAL",
+    "DOUBLE",
+    "FLOAT",
+)
+FieldType = Literal["nominal", "quantitative", "temporal", "ordinal"]
+MARKS: dict[str, Literal["point", "rect", "bar", "area", "line"]] = {
+    "scatter": "point",
+    "heatmap": "rect",
+    "bar": "bar",
+    "stacked_bar": "bar",
+    "stacked_area": "area",
+    "line": "line",
+}
+
+
+def field_type(sql_type: str) -> FieldType:
+    if sql_type.startswith(NUMERIC_TYPES):
+        return "quantitative"
+    if sql_type.startswith(("DATE", "TIMESTAMP")):
+        return "temporal"
+    return "nominal"
+
+
+def literal_field(field: str) -> str:
+    # Vega field access treats punctuation as paths unless escaped.
+    return (
+        field.replace("\\", "\\\\")
+        .replace(".", "\\.")
+        .replace("[", "\\[")
+        .replace("]", "\\]")
+    )
+
+
+def axis(
+    kind: FieldType, temporal_bars: bool, same_color: bool
+) -> alt.Axis | alt.UndefinedType:
+    if kind not in {"nominal", "ordinal"}:
+        return alt.Undefined
+    return alt.Axis(
+        labelAngle=-35 if same_color else 0,
+        labelOverlap="greedy",
+        labelLimit=260 if temporal_bars else 160,
+        labelLineHeight=16 if temporal_bars else alt.Undefined,
+        labelExpr=(
+            "datum.value === null ? 'Missing' : "
+            r"test(/^\d{4}-\d{2}-\d{2}(?:T00:00:00(?:\.0+)?(?:Z|\+00:00)?)?$/, "
+            "datum.label) ? [slice(datum.label, 5, 10), "
+            "slice(datum.label, 0, 4)] : split(datum.label, 'T')"
+        )
+        if temporal_bars
+        else alt.Undefined,
+    )
+
+
+def scale(kind: FieldType) -> alt.Scale | alt.UndefinedType:
+    return alt.Scale(type="utc") if kind == "temporal" else alt.Undefined
+
+
+def order(kind: FieldType) -> None | alt.UndefinedType:
+    return None if kind in {"nominal", "ordinal"} else alt.Undefined
+
+
+def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
+    columns = {column.name: column for column in result.columns}
+    x_type, y_type = field_type(columns[spec.x].type), field_type(columns[spec.y].type)
+    temporal_bars = spec.type in {"bar", "stacked_bar"} and x_type == "temporal"
+    if temporal_bars:
+        # Keep SQL groups as full-width bands with their exact ISO keys, including
+        # fractions finer than JavaScript dates retain.
+        x_type = "ordinal"
+    titles: dict[str, str | None] = {}
+    cluster_map = False
+    if isinstance(result.provenance, AnalysisProvenance):
+        unit = "Chat" if result.provenance.request.unit == "chat" else "Turn"
+        titles = {
+            "weighted_units": f"{unit} contribution",
+            "unit_count": f"{unit}s",
+            "label": None,
+            "period": None,
+        }
+        cluster_map = (
+            spec.type == "scatter" and result.provenance.operation == "clusters"
+        )
+    same_color = spec.type == "bar" and spec.color == spec.x
+    x = alt.X(
+        field=literal_field(spec.x),
+        type=x_type,
+        title=None if cluster_map else titles.get(spec.x, spec.x),
+        scale=scale(x_type),
+        sort=order(x_type),
+        axis=None if cluster_map else axis(x_type, temporal_bars, same_color),
+    )
+    y = alt.Y(
+        field=literal_field(spec.y),
+        type=y_type,
+        title=None if cluster_map else titles.get(spec.y, spec.y),
+        scale=scale(y_type),
+        sort=order(y_type),
+        axis=None if cluster_map else alt.Undefined,
+        stack=None if spec.type == "bar" else alt.Undefined,
+    )
+    color = alt.Undefined
+    if spec.color is not None:
+        color_type = field_type(columns[spec.color].type)
+        color_scale = scale(color_type)
+        if color_type == "nominal" and spec.color_domain is not None:
+            color_scale = alt.Scale(domain=spec.color_domain)
+        if temporal_bars and spec.color == spec.x:
+            color_type, color_scale = "nominal", alt.Undefined
+        color = alt.Color(
+            field=literal_field(spec.color),
+            type=color_type,
+            title=titles.get(spec.color, spec.color),
+            sort=order(color_type),
+            scale=color_scale,
+            legend=None if same_color else alt.Legend(labelExpr=AGENT_LABEL_EXPRESSION),
+        )
+    offset = alt.Undefined
+    if spec.type == "bar" and spec.color is not None and spec.color != spec.x:
+        offset = alt.XOffset(
+            field=literal_field(spec.color),
+            title=titles.get(spec.color, alt.Undefined),
+        )
+    mark = alt.MarkDef(
+        type=MARKS[spec.type],
+        tooltip=True,
+        filled=True if cluster_map else alt.Undefined,
+        size=64 if cluster_map else alt.Undefined,
+        opacity=0.8 if cluster_map else alt.Undefined,
+    )
+    rows = [
+        {**dict(zip(columns, row, strict=True)), "__mash_row": index}
+        for index, row in enumerate(result.rows)
+    ]
+    # Named InlineData bypasses caller-installed dataframe transformers and
+    # dataset consolidation, preserving local data and exact row identities.
+    chart = alt.Chart(
+        data=alt.InlineData(name="mash", values=rows),
+        mark=mark,
+        width=640,
+        height=360,
+        config=configuration(),
+        title=spec.title if spec.title is not None else alt.Undefined,
+        usermeta={"mash.insights": result.provenance.model_dump(mode="json")},
+    ).encode(x=x, y=y, color=color, xOffset=offset)
+    # Skip global themes and pre-transform plugins without mutating their
+    # registries. Altair still validates every typed chart against its schema.
+    output = chart.to_dict(context={"top_level": False, "pre_transform": False})
+    return {"$schema": alt.SCHEMA_URL, **output}

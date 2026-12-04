@@ -8,38 +8,15 @@ from typing import TYPE_CHECKING
 import orjson
 from vl_convert import vl_convert
 
-from .analysis.models import AnalysisProvenance
 from .errors import AnalyticsError
 from .export import png_metadata, svg_metadata
 from .models import ChartSpec
 from .render import render_chart
+from .vegalite import NUMERIC_TYPES, chart_spec
 from .wordcloud import validate_wordcloud, wordcloud_spec
 
 if TYPE_CHECKING:
     from .result import QueryResult
-
-NUMERIC_TYPES = (
-    "INT",
-    "BIGINT",
-    "SMALLINT",
-    "TINYINT",
-    "HUGEINT",
-    "UBIGINT",
-    "DECIMAL",
-    "DOUBLE",
-    "FLOAT",
-)
-AGENT_LABELS = {
-    "claude-code": "Claude Code",
-    "codex": "Codex",
-    "opencode": "OpenCode",
-    "copilot": "GitHub Copilot",
-    "cursor": "Cursor",
-    "antigravity": "Antigravity",
-}
-AGENT_LABEL_EXPRESSION = (
-    f"({orjson.dumps(AGENT_LABELS).decode()})[datum.label] || datum.label"
-)
 
 
 class Chart:
@@ -84,173 +61,7 @@ class Chart:
         """Return a Vega or Vega-Lite specification with inline result data."""
         if self.specification.type == "wordcloud":
             return wordcloud_spec(self.result, self.specification)
-        columns = {column.name: column for column in self.result.columns}
-
-        def encoding(field: str) -> dict:
-            kind = "nominal"
-            if columns[field].type.startswith(NUMERIC_TYPES):
-                kind = "quantitative"
-            elif columns[field].type.startswith(("DATE", "TIMESTAMP")):
-                kind = "temporal"
-            # Vega field access treats punctuation as paths unless escaped.
-            escaped = (
-                field.replace("\\", "\\\\")
-                .replace(".", "\\.")
-                .replace("[", "\\[")
-                .replace("]", "\\]")
-            )
-            channel = {"field": escaped, "type": kind, "title": field}
-            if kind == "temporal":
-                channel["scale"] = {"type": "utc"}
-            return channel
-
-        spec = self.specification
-        channels = {"x": encoding(spec.x), "y": encoding(spec.y)}
-        temporal_bars = (
-            spec.type in {"bar", "stacked_bar"} and channels["x"]["type"] == "temporal"
-        )
-        if temporal_bars:
-            # Each SQL group gets a full-width band. Keep the original ISO value
-            # as its key, including fractions finer than JavaScript dates retain.
-            channels["x"]["type"] = "ordinal"
-            channels["x"].pop("scale")
-        for channel in channels.values():
-            if channel["type"] in {"nominal", "ordinal"}:
-                channel["sort"] = None
-        if channels["x"]["type"] in {"nominal", "ordinal"}:
-            channels["x"]["axis"] = {
-                "labelAngle": 0,
-                "labelOverlap": "greedy",
-                "labelLimit": 160,
-            }
-        if temporal_bars:
-            channels["x"]["axis"].update(
-                labelLimit=260,
-                labelLineHeight=16,
-                labelExpr=(
-                    "datum.value === null ? 'Missing' : "
-                    r"test(/^\d{4}-\d{2}-\d{2}(?:T00:00:00(?:\.0+)?(?:Z|\+00:00)?)?$/, "
-                    "datum.label) ? [slice(datum.label, 5, 10), "
-                    "slice(datum.label, 0, 4)] : split(datum.label, 'T')"
-                ),
-            )
-        if spec.color is not None:
-            channels["color"] = encoding(spec.color)
-            if channels["color"]["type"] == "nominal":
-                channels["color"]["sort"] = None
-                if spec.color_domain is not None:
-                    channels["color"]["scale"] = {"domain": spec.color_domain}
-            if temporal_bars and spec.color == spec.x:
-                channels["color"] = {
-                    "field": channels["x"]["field"],
-                    "type": "nominal",
-                    "sort": None,
-                    "title": spec.color,
-                }
-        if spec.type == "bar":
-            channels["y"]["stack"] = None
-            if spec.color is not None and spec.color != spec.x:
-                channels["xOffset"] = {"field": channels["color"]["field"]}
-            elif spec.color == spec.x:
-                channels["color"]["legend"] = None
-                if channels["x"]["type"] in {"nominal", "ordinal"}:
-                    channels["x"]["axis"]["labelAngle"] = -35
-        mark = {
-            "scatter": "point",
-            "heatmap": "rect",
-            "stacked_bar": "bar",
-            "stacked_area": "area",
-        }.get(spec.type, spec.type)
-        result: dict = {
-            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-            "width": 640,
-            "height": 360,
-            "data": {
-                "values": [
-                    {**dict(zip(columns, row, strict=True)), "__mash_row": index}
-                    for index, row in enumerate(self.result.rows)
-                ]
-            },
-            "mark": {"type": mark, "tooltip": True},
-            "encoding": channels,
-            "config": {
-                "background": "#141311",
-                "font": "sans-serif",
-                "padding": 20,
-                "view": {"stroke": None},
-                "axis": {
-                    "labelExpr": AGENT_LABEL_EXPRESSION,
-                    "labelColor": "#e2ddd2",
-                    "titleColor": "#f3efe6",
-                    "gridColor": "#38352e",
-                    "labelFontSize": 12,
-                    "titleFontSize": 13,
-                    "titlePadding": 16,
-                    "domain": False,
-                    "tickColor": "#38352e",
-                },
-                "legend": {
-                    "labelExpr": AGENT_LABEL_EXPRESSION,
-                    "labelColor": "#e2ddd2",
-                    "titleColor": "#f3efe6",
-                    "orient": "bottom",
-                    "labelFontSize": 12,
-                    "columns": 2,
-                    "labelLimit": 280,
-                },
-                "title": {
-                    "color": "#f3efe6",
-                    "fontSize": 20,
-                    "anchor": "start",
-                    "offset": 24,
-                },
-                "line": {"strokeWidth": 2.5},
-                "bar": {"cornerRadiusEnd": 3},
-                "range": {
-                    "category": [
-                        "#f0be3c",
-                        "#85b8cc",
-                        "#bb9ad7",
-                        "#83b398",
-                        "#df9b7c",
-                        "#cf9ab6",
-                        "#c4c0af",
-                        "#629da3",
-                    ]
-                },
-                "mark": {"color": "#f0be3c"},
-            },
-            "usermeta": {
-                "mash.insights": self.result.provenance.model_dump(mode="json")
-            },
-        }
-        if spec.title is not None:
-            result["title"] = spec.title
-        if isinstance(self.result.provenance, AnalysisProvenance):
-            unit = "Chat" if self.result.provenance.request.unit == "chat" else "Turn"
-            titles = {
-                "weighted_units": f"{unit} contribution",
-                "unit_count": f"{unit}s",
-                "label": None,
-                "period": None,
-            }
-            for channel in channels.values():
-                if channel.get("field") in titles:
-                    channel["title"] = titles[channel["field"]]
-        if (
-            spec.type == "scatter"
-            and isinstance(self.result.provenance, AnalysisProvenance)
-            and self.result.provenance.operation == "clusters"
-        ):
-            channels["x"].update(axis=None, title=None)
-            channels["y"].update(axis=None, title=None)
-            result["mark"] = {
-                **result["mark"],
-                "filled": True,
-                "size": 64,
-                "opacity": 0.8,
-            }
-        return result
+        return chart_spec(self.result, self.specification)
 
     def _repr_mimebundle_(self, include=None, exclude=None) -> dict:
         return {"image/svg+xml": self.to_svg()}
