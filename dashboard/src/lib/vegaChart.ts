@@ -11,7 +11,10 @@ export function parseVegaChart(value: unknown): VegaChartSpec | null {
     throw new Error("Mash returned an invalid chart definition.");
   const spec = value as Record<string, unknown>;
   if (
-    spec.$schema !== "https://vega.github.io/schema/vega-lite/v5.json" &&
+    (typeof spec.$schema !== "string" ||
+      !/^https:\/\/vega\.github\.io\/schema\/vega-lite\/v[56](?:\.\d+\.\d+)?\.json$/.test(
+        spec.$schema,
+      )) &&
     spec.$schema !== "https://vega.github.io/schema/vega/v5.json"
   )
     throw new Error("This chart needs a supported Vega or Vega-Lite definition.");
