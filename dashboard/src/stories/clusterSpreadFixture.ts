@@ -33,7 +33,7 @@ export function clusterSpreadFixture(now: number): Record<string, unknown> {
     },
     clusters: clusters.map((cluster, index) => ({
       ...cluster,
-      label: index === 0 ? "Compact group" : "Broad group",
+      label: index === 0 ? "Release planning" : "Search improvements",
       unit_count: 4,
     })),
     membership: rows.map((row) => ({

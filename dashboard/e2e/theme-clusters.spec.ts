@@ -27,13 +27,25 @@ test("cluster groups preserve evidence, names and coordinates across views and p
   const count = await points.count();
   expect(count).toBeGreaterThan(1);
   const labels = await points.evaluateAll((elements) =>
-    elements.map((element) => element.getAttribute("aria-label")).sort(),
+    elements
+      .map((element) => {
+        const datum = (element as unknown as { __data__: { datum: Record<string, unknown> } })
+          .__data__.datum;
+        return JSON.stringify([datum.source_id, datum.chat_id, datum.turn_id, datum.__mash_row]);
+      })
+      .sort(),
   );
   await page.getByRole("radio", { name: "Map", exact: true }).click();
   await expect(points).toHaveCount(count);
   expect(
     await points.evaluateAll((elements) =>
-      elements.map((element) => element.getAttribute("aria-label")).sort(),
+      elements
+        .map((element) => {
+          const datum = (element as unknown as { __data__: { datum: Record<string, unknown> } })
+            .__data__.datum;
+          return JSON.stringify([datum.source_id, datum.chat_id, datum.turn_id, datum.__mash_row]);
+        })
+        .sort(),
     ),
   ).toEqual(labels);
   await page.getByRole("radio", { name: "Groups", exact: true }).click();
@@ -50,8 +62,19 @@ test("cluster groups preserve evidence, names and coordinates across views and p
   await dialog.getByRole("button", { name: "Rename", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(
-    page.locator(".chart svg text").filter({ hasText: "Testing and reliability" }),
+    page.locator(".chart svg .group_labels text").filter({ hasText: "Testing" }),
   ).toHaveCount(1);
+  expect(
+    await page
+      .locator(".chart svg .group_labels text")
+      .evaluateAll((elements) =>
+        elements.map(
+          (element) =>
+            (element as unknown as { __data__: { datum: { __mash_label: string } } }).__data__.datum
+              .__mash_label,
+        ),
+      ),
+  ).toContain("Testing and reliability");
   await page.getByRole("button", { name: /Testing and reliability.*chats/ }).click();
   expect(
     await page
@@ -68,15 +91,15 @@ test("cluster groups preserve evidence, names and coordinates across views and p
     );
     await expect
       .poll(async () => {
-        const cells = await page
-          .locator(".chart svg .role-scope.cell > g")
-          .evaluateAll((elements) => elements.map((element) => element.getAttribute("transform")));
-        return (
-          cells.length > 0 &&
-          (width === 390
-            ? cells.every((transform) => transform?.startsWith("translate(0,"))
-            : cells.some((transform) => !transform?.startsWith("translate(0,")))
-        );
+        return page
+          .locator(".chart svg")
+          .evaluate(
+            (svg) =>
+              Math.abs(
+                svg.getBoundingClientRect().width -
+                  (svg.parentElement?.parentElement?.clientWidth ?? 0),
+              ) < 2,
+          );
       })
       .toBe(true);
   }

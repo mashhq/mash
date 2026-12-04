@@ -73,8 +73,8 @@ const { Story } = defineMeta({
 <Story name="Multicolor clouds" args={{ presentation: { ...defaultThemePresentation(), wordcloud_color_mode: "multicolor" } }} />
 <Story name="Custom word colors" args={{ presentation: { ...defaultThemePresentation(), word_colors: [{ term: "tests", color: wordcloudPalette[1] ?? "" }, { term: "reliability", color: wordcloudPalette[2] ?? "" }] } }} />
 <Story name="Related chats" args={{ result: themeClusterResult }} />
-<Story name="Cluster spread comparison" args={{ result: clusterSpreadResult }} />
-<Story name="Cluster spread comparison phone" args={{ result: clusterSpreadResult }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
+<Story name="Saved cluster result" args={{ result: clusterSpreadResult }} />
+<Story name="Saved cluster result phone" args={{ result: clusterSpreadResult }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Renamed group" args={{ result: themeClusterResult, presentation: { ...defaultThemePresentation(), labels: [{ signature: themeClusterResult.summaries[0]?.signature ?? "", label: "Testing and reliability" }] } }} />
 <Story name="Refreshing" args={{ busy: true }} />
 <Story name="Partial coverage" args={{ result: { ...themeTopicResult, provenance: { ...themeTopicResult.provenance, sources: themeTopicResult.provenance.sources.map((source) => ({ ...source, coverage: "partial" })) } } }} />
