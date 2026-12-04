@@ -220,11 +220,7 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
             columns=2,
             spacing=24,
             resolve=alt.Resolve(
-                # Common domains preserve relative spread across cluster panels.
-                scale=alt.ScaleResolveMap(
-                    x="shared" if cluster_map else "independent",
-                    y="shared" if cluster_map else "independent",
-                )
+                scale=alt.ScaleResolveMap(x="independent", y="independent")
             ),
         )
     config = configuration()
