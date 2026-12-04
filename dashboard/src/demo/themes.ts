@@ -35,6 +35,7 @@ export function themeCatalogFixture(now: number) {
       id: chat.id,
       title: chat.title,
       agent: chat.agent,
+      is_subagent: false,
       project: chat.project,
       repository: chat.repository,
       started_at: now - chat.daysAgo * 86_400_000,
