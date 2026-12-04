@@ -11,6 +11,8 @@ Insights runtime first. [Install Insights](insights.md#install-insights)
 theme card to explore its words and supporting chats. Larger words have stronger
 association with that theme. **Inspect chart values** includes every returned
 term and its weight, including words that could not fit in the cloud.
+The first supporting chats are chosen for how closely their words match the
+theme. **View all** opens the full list ordered by association score.
 A conversation can contribute to several themes. Switch to **Over time** to
 see weekly activity or **Summary** to compare overall weights.
 
@@ -60,6 +62,12 @@ Repeated-passage cleanup removes paragraphs of at least 80 characters that
 appear in at least three selected chats, after normalizing whitespace. These
 can include instructions or conversation text inherited by a fork. Review the
 removal counts when you enable it.
+
+**Remove runtime notices** excludes complete, standalone agent-session status
+notices marked `side-sessions-event` from the analysed text. This can help when
+automated session updates dominate a conversation. Details shows how many
+notices were removed. Quoted examples, code blocks and incomplete notices are
+retained, and source links open the original messages.
 
 You can also exclude words, phrases and filesystem paths. Analysis exclusions
 change the text used to find themes and groups. Label exclusions affect the
@@ -204,6 +212,7 @@ controls = insights.AnalysisControls(
     topic_algorithm="nmf",
     exclude_subagents=True,
     exclude_repeated_paragraphs=True,
+    exclude_runtime_notices=True,
     exclude_paths=True,
     label_exclude_terms=["please"],
     qualification=insights.TopicQualification(
