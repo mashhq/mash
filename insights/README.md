@@ -232,8 +232,8 @@ Fresh SDK calls with omitted controls use UMAP for the map. Explicit controls
 can select UMAP, PCA or t-SNE independently of membership. Effective parameters
 are recorded in `provenance.algorithm`, with the method, seed and fitting status
 in `projection`. `map(layout="groups")` gives each group its own labelled panel,
-zoomed to its measured points. `map()` shows all
-points together. Panel spacing carries no similarity meaning.
+using the same coordinate scale across panels to preserve relative spread.
+`map()` shows all points together. Panel spacing carries no similarity meaning.
 
 To try semantic density grouping, pass
 `controls=insights.AnalysisControls(cluster_algorithm="semantic", projection="umap")`.

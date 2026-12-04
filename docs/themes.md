@@ -18,8 +18,9 @@ BERTopic assigns each conversation to at most one theme. Switch to **Over time**
 to see weekly activity or **Summary** to compare overall weights or assigned counts.
 
 **Related chats** groups conversations by meaning. **Groups** gives each group
-its own labelled panel, zoomed to its points. Select a point or group to explore
-its supporting chats. Automatic grouping can leave unusual conversations
+its own labelled panel. All panels use the same scale so you can compare their
+spread. Select a point or group to explore its supporting chats. Automatic
+grouping can leave unusual conversations
 ungrouped. **Map** places all conversations in a shared two-dimensional view.
 That projection loses some detail, so members of a group can appear far apart.
 

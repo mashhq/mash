@@ -111,7 +111,7 @@ class ClusterResult(Record):
         """Show semantic coordinates together or in separate membership panels.
 
         Group panels retain each point's measured coordinates and identity.
-        Their independent axes make within-group structure easier to inspect.
+        Shared axes keep the spread of different groups comparable.
         Panel position and spacing carry no similarity measurement.
         """
         if layout not in {"map", "groups"}:
