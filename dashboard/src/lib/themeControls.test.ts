@@ -237,6 +237,7 @@ describe("Themes evidence and presentation", () => {
       labels: [{ signature: first.signature, label: "Renamed group" }],
     });
     const groups = renamed.charts.groups?.vega_lite;
+    expect(groups?.resolve).toEqual({ scale: { x: "shared", y: "shared" } });
     expect(object(object(groups?.facet).header).labelExpr).toContain("Renamed group");
     expect(object(object(groups?.spec).encoding).color).toMatchObject({
       scale: { domain: [...result.summaries.map((group) => group.id), "ungrouped"] },
@@ -244,6 +245,29 @@ describe("Themes evidence and presentation", () => {
     expect(
       renamed.charts.groups?.rows.map((row) => [row[0], row[1], row[2], row[4], row[5]]),
     ).toEqual(result.charts.map?.rows.map((row) => [row[0], row[1], row[2], row[4], row[5]]));
+  });
+  it("overrides independently zoomed saved cluster panels while preserving other resolution choices", () => {
+    const result = parseThemeResult(themeFixture({ ...options, action: "clusters" }, now));
+    const groups = presentThemes(result, defaultThemePresentation()).charts.groups;
+    if (!groups?.vega_lite) throw new Error("Missing group chart");
+    const resolve = {
+      scale: { x: "independent", y: "independent", color: "independent" },
+      axis: { x: "independent" },
+    };
+    const saved = {
+      ...result,
+      charts: {
+        ...result.charts,
+        groups: { ...groups, vega_lite: { ...groups.vega_lite, resolve } },
+      },
+    };
+    const presented = presentThemes(saved, defaultThemePresentation());
+    expect(presented.charts.groups?.vega_lite?.resolve).toEqual({
+      scale: { x: "shared", y: "shared", color: "independent" },
+      axis: { x: "independent" },
+    });
+    expect(saved.charts.groups.vega_lite.resolve).toEqual(resolve);
+    expect(presented.charts.groups?.rows).toEqual(saved.charts.groups.rows);
   });
   it("compares only identical full source revision sets", () => {
     const sources = parseThemeResult(themeFixture(options, now)).provenance.sources;

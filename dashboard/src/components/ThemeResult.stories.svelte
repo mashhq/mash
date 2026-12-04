@@ -1,6 +1,8 @@
 <script module lang="ts">
 import { defineMeta } from "@storybook/addon-svelte-csf";
 import { defaultThemePresentation } from "../lib/themeControls";
+import { parseThemeResult } from "../lib/themes";
+import { clusterSpreadFixture } from "../stories/clusterSpreadFixture";
 import {
   themeAssignmentResult,
   themeCategoryResult,
@@ -46,6 +48,7 @@ const comparisonResult = {
 const unassignedMembers = (Object.values(themeAssignmentResult.all_memberships)[0] ?? []).map(
   (member) => ({ ...member, weight: null }),
 );
+const clusterSpreadResult = parseThemeResult(clusterSpreadFixture(Date.now()));
 
 const { Story } = defineMeta({
   title: "Blocks/ThemeResult",
@@ -70,6 +73,8 @@ const { Story } = defineMeta({
 <Story name="Multicolor clouds" args={{ presentation: { ...defaultThemePresentation(), wordcloud_color_mode: "multicolor" } }} />
 <Story name="Custom word colors" args={{ presentation: { ...defaultThemePresentation(), word_colors: [{ term: "tests", color: wordcloudPalette[1] ?? "" }, { term: "reliability", color: wordcloudPalette[2] ?? "" }] } }} />
 <Story name="Related chats" args={{ result: themeClusterResult }} />
+<Story name="Cluster spread comparison" args={{ result: clusterSpreadResult }} />
+<Story name="Cluster spread comparison phone" args={{ result: clusterSpreadResult }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Renamed group" args={{ result: themeClusterResult, presentation: { ...defaultThemePresentation(), labels: [{ signature: themeClusterResult.summaries[0]?.signature ?? "", label: "Testing and reliability" }] } }} />
 <Story name="Refreshing" args={{ busy: true }} />
 <Story name="Partial coverage" args={{ result: { ...themeTopicResult, provenance: { ...themeTopicResult.provenance, sources: themeTopicResult.provenance.sources.map((source) => ({ ...source, coverage: "partial" })) } } }} />
