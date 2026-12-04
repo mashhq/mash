@@ -1,5 +1,6 @@
 """Group panels retain measured coordinates and source-linked point identities."""
 
+import re
 from xml.etree import ElementTree
 
 import pytest
@@ -28,7 +29,7 @@ def test_group_panels_preserve_coordinates_membership_and_source_rows(corpus):
     assert plain.vega_lite is not None
     assert spec["facet"]["field"] == "cluster_id"
     assert spec["spec"]["mark"]["type"] == "point"
-    assert spec["resolve"]["scale"] == {"x": "independent", "y": "independent"}
+    assert spec["resolve"]["scale"] == {"x": "shared", "y": "shared"}
     assert spec["columns"] == 2
     assert spec["spec"]["encoding"]["x"]["scale"]["zero"] is False
     assert spec["spec"]["encoding"]["y"]["scale"]["zero"] is False
@@ -67,6 +68,36 @@ def test_group_headers_exports_and_duplicate_display_labels(corpus, tmp_path):
         chart.save(path)
         assert path.stat().st_size > 100
     assert "<script src=" not in (tmp_path / "groups.html").read_text()
+
+
+def test_rendered_group_panels_preserve_relative_spread(corpus):
+    result = grouped(corpus)
+    table = result.map(layout="groups")
+    table.rows = [row.copy() for row in table.rows[:4]]
+    for row, coordinate, group in zip(
+        table.rows,
+        (0.0, 1.0, 10.0, 20.0),
+        (result.clusters[0],) * 2 + (result.clusters[1],) * 2,
+        strict=True,
+    ):
+        row[:4] = [coordinate, coordinate, group.id, group.label]
+    chart = table.chart(kind="scatter", x="x", y="y", color="cluster_id")
+    positions = {}
+    for node in ElementTree.fromstring(chart.to_svg()).iter():
+        label = node.get("aria-label", "")
+        if not label.startswith("x:"):
+            continue
+        coordinate = float(label.split(";", 1)[0].removeprefix("x:"))
+        transform = re.fullmatch(
+            r"translate\(([^,]+),([^\)]+)\)", node.attrib["transform"]
+        )
+        assert transform is not None
+        positions[coordinate] = tuple(float(value) for value in transform.groups())
+    assert len(positions) == 4
+    for dimension in (0, 1):
+        compact_span = abs(positions[1.0][dimension] - positions[0.0][dimension])
+        broad_span = abs(positions[20.0][dimension] - positions[10.0][dimension])
+        assert compact_span / broad_span == pytest.approx(0.1)
 
 
 def test_group_panels_bound_sampling_and_keep_ungrouped_evidence(corpus):
