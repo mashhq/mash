@@ -1,6 +1,9 @@
 //! Optional Mash Insights runtime. All callers share this bounded process bridge.
 pub mod analysis;
 #[cfg(test)]
+#[path = "insights/bertopic_tests.rs"]
+mod bertopic_tests;
+#[cfg(test)]
 #[path = "insights/controls_tests.rs"]
 mod controls_tests;
 pub mod embeddings;

@@ -139,7 +139,7 @@ pub struct Options {
     #[serde(default)]
     pub limits: Limits,
     #[serde(default = "topic_count")]
-    pub topic_count: u32,
+    pub topic_count: GroupCount,
     #[serde(default)]
     pub group_count: GroupCount,
     #[serde(default)]
@@ -147,8 +147,8 @@ pub struct Options {
     #[serde(default)]
     pub controls: Controls,
 }
-const fn topic_count() -> u32 {
-    8
+const fn topic_count() -> GroupCount {
+    GroupCount::Fixed(8)
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

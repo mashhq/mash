@@ -27,6 +27,7 @@ pub enum ScoreKind {
     #[default]
     Mixture,
     CosineSimilarity,
+    Assignment,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

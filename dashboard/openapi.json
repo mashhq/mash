@@ -5650,10 +5650,12 @@
             "default": "user"
           },
           "topic_count": {
-            "default": 8,
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupCount"
+              }
+            ],
+            "default": 8
           },
           "unit": {
             "allOf": [
@@ -7736,7 +7738,8 @@
       "ScoreKind": {
         "enum": [
           "mixture",
-          "cosine_similarity"
+          "cosine_similarity",
+          "assignment"
         ],
         "type": "string"
       },
@@ -9942,7 +9945,8 @@
       "TopicAlgorithm": {
         "enum": [
           "nmf",
-          "lda"
+          "lda",
+          "bertopic"
         ],
         "type": "string"
       },

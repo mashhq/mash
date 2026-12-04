@@ -164,9 +164,11 @@ history.
 <summary><span class="badge">READ</span><code>analyze_history</code><span class="about">Discover themes or cluster related chats and turns from canonical dialogue.</span></summary>
 <ul>
 <li>Preview the selected scope first.</li>
-<li>Controls configure algorithms, input and label exclusions, supporting-chat/day/project thresholds, semantic focus and supplied categories.</li>
-<li>Clusters, focus and categories require installed local embeddings.</li>
-<li>Category scores are cosine similarities; matches can overlap or remain unclassified.</li>
+<li>Choose NMF or LDA for overlapping word-based themes, or BERTopic for semantic topic assignments.</li>
+<li>BERTopic topic_count accepts auto for density-based discovery with unclassified units or an integer for fixed-count grouping.</li>
+<li>BERTopic, clusters, focus and supplied categories require installed local embeddings.</li>
+<li>Supplied categories take precedence over topic_algorithm and use cosine similarity with overlapping matches.</li>
+<li>Controls also set input and label exclusions and supporting-chat/day/project thresholds.</li>
 <li>Returns measured support, source-linked exclusions, provenance and Vega-Lite/native Vega charts.</li>
 <li>No model key or downloads.</li>
 </ul>
