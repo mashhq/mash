@@ -171,16 +171,9 @@ class ClusterResult(Record):
             presentation,
         )
         result.truncated = len(selected) < len(eligible)
-        caption = "Map distances approximate dialogue similarity."
-        if layout == "groups":
-            caption = (
-                "Each panel shows one group's chats. "
-                "Panel spacing carries no similarity meaning."
-            )
         if not self.projection.fitted:
-            caption = (
+            result.warnings.append(
                 "This selection has too few distinct points for the chosen map. "
                 "Point positions carry no similarity meaning."
             )
-        result.warnings.append(caption)
         return result
