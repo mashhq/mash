@@ -75,7 +75,7 @@ pub(super) async fn apply(
         } => {
             scans::verify(connection, identity, scan, source, stamp).await?;
             scans::seen(connection, identity, scan, &source.key, false).await?;
-            return commit::remove(connection, identity, source).await;
+            return commit::remove(connection, identity, source, Some(stamp)).await;
         }
         Command::FinishScan { scan, complete } => {
             return scans::finish(connection, identity, scan, *complete).await;

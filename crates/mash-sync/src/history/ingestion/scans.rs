@@ -104,8 +104,8 @@ pub(super) async fn finish(
             .parse()
             .map_err(|_| AppError::database_data("invalid scan provider"))?;
         for key in missing {
-            changed |=
-                super::commit::remove(connection, identity, &Source { provider, key }).await?;
+            changed |= super::commit::remove(connection, identity, &Source { provider, key }, None)
+                .await?;
         }
     }
     sqlx::query(

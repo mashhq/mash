@@ -73,6 +73,77 @@ fn start(scan: &str) -> Command {
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_ingestion_empty_source_observation_after_scan_supersession() {
+    let store = HistoryStore::open(
+        &std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL"),
+    )
+    .await
+    .unwrap();
+    let identity = Identity {
+        group_id: crate::shared::silver_store::token().unwrap(),
+        node_id: "machine".into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    store.admit(&identity).await.unwrap();
+    let Command::BeginSource { source, stamp, .. } = begin("abandoned", "attempt") else {
+        unreachable!()
+    };
+    let commands = [
+        start("abandoned"),
+        begin("abandoned", "attempt"),
+        start("replacement"),
+        Command::RemoveSource {
+            scan: "replacement".into(),
+            source: source.clone(),
+            stamp: stamp.clone(),
+        },
+        Command::FinishScan {
+            scan: "replacement".into(),
+            complete: true,
+        },
+        start("next"),
+        Command::ObserveSource {
+            scan: "next".into(),
+            source,
+            stamp,
+        },
+        Command::FinishScan {
+            scan: "next".into(),
+            complete: true,
+        },
+    ];
+    for (index, command) in commands.into_iter().enumerate() {
+        let receipt = store
+            .ingest(&identity, &upload(index as u64 + 1, command))
+            .await
+            .unwrap();
+        assert_eq!(receipt.history_revision, 0);
+    }
+    let staged: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM mash.ingestion_attempts WHERE group_id=$1")
+            .bind(&identity.group_id)
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+    assert_eq!(staged, 0);
+    let empty: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM mash.source_contributions WHERE group_id=$1 AND chat_id IS NULL",
+    )
+    .bind(&identity.group_id)
+    .fetch_one(&store.pool)
+    .await
+    .unwrap();
+    assert_eq!(empty, 1);
+    sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 #[expect(
     clippy::too_many_lines,
     reason = "one durable operation sequence verifies retries and rollback at the actual transaction boundary"

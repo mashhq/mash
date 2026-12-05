@@ -43,7 +43,7 @@ pub(super) async fn source(
         &staged.stamp,
     )
     .await?;
-    let previous: Option<String> = sqlx::query_scalar("SELECT chat_id FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND source_key=$4")
+    let previous: Option<Option<String>> = sqlx::query_scalar("SELECT chat_id FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND source_key=$4")
         .bind(&identity.group_id).bind(&identity.node_id).bind(&staged.provider).bind(&source.key)
         .fetch_optional(&mut *connection).await.map_err(database)?;
     sqlx::query("DELETE FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND source_key=$4")
@@ -62,7 +62,7 @@ pub(super) async fn source(
     sqlx::query("INSERT INTO mash.attachments(group_id,node_id,digest,content) SELECT group_id,node_id,digest,content FROM mash.ingestion_attachments WHERE group_id=$1 AND node_id=$2 AND attempt_id=$3 ON CONFLICT DO NOTHING")
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).execute(&mut *connection).await.map_err(database)?;
     reconcile::chat(connection, identity, &staged.metadata.id).await?;
-    if let Some(previous) = previous.filter(|id| id != &staged.metadata.id) {
+    if let Some(previous) = previous.flatten().filter(|id| id != &staged.metadata.id) {
         reconcile::chat(connection, identity, &previous).await?;
     }
     super::scans::seen(connection, identity, &staged.scan_id, &source.key, false).await?;
@@ -73,11 +73,18 @@ pub(super) async fn remove(
     connection: &mut PgConnection,
     identity: &Identity,
     source: &Source,
+    stamp: Option<&Stamp>,
 ) -> Result<bool, AppError> {
-    let chat: Option<String> = sqlx::query_scalar("DELETE FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND source_key=$4 RETURNING chat_id")
+    let chat: Option<Option<String>> = sqlx::query_scalar("DELETE FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND source_key=$4 RETURNING chat_id")
         .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&source.key)
         .fetch_optional(&mut *connection).await.map_err(database)?;
-    if let Some(chat) = chat {
+    if let Some(stamp) = stamp {
+        sqlx::query("INSERT INTO mash.source_contributions(group_id,node_id,provider,source_key,stamp,modified_ns,interpretation_version) VALUES($1,$2,$3,$4,$5,$6,$7)")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&source.key)
+            .bind(Json(stamp)).bind(stamp.modified_ns).bind(i64::from(stamp.interpretation_version))
+            .execute(&mut *connection).await.map_err(database)?;
+    }
+    if let Some(chat) = chat.flatten() {
         reconcile::chat(connection, identity, &chat).await?;
         return Ok(true);
     }
