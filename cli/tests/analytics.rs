@@ -1,6 +1,54 @@
 use super::*;
 
 #[test]
+fn analytics_plan_cli_loads_only_requested_tables_and_rejects_unknown_tables() {
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("silver.sqlite3");
+    let config = directory.path().join("config.toml");
+    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
+    let storage = mash_app::storage::Storage::open(&database).unwrap();
+    storage.connection.execute_batch("INSERT INTO chats(id,provider,title) VALUES('chat','codex','Example');
+        INSERT INTO messages(id,chat_id,ordinal,role,content_packed) VALUES('message','chat',0,'user','hello');").unwrap();
+    let args = [
+        "--config",
+        config.to_str().unwrap(),
+        "--db",
+        database.to_str().unwrap(),
+        "query",
+        "--analytics-plan",
+    ];
+    let output = Command::cargo_bin("mash")
+        .unwrap()
+        .args(args)
+        .write_stdin(r#"{"tables":["chats"],"selection":null}"#)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let result: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(result["chats"].as_array().unwrap().len(), 1);
+    assert_eq!(result["messages"], serde_json::json!([]));
+    assert_eq!(
+        result["loaded_tables"],
+        serde_json::json!(["sources", "chats"])
+    );
+    Command::cargo_bin("mash")
+        .unwrap()
+        .args(args)
+        .write_stdin(r#"{"tables":["provider_files"]}"#)
+        .assert()
+        .failure();
+    Command::cargo_bin("mash")
+        .unwrap()
+        .args(args)
+        .arg("--analytics-source")
+        .write_stdin(r#"{"tables":["chats"]}"#)
+        .assert()
+        .failure();
+}
+
+#[test]
 fn analytics_selected_cli_reads_dialogue_and_preserves_chat_identity() {
     let directory = tempfile::tempdir().unwrap();
     let database = directory.path().join("silver.sqlite3");

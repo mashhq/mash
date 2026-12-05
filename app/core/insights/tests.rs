@@ -242,3 +242,47 @@ async fn analytics_source_changes_are_rejected_after_work() {
             .is_err()
     );
 }
+
+#[tokio::test]
+async fn analytics_planned_source_checks_freshness_without_loading_messages() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("silver.sqlite3");
+    let storage = crate::storage::Storage::open(&path).unwrap();
+    let config = directory.path().join("node.toml");
+    std::fs::write(&config, "version = 1\n[providers]\n").unwrap();
+    let configuration = crate::config::load(Some(&config)).unwrap();
+    storage.connection.execute_batch("INSERT INTO chats(id,provider,title) VALUES('chat','codex','New chat');
+        INSERT INTO messages(id,chat_id,ordinal,role,content_packed) VALUES('message','chat',0,'user','hello');").unwrap();
+    let plan = crate::analytics::ReadPlan {
+        tables: [crate::analytics::Table::Chats].into(),
+        selection: None,
+    };
+    let before = source_planned(&configuration, &path, Scope::Local, plan.clone())
+        .await
+        .unwrap();
+    assert_eq!(before.chats.len(), 1);
+    assert!(before.messages.is_empty());
+    current_planned(
+        &configuration,
+        &path,
+        Scope::Local,
+        plan.clone(),
+        &before.snapshot_id,
+    )
+    .await
+    .unwrap();
+    storage
+        .connection
+        .execute("UPDATE chats SET title='Changed' WHERE id='chat'", [])
+        .unwrap();
+    let error = current_planned(
+        &configuration,
+        &path,
+        Scope::Local,
+        plan,
+        &before.snapshot_id,
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error.error.kind, crate::ErrorKind::SourceChanged);
+}

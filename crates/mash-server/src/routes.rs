@@ -43,6 +43,10 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
             "/v1/analytics/source/scoped",
             post(super::analytics::scoped),
         )
+        .api_route(
+            "/v1/analytics/source/planned",
+            post(super::analytics::planned),
+        )
         .api_route("/v1/attachments", post(attachments::list))
         .api_route("/v1/attachment", post(attachments::get))
         .api_route("/v1/sync", get(sync::upgrade))

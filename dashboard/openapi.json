@@ -477,6 +477,18 @@
         },
         "type": "object"
       },
+      "AnalyticsTable": {
+        "enum": [
+          "sources",
+          "chats",
+          "messages",
+          "turns",
+          "tool_calls",
+          "memories",
+          "evidence"
+        ],
+        "type": "string"
+      },
       "Answer": {
         "description": "A tool's answer as an agent receives it: the structured reply and the text\nbeside it. `failed` covers tool errors and rejected arguments alike.",
         "properties": {
@@ -7131,6 +7143,33 @@
           }
         ]
       },
+      "ReadPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotScope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsTable"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "tables"
+        ],
+        "type": "object"
+      },
       "ReadinessState": {
         "enum": [
           "missing",
@@ -7550,6 +7589,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Options"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resolved_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadPlan"
               },
               {
                 "type": "null"

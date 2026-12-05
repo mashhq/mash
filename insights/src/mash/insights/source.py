@@ -11,7 +11,7 @@ import orjson
 from pydantic import ValidationError
 
 from .errors import AnalyticsError
-from .models import Snapshot, SnapshotScope
+from .models import ReadPlan, Snapshot, SnapshotScope
 from .selection import canonical_scope
 
 if TYPE_CHECKING:
@@ -28,12 +28,13 @@ def read_snapshot(
     shared: bool = False,
     analysis: AnalysisOptions | None = None,
     scope: SnapshotScope | None = None,
+    plan: ReadPlan | None = None,
     deadline: float | None = None,
     cancel_event: threading.Event | None = None,
 ) -> Snapshot:
     from .analysis.runtime import invoke
 
-    if analysis is not None and scope is not None:
+    if sum(value is not None for value in (analysis, scope, plan)) > 1:
         raise AnalyticsError("invalid_selection", "Choose one snapshot selection.")
     command = [executable]
     if config is not None:
@@ -43,6 +44,8 @@ def read_snapshot(
     mode, payload = "--analytics-source", b""
     if scope is not None:
         mode, payload = "--analytics-scope", scope.model_dump_json().encode()
+    if plan is not None:
+        mode, payload = "--analytics-plan", plan.model_dump_json().encode()
     if analysis is not None:
         selection = canonical_scope(analysis.selection).model_dump(mode="json")
         selection.pop("exclude_subagents")
@@ -86,8 +89,13 @@ def read_snapshot(
         raise AnalyticsError(
             "invalid_snapshot", "Mash returned an incompatible snapshot."
         ) from error
-    if scope is not None and snapshot.scope != scope:
+    expected_scope = plan.selection if plan is not None else scope
+    if (plan is not None or scope is not None) and snapshot.scope != expected_scope:
         raise AnalyticsError(
             "invalid_snapshot", "Mash returned a snapshot with a different scope."
+        )
+    if plan is not None and snapshot.available_tables() != frozenset(plan.tables):
+        raise AnalyticsError(
+            "invalid_snapshot", "Mash returned a different loaded-table manifest."
         )
     return snapshot

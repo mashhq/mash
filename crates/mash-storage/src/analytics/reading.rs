@@ -1,6 +1,7 @@
 use super::{AppError, Chat, Evidence, MAX_BYTES, MAX_ROWS, Memory, Message, Turn, redaction};
 use rusqlite::{Connection, Row};
 mod ancestry;
+mod identities;
 
 const CURRENT_RECORDS: &str = "records r JOIN record_revisions v ON v.record_id=r.id AND v.revision=r.revision
  WHERE r.forgotten=0 AND NOT EXISTS (
@@ -106,11 +107,13 @@ impl<'a> Reader<'a> {
         &mut self,
         selection: Option<&super::Selection>,
         scope: Option<&super::SnapshotScope>,
+        retain_tool_calls: bool,
     ) -> Result<Vec<Message>, AppError> {
         let source_id = self.source.to_owned();
         let policy = self.policy;
+        let scoped_sql = super::scope::messages_sql();
         let sql = match (selection, scope) {
-            (_, Some(_)) => super::scope::MESSAGES,
+            (_, Some(_)) => scoped_sql.as_str(),
             (Some(_), _) => super::selection::MESSAGES,
             (None, None) => {
                 "SELECT id,chat_id,turn_id,ordinal,role,content,created_at,search_projection,metadata,context_parent,(SELECT provider FROM chats WHERE id=m.chat_id) FROM messages m WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=m.chat_id) ORDER BY id"
@@ -138,7 +141,8 @@ impl<'a> Reader<'a> {
                     )
                 })?;
             let provider: crate::provider::Provider = row.get(10)?;
-            let kind = if selection.is_none()
+            let kind = if retain_tool_calls
+                && selection.is_none()
                 && provider == crate::provider::Provider::Codex
                 && !activity.is_empty()
             {
@@ -174,7 +178,7 @@ impl<'a> Reader<'a> {
                     .as_ref()
                     .and_then(|model| model.requested.clone()),
             };
-            if selection.is_none() {
+            if retain_tool_calls && selection.is_none() {
                 for call in &mut activity.tool_calls {
                     call.input = None;
                 }

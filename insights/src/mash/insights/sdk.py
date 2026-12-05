@@ -23,7 +23,16 @@ from .analysis.project_timeline import Interval, ProjectTimeline
 from .analysis.results import ClusterResult, TopicResult
 from .engine import Engine
 from .errors import AnalyticsError
-from .models import Limits, Scalar, Snapshot, validate_parameters
+from .models import (
+    ALL_TABLES,
+    Limits,
+    ReadPlan,
+    Scalar,
+    Snapshot,
+    TableName,
+    validate_parameters,
+)
+from .planning import plan_query
 from .result import QueryResult
 from .schema import Table, describe_schema
 from .selection import canonical_scope, select_snapshot
@@ -57,10 +66,11 @@ class Session:
         if snapshot is not None and self._scope is not None:
             snapshot = select_snapshot(snapshot, self._scope)
         self._snapshot = snapshot.model_copy(deep=True) if snapshot else None
+        self._explicit_snapshot = snapshot is not None
         self._engine = Engine(snapshot) if snapshot else None
         self._executable, self._config = executable, config
         self._database, self._shared = database, shared
-        self._sources = snapshot.sources if snapshot else None
+        self._sources = self._snapshot.sources if self._snapshot else None
         self._source_lock = threading.RLock()
         self._closed = False
 
@@ -103,29 +113,56 @@ class Session:
         )
         with self._source_lock:
             self._check_open()
-            if self._engine is None:
-                self._engine = Engine(
-                    self._load_snapshot(cancel_event), cancel_event=cancel_event
-                )
-        return self._engine.query(sql, parameters, limits or Limits(), cancel_event)
+            plan = plan_query(
+                sql,
+                parameters,
+                selection=self._scope,
+                limits=limits,
+                cancel_event=cancel_event,
+            )
+            snapshot = self._load_snapshot(cancel_event, tables=frozenset(plan.tables))
+            if self._engine is None or (
+                not set(plan.tables) <= self._engine.snapshot.available_tables()
+            ):
+                replacement = Engine(snapshot, cancel_event=cancel_event)
+                if self._engine is not None:
+                    self._engine.close()
+                self._engine = replacement
+            self._pin_sources(snapshot)
+            self._snapshot = snapshot
+            return self._engine.query(sql, parameters, limits or Limits(), cancel_event)
 
     def _load_snapshot(
-        self, cancel_event: threading.Event | None, deadline: float | None = None
+        self,
+        cancel_event: threading.Event | None,
+        deadline: float | None = None,
+        *,
+        tables: frozenset[TableName] = ALL_TABLES,
     ) -> Snapshot:
         with self._source_lock:
             self._check_open()
-            if self._snapshot is None:
+            if (
+                self._snapshot is None
+                or not tables <= self._snapshot.available_tables()
+            ):
+                if self._explicit_snapshot:
+                    raise AnalyticsError(
+                        "unloaded_table", "The supplied snapshot lacks required tables."
+                    )
+                required = tables | (
+                    self._snapshot.available_tables() if self._snapshot else frozenset()
+                )
                 snapshot = read_snapshot(
                     self._executable,
                     self._config,
                     database=self._database,
                     shared=self._shared,
-                    scope=self._scope,
+                    plan=ReadPlan(tables=sorted(required), selection=self._scope),
                     deadline=deadline,
                     cancel_event=cancel_event,
                 )
-                self._pin_sources(snapshot)
-                self._snapshot = snapshot
+                self._pin_sources(snapshot, commit=False)
+                return snapshot
             return self._snapshot
 
     def activity_sessions(
@@ -158,7 +195,7 @@ class Session:
         if self._closed:
             raise AnalyticsError("session_closed", "This analytical session is closed.")
 
-    def _pin_sources(self, snapshot: Snapshot) -> None:
+    def _pin_sources(self, snapshot: Snapshot, *, commit: bool = True) -> None:
         with self._source_lock:
             self._check_open()
             if self._sources is not None and sorted(
@@ -169,9 +206,10 @@ class Session:
                     "History changed during this session. "
                     "Reconnect to analyse its current version.",
                 )
-            self._sources = [
-                source.model_copy(deep=True) for source in snapshot.sources
-            ]
+            if commit:
+                self._sources = [
+                    source.model_copy(deep=True) for source in snapshot.sources
+                ]
 
     def _analyse(
         self, options: AnalysisOptions, cancel_event: threading.Event | None = None
@@ -179,8 +217,12 @@ class Session:
         self._check_open()
         deadline = time.monotonic() + options.limits.timeout_ms / 1000
         snapshot = self._snapshot
-        if self._scope is not None:
+        if self._scope is not None or (
+            snapshot is not None and snapshot.available_tables() != ALL_TABLES
+        ):
             snapshot = self._load_snapshot(cancel_event, deadline)
+            self._pin_sources(snapshot)
+            self._snapshot = snapshot
         if snapshot is None:
             snapshot = read_snapshot(
                 self._executable,
@@ -372,7 +414,8 @@ def connect(
     The first operation pins source revisions. Analytical reads request selected
     dialogue; later selections and SQL reads must match those revisions or fail
     with source_changed. Reconnect for fresh history. Supplied snapshots remain
-    fixed. A connection scope loads canonical records once, before SQL or analysis.
+    fixed. SQL loads the required logical tables on demand. Additional tables
+    require matching source revisions, and analysis requires a complete snapshot.
     All later operations remain within that scope. Its dates select message times
     in [start, end); retained chats and turns preserve their original time bounds.
     Python never reads SQLite files or agent-provider histories.

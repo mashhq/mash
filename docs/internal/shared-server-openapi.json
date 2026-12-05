@@ -163,6 +163,18 @@
         ],
         "type": "object"
       },
+      "AnalyticsTable": {
+        "enum": [
+          "sources",
+          "chats",
+          "messages",
+          "turns",
+          "tool_calls",
+          "memories",
+          "evidence"
+        ],
+        "type": "string"
+      },
       "Artifacts": {
         "properties": {
           "dense": {
@@ -2706,6 +2718,33 @@
         ],
         "type": "object"
       },
+      "ReadPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotScope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsTable"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "tables"
+        ],
+        "type": "object"
+      },
       "ReadinessState": {
         "enum": [
           "missing",
@@ -3740,6 +3779,17 @@
             "minimum": 0,
             "type": "integer"
           },
+          "loaded_tables": {
+            "description": "Omitted for legacy complete snapshots. Present even when a loaded table is empty.",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsTable"
+            },
+            "type": [
+              "array",
+              "null"
+            ],
+            "uniqueItems": true
+          },
           "memories": {
             "items": {
               "$ref": "#/components/schemas/Memory"
@@ -4633,6 +4683,62 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Selection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/analytics/source/planned": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadPlan"
               }
             }
           },

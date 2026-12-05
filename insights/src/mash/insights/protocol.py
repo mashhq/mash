@@ -8,7 +8,7 @@ from pydantic import Field, TypeAdapter
 
 from .analysis.models import AnalysisRequest
 from .analysis.results import AnalysisResult
-from .models import Failure, Record, Request
+from .models import Failure, ReadPlan, Record, Request
 from .reports.models import ReportInspectRequest, ReportRequest, ReportResponse
 from .result import QueryResult
 from .schema import Schema
@@ -22,6 +22,11 @@ class QuerySuccess(Record):
 class SchemaSuccess(Record):
     ok: Literal[True] = True
     result: Schema
+
+
+class PlanSuccess(Record):
+    ok: Literal[True] = True
+    result: ReadPlan
 
 
 class ReportSuccess(Record):
@@ -38,7 +43,14 @@ ProcessRequest = Annotated[
     Request | ReportRequest | ReportInspectRequest | AnalysisRequest,
     Field(discriminator="operation"),
 ]
-Response = QuerySuccess | SchemaSuccess | ReportSuccess | AnalysisSuccess | Failure
+Response = (
+    QuerySuccess
+    | SchemaSuccess
+    | PlanSuccess
+    | ReportSuccess
+    | AnalysisSuccess
+    | Failure
+)
 
 
 def schemas() -> dict:

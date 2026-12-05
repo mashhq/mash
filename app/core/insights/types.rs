@@ -344,6 +344,12 @@ pub(super) enum ProcessRequest {
         #[serde(flatten)]
         query: Query,
     },
+    Plan {
+        sql: String,
+        parameters: BTreeMap<String, Scalar>,
+        selection: Option<crate::analytics::SnapshotScope>,
+        limits: Limits,
+    },
     Report {
         snapshot: Option<crate::analytics::Snapshot>,
         request: super::reports::Action,

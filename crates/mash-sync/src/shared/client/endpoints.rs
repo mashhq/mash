@@ -23,6 +23,7 @@ pub enum Endpoint {
     Query,
     AnalyticsSource,
     AnalyticsScope,
+    AnalyticsPlan,
     Events,
 }
 
@@ -56,6 +57,7 @@ impl Endpoint {
             Self::Query => "query",
             Self::AnalyticsSource => "analytics/source",
             Self::AnalyticsScope => "analytics/source/scoped",
+            Self::AnalyticsPlan => "analytics/source/planned",
             Self::Events => "events",
         }
     }
@@ -72,7 +74,10 @@ impl Endpoint {
             // These enumerate the fleet. Catalogs include provider titles,
             // which may be full opening prompts rather than short labels.
             Duration::from_secs(10)
-        } else if matches!(self, Self::AnalyticsSource | Self::AnalyticsScope) {
+        } else if matches!(
+            self,
+            Self::AnalyticsSource | Self::AnalyticsScope | Self::AnalyticsPlan
+        ) {
             Duration::from_secs(120)
         } else if matches!(self, Self::Query) {
             // The server runs a bounded query; leave room for its 30s budget.
