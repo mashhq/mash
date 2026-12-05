@@ -9,6 +9,7 @@ mod body;
 mod contexts;
 pub mod ingestion;
 mod query_error;
+pub mod records;
 mod revocation;
 pub(super) use contexts::read as context_batch;
 pub(crate) use revocation::unauthorized as unauthorized_answer;
