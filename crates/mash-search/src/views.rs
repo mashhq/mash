@@ -16,7 +16,6 @@ pub mod exact {
     }
 }
 pub mod lexical_manifest;
-pub mod local;
 pub mod manifest;
 pub use mash_storage::views::matching;
 pub mod materialize;

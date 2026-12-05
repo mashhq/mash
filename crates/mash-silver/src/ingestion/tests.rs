@@ -120,6 +120,7 @@ fn ingestion_receipt_must_match_instance_sequence_and_payload() {
         sequence: upload.sequence,
         digest: upload.digest.clone(),
         history_revision: 0,
+        outcome: super::Outcome::Applied,
     };
     upload.verify_receipt(&receipt).unwrap();
     for changed in [
@@ -137,6 +138,35 @@ fn ingestion_receipt_must_match_instance_sequence_and_payload() {
         },
     ] {
         assert!(upload.verify_receipt(&changed).is_err());
+    }
+}
+
+#[test]
+fn ingestion_rejection_receipt_requires_a_source_commit_and_bounded_reason() {
+    let start = upload();
+    let commit = Upload::new(
+        start.instance.clone(),
+        start.sequence,
+        Command::CommitSource {
+            attempt: "attempt".into(),
+            messages: 0,
+        },
+    )
+    .unwrap();
+    for (request, message, accepted) in [
+        (&start, "conflict".into(), false),
+        (&commit, String::new(), false),
+        (&commit, "x".repeat(4096), true),
+        (&commit, "x".repeat(4097), false),
+    ] {
+        let receipt = Receipt {
+            instance: request.instance.clone(),
+            sequence: request.sequence,
+            digest: request.digest.clone(),
+            history_revision: 0,
+            outcome: Outcome::Rejected { message },
+        };
+        assert_eq!(request.verify_receipt(&receipt).is_ok(), accepted);
     }
 }
 

@@ -61,7 +61,7 @@ while IFS= read -r file; do
 	docs/* | site/* | assets/* | .agents/* | *.md | LICENSE-*) ;;
 	.github/* | tools/* | packaging/* | bucket/* | .greptile/* | .claude/* | .codex/* | .cargo/* | \
 		Makefile | justfile | Cargo.lock | deny.toml | rust-toolchain.toml | .gitignore | .gitattributes | \
-		.mcp.json | sqlc.yaml)
+		.mcp.json)
 		docs_only=false
 		;;
 	*)

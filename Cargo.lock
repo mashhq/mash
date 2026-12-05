@@ -2535,7 +2535,6 @@ name = "mash-storage"
 version = "0.3.3"
 dependencies = [
  "aho-corasick",
- "base64 0.22.1",
  "blake3",
  "clap",
  "jiff 1.0.1",
@@ -2543,17 +2542,10 @@ dependencies = [
  "mash-query",
  "mash-silver",
  "proptest",
- "prost",
  "rmcp",
- "rusqlite",
- "rusqlite_migration",
  "schemars 1.2.2",
  "serde",
  "serde_json",
- "tempfile",
- "tokio",
- "tracing",
- "zstd",
 ]
 
 [[package]]
@@ -3615,16 +3607,6 @@ dependencies = [
  "libsqlite3-sys",
  "smallvec",
  "sqlite-wasm-rs",
-]
-
-[[package]]
-name = "rusqlite_migration"
-version = "2.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb11df4f58eb4c6d5506643d678899d7258b40ba85ac5eee2ec9b4a7868b9787"
-dependencies = [
- "log",
- "rusqlite",
 ]
 
 [[package]]

@@ -55,6 +55,7 @@ impl Fixture {
                     sequence: upload.sequence,
                     digest: upload.digest,
                     history_revision: 10,
+                    outcome: mash_silver::ingestion::Outcome::Applied,
                 })
                 .unwrap();
             commands.push(upload.command);
@@ -140,4 +141,84 @@ fn delivery_old_interpretation_checkpoint_is_reread_outside_history_range() {
     fixture.acknowledge();
     assert!(fixture.capture(Some(1)).state == SourceState::Skipped);
     assert!(fixture.queue.front().unwrap().is_none());
+}
+
+#[test]
+fn delivery_attachment_roots_sharing_and_masking_changes_recapture_unchanged_sources() {
+    use crate::attachments::{Availability, Source};
+    let mut fixture = Fixture::new();
+    let files = fixture.root.path().join("files");
+    std::fs::create_dir(&files).unwrap();
+    let image = files.join("image.png");
+    std::fs::write(&image, [137, 80, 78, 71]).unwrap();
+    let text = "password=\"opaqueValue42\"";
+    std::fs::write(&fixture.history.identity.path,serde_json::to_string(&serde_json::json!({
+        "type":"event_msg","payload":{"type":"item_completed","turn_id":"turn","item":{
+            "type":"UserMessage","id":"message","content":[{"type":"text","text":text},{"type":"local_image","path":image}]
+        }}
+    })).unwrap()).unwrap();
+    fixture.age();
+    let original = std::fs::read(&fixture.history.identity.path).unwrap();
+    let modified = std::fs::metadata(&fixture.history.identity.path)
+        .unwrap()
+        .modified()
+        .unwrap();
+    fixture.policy.attachments.share_files = true;
+    let mut previous = None;
+    for (step, availability, masked) in [
+        (0, Availability::NotAllowed, true),
+        (1, Availability::Retained, true),
+        (2, Availability::NotUploaded, true),
+        (3, Availability::NotUploaded, false),
+    ] {
+        match step {
+            1 => fixture.policy.attachments.allowed_roots = vec![files.clone()],
+            2 => fixture.policy.attachments.share_files = false,
+            3 => fixture.policy.redaction = crate::redaction::Policy::new(false),
+            _ => {}
+        }
+        assert!(fixture.capture((step > 0).then_some(1)).state == SourceState::Uploaded);
+        let commands = fixture.acknowledge();
+        let stamp = commands
+            .iter()
+            .find_map(|command| match command {
+                Command::BeginSource { stamp, .. } => Some(stamp.fingerprint.clone()),
+                _ => None,
+            })
+            .unwrap();
+        assert_ne!(previous.as_ref(), Some(&stamp));
+        previous = Some(stamp);
+        let messages = commands
+            .iter()
+            .find_map(|command| match command {
+                Command::AppendMessages { messages, .. } => Some(messages),
+                _ => None,
+            })
+            .unwrap();
+        let Source::Retained { metadata } = &messages[0].attachments[0] else {
+            panic!("retained metadata")
+        };
+        assert_eq!(metadata.availability, availability);
+        assert_eq!(messages[0].content.contains("opaqueValue42"), !masked);
+        assert_eq!(
+            commands
+                .iter()
+                .filter(|command| matches!(command, Command::AppendAttachment { .. }))
+                .count(),
+            usize::from(step == 1)
+        );
+        assert!(fixture.capture(None).state == SourceState::Unchanged);
+        fixture.acknowledge();
+    }
+    assert_eq!(
+        std::fs::read(&fixture.history.identity.path).unwrap(),
+        original
+    );
+    assert_eq!(
+        std::fs::metadata(&fixture.history.identity.path)
+            .unwrap()
+            .modified()
+            .unwrap(),
+        modified
+    );
 }

@@ -192,7 +192,7 @@ jobs:
       - run: cargo test --doc
       - run: sccache --show-stats
 
-  # Formatting, lints and the generated SQLite queries. Clippy shares nothing
+  # Formatting and lints. Clippy shares nothing
   # it compiles with the builds and tests, so it runs beside them.
   lint:
     needs: changes
@@ -218,25 +218,6 @@ jobs:
         with:
           version: v0.16.0
       - run: cargo fmt --check
-      # The task runner, at the version and checksum tools/install-just.sh pins.
-      - name: Install pinned just
-        run: |
-          bash tools/install-just.sh "$RUNNER_TEMP/just"
-          echo "$RUNNER_TEMP/just" >> "$GITHUB_PATH"
-      - name: Install pinned sqlc release
-        run: |
-          mkdir -p "$RUNNER_TEMP/mash-sqlc"
-          curl --fail --location --silent --show-error --retry 3 \
-            https://github.com/sqlc-dev/sqlc/releases/download/v1.31.1/sqlc_1.31.1_linux_amd64.tar.gz \
-            --output "$RUNNER_TEMP/mash-sqlc/sqlc.tar.gz"
-          printf '%s  %s\n' \
-            497ae4fcdfa64c5b0c311ffe4c2bd991e43991e82e5367792ed78bc2dca27354 \
-            "$RUNNER_TEMP/mash-sqlc/sqlc.tar.gz" | sha256sum --check
-          tar --no-same-owner -xzf "$RUNNER_TEMP/mash-sqlc/sqlc.tar.gz" -C "$RUNNER_TEMP/mash-sqlc"
-          echo "$RUNNER_TEMP/mash-sqlc" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/mash-sqlc/sqlc" version
-      - name: Verify generated SQLite queries
-        run: just check-generated
       - run: cargo clippy --all-targets -- -D warnings
       - run: sccache --show-stats
 

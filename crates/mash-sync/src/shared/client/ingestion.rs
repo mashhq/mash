@@ -24,11 +24,17 @@ pub async fn drain(config: &SharedConfig, mut queue: Queue) -> Result<Queue, App
             return Ok(queue);
         };
         let receipt = upload(config, &pending).await?;
+        let outcome = receipt.outcome.clone();
         queue = crate::blocking(move || {
             queue.acknowledge(&receipt)?;
             Ok(queue)
         })
         .await?;
+        if let mash_silver::ingestion::Outcome::Rejected { message } = outcome {
+            return Err(AppError::configuration(format!(
+                "Mash retained the previous history after rejecting this source. {message}. Repair the source and run mash index again."
+            )));
+        }
     }
 }
 

@@ -10,7 +10,7 @@ command -v just > /dev/null || fail 'just is not installed; run: bash tools/inst
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/justfile-test.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 # Settings from the caller's environment would change what the recipes print.
-unset DEV_TMPDIR DEV_TARGET_DIR DEV_RUN CARGO_ARGS CODEGEN COVERAGE_OUTPUT FOCUS PACKAGE TARGETS OWNER MAKEFLAGS MAKELEVEL
+unset DEV_TMPDIR DEV_TARGET_DIR DEV_RUN CARGO_ARGS COVERAGE_OUTPUT FOCUS PACKAGE TARGETS OWNER MAKEFLAGS MAKELEVEL
 unset MASH_TEST_MODELS_DIR MASH_TEST_QDRANT_URL
 
 # The front door lists every group, and bare `just` is that list.

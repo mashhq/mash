@@ -50,6 +50,7 @@ verify_jar || { echo "Missing or incorrect TLC $version jar: $jar" >&2; exit 2; 
 
 models=(AnalyticalReports FleetJobs ServiceControl Publication BackfillOrdering BackfillReceipts BackfillTarget CoverageMerge SharedViews NativeSilver RetryViews LocalUpgrade LocalWriter LocalGold RuntimeUpgrade MutationAdmission SyncTransfer ProgressiveBackfill PublishFairness CommitCertify SystemdCutover LegacyActivation SilverMigration Records SharedRecords RecallBackfill RecordExtraction)
 models+=(AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport SourceViewReadiness)
+models+=(RejectedSourceDelivery)
 self_test=false
 if [[ ${1:-} == --self-test ]]; then
     [[ $# == 1 ]] || { echo 'Unexpected self-test argument' >&2; exit 2; }
@@ -60,7 +61,7 @@ elif [[ $# == 0 ]]; then
 else
     for model in "$@"; do
         case "$model" in
-            AnalyticsAuthorization|IngestionForgetting|SourceCoverage|SourceIngestion|ArchiveImport|SourceViewReadiness) ;;
+            AnalyticsAuthorization|IngestionForgetting|SourceCoverage|SourceIngestion|ArchiveImport|SourceViewReadiness|RejectedSourceDelivery) ;;
             AnalyticalReports|FleetJobs|ServiceControl|Publication|BackfillOrdering|BackfillReceipts|BackfillTarget|CoverageMerge|SharedViews|NativeSilver|RetryViews|LocalUpgrade|LocalWriter|LocalGold|RuntimeUpgrade|MutationAdmission|SyncTransfer|ProgressiveBackfill|PublishFairness|CommitCertify|SystemdCutover|LegacyActivation|SilverMigration|Records|SharedRecords|RecallBackfill|RecordExtraction) ;;
             *) echo "Unknown model: $model" >&2; exit 2 ;;
         esac
@@ -106,6 +107,11 @@ check() {
 
 for model in "${models[@]}"; do
     check "$model" "$model"
+    if [[ $model == RejectedSourceDelivery ]]; then
+        check RejectedSourceDelivery RejectedSourceDeliverySplit AtomicRejection
+        check RejectedSourceDelivery RejectedSourceDeliveryCheckpoint CheckpointOnlyApplied
+        check RejectedSourceDelivery RejectedSourceDeliveryReplay ImmutableOutcome
+    fi
     if [[ $model == SourceViewReadiness ]]; then
         check SourceViewReadiness SourceViewReadinessNoReadGuard CurrentRequiresEligibleSource
         check SourceViewReadiness SourceViewReadinessNoWriteGuard CertificationReadsEligibleSource
