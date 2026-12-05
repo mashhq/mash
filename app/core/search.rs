@@ -4,6 +4,7 @@ use crate::{AppError, config::ResolvedConfig, shared};
 use std::path::Path;
 
 mod notice;
+mod warnings;
 
 pub(super) struct Input {
     pub(super) query: String,
@@ -198,7 +199,7 @@ pub(super) async fn run(
         shared_context_error: context_error,
         diagnostics: None,
         notice: None,
-        freshness_warnings: Vec::new(),
+        freshness_warnings: warnings::read(configuration, &filters.filter).await,
     };
     if page.offset == 0 {
         response.notice = notice::empty_notice(&response);
@@ -263,7 +264,7 @@ pub(super) async fn live(
         shared_context_error: None,
         diagnostics: None,
         notice: None,
-        freshness_warnings: Vec::new(),
+        freshness_warnings: warnings::read(configuration, &filters.filter).await,
     };
     crate::search_results::lookup::attach(&mut response.results, &server.node_id, true, true);
     Ok(response)
