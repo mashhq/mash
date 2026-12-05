@@ -1545,7 +1545,7 @@ no fix exists or the affected code is not reachable from Mash.
 
 Canonical history uses SQLx with bound parameters and typed Rust rows in
 `crates/mash-sync/src/history`. SQLx applies the embedded migrations in
-`history/migrations` during server initialization. Exercise query and migration
+`crates/mash-sync/migrations` during server initialization. Exercise query and migration
 changes against disposable PostgreSQL through the focused history tests.
 The service architecture and analytical authorization contract are described in
 [PostgreSQL service](postgres-service.md).

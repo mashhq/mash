@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 pub mod archive;
+pub mod coverage;
 
 pub use crate::views::retrieval::Candidates;
 pub use crate::views::retrieval::Search;

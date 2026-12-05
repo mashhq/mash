@@ -50,7 +50,7 @@ while IFS= read -r file; do
 	cli/* | app/*) add+=(area:cli) ;;
 	esac
 	case $file in
-	crates/mash-sync/src/history/migrations/*.sql) add+=(touches:schema) ;;
+	crates/mash-sync/migrations/*.sql) add+=(touches:schema) ;;
 	dashboard/openapi.json | docs/internal/shared-server-openapi.json | \
 		plugins/mash/skills/history/contract.json | deployment/*/openapi.json)
 		add+=(touches:contract)

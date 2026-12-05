@@ -26,6 +26,7 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
     };
     let router = aide::axum::ApiRouter::new()
         .api_route("/v1/freshness", get(freshness))
+        .api_route("/v1/coverage", post(super::coverage::read))
         .api_route("/v1/search", post(search::search))
         .api_route("/v1/search/typing", post(search::typing))
         .api_route("/v1/chats", post(list_chats))

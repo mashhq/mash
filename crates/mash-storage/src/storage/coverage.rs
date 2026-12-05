@@ -1,7 +1,7 @@
 //! Retained history counts and observed message time bounds.
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct Retained {
     pub chats: u64,
     pub messages: u64,

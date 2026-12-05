@@ -40,6 +40,13 @@ pub async fn freshness(config: &SharedConfig) -> Result<Freshness, AppError> {
     get(config, Endpoint::Freshness).await
 }
 
+pub async fn coverage(
+    config: &SharedConfig,
+    request: &protocol::coverage::Request,
+) -> Result<Vec<protocol::coverage::Member>, AppError> {
+    post(config, Endpoint::Coverage, request).await
+}
+
 /// Group-wide duplicate-history report keyed by canonical fingerprints.
 pub async fn fingerprints(config: &SharedConfig) -> Result<super::FingerprintReport, AppError> {
     get(config, Endpoint::Fingerprints).await

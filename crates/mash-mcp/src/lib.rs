@@ -6,10 +6,10 @@ use mash_app::core::output::Detail;
 use mash_app::core::{self, IndexRequest, Operation, Paths, Request};
 use mash_app::{
     blocking, build_revision, chat_catalog, records, runtime, search_filter, search_results,
-    silver_query, storage, views,
+    silver_query, views,
 };
 #[cfg(test)]
-use mash_app::{config, shared};
+use mash_app::{config, shared, storage};
 use mash_model::provider::Provider;
 #[cfg(test)]
 use mash_model::test_support;
