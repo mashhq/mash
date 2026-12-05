@@ -14,6 +14,60 @@ struct Replies {
 struct Reply {
     value: u32,
 }
+
+#[tokio::test]
+async fn incompatible_service_schema_is_terminal_and_omits_remote_details() {
+    for (status, oversized) in [
+        (StatusCode::BAD_REQUEST, false),
+        (StatusCode::CONFLICT, false),
+        (StatusCode::SERVICE_UNAVAILABLE, false),
+        (StatusCode::BAD_REQUEST, true),
+    ] {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let captured = calls.clone();
+        let detail = if oversized {
+            "private-canary".repeat(2000)
+        } else {
+            "private-canary".into()
+        };
+        let error = serde_json::to_string(&AppError::new(
+            5,
+            crate::ErrorKind::SchemaIncompatible,
+            detail,
+            true,
+        ))
+        .unwrap();
+        let app = Router::new().route(
+            "/search",
+            any(move || {
+                captured.fetch_add(1, Ordering::SeqCst);
+                let body = error.clone();
+                async move { (status, body) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/search", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let error = response::<Reply>(reqwest::Client::new().post(url).json(&42), Endpoint::Search)
+            .await
+            .unwrap_err();
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert!(
+            !serde_json::to_string(&error)
+                .unwrap()
+                .contains("private-canary")
+        );
+        assert!(!error.error.retryable);
+        if oversized {
+            assert_eq!(error.error.kind, crate::ErrorKind::SharedIndex);
+        } else {
+            assert_eq!(error.error.kind, crate::ErrorKind::SchemaIncompatible);
+            assert!(error.error.message.contains("reconnect Mash MCP"));
+            assert!(error.error.database.is_none());
+        }
+        server.abort();
+    }
+}
 async fn reply(State(state): State<Arc<Replies>>) -> (StatusCode, &'static str) {
     if state.calls.fetch_add(1, Ordering::SeqCst) < state.failures {
         return (state.status, "{}");
