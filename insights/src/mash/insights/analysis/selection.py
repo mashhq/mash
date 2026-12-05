@@ -5,9 +5,10 @@ import hashlib
 import orjson
 
 from ..errors import AnalyticsError
-from ..models import Message, Snapshot
+from ..models import Chat, Message, Snapshot
 from ..snapshot import validate_identity
-from .cleaning import clean
+from . import acknowledgements
+from .cleaning import Identity, clean
 from .models import (
     AnalysisCoverage,
     AnalysisOptions,
@@ -105,6 +106,22 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
         for key, items in messages.items()
         if any(message.content.strip() for message in items)
     }
+    empty_count = len(messages) - len(eligible)
+    originals = eligible
+    acknowledgement_messages = 0
+    acknowledgement_excluded = []
+    if options.controls.acknowledgement_mode == "exclude":
+        eligible, acknowledgement_messages = acknowledgements.exclude(eligible)
+        acknowledgement_excluded = [
+            prepared_unit(key, originals[key], "", chats[key[:2]], [])
+            for key, items in eligible.items()
+            if not any(message.content.strip() for message in items)
+        ]
+        eligible = {
+            key: items
+            for key, items in eligible.items()
+            if any(message.content.strip() for message in items)
+        }
     message_contents = {
         key: [
             message.content
@@ -113,6 +130,19 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
         for key, items in eligible.items()
     }
     contents, changes = clean(message_contents, options.controls)
+    changes.acknowledgement_messages = acknowledgement_messages
+    context_refs: dict[Identity, list[UnitRef]] = {}
+    if options.controls.acknowledgement_mode == "context":
+        contents, context_refs = acknowledgements.contextualize(
+            contents, eligible, changes
+        )
+    changes.affected_units = sum(
+        contents.get(key, "")
+        != "\n".join(
+            m.content for m in sorted(items, key=lambda message: message.ordinal)
+        )
+        for key, items in originals.items()
+    )
     cleaned_empty = sum(not content.strip() for content in contents.values())
     eligible = {key: items for key, items in eligible.items() if contents[key].strip()}
     keys = sorted(eligible, key=lambda key: orjson.dumps(key))
@@ -142,30 +172,18 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
                 f"Selected text exceeds "
                 f"{options.limits.max_text_bytes} bytes; narrow or sample.",
             )
-        ref = UnitRef(source_id=source, chat_id=chat, turn_id=turn)
-        fingerprint = hashlib.sha256(
-            orjson.dumps([ref.model_dump(), content])
-        ).hexdigest()
         units.append(
-            PreparedUnit(
-                ref=ref,
-                title=chats[(source, chat)].title or chat,
-                content=content,
-                fingerprint=fingerprint,
-                first_message_id=selected[0].id,
-                project=chats[(source, chat)].project,
-                timestamps=sorted(
-                    {
-                        message.created_at // 86_400_000 * 86_400_000
-                        for message in selected
-                        if message.created_at is not None
-                    }
-                ),
+            prepared_unit(
+                (source, chat, turn),
+                selected,
+                content,
+                chats[(source, chat)],
+                context_refs.get((source, chat, turn), []),
             )
         )
     coverage = AnalysisCoverage(
         selected_units=selected_count,
-        empty_units=len(messages) - len(eligible) - cleaned_empty,
+        empty_units=empty_count,
         eligible_units=len(eligible),
         sampled_out_units=len(eligible) - len(keys),
         attempted_units=len(keys),
@@ -175,6 +193,7 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
         sampled=len(keys) < len(eligible),
         subagent_excluded_units=subagent_excluded,
         cleaned_empty_units=cleaned_empty,
+        acknowledgement_excluded_units=len(acknowledgement_excluded),
     )
     return PreparedAnalysis(
         snapshot_id=snapshot.snapshot_id,
@@ -185,6 +204,41 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
         units=units,
         preparation_changes=changes,
         guidance=guidance(options),
+        acknowledgement_excluded=sorted(
+            acknowledgement_excluded,
+            key=lambda unit: orjson.dumps(unit.ref.model_dump()),
+        ),
+    )
+
+
+def prepared_unit(
+    key: Identity,
+    messages: list[Message],
+    content: str,
+    chat: Chat,
+    context_refs: list[UnitRef],
+) -> PreparedUnit:
+    ref = UnitRef(source_id=key[0], chat_id=key[1], turn_id=key[2])
+    selected = sorted(messages, key=lambda message: message.ordinal)
+    # Context identity participates even when two turns have identical text.
+    payload = [ref.model_dump(), content]
+    if context_refs:
+        payload.append([reference.model_dump() for reference in context_refs])
+    return PreparedUnit(
+        ref=ref,
+        title=chat.title or chat.id,
+        content=content,
+        fingerprint=hashlib.sha256(orjson.dumps(payload)).hexdigest(),
+        first_message_id=selected[0].id,
+        project=chat.project,
+        timestamps=sorted(
+            {
+                message.created_at // 86_400_000 * 86_400_000
+                for message in selected
+                if message.created_at is not None
+            }
+        ),
+        context_refs=context_refs,
     )
 
 

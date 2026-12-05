@@ -40,6 +40,7 @@ class ClusterResult(Record):
     focus_excluded: list[ScoredMember] = Field(default_factory=list)
     preparation_changes: PreparationChanges = Field(default_factory=PreparationChanges)
     projection: Projection = Field(default_factory=Projection)
+    acknowledgement_excluded: list[Member] = Field(default_factory=list)
 
     def members(
         self, cluster_id: str | None, *, limit: int = 100, cursor: str | None = None

@@ -23,7 +23,7 @@ from .models import (
 )
 from .qualification import signature
 from .results import ClusterResult
-from .semantic import semantic_inputs
+from .semantic import member, semantic_inputs
 from .topic_fit import topics as topics
 
 
@@ -182,6 +182,9 @@ def clusters(
             title=unit.title,
             timestamps=unit.timestamps,
             first_message_id=unit.first_message_id,
+            context_refs=unit.context_refs,
+            project=unit.project,
+            project_known=True,
             cluster_id=f"group-{int(labels[row]) + 1}" if labels[row] >= 0 else None,
             ungrouped_reason=ungrouped_reason if labels[row] < 0 else None,
             x=float(coordinates[row, 0]),
@@ -239,6 +242,9 @@ def clusters(
         projection=projection,
         focus_excluded=excluded,
         preparation_changes=prepared.preparation_changes,
+        acknowledgement_excluded=[
+            member(unit) for unit in original.acknowledgement_excluded
+        ],
     )
     if not units:
         result.warnings.append("No selected chats meet the semantic focus threshold.")

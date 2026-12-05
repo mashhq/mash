@@ -18,7 +18,9 @@ def execute(request: AnalysisRequest) -> AnalysisResult:
         return prepared
     if request.request.action == "preview":
         return AnalysisPreview(
-            **prepared.model_dump(exclude={"kind", "units", "guidance"})
+            **prepared.model_dump(
+                exclude={"kind", "units", "guidance", "acknowledgement_excluded"}
+            )
         )
     from .fit import clusters, topics
 

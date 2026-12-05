@@ -76,6 +76,8 @@ class AnalysisOptions(Record):
 
     @model_validator(mode="after")
     def turn_units(self) -> AnalysisOptions:
+        if self.controls.acknowledgement_mode == "context" and self.unit != "turn":
+            raise ValueError("Acknowledgement context requires turn analysis.")
         if (
             self.topic_count == "auto"
             and self.controls.topic_algorithm != "bertopic"
@@ -126,6 +128,7 @@ class AnalysisCoverage(Record):
     cleaned_empty_units: int = 0
     focus_excluded_units: int = 0
     unclassified_units: int = 0
+    acknowledgement_excluded_units: int = 0
 
 
 class PreparationChanges(Record):
@@ -134,6 +137,9 @@ class PreparationChanges(Record):
     repeated_paragraphs: int = 0
     affected_units: int = 0
     runtime_notices: Annotated[int, Field(ge=0, le=2**64 - 1)] = 0
+    acknowledgement_messages: Annotated[int, Field(ge=0, le=2**64 - 1)] = 0
+    contextualized_units: Annotated[int, Field(ge=0, le=2**64 - 1)] = 0
+    context_unavailable_units: Annotated[int, Field(ge=0, le=2**64 - 1)] = 0
 
 
 class PreviewFields(Record):
@@ -157,6 +163,7 @@ class PreparedUnit(Record):
     timestamps: list[int]
     first_message_id: str | None = None
     project: str | None = None
+    context_refs: list[UnitRef] = Field(default_factory=list)
 
 
 class Guidance(Record):
@@ -169,6 +176,7 @@ class PreparedAnalysis(PreviewFields):
     kind: Literal["prepare"] = "prepare"
     units: list[PreparedUnit]
     guidance: list[Guidance] = Field(default_factory=list)
+    acknowledgement_excluded: list[PreparedUnit] = Field(default_factory=list)
 
 
 class EmbeddingVector(Record):

@@ -66,6 +66,7 @@ class AnalysisControls(Record):
     exclude_subagents: bool = False
     exclude_repeated_paragraphs: bool = False
     exclude_runtime_notices: bool = False
+    acknowledgement_mode: Literal["keep", "exclude", "context"] = "keep"
     exclude_terms: Annotated[list[Term], Field(max_length=100)] = Field(
         default_factory=list
     )
