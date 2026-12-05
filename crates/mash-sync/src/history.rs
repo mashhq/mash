@@ -102,7 +102,9 @@ async fn migrate(pool: &PgPool, migrations: &sqlx::migrate::Migrator) -> Result<
         .await
         .map_err(database)?;
     migrations
-        .run(&mut *connection)
+        // The connection is already acquired. SQLx's direct entry point also
+        // avoids its generic Acquire future's cross-crate Send limitation.
+        .run_direct(None, &mut *connection, false)
         .await
         .map_err(|_| AppError::schema("history database migration failed"))
 }
