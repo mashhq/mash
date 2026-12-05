@@ -26,6 +26,9 @@ pub(super) async fn read<T: DeserializeOwned + Send + 'static>(
     endpoint: Endpoint,
     permit: SemaphorePermit<'static>,
 ) -> Result<T, AppError> {
+    if matches!(endpoint, Endpoint::Ingestion) {
+        return receipt(response, permit).await;
+    }
     let preview_limit = if matches!(endpoint, Endpoint::Search) {
         SEARCH_PREVIEW_BYTES
     } else {
@@ -59,6 +62,21 @@ pub(super) async fn read<T: DeserializeOwned + Send + 'static>(
         preview.extend_from_slice(&chunk);
     }
     buffered(preview, permit).await
+}
+
+async fn receipt<T: DeserializeOwned + Send + 'static>(
+    mut response: reqwest::Response,
+    permit: SemaphorePermit<'static>,
+) -> Result<T, AppError> {
+    const LIMIT: usize = 16 * 1024;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| invalid())? {
+        if chunk.len() > LIMIT - bytes.len() {
+            return Err(invalid());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    buffered(bytes, permit).await
 }
 
 async fn buffered<T: DeserializeOwned + Send + 'static>(
