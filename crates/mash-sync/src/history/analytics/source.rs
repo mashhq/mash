@@ -115,6 +115,7 @@ impl HistoryStore {
                 )
                 .await?;
             }
+            Reader::validate_output(&result)?;
             session.finish().await?;
             Ok(result)
         })
@@ -197,6 +198,5 @@ async fn read(
             "SELECT * FROM mash_source_evidence ORDER BY source_id,record_id,revision,message_id",
         )
         .await?;
-    Reader::validate_output(&dataset)?;
     Ok(dataset)
 }
