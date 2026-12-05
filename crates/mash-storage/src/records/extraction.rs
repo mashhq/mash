@@ -2,14 +2,14 @@ use super::{Body, Citation, DuplicatePolicy, Receipt, Scope};
 use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Inspect {
     pub scope: Scope,
     pub chat_id: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct State {
     pub source_fingerprint: String,
     pub processed_fingerprint: Option<String>,

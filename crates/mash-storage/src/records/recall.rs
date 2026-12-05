@@ -18,7 +18,7 @@ pub struct Request {
     pub byte_budget: Option<usize>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     Current,
@@ -27,7 +27,7 @@ pub enum Status {
     Inactive,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Item {
     pub id: String,
     pub owner: String,
@@ -41,7 +41,7 @@ pub struct Item {
     pub score: u32,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Response {
     pub records: Vec<Item>,
     pub scanned: usize,
