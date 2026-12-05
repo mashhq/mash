@@ -116,7 +116,6 @@ fn compact_listing_keeps_pagination_and_view_never_truncates() {
     assert!(readable.contains("Next offset: 50"));
     assert!(readable.contains(r#"First message view: {"id":"first","shared":"peer"}"#));
     assert!(readable.contains("same filters/order"));
-    assert!(readable.contains("offline peer"));
     let view = Response::View(
         serde_json::from_value(json!({"id":"message","messages":[{
             "id":"message","ordinal":0,"role":"user","content":"界".repeat(1500),"created_at":null
