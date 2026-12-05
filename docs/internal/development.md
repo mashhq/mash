@@ -568,15 +568,12 @@ and does not run CLI integration contracts. Keep the full suite, real-model and
 shared-backend checks as completion gates. See the
 [measured workflow](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/benchmarks/2026-09-30-test-turnaround.md) for scope and limits.
 
-CI also runs the [labeled hybrid relevance matrix](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/benchmarks/2026-10-01-shared-relevance.md)
-with explicitly installed models against local and shared Qdrant. The
-report retains historical measurements of the removed backends.
-The shared tests require their disposable backend endpoint and
-`MASH_TEST_MODELS_DIR`. To run these checks together with those variables set:
-
-```bash
-cargo test-clif --lib --run-ignored only -j 1 -E 'test(labeled)' --success-output immediate
-```
+The [labeled hybrid relevance matrix](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/benchmarks/2026-10-01-shared-relevance.md)
+retains historical measurements of the former local and shared backends.
+Current real-model service tests require disposable PostgreSQL and Qdrant
+endpoints plus `MASH_TEST_MODELS_DIR`. See
+[service acceptance](verification.md#postgresql-and-qdrant-service-acceptance)
+for the current fixture setup.
 
 The August 2026 nightly could hit a [Clippy compiler crash](https://github.com/rust-lang/rust/issues/161495)
 when checking async code, so `just iterate` and `just validate-dev` still run
@@ -1601,15 +1598,15 @@ for identical source/toolchain/build inputs while still stamping the release
 binary for the current commit. Source changes invalidate the gate receipt, and
 changes during validation or compilation fail the rollout. The API helper locks
 concurrent rollouts and skips restarting an identical healthy release.
-Ansible owns fleet selection, builds, API-first rollout, offline skips and
-required schema migrations. `mash-fleet probe` verifies the installed build,
-contract, query readiness and shared publication over MCP. Ordinary deployment
-never ingests history or installs models. A silver upgrade runs one explicit sync
-to re-ingest stale interpretation, rebuild local views and publish.
+Ansible owns fleet selection, builds, API-first rollout and offline skips.
+The Mash service applies PostgreSQL migrations at startup. `mash-fleet probe`
+verifies the installed build, contract, service connection, upload completion
+and search readiness over MCP. Ingestion and model installation remain explicit.
 
 Use `bash tools/fleet.sh deploy shared-api xenia` with a private inventory.
-Refresh remains explicit: `bash tools/fleet.sh sync xenia` or
-`bash tools/fleet.sh local-views xenia`. See [deployment setup](../../deployment/README.md).
+Refresh histories with `bash tools/fleet.sh sync xenia`. Rebuild service-owned
+search views with `bash tools/fleet.sh replay-views shared-api` when needed.
+See [deployment setup](../../deployment/README.md).
 Runner logs and reports stay private. Skipped targets are not installed or ready.
 
 ## Work tracking
