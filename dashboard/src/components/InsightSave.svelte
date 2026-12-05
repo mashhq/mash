@@ -53,12 +53,15 @@ async function save(): Promise<void> {
   busy = true;
   failure = "";
   try {
+    const selection =
+      query.selection === undefined ? existing?.definition.selection : query.selection;
     const reports = await reportAction(
       {
         action: "save",
         ...(existing ? { id: existing.id, expected_revision: existing.revision } : {}),
         definition: {
           scope: query.scope ?? existing?.definition.scope ?? "local",
+          ...(selection === undefined ? {} : { selection }),
           name,
           collection,
           sql: query.sql,

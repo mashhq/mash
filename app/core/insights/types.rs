@@ -84,7 +84,8 @@ pub struct Chart {
     #[serde(rename = "type")]
     pub kind: ChartKind,
     pub x: String,
-    pub y: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(length(min = 1, max = 256))]
     pub x_end: Option<String>,
@@ -96,10 +97,29 @@ pub struct Chart {
     pub facet: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<ChartLayout>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orientation: Option<ChartOrientation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(max = 32))]
+    pub tooltip: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 2, max = 201))]
+    pub bins: Option<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overflow: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normalize: Option<ChartNormalization>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(max = 256))]
+    pub x_title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(max = 256))]
+    pub y_title: Option<String>,
 }
 
 impl Chart {
     pub(super) fn validate(&self) -> Result<(), crate::AppError> {
+        self.validate_distribution()?;
         if matches!(self.kind, ChartKind::RangeBar) != self.x_end.is_some()
             || self
                 .x_end
@@ -130,6 +150,69 @@ impl Chart {
         }
         Ok(())
     }
+
+    fn validate_distribution(&self) -> Result<(), crate::AppError> {
+        if matches!(self.kind, ChartKind::Histogram) {
+            if self.y.is_some()
+                || self.tooltip.is_some()
+                || self.bins.as_ref().is_none_or(|bins| {
+                    !(2..=201).contains(&bins.len())
+                        || bins.iter().any(|edge| !edge.is_finite())
+                        || bins.windows(2).any(|pair| pair[0] >= pair[1])
+                })
+            {
+                return Err(crate::AppError::usage(
+                    "histograms require increasing finite bin edges and no y or custom tooltip",
+                ));
+            }
+        } else if self.y.is_none()
+            || self.bins.is_some()
+            || self.overflow == Some(true)
+            || self.normalize.is_some()
+        {
+            return Err(crate::AppError::usage(
+                "this chart requires y and does not accept histogram options",
+            ));
+        }
+        if matches!(self.orientation, Some(ChartOrientation::Horizontal))
+            && !matches!(self.kind, ChartKind::Bar | ChartKind::StackedBar)
+        {
+            return Err(crate::AppError::usage(
+                "horizontal orientation requires a bar chart",
+            ));
+        }
+        if self
+            .tooltip
+            .as_ref()
+            .is_some_and(|fields| fields.len() > 32)
+            || self
+                .x_title
+                .as_ref()
+                .is_some_and(|title| title.chars().count() > 256)
+            || self
+                .y_title
+                .as_ref()
+                .is_some_and(|title| title.chars().count() > 256)
+        {
+            return Err(crate::AppError::usage(
+                "chart labels or tooltips exceed their limits",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartOrientation {
+    Vertical,
+    Horizontal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartNormalization {
+    WithinColor,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -149,6 +232,9 @@ pub enum ChartKind {
     StackedBar,
     Wordcloud,
     RangeBar,
+    Pie,
+    Donut,
+    Histogram,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

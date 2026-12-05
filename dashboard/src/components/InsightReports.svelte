@@ -80,7 +80,12 @@ function saveChart(settings: ChartSettings): void {
     ...active,
     definition: {
       ...active.definition,
-      chart: { type: settings.kind, x: settings.x, y: settings.y, color: settings.series || null },
+      chart: settings.chart ?? {
+        type: settings.kind,
+        x: settings.x,
+        y: settings.y,
+        color: settings.series || null,
+      },
     },
   };
   editing = true;
@@ -101,6 +106,9 @@ async function comparePrevious(): Promise<void> {
       {
         sql: active.definition.sql,
         scope: active.definition.scope,
+        ...(active.definition.selection === undefined
+          ? {}
+          : { selection: active.definition.selection }),
         chart: active.definition.chart,
         parameters: previousPeriodParameters(
           active.result.provenance.parameters,
@@ -144,7 +152,7 @@ async function comparePrevious(): Promise<void> {
   </div>
 {/if}
 
-{#if editing && active}<InsightSave existing={active} query={{ scope: active.definition.scope, sql: active.definition.sql, parameters: active.definition.parameters, chart: active.definition.chart }} onsaved={(report) => void saved(report)} onclose={() => editing = false} />{/if}
+{#if editing && active}<InsightSave existing={active} query={active.definition} onsaved={(report) => void saved(report)} onclose={() => editing = false} />{/if}
 <Dialog.Root bind:open={deleting}><Dialog.Content class="h-fit w-[min(440px,96vw)] max-h-[90vh] overflow-auto p-6" aria-describedby={undefined}><Dialog.Title>Delete this saved report?</Dialog.Title><p>The saved report definition will be removed.</p><div class="actions"><button class="btn" type="button" disabled={busy} onclick={() => deleting = false}>Keep report</button><button class="btn p" type="button" disabled={busy} onclick={() => active && void execute({ action: "delete", id: active.id, expected_revision: active.revision })}>Delete report</button></div></Dialog.Content></Dialog.Root>
 
 <style>

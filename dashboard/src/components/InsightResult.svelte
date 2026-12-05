@@ -31,16 +31,22 @@ let downloadError = $state("");
 let chartHost = $state<HTMLDivElement>();
 const columns = $derived(result.columns.map((column) => column.name));
 const choices = $derived([...new Set(columns)]);
-const settings = $derived({ kind, x, y, series });
-const points = $derived(chartPoints(columns, result.rows, settings));
 const sharedSpec = $derived(
   result.visualization?.type === kind &&
     result.visualization.x === x &&
-    result.visualization.y === y &&
+    (result.visualization.y ?? "") === y &&
     (result.visualization.color ?? "") === series
     ? (result.vega ?? result.vega_lite)
     : null,
 );
+const settings = $derived({
+  kind,
+  x,
+  y,
+  series,
+  ...(sharedSpec && result.visualization ? { chart: result.visualization } : {}),
+});
+const points = $derived(chartPoints(columns, result.rows, settings));
 const partial = $derived(
   result.provenance.sources.some((source) => source.coverage !== "complete"),
 );
@@ -51,10 +57,12 @@ $effect(() => {
   kind = chart?.type ?? "bar";
   x = chart?.x ?? columns[0] ?? "";
   y =
-    chart?.y ??
-    result.columns.find((_, index) => result.rows.some((row) => typeof row[index] === "number"))
-      ?.name ??
-    "";
+    chart?.type === "histogram"
+      ? ""
+      : (chart?.y ??
+        result.columns.find((_, index) => result.rows.some((row) => typeof row[index] === "number"))
+          ?.name ??
+        "");
   series = chart?.color ?? "";
   view = chart ? "chart" : "table";
 });
@@ -199,12 +207,14 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
   {#if result.rows.length === 0}<div class="empty"><h3>No matching results</h3><p>Try a wider date range or remove a filter.</p></div>
   {:else if view === "chart"}
     <h3>{result.visualization?.title ?? "Analysis results"}</h3>
+    {#if kind !== "pie" && kind !== "donut" && kind !== "histogram"}
     <details class="appearance"><summary>Chart settings</summary><div class="chart-options">
       <label>Chart<Select.Root type="single" value={kind} onValueChange={(value) => { if (value === "bar" || value === "stacked_bar" || value === "line" || value === "scatter" || value === "heatmap") kind = value; }}><Select.Trigger aria-label="Chart type">{kind.replaceAll("_", " ")}</Select.Trigger><Select.Content>{#each ["bar", "stacked_bar", "line", "scatter", "heatmap"] as choice (choice)}<Select.Item value={choice} label={choice.replaceAll("_", " ")} />{/each}</Select.Content></Select.Root></label>
       <label>Horizontal<Select.Root type="single" bind:value={x}><Select.Trigger aria-label="Horizontal axis">{x}</Select.Trigger><Select.Content>{#each choices as column (column)}<Select.Item value={column} label={column} />{/each}</Select.Content></Select.Root></label>
       <label>Value<Select.Root type="single" bind:value={y}><Select.Trigger aria-label="Value axis">{y || "Choose column"}</Select.Trigger><Select.Content>{#each choices as column (column)}<Select.Item value={column} label={column} />{/each}</Select.Content></Select.Root></label>
       <label>Split by<Select.Root type="single" bind:value={series}><Select.Trigger aria-label="Chart series">{series || "None"}</Select.Trigger><Select.Content><Select.Item value="" label="None" />{#each choices as column (column)}<Select.Item value={column} label={column} />{/each}</Select.Content></Select.Root></label>
     </div></details>
+    {/if}
     <div bind:this={chartHost}><InsightChart {points} {kind} {showLegend} spec={sharedSpec ?? null} title={result.visualization?.title ?? "Analysis results"} {...onevidence ? { onselect: onevidence } : {}} /></div>
   {:else if view === "table"}<InsightTable {result} {shared} {...onevidence ? { onselect: onevidence } : {}} />
   {:else if view === "query"}<pre>{result.provenance.sql}</pre><h3>Bound parameters</h3><pre>{JSON.stringify(result.provenance.parameters, null, 2)}</pre>

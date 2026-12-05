@@ -3,6 +3,7 @@ import { expressionInterpreter } from "vega-interpreter";
 import { compile } from "vega-lite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { themeCloudFixture, themeTerms } from "../demo/themeClouds";
+import distributions from "../stories/insightDistributions.json";
 import { parseChart, parseResult } from "./insights";
 import { parseVegaChart, pointSpec, themedSpec } from "./vegaChart";
 
@@ -13,6 +14,47 @@ const host = {} as HTMLElement;
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Vega-Lite runtime compatibility", () => {
+  it.each(Object.keys(distributions))(
+    "renders Python %s grammar with inline values",
+    async (kind) => {
+      vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#777777" }));
+      const value = Object.entries(distributions).find(([name]) => name === kind)?.[1];
+      if (!value) throw new Error("Missing fixture");
+      const result = parseResult(value);
+      if (!result.vega_lite) throw new Error("Missing chart");
+      const themed = themedSpec(result.vega_lite, host, 320, 280, true);
+      if (!("mark" in themed)) throw new Error("Expected a Vega-Lite unit chart");
+      const view = new View(parse(compile(themed).spec, undefined, { ast: true }), {
+        expr: expressionInterpreter,
+        renderer: "none",
+      });
+      try {
+        await view.runAsync();
+        const svg = await view.toSVG();
+        expect(svg).toContain("graphics-symbol");
+        if (kind === "pie" || kind === "donut") {
+          expect(svg.match(/aria-roledescription="arc mark"/g)).toHaveLength(2);
+          const scene: unknown = view.scenegraph();
+          if (!scene || typeof scene !== "object" || !("root" in scene))
+            throw new Error("Missing Vega scene root");
+          const items: unknown[] = [scene.root];
+          let arcs = 0;
+          for (const item of items) {
+            if (!item || typeof item !== "object") continue;
+            if ("items" in item && Array.isArray(item.items)) items.push(...item.items);
+            if (!("innerRadius" in item) || !("outerRadius" in item)) continue;
+            if (typeof item.innerRadius !== "number" || typeof item.outerRadius !== "number")
+              continue;
+            expect(item.outerRadius - item.innerRadius).toBeGreaterThan(10);
+            arcs += 1;
+          }
+          expect(arcs).toBe(2);
+        }
+      } finally {
+        view.finalize();
+      }
+    },
+  );
   it.each([320, 900])(
     "renders shared-scale group facets at width %s with stable click identities",
     async (width) => {

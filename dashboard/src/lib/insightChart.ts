@@ -1,3 +1,5 @@
+import type { ChartSpec } from "./insights";
+
 export interface ChartPoint {
   readonly label: string;
   readonly series: string;
@@ -13,13 +15,31 @@ export type ChartKind =
   | "line"
   | "scatter"
   | "heatmap"
-  | "wordcloud";
+  | "wordcloud"
+  | "pie"
+  | "donut"
+  | "histogram";
 
 export interface ChartSettings {
   readonly kind: ChartKind;
   readonly x: string;
   readonly y: string;
   readonly series: string;
+  readonly chart?: ChartSpec;
+}
+
+export function chartValues(value: unknown): readonly { label: string; value: string }[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  return Object.entries(value)
+    .slice(0, 32)
+    .flatMap(([label, cell]) => {
+      if (cell === null) return [{ label, value: "Unknown" }];
+      if (typeof cell === "string" || typeof cell === "boolean")
+        return [{ label, value: String(cell) }];
+      if (typeof cell === "number" && Number.isFinite(cell))
+        return [{ label, value: cell.toLocaleString() }];
+      return [];
+    });
 }
 
 export function chartPoints(

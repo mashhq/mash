@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { insightFixture } from "../demo/insights";
-import { chartDomain, chartPoints, csv } from "./insightChart";
+import distributions from "../stories/insightDistributions.json";
+import { chartDomain, chartPoints, chartValues, csv } from "./insightChart";
 import { parseInterpretation } from "./insightInterpret";
-import { activityQuery, builtInQuery, evidenceQuery } from "./insightQueries";
+import {
+  activityQuery,
+  builtInQuery,
+  evidenceQuery,
+  repeatedEvidenceQuery,
+} from "./insightQueries";
 import { parseReport } from "./insightReports";
-import { insightRequest, parseParameters, parseResult } from "./insights";
+import { insightRequest, parseChart, parseParameters, parseResult } from "./insights";
 import { parseRoute } from "./route.svelte";
 import { send } from "./transport";
 
@@ -21,6 +27,27 @@ const query = activityQuery(filters);
 const result = insightFixture(query.sql, query.parameters, Date.UTC(2026, 10, 20));
 
 describe("Insights analytical boundary", () => {
+  it("preserves distribution chart definitions through the response boundary", () => {
+    for (const result of Object.values(distributions)) {
+      expect(parseResult(result).visualization).toMatchObject(
+        Object.fromEntries(
+          Object.entries(result.visualization).filter(([, value]) => value !== null),
+        ),
+      );
+    }
+  });
+  it.each([
+    { type: "histogram", x: "x", bins: [0, 0] },
+    { type: "histogram", x: "x", bins: [5, 0] },
+    { type: "histogram", x: "x", bins: [0, Infinity] },
+    { type: "histogram", x: "x", bins: [0, 1], y: "y" },
+    { type: "histogram", x: "x", bins: [0, 1], tooltip: [] },
+    { type: "pie", x: "x" },
+    { type: "pie", x: "x", y: "y", bins: [0, 1] },
+    { type: "bar", x: "x", y: "y", orientation: "sideways" },
+  ])("rejects malformed distribution options %o", (definition) => {
+    expect(() => parseChart(definition)).toThrow();
+  });
   it.each([
     { status: 405, body: null },
     { status: 502, body: "<html>Gateway unavailable</html>" },
@@ -73,9 +100,22 @@ describe("Insights analytical boundary", () => {
     });
   });
   it("keeps model-derived reports distinct from exact matching", () => {
-    expect(builtInQuery("repeated-instructions", filters)?.sql).toContain("GROUP BY m.content");
+    expect(builtInQuery("repeated-instructions", filters)?.sql).toContain(
+      "GROUP BY coalesce(m.dialogue_text, m.content)",
+    );
     expect(builtInQuery("open-questions", filters)?.sql).toContain("m.kind = 'open_question'");
     expect(builtInQuery("experiments", filters)).toBeNull();
+  });
+  it("repeated instructions use dialogue projection and retain legacy content fallback", () => {
+    const query = builtInQuery("repeated-instructions", filters);
+    expect(query?.sql).toContain("coalesce(m.dialogue_text, m.content) AS instruction");
+    expect(query?.sql).toContain(
+      "length(trim(coalesce(m.dialogue_text, m.content))) BETWEEN 10 AND 2000",
+    );
+    const evidence = repeatedEvidenceQuery(filters, "Use focused tests");
+    expect(evidence.sql).toContain("nullif(coalesce(m.dialogue_text, m.content), '') IS NOT NULL");
+    expect(evidence.sql).toContain("coalesce(m.dialogue_text, m.content) = $instruction");
+    expect(evidence.parameters.instruction).toBe("Use focused tests");
   });
   it("recognizes Insights navigation and deep links", () => {
     expect(parseRoute("#/insights")).toEqual({ page: "insights", params: "" });
@@ -112,6 +152,21 @@ describe("Insights analytical boundary", () => {
 });
 
 describe("chart data", () => {
+  it("shows scalar chart values as text and ignores unsafe objects", () => {
+    expect(
+      chartValues({
+        Count: 3,
+        Missing: null,
+        Label: "<script>",
+        nested: { bad: true },
+        infinite: Infinity,
+      }),
+    ).toEqual([
+      { label: "Count", value: "3" },
+      { label: "Missing", value: "Unknown" },
+      { label: "Label", value: "<script>" },
+    ]);
+  });
   it("preserves source row identity and excludes unknown measurements", () => {
     const points = chartPoints(
       ["label", "value"],

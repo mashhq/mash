@@ -115,7 +115,7 @@ const points = $derived(
         {
           kind: chart.visualization.type,
           x: chart.visualization.x,
-          y: chart.visualization.y,
+          y: chart.visualization.y ?? "",
           series: chart.visualization.color ?? "",
         },
       ).map((point) => ({

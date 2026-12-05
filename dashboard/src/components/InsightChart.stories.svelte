@@ -1,9 +1,10 @@
 <script module lang="ts">
 import { defineMeta } from "@storybook/addon-svelte-csf";
+import { waitFor } from "storybook/test";
 import { themeCloudFixture, themeTerms } from "../demo/themeClouds";
 import { chartPoints } from "../lib/insightChart";
 import { parseVegaChart } from "../lib/vegaChart";
-import { insightResult } from "../stories/fixtures";
+import { distributionResults, insightResult } from "../stories/fixtures";
 import { cloudPhrases } from "../stories/wordcloudFixture";
 import InsightChart from "./InsightChart.svelte";
 
@@ -30,7 +31,27 @@ const { Story } = defineMeta({
   component: InsightChart,
   args: { title: "Conversations by week", points },
 });
+async function selectBin({ canvasElement }: { canvasElement: HTMLElement }) {
+  await waitFor(() => {
+    const marks = [
+      ...canvasElement.querySelectorAll<SVGPathElement>('path[aria-roledescription="bar"]'),
+    ];
+    const mark = marks.find((item) => item.getBoundingClientRect().height > 2);
+    if (!mark) throw new Error("Waiting for the histogram");
+    mark.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  await waitFor(() => {
+    const values = canvasElement.querySelector('[aria-label="Selected chart values"]');
+    if (!values?.textContent?.includes("Count")) throw new Error("Waiting for histogram counts");
+  });
+}
 </script>
+<Story name="Pie" args={{ kind: "pie", spec: distributionResults.pie.vega_lite ?? null, title: "Prompting by agent" }} />
+<Story name="Donut" args={{ kind: "donut", spec: distributionResults.donut.vega_lite ?? null, title: "Prompting by agent" }} />
+<Story name="Histogram" args={{ kind: "histogram", spec: distributionResults.histogram.vega_lite ?? null, title: "Recorded chat spans" }} />
+<Story name="Histogram selected values" args={{ kind: "histogram", spec: distributionResults.histogram.vega_lite ?? null, title: "Recorded chat spans" }} play={selectBin} />
+<Story name="Histogram phone" args={{ kind: "histogram", spec: distributionResults.histogram.vega_lite ?? null, title: "Recorded chat spans" }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
+<Story name="Horizontal bars" args={{ kind: "bar", spec: distributionResults.horizontal.vega_lite ?? null, title: "Prompting by agent and machine" }} />
 <Story name="Stacked activity" args={{ kind: "stacked_bar" }} />
 <Story name="Grouped bars" args={{ kind: "bar" }} />
 <Story name="Line" args={{ kind: "line" }} />

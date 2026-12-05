@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/svelte-query";
+import { parseSnapshotScope, type SnapshotScope } from "./insightScope";
 import {
   type ChartSpec,
   type InsightResult,
@@ -18,6 +19,7 @@ type ReportPeriod =
   | { readonly mode: "rolling"; readonly days: number };
 interface ReportDefinition {
   readonly scope: "local" | "shared";
+  readonly selection?: SnapshotScope | null;
   readonly name: string;
   readonly collection: string;
   readonly sql: string;
@@ -115,6 +117,9 @@ export function parseReport(value: unknown): SavedReport {
     result: row.result === null ? null : parseResult(row.result),
     definition: {
       scope: definition.scope === "shared" ? "shared" : "local",
+      ...(definition.selection === undefined
+        ? {}
+        : { selection: parseSnapshotScope(definition.selection) }),
       name: text(definition.name),
       collection: text(definition.collection),
       sql: text(definition.sql),

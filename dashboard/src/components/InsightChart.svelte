@@ -2,7 +2,7 @@
 import { loader } from "vega";
 import embed, { type Result } from "vega-embed";
 import { expressionInterpreter } from "vega-interpreter";
-import type { ChartKind, ChartPoint } from "../lib/insightChart";
+import { type ChartKind, type ChartPoint, chartValues } from "../lib/insightChart";
 import { parseVegaChart, pointSpec, themedSpec, type VegaChartSpec } from "../lib/vegaChart";
 
 let {
@@ -27,6 +27,7 @@ let {
 let host = $state<HTMLDivElement>();
 let width = $state(600);
 let error = $state("");
+let selectedValues = $state<readonly { label: string; value: string }[]>([]);
 const definition = $derived(spec ?? pointSpec(points, kind));
 
 $effect(() => {
@@ -37,6 +38,7 @@ $effect(() => {
   const legend = showLegend;
   const select = onselect;
   const accent = accentIndex;
+  const currentKind = kind;
   if (!container) return;
   if (!chart || (!spec && points.length === 0)) {
     container.replaceChildren();
@@ -46,6 +48,7 @@ $effect(() => {
   let disposed = false;
   let rendered: Result | undefined;
   error = "";
+  selectedValues = [];
   const localLoader = loader();
   localLoader.load = async () => {
     throw new Error("Charts use inline data only.");
@@ -58,7 +61,7 @@ $effect(() => {
     try {
       // Canvas word measurements must use the same loaded fonts as the SVG text.
       await document.fonts.ready;
-      if (kind === "wordcloud") {
+      if (currentKind === "wordcloud") {
         const font = getComputedStyle(container).getPropertyValue("--type-sans").trim();
         await document.fonts.load(`500 12px ${font}`);
       }
@@ -85,6 +88,8 @@ $effect(() => {
       container.replaceChildren(target);
       rendered = result;
       result.view.addEventListener("click", (_event, item) => {
+        selectedValues = chartValues(item && "tooltip" in item ? item.tooltip : null);
+        if (currentKind === "histogram") return;
         const row = item?.datum?.row ?? item?.datum?.__mash_row;
         if (typeof row === "number" && Number.isSafeInteger(row) && row >= 0) select?.(row);
       });
@@ -107,10 +112,15 @@ $effect(() => {
 </script>
 
 <figure aria-label={title} bind:clientWidth={width}>
-  {#if !definition}<div class="empty">Run this analysis again to draw its word cloud.</div>{/if}
+  {#if !definition}<div class="empty">Run this analysis again to draw its chart.</div>{/if}
   {#if definition && !spec && points.length === 0}<div class="empty">Choose a numeric column to draw a chart.</div>{/if}
   <div bind:this={host} class="chart" role="img" aria-label={title}></div>
   {#if error}<p role="alert">{error}</p>{/if}
+  {#if selectedValues.length}
+    <dl class="selected-values" aria-label="Selected chart values" aria-live="polite">
+      {#each selectedValues as entry (entry.label)}<div><dt>{entry.label}</dt><dd>{entry.value}</dd></div>{/each}
+    </dl>
+  {/if}
   {#if onselect && points.length}
     <details><summary>Inspect chart values</summary><div class="values">
       {#each points as point (point.row)}
@@ -124,6 +134,9 @@ $effect(() => {
   figure { margin: 0; min-width: 0; }
   .chart { width: 100%; min-width: 0; overflow: hidden; }
   .chart :global(svg) { display: block; max-width: 100%; }
+  .selected-values { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 12px; margin: 12px 0 0; background: var(--surface-muted); border-radius: var(--radius-3); font-size: 12px; }
+  .selected-values dt { color: var(--text-muted); }
+  .selected-values dd { margin: 4px 0 0; color: var(--text-body); overflow-wrap: anywhere; }
   details { margin-top: 16px; font-size: 12px; color: var(--text-muted); }
   summary { cursor: pointer; }
   .values { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px; max-height: 240px; overflow: auto; margin-top: 8px; }

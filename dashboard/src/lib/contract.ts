@@ -1132,20 +1132,31 @@ export interface components {
         /** @enum {string} */
         ChangeKind: "add" | "replace" | "remove" | "delete";
         Chart: {
+            bins?: number[] | null;
             color?: string | null;
             color_domain?: string[] | null;
             facet?: string | null;
             layout?: components["schemas"]["ChartLayout"] | null;
+            normalize?: components["schemas"]["ChartNormalization"] | null;
+            orientation?: components["schemas"]["ChartOrientation"] | null;
+            overflow?: boolean | null;
             title?: string | null;
+            tooltip?: string[] | null;
             type: components["schemas"]["ChartKind"];
             x: string;
             x_end?: string | null;
-            y: string;
+            x_title?: string | null;
+            y?: string | null;
+            y_title?: string | null;
         };
         /** @enum {string} */
-        ChartKind: "stacked_area" | "bar" | "line" | "scatter" | "heatmap" | "stacked_bar" | "wordcloud" | "range_bar";
+        ChartKind: "stacked_area" | "bar" | "line" | "scatter" | "heatmap" | "stacked_bar" | "wordcloud" | "range_bar" | "pie" | "donut" | "histogram";
         /** @enum {string} */
         ChartLayout: "regions";
+        /** @enum {string} */
+        ChartNormalization: "within_color";
+        /** @enum {string} */
+        ChartOrientation: "vertical" | "horizontal";
         Chat: {
             chat_id: string;
             /** Format: int64 */

@@ -6,6 +6,7 @@ import { insightFixture } from "../demo/insights";
 import { themeFixture } from "../demo/themes";
 import { type Catalog, parseCatalog } from "../lib/api";
 import { activityQuery, defaultInsightFilters } from "../lib/insightQueries";
+import { parseResult } from "../lib/insights";
 import { type NativeRecord, parseRecordPage, type Revision } from "../lib/records";
 import type { Answer, ReadPath } from "../lib/routes";
 import { type Machine, parseMachines } from "../lib/services.svelte";
@@ -13,6 +14,15 @@ import { defaultThemeControls } from "../lib/themeControls";
 import { defaultThemeOptions } from "../lib/themeScope";
 import { parseThemeResult } from "../lib/themes";
 import type { ChatSummary } from "../lib/types";
+import distributions from "./insightDistributions.json";
+
+/** Synthetic results produced through the Python chart API. */
+export const distributionResults = {
+  pie: parseResult(distributions.pie),
+  donut: parseResult(distributions.donut),
+  histogram: parseResult(distributions.histogram),
+  horizontal: parseResult(distributions.horizontal),
+};
 
 /** The clock every fixture is dated from; the visual baselines stop it. */
 export const now = Date.now();
