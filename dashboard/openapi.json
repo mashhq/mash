@@ -3026,17 +3026,6 @@
           "shared_fallback": {
             "type": "boolean"
           },
-          "shared_vector_override": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Search"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Requested shared override, not a claim that remote retrieval completed."
-          },
           "stages": {
             "default": [],
             "items": {
@@ -3046,6 +3035,17 @@
           },
           "unit": {
             "$ref": "#/components/schemas/SearchUnit"
+          },
+          "vector_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Search"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vector retrieval override requested for this search."
           }
         },
         "required": [
@@ -5389,7 +5389,7 @@
             "type": "integer"
           },
           "instance": {
-            "description": "The local database that owns this node's publications.",
+            "description": "The durable upload identity that owns this machine's history.",
             "type": "string"
           },
           "last_synced_at": {
@@ -6525,7 +6525,7 @@
             "type": "integer"
           },
           "instance": {
-            "description": "The local index that published it; only that index may publish more.",
+            "description": "The durable upload identity that owns this machine's history.",
             "type": "string"
           }
         },
@@ -8741,7 +8741,7 @@
             "type": "string"
           },
           "running": {
-            "description": "Whether an `index --watch` process is running for this database, as\nleader or standby; null when that cannot be checked. Running is not\nevidence that indexing succeeds.",
+            "description": "Whether an `index --watch` process is running for this configuration, as\nleader or standby; null when that cannot be checked. Running is not\nevidence that indexing succeeds.",
             "type": [
               "boolean",
               "null"

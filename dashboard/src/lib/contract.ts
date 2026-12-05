@@ -1622,11 +1622,11 @@ export interface components {
             /** @default false */
             shared_context_incomplete: boolean;
             shared_fallback: boolean;
-            /** @description Requested shared override, not a claim that remote retrieval completed. */
-            shared_vector_override?: components["schemas"]["Search"] | null;
             /** @default [] */
             stages: components["schemas"]["Measurement"][];
             unit: components["schemas"]["SearchUnit"];
+            /** @description Vector retrieval override requested for this search. */
+            vector_override?: components["schemas"]["Search"] | null;
         };
         /** @enum {string} */
         DiagnosticsScope: "local" | "shared" | "combined";
@@ -2326,7 +2326,7 @@ export interface components {
             artifacts?: components["schemas"]["Artifacts"] | null;
             /** Format: int64 */
             chats: number;
-            /** @description The local database that owns this node's publications. */
+            /** @description The durable upload identity that owns this machine's history. */
             instance: string;
             last_synced_at?: string | null;
             last_updated_at?: string | null;
@@ -2697,7 +2697,7 @@ export interface components {
         Published2: {
             /** Format: uint64 */
             chats: number;
-            /** @description The local index that published it; only that index may publish more. */
+            /** @description The durable upload identity that owns this machine's history. */
             instance: string;
         };
         QdrantConfig: {
@@ -3385,7 +3385,7 @@ export interface components {
             /** @description The service definition: a launchd agent on macOS, a systemd user unit on Linux. */
             definition: string;
             /**
-             * @description Whether an `index --watch` process is running for this database, as
+             * @description Whether an `index --watch` process is running for this configuration, as
              *     leader or standby; null when that cannot be checked. Running is not
              *     evidence that indexing succeeds.
              */
