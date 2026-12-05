@@ -18,12 +18,12 @@ fn query(sql: &str) -> Query {
     }
 }
 
-async fn fixture() -> (HistoryStore, Identity) {
+pub(super) async fn fixture() -> (HistoryStore, Identity) {
     let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
         .await
         .unwrap();
     let identity = Identity {
-        group_id: crate::shared::silver_store::token().unwrap(),
+        group_id: crate::history::token().unwrap(),
         node_id: "analytics".into(),
         generation: String::new(),
         dimensions: 384,
@@ -84,7 +84,7 @@ async fn postgres_analytics_scopes_named_parameters_and_preserves_numbers() {
     );
     assert_eq!(result.provenance.sources.len(), 1);
     let initial_revision = result.provenance.source_revision;
-    request.selection = Some(mash_storage::analytics::SnapshotScope {
+    request.selection = Some(super::QueryScope {
         start: Some(1500),
         ..Default::default()
     });
@@ -236,7 +236,7 @@ async fn postgres_analytics_typed_queries_and_tool_endpoint_scope() {
         ),
         (Some(1500), None, "200", "result_only", Scalar::Null),
     ] {
-        request.selection = Some(mash_storage::analytics::SnapshotScope {
+        request.selection = Some(super::QueryScope {
             start,
             end,
             ..Default::default()

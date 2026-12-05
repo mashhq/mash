@@ -1,17 +1,38 @@
+pub use crate::analytics::{
+    Catalog, Column, Limits, Provenance as QueryProvenance, Scalar, Schema, Table,
+};
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "Serde skip predicates receive references"
+)]
+pub(super) fn is_zero(value: &u64) -> bool {
+    *value == 0
+}
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(tag = "operation", rename_all = "snake_case")]
 pub enum Request {
-    Catalog(Scope),
+    Catalog {
+        nodes: Option<Vec<String>>,
+    },
+    Source {
+        nodes: Option<Vec<String>>,
+        selection: Option<crate::analytics::Selection>,
+    },
+    Revision {
+        nodes: Option<Vec<String>>,
+    },
     Analysis(super::analysis::Query),
     Embeddings(super::embeddings::Input),
     Status,
     Schema,
     Query(Query),
     Report {
-        scope: Scope,
+        nodes: Option<Vec<String>>,
         request: super::reports::Action,
     },
 }
@@ -20,6 +41,8 @@ pub enum Request {
 #[serde(untagged)]
 pub enum Response {
     Catalog(Catalog),
+    Source(Box<crate::analytics::Dataset>),
+    Revision(crate::analytics::Revision),
     Analysis(Box<super::analysis::Result>),
     Embeddings(super::embeddings::Batch),
     Status(Status),
@@ -30,52 +53,17 @@ pub enum Response {
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct Catalog {
-    pub sources: Vec<crate::analytics::Source>,
-    pub chats: Vec<crate::analytics::Chat>,
-    pub truncated: bool,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
 pub struct Query {
-    #[serde(default, skip_serializing)]
-    pub scope: Scope,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub selection: Option<crate::analytics::SnapshotScope>,
+    pub nodes: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<crate::analytics::QueryScope>,
     pub sql: String,
     #[serde(default)]
     pub parameters: BTreeMap<String, Scalar>,
     #[serde(default)]
     pub limits: Limits,
     pub chart: Option<Chart>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(untagged)]
-pub enum Scalar {
-    Null,
-    Boolean(bool),
-    Integer(i64),
-    Number(f64),
-    Text(String),
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(default, deny_unknown_fields)]
-pub struct Limits {
-    pub max_rows: u32,
-    pub max_bytes: u32,
-    pub timeout_ms: u32,
-}
-impl Default for Limits {
-    fn default() -> Self {
-        Self {
-            max_rows: 1000,
-            max_bytes: 1_000_000,
-            timeout_ms: 10_000,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -242,47 +230,6 @@ pub enum ChartKind {
 pub struct Status {
     pub available: bool,
     pub message: String,
-    pub default_scope: Scope,
-    pub shared_available: bool,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Scope {
-    #[default]
-    Local,
-    Shared,
-}
-impl Scope {
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Local => "local",
-            Self::Shared => "shared",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Schema {
-    pub format_version: u32,
-    pub tables: Vec<Table>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Table {
-    pub name: String,
-    pub description: String,
-    pub columns: Vec<Column>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Column {
-    pub name: String,
-    #[serde(rename = "type")]
-    pub kind: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -308,53 +255,26 @@ pub enum Provenance {
     Analysis(Box<super::analysis::Provenance>),
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct QueryProvenance {
-    pub snapshot_id: String,
-    pub sources: Vec<crate::analytics::Source>,
-    pub sql: String,
-    pub parameters: BTreeMap<String, Scalar>,
-    pub executed_at: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scope: Option<crate::analytics::SnapshotScope>,
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub excluded_undated_messages: u64,
-}
-
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "Serde skip predicates receive references"
-)]
-pub(super) fn is_zero(value: &u64) -> bool {
-    *value == 0
-}
-
 #[derive(Serialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub(super) enum ProcessRequest {
     Analysis {
-        snapshot: crate::analytics::Snapshot,
+        dataset: crate::analytics::Dataset,
         request: super::analysis::Options,
         embedding_batch: Option<super::embeddings::Batch>,
     },
-    Schema,
-    Query {
-        snapshot: crate::analytics::Snapshot,
-        #[serde(flatten)]
-        query: Query,
-    },
-    Plan {
-        sql: String,
-        parameters: BTreeMap<String, Scalar>,
-        selection: Option<crate::analytics::SnapshotScope>,
+    Chart {
+        result: ResultSet,
+        chart: Chart,
         limits: Limits,
     },
     Report {
-        snapshot: Option<crate::analytics::Snapshot>,
+        dataset: Option<crate::analytics::Dataset>,
+        query_result: Option<Box<ResultSet>>,
         request: super::reports::Action,
         embedding_batch: Option<super::embeddings::Batch>,
         resolved_analysis: Option<super::analysis::Options>,
+        resolved_query: Option<Box<Query>>,
         resolved_revision: Option<u64>,
     },
     ReportInspect {

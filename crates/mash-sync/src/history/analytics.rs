@@ -1,13 +1,25 @@
 //! Service-side analytical SQL over scoped canonical logical views.
+mod dataset;
 pub mod declarative;
 mod execution;
 mod output;
 mod parameters;
 mod provenance;
+mod schema;
+mod selection;
+mod source;
+#[cfg(test)]
+mod source_tests;
+mod source_types;
 pub mod sql;
 #[cfg(test)]
 mod tests;
 mod types;
+pub use dataset::*;
+pub use mash_silver::tool_activity::{DurationStatus, PairingStatus, ToolCall};
+pub use schema::schema;
+pub use selection::{ChatRef, QueryScope, Selection, Text, TurnRef};
+pub use source_types::*;
 pub use types::{Column, Limits, Provenance, Query, ResultSet, Scalar};
 
 const SCOPE: &str = include_str!("analytics/scope.sql");

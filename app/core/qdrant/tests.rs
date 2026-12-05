@@ -506,7 +506,7 @@ async fn a_fresh_install_verifies_places_registers_and_starts_qdrant() {
     assert!(qdrant.contains("telemetry_disabled: true"));
     assert_eq!(fixture.fake.steps(), [Step::Start]);
     assert_eq!(fixture.server.requests.load(Ordering::SeqCst), 1);
-    let status = super::report_on(&fixture.host).await.unwrap();
+    let status = response.service.unwrap();
     assert_eq!(status.state, ServiceState::Running);
     assert_eq!(status.version, VERSION);
     assert_eq!(status.service, "mash-qdrant.service");
@@ -564,10 +564,7 @@ async fn rerunning_changes_nothing_then_repairs_without_touching_storage() {
     fixture.fake.perform(layout, Step::Stop).await.unwrap();
     let restarted = super::install(&fixture.host, &config, true).await.unwrap();
     assert_eq!(restarted.outcome, InstallOutcome::Repaired);
-    assert_eq!(
-        super::report_on(&fixture.host).await.unwrap().state,
-        ServiceState::Running
-    );
+    assert_eq!(restarted.service.unwrap().state, ServiceState::Running);
 
     // A missing binary is downloaded again.
     std::fs::remove_dir_all(layout.root.join("bin")).unwrap();
@@ -760,7 +757,7 @@ async fn uninstall_removes_the_service_and_keeps_storage_unless_asked() {
     assert!(!layout.definition().exists() && !layout.root.join("bin").exists());
     assert!(!layout.root.join(super::MANIFEST).exists());
     assert!(layout.storage().join("kept").is_file());
-    assert!(super::report_on(&fixture.host).await.is_none());
+    assert!(super::read_manifest(&layout.root).unwrap().is_none());
 
     let deleted = super::uninstall(&fixture.host, true).await.unwrap();
     assert!(deleted.removed.contains(&layout.storage()));

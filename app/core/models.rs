@@ -1,7 +1,6 @@
 //! Stable typed requests and responses shared by CLI and MCP.
 use crate::config::ConfigurationStatus;
 use crate::provider::Provider;
-pub(super) use crate::views::readiness::{Artifacts as LocalArtifacts, State as ArtifactState};
 use crate::{semantic, shared};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -108,28 +107,9 @@ pub enum Operation {
     Forget {
         id: String,
     },
-    /// One read-only SQL statement over local silver.
-    QuerySilver {
-        sql: String,
-        limit: usize,
-        timeout_seconds: u64,
-    },
-    /// Complete canonical source for the optional Mash Insights engine.
-    AnalyticsSource {
-        shared: bool,
-        selection: Option<crate::analytics::Selection>,
-        scope: Option<crate::analytics::SnapshotScope>,
-        plan: Option<crate::analytics::ReadPlan>,
-    },
     Analytics(super::insights::Request),
-    /// A typed, declarative query over the stable views.
-    QueryStructured {
-        request: crate::silver_query::Request,
-        timeout_seconds: u64,
-    },
-    /// The same request over the configured shared index, scoped by the
-    /// bearer token's group; `node` defaults to this node.
-    QueryShared {
+    /// A declarative history query, scoped to one authorized machine.
+    Query {
         request: crate::silver_query::Request,
         node: Option<String>,
     },
@@ -194,7 +174,6 @@ pub enum Response {
     Doctor(super::doctor::Response),
     Forget(ForgetResponse),
     Query(serde_json::Value),
-    AnalyticsSource(crate::analytics::Snapshot),
     Analytics(super::insights::Response),
     ModelsInstall(ModelsInstallResponse),
     QdrantInstall(super::qdrant::InstallResponse),

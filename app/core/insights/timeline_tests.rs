@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 fn result() -> Value {
     let provenance = json!({
-        "operation":"topics", "snapshot_id":"snapshot", "sources":[],
+        "operation":"topics", "source_revision":"snapshot", "sources":[],
         "executed_at":"2026-12-05T00:00:00Z", "run_id":"run",
         "request":{"action":"topics"}, "input_fingerprint":"input",
         "algorithm":"nmf", "software":{}, "recipe":"recipe", "device":"cpu",
@@ -87,7 +87,7 @@ fn analytics_project_timeline_rejects_invalid_evidence_dates_and_counts() {
         ("/phases/coverage/end", json!("2026-12-07")),
         ("/phases/analysis_coverage/selected_units", json!(2)),
         ("/phases/activity/0/chat_count", json!(2)),
-        ("/phases/provenance/snapshot_id", json!("stale")),
+        ("/phases/provenance/source_revision", json!("stale")),
         ("/phases/provenance/run_id", json!("stale")),
         ("/phases/format_version", json!(2)),
     ] {

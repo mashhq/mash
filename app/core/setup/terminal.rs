@@ -35,16 +35,14 @@ impl InitResponse {
             (_, Some(Response::Index(index))) if index.needs_retry() => {
                 output.push_str("Settings saved. Indexing needs attention. Run `mash doctor`.\n");
             }
-            (_, Some(Response::Index(index))) if index.searchable_messages == 0 => {
+            (_, Some(Response::Index(index))) if index.summary.scanned_sources == 0 => {
                 output.push_str(
-                    "Indexing finished. No messages are searchable yet. Run `mash doctor` to check the history folders.\n",
+                    "No agent histories were found. Run `mash doctor` to check your setup.\n",
                 );
             }
-            (_, Some(Response::Index(index))) => {
-                let _ = writeln!(
-                    output,
-                    "Search is ready. Indexed chats: {}. Searchable messages: {}.",
-                    index.indexed_chats, index.searchable_messages
+            (_, Some(Response::Index(_))) => {
+                output.push_str(
+                    "History upload finished. You can now browse and search your chats.\n",
                 );
                 searchable = true;
             }

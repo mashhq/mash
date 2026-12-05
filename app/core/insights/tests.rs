@@ -107,7 +107,7 @@ fn analytics_existing_sql_reports_and_results_remain_readable() {
     let result: ResultSet = serde_json::from_str(
         r#"{
         "columns":[],"rows":[],"truncated":false,"warnings":[],
-        "provenance":{"snapshot_id":"snapshot","sources":[],"sql":"SELECT 1",
+        "provenance":{"source_revision":"snapshot","sources":[],"sql":"SELECT 1",
         "parameters":{},"executed_at":"2026-01-02T03:04:05Z"}
     }"#,
     )
@@ -237,7 +237,7 @@ async fn analytics_source_changes_are_rejected_after_work() {
         )
         .unwrap();
     assert!(
-        current(&configuration, &path, Scope::Local, &before.snapshot_id)
+        current(&configuration, &path, Scope::Local, &before.source_revision)
             .await
             .is_err()
     );
@@ -267,7 +267,7 @@ async fn analytics_planned_source_checks_freshness_without_loading_messages() {
         &path,
         Scope::Local,
         plan.clone(),
-        &before.snapshot_id,
+        &before.source_revision,
     )
     .await
     .unwrap();
@@ -280,7 +280,7 @@ async fn analytics_planned_source_checks_freshness_without_loading_messages() {
         &path,
         Scope::Local,
         plan,
-        &before.snapshot_id,
+        &before.source_revision,
     )
     .await
     .unwrap_err();

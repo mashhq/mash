@@ -573,25 +573,6 @@ pub(crate) fn installed(host: &Host) -> Option<(Option<String>, Vec<PathBuf>)> {
     Some((service, directories))
 }
 
-/// The installed service for `mash status`, or `None` when Mash installed
-/// none. Never downloads, starts or changes anything.
-pub(crate) async fn report() -> Option<Managed> {
-    let host = Host::system().ok()?;
-    report_on(&host).await
-}
-
-async fn report_on(host: &Host) -> Option<Managed> {
-    let manifest = read_manifest(&host.layout.root).ok()??;
-    let mut layout = host.layout.clone();
-    layout.service.clone_from(&manifest.service);
-    let state = host
-        .control
-        .state(&layout)
-        .await
-        .unwrap_or(ServiceState::Unknown);
-    Some(managed(&layout, &manifest, state))
-}
-
 fn managed(layout: &Layout, manifest: &Manifest, state: ServiceState) -> Managed {
     Managed {
         version: manifest.version.clone(),
