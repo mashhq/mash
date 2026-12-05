@@ -24,7 +24,10 @@ export function defaultInsightFilters(): InsightFilters {
   };
 }
 
-function where(filters: InsightFilters): { clause: string; parameters: Record<string, Scalar> } {
+function where(
+  filters: InsightFilters,
+  machineColumn: "c.node" | "s.node" = "c.node",
+): { clause: string; parameters: Record<string, Scalar> } {
   const end = new Date(filters.until || "9999-12-30");
   end.setUTCDate(end.getUTCDate() + 1);
   const conditions = [
@@ -38,7 +41,7 @@ function where(filters: InsightFilters): { clause: string; parameters: Record<st
   for (const [name, column] of [
     ["project", "c.project"],
     ["agent", "c.agent"],
-    ["machine", "s.node"],
+    ["machine", machineColumn],
   ] as const) {
     if (filters[name]) {
       conditions.push(`${column} = $${name}`);
@@ -58,12 +61,12 @@ export function activityQuery(
     week: "to_char(date_trunc('week', c.started_at), 'YYYY-MM-DD')",
     agent: "c.agent",
     project: "coalesce(c.project, 'Unknown project')",
-    machine: "s.node",
+    machine: "c.node",
   };
   const messages = measure === "messages";
   const split = group === "week" ? ", c.agent AS agent" : "";
   return {
-    sql: `SELECT ${groups[group]} AS ${group}${split},\n       count(*) AS ${measure}\nFROM chats c\nJOIN sources s ON s.id = c.source_id${messages ? "\nJOIN messages m ON m.source_id = c.source_id AND m.chat_id = c.id" : ""}\nWHERE ${clause}\nGROUP BY ${group === "week" ? "1, 2" : "1"}\nORDER BY 1`,
+    sql: `SELECT ${groups[group]} AS ${group}${split},\n       count(*) AS ${measure}\nFROM chats c${messages ? "\nJOIN messages m ON m.source_id = c.source_id AND m.chat_id = c.id" : ""}\nWHERE ${clause}\nGROUP BY ${group === "week" ? "1, 2" : "1"}\nORDER BY 1`,
     parameters,
     chart: {
       type: group === "week" ? "stacked_bar" : "bar",
@@ -78,17 +81,17 @@ export function activityQuery(
 export function evidenceQuery(filters: InsightFilters): InsightQuery {
   const { clause, parameters } = where(filters);
   return {
-    sql: `SELECT c.id AS chat_id, s.node AS node_id, c.title, c.agent, c.project, c.started_at\nFROM chats c\nJOIN sources s ON s.id = c.source_id\nWHERE ${clause}\nORDER BY c.started_at DESC`,
+    sql: `SELECT c.id AS chat_id, c.node AS node_id, c.title, c.agent, c.project, c.started_at\nFROM chats c\nWHERE ${clause}\nORDER BY c.started_at DESC`,
     parameters,
   };
 }
 
 export function builtInQuery(report: string, filters: InsightFilters): InsightQuery | null {
   if (report === "activity") return activityQuery(filters);
-  const { clause, parameters } = where(filters);
+  const { clause, parameters } = where(filters, report === "open-questions" ? "s.node" : "c.node");
   if (report === "repeated-instructions")
     return {
-      sql: `SELECT ${dialogue} AS instruction, count(*) AS occurrences, count(DISTINCT (c.source_id, c.id)) AS conversations\nFROM messages m\nJOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id\nJOIN sources s ON s.id = c.source_id\nWHERE m.role = 'user' AND length(trim(${dialogue})) BETWEEN 10 AND 2000\n  AND ${clause}\nGROUP BY ${dialogue} HAVING count(*) > 1\nORDER BY occurrences DESC`,
+      sql: `SELECT ${dialogue} AS instruction, count(*) AS occurrences, count(DISTINCT (c.source_id, c.id)) AS conversations\nFROM messages m\nJOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id\nWHERE m.role = 'user' AND length(trim(${dialogue})) BETWEEN 10 AND 2000\n  AND ${clause}\nGROUP BY ${dialogue} HAVING count(*) > 1\nORDER BY occurrences DESC`,
       parameters,
     };
   if (report === "open-questions")
@@ -102,7 +105,7 @@ export function builtInQuery(report: string, filters: InsightFilters): InsightQu
 export function repeatedEvidenceQuery(filters: InsightFilters, instruction: string): InsightQuery {
   const { clause, parameters } = where(filters);
   return {
-    sql: `SELECT c.id AS chat_id, s.node AS node_id, m.id AS message_id, m.source_id AS source_id, c.title, c.agent, c.project, m.created_at\nFROM messages m\nJOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id\nJOIN sources s ON s.id = c.source_id\nWHERE m.role = 'user' AND nullif(${dialogue}, '') IS NOT NULL AND ${dialogue} = $instruction AND ${clause}\nORDER BY m.created_at DESC`,
+    sql: `SELECT c.id AS chat_id, c.node AS node_id, m.id AS message_id, m.source_id AS source_id, c.title, c.agent, c.project, m.created_at\nFROM messages m\nJOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id\nWHERE m.role = 'user' AND nullif(${dialogue}, '') IS NOT NULL AND ${dialogue} = $instruction AND ${clause}\nORDER BY m.created_at DESC`,
     parameters: { ...parameters, instruction },
   };
 }
