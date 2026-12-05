@@ -130,11 +130,7 @@ enum Command {
     Memory(request::MemoryArguments),
     /// Discover and index supported local histories.
     Index {
-        /// Build local retrieval state from certified stored silver, offline.
-        /// With --full, discard all local views and replay it from silver.
-        #[arg(long, conflicts_with_all = ["watch", "provider", "since_days", "all_history"])]
-        rebuild_local_views: bool,
-        /// Checkpoint stored history. Combine with --rebuild-local-views to rebuild local search.
+        /// Read every admitted source again.
         #[arg(long, conflicts_with = "watch")]
         full: bool,
         /// Keep indexes synchronized until interrupted.
@@ -155,20 +151,8 @@ enum Command {
         /// Read every admitted source again, even where nothing has changed.
         /// Use it after upgrading to a release that reads an agent's history
         /// differently; unchanged chats keep their search data.
-        #[arg(long, conflicts_with_all = ["watch", "rebuild_local_views"])]
+        #[arg(long, conflicts_with = "watch")]
         reread: bool,
-        /// Publish this database as a progressive baseline that merges instead
-        /// of replacing: a chat missing from the payload is not-yet-sent, never
-        /// deleted. Plain `index` or `forget` removes chats from the server.
-        #[arg(
-            long,
-            hide = true,
-            value_name = "BACKFILL_ID",
-            num_args = 0..=1,
-            default_missing_value = "baseline",
-            conflicts_with_all = ["watch", "rebuild_local_views"]
-        )]
-        backfill: Option<String>,
     },
     /// Search indexed chats or messages.
     Search {
@@ -815,30 +799,6 @@ mod tests {
             Some(crate::search_filter::Filter::Not(_))
         ));
         assert!(request.paths.models_dir.is_none());
-    }
-
-    #[test]
-    fn backfill_is_a_flag_on_index_not_a_sibling_command() {
-        let Cli { command, .. } = Cli::try_parse_from(["mash", "index", "--backfill"]).unwrap();
-        let Command::Index { backfill, .. } = command else {
-            panic!("expected index");
-        };
-        assert_eq!(backfill.as_deref(), Some("baseline"));
-
-        let Cli { command, .. } =
-            Cli::try_parse_from(["mash", "index", "--backfill", "nightly"]).unwrap();
-        let Command::Index { backfill, .. } = command else {
-            panic!("expected index");
-        };
-        assert_eq!(backfill.as_deref(), Some("nightly"));
-
-        // The baseline is a one-shot publication, not a watch or rebuild mode.
-        assert!(Cli::try_parse_from(["mash", "index", "--backfill", "--watch"]).is_err());
-        assert!(
-            Cli::try_parse_from(["mash", "index", "--backfill", "--rebuild-local-views"]).is_err()
-        );
-        // The retired sibling command is gone.
-        assert!(Cli::try_parse_from(["mash", "backfill"]).is_err());
     }
 
     #[test]

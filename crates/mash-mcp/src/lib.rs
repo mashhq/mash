@@ -193,9 +193,6 @@ struct ImportSilver {
     reason = "SDK arguments mirror CLI flags; core validates and uses enum-selected indexing modes"
 )]
 struct Index {
-    /// Rebuild only local views from certified stored silver, without provider reads or shared publication.
-    #[serde(default)]
-    rebuild_local_views: bool,
     #[serde(default)]
     full: bool,
     #[serde(default)]
@@ -667,24 +664,20 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = false, destructive_hint = false),
-        description = "Index the configured agent histories into the local index and, when configured, publish to the shared index. Needs the local Qdrant service. Later searches read the result without restarting MCP. rebuild_local_views rebuilds local search data from stored history without reading providers (add full to replay everything); it cannot be combined with provider or time selectors. Reports progress when the request carries a progress token. Never downloads models."
+        description = "Read configured native agent histories and upload them to the Mash service. Pending uploads survive interruptions and resume with the same receipt identity. full rereads admitted sources. Provider and time selectors limit discovery. Reports progress when the request carries a progress token."
     )]
     async fn index(
         &self,
         Parameters(request): Parameters<Index>,
         context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> CallToolResult {
-        let mode = core::IndexMode::from_rebuild_flag(request.rebuild_local_views);
         self.execute_with_progress(
             Operation::Index(IndexRequest {
-                mode,
                 full: request.full,
                 provider: request.provider,
                 since_days: request.since_days,
                 all_history: request.all_history,
                 reading: crate::core::Reading::Changed,
-                defer_publication: false,
-                backfill: None,
             }),
             Some(context),
         )

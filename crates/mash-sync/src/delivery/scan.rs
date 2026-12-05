@@ -13,6 +13,7 @@ pub struct Summary {
     pub uploaded_sources: u64,
     pub unchanged_sources: u64,
     pub rejected_sources: u64,
+    pub incomplete_scans: u64,
     pub malformed_records: u64,
     pub record_diagnostics: mash_silver::diagnostics::Diagnostics,
     pub history_revision: u64,
@@ -99,6 +100,7 @@ pub async fn run(
             })
             .await?;
         }
+        summary.incomplete_scans += u64::from(!complete);
         queue = command(queue, Command::FinishScan { scan, complete }, None).await?;
         queue = drain(config, queue).await?;
     }

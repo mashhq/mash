@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::installation::Agent;
-use super::models::{IndexMode, IndexRequest, Operation, Paths, Response};
+use super::models::{IndexRequest, Operation, Paths, Response};
 use crate::AppError;
 mod agents;
 mod antigravity;
@@ -416,14 +416,11 @@ fn write_configuration(
 /// The first index: `mash index` with the configured defaults.
 pub(super) fn first_index() -> Operation {
     Operation::Index(IndexRequest {
-        mode: IndexMode::from_rebuild_flag(false),
         full: false,
         provider: Vec::new(),
         since_days: None,
         all_history: false,
         reading: crate::core::Reading::Changed,
-        defer_publication: false,
-        backfill: None,
     })
 }
 

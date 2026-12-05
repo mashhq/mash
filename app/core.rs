@@ -28,8 +28,8 @@ pub use chats::DashboardCatalog;
 pub use chats::Response as ChatList;
 pub(crate) use indexing::watch_targets;
 pub use models::{
-    BackfillSummary, ChatAttachment, IndexMode, IndexRequest, Operation, Paths, Reading, Request,
-    Response, SearchMode, SearchResponse, StatusResponse, ViewResponse,
+    ChatAttachment, IndexRequest, Operation, Paths, Reading, Request, Response, SearchMode,
+    SearchResponse, StatusResponse, ViewResponse,
 };
 pub use setup::{InitPlan, InitReport, InitRequest, MARKETPLACE, join_plan};
 
@@ -338,7 +338,7 @@ async fn dispatch(
                 .await
                 .map(Response::ListChats)
         }
-        Operation::Index(request) => indexing::run(configuration, database, models, request)
+        Operation::Index(request) => indexing::run(configuration, request)
             .await
             .map(Response::Index),
         Operation::Search {
