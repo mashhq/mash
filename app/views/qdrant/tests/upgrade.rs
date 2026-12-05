@@ -5,11 +5,13 @@ use super::*;
 #[tokio::test]
 async fn qdrant_sparse_era_views_upgrade_in_place_without_republishing() {
     let fixture = Fixture::new(VectorIndex::default()).await;
-    fixture
-        .server
-        .index(&fixture.identity, fixture.file(1, "durable"))
-        .await
-        .unwrap();
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "durable"),
+    )
+    .await
+    .unwrap();
     assert_eq!(fixture.search().await.lexical.len(), 2);
     let before = fixture.server.state(&fixture.identity).await.unwrap();
 

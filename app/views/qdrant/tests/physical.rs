@@ -44,15 +44,14 @@ async fn topology(fixture: &Fixture) -> Topology {
 #[tokio::test]
 async fn qdrant_rejects_incompatible_physical_graph_without_resetting_or_republishing_history() {
     let fixture = Fixture::new(VectorIndex::default()).await;
-    fixture
-        .server
-        .index(
-            &fixture.identity,
-            fixture.file(1, "physical graph evidence"),
-        )
-        .await
-        .unwrap();
-    let before = fixture.retained();
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "physical graph evidence"),
+    )
+    .await
+    .unwrap();
+    let before = fixture.retained().await;
     let state = fixture.server.state(&fixture.identity).await.unwrap();
     assert_eq!(
         topology(&fixture).await,
@@ -98,7 +97,7 @@ async fn qdrant_rejects_incompatible_physical_graph_without_resetting_or_republi
             fixture.server.state(&fixture.identity).await.unwrap(),
             state
         );
-        assert_eq!(fixture.retained(), before);
+        assert_eq!(fixture.retained().await, before);
     }
     fixture.cleanup().await;
 }
@@ -161,14 +160,13 @@ async fn planner(fixture: &Fixture) -> Planner {
 async fn qdrant_hnsw_planner_activation_preserves_publications_and_canonical_history() {
     let fixture = Fixture::new(VectorIndex::default()).await;
     assert_eq!(planner(&fixture).await, Planner::new(10, 1024));
-    fixture
-        .server
-        .index(
-            &fixture.identity,
-            fixture.file(1, "retained planner evidence"),
-        )
-        .await
-        .unwrap();
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "retained planner evidence"),
+    )
+    .await
+    .unwrap();
     let before = serde_json::to_vec(
         &fixture
             .store
@@ -177,7 +175,7 @@ async fn qdrant_hnsw_planner_activation_preserves_publications_and_canonical_his
             .unwrap(),
     )
     .unwrap();
-    let silver = fixture.retained();
+    let silver = fixture.retained().await;
     reqwest::Client::new()
         .patch(format!(
             "{}/collections/{}",
@@ -220,7 +218,7 @@ async fn qdrant_hnsw_planner_activation_preserves_publications_and_canonical_his
         .unwrap(),
         before,
     );
-    assert_eq!(fixture.retained(), silver,);
+    assert_eq!(fixture.retained().await, silver,);
     assert_eq!(fixture.search().await.semantic.len(), 2);
     fixture.cleanup().await;
 }
