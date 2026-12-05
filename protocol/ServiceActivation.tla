@@ -1,4 +1,4 @@
---------------------------- MODULE LegacyActivation ---------------------------
+--------------------------- MODULE ServiceActivation ---------------------------
 EXTENDS Naturals
 CONSTANT GuardRollback
 VARIABLES phase, oldRunning, candidateRunning, changed, marker

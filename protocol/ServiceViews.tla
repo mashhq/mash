@@ -1,10 +1,10 @@
----------------------------- MODULE SharedViews ----------------------------
+---------------------------- MODULE ServiceViews ----------------------------
 EXTENDS Naturals
 
 \* Native view lifecycle for ONE owning API process and its per-node mutex.
-\* Separate actions represent separate durable SQLite/Qdrant operations.
+\* Separate actions represent separate durable PostgreSQL/Qdrant operations.
 \* ClearBeforeInvalidate=TRUE restores the historical replay-ordering bug.
-CONSTANT ClearBeforeInvalidate
+CONSTANTS ClearBeforeInvalidate, PurgeAbsent
 Messages == {1, 2}
 EmptyDocs == [id \in Messages |-> <<0, 0>>]
 VARIABLES revision, silver, settings, docs, mark, recipe, phase, mode, stable
@@ -58,11 +58,14 @@ WritePoint ==
     /\ phase = "write"
     /\ \E id \in Messages :
         /\ docs[id] # Desired[id]
+        /\ PurgeAbsent \/ silver[id] # 0
         /\ docs' = [docs EXCEPT ![id] = Desired[id]]
     /\ UNCHANGED <<revision, silver, settings, mark, recipe, phase, mode, stable>>
 
 FinishDocuments ==
-    /\ phase = "write" /\ docs = Desired /\ phase' = "certify"
+    /\ phase = "write"
+    /\ \A id \in Messages : docs[id] = Desired[id] \/ (~PurgeAbsent /\ silver[id] = 0)
+    /\ phase' = "certify"
     /\ UNCHANGED <<revision, silver, settings, docs, mark, recipe, mode, stable>>
 
 Certify ==
