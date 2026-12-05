@@ -24,7 +24,6 @@ pub mod retrieval;
 mod reuse;
 pub mod server;
 use crate::silver::revision as silver_revision;
-pub mod silver_store;
 mod words;
 pub use mash_storage::shared::validation;
 mod views_manifest;
