@@ -45,6 +45,27 @@ through the ordinary indexing path. Retained metadata survives archive and
 shared publication. Imported history whose provider source is unavailable keeps
 unknown fields until that source can be read again.
 
+The canonical analytical reader exposes `messages.model_id` as observed and
+`messages.requested_model_id` separately. Its `tool_calls` rows retain source,
+chat and endpoint message identities. Pairing requires unique matches in both
+directions and respects canonical branch ancestry. A selected date range may
+leave a call or result unmatched. Duplicate or ambiguous matches have null
+duration and explicit `pairing_status` and `duration_status` values.
+
+Analytical `started_at` and `completed_at` preserve epoch milliseconds.
+`duration_message_id` identifies the observation supporting the duration.
+`call_execution` and `result_execution` retain endpoint-owned measurements for
+further scoping. The flat measurement prefers a result with duration, a call
+with duration, a result observation, then a call observation. It takes one whole
+observation and never combines unrelated timestamps. Names and native tool
+kinds belong to the call. Further filtering of an already ambiguous snapshot
+keeps that ambiguity because excluded ancestry cannot establish a unique pair.
+
+Older Codex canonical tool envelopes retain `durationMs` and status in their
+stored content. The reader recovers those fields with the typed item decoder,
+including from imported archives, without opening provider files. Fields that
+were discarded before reaching canonical storage still need provider replay.
+
 Silver stores chats, messages, and turns in separate tables. Chat provenance
 and message fingerprints live on their canonical rows; ingestion checkpoints and
 publication bookkeeping remain separate. Message roles, positions, and content

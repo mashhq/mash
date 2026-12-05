@@ -13,6 +13,7 @@ pub(super) struct Reader<'a> {
     policy: redaction::Policy,
     rows: usize,
     bytes: usize,
+    activity: Vec<super::tool_rows::Entry>,
 }
 
 impl<'a> Reader<'a> {
@@ -23,6 +24,7 @@ impl<'a> Reader<'a> {
             policy,
             rows: 0,
             bytes: 0,
+            activity: Vec::new(),
         }
     }
 
@@ -47,18 +49,32 @@ impl<'a> Reader<'a> {
         let mut output = Vec::new();
         for row in rows {
             let value = row.map_err(AppError::database)?;
-            self.rows += 1;
-            self.bytes += serde_json::to_vec(&value)
-                .map_err(|error| AppError::usage(error.to_string()))?
-                .len();
-            if self.rows > MAX_ROWS || self.bytes > MAX_BYTES {
-                return Err(AppError::usage(
-                    "analytics source exceeds the complete-snapshot limit; no partial results were returned",
-                ));
-            }
+            self.account(&value)?;
             output.push(value);
         }
         Ok(output)
+    }
+
+    fn account(&mut self, value: &impl serde::Serialize) -> Result<(), AppError> {
+        self.rows += 1;
+        self.bytes += serde_json::to_vec(value)
+            .map_err(|error| AppError::usage(error.to_string()))?
+            .len();
+        if self.rows > MAX_ROWS || self.bytes > MAX_BYTES {
+            return Err(AppError::usage(
+                "analytics source exceeds the complete-snapshot limit; no partial results were returned",
+            ));
+        }
+        Ok(())
+    }
+
+    pub fn tool_calls(&mut self) -> Result<Vec<super::ToolCall>, AppError> {
+        let rows = super::tool_rows::rows(self.source, &self.activity)?;
+        for row in &rows {
+            self.account(row)?;
+        }
+        self.activity.clear();
+        Ok(rows)
     }
 
     pub fn chats(&mut self) -> Result<Vec<Chat>, AppError> {
@@ -91,7 +107,7 @@ impl<'a> Reader<'a> {
             (_, Some(_)) => super::scope::MESSAGES,
             (Some(_), _) => super::selection::MESSAGES,
             (None, None) => {
-                "SELECT id,chat_id,turn_id,ordinal,role,content,created_at,search_projection FROM messages m WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=m.chat_id) ORDER BY id"
+                "SELECT id,chat_id,turn_id,ordinal,role,content,created_at,search_projection,metadata,context_parent,(SELECT provider FROM chats WHERE id=m.chat_id) FROM messages m WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=m.chat_id) ORDER BY id"
             }
         };
         let parameters = scope
@@ -102,19 +118,85 @@ impl<'a> Reader<'a> {
         let bound = parameters
             .as_ref()
             .map_or_default(|value| vec![value.as_str(), source_id.as_str()]);
-        self.query_parameters(sql, rusqlite::params_from_iter(bound), |row| {
-            Ok(Message {
+        let mut entries = Vec::new();
+        let mut activity_bytes = 0;
+        let messages = self.query_parameters(sql, rusqlite::params_from_iter(bound), |row| {
+            let raw_content: String = row.get(5)?;
+            let metadata: Option<String> = row.get(8)?;
+            let mut activity =
+                crate::tools::Activity::decode(metadata.as_deref()).map_err(|error| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        8,
+                        rusqlite::types::Type::Text,
+                        Box::new(std::io::Error::other(error.error.message)),
+                    )
+                })?;
+            let provider: crate::provider::Provider = row.get(10)?;
+            let kind = if selection.is_none()
+                && provider == crate::provider::Provider::Codex
+                && !activity.is_empty()
+            {
+                mash_silver::codex_store::items::restore_execution(&raw_content, &mut activity)
+                    .map(str::to_owned)
+            } else {
+                None
+            };
+            activity.validate().map_err(|error| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    8,
+                    rusqlite::types::Type::Text,
+                    Box::new(std::io::Error::other(error.error.message)),
+                )
+            })?;
+            activity.map_strings(|text| policy.text(text));
+            let message = Message {
                 source_id: source_id.clone(),
                 id: row.get(0)?,
                 chat_id: row.get(1)?,
                 turn_id: row.get(2)?,
                 ordinal: row.get(3)?,
                 role: row.get(4)?,
-                content: policy.text(&row.get::<_, String>(5)?),
+                content: policy.text(&raw_content),
                 created_at: row.get(6)?,
                 dialogue_text: optional_text(row, 7, policy)?,
-            })
-        })
+                model_id: activity
+                    .model
+                    .as_ref()
+                    .and_then(|model| model.observed.clone()),
+                requested_model_id: activity
+                    .model
+                    .as_ref()
+                    .and_then(|model| model.requested.clone()),
+            };
+            if selection.is_none() {
+                for call in &mut activity.tool_calls {
+                    call.input = None;
+                }
+                activity.model = None;
+                activity_bytes += activity.retained_size();
+                if activity_bytes > MAX_BYTES {
+                    return Err(rusqlite::Error::FromSqlConversionFailure(
+                        8,
+                        rusqlite::types::Type::Text,
+                        Box::new(std::io::Error::other(
+                            "analytics activity exceeds its complete-snapshot limit",
+                        )),
+                    ));
+                }
+                entries.push(super::tool_rows::Entry {
+                    id: message.id.clone(),
+                    chat_id: message.chat_id.clone(),
+                    turn_id: message.turn_id.clone(),
+                    ordinal: message.ordinal,
+                    parent: row.get(9)?,
+                    activity,
+                    kind,
+                });
+            }
+            Ok(message)
+        })?;
+        self.activity = entries;
+        Ok(messages)
     }
 
     pub fn excluded_undated(&self, scope: Option<&super::SnapshotScope>) -> Result<u64, AppError> {

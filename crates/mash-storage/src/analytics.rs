@@ -1,5 +1,11 @@
 //! A complete, bounded read-only snapshot of canonical silver for analytics.
+mod ancestry;
+#[cfg(test)]
+mod metadata_tests;
 mod reading;
+mod tool_rows;
+mod tool_types;
+pub use tool_types::{DurationStatus, PairingStatus, ToolCall};
 mod scope;
 #[cfg(test)]
 mod scope_tests;
@@ -158,6 +164,7 @@ fn read_transaction(
     let resolved_scope = scope.map(|scope| scope.resolved(&chats));
     let excluded_undated_messages = reader.excluded_undated(resolved_scope.as_ref())?;
     let messages = reader.messages(resolved.as_ref(), resolved_scope.as_ref())?;
+    let tool_calls = reader.tool_calls()?;
     let selected_messages = scope
         .map(|_| {
             serde_json::to_string(
@@ -197,6 +204,7 @@ fn read_transaction(
         }],
         chats,
         messages,
+        tool_calls,
         turns,
         memories,
         evidence,
@@ -233,6 +241,7 @@ impl Snapshot {
             sources: Vec::new(),
             chats: Vec::new(),
             messages: Vec::new(),
+            tool_calls: Vec::new(),
             turns: Vec::new(),
             memories: Vec::new(),
             evidence: Vec::new(),
@@ -251,11 +260,13 @@ impl Snapshot {
             result.sources.extend(snapshot.sources);
             result.chats.extend(snapshot.chats);
             result.messages.extend(snapshot.messages);
+            result.tool_calls.extend(snapshot.tool_calls);
             result.turns.extend(snapshot.turns);
             result.memories.extend(snapshot.memories);
             result.evidence.extend(snapshot.evidence);
             if result.chats.len()
                 + result.messages.len()
+                + result.tool_calls.len()
                 + result.turns.len()
                 + result.memories.len()
                 + result.evidence.len()
