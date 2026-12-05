@@ -197,10 +197,18 @@ export function timelineDate(value: string): string {
     timeZone: "UTC",
   }).format(new Date(value));
 }
-export function phaseEvidenceTime(
+export function timelineEvidenceTime(
   timestamps: readonly number[],
   phase: ProjectPhase | null,
+  marker: FocusChange | null = null,
 ): number | null {
+  if (!phase && marker) {
+    const period = Date.parse(marker.period);
+    return (
+      [...timestamps].sort((a, b) => Math.abs(a - period) - Math.abs(b - period) || a - b)[0] ??
+      null
+    );
+  }
   const observed = phase
     ? timestamps.filter((time) => time >= Date.parse(phase.start) && time < Date.parse(phase.end))
     : timestamps;

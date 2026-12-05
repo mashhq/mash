@@ -4,9 +4,9 @@ import Icon from "$lib/components/Icon.svelte";
 import {
   type FocusChange,
   type ProjectPhase,
-  phaseEvidenceTime,
   phaseLabel,
   timelineDate,
+  timelineEvidenceTime,
   timelineRange,
 } from "../lib/projectTimeline";
 import { chatHref } from "../lib/route.svelte";
@@ -103,7 +103,7 @@ function restoreLabel(): void {
   <div class="conversations">
     {#each members.slice(0, evidenceLimit) as member, index (`${member.ref.source_id}:${member.ref.chat_id}:${member.ref.turn_id ?? index}`)}
       {@const source = result.provenance.sources.find((source) => source.id === member.ref.source_id)}
-      {@const observed = phaseEvidenceTime(member.timestamps, phase)}
+      {@const observed = timelineEvidenceTime(member.timestamps, phase, marker)}
       <a href={chatHref(member.ref.chat_id, source?.node ?? "", member.first_message_id ?? "", scope === "shared")}>
         <strong><span>{member.title || "Untitled conversation"}</span><Icon icon={ArrowSquareOutIcon} size={14} /></strong>
         <small>{observed === null ? "Undated" : `Observed ${timelineDate(new Date(observed).toISOString())}`} · {source?.node ?? member.ref.source_id}</small>

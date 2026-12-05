@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { projectTimelineResult } from "../stories/fixtures";
 import {
   parseProjectTimeline,
-  phaseEvidenceTime,
   phaseLabel,
+  timelineEvidenceTime,
   timelineRange,
 } from "./projectTimeline";
 import { defaultThemePresentation } from "./themeControls";
@@ -63,8 +63,19 @@ describe("project timeline evidence", () => {
     if (!phase) throw new Error("Missing phase fixture");
     const start = Date.parse(phase.start);
     const end = Date.parse(phase.end);
-    expect(phaseEvidenceTime([start - 86400000, end, start + 1000], phase)).toBe(start + 1000);
-    expect(phaseEvidenceTime([end], phase)).toBeNull();
+    expect(timelineEvidenceTime([start - 86400000, end, start + 1000], phase)).toBe(start + 1000);
+    expect(timelineEvidenceTime([end], phase)).toBeNull();
+  });
+  it("dates change evidence using the closest observation in a long turn", () => {
+    const marker = timeline?.markers[0];
+    if (!marker) throw new Error("Missing change fixture");
+    const period = Date.parse(marker.period);
+    const old = period - 90 * 86400000;
+    const previous = period - 2 * 86400000;
+    const current = period + 1000;
+    expect(timelineEvidenceTime([old, previous, current], null, marker)).toBe(current);
+    expect(timelineEvidenceTime([old, previous], null, marker)).toBe(previous);
+    expect(timelineEvidenceTime([], null, marker)).toBeNull();
   });
   it("restores the suggested label after reopening a renamed saved phase", () => {
     const phase = timeline?.phases[0];

@@ -150,7 +150,7 @@ function color(topic: string): string {
   .row-name span { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .row-name i { width: 8px; height: 8px; border-radius: var(--radius-round); flex: none; }
   .row-line { grid-column: 1 / -1; border-top: var(--border-divider); pointer-events: none; }
-  .timeline-chart :global(.phase-band) { align-self: center; min-width: 0; min-height: 46px; padding: 8px 10px; margin: 0 2px; display: flex; flex-direction: column; align-items: start; gap: 2px; overflow: hidden; background: var(--phase-color); color: var(--text-on-accent); z-index: 2; border-radius: var(--radius-5); text-align: left; box-shadow: none; }
+  .timeline-chart :global(.phase-band) { container-type: inline-size; align-self: center; min-width: 0; min-height: 46px; padding: 8px 10px; margin: 0 2px; display: flex; flex-direction: column; align-items: start; gap: 2px; overflow: hidden; background: var(--phase-color); color: var(--text-on-accent); z-index: 2; border-radius: var(--radius-5); text-align: left; box-shadow: none; }
   .timeline-chart :global(.phase-band[data-state="on"]) { background: var(--phase-color); color: var(--text-on-accent); outline: 2px solid var(--text-strong); outline-offset: 3px; }
   .timeline-chart :global(.phase-band strong), .timeline-chart :global(.phase-band small) { max-width: 100%; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
   .timeline-chart :global(.phase-band strong) { font-size: 12px; }
@@ -166,5 +166,8 @@ function color(topic: string): string {
   .activity-cell { grid-row: 1; display: flex; align-items: end; padding: 12px 2px; }
   .activity-cell i { display: block; width: 100%; border-radius: var(--radius-2) var(--radius-2) 0 0; }
   .activity-gap { grid-row: 1; margin-block: 12px; border: 1px dashed var(--line-strong); background: var(--surface-well); }
+  @container (max-width: 56px) {
+    .timeline-chart :global(.phase-band strong), .timeline-chart :global(.phase-band small) { visibility: hidden; }
+  }
   @media (max-width: 760px) { .timeline-chart { padding: 12px; } .axis { grid-template-columns: 1fr; } .axis > span { display: none; } .timeline-chart :global(.phase-grid) { display: none; } .activity { grid-template-columns: repeat(101, minmax(0, 1fr)); } .activity > span { display: none; } }
 </style>
