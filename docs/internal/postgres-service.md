@@ -1,10 +1,11 @@
 # One Mash service with PostgreSQL history
 
-PostgreSQL is the implemented service foundation. The next checkpoint evaluates
-an analytical extension, starting with `pg_duckdb`, against the existing protected
-query path. Production cutover follows performance, correctness and operational
-acceptance. The user's December 5 requirement makes database-managed multi-table
-transactions mandatory.
+PostgreSQL is the implemented service foundation. A bounded `pg_duckdb` evaluation
+found compatibility failures and slower execution for its tested month aggregate.
+The next checkpoint measures simpler native PostgreSQL queries through the
+existing protected views. Production cutover follows performance, correctness
+and operational acceptance. The user's December 5 requirement makes
+database-managed multi-table transactions mandatory.
 
 ## Decision and scope
 
@@ -42,13 +43,54 @@ pending-write journals, generation selection and delayed-write cleanup. That
 candidate has been retired under the transaction requirement. Its private
 benchmarks and prototype evidence remain available for architectural comparison.
 
-`pg_duckdb` is the first extension to evaluate. It can execute analytical reads
+`pg_duckdb` was the first extension evaluated. It can execute analytical reads
 over existing PostgreSQL tables using DuckDB's vectorized engine. Canonical data
 continues to reside in PostgreSQL. Read performance still depends on the physical
 tables, query shape and extension support. The extension's native DuckDB table
 features are outside this proposed deployment. [Official project](https://github.com/duckdb/pg_duckdb)
 
-### 1. Compatibility and authorization
+### Feasibility checkpoint
+
+The December 5 fixture used PostgreSQL 18 and `pg_duckdb` 1.2.2, pinned to the
+official container digest, with 4 GiB memory and two CPUs. Mash's existing
+authorization views, JSONB scope helpers and composite JSON result wrapper
+triggered fallback to PostgreSQL. A private adaptation used native row-level
+security, masked column grants, scalar scope parameters and scalar JSON output.
+
+That adaptation offloaded a month prompt-count query over 443 chats and 436,367
+messages. All fourteen requests matched the frozen source result, covering
+9,311 prompts from six agents. Six repeated requests per engine measured a
+median of 51 ms in native PostgreSQL and 288 ms with DuckDB execution. The measured
+request included authorization, a repeatable-read transaction, scalar output and
+cleanup. Service transport, provenance, warnings and concurrent readers require
+separate measurements. The fixture held a masked month projection, so the complete
+canonical layout also requires a controlled comparison.
+
+The extension reproduced a parallel-scan failure under the private authorization
+policy. Disabling PostgreSQL scan workers made that bounded test pass. Reused
+scope CTEs also caused planning failures. Integer division and an explicit integer
+cast produced different values across engines, and scalar JSON changed float and
+timestamp representations. These results prevent transparent integration into
+Mash's accepted PostgreSQL SQL contract. Ordinary forced execution can still fall
+back to PostgreSQL. [Planner implementation](https://github.com/duckdb/pg_duckdb/blob/v1.2.2/src/pgduckdb_hooks.cpp), [arithmetic issue](https://github.com/duckdb/pg_duckdb/issues/1098)
+
+Keep native PostgreSQL execution for the current implementation. Compare the
+existing agent-by-machine query with a simpler parameterized join on the real
+schema-17 rehearsal database, retaining the existing restricted reader and
+authorization views. Measure provenance, warnings and query execution separately.
+Verify exact results before extending a successful change to the full catalogue.
+The 51 ms fixture result motivates this investigation and establishes performance
+only for its measured selective aggregate.
+
+### 1. Query execution and authorization
+
+For native PostgreSQL, inspect the actual plans and parameter behavior before
+changing the query formulation. Preserve every selection dimension, undated
+coverage, memory eligibility, masking, output limit and transaction-bound scope.
+Compare selective aggregates, broad scans and joins on the complete rehearsal
+layout. Apply only changes with demonstrated result parity and measured benefit.
+
+Any further extension candidate follows the compatibility gate below.
 
 Pin a verified extension release, PostgreSQL major version and container digest
 in a disposable fixture. Reproduce the actual logical views, restricted reader,
