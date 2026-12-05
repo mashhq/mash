@@ -19,23 +19,6 @@ pub struct Request {
     pub operation: Operation,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum IndexMode {
-    #[default]
-    ProviderFiles,
-    LocalViews,
-}
-
-impl IndexMode {
-    pub const fn from_rebuild_flag(local_views: bool) -> Self {
-        if local_views {
-            Self::LocalViews
-        } else {
-            Self::ProviderFiles
-        }
-    }
-}
-
 /// Which admitted sources an index pass reads.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Reading {
@@ -49,17 +32,11 @@ pub enum Reading {
 
 #[derive(Debug, Clone, Default)]
 pub struct IndexRequest {
-    pub mode: IndexMode,
     pub full: bool,
     pub provider: Vec<Provider>,
     pub since_days: Option<u32>,
     pub all_history: bool,
     pub reading: Reading,
-    /// Watch passes queue publication instead of awaiting it, so a slow
-    /// network publisher never occupies the local indexing task.
-    pub defer_publication: bool,
-    /// Publish as a progressive baseline instead of a replacing snapshot.
-    pub backfill: Option<String>,
 }
 
 #[derive(Debug, Clone)]

@@ -104,16 +104,13 @@ impl Cli {
             }
             Command::Memory(arguments) => Operation::Records(arguments.into_list()?),
             Command::Index {
-                rebuild_local_views,
                 full,
                 provider,
                 since_days,
                 all_history,
                 reread,
-                backfill,
                 ..
             } => Operation::Index(IndexRequest {
-                mode: crate::core::IndexMode::from_rebuild_flag(rebuild_local_views),
                 full,
                 provider,
                 since_days,
@@ -123,8 +120,6 @@ impl Cli {
                 } else {
                     crate::core::Reading::Changed
                 },
-                defer_publication: false,
-                backfill,
             }),
             Command::Search {
                 query,
