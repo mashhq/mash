@@ -1,5 +1,5 @@
 ---
-source: app/silver/tests/snapshots.rs
+source: crates/mash-silver/src/native_tests/snapshots.rs
 expression: "read(parse_claude,\ninclude_str!(\"../../../fixtures/claude-native-tools-2.1.296.jsonl\"))"
 ---
 {

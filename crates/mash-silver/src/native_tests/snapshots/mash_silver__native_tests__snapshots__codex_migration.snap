@@ -1,5 +1,5 @@
 ---
-source: app/silver/tests/snapshots.rs
+source: crates/mash-silver/src/native_tests/snapshots.rs
 expression: "read(parse_codex, fixture)"
 ---
 {
