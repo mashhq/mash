@@ -8,6 +8,7 @@ fn analytics_topic_terms_preserve_old_results_and_measured_weights() {
     });
     let topic: analysis::Topic = serde_json::from_value(old.clone()).unwrap();
     assert!(topic.terms.is_empty());
+    assert!(matches!(topic.term_basis, analysis::TermBasis::Model));
 
     let mut measured = old;
     measured["terms"] = serde_json::json!([
@@ -18,6 +19,7 @@ fn analytics_topic_terms_preserve_old_results_and_measured_weights() {
     measured["signature"] = serde_json::Value::Null;
     measured["qualification"] = serde_json::Value::Null;
     measured["matched_units"] = serde_json::Value::Null;
+    measured["term_basis"] = serde_json::json!("model");
     assert_eq!(serde_json::to_value(topic).unwrap(), measured);
     for terms in [
         serde_json::json!([{"term": "", "weight": 0.1}]),
