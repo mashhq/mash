@@ -11,12 +11,14 @@ mkdir -p "$artifact_root"
 run_dir=$(mktemp -d "$artifact_root/smoke.XXXXXXXX")
 project="mash-smoke-$(date +%s)-$$"
 cp "$source_dir/compose.yaml" "$source_dir/Dockerfile" "$source_dir/entrypoint.sh" \
-    "$source_dir/server.toml" "$source_dir/.dockerignore" "$run_dir/"
+    "$source_dir/server.toml" "$source_dir/.dockerignore" \
+    "$source_dir/postgres-init.sh" "$run_dir/"
 mkdir "$run_dir/bin"
 cp "$1" "$run_dir/bin/mash-server"
 umask 077
 {
     printf 'MASH_POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+    printf 'MASH_ANALYTICS_POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
     printf 'MASH_QDRANT_KEY=%s\n' "$(openssl rand -hex 32)"
     printf 'MASH_NODE_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'MASH_BIND_ADDRESS=127.0.0.1\nMASH_PORT=0\n'
@@ -52,7 +54,28 @@ with open(sys.argv[1]) as source:
 assert schema["format_version"] == 1
 assert {"chats", "messages", "turns"} <= {table["name"] for table in schema["tables"]}
 PY
+check_query() {
+    printf '%s\n' '{"sql":"SELECT COUNT(*) AS chats FROM chats","parameters":{}}' |
+        "${compose[@]}" exec -T mash sh -ec '
+            curl --fail --silent --max-time 10 \
+              --header "Authorization: Bearer $MASH_NODE_TOKEN" \
+              --header "x-mash-group: personal" --header "x-mash-node: desktop" \
+              --header "Content-Type: application/json" --data @- \
+              http://127.0.0.1:8787/v1/analytics/query
+        ' > "$run_dir/query.json"
+    uv run --no-project python - "$run_dir/query.json" <<'PY'
+import json
+import sys
+with open(sys.argv[1]) as source:
+    result = json.load(source)
+assert result["columns"][0]["name"] == "chats"
+assert result["rows"] == [[0]]
+assert result["truncated"] is False
+PY
+}
+check_query
 # Restart every container with retained disk volumes, then repeat authenticated health.
 "${compose[@]}" down > "$run_dir/stop.log" 2>&1
 "${compose[@]}" up --wait --wait-timeout 180 > "$run_dir/restart.log" 2>&1
-echo 'Compose startup, authenticated API, analytical schema and restart passed.'
+check_query
+echo 'Compose startup, authenticated API, analytical schema, read-only query and restart passed.'

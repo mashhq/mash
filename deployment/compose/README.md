@@ -24,10 +24,17 @@ If your build uses `CARGO_TARGET_DIR`, copy the binary from that directory's
 `release` folder instead. This Compose directory builds a local container image
 from that binary.
 
-Run `openssl rand -hex 32` three times and put the results in `.env`, one each
-for `MASH_POSTGRES_PASSWORD`, `MASH_QDRANT_KEY` and `MASH_NODE_TOKEN`.
-Keep the PostgreSQL password hexadecimal so it works in the connection URL.
+Run `openssl rand -hex 32` four times and put the results in `.env`, one each
+for `MASH_POSTGRES_PASSWORD`, `MASH_ANALYTICS_POSTGRES_PASSWORD`,
+`MASH_QDRANT_KEY` and `MASH_NODE_TOKEN`.
+Keep the PostgreSQL passwords hexadecimal so they work in the connection URLs.
 The initial machine is named `desktop` in the `personal` group.
+
+PostgreSQL creates a separate `mash_analytics_reader` login when it initializes
+the history volume. Mash grants that login access to the authorized analytical
+views during its schema setup. Keep its password distinct from the main
+database password. Changing either password in `.env` for an existing volume
+also requires updating that PostgreSQL login's password.
 
 ## Start Mash
 
@@ -100,6 +107,7 @@ starting services.
 For disposable startup and restart acceptance with a built server, run
 `bash deployment/compose/smoke.sh /absolute/path/to/mash-server`.
 It uses a unique Compose project and random credentials, checks authentication
-and the analytical schema, then removes its containers and volumes.
+and the analytical schema, runs an analytical query before and after restart,
+then removes its containers and volumes.
 Set `MASH_COMPOSE_ARTIFACTS` to choose where its logs and temporary build files
 are kept. On Xenia, run this script through `agent-test`.

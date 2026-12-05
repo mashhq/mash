@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 TEST_ENV = {
     "MASH_POSTGRES_PASSWORD": "1" * 64,
+    "MASH_ANALYTICS_POSTGRES_PASSWORD": "4" * 64,
     "MASH_QDRANT_KEY": "2" * 64,
     "MASH_NODE_TOKEN": "3" * 64,
     "MASH_BIND_ADDRESS": "127.0.0.1",
@@ -84,6 +85,7 @@ class ComposeContract(unittest.TestCase):
         environment = services["mash"]["environment"]
         for field in (
             "database_url_env",
+            "analytics_database_url_env",
             "qdrant_url_env",
             "qdrant_grpc_url_env",
             "qdrant_api_key_env",
@@ -92,6 +94,24 @@ class ComposeContract(unittest.TestCase):
         self.assertTrue(
             environment[self.config["database_url_env"]].endswith("?sslmode=disable")
         )
+        reader_url = environment[self.config["analytics_database_url_env"]]
+        self.assertEqual(
+            reader_url,
+            "postgresql://mash_analytics_reader:"
+            + TEST_ENV["MASH_ANALYTICS_POSTGRES_PASSWORD"]
+            + "@postgres:5432/mash?sslmode=disable",
+        )
+        self.assertEqual(
+            services["postgres"]["environment"]["MASH_ANALYTICS_POSTGRES_PASSWORD"],
+            TEST_ENV["MASH_ANALYTICS_POSTGRES_PASSWORD"],
+        )
+        bootstrap = next(
+            volume
+            for volume in services["postgres"]["volumes"]
+            if volume["target"] == "/docker-entrypoint-initdb.d/mash-analytics.sh"
+        )
+        self.assertEqual(Path(bootstrap["source"]), ROOT / "postgres-init.sh")
+        self.assertTrue(bootstrap["read_only"])
         self.assertEqual(services["postgres"]["image"], "postgres:17-bookworm")
         self.assertEqual(services["qdrant"]["image"], "qdrant/qdrant:v1.20.0")
         self.assertEqual(
@@ -102,7 +122,12 @@ class ComposeContract(unittest.TestCase):
             self.assertEqual(dependency["condition"], "service_healthy")
 
     def test_credentials_are_required(self) -> None:
-        for name in ("MASH_POSTGRES_PASSWORD", "MASH_QDRANT_KEY", "MASH_NODE_TOKEN"):
+        for name in (
+            "MASH_POSTGRES_PASSWORD",
+            "MASH_ANALYTICS_POSTGRES_PASSWORD",
+            "MASH_QDRANT_KEY",
+            "MASH_NODE_TOKEN",
+        ):
             result = compose_config(missing=name)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(name, result.stderr)
