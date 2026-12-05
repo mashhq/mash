@@ -3,9 +3,11 @@
 PostgreSQL is the implemented service foundation. A bounded `pg_duckdb` evaluation
 found compatibility failures and slower execution for its tested month aggregate.
 Native query simplification has improved machine aggregates through the existing
-protected views. Duration and text queries remain under investigation. Production
-cutover follows performance, correctness
-and operational acceptance. The user's December 5 requirement makes
+protected views and reduced turn-selection cost. The combined implementation has
+passed functional, browser, operational and bounded concurrent-load checks.
+The final load measurement records substantial tail latency under four readers.
+Production cutover requires the source inventory and rollback procedure below.
+The user's December 5 requirement makes
 database-managed multi-table transactions mandatory.
 
 ## Decision and scope
@@ -108,12 +110,8 @@ undated counts and warnings. Agent-by-machine requests improved as follows.
 | Full history | 11.18–13.98 seconds | 563–687 ms |
 
 The working-session SDK method returned 109 week-scoped rows in 608 ms and matched
-its previous source-join formulation. Two repetitions provide a checkpoint, with
-tail latency and concurrent load requiring further measurement. Month tool-duration
-queries still took 2.11–2.26 seconds and literal-text queries 8.08–8.10 seconds.
-Full-history turn duration took 18.48–18.53 seconds, tool duration 7.89–11.29 seconds,
-and literal-text queries 13.59–30.76 seconds. Current execution plans will determine
-the next optimization, preserving each query's result and selection semantics.
+its previous source-join formulation. Those two-repetition measurements preceded
+the prepared-plan, turn-selection and fixed-catalogue changes below.
 
 Two subsequent changes preserve the native transaction and authorization
 boundaries. Analytical sessions now select a custom prepared plan for each scope.
@@ -124,18 +122,106 @@ restores the connection's ordinary settings and removes its authorization.
 Turn selection now qualifies the chat once and checks protected message membership
 through the physical turn key. The database's same-chat foreign key supports this
 simplification. Two full-history probes measured 457–531 ms for the query and
-489–588 ms including provenance and warning checks. These are database-path
-measurements, with SDK and concurrent-load measurements still pending. Focused
+489–588 ms including provenance and warning checks. These database-path probes
+preceded the complete SDK checkpoint. Focused
 PostgreSQL regressions cover empty and null selections, duplicate IDs across
 machines, metadata filters, date bounds, undated messages and selected turns.
 
-A four-reader HTTP regression recorded 148 complete committed-state observations
+The fixed session-duration catalogue query groups by machine and chat identity.
+The fixed PostgreSQL-mention query includes the existing `has_dialogue` flag
+before its unchanged literal text predicate. Complete catalogue comparisons
+preserve the frozen answers. These changes apply to the measured catalogue.
+User-provided SQL retains its submitted semantics.
+
+The combined-build four-reader HTTP regression recorded 148 complete committed-state observations
 while ingestion, source correction, competing memory edits and forgetting ran.
 Every reader overlapped mutation requests, with four reader requests outstanding
 at peak. It also checks late upload completion and repeated deletion. The test
 observes client request intervals. Database execution overlap is unobserved.
-This checkpoint used the preceding service binary, so combined-build acceptance
-remains part of the final gate.
+The service's ordinary two-query admission limit remains in effect.
+
+### Combined functional acceptance
+
+The December 6 stable gate passed all 1,251 main Rust tests, documentation tests,
+Clippy and installation/deployment fixtures. All 66 disposable PostgreSQL
+contracts passed, including authorization, cancellation, memory conflicts,
+archive admission, NUL preservation and migration restart by a non-superuser
+database owner. The 387 Python tests and 562 frontend tests passed, with frontend
+lint, unused-code checks, type checking and build.
+
+All 41 distinct authenticated service cases have passing evidence. Forty passed
+in the complete group. The 10,001-message exact-search fixture exceeded the
+default 60-second test limit and passed in 66.186 seconds under the existing
+120-second CI profile, with zero retries. The owned lifecycle case covers graceful
+restart, process/database SIGKILL, quiescent backup/restore, deliberate Qdrant
+loss and search replay, including forgotten-history preservation.
+
+Two independently configured clients completed native ingestion, cross-machine
+queries, search, transcript reads and export on internal-only Docker networks.
+Both clients recovered after the stack restarted with retained volumes. The
+service and clients lacked an external route. This Linux x86_64 fixture used
+model-free lexical search, while the service suite separately exercised installed
+real models. Native macOS/Windows service execution remains outside this host's
+evidence. Platform CI and supervisor-double checks retain their recorded scope.
+
+Desktop Chromium and phone WebKit flows cover the service-backed dashboard.
+The final iPhone-sized WebKit run exercised nine actual analytical requests,
+verified machine provenance and reported no browser errors. The final frozen
+runtime also passed all 27 week/month/full-history catalogue comparisons exactly.
+Each comparison includes answers, column types, scope, source revisions, warnings
+and coverage. The approved single-cell FLOAT8 interpolation exception was unused.
+
+### Final concurrent-load measurement
+
+Four independent SDK readers completed five rotated passes over nine queries and
+three history windows while a synthetic writer ingested native history and
+changed memories. All 540 results matched the frozen answers and metadata
+exactly, with 20 observations per query/window and no FLOAT8 exception used.
+Every read overlapped an index or memory request. The read window lasted
+416.718 seconds, yielding 1.296 successful queries per second. Overall median
+latency was 2.168 seconds and p95 was 8.750 seconds.
+
+Each table cell gives median / p95 latency in seconds, measured from SDK call
+entry through the validated result, including CLI/HTTP and admission waiting.
+P95 uses the nineteenth ordered observation of twenty.
+
+| Query | Week | Month | Full history |
+| --- | --- | --- | --- |
+| Prompts by agent | 1.36 / 4.07 | 2.89 / 5.15 | 1.76 / 5.07 |
+| Agent and machine | 1.34 / 3.18 | 2.33 / 3.90 | 1.89 / 4.80 |
+| Response verbosity | 1.44 / 3.20 | 2.31 / 6.93 | 2.17 / 3.93 |
+| Model usage | 0.96 / 2.67 | 1.66 / 4.72 | 2.56 / 5.95 |
+| Session duration | 1.73 / 5.68 | 1.56 / 6.23 | 2.81 / 4.38 |
+| Turn duration | 1.24 / 3.63 | 2.33 / 3.62 | 5.11 / 12.22 |
+| Tool duration | 1.97 / 4.78 | 4.04 / 5.58 | 7.82 / 9.54 |
+| PostgreSQL mentions | 1.52 / 5.27 | 2.71 / 4.82 | 7.46 / 10.72 |
+| Daily prompting | 1.32 / 7.37 | 2.27 / 5.06 | 1.63 / 3.55 |
+
+The writer completed its seed and twenty append/correction indexes, including
+one admitted index that drained after the read window. Nineteen complete memory
+cycles created, revised and forgot a cited record. All writes succeeded, with
+one deliberately stale revision returning the expected HTTP 409. Whole-index
+latency had a median of 18.624 seconds and p95 of 34.705 seconds, including native
+parsing, upload and search projection. Memory creation median / p95 was
+20 / 37 ms, revision was 236 / 3,443 ms, and forgetting was 233 / 2,852 ms.
+The writer used a separate group so real-history answers stayed fixed. The
+four-reader committed-state regression separately verifies changing selected data.
+
+PostgreSQL had a 4 GiB, two-CPU limit and Qdrant a 1 GiB, one-CPU limit. Fresh
+cgroup peaks, including startup and warm-up, were 2,905,169,920 bytes for
+PostgreSQL and 738,840,576 bytes for Qdrant. The client/service test cgroup peaked
+at 146,829,312 bytes. There were no OOM events or deadlock/conflict increments.
+One transaction-ID lock wait was sampled. PostgreSQL experienced CPU throttling
+under its configured limit. Backend I/O counters were available. Client-only
+I/O accounting was unavailable and is recorded as an observational limitation.
+The host also ran unrelated workloads, recorded in the private measurement.
+
+This workload establishes exact answers, bounded completion and write progress.
+Its month-query p95 values exceed the proposed 500 ms interaction target.
+Full-history text/tool scans and concurrent tail latency remain performance
+limitations. The private evidence is retained under
+`postgres-migration/mixed-four-reader-sI85TQTw`, run
+`48007443107344f09ab8373d9520a97e`, in `mash-artifacts`.
 
 ### 1. Query execution and authorization
 
@@ -206,10 +292,9 @@ boundary and preserved source inventory.
 
 The current PostgreSQL rehearsal has migrated approximately 1.619 million
 messages across four machines, with independent canonical archive parity after
-the compact-metadata migration. The preceding two-repetition SDK checkpoint
-showed month-query outliers around 2–9 seconds and full-history outliers up to
-34 seconds. The newer machine-column checkpoint above records the implemented
-improvement and remaining slow queries.
+the compact-metadata migration. Its captured source copies lack some historical
+source-contribution identities and parent-only ancestry. The conversion retains
+the available canonical facts, and the original source archives remain recoverable.
 
 ## Architecture
 

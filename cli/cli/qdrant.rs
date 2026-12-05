@@ -19,7 +19,7 @@ pub(super) enum QdrantCommand {
     Install,
     /// Stop and remove the Qdrant service that `mash qdrant install` set up.
     Uninstall {
-        /// Also delete Qdrant's data (Mash's search views; `mash index` rebuilds them from the index).
+        /// Also delete Qdrant search data.
         #[arg(long)]
         delete_storage: bool,
     },

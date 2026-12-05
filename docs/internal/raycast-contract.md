@@ -19,7 +19,7 @@ The extension does three things with Mash, and nothing else:
   lists every argument list it runs: the streamed search (every machine, or
   this machine with subagent chats), the latest chats, a message with its
   surroundings (from this machine or another), and memory (this machine, or
-  the shared index page by page). `answers` lists the fields it reads from
+  every connected machine page by page). `answers` lists the fields it reads from
   each answer and from an error.
 - **It names itself.** `environment` is what it sets on every command:
   `MASH_CLIENT=raycast`, which the usage log records as the caller.
@@ -55,10 +55,10 @@ everything inside it. CI runs all four when the file changes
 
 Two limits to know:
 
-- The commands that read another machine need a shared index, which the test
-  index has not joined. For those, the test checks that Mash accepts the
-  arguments and answers with an error in the contract's shape, not the rows.
-  The rows have the same shape as on this machine, which is checked.
+- Requests for a machine outside the fixture service's membership check the
+  released error shape and argument acceptance. Successful requests check
+  populated rows against the contract. The fixture uses PostgreSQL and Qdrant
+  through the Mash service.
 - The tests run the current extension against the current Mash. They do not
   run an old release of one against the other; the rules below are what keeps
   old copies working.

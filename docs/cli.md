@@ -83,7 +83,7 @@ them may change.
 | `session` | One MCP connection's calls. |
 | `pid`, `build` | The Mash process and the build that served it. |
 | `project` | The working directory a command ran in. |
-| `node` | This machine: its name in a shared index, or else its host name. |
+| `node` | This machine's configured service identity, or its host name before a connection is configured. |
 | `platform` | The operating system and processor, such as `linux-x86_64`. |
 | `caller_session` | The calling agent's own ID for its session, for commands and tool calls made by Claude Code or Codex. It is the ID in that agent's history, so it names the chat the call came from. Empty for the dashboard. |
 | `details` | JSON text of what Mash noted while it served the call, described below. Empty for calls recorded before Mash kept it. |

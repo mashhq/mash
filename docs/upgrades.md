@@ -117,7 +117,9 @@ Keep PostgreSQL major-version upgrades separate from a Mash binary update.
 Back up its persistent volume and follow PostgreSQL's supported migration
 procedure for the chosen versions.
 
-### Upgrade a shared index
+<span id="upgrade-a-shared-index"></span>
+
+### Upgrade the Mash service
 
 The same service procedure applies to one machine or several. Upgrade the
 Mash service and every client to compatible releases. A portable export covers

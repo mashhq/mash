@@ -211,8 +211,8 @@ pub(super) enum Command {
     /// Run one read-only query over canonical history in the Mash service.
     ///
     /// Use --request for the typed contract (target, filter, `group_by`, order,
-    /// limit) or --sql for a read-only SQL escape hatch. Stable views are
-    /// chats, messages and documents.
+    /// limit) or --sql for a read-only SQL query. Logical views are `sources`,
+    /// `chats`, `messages`, `turns`, `tool_calls`, `memories` and `evidence`.
     Query(analytics::Query),
     /// Export this machine's canonical history to a new private directory.
     Export { directory: PathBuf },

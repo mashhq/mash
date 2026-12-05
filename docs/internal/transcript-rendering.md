@@ -178,7 +178,7 @@ Text parsing is a stopgap. The durable fix is for those importers to emit
   later page, fetch those results by `call_id` so a row is never split.
 - Send a bounded output tail with omitted counts. Load full output on request by
   message ID. Message size must not decide the transcript's response size.
-- Shared chats use the same projection, because shared silver has the same schema.
+- Chats from every machine use the same service-owned history schema and projection.
 
 ## Rendering
 

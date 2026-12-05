@@ -55,7 +55,9 @@ treat a photo of the code like a password. The token is in the URL fragment,
 which the browser keeps out of the page request. The dashboard clears the
 fragment from the browser address before it signs in.
 
-## Serve a shared index
+<span id="serve-a-shared-index"></span>
+
+## Read history from your Mash service
 
 Configure the dashboard host's [service connection](shared-index.md).
 The dashboard uses its machine token to read the group's retained history.
