@@ -21,6 +21,7 @@ mod service;
 mod skill;
 mod usage;
 mod view;
+mod view_fixture;
 mod workflows;
 
 #[tokio::test]
@@ -221,9 +222,8 @@ async fn qdrant_indexing_streams_correlated_progress_before_the_tool_result() {
     let config = dir.path().join("config.toml");
     let database = dir.path().join("index.sqlite3");
     let models = dir.path().join("models");
-    std::fs::write(&config, "version = 1\nproviders = {}\n").unwrap();
-    let qdrant_url = crate::views::local::test_support::configure(&config);
-    let configuration = crate::config::load(Some(&config)).unwrap();
+    let backend = mash_server::test_support::Service::start(dir.path()).await;
+    std::fs::write(&config, backend.configuration()).unwrap();
     install_test_marker(&models);
     let server = Mash {
         runtime: None,
@@ -272,7 +272,7 @@ async fn qdrant_indexing_streams_correlated_progress_before_the_tool_result() {
             assert_eq!(message["id"], 2);
             assert_ne!(message["result"]["isError"], true);
             assert_eq!(
-                message["result"]["structuredContent"]["indexed_messages"],
+                message["result"]["structuredContent"]["uploaded_sources"],
                 0
             );
             break;
@@ -321,14 +321,12 @@ async fn qdrant_indexing_streams_correlated_progress_before_the_tool_result() {
     };
     assert_eq!(result["id"], 4);
     assert_ne!(result["result"]["isError"], true, "{result}");
-    assert_eq!(result["result"]["structuredContent"]["indexed_messages"], 0);
+    assert_eq!(result["result"]["structuredContent"]["uploaded_sources"], 0);
     drop(write);
     drop(read);
     server.waiting().await.unwrap();
-    let local = crate::views::local::Local::open(&database, &configuration)
-        .await
-        .unwrap();
-    crate::views::local::test_support::cleanup(&local, &qdrant_url).await;
+    assert!(!database.exists());
+    backend.cleanup().await;
 }
 
 #[test]
@@ -369,3 +367,4 @@ fn the_lean_set_offers_only_tools_that_find_and_read() {
 }
 
 mod discovery;
+mod empty;

@@ -7,6 +7,13 @@ pub(super) struct Fixture {
 }
 
 impl Fixture {
+    pub(super) async fn client(&self) -> rmcp::service::RunningService<rmcp::RoleClient, ()> {
+        let server = self.mash.clone();
+        let (server_io, client_io) = tokio::io::duplex(64 * 1024);
+        tokio::spawn(async move { server.serve(server_io).await.unwrap().waiting().await });
+        ().serve(client_io).await.unwrap()
+    }
+
     pub(super) async fn start(
         directory: &std::path::Path,
         router: axum::Router,

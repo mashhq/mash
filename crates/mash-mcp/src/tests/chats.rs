@@ -117,55 +117,45 @@ async fn real_models_thread_discovery_and_scoped_messages() {
 #[tokio::test]
 async fn sdk_lists_metadata_without_model_or_mutation_permits() {
     let directory = tempfile::tempdir().unwrap();
-    let config = directory.path().join("config.toml");
-    std::fs::write(&config, "version = 1\nproviders = {}\n").unwrap();
-    let database = directory.path().join("index.sqlite3");
-    let models = directory.path().join("models");
-    let mut storage = crate::storage::Storage::open_writer(&database).unwrap();
-    storage
-        .replace_chat(&crate::silver::Chat {
-            id: "orientation".into(),
-            provider: Provider::Codex,
-            title_origin: None,
-            timestamp_origins: None,
-            claude_lineage: None,
-            origin: mash_silver::subagent::Origin::default(),
-            source: crate::silver::SourceIdentity::file("history"),
-            title: Some("cBioPortal migration".into()),
-            project: Some("/work/cbioportal".into()),
-            repository: None,
-            created_at: Some(1000),
-            updated_at: Some(3000),
-            messages: Vec::new().into(),
-        })
-        .unwrap();
-    storage.commit_writer().unwrap();
-    let server = Mash {
-        runtime: None,
-        paths: Arc::new(Paths {
-            config: Some(config),
-            db: Some(database),
-            models_dir: Some(models.clone()),
-        }),
-        gate: Arc::new(tokio::sync::Mutex::new(())),
-        model_work: Arc::new(tokio::sync::Semaphore::new(1)),
-    };
-    let gate = server.gate.clone();
-    let models_gate = server.model_work.clone();
-    let mutation = gate.lock().await;
-    let model = models_gate.acquire().await.unwrap();
-    let (server_io, client_io) = tokio::io::duplex(64 * 1024);
-    let serving = tokio::spawn(async move { server.serve(server_io).await.unwrap() });
-    let client = ().serve(client_io).await.unwrap();
-    let server = serving.await.unwrap();
+    let queries = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let captured = queries.clone();
+    let router = axum::Router::new().route(
+        "/v1/chats",
+        axum::routing::post(
+            move |axum::Json(request): axum::Json<crate::chat_catalog::Request>| {
+                captured.lock().unwrap().push(request);
+                async {
+                    axum::Json(crate::chat_catalog::Page {
+                        chats: vec![crate::chat_catalog::Chat {
+                            chat_id: "orientation".into(),
+                            provider: Provider::Codex,
+                            node_id: "machine".into(),
+                            metadata: crate::search_results::ChatMetadata {
+                                title: Some("cBioPortal migration".into()),
+                                project: Some("/work/cbioportal".into()),
+                                created_at: Some(1000),
+                                updated_at: Some(3000),
+                                ..Default::default()
+                            },
+                            first_message_id: None,
+                            subagents: 0,
+                        }],
+                        next_offset: None,
+                    })
+                }
+            },
+        ),
+    );
+    let fixture = service::Fixture::start(directory.path(), router, "").await;
+    let mutation = fixture.mash.gate.lock().await;
+    let client = fixture.client().await;
     let result = tokio::time::timeout(
         crate::test_support::HANG_GUARD,
         client.call_tool(
             CallToolRequestParams::new("list_chats").with_arguments(
                 json!({
                     "provider":["codex"], "title_contains":"CBIOportal", "after":2,
-                    "sort":"title", "direction":"asc", "limit":1, "local":true,
-                    "diagnostics":true
+                    "sort":"title", "direction":"asc", "limit":1, "diagnostics":true
                 })
                 .as_object()
                 .unwrap()
@@ -176,22 +166,26 @@ async fn sdk_lists_metadata_without_model_or_mutation_permits() {
     .await
     .unwrap()
     .unwrap();
-    assert_ne!(result.is_error, Some(true));
+    assert_ne!(result.is_error, Some(true), "{result:?}");
     let body = result.structured_content.unwrap();
     assert_eq!(body["chats"][0]["chat_id"], "orientation");
     assert_eq!(body["chats"][0]["provider"], "codex");
     assert_eq!(body["chats"][0]["updated_at"], 3000);
-    assert_eq!(body["chats"][0]["node_id"], "local");
+    assert_eq!(body["chats"][0]["node_id"], "machine");
     assert_eq!(body["next_offset"], json!(null));
-    assert_eq!(
-        body["diagnostics"]["selected_artifacts"],
-        json!(["metadata"])
-    );
-    assert_eq!(body["diagnostics"]["completed_sources"], json!(["local"]));
-    assert_eq!(body["diagnostics"]["stages"][0]["stage"], "local-metadata");
-    assert_eq!(body["diagnostics"]["stages"][1]["stage"], "metadata-merge");
-    assert!(!models.exists());
-    drop(model);
+    assert_eq!(body["diagnostics"]["returned_results"], 1);
+    {
+        let queries = queries.lock().unwrap();
+        assert_eq!(queries.len(), 1);
+        assert_eq!(queries[0].provider, [Provider::Codex]);
+        assert_eq!(queries[0].title_contains.as_deref(), Some("CBIOportal"));
+        assert_eq!(queries[0].after, Some(2));
+        assert_eq!(queries[0].limit, 1);
+        assert_eq!(serde_json::to_value(queries[0].sort).unwrap(), "title");
+        assert_eq!(serde_json::to_value(queries[0].direction).unwrap(), "asc");
+    }
+    assert!(!directory.path().join("missing-models").exists());
+    assert!(!directory.path().join("index.sqlite3").exists());
     drop(mutation);
     for arguments in [
         json!({"limit":0}),
@@ -207,6 +201,6 @@ async fn sdk_lists_metadata_without_model_or_mutation_permits() {
             .unwrap();
         assert_eq!(response.is_error, Some(true));
     }
+    assert_eq!(queries.lock().unwrap().len(), 1);
     client.cancel().await.unwrap();
-    server.cancel().await.unwrap();
 }

@@ -58,6 +58,9 @@ impl Store {
             .into_keys()
             .filter(|node_id| !(input.exclude_self && node_id == &identity.node_id))
             .collect::<Vec<_>>();
+        // A compatible collection can answer an empty canonical history before
+        // this group has committed its first source.
+        let empty_history = nodes.is_empty();
         let checked = fan_out(nodes, |node_id| {
             let node = Identity {
                 node_id: node_id.clone(),
@@ -80,7 +83,7 @@ impl Store {
             }
         })
         .await?;
-        let initialized = checked.iter().any(Option::is_some);
+        let initialized = empty_history || checked.iter().any(Option::is_some);
         Ok(Searchable {
             nodes: checked
                 .into_iter()

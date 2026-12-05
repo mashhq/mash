@@ -38,7 +38,7 @@ async fn superseded_mcp_checks_admission_after_the_mutation_gate() {
 }
 
 #[tokio::test]
-async fn record_waits_boundedly_for_the_writer_and_rechecks_the_runtime_after() {
+async fn record_waits_boundedly_for_mutation_admission_and_rechecks_the_runtime() {
     let root = tempfile::tempdir().unwrap();
     let executable = root.path().join("mash");
     std::fs::write(&executable, "running").unwrap();
@@ -59,24 +59,21 @@ async fn record_waits_boundedly_for_the_writer_and_rechecks_the_runtime_after() 
         .unwrap()
     };
     let never = std::future::pending::<()>;
-    let pass = crate::storage::admission::acquire(&database).unwrap();
-    // A pass outlasting the bound yields a retryable error asking for a retry.
+    let pass = server.gate.lock().await;
+    // Another mutation outlasting the bound yields a retryable error.
     let error = server
         .record_within(mutation(), std::time::Duration::from_millis(250), never())
         .await
         .unwrap_err();
     assert_eq!(error.error.kind, crate::ErrorKind::IndexBusy);
     assert!(error.error.retryable);
-    assert!(error.error.message.contains("retry this call"));
-    // So does an in-process mutation holding the MCP gate.
-    let gate = server.gate.lock().await;
-    let error = server
-        .record_within(mutation(), std::time::Duration::from_millis(250), never())
-        .await
-        .unwrap_err();
-    assert_eq!(error.error.kind, crate::ErrorKind::IndexBusy);
-    drop(gate);
-    // The executable is replaced while record waits for the pass: once
+    assert!(
+        error
+            .error
+            .message
+            .contains("retry with the same operation_id")
+    );
+    // The executable is replaced while record waits for admission: once
     // admitted, the superseded runtime refuses the write.
     let waiting = server.record_within(mutation(), std::time::Duration::from_secs(60), never());
     tokio::pin!(waiting);

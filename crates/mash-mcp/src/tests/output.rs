@@ -3,52 +3,43 @@ use super::*;
 #[tokio::test]
 async fn schema_mismatch_guidance_reaches_mcp_even_with_freshness_warnings_disabled() {
     let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join("silver.sqlite3");
-    let config = directory.path().join("config.toml");
-    std::fs::write(
-        &config,
-        "version=1\nproviders={}\n[views.query]\nfreshness_warnings=false\n",
-    )
-    .unwrap();
-    let server = Mash {
-        runtime: None,
-        paths: Arc::new(Paths {
-            config: Some(config),
-            db: Some(database.clone()),
-            models_dir: Some(directory.path().join("models")),
+    let guidance = "Mash and the service use incompatible schemas. Upgrade Mash and the service, then reconnect Mash MCP.";
+    let router = axum::Router::new().route(
+        "/v1/search",
+        axum::routing::post(move || async move {
+            (
+                axum::http::StatusCode::CONFLICT,
+                axum::Json(crate::AppError::new(
+                    5,
+                    crate::ErrorKind::SchemaIncompatible,
+                    "untrusted server detail password=private-error-canary",
+                    false,
+                )),
+            )
         }),
-        gate: Arc::new(tokio::sync::Mutex::new(())),
-        model_work: Arc::new(tokio::sync::Semaphore::new(1)),
-    };
-    for (version, guidance) in [
-        (1, "mash import --keep-identity"),
-        (i32::MAX, "Reconnect Mash MCP"),
-    ] {
-        let connection = rusqlite::Connection::open(&database).unwrap();
-        connection
-            .pragma_update(None, "user_version", version)
-            .unwrap();
-        drop(connection);
-        let before = std::fs::read(&database).unwrap();
-        for detail in [Detail::Compact, Detail::Extended] {
-            let request: Search = serde_json::from_value(json!({
-                "query": "recent chat", "intent": "exact-mention", "local": true
-            }))
-            .unwrap();
-            let result = server.execute_detailed(request.operation(), detail).await;
-            assert_eq!(result.is_error, Some(true));
-            let data = result.structured_content.unwrap();
-            assert_eq!(data["error"]["kind"], "schema-incompatible");
-            assert!(
-                data["error"]["message"]
-                    .as_str()
-                    .unwrap()
-                    .contains(guidance)
-            );
-            assert!(result.content[0].as_text().unwrap().text.contains(guidance));
-            assert_eq!(std::fs::read(&database).unwrap(), before);
-        }
+    );
+    let fixture = service::Fixture::start(
+        directory.path(),
+        router,
+        "[views.query]\nfreshness_warnings=false\n",
+    )
+    .await;
+    for detail in [Detail::Compact, Detail::Extended] {
+        let request: Search = serde_json::from_value(json!({
+            "query": "recent chat", "intent": "exact-mention"
+        }))
+        .unwrap();
+        let result = fixture
+            .mash
+            .execute_detailed(request.operation(), detail)
+            .await;
+        assert_eq!(result.is_error, Some(true));
+        let data = result.structured_content.unwrap();
+        assert_eq!(data["error"]["kind"], "schema-incompatible");
+        assert_eq!(data["error"]["message"], guidance);
+        assert!(result.content[0].as_text().unwrap().text.contains(guidance));
     }
+    assert!(!directory.path().join("silver.sqlite3").exists());
 }
 
 #[test]
@@ -113,18 +104,12 @@ fn presentation_bytes(response: &CallToolResult) {
 )]
 async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
     let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join("silver.sqlite3");
+    let backend = mash_server::test_support::Service::start(directory.path()).await;
     let config = directory.path().join("config.toml");
-    std::fs::write(
-        &config,
-        "version=1\nproviders={}\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n",
-    )
-    .unwrap();
+    std::fs::write(&config, backend.configuration()).unwrap();
     let text = format!("{}needle {}", "界 ".repeat(500), "終 ".repeat(400));
-    let mut writer = crate::storage::Storage::open_writer(&database).unwrap();
-    writer.begin_silver_scan(Provider::Codex).unwrap();
-    writer
-        .replace_chat(&crate::silver::Chat {
+    backend
+        .seed(&crate::silver::Chat {
             id: "thread".into(),
             provider: Provider::Codex,
             source: crate::silver::SourceIdentity::file("fixture"),
@@ -136,7 +121,7 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
             repository: None,
             title: Some("needle discussion".into()),
             created_at: Some(1),
-            updated_at: Some(2),
+            updated_at: Some(1),
             messages: vec![crate::silver::NormalizedMessage {
                 id: "message".into(),
                 ordinal: 0,
@@ -150,17 +135,12 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
             }]
             .into(),
         })
-        .unwrap();
-    writer.finish_silver_scan(Provider::Codex, true).unwrap();
-    writer.finish_silver_ingestion().unwrap();
-    writer.commit_writer().unwrap();
-    drop(writer);
-    let (gold, url) = crate::views::local::test_support::lexical(&database, &config).await;
+        .await;
     let server = Mash {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(database),
+            db: None,
             models_dir: Some(directory.path().join("missing-models")),
         }),
         gate: Arc::default(),
@@ -175,7 +155,12 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
             CallToolRequestParams::new(name).with_arguments(arguments.as_object().unwrap().clone()),
         )
     };
-    let compact = call("search",json!({"query":"needle","intent":"exact-mention","unit":"messages","local":true,"diagnostics":true})).await.unwrap();
+    let compact = call(
+        "search",
+        json!({"query":"needle","intent":"exact-mention","unit":"messages","diagnostics":true}),
+    )
+    .await
+    .unwrap();
     assert_ne!(compact.is_error, Some(true), "{compact:?}");
     let readable = compact.content[0].as_text().unwrap().text.clone();
     assert!(readable.starts_with("Mash search"));
@@ -193,7 +178,12 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
     assert_eq!(hit["content_truncated"], true);
     assert!(hit["content"].as_str().unwrap().contains("needle"));
     assert!(compact["diagnostics"].is_object());
-    let full = call("search",json!({"query":"needle","intent":"exact-mention","unit":"messages","local":true,"detail":"extended"})).await.unwrap();
+    let full = call(
+        "search",
+        json!({"query":"needle","intent":"exact-mention","unit":"messages","detail":"extended"}),
+    )
+    .await
+    .unwrap();
     assert!(
         full.content[0]
             .as_text()
@@ -206,7 +196,7 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
     assert_eq!(full["results"][0]["content"], text);
     assert!(full["results"][0].get("fusion_score").is_some());
     assert_eq!(hit["lookup"], full["results"][0]["lookup"]);
-    assert!(hit["lookup"]["view"].get("shared").is_none());
+    assert_eq!(hit["lookup"]["view"]["shared"], "machine");
     assert_eq!(text_lookup, hit["lookup"]["view"]);
     let view = call("view", text_lookup).await.unwrap();
     assert!(
@@ -239,7 +229,7 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
     );
     let threads = call(
         "search",
-        json!({"query":"needle", "intent":"exact-mention", "local":true, "unit":"chats"}),
+        json!({"query":"needle", "intent":"exact-mention",  "unit":"chats"}),
     )
     .await
     .unwrap()
@@ -252,12 +242,12 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
         anchored.structured_content.unwrap()["messages"][0]["content"],
         text
     );
-    let listed = call("list_chats", json!({"local":true,"detail":"extended"}))
+    let listed = call("list_chats", json!({"detail":"extended"}))
         .await
         .unwrap()
         .structured_content
         .unwrap();
-    let compact_list = call("list_chats", json!({"local":true})).await.unwrap();
+    let compact_list = call("list_chats", json!({})).await.unwrap();
     assert!(
         compact_list.content[0]
             .as_text()
@@ -280,7 +270,7 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
             .as_text()
             .unwrap()
             .text
-            .contains("local search ready")
+            .contains("Mash server")
     );
     presentation_bytes(&status);
     let status = status.structured_content.unwrap();
@@ -289,7 +279,23 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
         .unwrap()
         .structured_content
         .unwrap();
-    assert_eq!(status["local_artifacts"], full_status["local_artifacts"]);
+    assert_eq!(status["ready"], true);
+    assert_eq!(status["server"], full_status["server"]);
+    for field in [
+        "node_id",
+        "revision",
+        "chats",
+        "messages",
+        "artifacts",
+        "source_silver",
+    ] {
+        assert_eq!(
+            status["history"]["nodes"][0][field],
+            full_status["history"]["nodes"][0][field]
+        );
+    }
+    assert!(status["history"].get("group_views").is_none());
+    assert!(full_status["history"]["group_views"].is_object());
     assert_eq!(
         status["recommended_action"],
         full_status["recommended_action"]
@@ -300,5 +306,5 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
     assert_eq!(invalid.is_error, Some(true));
     client.cancel().await.unwrap();
     service.cancel().await.unwrap();
-    crate::views::local::test_support::cleanup(&gold, &url).await;
+    backend.cleanup().await;
 }
