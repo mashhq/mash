@@ -2,8 +2,14 @@ use super::{HistoryStore, database};
 use crate::{AppError, records, shared::server::Identity};
 use sqlx::{PgConnection, types::Json};
 
+mod changes;
+mod evidence;
+mod mutation;
 mod reading;
+mod relations;
 mod revisions;
+#[cfg(test)]
+mod tests;
 
 pub(super) fn now() -> Result<i64, AppError> {
     std::time::SystemTime::now()
@@ -17,9 +23,15 @@ pub(super) fn validate_scope(scope: &records::Scope) -> Result<(), AppError> {
     match scope {
         records::Scope::Personal => Ok(()),
         records::Scope::Repository { identity } => {
-            records::bounded(identity, 4096, "repository identity")
+            records::bounded(identity, 2048, "repository identity")
         }
-        records::Scope::LocalProject { path } => records::bounded(path, 4096, "project path"),
+        records::Scope::LocalProject { path } => {
+            records::bounded(path, 4096, "project path")?;
+            if !std::path::Path::new(path).is_absolute() {
+                return Err(AppError::usage("local project path must be absolute"));
+            }
+            Ok(())
+        }
         records::Scope::Chat { id } => records::bounded(id, 512, "chat ID"),
     }
 }
