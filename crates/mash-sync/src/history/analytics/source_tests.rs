@@ -5,7 +5,7 @@ use super::{RevisionQuery, Selection, SourceQuery, Text, TurnRef, tests::fixture
 async fn postgres_analytical_dataset_preserves_selection_identity_and_masking() {
     let (store, identity) = fixture().await;
     let allowed = [identity.node_id.clone()];
-    sqlx::query("UPDATE mash.messages SET display_content='masked canonical',display_projection='masked dialogue' WHERE group_id=$1 AND id='message-1'")
+    sqlx::query("UPDATE mash.message_payloads SET display_content='masked canonical',display_projection='masked dialogue' WHERE group_id=$1 AND id='message-1'")
         .bind(&identity.group_id).execute(&store.pool).await.unwrap();
     let full = store
         .analytics_source(&identity, &allowed, &SourceQuery::default())

@@ -160,7 +160,7 @@ impl HistoryStore {
                 "history owner cannot authorize the analytics reader session",
             ));
         }
-        sqlx::query("SELECT set_config('statement_timeout',$1,true),set_config('search_path','pg_catalog',true),set_config('TimeZone','UTC',true),set_config('work_mem','4MB',true)")
+        sqlx::query("SELECT set_config('statement_timeout',$1,true),set_config('search_path','pg_catalog',true),set_config('TimeZone','UTC',true),set_config('work_mem','4MB',true),set_config('jit','off',true)")
             .bind(format!("{timeout_ms}ms")).execute(session.connection()).await.map_err(database)?;
         Ok(session)
     }

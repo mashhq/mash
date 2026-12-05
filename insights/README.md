@@ -70,6 +70,13 @@ type requires a new contract version.
 have neither. Model-only metadata does not change the message's dialogue role.
 `chats.is_subagent` exposes the canonical subagent flag.
 
+`messages.dialogue_characters` counts Unicode characters in the masked
+`dialogue_text`, including its visible NUL representation. `has_dialogue` is
+equivalent to `btrim(dialogue_text) <> ''`. These write-maintained scalar fields
+let counts and verbosity queries avoid reading and decompressing transcript text.
+For example, `SELECT avg(dialogue_characters) FROM messages WHERE role =
+'assistant' AND has_dialogue` computes average response length.
+
 `tool_calls` contains source-qualified tool activities, their call/result message
 IDs, names and native kinds, pairing status, and explicit runtime evidence.
 The tool row's `id` identifies activity within its selected dataset. Use the source-qualified call and

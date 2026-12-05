@@ -19,6 +19,10 @@ fn assert_narrow_plan(value: &serde_json::Value) {
                     assert!(!expression.contains("display_tools"), "{expression}");
                 }
             }
+            assert_ne!(
+                fields.get("Relation Name").and_then(|v| v.as_str()),
+                Some("message_payloads")
+            );
             for value in fields.values() {
                 assert_narrow_plan(value);
             }
@@ -47,6 +51,8 @@ async fn postgres_analytics_metadata_plans_prune_history_text_and_inline_scope()
         "SELECT EXISTS(SELECT 1 FROM mash_query_candidate_messages WHERE analytical_nul)",
         "SELECT count(*) FROM mash_query_candidate_messages WHERE created_at_ms IS NULL",
         "SELECT count(*) FROM mash_query_data_tool_calls WHERE duration_ms IS NOT NULL",
+        "SELECT model_id,count(*) FROM mash_query_data_messages GROUP BY model_id",
+        "SELECT avg(dialogue_characters) FROM mash_query_data_messages WHERE has_dialogue",
     ] {
         let statement = format!(
             "EXPLAIN (VERBOSE,FORMAT JSON) {} {} {query}",

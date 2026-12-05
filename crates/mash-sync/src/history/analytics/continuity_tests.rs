@@ -65,7 +65,7 @@ async fn postgres_analytics_memories_require_all_current_evidence_even_outside_s
         // The second citation is outside this selection. Every current memory
         // still needs all its retained evidence to remain valid.
         let mut transaction = store.write(&identity).await.unwrap();
-        sqlx::query("UPDATE mash.messages SET content=$3,content_fingerprint=$4,role=$5 WHERE group_id=$1 AND node_id=$2 AND id='message-1'")
+        sqlx::query("WITH metadata AS (UPDATE mash.messages SET content_fingerprint=$4,role=$5 WHERE group_id=$1 AND node_id=$2 AND id='message-1' RETURNING group_id,node_id,id) UPDATE mash.message_payloads p SET content=$3 FROM metadata m WHERE (p.group_id,p.node_id,p.id)=(m.group_id,m.node_id,m.id)")
             .bind(&identity.group_id).bind(&identity.node_id).bind(content.as_bytes()).bind(blake3::hash(content.as_bytes()).to_hex().to_string()).bind(role).execute(&mut *transaction).await.unwrap();
         sqlx::query("UPDATE mash.record_evidence SET quote=$3 WHERE group_id=$1 AND node_id=$2 AND message_id='message-1'")
             .bind(&identity.group_id).bind(&identity.node_id).bind(quote.as_bytes()).execute(&mut *transaction).await.unwrap();

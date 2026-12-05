@@ -64,7 +64,7 @@ async fn postgres_ingestion_large_source_spools_canonical_payloads() {
         },
     )
     .await;
-    let(count,bytes,visible):(i64,i64,i64)=sqlx::query_as("SELECT count(*),sum(octet_length(content))::bigint,sum(octet_length(projection))::bigint FROM mash.messages WHERE group_id=$1")
+    let(count,bytes,visible):(i64,i64,i64)=sqlx::query_as("SELECT count(*),sum(octet_length(content))::bigint,sum(octet_length(projection))::bigint FROM mash.message_details WHERE group_id=$1")
         .bind(&identity.group_id).fetch_one(&store.pool).await.unwrap();
     assert_eq!((count, bytes, visible), (4, 20 * 1024 * 1024, 36));
     assert_eq!(

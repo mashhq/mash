@@ -16,7 +16,7 @@ async fn postgres_archive_statistics_include_uncommitted_rows_and_preserve_rollb
     crate::history::writing::begin_chat(&mut transaction, &source, &chat())
         .await
         .unwrap();
-    sqlx::query("INSERT INTO mash.messages(group_id,node_id,id,chat_id,ordinal,role,content,projection) SELECT $1,$2,'message-'||n,'chat',n,'assistant',convert_to('body','UTF8'),convert_to('body','UTF8') FROM generate_series(0,9999) n")
+    sqlx::query("WITH metadata AS (INSERT INTO mash.messages(group_id,node_id,id,chat_id,ordinal,role,dialogue_characters,has_dialogue,projection_present) SELECT $1,$2,'message-'||n,'chat',n,'assistant',4,true,true FROM generate_series(0,9999) n RETURNING group_id,node_id,id) INSERT INTO mash.message_payloads(group_id,node_id,id,content,projection) SELECT group_id,node_id,id,convert_to('body','UTF8'),convert_to('body','UTF8') FROM metadata")
         .bind(&source.group_id).bind(&source.node_id).execute(&mut *transaction).await.unwrap();
     let mut analyze_at = 10_000;
     importing::refresh_statistics(&mut transaction, 9_999, &mut analyze_at)

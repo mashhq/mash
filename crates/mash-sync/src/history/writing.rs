@@ -140,16 +140,38 @@ pub(super) async fn write_message(
     policy.tools(&mut display_tools);
     let mut display_attachments = message.attachments.clone();
     policy.attachments(&mut display_attachments);
-    sqlx::query("INSERT INTO mash.messages(group_id,node_id,id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,display_content,display_projection,display_tools,display_attachments,content_fingerprint,analytical_nul) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(&message.id).bind(&chat.id)
-        .bind(message.ordinal).bind(message.role.as_str()).bind(message.context.parent())
-        .bind(message.content.as_bytes()).bind(message.projection.as_bytes()).bind(message.created_at)
-        .bind(JsonText(&message.tools)).bind(JsonText(&message.attachments))
-        .bind(analytical(&policy.text(&message.content))).bind(analytical(&policy.projection(&message.projection)))
-        .bind(Json(analytical_json(&display_tools)?)).bind(Json(analytical_json(&display_attachments)?))
-        .bind(blake3::hash(message.content.as_bytes()).to_hex().to_string())
-        .bind(contains_nul(chat)? || message.content.contains('\0') || message.projection.contains('\0') || contains_nul(&message.tools)? || contains_nul(&message.attachments)?)
-        .execute(&mut *connection).await.map_err(database)?;
+    sqlx::query(include_str!("writing_message.sql"))
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(&message.id)
+        .bind(&chat.id)
+        .bind(message.ordinal)
+        .bind(message.role.as_str())
+        .bind(message.context.parent())
+        .bind(message.content.as_bytes())
+        .bind(message.projection.as_bytes())
+        .bind(message.created_at)
+        .bind(JsonText(&message.tools))
+        .bind(JsonText(&message.attachments))
+        .bind(analytical(&policy.text(&message.content)))
+        .bind(analytical(&policy.projection(&message.projection)))
+        .bind(Json(analytical_json(&display_tools)?))
+        .bind(Json(analytical_json(&display_attachments)?))
+        .bind(
+            blake3::hash(message.content.as_bytes())
+                .to_hex()
+                .to_string(),
+        )
+        .bind(
+            contains_nul(chat)?
+                || message.content.contains('\0')
+                || message.projection.contains('\0')
+                || contains_nul(&message.tools)?
+                || contains_nul(&message.attachments)?,
+        )
+        .execute(&mut *connection)
+        .await
+        .map_err(database)?;
     Ok(())
 }
 

@@ -29,7 +29,7 @@ pub(super) async fn derive(
     identity: &Identity,
     chat_id: &str,
 ) -> Result<(), AppError> {
-    let messages=sqlx::query_as::<_,Message>("SELECT id,ordinal,role,projection,context_parent,created_at FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
+    let messages=sqlx::query_as::<_,Message>("SELECT id,ordinal,role,projection,context_parent,created_at FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat_id).fetch_all(&mut *connection).await.map_err(database)?;
     let chat = chat_id.to_owned();
     let (derived, messages) = crate::blocking(move || prepare(&chat, messages)).await?;
