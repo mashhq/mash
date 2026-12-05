@@ -35,6 +35,8 @@ const { Story } = defineMeta({
 <Story name="Focus" args={{ initialSection: "focus" }} />
 <Story name="Words and paths" args={{ initialSection: "words" }} />
 <Story name="Qualification" args={{ initialSection: "qualification", options: { ...options, controls: { ...options.controls, categories: [] } } }} />
+<Story name="Timeline thresholds" args={{ initialSection: "phases", options: { ...options, unit: "turn", timeline: { interval: "day", min_share: 0.02, min_units: 2 } } }} />
+<Story name="Timeline settings" args={{ options: { ...options, unit: "turn", timeline: { interval: "day", min_share: 0.15, min_units: 1 } } }} />
 <Story name="One chat qualification" args={{ initialSection: "qualification", options: { ...options, unit: "turn", selection: { chats: [{ source_id: "demo-laptop", chat_id: "release-0-2" }] }, controls: { ...options.controls, categories: [], qualification: { min_units: 1, min_chats: 1, min_days: 0, min_projects: 0, min_weight: 0.2 } } } }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Older saved qualification" args={{ initialSection: "qualification", options: { ...options, controls: defaultThemeControls() } }} />
 <Story name="Categories" args={{ initialSection: "categories" }} />

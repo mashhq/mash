@@ -31,6 +31,8 @@ class Chart:
                 "Rename the reserved __mash_row column before creating a chart.",
             )
         fields = [specification.x, specification.y]
+        if specification.x_end is not None:
+            fields.append(specification.x_end)
         if specification.color is not None:
             fields.append(specification.color)
         if specification.facet is not None:
@@ -50,7 +52,23 @@ class Chart:
                 )
         if specification.type == "heatmap" and specification.color is None:
             raise AnalyticsError("invalid_chart", "A heatmap requires a color column.")
-        if specification.type != "heatmap" and not columns[
+        if specification.type == "range_bar":
+            if specification.x_end is None or any(
+                not columns[field].type.startswith(("DATE", "TIMESTAMP"))
+                for field in (specification.x, specification.x_end)
+            ):
+                raise AnalyticsError(
+                    "invalid_chart", "Range bars require temporal x and x_end columns."
+                )
+            if columns[specification.y].type.startswith(
+                (*NUMERIC_TYPES, "DATE", "TIMESTAMP")
+            ):
+                raise AnalyticsError(
+                    "invalid_chart", "Range bars require a categorical y column."
+                )
+        elif specification.x_end is not None:
+            raise AnalyticsError("invalid_chart", "x_end requires a range bar chart.")
+        if specification.type not in {"heatmap", "range_bar"} and not columns[
             specification.y
         ].type.startswith(NUMERIC_TYPES):
             raise AnalyticsError("invalid_chart", "The y column must be numeric.")

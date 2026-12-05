@@ -33,15 +33,33 @@ import {
   type ThemeOptions,
   type ThemeResult,
 } from "../lib/themes";
+import ProjectTimeline from "./ProjectTimeline.svelte";
 import QueryError from "./QueryError.svelte";
 import ThemeCard from "./ThemeCard.svelte";
 import ThemeResultView from "./ThemeResult.svelte";
 import ThemeScope from "./ThemeScope.svelte";
 import ThemeSettings from "./ThemeSettings.svelte";
 
-let { scope }: { scope: "local" | "shared" } = $props();
+let { scope, timeline = false }: { scope: "local" | "shared"; timeline?: boolean } = $props();
 const client = useQueryClient();
 let options = $state(defaultThemeOptions());
+let initialized = false;
+$effect(() => {
+  if (initialized) return;
+  initialized = true;
+  if (timeline)
+    options = {
+      ...defaultThemeOptions(),
+      unit: "turn",
+      timeline: { interval: "day", min_share: 0.15, min_units: 1 },
+      limits: {
+        max_units: 10_000,
+        max_text_bytes: 8_000_000,
+        timeout_ms: 120_000,
+        max_response_bytes: 8_000_000,
+      },
+    };
+});
 let automaticQualification = $state(true);
 let automaticTopicCount = $state(true);
 let submitted = $state<ThemeOptions | null>(null);
@@ -92,6 +110,9 @@ const saved = createQuery(() => ({
   queryFn: ({ signal }: { signal: AbortSignal }) =>
     themeReportAction(scope, { action: "list" }, signal),
 }));
+const savedViews = $derived(
+  (saved.data ?? []).filter((report) => !timeline || report.definition.analysis.timeline),
+);
 $effect(() => {
   if (analysis.data && analysis.data !== lastAnalysis) {
     lastAnalysis = analysis.data;
@@ -152,6 +173,7 @@ function start(action: "topics" | "clusters"): void {
   run({
     ...options,
     action,
+    timeline: timeline && action === "topics" ? (options.timeline ?? null) : null,
     topic_count:
       automaticTopicCount && options.topic_count !== "auto"
         ? Math.max(1, Math.min(8, count))
@@ -167,6 +189,12 @@ function start(action: "topics" | "clusters"): void {
         }
       : {}),
   });
+}
+function newView(): void {
+  displayed = null;
+  previous = null;
+  submitted = null;
+  if (!timeline) options = { ...options, timeline: null };
 }
 function applySettings(next: ThemeOptions, nextPresentation: ThemePresentation): void {
   if (
@@ -188,6 +216,7 @@ function reanalyse(members: readonly ThemeMember[], action: "topics" | "clusters
   const next: ThemeOptions = {
     ...(displayed?.provenance.request ?? options),
     action,
+    timeline: action === "topics" ? (options.timeline ?? null) : null,
     selection,
     topic_count: options.topic_count === "auto" ? "auto" : Math.max(1, Math.min(8, refs.length)),
     ...(action === "clusters" && displayed?.kind !== "clusters"
@@ -266,7 +295,7 @@ async function save(): Promise<void> {
         action: "save",
         definition: {
           name: saveName,
-          collection: "Themes",
+          collection: timeline ? "Project timelines" : "Themes",
           scope,
           analysis: displayed.provenance.request,
           analysis_presentation: presentation,
@@ -299,17 +328,20 @@ async function save(): Promise<void> {
   {#if failure}<p class="notice" role="alert">{failure}</p>{/if}
   <QueryError title="Could not analyse this selection" query={analysis} />
   {#if analysis.isFetching}<div class="running" role="status"><strong>{submitted?.action === "topics" ? "Finding recurring themes…" : "Finding related chats…"}</strong><p>Reading the selected dialogue on this machine.</p><button class="btn" type="button" onclick={() => { void client.cancelQueries({ queryKey: ["insights", "themes"] }); notice = "Analysis cancelled."; }}>Cancel</button></div>{/if}
-  {#if displayed}<ThemeResultView result={displayed} {previous} {presentation} onpresentation={(next) => presentation = next} onsettings={() => { settingsSection = ""; settingsOpen = true; }} {scope} busy={analysis.isFetching || busy} onback={() => { displayed = null; previous = null; submitted = null; }} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = displayed?.kind === "topics" ? "My recurring themes" : "Related chats"; saving = true; }} onanalyse={reanalyse} />
+  {#if displayed && (timeline || displayed.provenance.request.timeline)}<ProjectTimeline result={displayed} {presentation} onpresentation={(next) => presentation = next} onsettings={() => { settingsSection = ""; settingsOpen = true; }} {scope} busy={analysis.isFetching || busy} onback={newView} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = "My project timeline"; saving = true; }} />
+  {:else if displayed}<ThemeResultView result={displayed} {previous} {presentation} onpresentation={(next) => presentation = next} onsettings={() => { settingsSection = ""; settingsOpen = true; }} {scope} busy={analysis.isFetching || busy} onback={newView} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = displayed?.kind === "topics" ? "My recurring themes" : "Related chats"; saving = true; }} onanalyse={reanalyse} />
   {:else}
-    <header><h2>Themes</h2><p>See what you keep coming back to, and find the conversations that belong together.</p></header>
+    <header><h2>{timeline ? "Project timeline" : "Themes"}</h2><p>{timeline ? "Follow how your project’s focus changed, with the conversations behind each phase." : "See what you keep coming back to, and find the conversations that belong together."}</p></header>
     <button class="scope btn" type="button" onclick={() => { oneChat = false; scopeOpen = true; }}><Icon icon={CalendarBlankIcon} size={16} /><span>{scopeLabel(options)}</span>{#if preview.data}<small>{preview.data.coverage.selected_units.toLocaleString()} {options.unit}s</small>{/if}<Icon icon={CaretDownIcon} size={14} /></button>
     <div class="refine"><button class="btn" type="button" onclick={() => { settingsSection = ""; settingsOpen = true; }}><Icon icon={SlidersHorizontalIcon} size={16} />Refine</button><button class="btn" type="button" onclick={() => { options = { ...options, action: "topics" }; settingsSection = "categories"; settingsOpen = true; }}>Use my categories</button>{#if options.controls?.categories.length}<span>{options.controls.categories.length} categories configured</span>{/if}</div>
     <QueryError title="Could not check the selection" query={preview} />
+    {#if timeline && preview.isFetching}<p role="status">Checking selected conversations…</p>{/if}
     {#if preview.data?.coverage.attempted_units === 0}<p class="notice">No usable dialogue in this selection. Try a wider date range or another chat.</p>{/if}
     {#if preparationEnabled && preview.data}<p>{preview.data.coverage.attempted_units} {options.unit}s ready to analyse{options.controls?.focus ? " before the focus filter" : ""}. {preview.data.coverage.subagent_excluded_units} subagent {options.unit}s excluded. {preview.data.preparation_changes.repeated_paragraphs} repeated passages removed. {preview.data.preparation_changes.runtime_notices} runtime notices removed.</p>{/if}
-    <div class="cards"><ThemeCard kind="topics" categories={!!options.controls?.categories.length} disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("topics")} /><ThemeCard kind="clusters" unit={options.unit} disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("clusters")} /></div>
-    <div class="one-chat"><Icon icon={ChatCircleIcon} size={22} /><div><strong>Explore one conversation</strong><p>Find the themes and related turns inside a chat.</p></div><button class="btn" type="button" onclick={() => { oneChat = true; scopeOpen = true; }}>Choose a chat</button></div>
-    <section class="saved"><h3>Saved views</h3><QueryError title="Could not load saved views" query={saved} />{#if saved.isPending}<p role="status">Loading saved views…</p>{:else if !saved.data?.length}<p>Save a view after exploring to come back to it here.</p>{:else}<div class="saved-grid">{#each saved.data as report (report.id)}<article><div class="saved-title"><h4>{report.definition.name}</h4><button class="btn icon sm" type="button" aria-label={`Delete ${report.definition.name}`} disabled={busy} onclick={() => deleting = report}><Icon icon={TrashIcon} size={15} /></button></div><p>{report.definition.analysis.action === "topics" ? "Recurring themes" : "Related chats"} · {report.definition.analysis.text === "user" ? "Your messages" : "Full dialogue"}</p><p>{report.definition.period?.mode === "rolling" ? `Last ${report.definition.period.days} days` : scopeLabel(report.definition.analysis)}</p><small>{report.needs_refresh ? "Ready to refresh" : `Updated ${new Date(report.updated_at).toLocaleDateString()}`}</small><div class="saved-actions"><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("get", report)}>Open</button><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("refresh", report)}><Icon icon={ArrowClockwiseIcon} size={15} />Refresh</button></div></article>{/each}</div>{/if}</section>
+    {#if timeline}<div><button class="btn p" type="button" disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("topics")}>{analysis.isFetching ? "Building timeline…" : "Build timeline"}</button></div>
+    {:else}<div class="cards"><ThemeCard kind="topics" categories={!!options.controls?.categories.length} disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("topics")} /><ThemeCard kind="clusters" unit={options.unit} disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("clusters")} /></div>
+    <div class="one-chat"><Icon icon={ChatCircleIcon} size={22} /><div><strong>Explore one conversation</strong><p>Find the themes and related turns inside a chat.</p></div><button class="btn" type="button" onclick={() => { oneChat = true; scopeOpen = true; }}>Choose a chat</button></div>{/if}
+    <section class="saved"><h3>Saved views</h3><QueryError title="Could not load saved views" query={saved} />{#if saved.isPending}<p role="status">Loading saved views…</p>{:else if !savedViews.length}<p>Save a view after exploring to come back to it here.</p>{:else}<div class="saved-grid">{#each savedViews as report (report.id)}<article><div class="saved-title"><h4>{report.definition.name}</h4><button class="btn icon sm" type="button" aria-label={`Delete ${report.definition.name}`} disabled={busy} onclick={() => deleting = report}><Icon icon={TrashIcon} size={15} /></button></div><p>{report.definition.analysis.timeline ? "Project timeline" : report.definition.analysis.action === "topics" ? "Recurring themes" : "Related chats"} · {report.definition.analysis.text === "user" ? "Your messages" : "Full dialogue"}</p><p>{report.definition.period?.mode === "rolling" ? `Last ${report.definition.period.days} days` : scopeLabel(report.definition.analysis)}</p><small>{report.needs_refresh ? "Ready to refresh" : `Updated ${new Date(report.updated_at).toLocaleDateString()}`}</small><div class="saved-actions"><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("get", report)}>Open</button><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("refresh", report)}><Icon icon={ArrowClockwiseIcon} size={15} />Refresh</button></div></article>{/each}</div>{/if}</section>
   {/if}
 </section>
 

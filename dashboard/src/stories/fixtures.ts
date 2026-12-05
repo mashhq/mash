@@ -19,6 +19,17 @@ export const now = Date.now();
 export const themeTopicResult = parseThemeResult(
   themeFixture({ ...defaultThemeOptions(), selection: {} }, now),
 );
+export const projectTimelineResult = parseThemeResult(
+  themeFixture(
+    {
+      ...defaultThemeOptions(),
+      unit: "turn",
+      selection: {},
+      timeline: { interval: "day", min_share: 0.15, min_units: 1 },
+    },
+    now,
+  ),
+);
 export const themeAssignmentResult = parseThemeResult(
   themeFixture(
     {

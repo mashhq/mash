@@ -78,6 +78,19 @@ memory revisions. Preserve weak results and exclusion reasons in the account.
 
 ## Present the result
 
+For project phases over time, request topic analysis with the optional
+`timeline` controls from live help. Prefer turns so changes within long chats
+can appear on the timeline. Scope the request to the project and period, then
+inspect the returned phase bands and their source unit indices. The same theme
+can recur and phases can overlap. Change markers show shifts in the leading
+theme. Read the supporting messages before attributing a decision, release or
+completed milestone to a marker. Explain exclusions and periods with no
+analysed conversations. Keep edited labels with the saved presentation.
+
+The Python SDK also supports `mash.project_timeline(...)` and
+`themes.project_timeline(...)`, with source-linked evidence and an exportable
+chart. Include the interval and support thresholds with reproducible results.
+
 Use a chart when it makes the answer easier to understand. Specify the chart's
 type and result-column names through `query_analytics`; the dashboard renders
 that specification. For requested standalone files, the optional Mash Insights

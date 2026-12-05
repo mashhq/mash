@@ -72,6 +72,7 @@ def refresh_report(
                 topic_count=options.topic_count,
                 embeddings=options.embeddings,
                 controls=options.controls,
+                timeline=options.timeline,
             )
         else:
             analysis_result = session.clusters(

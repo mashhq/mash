@@ -121,6 +121,12 @@ class WordColor(Record):
     _term = field_validator("term")(nonblank)
 
 
+class TimelineOptions(Record):
+    interval: Literal["day", "week", "month"] = "week"
+    min_share: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] = 0.15
+    min_units: Annotated[int, Field(ge=1, le=100_000)] = 1
+
+
 class AnalysisPresentation(Record):
     show_ungrouped: bool = True
     show_excluded: bool = False

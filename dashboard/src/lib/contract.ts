@@ -1139,10 +1139,11 @@ export interface components {
             title?: string | null;
             type: components["schemas"]["ChartKind"];
             x: string;
+            x_end?: string | null;
             y: string;
         };
         /** @enum {string} */
-        ChartKind: "stacked_area" | "bar" | "line" | "scatter" | "heatmap" | "stacked_bar" | "wordcloud";
+        ChartKind: "stacked_area" | "bar" | "line" | "scatter" | "heatmap" | "stacked_bar" | "wordcloud" | "range_bar";
         /** @enum {string} */
         ChartLayout: "regions";
         Chat: {
@@ -1900,6 +1901,15 @@ export interface components {
             /** Format: double */
             min_similarity: number;
         };
+        FocusChange: {
+            from_topic_id: string;
+            kind: components["schemas"]["FocusChangeKind"];
+            period: string;
+            to_topic_id: string;
+            unit_indices: number[];
+        };
+        /** @enum {string} */
+        FocusChangeKind: "focus_change";
         FocusExcluded: {
             member: components["schemas"]["Member2"];
             /** Format: double */
@@ -2575,6 +2585,7 @@ export interface components {
             selection: components["schemas"]["Selection2"];
             /** @default user */
             text: components["schemas"]["Text"];
+            timeline?: components["schemas"]["TimelineOptions"] | null;
             /** @default 8 */
             topic_count: components["schemas"]["GroupCount"];
             /** @default chat */
@@ -2618,6 +2629,16 @@ export interface components {
         };
         /** @enum {string} */
         Phase: "waiting_for_capacity" | "receiving" | "waiting_for_node" | "checking_views" | "applying_silver" | "finalizing_silver" | "committing_silver" | "writing_views" | "certifying_views" | "optimizing_views" | "checking_search" | "attachment";
+        PhaseActivity: {
+            end: string;
+            period: string;
+            /** Format: double */
+            share: number;
+            /** Format: double */
+            support: number;
+            /** Format: uint64 */
+            unit_count: number;
+        };
         Policy: {
             /**
              * Format: int64
@@ -2695,6 +2716,36 @@ export interface components {
             editable: boolean;
             hidden: string[];
             pinned: string[];
+        };
+        ProjectPhase: {
+            activity: components["schemas"]["PhaseActivity"][];
+            end: string;
+            id: string;
+            label: string;
+            signature: string;
+            start: string;
+            topic_id: string;
+            topic_label: string;
+            unit_indices: number[];
+        };
+        ProjectTimeline: {
+            activity: components["schemas"]["TimelineActivity"][];
+            analysis_coverage: components["schemas"]["Coverage2"];
+            coverage: components["schemas"]["TimelineCoverage"];
+            /** Format: uint32 */
+            format_version: number;
+            gaps: components["schemas"]["TimelineGap"][];
+            interval: components["schemas"]["TimelineInterval"];
+            kind: components["schemas"]["TimelineKind"];
+            markers: components["schemas"]["FocusChange"][];
+            /** Format: double */
+            min_share: number;
+            /** Format: uint32 */
+            min_units: number;
+            phases: components["schemas"]["ProjectPhase"][];
+            provenance: components["schemas"]["Provenance"];
+            run_id: string;
+            warnings: string[];
         };
         Projection: {
             /** @default true */
@@ -3112,6 +3163,7 @@ export interface components {
             format_version: number;
             /** @constant */
             kind: "topics";
+            phases?: components["schemas"]["ProjectTimeline"] | null;
             /**
              * @default {
              *       "acknowledgement_messages": 0,
@@ -3836,6 +3888,52 @@ export interface components {
         Text: "user" | "dialogue";
         /** @enum {string} */
         TextPreparation: "preserve" | "collapse-whitespace";
+        TimelineActivity: {
+            /** Format: uint64 */
+            chat_count: number;
+            end: string;
+            period: string;
+            /** Format: uint64 */
+            unit_count: number;
+        };
+        TimelineCoverage: {
+            /** Format: uint64 */
+            analysed_units: number;
+            /** Format: uint64 */
+            dated_units: number;
+            end?: string | null;
+            sampled: boolean;
+            start?: string | null;
+            /** Format: uint64 */
+            undated_units: number;
+            /** Format: uint64 */
+            unknown_time_messages: number;
+        };
+        TimelineGap: {
+            end: string;
+            label: components["schemas"]["TimelineGapLabel"];
+            start: string;
+        };
+        /** @enum {string} */
+        TimelineGapLabel: "No analysed conversations";
+        /** @enum {string} */
+        TimelineInterval: "day" | "week" | "month";
+        /** @enum {string} */
+        TimelineKind: "project_timeline";
+        TimelineOptions: {
+            /** @default week */
+            interval: components["schemas"]["TimelineInterval"];
+            /**
+             * Format: double
+             * @default 0.15
+             */
+            min_share: number;
+            /**
+             * Format: uint32
+             * @default 1
+             */
+            min_units: number;
+        };
         /** @enum {string} */
         TimestampField: "session.time_created" | "session.time_updated" | "threads.created_at_ms" | "threads.updated_at_ms" | "threads.created_at" | "threads.updated_at";
         TimestampOrigin: {

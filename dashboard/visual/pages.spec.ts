@@ -58,6 +58,21 @@ const shots: readonly Shot[] = [
   { name: "insights", route: "#/insights", shows: "Conversations by week" },
   { name: "insights-explore", route: "#/insights?tab=explore", shows: "Build a query" },
   { name: "themes", route: "#/insights?tab=themes", shows: "What have I been working on?" },
+  { name: "project-timeline", route: "#/insights?tab=timeline", shows: "Build timeline" },
+  {
+    name: "project-timeline-result",
+    route: "#/insights?tab=timeline",
+    shows: "Build timeline",
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "Build timeline", exact: true }).click();
+      await expect(
+        page.getByRole("heading", { name: "Project timeline", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Selection details" }).filter({ visible: true }),
+      ).toBeVisible();
+    },
+  },
   {
     name: "themes-result",
     route: "#/insights?tab=themes",

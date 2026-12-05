@@ -1234,6 +1234,14 @@
           "x": {
             "type": "string"
           },
+          "x_end": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "y": {
             "type": "string"
           }
@@ -1253,7 +1261,8 @@
           "scatter",
           "heatmap",
           "stacked_bar",
-          "wordcloud"
+          "wordcloud",
+          "range_bar"
         ],
         "type": "string"
       },
@@ -3685,6 +3694,46 @@
         ],
         "type": "object"
       },
+      "FocusChange": {
+        "additionalProperties": false,
+        "properties": {
+          "from_topic_id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FocusChangeKind"
+          },
+          "period": {
+            "type": "string"
+          },
+          "to_topic_id": {
+            "type": "string"
+          },
+          "unit_indices": {
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 100000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "period",
+          "from_topic_id",
+          "to_topic_id",
+          "unit_indices"
+        ],
+        "type": "object"
+      },
+      "FocusChangeKind": {
+        "enum": [
+          "focus_change"
+        ],
+        "type": "string"
+      },
       "FocusExcluded": {
         "additionalProperties": false,
         "properties": {
@@ -5725,6 +5774,16 @@
             ],
             "default": "user"
           },
+          "timeline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "topic_count": {
             "allOf": [
               {
@@ -5906,6 +5965,40 @@
         ],
         "type": "string"
       },
+      "PhaseActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string"
+          },
+          "share": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "support": {
+            "format": "double",
+            "type": "number"
+          },
+          "unit_count": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "end",
+          "unit_count",
+          "support",
+          "share"
+        ],
+        "type": "object"
+      },
       "Policy": {
         "additionalProperties": false,
         "properties": {
@@ -6081,6 +6174,151 @@
           "pinned",
           "hidden",
           "editable"
+        ],
+        "type": "object"
+      },
+      "ProjectPhase": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/PhaseActivity"
+            },
+            "maxItems": 10000,
+            "type": "array"
+          },
+          "end": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": "string"
+          },
+          "topic_label": {
+            "type": "string"
+          },
+          "unit_indices": {
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 100000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "topic_id",
+          "signature",
+          "label",
+          "topic_label",
+          "start",
+          "end",
+          "unit_indices",
+          "activity"
+        ],
+        "type": "object"
+      },
+      "ProjectTimeline": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineActivity"
+            },
+            "maxItems": 10000,
+            "type": "array"
+          },
+          "analysis_coverage": {
+            "$ref": "#/components/schemas/Coverage2"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/TimelineCoverage"
+          },
+          "format_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineGap"
+            },
+            "maxItems": 10000,
+            "type": "array"
+          },
+          "interval": {
+            "$ref": "#/components/schemas/TimelineInterval"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TimelineKind"
+          },
+          "markers": {
+            "items": {
+              "$ref": "#/components/schemas/FocusChange"
+            },
+            "maxItems": 10000,
+            "type": "array"
+          },
+          "min_share": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "min_units": {
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectPhase"
+            },
+            "maxItems": 10000,
+            "type": "array"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "format_version",
+          "run_id",
+          "interval",
+          "min_share",
+          "min_units",
+          "phases",
+          "markers",
+          "gaps",
+          "activity",
+          "coverage",
+          "analysis_coverage",
+          "warnings",
+          "provenance"
         ],
         "type": "object"
       },
@@ -7370,6 +7608,16 @@
               "kind": {
                 "const": "topics",
                 "type": "string"
+              },
+              "phases": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectTimeline"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "preparation_changes": {
                 "allOf": [
@@ -9795,6 +10043,150 @@
           "collapse-whitespace"
         ],
         "type": "string"
+      },
+      "TimelineActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_count": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "end": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string"
+          },
+          "unit_count": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "end",
+          "unit_count",
+          "chat_count"
+        ],
+        "type": "object"
+      },
+      "TimelineCoverage": {
+        "additionalProperties": false,
+        "properties": {
+          "analysed_units": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dated_units": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sampled": {
+            "type": "boolean"
+          },
+          "start": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "undated_units": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unknown_time_messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysed_units",
+          "dated_units",
+          "undated_units",
+          "unknown_time_messages",
+          "sampled"
+        ],
+        "type": "object"
+      },
+      "TimelineGap": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/TimelineGapLabel"
+          },
+          "start": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "label"
+        ],
+        "type": "object"
+      },
+      "TimelineGapLabel": {
+        "enum": [
+          "No analysed conversations"
+        ],
+        "type": "string"
+      },
+      "TimelineInterval": {
+        "enum": [
+          "day",
+          "week",
+          "month"
+        ],
+        "type": "string"
+      },
+      "TimelineKind": {
+        "enum": [
+          "project_timeline"
+        ],
+        "type": "string"
+      },
+      "TimelineOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "interval": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TimelineInterval"
+              }
+            ],
+            "default": "week"
+          },
+          "min_share": {
+            "default": 0.15,
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "min_units": {
+            "default": 1,
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
       },
       "TimestampField": {
         "enum": [

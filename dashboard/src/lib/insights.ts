@@ -21,8 +21,10 @@ export interface ChartSpec {
     | "heatmap"
     | "stacked_bar"
     | "stacked_area"
+    | "range_bar"
     | "wordcloud";
   readonly x: string;
+  readonly x_end?: string | null;
   readonly y: string;
   readonly color?: string | null;
   readonly title?: string | null;
@@ -102,6 +104,7 @@ export function parseChart(value: unknown): ChartSpec | null {
     type !== "heatmap" &&
     type !== "stacked_bar" &&
     type !== "stacked_area" &&
+    type !== "range_bar" &&
     type !== "wordcloud"
   )
     throw new Error("Mash returned an unsupported chart type.");
@@ -110,6 +113,7 @@ export function parseChart(value: unknown): ChartSpec | null {
   return {
     type,
     x: text(row.x),
+    ...(row.x_end == null ? {} : { x_end: text(row.x_end) }),
     y: text(row.y),
     color: row.color == null ? null : text(row.color),
     title: row.title == null ? null : text(row.title),

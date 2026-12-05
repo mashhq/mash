@@ -83,6 +83,9 @@ pub struct Chart {
     pub kind: ChartKind,
     pub x: String,
     pub y: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1, max = 256))]
+    pub x_end: Option<String>,
     pub color: Option<String>,
     pub color_domain: Option<Vec<String>>,
     pub title: Option<String>,
@@ -95,6 +98,16 @@ pub struct Chart {
 
 impl Chart {
     pub(super) fn validate(&self) -> Result<(), crate::AppError> {
+        if matches!(self.kind, ChartKind::RangeBar) != self.x_end.is_some()
+            || self
+                .x_end
+                .as_ref()
+                .is_some_and(|column| column.trim().is_empty() || column.chars().count() > 256)
+        {
+            return Err(crate::AppError::usage(
+                "range bars require an end column of 1–256 characters",
+            ));
+        }
         if self.layout.is_some()
             && (!matches!(self.kind, ChartKind::Scatter)
                 || self.color.is_none()
@@ -133,6 +146,7 @@ pub enum ChartKind {
     Heatmap,
     StackedBar,
     Wordcloud,
+    RangeBar,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

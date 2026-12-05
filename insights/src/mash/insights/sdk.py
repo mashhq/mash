@@ -9,7 +9,7 @@ from typing import Literal, Self
 from pydantic import TypeAdapter
 
 from .analysis import runtime
-from .analysis.controls import AnalysisControls
+from .analysis.controls import AnalysisControls, TimelineOptions
 from .analysis.models import (
     AnalysisLimits,
     AnalysisOptions,
@@ -19,6 +19,7 @@ from .analysis.models import (
     LocalEmbeddings,
     PreparedAnalysis,
 )
+from .analysis.project_timeline import Interval, ProjectTimeline
 from .analysis.results import ClusterResult, TopicResult
 from .engine import Engine
 from .errors import AnalyticsError
@@ -143,7 +144,11 @@ class Session:
         if options.needs_embeddings():
             prepared = runtime.run(
                 request.model_copy(
-                    update={"request": options.model_copy(update={"action": "prepare"})}
+                    update={
+                        "request": options.model_copy(
+                            update={"action": "prepare", "timeline": None}
+                        )
+                    }
                 ),
                 deadline=deadline,
                 cancel_event=cancel_event,
@@ -198,6 +203,7 @@ class Session:
         limits: AnalysisLimits | None = None,
         cancel_event: threading.Event | None = None,
         controls: AnalysisControls | None = None,
+        timeline: TimelineOptions | None = None,
     ) -> TopicResult:
         result = self._analyse(
             AnalysisOptions(
@@ -211,11 +217,54 @@ class Session:
                 seed=seed,
                 limits=limits or AnalysisLimits(),
                 controls=controls or AnalysisControls(),
+                timeline=timeline,
             ),
             cancel_event,
         )
         assert isinstance(result, TopicResult)
         return result
+
+    def project_timeline(
+        self,
+        *,
+        unit: Literal["chat", "turn"] = "turn",
+        text: Literal["user", "dialogue"] = "user",
+        scope: AnalysisScope | None = None,
+        topic_count: int | Literal["auto"] = 8,
+        embeddings: LocalEmbeddings | None = None,
+        sample_size: int | None = None,
+        seed: int = 0,
+        limits: AnalysisLimits | None = None,
+        cancel_event: threading.Event | None = None,
+        controls: AnalysisControls | None = None,
+        interval: Interval = "week",
+        min_share: float = 0.15,
+        min_units: int = 1,
+    ) -> ProjectTimeline:
+        """Analyse canonical dialogue and return dated, source-linked project phases.
+
+        Turn units keep changes within long chats visible. Supplied category
+        controls can give the phases the caller's own workflow vocabulary.
+        The default response budget is 8 MB to retain dated source evidence.
+        """
+        options = TimelineOptions(
+            interval=interval, min_share=min_share, min_units=min_units
+        )
+        topics = self.topics(
+            unit=unit,
+            text=text,
+            scope=scope,
+            topic_count=topic_count,
+            embeddings=embeddings,
+            sample_size=sample_size,
+            seed=seed,
+            limits=limits or AnalysisLimits(max_response_bytes=8_000_000),
+            cancel_event=cancel_event,
+            controls=controls,
+            timeline=options,
+        )
+        assert topics.phases is not None
+        return ProjectTimeline(**topics.phases.model_dump(), units=topics.units)
 
     def clusters(
         self,

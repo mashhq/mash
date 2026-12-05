@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 from pydantic import Field, field_validator, model_validator
 
 from ..models import Record, Snapshot, Source
-from .controls import AnalysisControls, AnalysisPresentation
+from .controls import AnalysisControls, AnalysisPresentation, TimelineOptions
 
 
 class ChatRef(Record):
@@ -73,9 +73,12 @@ class AnalysisOptions(Record):
     group_count: Annotated[int, Field(ge=1, le=50)] | Literal["auto"] = "auto"
     embeddings: LocalEmbeddings = Field(default_factory=LocalEmbeddings)
     controls: AnalysisControls = Field(default_factory=AnalysisControls)
+    timeline: TimelineOptions | None = None
 
     @model_validator(mode="after")
     def turn_units(self) -> AnalysisOptions:
+        if self.timeline is not None and self.action != "topics":
+            raise ValueError("Project timelines require topic analysis.")
         if self.controls.acknowledgement_mode == "context" and self.unit != "turn":
             raise ValueError("Acknowledgement context requires turn analysis.")
         if (

@@ -53,6 +53,77 @@ instructions can still become prominent themes. Open the supporting chats to
 understand what a label represents. A narrower selection can help you explore
 a particular project or conversation.
 
+## Follow a project's phases
+
+Open **Insights → Project timeline** and choose a project and period. Run the
+analysis to see when each theme was active. Bands can overlap, and a theme that
+returns later gets another band. Analysing turns lets a long conversation
+contribute to different phases as the work changes.
+
+Select a band to inspect its dates and supporting conversations. Open a source
+to read the original messages. The activity strip shows the analysed history
+over the same period. Zoom into a shorter period and move backward or forward
+to explore it. On a phone, phases appear in date order with their supporting
+details below the selected phase.
+
+Suggested labels come from the theme analysis. Edit a label to give a phase a
+name you recognize, then save the view to retain it. You can also supply your
+own categories, such as research, implementation and testing, through the
+existing theme settings. Category matching uses your installed embedding model.
+
+Open **Refine → What counts as a phase** to adjust the minimum activity share
+and supporting count for each day, week or month. Theme qualification applies
+across the whole selection. Phase thresholds determine which periods form bands.
+
+Change markers indicate shifts in the leading theme. Review their supporting
+conversations when interpreting what happened. Claims that a feature shipped
+or a project reached a milestone require evidence in the original messages.
+
+Dates use UTC. A period labelled **No analysed conversations** has no dated
+analysed units in this result. Filters, sampling and missing timestamps affect
+what the timeline can show. A quiet period alone cannot establish whether
+work stopped or history is missing. Source coverage and exclusions remain
+available with the result.
+
+### Build a timeline in Python
+
+Use the project value recorded in your history. This example analyses turns
+and groups their activity by day.
+
+```python
+from mash import insights
+
+with insights.connect() as mash:
+    timeline = mash.project_timeline(
+        scope=insights.AnalysisScope(projects=("/path/to/your/project",)),
+        topic_count=6,
+        interval="day",
+    )
+
+timeline.chart().save("project-timeline.html")
+timeline.chart().save("project-timeline.svg")
+
+if timeline.phases:
+    phase = timeline.phases[0]
+    evidence = timeline.members(phase.id)
+    for member in evidence.members:
+        print(member.ref, member.title)
+```
+
+An existing topic result can produce the same view with
+`themes.project_timeline(interval="week")`. Choose `day`, `week` or `month` for
+the date bins. A phase joins consecutive qualifying bins for the same theme.
+`min_share` sets the minimum theme share in a bin. NMF and LDA use the average
+topic weight across that bin's analysed units. Category and assigned-topic
+analyses use the fraction of units matching the theme. `min_units` sets the
+minimum supporting count. Increase these thresholds to
+focus on more sustained work. These controls affect the phase boundaries.
+
+The returned timeline retains its sources, coverage and supporting unit
+identities. Its JSON can be saved with `timeline.model_dump_json()` and read
+with `insights.ProjectTimeline.model_validate_json(...)`. HTML chart exports
+work offline and include the displayed data.
+
 ## Refine what Mash finds
 
 Start with a project and period you recognize, then inspect the conversations

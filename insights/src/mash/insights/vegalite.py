@@ -33,6 +33,7 @@ MARKS: dict[str, Literal["point", "rect", "bar", "area", "line"]] = {
     "stacked_bar": "bar",
     "stacked_area": "area",
     "line": "line",
+    "range_bar": "bar",
 }
 
 
@@ -121,7 +122,7 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
         scale=alt.Scale(zero=False) if cluster_map else scale(y_type),
         sort=order(y_type),
         axis=None if cluster_map else alt.Undefined,
-        stack=None if spec.type == "bar" else alt.Undefined,
+        stack=None if spec.type in {"bar", "range_bar"} else alt.Undefined,
     )
     color = alt.Undefined
     if spec.color is not None:
@@ -156,6 +157,19 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
         {**dict(zip(columns, row, strict=True)), "__mash_row": index}
         for index, row in enumerate(result.rows)
     ]
+    if spec.type == "range_bar":
+        x = x.title(None)
+        y = y.title(None)
+        if spec.y == "topic_id" and "topic_label" in columns:
+            phase_labels = {str(row["topic_id"]): row["topic_label"] for row in rows}
+            y = y.axis(
+                alt.Axis(
+                    labelExpr=f"({orjson.dumps(phase_labels).decode()})[datum.value]",
+                    labelLimit=260,
+                )
+            )
+        if isinstance(color, alt.Color):
+            color = color.legend(None)
     labels = {
         str(row.get("cluster_id")): str(row.get("label"))
         for row in rows
@@ -197,8 +211,17 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
         data=alt.InlineData(name="mash", values=rows),
         mark=mark,
         width=640,
-        height=360,
+        height=alt.Step(26) if spec.type == "range_bar" else 360,
     ).encode(x=x, y=y, color=color, xOffset=offset, opacity=opacity)
+    if spec.x_end is not None:
+        chart = chart.encode(x2=alt.X2(field=literal_field(spec.x_end)))
+    if spec.type == "range_bar":
+        chart = chart.encode(
+            tooltip=[
+                alt.Tooltip(field=literal_field(name), type=field_type(column.type))
+                for name, column in columns.items()
+            ]
+        )
     if spec.facet is not None:
         chart = alt.FacetChart(
             data=chart.data,

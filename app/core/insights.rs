@@ -14,6 +14,8 @@ mod runtime;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod timeline_tests;
+#[cfg(test)]
 mod topic_quality_tests;
 mod types;
 use crate::{AppError, config::ResolvedConfig};

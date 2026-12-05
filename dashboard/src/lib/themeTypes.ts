@@ -1,4 +1,5 @@
 import type { ChartSpec, Scalar } from "./insights";
+import type { ProjectTimeline } from "./projectTimeline";
 import type { ThemeControls, ThemePresentation } from "./themeControls";
 import type { PreparationChanges, ThemeQualification, TopicMerge } from "./themeMetadata";
 import type { VegaChartSpec } from "./vegaChart";
@@ -18,6 +19,11 @@ export interface ThemeSelection {
   readonly sources?: readonly string[] | null;
 }
 export interface ThemeOptions {
+  readonly timeline?: {
+    readonly interval: "day" | "week" | "month";
+    readonly min_share: number;
+    readonly min_units: number;
+  } | null;
   readonly controls?: ThemeControls;
   readonly embeddings?: { readonly recipe: "configured"; readonly device: "auto" | "cpu" };
   readonly limits?: {
@@ -122,6 +128,8 @@ export interface ThemeProvenance {
   readonly device: string;
 }
 export interface ThemeResult {
+  readonly phases?: ProjectTimeline | null;
+  readonly timelineUnits?: readonly ThemeMember[];
   readonly acknowledgement_excluded: readonly ThemeMember[];
   readonly projection: {
     readonly method: "pca" | "tsne" | "umap";

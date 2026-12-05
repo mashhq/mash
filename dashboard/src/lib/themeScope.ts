@@ -65,6 +65,7 @@ export function sameThemeOptions(left: ThemeOptions, right: ThemeOptions): boole
       options.group_count,
       options.seed,
       options.sample_size ?? null,
+      options.timeline ?? null,
       options.embeddings ?? null,
       options.limits ?? null,
       controls,
@@ -144,6 +145,8 @@ export function themePython(
     }
     lines.push("        ),");
   }
+  if (request.timeline)
+    lines.push(`        timeline=insights.TimelineOptions(**${pythonValue(request.timeline)}),`);
   if (result.kind === "topics")
     lines.push(`        topic_count=${JSON.stringify(request.topic_count)},`);
   else lines.push(`        group_count=${JSON.stringify(request.group_count)},`);
@@ -166,9 +169,11 @@ export function themePython(
     lines.push(`    display = insights.AnalysisPresentation(**${pythonValue(presentation)})`);
   const display = presentation ? "presentation=display" : "";
   lines.push(
-    result.kind === "topics"
-      ? `    result.timeline(${display}).chart(kind="${result.score_kind === "cosine_similarity" ? "line" : "stacked_area"}", x="period", y="${result.score_kind === "mixture" ? "weighted_units" : "matched_units"}", color="label").save("themes.html")`
-      : `    result.map(${clusterLayout === "groups" ? `layout="groups"${display ? `, ${display}` : ""}` : display}).chart(kind="scatter", x="x", y="y", color="cluster_id").save("related-chats.html")`,
+    request.timeline
+      ? `    result.project_timeline(${display}).save("project-timeline.html")`
+      : result.kind === "topics"
+        ? `    result.timeline(${display}).chart(kind="${result.score_kind === "cosine_similarity" ? "line" : "stacked_area"}", x="period", y="${result.score_kind === "mixture" ? "weighted_units" : "matched_units"}", color="label").save("themes.html")`
+        : `    result.map(${clusterLayout === "groups" ? `layout="groups"${display ? `, ${display}` : ""}` : display}).chart(kind="scatter", x="x", y="y", color="cluster_id").save("related-chats.html")`,
   );
   if (result.kind === "topics")
     lines.push(

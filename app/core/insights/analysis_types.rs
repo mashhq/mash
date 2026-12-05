@@ -1,8 +1,8 @@
 //! Typed analytical selections and results shared by dashboard and MCP.
 use super::super::{ResultSet, Scope, embeddings};
 use super::{
-    Controls, FocusExcluded, Guidance, PreparationChanges, Projection, ScoreKind, TermBasis,
-    TopicMerge, TopicQualification,
+    Controls, FocusExcluded, Guidance, PreparationChanges, ProjectTimeline, Projection, ScoreKind,
+    TermBasis, TopicMerge, TopicQualification,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -146,12 +146,14 @@ pub struct Options {
     pub embeddings: Embeddings,
     #[serde(default)]
     pub controls: Controls,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeline: Option<super::TimelineOptions>,
 }
 const fn topic_count() -> GroupCount {
     GroupCount::Fixed(8)
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Coverage {
     pub selected_units: u64,
@@ -354,6 +356,8 @@ pub enum Result {
         provenance: Provenance,
         warnings: Vec<String>,
         charts: BTreeMap<String, ResultSet>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phases: Option<Box<ProjectTimeline>>,
         #[serde(default)]
         score_kind: ScoreKind,
         #[serde(default)]
