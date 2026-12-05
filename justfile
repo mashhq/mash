@@ -177,8 +177,13 @@ docs-check:
 # Documentation navigation through the built site
 [group('test')]
 [positional-arguments]
-docs-browser *args:
+docs-browser *args: docs-demo
     {{ DEV_RUN }} pnpm --dir site test:browser "$@"
+
+[private]
+docs-demo:
+    {{ DEV_RUN }} pnpm --dir dashboard build:demo
+    pnpm --dir site add-demo
 
 # Production HTTP contracts against an explicitly configured disposable backend
 [group('test')]
