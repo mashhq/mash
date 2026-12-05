@@ -11,6 +11,10 @@ transaction identity, deadlines, cancellation and delayed cleanup. Its source
 mapping, assumptions and expected counterexamples are documented in
 [Analytical authorization](analytics-authorization.md).
 
+`ArchiveImport` checks atomic portable-history import, digest-bound retries and
+the race with a machine's first ingestion. Its source mapping and bounds are in
+[Archive import](archive-import.md).
+
 ## Run
 
 `SourceIngestion` specifies direct ingestion into PostgreSQL. Its input is one
