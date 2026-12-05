@@ -89,6 +89,13 @@ readiness counts. Query transactions disable JIT compilation to avoid seconds of
 compilation overhead on interactive scoped aggregates. Statement, memory and
 output bounds continue to apply.
 
+Startup schema migrations use a dedicated acquired connection with a bounded
+30-minute statement timeout for bulk backfills and advisory-lock acquisition.
+This bounds each statement, so a series of migrations can take longer. The
+startup connection closes on success, failure or cancellation. Ordinary pooled
+connections retain their 30-second timeout. Failed transactional migrations
+retain the preceding committed schema.
+
 Scope identities and foreign keys by authenticated group and source machine.
 Preserve stable chat/message IDs, branch ancestry and source provenance through
 migration. Identical provider IDs from different machines must remain addressable.

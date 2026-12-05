@@ -3,6 +3,50 @@ use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::{message_context::MessageContext, provider::Provider, role::Role, tools::Activity};
 
 #[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_history_migration_connections_close_after_success_and_failure() {
+    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
+    HistoryStore::open(&url).await.unwrap().pool.close().await;
+    let pool = PgPoolOptions::new()
+        .max_connections(1)
+        .after_connect(|connection, _| {
+            Box::pin(async move {
+                sqlx::raw_sql("SET search_path = public; SET statement_timeout = '30s'")
+                    .execute(connection)
+                    .await?;
+                Ok(())
+            })
+        })
+        .connect_with(connection_options(&url).unwrap())
+        .await
+        .unwrap();
+    let initial: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    migrate(&pool, &MIGRATIONS).await.unwrap();
+    let after_success: (i32, String) =
+        sqlx::query_as("SELECT pg_backend_pid(), current_setting('statement_timeout')")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_ne!(initial, after_success.0);
+    assert_eq!(after_success.1, "30s");
+    // Missing installed migrations fails ledger validation without mutating it.
+    let incompatible = sqlx::migrate::Migrator::with_migrations(Vec::new());
+    assert!(migrate(&pool, &incompatible).await.is_err());
+    let after_failure: (i32, String) =
+        sqlx::query_as("SELECT pg_backend_pid(), current_setting('statement_timeout')")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_ne!(after_success.0, after_failure.0);
+    assert_eq!(after_failure.1, "30s");
+    migrate(&pool, &MIGRATIONS).await.unwrap();
+    pool.close().await;
+}
+
+#[tokio::test]
 #[ignore = "requires disposable PostgreSQL owned by mash via MASH_TEST_SCHEMA_OWNER_URL"]
 async fn postgres_history_reopen_keeps_migration_ledger_in_public() {
     let url = std::env::var("MASH_TEST_SCHEMA_OWNER_URL").unwrap();
