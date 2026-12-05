@@ -1,14 +1,12 @@
 use std::fs::{self, FileTimes};
 use std::io::Write;
 
-use super::parsers::{capture_metadata, parse_claude, parse_codex, stable_id};
+use super::parsers::{parse_claude, parse_codex, stable_id};
 use super::*;
 use std::time::UNIX_EPOCH;
 
 mod claude_copies;
 mod indexing;
-mod parsing;
-mod snapshots;
 mod tools;
 
 fn write_claude_session(path: &Path, session: &str, message: &str) {
