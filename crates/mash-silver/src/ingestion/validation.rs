@@ -210,6 +210,9 @@ impl super::Stamp {
 impl super::Chat {
     fn validate(&self, provider: crate::provider::Provider) -> Result<(), AppError> {
         identifier(&self.id)?;
+        if let Some(session) = &self.source_session {
+            identifier(session)?;
+        }
         if !self.enrichment.is_current_for(provider)
             || !self.enrichment.matches_metadata_values(
                 self.title.as_deref(),
