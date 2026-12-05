@@ -1,5 +1,6 @@
-use super::{Identity, Store, silver_store};
+use super::{Identity, Store};
 use crate::AppError;
+use crate::history;
 
 impl Store {
     /// Fingerprint and message count per chat, for duplicate accounting.
@@ -21,7 +22,7 @@ impl Store {
             std::collections::HashMap::new();
         let mut per_node = Vec::new();
         for node in &nodes {
-            let identity = silver_store::node_identity(group, node);
+            let identity = history::node_identity(group, node);
             let fingerprints = self.fingerprinted_chats(&identity).await?;
             for (id, (fingerprint, messages)) in &fingerprints {
                 let copy = copies

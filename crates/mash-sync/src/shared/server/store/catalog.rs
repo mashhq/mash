@@ -1,8 +1,9 @@
 //! Chat catalogues across a group's node silvers: every published chat with
 //! the subagent marker its node published, and each parent's subagent count.
-use super::{Identity, Store, silver_store};
+use super::{Identity, Store};
 use crate::AppError;
 use crate::chat_catalog::{Chat, Collector, Page, Request};
+use crate::history;
 
 impl Store {
     pub async fn list_chats(&self, identity: &Identity, input: Request) -> Result<Page, AppError> {
@@ -25,7 +26,7 @@ impl Store {
             if !input.admits_node(&node, &identity.node_id) {
                 continue;
             }
-            let scope = silver_store::node_identity(&identity.group_id, &node);
+            let scope = history::node_identity(&identity.group_id, &node);
             chats.extend(self.history.catalog(&scope).await?);
         }
         Ok(chats)

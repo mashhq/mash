@@ -37,7 +37,7 @@ async fn postgres_records_mutations_replay_scope_endorsement_and_forget() {
         .await
         .unwrap();
     let identity = Identity {
-        group_id: crate::shared::silver_store::token().unwrap(),
+        group_id: crate::history::token().unwrap(),
         node_id: "memory-writer".into(),
         generation: String::new(),
         dimensions: 384,

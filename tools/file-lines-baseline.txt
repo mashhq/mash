@@ -24,5 +24,4 @@
 635 crates/mash-storage/src/storage/indexing.rs
 784 crates/mash-storage/src/storage/records.rs
 634 crates/mash-storage/src/storage/records/transfer.rs
-660 crates/mash-sync/src/shared/silver_store/apply.rs
 650 tools/ux-session.py

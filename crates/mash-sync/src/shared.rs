@@ -17,14 +17,11 @@ mod lexical_manifest;
 pub mod manage;
 mod output;
 pub mod protocol;
-#[cfg(test)]
-use crate::views::qdrant as qdrant_index;
 use crate::views::qdrant::Settings as GroupView;
 pub mod retrieval;
 pub(crate) mod reuse;
 pub mod server;
 use crate::silver::revision as silver_revision;
-pub mod silver_store;
 mod words;
 pub use mash_storage::shared::validation;
 mod views_manifest;

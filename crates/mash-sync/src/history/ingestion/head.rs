@@ -1,8 +1,4 @@
-use crate::{
-    AppError,
-    history::database,
-    shared::{server::Identity, silver_store::Head},
-};
+use crate::{AppError, history::Head, history::database, shared::server::Identity};
 use mash_silver::{
     certificate::{Certificate, Completeness, INTERPRETATION_VERSION},
     ingestion::{Command, Upload},
@@ -46,11 +42,11 @@ pub(super) async fn update(
             .map_err(|_| AppError::database_data("negative history revision"))?,
     )
     .await?;
-    let now = crate::shared::silver_store::now();
+    let now = crate::history::now();
     let head = Head {
         instance,
         revision,
-        version: crate::shared::silver_store::token()?,
+        version: crate::history::token()?,
         silver_revision: Some(state),
         source_silver: Some(source),
         last_synced_at: Some(now.clone()),
@@ -59,9 +55,6 @@ pub(super) async fn update(
         } else {
             previous.and_then(|head| head.last_updated_at)
         },
-        operation_id: Some(format!("{}:{}", upload.instance, upload.sequence)),
-        manifest_digest: Some(upload.digest.clone()),
-        receipt_digest: None,
     };
     crate::history::writing::put_head(connection, identity, &head).await
 }

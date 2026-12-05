@@ -1,11 +1,10 @@
 use super::{
-    HistoryStore, database,
+    Head, HistoryStore, database,
     rows::{ChatRow, MessageRow},
 };
 use crate::shared::{
     protocol::{ChatRecord, MessageRecord, Tombstone},
     server::Identity,
-    silver_store::Head,
 };
 use crate::{AppError, storage::Counts};
 use sqlx::{PgConnection, types::Json};

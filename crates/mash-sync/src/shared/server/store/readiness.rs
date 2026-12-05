@@ -6,7 +6,7 @@
 //! views, so neither is claimed here.
 use super::{Identity, Store};
 use crate::AppError;
-use crate::shared::silver_store::Head;
+use crate::history::Head;
 use crate::views::qdrant::NodeViews;
 use crate::views::readiness::{Artifacts, State};
 use std::collections::BTreeMap;
