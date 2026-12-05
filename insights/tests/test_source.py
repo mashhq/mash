@@ -3,49 +3,40 @@ import shlex
 
 import pytest
 
-from mash.insights import AnalyticsError, connect, source
+from mash.insights import AnalyticsError, Limits, connect
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Fixture executable uses a POSIX shell")
-def test_real_source_process_with_space_in_executable(snapshot, tmp_path):
-    snapshot.loaded_tables = ["sources", "chats"]
-    snapshot.messages = []
-    snapshot.turns = []
-    snapshot.memories = []
-    snapshot.evidence = []
-    payload = tmp_path / "snapshot.json"
-    payload.write_text(snapshot.model_dump_json())
+def test_real_source_process_with_space_in_executable(result_fixture, tmp_path):
+    result = result_fixture([("n", "BIGINT")], [[2]])
+    payload = tmp_path / "result.json"
+    payload.write_text(result.model_dump_json())
     executable = tmp_path / "fake mash"
     executable.write_text(
-        '#!/bin/sh\n[ "$1" = "--config" ] && [ "$3" = "--db" ] && '
-        '[ "$4" = "custom silver.sqlite3" ] && [ "$5" = "query" ] && '
-        '[ "$6" = "--analytics-plan" ] && [ "$7" = "--shared" ] || exit 7\n'
+        '#!/bin/sh\n[ "$1" = "--config" ] && [ "$3" = "query" ] && '
+        '[ "$4" = "--insights-request" ] || exit 7\n'
         f"cat {shlex.quote(str(payload))}\n"
     )
     executable.chmod(0o700)
     with connect(
-        executable=str(executable),
-        config=tmp_path / "config file",
-        database="custom silver.sqlite3",
-        shared=True,
+        executable=str(executable), config=tmp_path / "config file"
     ) as session:
         assert session.sql("SELECT count(*) AS n FROM chats").rows == [[2]]
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Fixture executable uses a POSIX shell")
-def test_bounded_source_output(monkeypatch, tmp_path):
+def test_bounded_service_output(tmp_path):
     executable = tmp_path / "fake-mash"
-    executable.write_text("#!/bin/sh\nprintf '12345678901234567890'\n")
+    executable.write_text("#!/bin/sh\nhead -c 2048 /dev/zero\n")
     executable.chmod(0o700)
-    monkeypatch.setattr(source, "MAX_SOURCE_BYTES", 10)
     with pytest.raises(AnalyticsError) as error:
-        with connect(executable=str(executable)) as session:
-            session.sql("SELECT 1")
-    assert error.value.code == "source_too_large"
+        connect(executable=str(executable)).sql(
+            "SELECT 1", limits=Limits(max_bytes=1024)
+        )
+    assert error.value.code == "result_too_large"
 
 
 def test_missing_source_executable(tmp_path):
     with pytest.raises(AnalyticsError) as error:
-        with connect(executable=str(tmp_path / "nonexistent")) as session:
-            session.sql("SELECT 1")
+        connect(executable=str(tmp_path / "nonexistent")).sql("SELECT 1")
     assert error.value.code == "source_unavailable"

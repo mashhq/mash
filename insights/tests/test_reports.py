@@ -6,16 +6,17 @@ import orjson
 import pytest
 from pydantic import ValidationError
 
-from mash.insights import connect
 from mash.insights.errors import AnalyticsError
-from mash.insights.models import SnapshotScope
+from mash.insights.models import QueryScope
 from mash.insights.reports.models import (
     Definition,
     FixedPeriod,
+    RefreshReport,
+    ReportInspectRequest,
     ReportRequest,
     RollingPeriod,
 )
-from mash.insights.reports.service import bound_parameters, execute
+from mash.insights.reports.service import bound_parameters, execute, inspect
 from mash.insights.reports.store import ReportStore
 from mash.insights.result import QueryResult
 
@@ -26,25 +27,23 @@ def definition(**changes):
     )
 
 
-def request(snapshot, **action):
+def request(dataset, **action):
     return ReportRequest.model_validate_json(
         orjson.dumps(
             {
                 "operation": "report",
-                "snapshot": snapshot.model_dump(),
+                "dataset": dataset.model_dump(),
                 "request": action,
             }
         )
     )
 
 
-def test_report_lifecycle_and_revision_conflicts(tmp_path, snapshot):
+def test_report_lifecycle_and_revision_conflicts(tmp_path, dataset, result_fixture):
     store = ReportStore(tmp_path)
     report = store.save(definition())
     assert store.list() == [report]
-    with connect(snapshot=snapshot) as session:
-        assert report.definition.sql is not None
-        result = session.sql(report.definition.sql)
+    result = result_fixture([("messages", "BIGINT")], [[1]])
     cached = store.complete_refresh(report.id, report.revision, result)
     assert cached.revision == report.revision
     assert isinstance(cached.result, QueryResult)
@@ -64,13 +63,11 @@ def test_report_lifecycle_and_revision_conflicts(tmp_path, snapshot):
 
 
 def test_results_stay_in_memory_and_deleted_report_cannot_be_refreshed(
-    tmp_path, snapshot
+    tmp_path, dataset, result_fixture
 ):
     store = ReportStore(tmp_path)
     report = store.save(Definition(name="Dialogue", sql="SELECT content FROM messages"))
-    with connect(snapshot=snapshot) as session:
-        assert report.definition.sql is not None
-        result = session.sql(report.definition.sql)
+    result = result_fixture([("content", "VARCHAR")], [["Hello"]])
     refreshed = store.complete_refresh(report.id, report.revision, result)
     assert isinstance(refreshed.result, QueryResult)
     assert refreshed.result.rows == [["Hello"]]
@@ -126,13 +123,29 @@ def test_unsafe_ids_and_unsupported_files_are_rejected(tmp_path):
         store.get("../../outside")
     report_id = "a" * 32
     path = tmp_path / f"{report_id}.json"
-    path.write_text('{"format_version":2}')
+    path.write_text('{"format_version":99}')
     with pytest.raises(AnalyticsError, match="unsupported"):
         store.get(report_id)
     path.unlink()
     path.symlink_to(tmp_path / "other")
     with pytest.raises(AnalyticsError, match="symbolic link"):
         store.get(report_id)
+
+
+def test_legacy_report_requires_conversion_and_is_untouched(tmp_path):
+    store = ReportStore(tmp_path)
+    saved = store.save(definition())
+    assert saved.format_version == 2
+    path = tmp_path / f"{saved.id}.json"
+    legacy = orjson.loads(path.read_bytes())
+    legacy["format_version"] = 1
+    legacy["definition"].pop("nodes")
+    legacy["definition"]["scope"] = "local"
+    original = orjson.dumps(legacy)
+    path.write_bytes(original)
+    with pytest.raises(AnalyticsError, match="format is unsupported"):
+        store.get(saved.id)
+    assert path.read_bytes() == original
 
 
 def test_fixed_and_rolling_periods_respect_dst():
@@ -157,67 +170,92 @@ def test_fixed_and_rolling_periods_respect_dst():
         definition(time_zone="Missing/Zone")
 
 
-def test_service_refresh_and_reopen_use_real_duckdb(tmp_path, snapshot):
+def prepared_refresh(directory, saved, result_fixture, rows, *, action=None):
+    action = action or RefreshReport(
+        action="refresh", id=saved.id, expected_revision=saved.revision
+    )
+    inspected = inspect(
+        ReportInspectRequest(operation="report_inspect", request=action), directory
+    )
+    query = inspected.resolved_query
+    assert query is not None
+    result = result_fixture(
+        [("messages", "BIGINT")], rows, sql=query.sql, parameters=query.parameters
+    )
+    result.provenance.scope = query.selection
+    return ReportRequest(
+        operation="report",
+        request=action,
+        query_result=result,
+        resolved_query=query,
+        resolved_revision=inspected.resolved_revision,
+    )
+
+
+def test_service_refresh_and_reopen_use_supplied_result(
+    tmp_path, dataset, result_fixture
+):
     saved = execute(
-        request(snapshot, action="save", definition=definition().model_dump()), tmp_path
+        request(dataset, action="save", definition=definition().model_dump()), tmp_path
     ).reports[0]
     refreshed = execute(
-        request(
-            snapshot, action="refresh", id=saved.id, expected_revision=saved.revision
-        ),
-        tmp_path,
+        prepared_refresh(tmp_path, saved, result_fixture, [[1]]), tmp_path
     ).reports[0]
     assert isinstance(refreshed.result, QueryResult)
     assert refreshed.result.rows == [[1]]
-    assert refreshed.result.provenance.snapshot_id == snapshot.snapshot_id
-    reopened = execute(request(snapshot, action="get", id=saved.id), tmp_path).reports[
-        0
-    ]
+    assert refreshed.result.provenance.source_revision == dataset.source_revision
+    reopened = execute(request(dataset, action="get", id=saved.id), tmp_path).reports[0]
     assert reopened.result is None and reopened.needs_refresh
     assert reopened.definition == refreshed.definition
     deleted = execute(
         request(
-            snapshot, action="delete", id=saved.id, expected_revision=reopened.revision
+            dataset, action="delete", id=saved.id, expected_revision=reopened.revision
         ),
         tmp_path,
     )
     assert deleted.deleted == saved.id
 
 
-def test_scoped_report_refresh_keeps_selection(tmp_path, snapshot):
-    scope = SnapshotScope(sources=["server"])
-    saved = execute(
-        request(
-            snapshot, action="save", definition=definition(selection=scope).model_dump()
-        ),
-        tmp_path,
-    ).reports[0]
-    refreshed = execute(
-        request(
-            snapshot, action="refresh", id=saved.id, expected_revision=saved.revision
-        ),
-        tmp_path,
-    ).reports[0]
+def test_scoped_report_refresh_keeps_selection(tmp_path, result_fixture):
+    scope = QueryScope(sources=["server"])
+    saved = ReportStore(tmp_path).save(definition(selection=scope, nodes=["server"]))
+    payload = prepared_refresh(tmp_path, saved, result_fixture, [[0]])
+    assert payload.resolved_query.nodes == ["server"]
+    refreshed = execute(payload, tmp_path).reports[0]
     assert isinstance(refreshed.result, QueryResult)
     assert refreshed.result.rows == [[0]]
     assert refreshed.result.provenance.scope == scope
     assert ReportStore(tmp_path).get(saved.id).definition.selection == scope
 
 
-def test_saved_report_rejects_session_scope_mismatch(tmp_path, snapshot):
-    from mash.insights import AnalysisScope
-    from mash.insights.reports import refresh_report
+@pytest.mark.parametrize("field", ["sql", "parameters", "scope"])
+def test_saved_report_rejects_mismatched_service_result(
+    tmp_path, result_fixture, field
+):
+    saved = ReportStore(tmp_path).save(definition())
+    payload = prepared_refresh(tmp_path, saved, result_fixture, [[1]])
+    replacement = {
+        "sql": "SELECT secret",
+        "parameters": {"unexpected": True},
+        "scope": QueryScope(sources=["elsewhere"]),
+    }
+    setattr(payload.query_result.provenance, field, replacement[field])
+    with pytest.raises(AnalyticsError, match="does not match"):
+        execute(payload, tmp_path)
 
+
+def test_refresh_checks_revision_after_service_work(tmp_path, result_fixture):
     store = ReportStore(tmp_path)
-    report = store.save(definition())
-    with connect(
-        snapshot=snapshot, scope=AnalysisScope(sources=("server",))
-    ) as session:
-        with pytest.raises(AnalyticsError, match="saved report's history selection"):
-            refresh_report(store, report, session)
+    saved = store.save(definition())
+    payload = prepared_refresh(tmp_path, saved, result_fixture, [[1]])
+    store.save(definition(), report_id=saved.id, expected_revision=saved.revision)
+    with pytest.raises(AnalyticsError, match="changed"):
+        execute(payload, tmp_path)
 
 
-def test_fixed_period_round_trip_and_on_open_refresh(tmp_path, snapshot):
+def test_fixed_period_round_trip_and_on_open_refresh(tmp_path, result_fixture):
+    from mash.insights.reports.models import GetReport
+
     specification = Definition(
         name="January",
         sql=(
@@ -227,13 +265,28 @@ def test_fixed_period_round_trip_and_on_open_refresh(tmp_path, snapshot):
         period=FixedPeriod(start=date(2025, 1, 1), end=date(2025, 2, 1)),
         refresh="on_open",
     )
-    saved = execute(
-        request(
-            snapshot, action="save", definition=specification.model_dump(mode="json")
-        ),
+    saved = ReportStore(tmp_path).save(specification)
+    payload = prepared_refresh(
         tmp_path,
-    ).reports[0]
-    opened = execute(request(snapshot, action="get", id=saved.id), tmp_path).reports[0]
+        saved,
+        result_fixture,
+        [[1]],
+        action=GetReport(action="get", id=saved.id),
+    )
+    assert payload.resolved_query.parameters == bound_parameters(specification)
+    opened = execute(payload, tmp_path).reports[0]
     assert isinstance(opened.result, QueryResult)
     assert opened.result.rows == [[1]]
     assert opened.definition.period == specification.period
+
+
+def test_sql_refresh_requires_service_result(tmp_path, dataset):
+    saved = ReportStore(tmp_path).save(definition())
+    with pytest.raises(AnalyticsError) as error:
+        execute(
+            request(
+                dataset, action="refresh", id=saved.id, expected_revision=saved.revision
+            ),
+            tmp_path,
+        )
+    assert error.value.code == "query_required"

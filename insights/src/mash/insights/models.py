@@ -6,12 +6,6 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Scalar = str | int | float | bool | None
-TableName = Literal[
-    "sources", "chats", "messages", "turns", "tool_calls", "memories", "evidence"
-]
-ALL_TABLES: frozenset[TableName] = frozenset(
-    {"sources", "chats", "messages", "turns", "tool_calls", "memories", "evidence"}
-)
 
 
 def validate_parameters(values: dict[str, Scalar]) -> dict[str, Scalar]:
@@ -231,8 +225,7 @@ class Provenance(Record):
     excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
 
 
-class QueryRequest(Record):
-    operation: Literal["query"]
+class Query(Record):
     nodes: list[str] | None = None
     sql: Annotated[str, Field(min_length=1, max_length=100_000)]
     parameters: dict[str, Scalar] = Field(default_factory=dict)
@@ -244,6 +237,10 @@ class QueryRequest(Record):
     @classmethod
     def bounded_parameters(cls, value: dict[str, Scalar]) -> dict[str, Scalar]:
         return validate_parameters(value)
+
+
+class QueryRequest(Query):
+    operation: Literal["query"]
 
 
 class SchemaRequest(Record):

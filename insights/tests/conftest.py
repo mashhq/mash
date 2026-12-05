@@ -135,6 +135,7 @@ def analysis_session():
                         }
                     ),
                     deadline=deadline,
+                    cancel_event=bounds.get("cancel_event"),
                 )
                 assert isinstance(prepared, PreparedAnalysis)
                 request.embedding_batch = runtime.embed(
@@ -143,9 +144,11 @@ def analysis_session():
                     config=None,
                     device=options.embeddings.device,
                     deadline=deadline,
-                    cancel_event=None,
+                    cancel_event=bounds.get("cancel_event"),
                 )
-            return runtime.run(request, deadline=deadline)
+            return runtime.run(
+                request, deadline=deadline, cancel_event=bounds.get("cancel_event")
+            )
 
         with patch("mash.insights.source.request", side_effect=respond):
             with connect(**configuration) as session:

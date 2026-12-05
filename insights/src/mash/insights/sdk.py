@@ -157,10 +157,15 @@ class Session:
         """
         sql, parameters = session_query(idle_minutes)
         result = self.sql(sql, parameters, limits=limits, cancel_event=cancel_event)
-        unknown = self.sql(
+        missing = self.sql(
             "SELECT count(*) AS missing FROM messages WHERE created_at IS NULL",
             cancel_event=cancel_event,
-        ).rows[0][0]
+        )
+        if missing.provenance.source_revision != result.provenance.source_revision:
+            raise AnalyticsError(
+                "source_changed", "History changed while computing session coverage."
+            )
+        unknown = missing.rows[0][0]
         result.warnings.append(
             "Session durations span recorded events in the selected history; "
             "single-event sessions have zero duration."

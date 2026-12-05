@@ -289,7 +289,9 @@ def test_category_scores_focus_and_unclassified_evidence(corpus):
         topics(prepared, focus, broken)
 
 
-def test_preview_guidance_sdk_refresh_and_presentation(corpus, monkeypatch, tmp_path):
+def test_preview_guidance_sdk_refresh_and_presentation(
+    corpus, monkeypatch, tmp_path, analysis_session
+):
     options = AnalysisOptions(
         action="topics",
         controls=category_controls(),
@@ -298,7 +300,7 @@ def test_preview_guidance_sdk_refresh_and_presentation(corpus, monkeypatch, tmp_
     preview = execute(
         AnalysisRequest(
             operation="analysis",
-            snapshot=corpus,
+            dataset=corpus,
             request=options.model_copy(update={"action": "preview"}),
         )
     )
@@ -316,7 +318,7 @@ def test_preview_guidance_sdk_refresh_and_presentation(corpus, monkeypatch, tmp_
             name="Categories", analysis=options, analysis_presentation=presentation
         )
     )
-    with insights.connect(snapshot=corpus) as session:
+    with analysis_session(dataset=corpus) as session:
         result = session.topics(controls=category_controls())
         refreshed = refresh_report(store, report, session)
     assert result.topics[0].label == "Fruit growing"

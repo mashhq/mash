@@ -8,7 +8,7 @@ from mash import insights
 from mash.insights.analysis.models import AnalysisOptions, AnalysisRequest
 from mash.insights.analysis.topic_fit import nmf_supported
 from mash.insights.analysis.worker import execute
-from mash.insights.models import Chat, Message, Snapshot, Source, Turn
+from mash.insights.models import Chat, Dataset, Message, Source, Turn
 
 THEME_TEXTS = [
     "Create a database index to speed up SQL queries on the orders table.",
@@ -44,10 +44,10 @@ OUTLIERS = [
 
 
 @pytest.fixture
-def nmf_corpus() -> Snapshot:
+def nmf_corpus() -> Dataset:
     texts = THEME_TEXTS * 3 + OUTLIERS
-    return Snapshot(
-        snapshot_id="nmf-negligible-fit",
+    return Dataset(
+        source_revision="nmf-negligible-fit",
         sources=[
             Source(
                 id="test",
@@ -126,9 +126,7 @@ def test_typed_worker_retains_unresolved_units_in_other(nmf_corpus, curated):
         controls=controls,
         timeline=insights.TimelineOptions(interval="day"),
     )
-    request = AnalysisRequest(
-        operation="analysis", snapshot=nmf_corpus, request=options
-    )
+    request = AnalysisRequest(operation="analysis", dataset=nmf_corpus, request=options)
     result = execute(AnalysisRequest.model_validate_json(request.model_dump_json()))
     assert isinstance(result, insights.TopicResult)
     assert len(result.units) == result.coverage.analysed_units == 75
@@ -165,8 +163,8 @@ def test_typed_worker_retains_unresolved_units_in_other(nmf_corpus, curated):
     assert restored.project_timeline() == timeline
 
 
-def test_public_sdk_applies_support_rule(nmf_corpus):
-    with insights.Session(snapshot=nmf_corpus) as session:
+def test_public_sdk_applies_support_rule(nmf_corpus, analysis_session):
+    with analysis_session(dataset=nmf_corpus) as session:
         result = session.topics(topic_count=4)
     assert result.other_summary().unassigned_units == 2
     assert len(result.units) == 75
@@ -179,7 +177,7 @@ def test_lda_preserves_normalized_posteriors(nmf_corpus):
         controls=insights.AnalysisControls(topic_algorithm="lda"),
     )
     result = execute(
-        AnalysisRequest(operation="analysis", snapshot=nmf_corpus, request=options)
+        AnalysisRequest(operation="analysis", dataset=nmf_corpus, request=options)
     )
     assert isinstance(result, insights.TopicResult)
     assert np.asarray(list(result.topic_weights.values())).sum(axis=0) == pytest.approx(

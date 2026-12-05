@@ -36,8 +36,8 @@ def session_query(idle_minutes: float) -> tuple[str, dict[str, Scalar]]:
             SELECT source_id, chat_id, session_number,
                 min(created_at) AS started_at,
                 max(created_at) AS ended_at,
-                extract(epoch FROM (max(created_at) - min(created_at))) / 60.0
-                    AS elapsed_minutes,
+                (extract(epoch FROM (max(created_at) - min(created_at))) / 60.0)
+                    ::double precision AS elapsed_minutes,
                 count(*) AS message_count
             FROM numbered
             GROUP BY source_id, chat_id, session_number

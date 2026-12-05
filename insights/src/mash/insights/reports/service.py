@@ -11,7 +11,7 @@ from ..analysis.runtime import run
 from ..analysis.worker import execute as run_inline
 from ..chart import Chart
 from ..errors import AnalyticsError
-from ..models import Provenance, QueryRequest, Scalar
+from ..models import Provenance, Query, Scalar
 from ..sdk import Session
 from .models import (
     Definition,
@@ -136,8 +136,7 @@ def inspect(request: ReportInspectRequest, directory: Path) -> ReportResponse:
         resolved_analysis=resolve_analysis(report.definition) if refresh else None,
         resolved_revision=report.revision if refresh else None,
         resolved_query=(
-            QueryRequest(
-                operation="query",
+            Query(
                 nodes=report.definition.nodes,
                 sql=report.definition.sql,
                 parameters=bound_parameters(report.definition),
