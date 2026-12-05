@@ -17,7 +17,7 @@ fn old_empty_window_location_and_plain_response_shapes_survive_migration() {
         original.messages.inline()[1].dialogue_text.as_deref(),
         Some("Older plain answer")
     );
-    assert!(crate::silver::watch_roots(&f.options()).contains(&previous));
+    assert!(crate::watch_roots(&f.options()).contains(&previous));
     let source = f.sources().unwrap().remove(0);
     let stamp = source.stamp().unwrap();
     snapshot["version"] = json!(3);

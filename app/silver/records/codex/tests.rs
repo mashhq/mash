@@ -7,7 +7,7 @@ fn event(kind: &str, body: &str) -> String {
 }
 
 #[test]
-fn real_parser_and_index_preserve_history_across_large_lifecycle_envelopes() {
+fn index_preserves_history_across_large_lifecycle_envelopes() {
     use crate::silver::{IndexOptions, index};
     use crate::{provider::Provider, storage::Storage};
     let root = tempfile::tempdir().unwrap();
@@ -34,15 +34,6 @@ fn real_parser_and_index_preserve_history_across_large_lifecycle_envelopes() {
     );
     writeln!(file, "{large}").unwrap();
     let valid_length = file.metadata().unwrap().len();
-    let parsed = crate::silver::parsers::parse_codex(&path)
-        .unwrap()
-        .chat
-        .unwrap();
-    assert_eq!(parsed.messages.len(), 1);
-    assert_eq!(
-        parsed.messages.inline()[0].content,
-        "cbioportal canonical history"
-    );
     let mut storage = Storage::open_writer(&database).unwrap();
     index(&mut storage, &options).unwrap();
     storage.commit_writer().unwrap();

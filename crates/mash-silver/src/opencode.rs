@@ -7,6 +7,8 @@ use std::path::Path;
 
 mod limits;
 mod stored;
+#[cfg(test)]
+mod tests;
 use limits::Budget;
 use stored::has_table;
 

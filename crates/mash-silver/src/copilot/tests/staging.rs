@@ -1,5 +1,5 @@
 use super::*;
-use crate::silver::{messages::Messages, parsers::stable_id};
+use crate::{messages::Messages, parsers::stable_id};
 
 fn write_large(path: &Path, body: &str) {
     let mut output = File::create(path).unwrap();

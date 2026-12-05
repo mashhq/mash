@@ -6,7 +6,7 @@ use serde_json::json;
 fn cursor_ide_metadata_native_reader_keeps_turn_models_and_resets_unknown_selection() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("User/globalStorage/state.vscdb");
-    let connection = super::super::ide::tests::fixture(&path);
+    let connection = crate::test_support::cursor_ide::fixture(&path);
     let key = "bubbleId:fixture-ide-session:request-1";
     let value: String = connection
         .query_row(

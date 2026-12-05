@@ -1,31 +1,6 @@
 use super::*;
 
-fn write_many(path: &Path, duplicate: bool) {
-    let mut output = File::create(path).unwrap();
-    for event in &fixture()[..4] {
-        writeln!(output, "{event}").unwrap();
-    }
-    for index in 0..25_000 {
-        let mut event = record(
-            &format!("operational-{index:05}"),
-            "assistant.message_delta",
-            json!({"messageId":"answer","deltaContent":"ignored delta"}),
-        );
-        event["ephemeral"] = json!(true);
-        writeln!(output, "{event}").unwrap();
-    }
-    if duplicate {
-        // Header identities must still be tracked after migration to disk,
-        // and ephemeral events must not bypass exact duplicate validation.
-        let mut event = record(
-            "start",
-            "assistant.message_delta",
-            json!({"deltaContent":"ignored"}),
-        );
-        event["ephemeral"] = json!(true);
-        writeln!(output, "{event}").unwrap();
-    }
-}
+use mash_silver::test_support::copilot::write_many;
 
 #[test]
 fn late_operational_duplicate_preserves_snapshot_and_checkpoint_until_repair() {

@@ -1,6 +1,6 @@
 ---
-source: app/silver/cursor/tests.rs
-expression: "mash_silver::snapshot::snapshot(&parsed(&path))"
+source: crates/mash-silver/src/cursor/tests.rs
+expression: "crate::snapshot::snapshot(&parsed(&path))"
 ---
 {
   "created_at": 1790762400000,

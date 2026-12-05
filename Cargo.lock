@@ -2517,6 +2517,7 @@ dependencies = [
  "insta",
  "jiff 1.0.1",
  "mash-model",
+ "proptest",
  "prost",
  "rusqlite",
  "same-file",

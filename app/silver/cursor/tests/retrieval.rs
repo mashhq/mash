@@ -14,7 +14,7 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
             }
             Format::Ide => {
                 let path = dir.path().join("User/globalStorage/state.vscdb");
-                let connection = super::super::ide::tests::fixture(&path);
+                let connection = mash_silver::test_support::cursor_ide::fixture(&path);
                 (path, connection)
             }
             Format::WorkspaceState => unreachable!("holds no chats to retrieve"),
