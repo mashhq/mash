@@ -1,6 +1,7 @@
 //! Serialize this MCP process's mutations before sending them to the service.
 use crate::Mash;
 use mash_app::core::{self, Operation};
+use mash_model::ErrorKind;
 
 /// The maximum wait for this process's mutation gate.
 pub(crate) const RECORD_PATIENCE: std::time::Duration = std::time::Duration::from_secs(45);
@@ -19,9 +20,9 @@ impl Mash {
         tokio::pin!(cancelled);
         let _guard = tokio::select! {
             guard = tokio::time::timeout_at(deadline, self.gate.lock()) => {
-                guard.map_err(|_| crate::AppError::new(6, crate::ErrorKind::IndexBusy, "another mutation is still running; retry with the same operation_id", true))?
+                guard.map_err(|_| crate::AppError::new(6, ErrorKind::IndexBusy, "another mutation is still running; retry with the same operation_id", true))?
             }
-            () = &mut cancelled => return Err(crate::AppError::new(6, crate::ErrorKind::IndexBusy, "cancelled while waiting for mutation admission", true)),
+            () = &mut cancelled => return Err(crate::AppError::new(6, ErrorKind::IndexBusy, "cancelled while waiting for mutation admission", true)),
         };
         self.ensure_current().await?;
         self.dispatch(Operation::RecordMutation(input)).await
