@@ -20,6 +20,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "tim
 
 [dev-dependencies]
 axum = "0.8"
+mash-server = { path = "../mash-server", features = ["test-support"] }
 mash-model = { path = "../mash-model", features = ["test-support"] }
 mash-silver = { path = "../mash-silver", features = ["test-support"] }
 mash-app = { path = "../../app", features = ["test-support"] }

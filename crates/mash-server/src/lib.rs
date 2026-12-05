@@ -354,6 +354,9 @@ pub use machines::{add_admin, add_node, retire, revoke_admin};
 mod serve;
 pub use serve::{Activation, run};
 
+#[cfg(feature = "test-support")]
+pub mod test_support;
+
 #[cfg(test)]
 mod tests;
 

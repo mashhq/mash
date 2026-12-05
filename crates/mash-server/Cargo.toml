@@ -6,9 +6,13 @@ description = "The authenticated HTTP service for Mash's shared index"
 license = "MIT OR Apache-2.0"
 publish = false
 
+[features]
+test-support = ["mash-app/test-support", "mash-model/test-support", "dep:mash-silver"]
+
 [dependencies]
 mash-app = { path = "../../app" }
 mash-model = { path = "../mash-model" }
+mash-silver = { path = "../mash-silver", optional = true }
 aide = { version = "=0.16.0-alpha.4", features = ["axum", "axum-json", "axum-query", "axum-ws"] }
 axum = { version = "0.8", features = ["ws"] }
 blake3 = "1.8.5"
