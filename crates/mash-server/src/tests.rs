@@ -6,8 +6,6 @@ mod antigravity;
 mod attachments;
 mod chats;
 mod cursor;
-mod enrichment;
-mod events;
 mod freshness;
 mod long_chats;
 mod native;

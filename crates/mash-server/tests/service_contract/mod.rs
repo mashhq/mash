@@ -5,12 +5,14 @@ mod analytics;
 mod catalog;
 mod context;
 mod correlation;
+mod enrichment;
 mod events;
 mod exact;
 mod fixture;
 mod ingestion;
 mod memory;
 mod native;
+mod startup;
 mod subagents;
 
 use fixture::{FIRST, OTHER, SECOND, Service};

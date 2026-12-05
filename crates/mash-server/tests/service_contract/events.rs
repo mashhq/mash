@@ -1,5 +1,52 @@
 //! Committed history announcements remain group scoped and content free.
 use super::*;
+#[cfg(feature = "test-support")]
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL/Qdrant"]
+async fn http_event_hub_bounds_changed_ids_and_stops_open_streams() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = mash_server::test_support::Service::start(directory.path()).await;
+    let token = std::env::var("PATH").unwrap();
+    let client = reqwest::Client::new();
+    let listener = client
+        .get(format!("{}/v1/events", service.url))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap();
+    service
+        .store
+        .events()
+        .announce(&service.identity, 1, std::iter::empty(), false);
+    service.store.events().announce(
+        &service.identity,
+        5,
+        (0..=100).map(|index| format!("chat-{index}")),
+        false,
+    );
+    let change = event(listener, Duration::from_secs(10)).await.unwrap();
+    assert_eq!(
+        change,
+        serde_json::json!({
+            "node":"machine", "revision":5, "chats":[], "all":true, "records":false
+        })
+    );
+    let mut body = client
+        .get(format!("{}/v1/events", service.url))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap()
+        .bytes_stream();
+    service.store.events().stop();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while let Some(Ok(_)) = body.next().await {}
+    })
+    .await
+    .expect("stopping the hub closes existing streams");
+    service.cleanup().await;
+}
+
 use futures_util::StreamExt;
 use std::time::Duration;
 
