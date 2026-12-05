@@ -223,8 +223,8 @@ async fn duplicate(
     scope: &records::Scope,
     body: &records::Body,
 ) -> Result<Option<records::Receipt>, AppError> {
-    let ids: Vec<String> = sqlx::query_scalar("SELECT r.id FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND r.node_id=$2 AND NOT r.forgotten AND r.scope=$3 AND r.kind=$4 AND v.statement_lower=$5 ORDER BY r.id")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(records::encode(scope)?).bind(body.details.kind()).bind(body.statement.to_lowercase().into_bytes())
+    let ids: Vec<String> = sqlx::query_scalar("SELECT r.id FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND r.node_id=$2 AND NOT r.forgotten AND r.scope=$3 AND r.kind=$4 AND v.statement_lower=(SELECT string_agg(convert_to(lower(part),'UTF8'),decode('00','hex') ORDER BY ordinal) FROM unnest($5::text[]) WITH ORDINALITY AS parts(part,ordinal)) ORDER BY r.id")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(records::encode(scope)?).bind(body.details.kind()).bind(body.statement.split('\0').collect::<Vec<_>>())
         .fetch_all(&mut *connection).await.map_err(database)?;
     for id in ids {
         let record = super::reading::read(

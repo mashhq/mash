@@ -8,6 +8,63 @@ const QUOTE: &str = "Please preserve café\0東京 exactly.";
 const REPOSITORY: &str = "repository\0東京";
 
 #[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_memory_queries_and_duplicates_use_the_migrated_unicode_case_mapping() {
+    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+        .await
+        .unwrap();
+    let identity = Identity {
+        group_id: crate::history::token().unwrap(),
+        node_id: "case".into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    store.admit(&identity).await.unwrap();
+    let message = message("prompt", 0, Role::User);
+    let mut citation = citation();
+    citation.quote.clone_from(&message.content);
+    citation.expected_fingerprint = None;
+    let mut transaction = store.write(&identity).await.unwrap();
+    crate::history::replace_chat(&mut transaction, &identity, &chat(), &[message])
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    let mut body = body();
+    body.statement = "İSTANBUL".into();
+    let mut mutation = records::Mutation {
+        operation_id: "unicode-case".into(),
+        change: records::Change::Create {
+            scope: records::Scope::Personal,
+            body,
+            evidence: vec![citation],
+            on_duplicate: records::DuplicatePolicy::Reuse,
+        },
+    };
+    let original = store.mutate_record(&identity, &mutation).await.unwrap();
+    // Migration15 backfills existing NUL-free statements using the database's
+    // Unicode case mapping, which may differ from Rust's Unicode lowercase.
+    sqlx::query("UPDATE mash.record_revisions SET statement_lower=convert_to(lower('İSTANBUL'),'UTF8') WHERE group_id=$1 AND node_id=$2")
+        .bind(&identity.group_id).bind(&identity.node_id).execute(&store.pool).await.unwrap();
+    mutation.operation_id = "reuse-unicode-case".into();
+    let reused = store.mutate_record(&identity, &mutation).await.unwrap();
+    assert!(reused.reused);
+    assert_eq!(reused.record_id, original.record_id);
+    let page = store
+        .list_records(
+            &identity,
+            &records::List {
+                query: Some("İSTANBUL".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(page.records.len(), 1);
+    assert_eq!(page.records[0].id, original.record_id);
+    store.retire(&identity).await.unwrap();
+}
+
+#[tokio::test]
 #[ignore = "requires disposable PostgreSQL and restricted analytics credentials"]
 async fn postgres_memory_only_nul_discloses_analytical_projection_without_changing_canonical_body()
 {
