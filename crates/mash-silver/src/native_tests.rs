@@ -4,4 +4,5 @@ use crate::{AppError, ParsedFile, diagnostics, provider::Provider};
 use std::{fs, io::Write, path::Path};
 
 mod parsing;
+mod retries;
 mod snapshots;
