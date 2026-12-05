@@ -187,7 +187,7 @@ export default defineConfig({
                   slug: "install-methods",
                 },
                 {
-                  label: "Local search service",
+                  label: "Mash service",
                   translations: {
                     es: "Servicio de búsqueda local",
                     fr: "Service de recherche local",

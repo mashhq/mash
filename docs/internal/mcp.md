@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [Project home](../../README.md)
 
-Run `mash mcp` as a stdio MCP server. It accepts `--config`, `--db`, and
+Run `mash mcp` as a stdio MCP server. It accepts `--config` and
 `--models-dir` at startup and exposes `search`, `list_chats`, `view`, `status`, `doctor`, `index`, `forget`,
 `models_install`, `list_attachments`, `get_attachment`, `export_silver`, and `import_silver`. The server uses the same operations and typed JSON errors
 as the CLI; tool failures set MCP `isError`.
@@ -27,19 +27,18 @@ and status manifests/configuration. `view` always returns complete message
 text and accepts no detail selector. Extended text adds the full JSON response
 after its readable summary. CLI output stays extended JSON.
 
-`export_silver({"directory":"/path/to/new-export"})` saves local silver and
-retained attachments offline, with a typed JSON manifest and checksums.
-`import_silver({"directory":"/path/to/new-export","database":"/path/to/new.sqlite3"})`
-imports to a fresh path and leaves views explicitly unready. It does not redirect
-the running MCP session or overwrite existing history. See [silver exports](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/docs/silver-exports.md)
-for format, CLI commands, import/rebuild steps and data scope.
+`export_silver({"directory":"/path/to/new-export"})` saves this machine's
+canonical service history and retained attachments with a typed manifest and
+checksums. `import_silver({"directory":"/path/to/new-export"})` imports through
+the current configuration into a freshly registered machine with unused client
+delivery state. See [portable backups](upgrades.md#make-a-portable-backup).
 
 Attachment discovery uses a message ID from `view` or search:
 `list_attachments({"message_id":"…"})`, then
 `get_attachment({"message_id":"…","attachment_id":"…"})`.
-For shared evidence, pass `shared` with its publishing node ID to both tools.
+Pass `shared` with the owning node ID when reading another machine's evidence.
 Retrieval returns metadata plus native MCP image content for PNG/JPEG/GIF/WebP,
-or a base64 embedded resource for other files. Local `view` also includes attachment
+or a base64 embedded resource for other files. `view` also includes attachment
 metadata. No models, URL downloads, OCR, or arbitrary file reads are involved.
 
 The initial adapters capture Claude image/document blocks, Codex raw and completed
@@ -58,19 +57,15 @@ allowed_roots = ["/absolute/path/to/provider/attachments"]
 share_files = false
 ```
 
-Changing allowed roots triggers replay during the next explicit index operation.
-Local copies live beside SQLite in `<database-path>.attachments`, keyed by content
-hash, and work offline even after the provider file disappears. Back up this
-directory with SQLite. UTF-8 files are retained and returned as credential-redacted
-views; binary images/PDFs are not sanitized. Attachment bytes do not enter Qdrant.
+Changing allowed roots triggers source recapture during the next index.
+The client stages permitted files privately for delivery. PostgreSQL retains
+uploaded bytes with their canonical attachment metadata. Every read checks
+the current owned message membership.
 
-For optional shared files, set `share_files = true` on the node and configure an
-absolute `attachments_dir` in server TOML. Nodes upload only files linked to their
-published messages, after canonical publication; failed uploads leave indexing's
-shared result pending for retry. Metadata without uploaded bytes reports
-`not_uploaded`. Storage is isolated by group/node, and every read checks current
-published message membership. Removed attachments become inaccessible; orphaned
-content-addressed files currently remain on disk until the cache is removed.
+UTF-8 files are credential-masked when captured. Binary images and PDFs retain
+their submitted bytes. Attachment bodies remain outside Qdrant. The
+`share_files` setting controls whether retained bytes are uploaded. Metadata
+can remain available when bytes were omitted or unavailable.
 
 To stream an `index` tool call's progress, include a string or numeric
 `params._meta.progressToken` in the `tools/call` request. The server sends
@@ -103,12 +98,12 @@ Example client configuration (the client's format is JSON; Mash's own configurat
 }
 ```
 
-For shared operations, provide the configured node token environment variable to
+For service operations, provide the configured node token environment variable to
 `mash mcp` through your MCP client's environment mechanism. `search` accepts a
 `shared` boolean, a `unit` of `chats` (default) or `messages`, and `limit`/`offset` paging with `next_offset` in the response; `view` accepts a `shared` publishing node ID. Search, view, and
 status and `list_chats` are annotated read-only. Index and forget mutate data; `models_install`
-is the only operation that downloads models. Shared node I/O uses async HTTP;
-local and service-side Qdrant I/O uses async gRPC for publication and HTTP for reads/setup. SQLite, parsing, and local FastEmbed inference run on blocking
-workers and are awaited by callers. MCP mutations serialize per session; status
+is the only operation that downloads models. Client I/O uses async HTTP. The service awaits SQLx PostgreSQL and Qdrant
+I/O. Native SQLite reads, parsing and local inference run on blocking workers
+and are awaited by callers. MCP mutations serialize per session; status
 and view may run concurrently, while model-heavy operations use a single permit
 to bound memory and CPU use. CLI and MCP use the same installed local models.

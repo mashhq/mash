@@ -7,7 +7,7 @@ Tailscale network, called a tailnet. Your tailnet's access rules still apply.
 
 ## Open it from your phone
 
-1. On the Linux or macOS computer with your indexed history, connect
+1. On a Linux or macOS computer configured for your Mash service, connect
    [Tailscale](https://tailscale.com/download) and enable HTTPS for your tailnet.
    Linux needs a systemd user session. If Mash is still running from an earlier
    `mash dash` command on port 8790, close it first or choose another port.
@@ -29,9 +29,8 @@ Tailscale network, called a tailnet. Your tailnet's access rules still apply.
    tailnet. The browser stays signed in for 30 days.
 
 After signing in, open **chats** and search for a word you remember. You can
-read the original conversation and open saved memories from that computer's
-index. If the host can access a shared index, you can also read the history
-it can access there. [Find and read a chat](dashboard.md#find-and-read-a-chat)
+read conversations and saved memories available through the host's service
+credential. [Find and read a chat](dashboard.md#find-and-read-a-chat)
 
 ## Manage device access
 
@@ -58,14 +57,13 @@ fragment from the browser address before it signs in.
 
 ## Serve a shared index
 
-If the dashboard host already has a [shared-index connection](shared-index.md),
-the dashboard can use its node token to read chats from other machines.
+Configure the dashboard host's [service connection](shared-index.md).
+The dashboard uses its machine token to read the group's retained history.
 If you joined with `mash init --join`, Mash can read the saved token from
-`~/.mash/node.env`. In v0.1.1-alpha and earlier, setup can report local-only
-access even when that token works. Open a chat from another computer to check.
+`~/.mash/node.env`. Open a chat from another computer to check.
 [Search across your machines](search-across-machines.md)
 
-If you configured sharing by hand, set the node token variable in the shell
+Set the configured machine token variable in the shell
 where you run `mash dash remote`. Mash saves the token for the service in
 `~/.mash/dashboard.env`, readable only by your user. On macOS, the LaunchAgent
 also stores the service environment in
@@ -73,14 +71,14 @@ also stores the service environment in
 `~/.mash/dashboard.log`. On Linux, use `journalctl --user -u mash-dash.service`
 to read the service log.
 
-To host the dashboard on a machine with a shared-index connection and node
-token, but no local history, run this on that host.
+The dashboard host can serve retained history without ingesting agent files
+of its own. Run the normal command on that configured host.
 
 ```sh
-mash dash remote --shared-only
+mash dash remote
 ```
 
-Chats, search and memories come from the shared index.
+Chats, search and memories come from the Mash service.
 
 ## Allow access from outside your tailnet
 

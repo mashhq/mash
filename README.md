@@ -18,7 +18,8 @@
 
 Search the chats your coding agents already saved, find the message behind a
 decision, and pick up work in another agent. Mash is open source and self-hosted.
-By default, indexing and search stay on your machine and require no account.
+Run the Mash service on your computer or a private server you control. It keeps
+your history in PostgreSQL and prepares search with Qdrant. No Mash account is required.
 [How Mash handles your history](docs/privacy.md)
 
 [Try the demo without installing](https://getmash.io/demo/#/search?q=checkout) · [Quick start](#quick-start) · [Docs](https://getmash.io/guides/)
@@ -46,8 +47,8 @@ With the Mash plugin connected, ask your agent to use your past work.
   Claude Code, Codex, GitHub Copilot, Cursor, OpenCode, and Antigravity already
   saved. [Supported histories](docs/supported-agents.md)
 - **Multi-machine search.** Find a chat from your workstation on your laptop
-  through an optional Mash server you run. Each machine keeps a local index
-  it can search offline. [Search across your machines](docs/search-across-machines.md)
+  through the same Mash service, even while the workstation is asleep.
+  [Search across your machines](docs/search-across-machines.md)
 - **Jump straight to the original message.** Read the surrounding conversation
   and tool output in the dashboard.
   [Open the checkout outage chat](https://getmash.io/demo/#/chat/checkout-outage-review?node=build-box&message=checkout-outage-review-1&shared=true)
@@ -78,15 +79,26 @@ With the Mash plugin connected, ask your agent to use your past work.
 
 Already using Mash? [Upgrade your installation](docs/upgrades.md#upgrade-an-existing-installation).
 
-By the end you'll have every chat your coding agents saved on this machine
+By the end you'll have your selected agent histories from this machine
 in one searchable place, and an agent that remembers your decisions.
+
+### Start the Mash service
+
+Install Docker with Compose, then follow the
+[Compose setup](deployment/compose/README.md) to start Mash, PostgreSQL and
+Qdrant together. It requires a Linux `mash-server` binary matching the Docker
+host. The guide covers the binary, credentials, persistent volumes and health
+checks. You can also use an existing Mash service on your private network.
+
+Add the service address, machine identity and token to your
+[Mash configuration](docs/local-search.md#connect-this-computer) before
+connecting histories. Search and reading stored chats require that service.
 
 ### Download the app
 
-The Mash app is the quickest start: [download it for macOS, Windows or
-Linux](docs/downloads.md#desktop-app), open it, and it walks you through
-setup. Prefer the terminal, or setting up a server? Install with a command
-instead.
+[Download the app for macOS, Windows or Linux](docs/downloads.md#desktop-app)
+and open it to choose which histories to send to your configured service.
+For terminal use, install the Mash programs with a command below.
 
 ### Install it yourself
 
@@ -96,8 +108,6 @@ See [what setup changes](docs/installation.md#what-setup-changes) and
 [how to verify the download](docs/downloads.md#verify-the-checksum).
 
 **macOS (Apple silicon) or Linux (x86-64 or ARM64)**
-
-Linux and WSL require a [systemd user session](docs/local-search.md#linux-without-a-systemd-user-session).
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mashhq/mash/main/install.sh | sh -s -- --dashboard
@@ -117,7 +127,7 @@ Prefer a package manager? Mash is also on
 [Scoop](docs/install-methods.md#scoop-windows),
 [mise](docs/install-methods.md#mise) and
 [cargo-binstall](docs/install-methods.md#cargo-binstall). A package installs
-Mash without starting setup, so [start the search service and finish setup](docs/installation.md#start-the-local-search-service)
+Mash without starting setup, so [connect the service and finish setup](docs/installation.md#start-the-mash-service)
 afterwards.
 
 ### Choose what Mash reads
@@ -188,7 +198,7 @@ If your terminal can’t find `mash`, use the full path shown during setup or
 ### Keep going
 
 - **Search every machine.** Share chats from your laptop and workstation
-  through a Mash server you run. [Set up a shared index](docs/shared-index.md)
+  through your Mash service. [Connect another machine](docs/shared-index.md)
 - **Ask Mashy.** Ask questions about your history in plain language and
   follow the answer back to its sources. [Ask Mashy](docs/mashy.md)
 - **Search from the terminal.** `mash search 'refresh token'` works anywhere.

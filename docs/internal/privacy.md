@@ -2,64 +2,64 @@
 
 [Documentation](../README.md) · [Project home](../../README.md)
 
-## What stays on your machine
+## Data boundaries
 
-A local-only setup reads your agent history without modifying the original files.
-Optional shared indexing publishes history to your configured server.
-Embedding inference defaults to local execution. Explicit remote batch inference
-sends prepared searchable text to the configured authenticated worker. Query
-embeddings and reranking remain local. Remote inference grants no database access.
-The public Mash documentation website receives none of your indexed chats.
+Native history remains in provider-owned files. The client reads those files,
+applies ingestion privacy policy and keeps a private durable delivery queue.
+The configured Mash service retains canonical history in PostgreSQL and
+searchable dialogue in Qdrant.
 
-The dashboard serves readable history to anyone who can reach its listening
-address. Its default is loopback. Portable backups preserve sensitive canonical
-history; credential masking in search results does not make an export safe to share.
+A loopback Compose deployment keeps these processes on the same computer.
+A private remote deployment uploads history to that host. Database credentials
+stay on the service. Machine bearer tokens authorize access to one group and
+writes owned by that machine.
+
+Embedding inference runs where configured. Service view generation uses its
+local assets or an explicit authenticated worker. Query embedding and default
+CPU reranking run on the client. The optional dashboard assistant receives
+bounded evidence only when enabled with its configured model service.
+
+The dashboard's default listener is loopback. Portable backups preserve
+sensitive canonical history. Output masking leaves those backups sensitive.
 
 ## Remove a chat from Mash
-
-Find its `chat_id` with `mash list-chats` or search, then:
 
 ```sh
 mash forget CHAT_ID
 ```
 
-This removes the local chat and records a tombstone so later indexing does not
-reimport it. If sharing is configured, Mash also attempts to publish the removal;
-check the result for pending shared work. It does not delete the provider's
-original files, older backups, or copies independently indexed by another node.
-There is no CLI undo command. If you may need the chat later, export a backup first.
+The service commits the owned chat's removal and tombstone in PostgreSQL before
+refreshing search. Later ingestion respects the tombstone. Other machines'
+independent copies, provider files and older backups retain their own lifecycle.
+Inspect the operation result and readiness after a failed search refresh.
 
-## Credential masking
+## Private spans and credential policy
 
-Mash masks recognizable credentials in CLI/MCP search results, chat metadata,
-and `view` output, shared HTTP read responses and outgoing publications. Full values use `[REDACTED_SECRET]`; excerpts use
-masking characters to retain their source offsets. Original provider histories
-and local canonical SQLite data remain intact. Detection is best effort, not a
-guarantee that arbitrary or obfuscated secrets are absent.
+Closed `<private>…</private>` spans are replaced during normalization in
+message text, search projections, tool inputs and titles. An unclosed tag
+masks nothing. Native provider files stay untouched.
 
-Text a person wraps in `<private>…</private>` (any case, closed in the same
-message) is replaced by `[PRIVATE]` before it is stored: in native message
-text, search projections, tool inputs and chat titles. Every index, view, export
-and publication derives from silver, so none of them holds it, whatever the
-`[redaction]` settings. An
-unclosed tag masks nothing. Mash cannot change the provider's own history files,
-and retained text attachments are stored as submitted.
+The node's `[redaction]` settings control ordinary output and uploaded
+canonical text through `output` and `publication`. A changed publication
+policy forces source recapture on the next scan. The server independently
+controls response masking. Retained UTF-8 attachments are credential-masked
+when captured.
 
-Masking is on by default and can be turned off per destination in the node
-configuration:
+Credential detection is best effort. Arbitrary or obfuscated secrets may remain.
+Search excerpts preserve source offsets while masking recognizable credentials.
+Trace events and database failures omit canonical bodies, SQL parameters and
+credentials.
 
-```toml
-[redaction]
-output = true             # CLI/MCP search, view and chat listing
-publication = true        # history uploaded to the shared server
-```
+## Analytical access
 
-Turning `output` off shows canonical text, and lets search match inside
-credentials. Changing `publication` republishes this node's whole history on
-its next index, because masked and unmasked uploads must not mix. The shared
-server has its own `[redaction]` table with `responses` for HTTP read responses.
-Text attachments are masked when they are retained, so they stay masked regardless of these
-settings. Existing deployments
-and stored shared history require an upgrade and explicit re-indexing; rebuilding
-alone does not delete previous publications. See the
-[redaction evaluation and limits](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/docs/redaction-evaluation.md).
+Direct analytical SQL uses the restricted `mash_analytics_reader` login and
+security-barrier logical views. Protected transaction context determines the
+authorized group, machines, date scope and masked fields. Read-only SQL and
+bounded execution/output checks supplement the database privilege boundary.
+
+Canonical numerical datasets use the same scoped source identities and
+revisions. Python rendering and analysis receive only the bounded selected
+dataset. Provider files and ingestion checkpoints remain outside the analytical
+contract.
+
+The [user privacy guide](../privacy.md) describes the operational choices.

@@ -93,23 +93,19 @@ directory you own. In a terminal opened there, run `./mash --version` on
 macOS or Linux, or `.\mash.exe --version` in PowerShell. It prints the
 version you downloaded.
 
-From the same folder, start local search and open the dashboard. The first
-command downloads Qdrant and starts it as a service under your account. Skip
-it if you already run a [compatible local Qdrant](local-search.md#run-qdrant-yourself).
-On Linux or WSL, the install command needs a
-[systemd user session](local-search.md#linux-without-a-systemd-user-session).
+Start the [Compose service](local-search.md), or use an existing service.
+Save its connection and machine credential, then open the dashboard from
+the folder containing the client binary.
 
 **macOS or Linux**
 
 ```sh
-./mash qdrant install
 ./mash dash
 ```
 
 **Windows PowerShell**
 
 ```powershell
-.\mash.exe qdrant install
 .\mash.exe dash
 ```
 

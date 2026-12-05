@@ -47,9 +47,13 @@ When all three services are healthy, Mash is available at
 The stack uses up to 6 GiB across its three containers, with two CPU cores
 available to each container. Adjust the limits in `compose.yaml` for your host.
 
-Add this connection to the machine's Mash configuration, keeping its existing
-agent selections. Set `MASH_NODE_TOKEN` in the environment where you run Mash
-to the value you generated in `.env`.
+Set `MASH_NODE_TOKEN` in the environment where you run Mash to the value you
+generated in `.env`. On a new computer, run `mash init` in a terminal. Enter
+the service address, group `personal`, machine ID `desktop` and token variable
+`MASH_NODE_TOKEN` when prompted, then review the detected histories.
+
+For an existing Mash configuration, choose to review its settings in
+`mash init`, or add this connection while keeping its agent selections.
 
 ```toml
 [server]
@@ -59,7 +63,8 @@ node_id = "desktop"
 token_env = "MASH_NODE_TOKEN"
 ```
 
-Run `mash index`, then `mash dash` to browse your history. The dashboard's
+Setup indexes the selected histories. Run `mash index` to refresh them, then
+`mash dash` to browse your history. The dashboard's
 machine filter shows history from every connected machine or one selected
 machine. Models are installed separately through `mash models install` when
 you enable semantic search.
@@ -93,6 +98,34 @@ Use `docker compose ps` for health and `docker compose logs mash` for errors.
 For upgrades, back up PostgreSQL and the Mash state volume, replace the binary
 with the intended Linux build, then run `docker compose up --build --wait`.
 Keep database major-version upgrades as a separate, planned operation.
+
+## Semantic search
+
+Install model assets explicitly on the service host with `mash models install`.
+Each client that searches by meaning also needs its own installed assets.
+Create `compose.override.yaml` beside `compose.yaml`, replacing the host path
+with the installed model directory. Container user 10001 must be able to read
+the directory and its files.
+
+```yaml
+services:
+  mash:
+    volumes:
+      - /absolute/path/to/models:/models:ro
+    command: [--models-dir, /models]
+```
+
+In `server.toml`, set `[views.build] representations = "lexical-and-dense"`.
+To activate that recipe and rebuild retained history, temporarily add
+`--activate-views` and `--replay-views` to the override's `command` list, then
+run `docker compose up --build --wait`. Allow the initial replay to finish.
+Check `docker compose logs mash` and `mash status` for readiness. Increase the
+Mash container's memory limit if the installed model requires more than the
+starter allocation.
+
+After the replay succeeds, remove the two activation flags from the override
+and run `docker compose up --wait` again. Keep `--models-dir` for future
+ingestion. The history remains in PostgreSQL throughout recipe changes.
 
 ## Validate this setup
 

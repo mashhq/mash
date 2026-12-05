@@ -56,8 +56,8 @@ or histories saved outside the usual folders.
 ## The chat is on another machine
 
 Check the machine where the agent saved the chat. Once it’s indexed there,
-the other machine can read it after it is published to your shared group.
-Run `mash status --shared` on the source machine to check publication.
+the other machine can read it after the service accepts its upload.
+Run `mash status` on the source machine to check upload and search readiness.
 [Check for pending publication](synchronization.md#across-machines).
 
 If the machines still need to join the same shared group, see

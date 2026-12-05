@@ -9,6 +9,10 @@ The single-user dashboard design is tracked in Beads `mash-kzbm`. The team
 prototype this document supported is archived outside the repository, and its
 issues are deferred under Beads `mash-1jux`.
 
+The architecture descriptions below are historical notes from November 2026.
+The current implementation uses the PostgreSQL service described in
+[architecture](architecture.md).
+
 Several of Mash's rules assume one owner. This document names each rule a team
 product would change. None of those changes has been made to `AGENTS.md`.
 

@@ -3,8 +3,9 @@
 Open **Insights** in the Mash dashboard to chart activity across agents,
 projects and machines. Use **Explore** to ask a quantitative question with
 SQL, choose a chart and save the query as a report. **Themes** finds recurring
-subjects and groups related chats. The optional Insights runtime runs these
-analyses locally and includes a Python SDK.
+subjects and groups related chats. SQL executes in the Mash service against
+PostgreSQL logical views. The optional Python runtime renders charts and runs
+numerical analysis on bounded selections returned by that service.
 
 ## Install Insights
 
@@ -75,8 +76,8 @@ handoff to `/mash:save-memory`. **Draft skill** lets you review and download a
 
 Start with the activity report and choose a period, project or agent. The chart
 and table show the same result. Source details show which indexed machines
-contributed and the revisions used for the query. Shared scope reads the
-published histories in your configured [shared index](shared-index.md).
+contributed and the revisions used for the query. Machine filters select
+history within your authorized service group.
 
 In **Explore**, inspect the schema, enter a SQL query and run it. Parameters
 keep filter values separate from SQL. A small example counts conversations
@@ -145,29 +146,21 @@ views. They cover sources, chats, messages, turns, tool calls, memories and evid
 Joins use both `source_id` and the row's ID to keep machines distinct. Timestamp
 columns include their time zone. Missing timestamps remain null.
 
-A connection pins source identities and revisions on its first read. Later
-queries and selections must match those revisions. If history changes, open a
-new connection. Use `insights.connect(shared=True)` to query the configured
-shared group. The analytical views have a versioned contract independent of
-the underlying storage schema.
+Each operation reads current service history and returns its source identities,
+revisions and coverage. Use `insights.connect(nodes=["laptop", "workstation"])`
+to select machines, or omit `nodes` for the group. `mash.revision()` reads
+current revisions without transferring history. Materialized results remain
+usable after the connection closes.
 
-SQL queries load the analytical tables they use. For example, counting chats
-loads chat metadata and source information. Further queries on the same
-connection reuse the loaded tables. A query that needs another table expands
-the snapshot after checking that its source revisions still match.
-
-Tables containing message text can still require substantial memory for a
-large archive. Use a connection scope to bound those reads. SQL filters apply
-after the required tables have loaded.
-
-`mash.tables()` and `mash.describe()` always describe the complete analytical
-schema. DuckDB's own catalogue functions describe the tables materialized for
-the current connection.
+SQL runs directly on authorized, masked PostgreSQL views. The server applies
+scope, read-only execution and result limits before returning bounded rows.
+The SDK uses your Mash service credential. `mash.tables()` and
+`mash.describe()` expose the versioned logical schema.
 
 ### Select history before loading it
 
-For a project or a date range, put the selection on the connection. Mash reads
-the matching records before running your query. The same selection applies to
+For a project or a date range, put the selection on the connection. The service
+applies it to each analytical query. The same selection applies to
 later queries, themes and clusters on that connection.
 
 ```python
@@ -283,7 +276,7 @@ with insights.connect(scope=scope, exclude_subagents=True) as mash:
         SELECT coalesce(tool_name, tool_kind, 'Unknown tool') AS tool,
                count(*) AS activities,
                count(duration_ms) AS measured,
-               avg(duration_ms) / 1000.0 AS average_seconds
+               (avg(duration_ms) / 1000.0)::DOUBLE PRECISION AS average_seconds
         FROM tool_calls
         GROUP BY tool
         ORDER BY average_seconds DESC NULLS LAST
