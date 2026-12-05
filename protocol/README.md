@@ -476,7 +476,7 @@ interleaving to this model: the stopped phase is final for the old runtime.
 
 Source mapping: [runtime.rs](../app/runtime.rs) `Lease::ensure_current`,
 [lib.rs](../crates/mash-mcp/src/lib.rs) `Mash::perform_response` (and `Mash::record_within`,
-which checks after both the gate and local writer admission), and
+which checks after the mutation gate), and
 [cli.rs](../cli/cli.rs) `run_parsed` (with `runtime::restart` from
 [lib.rs](../app/lib.rs) `execute` after it returns). Registry liveness uses held OS locks;
 filesystem metadata identity, lock correctness, successful registration and
@@ -485,6 +485,11 @@ without these checks are outside the contract. The model excludes source data,
 the filesystem's individual metadata reads, process crashes and reads under an
 older schema. Rust tests cover replacement, symlink switching, unverified evidence,
 queued MCP admission and the public CLI watch lifecycle.
+
+Runtime records are scoped by the canonical configuration-file path and contain
+executable identity and build revision. Removing the former SQLite schema field
+and database-based directory leaves the modeled admission and completion
+boundaries unchanged. Configuration isolation has a separate Rust regression.
 
 `RuntimeUpgradeNoGuard.cfg` deliberately removes the admission guard; TLC must
 violate `AdmissionChecked`. This supplements Rust boundary regressions and does
