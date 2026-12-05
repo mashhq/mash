@@ -92,9 +92,13 @@ function position(first: number, last: number): string {
   const span = timelinePosition(first, last, start, end);
   return `left:${span.left}%;width:${span.width}%;`;
 }
-async function pick(value: string): Promise<void> {
-  if (value.startsWith("group:")) await onzoom(value.slice(6));
-  else if (value) onselect(value);
+function pick(value: string): void {
+  if (value && !value.startsWith("group:")) onselect(value);
+}
+function explore(event: KeyboardEvent, id: string): void {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+  void onzoom(id);
 }
 </script>
 
@@ -111,7 +115,7 @@ async function pick(value: string): Promise<void> {
   </div>
   {#if !phone.current}
     {#if grouped}
-      <p class="resolution-note">Outlined groups summarize separate phases. Select a group to zoom, or browse every phase below.</p>
+      <p class="resolution-note">Outlined groups summarize separate phases. Select a group to explore its first phase, or browse every phase below.</p>
     {/if}
     {#key `${start}:${end}`}
     <ToggleGroup.Root
@@ -159,16 +163,18 @@ async function pick(value: string): Promise<void> {
             {@const phase = band.phases[0]}
             {#if phase}
               {@const aggregate = band.phases.length > 1}
-              {@const label = aggregate ? `${band.phases.length} separate phases · zoom to ${timelineDate(phase.start, showYears)}` : `${phaseLabel(phase, presentation)}, ${timelineRange(phase.start, phase.end, showYears)}`}
+              {@const label = aggregate ? `${band.phases.length} separate phases · explore first phase on ${timelineDate(phase.start, showYears)}` : `${phaseLabel(phase, presentation)}, ${timelineRange(phase.start, phase.end, showYears)}`}
               <ToggleGroup.Item
                 value={aggregate ? `group:${phase.id}` : phase.id}
                 class={aggregate ? "phase-band phase-group" : "phase-band"}
+                onclick={aggregate ? () => onzoom(phase.id) : undefined}
+                onkeydown={aggregate ? (event) => explore(event, phase.id) : undefined}
                 style={"--phase-color:" + colors.get(phase.topic_id) + ";" + position(band.start, band.end)}
                 aria-label={label} title={label}
               >
                 <span class="band-label">
                   <strong>{aggregate ? `${band.phases.length} phases` : phaseLabel(phase, presentation)}</strong>
-                  <small>{aggregate ? "Zoom to first phase" : timelineRange(phase.start, phase.end, showYears)}</small>
+                  <small>{aggregate ? "Explore first phase" : timelineRange(phase.start, phase.end, showYears)}</small>
                 </span>
               </ToggleGroup.Item>
             {/if}

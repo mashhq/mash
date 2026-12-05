@@ -1,4 +1,5 @@
 <script lang="ts">
+import { tick } from "svelte";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import {
   type FocusChange,
@@ -40,6 +41,7 @@ let {
   onpresentation: (value: ThemePresentation) => void;
 } = $props();
 let page = $state(0);
+let container = $state<HTMLDivElement>();
 const pageSize = 30;
 const showYears = $derived(
   timelineCrossesYears(
@@ -78,9 +80,15 @@ function changePage(event: Event): void {
   if (!(input instanceof HTMLInputElement) || !Number.isInteger(input.valueAsNumber)) return;
   page = Math.max(0, Math.min(pageCount - 1, input.valueAsNumber - 1));
 }
+export async function focusSelected(): Promise<void> {
+  const index = items.findIndex((item) => item.id === selected);
+  page = Math.max(0, Math.floor(index / pageSize));
+  await tick();
+  container?.querySelector<HTMLButtonElement>('.story-phase[data-state="on"]')?.focus();
+}
 </script>
 
-<div class="phase-list" class:mobile-story={inlineDetails}>
+<div class="phase-list" class:mobile-story={inlineDetails} bind:this={container}>
   <p>Ordered by start date. Phases can overlap.</p>
   {#if pageCount > 1}
     <nav aria-label="Timeline entries">
