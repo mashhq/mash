@@ -21,7 +21,8 @@ published-copy selection and peer-dashboard history federation.
 Radical simplification is a completion requirement. Remove superseded stores,
 configuration, runtime branches, generated queries, helpers, fixtures and
 documentation as their replacements become usable. Maintain one production
-storage implementation. The legacy importer has a bounded upgrade responsibility.
+storage implementation. Run the existing-history migration with one-off operator
+tooling outside the shipped product and its dependency graph.
 
 ## Architecture
 
@@ -63,8 +64,8 @@ without access to a developer's private database.
 
 Use native PostgreSQL types for queryable facts, including timestamps, booleans,
 counts, durations and structured metadata. Store message text in PostgreSQL text
-columns using its native storage compression. The legacy packed-text codec is
-needed while importing earlier history. Analytical counts and timing queries
+columns using its native storage compression. The one-off migration tool decodes
+the legacy packed-text format. Analytical counts and timing queries
 must avoid loading text columns.
 
 Scope identities and foreign keys by authenticated group and source machine.
@@ -190,8 +191,11 @@ or in the platform's existing private client configuration.
 
 ## Migration and rollback
 
-Read supported existing SQLite databases through an isolated importer. Keep
-native agent SQLite readers independent of canonical storage migration. Preserve
+Read inventoried existing SQLite databases through one-off operator tooling
+stored with the private migration artifacts. Validate its supported input schema
+versions explicitly. Keep this tool, its legacy decoder and its SQLite schema
+handling outside the shipped binaries, SDK, dependencies and regular setup.
+Keep native agent SQLite readers independent of canonical storage migration. Preserve
 portable archive readability and attachments while moving archive ingestion and
 export to the service.
 
@@ -228,7 +232,7 @@ The Beads epic owns status and dependencies for these work packages.
 5. Convert the dashboard to one service and machine filtering, including all
    setup, status and live-update behavior.
 6. Complete loopback provisioning, client-only setup, fleet lifecycle and
-   portable archive/migration operations.
+   portable archive operations. Prepare the separate one-off migration tool.
 7. Remove superseded code, dependencies, generated SQL, flags, config, fixtures,
    documentation and diagrams. Update user-facing terminology throughout.
 8. Perform complete acceptance, performance and migration audits, then land
@@ -246,7 +250,7 @@ The Beads epic owns status and dependencies for these work packages.
 | Forgetting | Replays cannot restore deleted history, search and analytical evidence are invalidated, and removal completes across derived artifacts |
 | Analytics | SDK and dashboard return equivalent scoped answers, month/full-history queries complete within configured bounds without eager text snapshots |
 | Dashboard | Desktop Chromium and phone WebKit acceptance covers setup, filtering, search, transcript, memory, charts, outage and reconnect |
-| Simplification | Inspect all production entry points and dependency manifests, remove retired local/shared backends and identify every retained migration boundary |
+| Simplification | Inspect all production entry points and dependency manifests, remove retired local/shared backends, and verify SQLite migration tooling is absent from the shipped product |
 | Terminology | Audit CLI help, configuration, SDK, dashboard, website, docs, diagrams and generated schemas for obsolete product language |
 | Quality | Focused Rust and property tests, protocol checks, complete Python suite, frontend lint/knip/check/test/build, reviewed visual baselines and release-batch validation |
 

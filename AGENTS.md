@@ -73,7 +73,8 @@ this to another agent.
 
 - Use SQLx with its PostgreSQL driver on Tokio for canonical storage, pooling
   and migrations. Retire sqlc generation for canonical queries. Keep Rusqlite
-  for read-only native agent databases and the isolated legacy-history importer.
+  for read-only native agent databases. SQLite history migration is a one-off
+  operator tool outside the core product and its dependency graph.
 - The service owns the Qdrant engine and collection schema for lexical/vector
   search. Clients retain ingestion checkpoints and bounded pending uploads.
 - PostgreSQL is the canonical history store for every configured group and
@@ -91,9 +92,9 @@ this to another agent.
   database for viewing, export and analytics. Do not add tool-output search.
 - Use SQLx PostgreSQL migrations with monotonic versions and migration locking.
   Reject newer and unsupported schemas untouched. Keep released definitions
-  immutable. Legacy SQLite import must explicitly validate supported starting
-  versions and decode their canonical format. Schema 62 is the existing SQLite
-  upgrade baseline, and earlier reserved entries do not authorize legacy upgrades.
+  immutable. One-off SQLite migration tooling must explicitly validate the
+  inventoried source versions and decode their canonical format. Keep that
+  tooling and its packed-text decoder outside the shipped product.
   Coordinate with stale writers and test interrupted upgrades, identity/history
   preservation and newer-schema rejection. Keep portable export/import and
   recoverable source files throughout the database cutover.
