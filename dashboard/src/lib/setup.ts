@@ -17,8 +17,8 @@ type IndexRun =
   | {
       readonly state: "finished";
       readonly ok: boolean;
-      readonly chats: number | null;
-      readonly messages: number | null;
+      readonly uploadedSources: number | null;
+      readonly unchangedSources: number | null;
       readonly message: string | null;
     };
 export interface FirstRun {
@@ -58,8 +58,8 @@ function parseIndex(run: Wire["FirstRunIndex"]): IndexRun {
       return {
         state: "finished",
         ok: run.ok,
-        chats: run.chats ?? null,
-        messages: run.messages ?? null,
+        uploadedSources: run.uploaded_sources ?? null,
+        unchangedSources: run.unchanged_sources ?? null,
         message: run.message ?? null,
       };
     default:

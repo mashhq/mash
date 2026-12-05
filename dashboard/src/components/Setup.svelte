@@ -340,7 +340,7 @@ function toggleConnect(agent: Integration): void {
               <p class="meta" role="status">Indexing your history in the background. This screen follows it; you can also open the dashboard now, and chats appear as they are saved.</p>
             {:else if indexRun?.state === "finished"}
               {#if indexRun.ok}
-                <p class="ok" role="status" style:display="flex" style:gap="7px" style:align-items="center"><Icon icon={CheckIcon} size={16} />Indexed {(indexRun.chats ?? 0).toLocaleString()} chats and {(indexRun.messages ?? 0).toLocaleString()} messages.</p>
+                <p class="ok" role="status" style:display="flex" style:gap="7px" style:align-items="center"><Icon icon={CheckIcon} size={16} />{#if indexRun.uploadedSources !== null && indexRun.unchangedSources !== null}Uploaded {indexRun.uploadedSources.toLocaleString()} history {indexRun.uploadedSources === 1 ? "source" : "sources"}. {indexRun.unchangedSources.toLocaleString()} {indexRun.unchangedSources === 1 ? "source was" : "sources were"} already current.{:else}History indexing finished.{/if}</p>
                 {#if indexRun.message}<p class="meta warn" style:overflow-wrap="anywhere">{indexRun.message}</p>{/if}
               {:else}
                 <p class="warn" role="alert" style:overflow-wrap="anywhere">Indexing stopped: {indexRun.message ?? "it did not say why."}</p>

@@ -92,11 +92,13 @@ test("the first index is read in each of its states", () => {
     state: "skipped",
     reason: "no Qdrant",
   });
-  expect(index({ state: "finished", ok: true, chats: 3, messages: 150 })).toEqual({
+  expect(
+    index({ state: "finished", ok: true, uploaded_sources: 3, unchanged_sources: 150 }),
+  ).toEqual({
     state: "finished",
     ok: true,
-    chats: 3,
-    messages: 150,
+    uploadedSources: 3,
+    unchangedSources: 150,
     message: null,
   });
 });
