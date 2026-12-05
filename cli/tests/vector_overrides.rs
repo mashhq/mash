@@ -50,7 +50,6 @@ async fn cli_forwards_vector_overrides_without_persisting_them() {
             }
         }
         let response = run_json(&args);
-        assert_eq!(response["shared"], true);
         assert_eq!(response["results"], serde_json::json!([]));
         assert_eq!(
             service.received().await.get("vector_search"),
