@@ -129,8 +129,6 @@ struct RecordParams {
     chat: Option<String>,
     node: Option<String>,
     offset: usize,
-    cursor_node: Option<String>,
-    cursor_offset: usize,
 }
 
 async fn list_records(
@@ -144,10 +142,6 @@ async fn list_records(
         review: params.review,
         chat: params.chat,
         node_id: params.node,
-        cursor: params.cursor_node.map(|node_id| crate::records::Cursor {
-            node_id,
-            offset: params.cursor_offset,
-        }),
         offset: params.offset,
         include_inactive: true,
         limit: Some(20),

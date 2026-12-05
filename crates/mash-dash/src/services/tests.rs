@@ -29,10 +29,6 @@ pub(super) async fn app_signed(
 ) -> (String, tokio::task::JoinHandle<()>) {
     let config: config::Configuration =
         toml::from_str(&format!("node='{name}'\ntoken_env='UNUSED'\n")).unwrap();
-    let database = root.join("silver.sqlite3");
-    let connection = rusqlite::Connection::open(&database).unwrap();
-    connection.pragma_update(None, "user_version", 999).unwrap();
-    drop(connection);
     let node_config = root.join("config.toml");
     std::fs::write(
         &node_config,
@@ -44,7 +40,6 @@ pub(super) async fn app_signed(
     let state = Arc::new(super::super::Dash {
         console: crate::mcp::console::Console::new(crate::core::Paths::default()),
         paths: Paths {
-            db: Some(database),
             config: Some(node_config),
             ..Paths::default()
         },
@@ -374,12 +369,6 @@ async fn services_http_requires_auth_rejects_cross_origin_and_reports_schema() {
             .services
             .iter()
             .all(|service| service.id != "sqlite")
-    );
-    let db = rusqlite::Connection::open(root.path().join("silver.sqlite3")).unwrap();
-    assert_eq!(
-        db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
-            .unwrap(),
-        999
     );
     server.abort();
 }

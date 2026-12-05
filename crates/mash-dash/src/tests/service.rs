@@ -1,0 +1,78 @@
+//! Stand-in HTTP history service for dashboard boundary tests.
+use axum::{
+    Json, Router,
+    response::IntoResponse,
+    routing::{get, post},
+};
+use serde_json::{Value, json};
+
+pub(crate) async fn serve(directory: &std::path::Path, routes: Router) -> crate::core::Paths {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, routes).await.unwrap() });
+    let config = directory.join("config.toml");
+    std::fs::write(&config, format!(
+        "version=1\nproviders={{}}\n[server]\ngroup_id='fixture'\nnode_id='local'\napi_url='http://{address}'\ntoken_env='HOME'\n"
+    )).unwrap();
+    crate::core::Paths {
+        config: Some(config),
+        ..Default::default()
+    }
+}
+
+pub(crate) fn messages() -> Value {
+    json!([{"id":"source","ordinal":0,"role":"user","content":"The fixture uses port 8080.","created_at":null}])
+}
+
+fn record() -> Value {
+    json!({
+        "node_id":"local","id":"fixture-record","owner":"fixture","scope":{"kind":"personal"},
+        "current_revision":1,"conflicted":false,"links":[],"next_before_revision":null,"next_link_offset":null,
+        "revisions":[{"revision":1,"recorded_at":1,"evidence_current":true,"confirmations":0,"confirmation_history":[],
+            "body":{"statement":"Fixture uses port 8080","rationale":"Reported in chat","review":"established",
+                "details":{"kind":"preference","state":"active","conditions":[]},"effective_at":null,"recorded_by":"HTTP test"},
+            "evidence":[{"chat_id":"fixture","message_id":"source","fingerprint":"fixture","quote":"port 8080"}]}]
+    })
+}
+
+async fn view(Json(input): Json<Value>) -> axum::response::Response {
+    if input["node_id"] != "local" || input["id"] != "source" {
+        return Json(json!({"chat":null,"messages":[]})).into_response();
+    }
+    Json(json!({"chat":{"chat_id":"fixture","message_count":1,"omitted_before":0,"omitted_after":0},"messages":messages()})).into_response()
+}
+
+async fn chat(Json(input): Json<Value>) -> axum::response::Response {
+    if input["node_id"] != "local" || input["chat_id"] != "fixture" {
+        return Json(json!({"chat":null,"messages":[]})).into_response();
+    }
+    Json(json!({"chat":{"chat_id":"fixture","message_count":1,"omitted_before":0,"omitted_after":0},"messages":messages()})).into_response()
+}
+
+async fn detail(Json(input): Json<Value>) -> axum::response::Response {
+    if input["id"] != "fixture-record"
+        || input["node_id"]
+            .as_str()
+            .is_some_and(|node| node != "local")
+    {
+        return (axum::http::StatusCode::NOT_FOUND, Json(json!({"error":{"kind":"not-found","message":"Memory not found","retryable":false}}))).into_response();
+    }
+    Json(record()).into_response()
+}
+
+pub(crate) fn routes() -> Router {
+    Router::new()
+        .route("/v1/freshness", get(|| async { Json(json!({"group_id":"fixture","nodes":[{
+            "node_id":"local","instance":"fixture","revision":1,"chats":1,"messages":1,
+            "lexical_current":true,"views_current":true,"last_synced_at":null,"last_updated_at":null
+        }]})) }))
+        .route("/v1/catalog", get(|| async { Json(json!([])) }))
+        .route("/v1/view", post(view))
+        .route("/v1/chat", post(chat))
+        .route("/v1/records", post(|Json(input): Json<Value>| async move {
+            assert_eq!(input["kind"], "preference");
+            assert_eq!(input["chat"], "fixture");
+            Json(json!({"records":[record()],"next_offset":null,"next_cursor":null}))
+        }))
+        .route("/v1/record", post(detail))
+}

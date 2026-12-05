@@ -453,9 +453,6 @@ fn instructions(
             text.push_str(", node ");
             text.push_str(&quoted(node));
         }
-        if open.shared {
-            text.push_str(", shared true");
-        }
         text.push_str(". Read it with read_chat, passing those values, when a question is about it. If read_chat says there is no such chat, say it could not be found.");
     }
     if let Some(passage) = passage.map(str::trim).filter(|passage| !passage.is_empty()) {

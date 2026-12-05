@@ -88,7 +88,7 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
         .api_route(
             "/api/server/join",
             post_with(
-                join_shared,
+                join_server,
                 changes::<JoinAnswerView>(
                     "/api/server/join",
                     "Check a join string without saving anything, or join with it.",
@@ -120,7 +120,7 @@ fn refused() -> Response {
     )
 }
 
-async fn shared_config(state: &Dash) -> Result<Option<mash_app::config::SharedConfig>, AppError> {
+async fn server_config(state: &Dash) -> Result<Option<mash_app::config::SharedConfig>, AppError> {
     let path = state.paths.config.clone();
     tokio::task::spawn_blocking(move || mash_app::config::load(path.as_deref()))
         .await
@@ -151,8 +151,8 @@ struct ServerView {
 }
 
 async fn server(State(state): State<Arc<Dash>>) -> Response {
-    let shared = match shared_config(&state).await {
-        Ok(shared) => shared,
+    let server = match server_config(&state).await {
+        Ok(server) => server,
         Err(error) => return failed(StatusCode::BAD_REQUEST, &error),
     };
     let mut view = ServerView {
@@ -164,7 +164,7 @@ async fn server(State(state): State<Arc<Dash>>) -> Response {
         admin_key: admin_key::load().is_some(),
         may_change: may_change(&state),
     };
-    if let Some(config) = shared {
+    if let Some(config) = server {
         view.server = Some(config.api_url.clone());
         view.group_id = Some(config.group_id.clone());
         view.node_id = Some(config.node_id.clone());
@@ -184,7 +184,7 @@ async fn management(
     if !may_change(state) {
         return Err(Box::new(refused()));
     }
-    let Some(config) = shared_config(state)
+    let Some(config) = server_config(state)
         .await
         .map_err(|error| Box::new(failed(StatusCode::BAD_REQUEST, &error)))?
     else {
@@ -263,7 +263,7 @@ async fn set_key(
             &AppError::usage("that is not a Mash admin key; copy the whole `mash-admin.…` value"),
         );
     }
-    let config = match shared_config(&state).await {
+    let config = match server_config(&state).await {
         Ok(Some(config)) => config,
         Ok(None) => {
             return failed(
@@ -353,7 +353,7 @@ struct JoinAnswerView {
     joined: bool,
 }
 
-async fn join_shared(
+async fn join_server(
     State(state): State<Arc<Dash>>,
     input: Result<axum::Json<JoinInput>, JsonRejection>,
 ) -> Response {
@@ -393,17 +393,14 @@ async fn join_shared(
     }
 }
 
-/// Join as `mash init --join … --no-index --no-agents` does: save the shared
-/// settings and the token, and leave indexing and agents alone. Publishing is
-/// held in the same write (the index stays local), so a running watcher that
-/// sees the new file sends nothing until the person reviews what to share.
+/// Save the server connection and token through the same setup core as init.
+/// The provider selection controls which histories the next upload includes.
 async fn apply(state: &Dash, parsed: Join) -> Result<(), AppError> {
     let paths = state.paths.clone();
     let for_plan = parsed.clone();
-    let mut plan = tokio::task::spawn_blocking(move || core::join_plan(&paths, &for_plan))
+    let plan = tokio::task::spawn_blocking(move || core::join_plan(&paths, &for_plan))
         .await
         .map_err(|_| AppError::internal("plan the join"))??;
-    plan.choices.hold_publication = true;
     let request = InitRequest {
         force: false,
         agents: false,

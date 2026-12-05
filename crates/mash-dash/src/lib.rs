@@ -50,7 +50,7 @@ struct Dash {
     /// Whether only this machine can reach the dashboard.
     loopback: bool,
     access: access::Access,
-    /// Read only the shared index: this machine has no agent history itself.
+    /// Bounds model work across dashboard requests.
     model_work: std::sync::Arc<tokio::sync::Semaphore>,
     services: services::Services,
     console: crate::mcp::console::Console,

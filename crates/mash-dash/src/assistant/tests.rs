@@ -66,25 +66,35 @@ async fn paced_fixture(
     pace: std::time::Duration,
 ) -> Fixture {
     let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join("index.sqlite3");
-    let mut storage = crate::storage::Storage::open_writer(&database).unwrap();
-    storage.commit_writer().unwrap();
-    drop(storage);
-    let connection = rusqlite::Connection::open(&database).unwrap();
-    crate::storage::packed::register(&connection).unwrap();
-    connection.execute_batch("INSERT INTO chats(id,provider,title) VALUES('busy','codex','Port decision'); INSERT INTO messages(id,chat_id,ordinal,role,content_packed) VALUES('first','busy',0,'user','Which port does the fixture use?'),('second','busy',1,'assistant','It uses port 8080.'),('third','busy',2,'tool','raw tool output');").unwrap();
-    connection
-        .execute(
-            "UPDATE messages SET metadata=?1 WHERE id='second'",
-            [r#"{"model":{"observed":"fixture-model"}}"#],
-        )
-        .unwrap();
-    drop(connection);
+    let history = axum::Router::new().route("/v1/chat", axum::routing::post(
+        |axum::Json(input): axum::Json<Value>| async move {
+            assert_eq!(input["node_id"], "local");
+            let messages = if input["chat_id"] == "busy" { vec![
+                json!({"id":"first","ordinal":0,"role":"user","content":"Which port does the fixture use?","created_at":null}),
+                json!({"id":"second","ordinal":1,"role":"assistant","content":"It uses port 8080.","created_at":null}),
+                json!({"id":"third","ordinal":2,"role":"tool","content":"raw tool output","created_at":null}),
+            ] } else { Vec::new() };
+            let offset = usize::try_from(input["offset"].as_u64().unwrap()).unwrap();
+            let limit = usize::try_from(input["limit"].as_u64().unwrap()).unwrap();
+            let count = messages.len();
+            let selected: Vec<_> = messages.into_iter().skip(offset).take(limit).collect();
+            axum::Json(json!({"messages":selected,"chat":{
+                "chat_id":input["chat_id"],"message_count":count,
+                "omitted_before":offset.min(count),"omitted_after":count.saturating_sub(offset + limit)
+            }}))
+        }
+    ));
+    let paths = crate::tests::service::serve(directory.path(), history).await;
     let asked = Arc::new(Mutex::new(Vec::new()));
     let mut tasks = Vec::new();
     // Settings can only be saved while some agent's history is indexed.
-    let mut config = format!(
-        "version = 1\n[providers.codex]\nroots = ['{}']\n",
+    let path = paths.config.as_ref().unwrap();
+    let mut config = std::fs::read_to_string(path)
+        .unwrap()
+        .replace("providers={}\n", "");
+    let _ = write!(
+        config,
+        "[providers.codex]\nroots = ['{}']\n",
         directory.path().join("codex").display()
     );
     if let Some(script) = assistant {
@@ -131,13 +141,7 @@ async fn paced_fixture(
             axum::serve(listener, service).await.unwrap();
         }));
     }
-    let path = directory.path().join("config.toml");
-    std::fs::write(&path, config).unwrap();
-    let paths = crate::core::Paths {
-        config: Some(path),
-        db: Some(database),
-        models_dir: None,
-    };
+    std::fs::write(path, config).unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let app = super::super::router(Arc::new(super::Dash {
@@ -476,7 +480,6 @@ async fn the_assistant_is_switched_off_and_given_another_model_from_settings() {
             "revision": current["revision"],
             "agents": {},
             "since_days": current["since_days"],
-            "destination": current["destination"],
             "memory_capture": current["memory_capture"],
             "hide_credentials": current["hide_credentials"],
             "assistant": {"enabled": enabled, "model": "another/model"},
