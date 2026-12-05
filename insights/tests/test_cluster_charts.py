@@ -56,7 +56,7 @@ def test_group_headers_exports_and_duplicate_display_labels(corpus, tmp_path):
     svg = chart.to_svg()
     labels = [node.text for node in ElementTree.fromstring(svg).iter()]
     assert labels.count("Same name") == 3
-    assert svg.count('aria-label="Chat ') == 9
+    assert svg.count('aria-label="Item ') == 9
     for suffix in ("png", "svg", "html"):
         path = tmp_path / f"groups.{suffix}"
         chart.save(path)
@@ -110,9 +110,9 @@ def point_positions(svg):
     positions = {}
     for node in ElementTree.fromstring(svg).iter():
         label = node.get("aria-label", "")
-        if not label.startswith("Chat "):
+        if not label.startswith("Item "):
             continue
-        row = int(label.split(",", 1)[0].removeprefix("Chat "))
+        row = int(label.split(",", 1)[0].removeprefix("Item "))
         transform = re.fullmatch(
             r"translate\(([^,]+),([^\)]+)\)", node.attrib["transform"]
         )
