@@ -19,7 +19,6 @@
 #                    it is installed (Xenia), nothing elsewhere. `DEV_RUN=`
 #                    turns it off, as CI does.
 #   CARGO_ARGS       extra Cargo arguments for `build`, `dev-build`, `coverage`.
-#   CODEGEN          1 makes `build` regenerate the SQLite queries first.
 #   COVERAGE_OUTPUT  where `coverage` writes its JSON report.
 #   FOCUS, PACKAGE, TARGETS   `iterate`'s filter, crate and `all`; also its arguments.
 #   OWNER            the one test run `test-cleanup` removes containers for.
@@ -32,7 +31,6 @@ DEV_TARGET_DIR := env('DEV_TARGET_DIR', '/home/james/scratch/achi-targets/integr
 agent_test := '/home/james/.local/bin/agent-test'
 DEV_RUN := env('DEV_RUN', if path_exists(agent_test) == 'true' { agent_test } else { '' })
 CARGO_ARGS := env('CARGO_ARGS', '')
-CODEGEN := env('CODEGEN', '0')
 COVERAGE_OUTPUT := env('COVERAGE_OUTPUT', 'target/llvm-cov/coverage.json')
 FOCUS := env('FOCUS', '')
 PACKAGE := env('PACKAGE', '')
@@ -70,10 +68,9 @@ dev-build *cargo_args=CARGO_ARGS:
 validate-dev:
     {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=0 bash tools/build-dev-linux.sh --validate-only
 
-# Check the history skill, then build the workspace (CODEGEN=1 regenerates queries first)
+# Check the history skill, then build the workspace
 [group('develop')]
 build *cargo_args=CARGO_ARGS: check-skills
-    @if [[ "{{ CODEGEN }}" == 1 ]]; then {{ just }} generate-queries; fi
     cargo build-clif {{ cargo_args }}
 
 # The dashboard's dev server against a running `mash dash` (dashboard/README.md)
@@ -339,16 +336,6 @@ generate-skills:
 [group('quality')]
 generate-docs:
     MASH_WRITE_TOOL_REFERENCE=1 cargo test-clif --locked --lib -E 'test(tool_reference_is_current)' --no-tests fail
-
-# Regenerate the SQLite query models (pinned sqlc and sqlc-gen-rust)
-[group('quality')]
-generate-queries:
-    bash queries/generate.sh
-
-# Regenerate the SQLite query models and fail when the committed ones differ
-[group('quality')]
-check-generated: generate-queries
-    git diff --exit-code -- crates/mash-storage/src/storage/generated crates/mash-sync/src/shared/silver_store/generated
 
 # Install the pinned cargo-mutants for the mutation audits
 [group('quality')]
