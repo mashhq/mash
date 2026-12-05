@@ -53,6 +53,7 @@ async fn postgres_analytics_metadata_plans_prune_history_text_and_inline_scope()
         "SELECT count(*) FROM mash_query_data_tool_calls WHERE duration_ms IS NOT NULL",
         "SELECT model_id,count(*) FROM mash_query_data_messages GROUP BY model_id",
         "SELECT avg(dialogue_characters) FROM mash_query_data_messages WHERE has_dialogue",
+        "SELECT c.agent,m.node,count(*) FROM mash_query_data_messages m JOIN mash_query_data_chats c ON(c.source_id,c.id)=(m.source_id,m.chat_id) WHERE m.role='user' AND m.has_dialogue GROUP BY c.agent,m.node",
     ] {
         let statement = format!(
             "EXPLAIN (VERBOSE,FORMAT JSON) {} {} {query}",

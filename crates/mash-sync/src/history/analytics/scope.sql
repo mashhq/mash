@@ -32,10 +32,10 @@ WITH mash_query_nodes AS MATERIALIZED (
     WHERE ($2->'selection'->>'start' IS NULL OR created_at_ms>=($2->'selection'->>'start')::bigint)
       AND ($2->'selection'->>'end' IS NULL OR created_at_ms<($2->'selection'->>'end')::bigint)
 ), mash_query_data_messages AS NOT MATERIALIZED (
-    SELECT source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue
+    SELECT source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node_id AS node
     FROM mash_query_selected_messages
 ), mash_query_data_chats AS NOT MATERIALIZED (
-    SELECT c.source_id,c.id,c.agent,c.title,c.project,c.repository,c.started_at,c.updated_at,c.is_subagent
+    SELECT c.source_id,c.id,c.agent,c.title,c.project,c.repository,c.started_at,c.updated_at,c.is_subagent,c.node_id AS node
     FROM mash_query_candidate_chats c
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
            OR EXISTS (SELECT 1 FROM mash_analytics_v1.messages m

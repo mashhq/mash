@@ -4,6 +4,8 @@ mod continuity_tests;
 mod dataset;
 pub mod declarative;
 mod execution;
+#[cfg(test)]
+mod node_tests;
 mod output;
 mod parameters;
 #[cfg(test)]
