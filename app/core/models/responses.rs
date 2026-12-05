@@ -1,8 +1,5 @@
 //! Typed responses and their completion state.
-use super::{
-    ConfigurationStatus, Deserialize, LocalArtifacts, PathBuf, Response, Serialize, semantic,
-    shared,
-};
+use super::{ConfigurationStatus, Deserialize, PathBuf, Response, Serialize, semantic, shared};
 #[derive(Debug, Serialize)]
 pub struct IndexResponse {
     pub(in crate::core) views: Option<crate::views::manifest::Manifest>,
@@ -178,44 +175,15 @@ impl ViewResponse {
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct StatusResponse {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) local_views_error: Option<String>,
     pub(in crate::core) installation: crate::core::installation::Summary,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) coverage: Option<crate::core::coverage::Report>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) shared_error: Option<String>,
-    pub(in crate::core) local_artifacts: LocalArtifacts,
-    pub(in crate::core) lexical: Option<crate::views::lexical_manifest::Manifest>,
-    pub(in crate::core) views: Option<crate::views::manifest::Manifest>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) silver: Option<crate::silver::certificate::Certificate>,
     pub(in crate::core) ready: bool,
-    /// Whether the configured local Qdrant answers, apart from schema
-    /// compatibility (`local_views_error`) and search readiness (`ready`).
-    pub(in crate::core) local_qdrant: crate::views::qdrant::ServiceStatus,
-    /// The watcher service installed for this user, when there is one.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::core) server: Option<crate::config::ServerConnection>,
+    pub(in crate::core) history: Option<shared::Freshness>,
+    pub(in crate::core) uploads: Option<mash_sync::delivery::Status>,
+    pub(in crate::core) upload_error: Option<String>,
+    pub(in crate::core) coverage: Option<crate::core::coverage::Report>,
     pub(in crate::core) watcher: Option<crate::watch::Service>,
-    pub(in crate::core) database_path: Option<PathBuf>,
-    pub(in crate::core) chats: u64,
-    pub(in crate::core) messages: u64,
-    pub(in crate::core) searchable_messages: u64,
-    pub(in crate::core) embeddings: u64,
-    pub(in crate::core) stored_embeddings: u64,
-    pub(in crate::core) models_installed: bool,
-    pub(in crate::core) query_models: ModelAvailability,
-    pub(in crate::core) semantic_support: bool,
-    pub(in crate::core) realized_mode: SearchMode,
-    pub(in crate::core) recommended_action: Option<crate::Action>,
     pub(in crate::core) configuration: ConfigurationStatus,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) shared: Option<shared::Publication>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) shared_index: Option<shared::Freshness>,
-    /// Duplicate-history report, only when `--shared` asked for it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) duplicates: Option<shared::FingerprintReport>,
 }
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
