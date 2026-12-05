@@ -35,11 +35,7 @@ pub(super) async fn chat(
             "chat identity belongs to conflicting agents",
         ));
     }
-    let messages = if provider == Provider::ClaudeCode {
-        claude(connection, identity, &sources).await?
-    } else {
-        load(connection, identity, provider, selected).await?
-    };
+    let messages = super::stream::read(connection, identity, id, provider, selected).await?;
     let chat = ChatRecord {
         id: id.into(),
         provider,
@@ -51,12 +47,7 @@ pub(super) async fn chat(
         enrichment: Some(metadata.enrichment.clone()),
         subagent: metadata.subagent.clone(),
     };
-    let messages = messages
-        .into_iter()
-        .map(|message| canonical(id, message))
-        .collect::<Result<Vec<_>, _>>()?;
-    validate_blobs(connection, identity, &messages).await?;
-    crate::history::writing::replace_chat(connection, identity, &chat, &messages).await?;
+    super::stream::write(connection, identity, &chat, messages).await?;
     sqlx::query("UPDATE mash.chats SET ssh_copy=$4,source_session=$5 WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
@@ -69,46 +60,7 @@ pub(super) async fn chat(
     Ok(())
 }
 
-async fn load(
-    connection: &mut PgConnection,
-    identity: &Identity,
-    provider: Provider,
-    source: &str,
-) -> Result<Vec<NormalizedMessage>, AppError> {
-    let rows: Vec<Json<NormalizedMessage>> = sqlx::query_scalar("SELECT message FROM mash.source_messages WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND source_key=$4 ORDER BY ordinal")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(provider.as_str()).bind(source)
-        .fetch_all(connection).await.map_err(database)?;
-    Ok(rows.into_iter().map(|row| row.0).collect())
-}
-
-async fn claude(
-    connection: &mut PgConnection,
-    identity: &Identity,
-    sources: &[(String, String, Json<Chat>)],
-) -> Result<Vec<NormalizedMessage>, AppError> {
-    let mut contributions = Vec::new();
-    for (source, _, _) in sources {
-        let rows: Vec<(String, Option<String>)> = sqlx::query_as("SELECT message_id,parent_id FROM mash.source_lineage WHERE group_id=$1 AND node_id=$2 AND provider='claude-code' AND source_key=$3")
-            .bind(&identity.group_id).bind(&identity.node_id).bind(source).fetch_all(&mut *connection).await.map_err(database)?;
-        let lineage: mash_silver::claude::Lineage = rows.into_iter().collect();
-        for message in load(connection, identity, Provider::ClaudeCode, source).await? {
-            let parent = lineage
-                .get(&message.id)
-                .ok_or_else(|| AppError::usage("Claude message has no lineage"))?
-                .clone();
-            contributions.push(Ok((message, parent)));
-        }
-    }
-    // Reconciliation may spill large text payloads onto disk.
-    tokio::task::spawn_blocking(move || {
-        let (messages, _) = mash_silver::claude::reconcile(contributions)?;
-        messages.into_rows()?.collect()
-    })
-    .await
-    .map_err(|_| AppError::internal("Claude reconciliation task failed"))?
-}
-
-fn canonical(chat: &str, message: NormalizedMessage) -> Result<MessageRecord, AppError> {
+pub(super) fn canonical(chat: &str, message: NormalizedMessage) -> Result<MessageRecord, AppError> {
     let mut message = std::borrow::Cow::Owned(message);
     NormalizedMessage::mask_private(&mut message);
     let message = message.into_owned();
@@ -141,7 +93,7 @@ fn canonical(chat: &str, message: NormalizedMessage) -> Result<MessageRecord, Ap
     })
 }
 
-async fn validate_blobs(
+pub(super) async fn validate_blobs(
     connection: &mut PgConnection,
     identity: &Identity,
     messages: &[MessageRecord],

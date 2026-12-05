@@ -72,6 +72,21 @@ pub async fn replace_chat(
     chat: &ChatRecord,
     messages: &[MessageRecord],
 ) -> Result<(), AppError> {
+    let Some(mut fingerprint) = begin_chat(connection, identity, chat).await? else {
+        return Ok(());
+    };
+    for message in messages {
+        write_message(connection, identity, chat, message).await?;
+        fingerprint.push(message)?;
+    }
+    finish_chat(connection, identity, chat, &fingerprint.finish()).await
+}
+
+pub(super) async fn begin_chat(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &ChatRecord,
+) -> Result<Option<crate::shared::reuse::Fingerprint>, AppError> {
     chat.validate_enrichment()?;
     chat.validate_subagent()?;
     crate::shared::validation::valid_id(&chat.id)?;
@@ -79,7 +94,7 @@ pub async fn replace_chat(
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat.provider.as_str()).bind(&chat.id)
         .fetch_one(&mut *connection).await.map_err(database)?;
     if forgotten {
-        return Ok(());
+        return Ok(None);
     }
     sqlx::query("DELETE FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)
@@ -99,39 +114,54 @@ pub async fn replace_chat(
         .execute(&mut *connection).await.map_err(database)?;
     let mut search_chat = chat.clone();
     search_chat.subagent = None;
-    let mut fingerprint = crate::shared::reuse::Fingerprint::new(&search_chat)?;
-    for message in messages {
-        if message.chat_id != chat.id {
-            return Err(AppError::usage("message belongs to a different chat"));
-        }
-        crate::shared::validation::valid_id(&message.id)?;
-        crate::attachments::validate_metadata(&message.attachments)?;
-        message.tools.validate()?;
-        if message.ordinal < 0 || !message.context.valid(&message.id) {
-            return Err(AppError::usage("invalid message identity or ordinal"));
-        }
-        let mut display_tools = message.tools.clone();
-        policy.tools(&mut display_tools);
-        let mut display_attachments = message.attachments.clone();
-        policy.attachments(&mut display_attachments);
-        sqlx::query("INSERT INTO mash.messages(group_id,node_id,id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,display_content,display_projection,display_tools,display_attachments,content_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)")
-            .bind(&identity.group_id).bind(&identity.node_id).bind(&message.id).bind(&chat.id)
-            .bind(message.ordinal).bind(message.role.as_str()).bind(message.context.parent())
-            .bind(&message.content).bind(&message.projection).bind(message.created_at)
-            .bind(Json(&message.tools)).bind(Json(&message.attachments))
-            .bind(policy.text(&message.content)).bind(policy.projection(&message.projection))
-            .bind(Json(display_tools)).bind(Json(display_attachments))
-            .bind(blake3::hash(message.content.as_bytes()).to_hex().to_string())
-            .execute(&mut *connection).await.map_err(database)?;
-        fingerprint.push(message)?;
+    Ok(Some(crate::shared::reuse::Fingerprint::new(&search_chat)?))
+}
+
+pub(super) async fn write_message(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &ChatRecord,
+    message: &MessageRecord,
+) -> Result<(), AppError> {
+    let policy = crate::redaction::Policy::ON;
+    if message.chat_id != chat.id {
+        return Err(AppError::usage("message belongs to a different chat"));
     }
+    crate::shared::validation::valid_id(&message.id)?;
+    crate::attachments::validate_metadata(&message.attachments)?;
+    message.tools.validate()?;
+    if message.ordinal < 0 || !message.context.valid(&message.id) {
+        return Err(AppError::usage("invalid message identity or ordinal"));
+    }
+    let mut display_tools = message.tools.clone();
+    policy.tools(&mut display_tools);
+    let mut display_attachments = message.attachments.clone();
+    policy.attachments(&mut display_attachments);
+    sqlx::query("INSERT INTO mash.messages(group_id,node_id,id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,display_content,display_projection,display_tools,display_attachments,content_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(&message.id).bind(&chat.id)
+        .bind(message.ordinal).bind(message.role.as_str()).bind(message.context.parent())
+        .bind(&message.content).bind(&message.projection).bind(message.created_at)
+        .bind(Json(&message.tools)).bind(Json(&message.attachments))
+        .bind(policy.text(&message.content)).bind(policy.projection(&message.projection))
+        .bind(Json(display_tools)).bind(Json(display_attachments))
+        .bind(blake3::hash(message.content.as_bytes()).to_hex().to_string())
+        .execute(&mut *connection).await.map_err(database)?;
+    Ok(())
+}
+
+pub(super) async fn finish_chat(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &ChatRecord,
+    fingerprint: &str,
+) -> Result<(), AppError> {
     super::turns::derive(connection, identity, &chat.id).await?;
     super::tool_activity::derive(connection, identity, &chat.id, chat.provider).await?;
     sqlx::query("UPDATE mash.chats SET fingerprint=$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
         .bind(&chat.id)
-        .bind(fingerprint.finish())
+        .bind(fingerprint)
         .execute(connection)
         .await
         .map_err(database)?;

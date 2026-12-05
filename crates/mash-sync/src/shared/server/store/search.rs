@@ -132,11 +132,27 @@ impl Store {
         }
         let found = fan_out(wanted, |(node, messages)| async move {
             let scope = history::node_identity(&identity.group_id, &node);
+            let indexed = self.views.node_views(&scope).await?;
             let mut rows = BTreeMap::new();
             let mut chats = BTreeMap::new();
             for (id, provider, chat) in messages {
                 let turn = self.history.message_turn(&scope, &chat, &id).await?;
                 if !chats.contains_key(&chat) {
+                    let fingerprint = self.history.chat_fingerprint(&scope, &chat).await?;
+                    let current = fingerprint
+                        .as_ref()
+                        .zip(
+                            indexed
+                                .as_ref()
+                                .and_then(|views| views.projections.get(&chat)),
+                        )
+                        .is_some_and(|(fingerprint, projection)| {
+                            fingerprint == &projection.fingerprint
+                        });
+                    if !current {
+                        chats.insert(chat.clone(), None);
+                        continue;
+                    }
                     let facts = self.history.chat_metadata(&scope, &chat).await?;
                     if facts.as_ref().is_some_and(|row| row.provider != provider) {
                         return Err(AppError::database_data(
@@ -145,7 +161,9 @@ impl Store {
                     }
                     chats.insert(chat.clone(), facts.map(|row| row.metadata));
                 }
-                rows.insert(id, (turn, chats.get(&chat).cloned().flatten()));
+                if let Some(facts) = chats.get(&chat).cloned().flatten() {
+                    rows.insert(id, (turn, facts));
+                }
             }
             Ok::<_, AppError>((node, rows))
         })
@@ -156,22 +174,22 @@ impl Store {
                 .map(move |(id, row)| ((node.clone(), id), row))
         })
         .collect::<BTreeMap<_, _>>();
-        for hit in candidates
-            .lexical
-            .iter_mut()
-            .chain(&mut candidates.semantic)
-        {
-            if let Some(node) = &hit.node_id {
-                let (turn, facts) = found
-                    .get(&(node.clone(), hit.id.clone()))
-                    .cloned()
-                    .unwrap_or_default();
-                hit.turn_id = turn;
-                if let Some(facts) = facts {
-                    hit.metadata = facts;
-                }
-            }
+        for hits in [&mut candidates.lexical, &mut candidates.semantic] {
+            hits.retain_mut(|hit| {
+                let Some(node) = &hit.node_id else {
+                    return false;
+                };
+                let Some((turn, facts)) = found.get(&(node.clone(), hit.id.clone())) else {
+                    return false;
+                };
+                hit.turn_id.clone_from(turn);
+                hit.metadata.clone_from(facts);
+                true
+            });
         }
+        candidates.documents.retain(|document| {
+            found.contains_key(&(document.node_id.clone(), document.id.clone()))
+        });
         Ok(())
     }
 }

@@ -3,6 +3,7 @@ use mash_silver::ingestion::{Chat, Source, Stamp};
 use sqlx::{FromRow, PgConnection, types::Json};
 
 mod reconcile;
+mod stream;
 
 #[derive(FromRow)]
 struct Attempt {

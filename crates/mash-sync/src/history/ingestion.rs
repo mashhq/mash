@@ -9,7 +9,11 @@ mod commit;
 pub(super) mod head;
 #[cfg(test)]
 mod privacy_tests;
+#[cfg(test)]
+mod reconciliation_tests;
 mod scans;
+#[cfg(test)]
+mod search_tests;
 mod sources;
 #[cfg(test)]
 mod tests;
