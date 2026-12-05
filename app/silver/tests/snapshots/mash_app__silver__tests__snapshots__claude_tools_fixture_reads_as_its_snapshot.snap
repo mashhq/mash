@@ -29,6 +29,9 @@ expression: "read(parse_claude,\ninclude_str!(\"../../../fixtures/claude-native-
       "ordinal": 1,
       "role": "assistant",
       "tools": {
+        "model": {
+          "observed": "synthetic-model"
+        },
         "tool_calls": [
           {
             "call_id": "toolu_01A",
@@ -102,7 +105,12 @@ expression: "read(parse_claude,\ninclude_str!(\"../../../fixtures/claude-native-
       "dialogue_text": null,
       "id": "#4",
       "ordinal": 4,
-      "role": "assistant"
+      "role": "assistant",
+      "tools": {
+        "model": {
+          "observed": "synthetic-model"
+        }
+      }
     }
   ],
   "project": "/synthetic/mash",
