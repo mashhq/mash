@@ -153,6 +153,15 @@ worktree-previews:
 test crate='mash-app' *nextest_args:
     {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo test-clif --locked -p "$1" "${@:2}"
 
+# The dashboard's formatting, dependencies, types, unit tests and production build
+[group('test')]
+dashboard-check:
+    pnpm --dir dashboard lint
+    pnpm --dir dashboard knip
+    {{ DEV_RUN }} pnpm --dir dashboard check
+    {{ DEV_RUN }} pnpm --dir dashboard test
+    {{ DEV_RUN }} pnpm --dir dashboard build
+
 # The dashboard's unit tests that import what changed since origin/main
 [group('test')]
 [positional-arguments]

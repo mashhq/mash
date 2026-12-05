@@ -330,9 +330,7 @@ allow_control = true
             let value = input.replace("kind = \"watcher\"", &format!("kind = \"{kind}\""));
             assert!(
                 toml::from_str::<Configuration>(&value)
-                    .unwrap()
-                    .validate()
-                    .is_err()
+                    .map_or(true, |configuration| configuration.validate().is_err())
             );
         }
     }

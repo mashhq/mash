@@ -1,5 +1,4 @@
 use axum::response::IntoResponse;
-use base64::{Engine, engine::general_purpose::STANDARD};
 use mash_app::attachments::{Availability, Metadata};
 
 const PNG: &[u8] = &[137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13];
@@ -34,7 +33,7 @@ fn kept(n: u8, name: &str, media_type: &str, bytes: &[u8]) -> Metadata {
 /// retained file has gone.
 async fn fixture() -> (tempfile::TempDir, crate::core::Paths) {
     let directory = tempfile::tempdir().unwrap();
-    let attachments = vec![
+    let attachments = [
         kept(1, "screenshot.png", "image/png", PNG),
         kept(2, "notes \u{e9}t\u{e9}.txt", "text/plain", NOTES),
         kept(3, "drawing.svg", "image/svg+xml", SVG),
@@ -68,7 +67,9 @@ async fn fixture() -> (tempfile::TempDir, crate::core::Paths) {
                     return (axum::http::StatusCode::NOT_FOUND, axum::Json(serde_json::json!({"error":{"kind":"not-found","message":"Attachment bytes unavailable","retryable":false}}))).into_response();
                 }
                 let (_, bytes) = content.unwrap();
-                axum::Json(mash_app::attachments::Retrieved { message_id: input.message_id, attachment: attachment.unwrap(), data: STANDARD.encode(bytes) }).into_response()
+                let attachment = attachment.unwrap();
+                let data = mash_app::attachments::encode_retained(&attachment, bytes.to_vec()).unwrap();
+                axum::Json(mash_app::attachments::Retrieved { message_id: input.message_id, attachment, data }).into_response()
             }
         }
     ));

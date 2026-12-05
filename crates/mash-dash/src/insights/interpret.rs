@@ -42,6 +42,10 @@ fn error(failure: AppError) -> HttpResponse {
     (StatusCode::BAD_REQUEST, Json(failure)).into_response()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "keeps consent, source revision checks and the bounded model call in order"
+)]
 async fn run(state: &Dash, request: Request) -> Result<Response, AppError> {
     validate(&request)?;
     let _permit = state.questions.try_acquire().map_err(|_| {
@@ -81,7 +85,7 @@ async fn run(state: &Dash, request: Request) -> Result<Response, AppError> {
             &configuration,
             nodes.clone(),
             Some(mash_app::analytics::Selection {
-                text: mash_app::analytics::Text::Dialogue,
+                text: Some(mash_app::analytics::Text::Dialogue),
                 start: filters.from,
                 end: filters.to,
                 projects: (!filters.projects.is_empty()).then(|| filters.projects.clone()),

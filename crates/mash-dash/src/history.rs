@@ -218,6 +218,7 @@ async fn view(
 }
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct ChatParams {
     id: String,
     #[serde(default)]

@@ -80,7 +80,7 @@ export function status(): Answer<"/api/status"> {
       },
       records: { enabled: true, backfill_since: null },
       redaction: { output: true, publication: true },
-      shared: {
+      server: {
         group_id: "harbor",
         node_id: localMachine,
         api_url: "https://mash.harbor.example",

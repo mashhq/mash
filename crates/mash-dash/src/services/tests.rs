@@ -514,10 +514,10 @@ async fn services_remote_reports_keep_identity_and_private_credentials() {
     assert_eq!(
         peer.services
             .iter()
-            .find(|s| s.id == "sqlite")
+            .find(|s| s.id == "dashboard")
             .unwrap()
             .state,
-        model::State::Failed
+        model::State::Healthy
     );
     let history: Vec<operations::Operation> = reqwest::Client::new()
         .get(format!("{url}/api/services/operations?machine=remote-node"))

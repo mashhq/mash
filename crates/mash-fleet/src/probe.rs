@@ -37,7 +37,6 @@ pub(crate) struct Arguments {
 enum Mode {
     Check,
     Sync,
-    LocalViews,
     /// Ask the machine to examine itself and report what it found. Reads only.
     Doctor,
 }
@@ -59,7 +58,6 @@ enum Detail {
 }
 #[derive(Serialize)]
 struct Index {
-    rebuild_local_views: bool,
     all_history: bool,
 }
 #[derive(Clone, Copy, Serialize)]
@@ -205,7 +203,6 @@ async fn run(
         let mut request = request(
             "index",
             &Index {
-                rebuild_local_views: arguments.mode == Mode::LocalViews,
                 all_history: arguments.all_history,
             },
         )?;
@@ -229,7 +226,7 @@ async fn run(
         };
         record(report, result).await?;
     }
-    let shared = arguments.shared && arguments.mode != Mode::LocalViews;
+    let shared = arguments.shared;
     // A machine being written to is briefly behind its own history between
     // a pass that stored new messages and its watcher's search refresh. That
     // is not a failed installation, so while a watcher is running ask again
@@ -257,7 +254,7 @@ async fn run(
     record(report, result).await?;
     let status = status?;
     let mut intents = vec![Intent::ExactMention];
-    if status.query_models == readiness::Models::Available && arguments.mode != Mode::LocalViews {
+    if status.query_models == readiness::Models::Available {
         intents.push(Intent::RelatedDiscussion);
     }
     for intent in intents {
@@ -423,7 +420,7 @@ mod tests {
 
     #[tokio::test]
     async fn probe_all_history_requires_explicit_sync() {
-        for mode in ["check", "local-views"] {
+        for mode in ["check", "doctor"] {
             let arguments = Arguments::try_parse_from([
                 "probe",
                 "--repository",
@@ -444,14 +441,7 @@ mod tests {
                 .unwrap_err();
             assert_eq!(error, "--all-history requires --mode sync");
         }
-        let input = request(
-            "index",
-            &Index {
-                rebuild_local_views: false,
-                all_history: true,
-            },
-        )
-        .unwrap();
+        let input = request("index", &Index { all_history: true }).unwrap();
         assert_eq!(input.arguments.unwrap()["all_history"], true);
     }
 
@@ -511,11 +501,9 @@ mod tests {
             .unwrap();
             if database.exists() {
                 let before = std::fs::read(&database).unwrap();
-                for mode in [Mode::Check, Mode::LocalViews] {
-                    arguments.mode = mode;
-                    check(&arguments, report()).await.unwrap();
-                    assert_eq!(std::fs::read(&database).unwrap(), before);
-                }
+                arguments.mode = Mode::Check;
+                check(&arguments, report()).await.unwrap();
+                assert_eq!(std::fs::read(&database).unwrap(), before);
             }
             arguments.mode = Mode::Sync;
             let refreshed = report();
