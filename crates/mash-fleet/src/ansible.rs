@@ -48,7 +48,6 @@ struct Host<'a> {
     mash_verify: &'a [Vec<String>],
     mash_replay_views: &'a [Vec<String>],
     mash_mcp: &'a [String],
-    mash_node_configs: &'a [std::path::PathBuf],
     #[serde(skip_serializing_if = "Option::is_none")]
     mash_build_root: Option<&'a Path>,
     mash_refresh_all_history: bool,
@@ -93,7 +92,6 @@ impl<'a> From<&'a Machine> for Host<'a> {
             mash_verify: &[],
             mash_replay_views: &[],
             mash_mcp: &machine.deployment.mcp,
-            mash_node_configs: &machine.deployment.node_configs,
             mash_build_root: machine.deployment.build_root.as_deref(),
             mash_refresh_all_history: machine.deployment.refresh_all_history,
             mash_watch_enabled: machine.watcher.is_some(),
@@ -120,7 +118,6 @@ impl<'a> Host<'a> {
             mash_verify: &deployment.verify,
             mash_replay_views: &deployment.replay_views,
             mash_mcp: &[],
-            mash_node_configs: &[],
             mash_refresh_all_history: false,
             mash_watch_enabled: false,
             mash_watch_launcher: None,
