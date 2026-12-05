@@ -36,7 +36,7 @@ impl HistoryStore {
                     .acquire()
                     .await
                     .map_err(|_| AppError::internal("analytical service is closed"))?;
-                self.execute_analysis(&identity.group_id, &context, request, &checked)
+                self.execute_analysis(&identity.group_id, nodes, &context, request, &checked)
                     .await
             },
         )
@@ -47,17 +47,15 @@ impl HistoryStore {
     async fn execute_analysis(
         &self,
         group: &str,
+        nodes: &[String],
         context: &serde_json::Value,
         request: &Query,
         checked: &super::sql::CheckedQuery,
     ) -> Result<ResultSet, AppError> {
-        let mut transaction = self.pool.begin().await.map_err(database)?;
-        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-            .execute(&mut *transaction)
-            .await
-            .map_err(database)?;
-        sqlx::query("SELECT set_config('search_path','pg_catalog',true),set_config('TimeZone','UTC',true),set_config('statement_timeout',$1,true),set_config('work_mem','4MB',true)")
-            .bind(format!("{}ms",request.limits.timeout_ms)).execute(&mut *transaction).await.map_err(database)?;
+        let mut session = self
+            .analytics_session(group, nodes, request.limits.timeout_ms)
+            .await?;
+        let transaction = session.connection();
         let (arguments, types) = parameters::arguments(group, context, checked, request)?;
         let query = format!(
             "{SCOPE}{TOOLS} SELECT * FROM ({}) mash_query_answer",
@@ -68,7 +66,7 @@ impl HistoryStore {
             .await
             .map_err(database)?;
         let columns = output::columns(statement.columns())?;
-        let provenance = provenance::read(&mut transaction, group, context, request).await?;
+        let provenance = provenance::read(transaction, group, context, request).await?;
         let mut result = ResultSet {
             columns,
             rows: Vec::new(),
@@ -113,7 +111,7 @@ impl HistoryStore {
             result.rows.push(row);
         }
         drop(stream);
-        transaction.rollback().await.map_err(database)?;
+        session.finish().await?;
         Ok(result)
     }
 }
