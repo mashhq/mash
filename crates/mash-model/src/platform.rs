@@ -5,6 +5,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub mod durable;
 pub mod process;
 
 /// Temporary directories readable only by the current user where the

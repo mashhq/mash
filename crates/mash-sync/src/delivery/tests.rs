@@ -1,0 +1,166 @@
+use super::*;
+
+fn command(scan: &str) -> Command {
+    Command::FinishScan {
+        scan: scan.into(),
+        complete: true,
+    }
+}
+
+fn receipt(upload: &Upload) -> Receipt {
+    Receipt {
+        instance: upload.instance.clone(),
+        sequence: upload.sequence,
+        digest: upload.digest.clone(),
+        history_revision: 10,
+    }
+}
+
+fn checkpoint() -> Checkpoint {
+    Checkpoint {
+        source: Source {
+            provider: crate::provider::Provider::Codex,
+            key: "a".repeat(64),
+        },
+        stamp: Stamp {
+            size_bytes: 10,
+            modified_ns: 20,
+            fingerprint: "fingerprint".into(),
+            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        },
+    }
+}
+
+#[test]
+fn delivery_queue_recovers_unknown_upload_and_advances_only_matching_receipt() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
+    queue
+        .enqueue([Ok(command("first")), Ok(command("second"))], None)
+        .unwrap();
+    let first = queue.front().unwrap().unwrap();
+    drop(queue);
+    let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
+    let recovered = queue.front().unwrap().unwrap();
+    assert_eq!(first.digest, recovered.digest);
+    assert_eq!(first.sequence, recovered.sequence);
+    let mut wrong = receipt(&first);
+    wrong.digest = "0".repeat(64);
+    assert!(queue.acknowledge(&wrong).is_err());
+    assert_eq!(queue.front().unwrap().unwrap().sequence, 1);
+    queue.acknowledge(&receipt(&first)).unwrap();
+    queue.acknowledge(&receipt(&first)).unwrap();
+    assert_eq!(queue.front().unwrap().unwrap().sequence, 2);
+    let second = queue.front().unwrap().unwrap();
+    queue.acknowledge(&receipt(&second)).unwrap();
+    assert!(queue.front().unwrap().is_none());
+    assert_eq!(
+        durable::directories(dir.path()).unwrap(),
+        Vec::<PathBuf>::new()
+    );
+}
+
+#[test]
+fn delivery_checkpoint_follows_source_acknowledgement() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
+    let checkpoint = checkpoint();
+    queue
+        .enqueue(
+            [Ok(Command::ObserveSource {
+                scan: "scan".into(),
+                source: checkpoint.source.clone(),
+                stamp: checkpoint.stamp.clone(),
+            })],
+            Some(checkpoint.clone()),
+        )
+        .unwrap();
+    assert!(!queue.checkpoint_matches(&checkpoint.source, &checkpoint.stamp));
+    let upload = queue.front().unwrap().unwrap();
+    queue.acknowledge(&receipt(&upload)).unwrap();
+    drop(queue);
+    let queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
+    assert!(queue.checkpoint_matches(&checkpoint.source, &checkpoint.stamp));
+    assert!(queue.front().unwrap().is_none());
+}
+
+#[test]
+fn delivery_crash_after_state_commit_cleans_acknowledged_payload() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
+    queue.enqueue([Ok(command("first"))], None).unwrap();
+    let upload = queue.front().unwrap().unwrap();
+    queue.fail_after_state_commit = true;
+    assert!(queue.acknowledge(&receipt(&upload)).is_err());
+    drop(queue);
+    let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
+    assert!(queue.front().unwrap().is_none());
+    assert_eq!(
+        durable::directories(dir.path()).unwrap(),
+        Vec::<PathBuf>::new()
+    );
+    queue.enqueue([Ok(command("next"))], None).unwrap();
+    assert_eq!(queue.front().unwrap().unwrap().sequence, 2);
+}
+
+#[test]
+fn delivery_capture_failure_never_publishes_partial_job() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
+    assert!(
+        queue
+            .enqueue(
+                [Ok(command("first")), Err(AppError::source_changed())],
+                None
+            )
+            .is_err()
+    );
+    assert!(queue.front().unwrap().is_none());
+    assert_eq!(
+        durable::directories(dir.path()).unwrap(),
+        Vec::<PathBuf>::new()
+    );
+    queue.enqueue([Ok(command("complete"))], None).unwrap();
+    assert_eq!(queue.front().unwrap().unwrap().sequence, 1);
+}
+
+#[test]
+fn delivery_queue_rejects_another_target_concurrent_writer_and_mismatched_checkpoint() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut queue = Queue::open(dir.path(), "target").unwrap();
+    assert!(Queue::open(dir.path(), "target").is_err());
+    let checkpoint = checkpoint();
+    assert!(
+        queue
+            .enqueue([Ok(command("scan"))], Some(checkpoint))
+            .is_err()
+    );
+    assert!(queue.front().unwrap().is_none());
+    drop(queue);
+    assert!(Queue::open(dir.path(), "other-target").is_err());
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::test_runner::Config::with_cases(16))]
+    #[test]
+    fn delivery_restarts_and_rejected_receipts_preserve_command_order(restarts in proptest::collection::vec(proptest::bool::ANY, 1..12)) {
+        let dir = tempfile::tempdir().unwrap();
+        let mut queue = Queue::open(dir.path(), "target").unwrap();
+        let commands = (0..restarts.len()).map(|index| Ok(command(&format!("scan-{index}"))));
+        queue.enqueue(commands, None).unwrap();
+        for (index, restart) in restarts.iter().enumerate() {
+            if *restart {
+                drop(queue);
+                queue = Queue::open(dir.path(), "target").unwrap();
+            }
+            let upload = queue.front().unwrap().unwrap();
+            proptest::prop_assert_eq!(upload.sequence, index as u64 + 1);
+            let mut wrong = receipt(&upload);
+            wrong.sequence += 1;
+            proptest::prop_assert!(queue.acknowledge(&wrong).is_err());
+            proptest::prop_assert_eq!(queue.front().unwrap().unwrap().sequence, upload.sequence);
+            queue.acknowledge(&receipt(&upload)).unwrap();
+        }
+        proptest::prop_assert!(queue.front().unwrap().is_none());
+    }
+}

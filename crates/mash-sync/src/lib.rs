@@ -20,4 +20,5 @@ use mash_storage::{
 };
 
 pub mod history;
+pub mod delivery;
 pub mod shared;
