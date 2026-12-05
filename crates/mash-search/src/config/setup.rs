@@ -292,7 +292,6 @@ mod tests {
                     api_url: "https://example.com".into(),
                     token_env: "TOKEN".into(),
                     publication_redaction: crate::redaction::Policy::default(),
-                    unshared: Vec::new(),
                 }),
                 records: crate::records::capture::Policy::default(),
             },
