@@ -22,7 +22,6 @@ const { Story } = defineMeta({
   <Cases width={640}>
     <Case label="found by its words"><SearchRow chat={found} href="#/chat/sign-in-tokens" query="tokens" snippet={passage} /></Case>
     <Case label="current" note="the row the preview shows"><SearchRow chat={found} href="#/chat/sign-in-tokens" query="tokens" snippet={passage} selected /></Case>
-    <Case label="found by meaning"><SearchRow chat={found} href="#/chat/sign-in-tokens" query="logging out everywhere" snippet={passage} byMeaning /></Case>
     <Case label="with decisions"><SearchRow chat={found} href="#/chat/sign-in-tokens" query="tokens" snippet={passage} decisions={2} /></Case>
     <Case label="a subagent"><SearchRow chat={subagentChat} href="#/chat/{subagentChat.id}" query="release" snippet="Checked the release notes against the merged pull requests." parentTitle="Ship the 0.2.0 release" /></Case>
     <Case label="no passage" note="listed, not searched"><SearchRow chat={found} href="#/chat/sign-in-tokens" /></Case>

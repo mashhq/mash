@@ -70,7 +70,6 @@ const offset = $derived(chats ? rows.length : 0);
             <span class="q-line"><span class="q-title">{plainTitle(row.chat.title)}</span>{#if row.chat.project}<span class="q-sub" title="Project: {row.chat.project}"><Icon icon={FolderIcon} size={11} /><span>{projectLabel(row.chat.project)}</span></span>{/if}</span>
             {#if row.passage}<span class="q-passage"><Highlight text={plainPassage(row.passage)} {query} /></span>{/if}
           </span>
-          {#if row.byMeaning}<span class="q-age">by meaning</span>{/if}
           <span class="q-age {recency(row.chat.updatedMs, now)}">{whenLabel(row.chat.updatedMs, now)}</span>
         </a>
       </li>

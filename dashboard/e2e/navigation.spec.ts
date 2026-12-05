@@ -19,26 +19,26 @@ async function mockEmptyDashboard(page: Page, fleet = true): Promise<void> {
 
 const statusFixture = {
   ready: true,
-  chats: 0,
-  messages: 0,
-  searchable_messages: 0,
-  models_installed: true,
-  query_models: "available",
-  local_qdrant: { state: "reachable", url: "http://127.0.0.1:6334" },
-  realized_mode: "hybrid",
-  database_path: "/fixture/mash.db",
-  recommended_action: null,
+  server: {
+    url: "http://127.0.0.1:8788",
+    node: "local",
+    group: "personal",
+    state: "ready",
+    message: null,
+  },
+  history: { nodes: [] },
+  uploads: null,
+  upload_error: null,
   configuration: {
     path: "/fixture/config.toml",
     loaded: true,
     providers: { codex: { roots: ["/fixture/codex"] } },
-    index: { since_days: null, destination: "local" },
+    index: { since_days: null },
     embeddings: { backend: "local" },
     qdrant: { url: "http://127.0.0.1:6334", vector_search: { algorithm: "hnsw" } },
     views: { query: { ranking: "rrf" } },
     records: { enabled: true },
     redaction: { output: true, publication: true },
-    shared: null,
   },
 };
 
@@ -52,6 +52,7 @@ for (const width of [390, 1280]) {
     page.on("pageerror", (error) => errors.push(error.message));
     await mockEmptyDashboard(page);
     await page.goto("/");
+    await expect(page.getByRole("banner")).toBeVisible();
     await page.evaluate(() => {
       document.documentElement.dataset.fragmentNavigations = "0";
       for (const selector of ["header", "aside"])
@@ -182,9 +183,7 @@ test("the app boundary prevents document navigation from bare links and unhandle
   expect(documents()).toBe(1);
 });
 
-test("the old index status address opens services, which reports the local index", async ({
-  page,
-}) => {
+test("the old status address opens the current services map", async ({ page }) => {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/services/access")
@@ -204,11 +203,11 @@ test("the old index status address opens services, which reports the local index
               warnings: [],
               services: [
                 {
-                  id: "local-index",
-                  name: "Local index",
-                  kind: "sqlite",
+                  id: "search",
+                  name: "Qdrant",
+                  kind: "qdrant",
                   state: "healthy",
-                  summary: "Schema 65 · current",
+                  summary: "Ready",
                   checked_at: 1794140000,
                   pid: null,
                   actions: [],
@@ -225,18 +224,19 @@ test("the old index status address opens services, which reports the local index
       });
     if (path === "/api/records") return route.fulfill({ json: { records: [], next_offset: null } });
     return route.fulfill({
-      json: { local_node: "xenia", truncated: false, chats: [], shared_error: "shared offline" },
+      json: { local_node: "xenia", truncated: false, chats: [] },
     });
   });
   await page.goto("/#/status");
   await expect(page.getByRole("heading", { name: "Services", exact: true })).toBeVisible();
   // The local machine's services are mapped without one being named in the address.
   const map = page.getByRole("region", { name: "How your services connect" });
-  const index = map.getByRole("link", { name: /SQLite index/ });
-  await expect(index).toContainText("Schema 65 · current");
+  const index = map.getByRole("link", { name: /Search index/ });
+  await expect(index).toContainText("Ready");
   // The viewing switcher names the machine, with "this machine" in a pill.
   const viewing = page.getByRole("banner").locator(".vw-b");
-  await expect(viewing).toContainText("xenia");
-  await expect(viewing.locator(".vw-p")).toHaveText("this machine");
+  await expect(viewing).toContainText("All machines");
+  await viewing.click();
+  await expect(page.getByRole("menuitemradio", { name: /xenia.*this machine/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Index status" })).toHaveCount(0);
 });

@@ -20,18 +20,17 @@ const body = {
     "not-an-agent": { indexed: true, roots: [] },
   },
   since_days: 90,
-  shared: false,
   integrations: [
     { agent: "claude-code", installed: true, connected: false },
     { agent: "codex", installed: false, connected: false },
   ],
-  qdrant: {
-    url: "http://127.0.0.1:6333",
-    state: "unreachable",
-    reachable: false,
-    message: "start it",
+  server: {
+    url: "http://127.0.0.1:8080",
+    node: "desk",
+    group: "home",
+    state: "ready",
+    message: null,
   },
-  models_installed: false,
   index: { state: "idle" },
 };
 
@@ -83,7 +82,6 @@ test("the review names each answer in the page's words", () => {
     { label: "histories to index", value: "Claude Code" },
     { label: "history range", value: "all history" },
     { label: "connect Mash to", value: "no agents" },
-    { label: "index destination", value: "this machine only" },
   ]);
 });
 

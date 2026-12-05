@@ -48,7 +48,7 @@ describe("BERTopic assignments", () => {
     const displayed = presentThemes(result, { ...defaultThemePresentation(), show_excluded: true });
     expect(displayed.charts.timeline?.columns.at(-1)?.name).toBe("matched_units");
     expect(displayed.charts.timeline?.rows.every((row) => Number.isInteger(row.at(-1)))).toBe(true);
-    const python = themePython(result, false);
+    const python = themePython(result);
     expect(python).toContain('topic_count="auto"');
     expect(python).toContain('topic_algorithm="bertopic"');
     expect(python).toContain("insights.LocalEmbeddings");

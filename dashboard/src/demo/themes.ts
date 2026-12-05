@@ -118,7 +118,7 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
   };
   const common = {
     kind: options.action,
-    snapshot_id: "demo-silver-1",
+    source_revision: "demo-silver-1",
     unit: options.unit,
     text: options.text,
     coverage,
@@ -131,7 +131,7 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
     );
   const provenance = {
     operation: options.action,
-    snapshot_id: "demo-silver-1",
+    source_revision: "demo-silver-1",
     sources,
     executed_at: new Date(now).toISOString(),
     run_id: `demo-${options.action}-${now}`,

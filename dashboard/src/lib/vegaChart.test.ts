@@ -173,7 +173,7 @@ describe("native Vega word clouds", () => {
       provenance: {
         sql: "select term, weight from terms",
         parameters: {},
-        snapshot_id: "fixture",
+        source_revision: "fixture",
         sources: [],
         executed_at: "2026-12-03T12:00:00Z",
       },

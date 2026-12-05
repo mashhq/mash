@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { bandCards, bandWords, cardHealth, cardTone, publishes, publishVerb } from "./mapBand";
+import type { Machine as SharedMachine } from "./server";
 import { serverReport } from "./serverStatus";
 import type { Machine, Service } from "./services.svelte";
-import type { Machine as SharedMachine } from "./shared";
 
 const NOW = 1_800_000_000;
 const sharedService = { id: "shared-server", kind: "server", state: "healthy" } as Service;
@@ -18,20 +18,20 @@ const fleetMachine = (
   services: reachable ? services : [],
   warnings: [],
 });
-const joined = (node: string, publishedAgo?: number): SharedMachine =>
+const joined = (node: string, uploadedAgo?: number): SharedMachine =>
   ({
     group_id: "harbor",
     node_id: node,
     state: "joined",
     delete_waiting: false,
-    ...(publishedAgo === undefined
+    ...(uploadedAgo === undefined
       ? {}
       : {
           published: {
             chats: 1,
             messages: 1,
             instance: "i",
-            last_synced_at: new Date((NOW - publishedAgo) * 1000).toISOString(),
+            last_synced_at: new Date((NOW - uploadedAgo) * 1000).toISOString(),
           },
         }),
   }) as SharedMachine;
@@ -76,10 +76,10 @@ describe("the services map's shared band", () => {
     expect(studio.fleet).toBeUndefined();
   });
 
-  it("draws a machine's connection to the server only when it published", () => {
+  it("draws a machine's connection to the server only when it uploaded", () => {
     const cards = bandCards([fleetMachine("workstation")], report, "laptop");
     expect(publishes(card(cards, "workstation"))).toBe(true);
-    // The server knows studio, but it never published.
+    // The server knows studio, but it never uploaded.
     expect(publishes(card(cards, "studio"))).toBe(false);
     // Without a report, a reachable machine with a shared-server service counts.
     const unreported = bandCards(
@@ -90,11 +90,11 @@ describe("the services map's shared band", () => {
     expect(unreported.map(publishes)).toEqual([true, false]);
   });
 
-  it("says what it knows of the server and of this machine's last publish", () => {
-    expect(bandWords(report)).toBe("through the shared server at https://mash.harbor.example");
-    expect(bandWords({ kind: "none" })).toBe("shared server address not reported");
+  it("says what it knows of the server and of this machine's last upload", () => {
+    expect(bandWords(report)).toBe("through the Mash server at https://mash.harbor.example");
+    expect(bandWords({ kind: "none" })).toBe("Mash server address not reported");
     expect(bandWords({ kind: "unreachable", address: "x", message: "m" })).toBe(
-      "the shared server didn't report its status",
+      "the Mash server didn't report its status",
     );
     const own =
       report.kind === "reported" ? report.machines.find((m) => m.id === "laptop") : undefined;

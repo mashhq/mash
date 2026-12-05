@@ -17,10 +17,9 @@ describe("opening a chat in its agent", () => {
   });
 
   it("offers it only for a chat of the machine showing the page", () => {
-    expect(onThisMachine({ machine: "laptop" }, "laptop", false)).toBe(true);
-    expect(onThisMachine({ machine: "desk" }, "laptop", false)).toBe(false);
-    expect(onThisMachine({ machine: "laptop" }, "laptop", true)).toBe(false);
-    expect(onThisMachine({ machine: "laptop" }, undefined, false)).toBe(false);
+    expect(onThisMachine({ machine: "laptop" }, "laptop")).toBe(true);
+    expect(onThisMachine({ machine: "desk" }, "laptop")).toBe(false);
+    expect(onThisMachine({ machine: "laptop" }, undefined)).toBe(false);
   });
 
   it("resumes sessions with the commands the agents document", () => {

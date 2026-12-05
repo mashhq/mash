@@ -66,7 +66,7 @@ async function longChat(page: Page): Promise<{ grow: () => Promise<void> }> {
   const grow = async (): Promise<void> => {
     count += 1;
     await expect.poll(() => streams.length, { timeout: 15_000 }).toBeGreaterThan(0);
-    const change = { node: null, revision: count, chats: ["long"], all: false, records: false };
+    const change = { node: "local", revision: count, chats: ["long"], all: false, records: false };
     await streams.shift()?.fulfill({
       contentType: "text/event-stream",
       body: `event: change\ndata: ${JSON.stringify(change)}\n\n`,

@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/svelte-query";
 import type { ChartKind } from "./insightChart";
-import { parseSnapshotScope, type SnapshotScope } from "./insightScope";
+import { type HistorySelection, parseHistorySelection } from "./insightScope";
 import { stableRead } from "./queries";
 import { check } from "./session.svelte";
 import { send } from "./transport";
@@ -34,8 +34,8 @@ export interface ChartSpec {
   readonly y_title?: string | null;
 }
 export interface InsightQuery {
-  readonly scope?: "local" | "shared";
-  readonly selection?: SnapshotScope | null;
+  readonly nodes?: readonly string[];
+  readonly selection?: HistorySelection | null;
   readonly sql: string;
   readonly parameters: Readonly<Record<string, Scalar>>;
   readonly chart?: ChartSpec | null;
@@ -49,12 +49,12 @@ export interface InsightResult {
   readonly vega_lite?: VegaChartSpec | null;
   readonly vega?: VegaChartSpec | null;
   readonly provenance: {
-    readonly snapshot_id: string;
+    readonly source_revision: string;
     readonly sources: readonly InsightSource[];
     readonly sql: string;
     readonly parameters: Readonly<Record<string, Scalar>>;
     readonly executed_at: string;
-    readonly scope?: SnapshotScope | null;
+    readonly scope?: HistorySelection | null;
     readonly excluded_undated_messages?: number;
   };
 }
@@ -214,12 +214,12 @@ export function parseResult(value: unknown): InsightResult {
     ...(row.vega_lite === undefined ? {} : { vega_lite: parseVegaChart(row.vega_lite) }),
     ...(row.vega === undefined ? {} : { vega: parseVegaChart(row.vega) }),
     provenance: {
-      snapshot_id: text(provenance.snapshot_id),
+      source_revision: text(provenance.source_revision),
       sources: list(provenance.sources).map(parseSource),
       sql: text(provenance.sql),
       parameters: parseParameters(provenance.parameters),
       executed_at: text(provenance.executed_at),
-      ...(provenance.scope === undefined ? {} : { scope: parseSnapshotScope(provenance.scope) }),
+      ...(provenance.scope === undefined ? {} : { scope: parseHistorySelection(provenance.scope) }),
       ...(excludedUndated === undefined ? {} : { excluded_undated_messages: excludedUndated }),
     },
   };
@@ -276,12 +276,9 @@ export const insightStatusOptions = queryOptions({
   queryKey: ["insights", "status"],
   queryFn: async ({ signal }) => {
     const row = object(await insightRequest("status", signal));
-    const defaultScope: "shared" | "local" = row.default_scope === "shared" ? "shared" : "local";
     return {
       available: boolean(row.available),
       message: text(row.message),
-      defaultScope,
-      sharedAvailable: row.shared_available === true,
     };
   },
 });

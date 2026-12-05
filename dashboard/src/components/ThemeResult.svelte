@@ -29,7 +29,6 @@ let {
   previous = null,
   onpresentation = () => {},
   onsettings = () => {},
-  scope,
   busy,
   onback,
   onrefresh,
@@ -42,7 +41,6 @@ let {
   previous?: ThemeResult | null;
   onpresentation?: (presentation: ThemePresentation) => void;
   onsettings?: () => void;
-  scope: "local" | "shared";
   busy: boolean;
   onback: () => void;
   onrefresh: (options: ThemeOptions) => void;
@@ -183,7 +181,7 @@ function evidence(row: number): void {
 function link(member: ThemeMember): string {
   const node =
     result.provenance.sources.find((source) => source.id === member.ref.source_id)?.node ?? "";
-  return chatHref(member.ref.chat_id, node, member.first_message_id ?? "", scope === "shared");
+  return chatHref(member.ref.chat_id, node, member.first_message_id ?? "");
 }
 function thumbnailSpec(spec: VegaChartSpec | null | undefined): VegaChartSpec | null {
   if (!spec || !Array.isArray(spec.data)) return spec ?? null;
@@ -296,7 +294,7 @@ function exportTable(): void {
   </Dialog.Content>
 </Dialog.Root>
 
-{#if details}<ThemeDetails result={original} {previous} {scope} {presentation} clusterLayout={view === "map" || !result.charts.groups ? "map" : "groups"} onclose={() => details = false} />{/if}
+{#if details}<ThemeDetails result={original} {previous} {presentation} clusterLayout={view === "map" || !result.charts.groups ? "map" : "groups"} onclose={() => details = false} />{/if}
 
 <style>
   .results { display: grid; gap: 20px; min-width: 0; }

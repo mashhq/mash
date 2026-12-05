@@ -14,14 +14,12 @@ import QueryError from "./QueryError.svelte";
 
 let {
   options,
-  scope,
   sources,
   oneChat = false,
   onchange,
   onclose,
 }: {
   options: ThemeOptions;
-  scope: "local" | "shared";
   sources: readonly ThemeSource[];
   oneChat?: boolean;
   onchange: (options: ThemeOptions) => void;
@@ -56,8 +54,8 @@ $effect(() => {
 });
 const choices = createQuery(() => ({
   ...stableRead,
-  queryKey: ["insights", "theme-chats", scope],
-  queryFn: ({ signal }: { signal: AbortSignal }) => themeCatalog(scope, signal),
+  queryKey: ["insights", "theme-chats"],
+  queryFn: ({ signal }: { signal: AbortSignal }) => themeCatalog(signal),
 }));
 const chats = $derived(
   (choices.data?.chats ?? [])

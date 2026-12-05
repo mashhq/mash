@@ -89,8 +89,6 @@ describe("subagent folding", () => {
     const catalog: Catalog = {
       ...fold(all),
       localNode: "laptop",
-      sharedOnly: false,
-      joined: false,
       warnings: [],
     };
     const filters = { agents: [], machines: ["laptop"], projects: [], days: null };

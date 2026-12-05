@@ -1,4 +1,4 @@
-// The shared server as this dashboard sees it, managing its machines with the
+// The Mash server as this dashboard sees it, managing its machines with the
 // admin key saved on this machine, and joining one with a join string. Join
 // strings and admin keys travel only in request bodies and are never kept in
 // the page beyond the form that holds them.
@@ -32,19 +32,9 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
-/** Check a join string, saving nothing; or join with it when `apply` is set. */
-/**
- * Whether this machine's own sharing card (what it publishes, or the admin
- * tools) leads the Machines page. It does when the machine has joined a server
- * it may change and either its settings are read or an admin key is saved.
- */
-export function sharingLeads(view: ServerView | undefined, settingsRead: boolean): boolean {
-  if (!view?.server || !view.may_change) return false;
-  return settingsRead || !!view.admin_key;
-}
-
-export function joinShared(join: string, apply: boolean): Promise<JoinView> {
-  return post<JoinView>("/api/shared/join", { join: join.trim(), apply });
+/** Check a join string, then save the connection when confirmed. */
+export function joinServer(join: string, apply: boolean): Promise<JoinView> {
+  return post<JoinView>("/api/server/join", { join: join.trim(), apply });
 }
 
 /** Why the server refused a join string, by the status it answered with. */
@@ -60,7 +50,7 @@ export const joinRefusals: Readonly<Record<string, string>> = {
 
 /** Save an admin key once the server accepts it, or forget the saved one. */
 export function setAdminKey(key: string | null): Promise<{ admin_key: boolean }> {
-  return post("/api/shared/admin/key", key === null ? {} : { key: key.trim() });
+  return post("/api/server/admin/key", key === null ? {} : { key: key.trim() });
 }
 
 export type Change = "add" | "replace" | "remove" | "delete";
@@ -72,7 +62,7 @@ export async function changeMachine(
   nodeId: string,
   confirm?: string,
 ): Promise<NewJoin | null> {
-  const answer = await post<{ join?: NewJoin | null }>("/api/shared/admin/change", {
+  const answer = await post<{ join?: NewJoin | null }>("/api/server/admin/change", {
     change,
     group_id: groupId,
     node_id: nodeId,
@@ -93,17 +83,17 @@ export function machineState(machine: Machine, now: number): string {
     case "expired":
       return "never joined · its join string expired";
     case "joined":
-      return machine.published ? "joined" : "joined · waiting for first publish";
+      return machine.published ? "joined" : "joined · waiting for first upload";
     case "removed":
       return machine.delete_requested || machine.delete_waiting
-        ? "removed · deleting what it published"
-        : "removed · what it published stays";
+        ? "removed · deleting its history"
+        : "removed · what it uploaded stays";
   }
 }
 
-/** When a machine last published, in words. */
+/** When a machine last uploaded, in words. */
 /** A machine of the group in one short line: its standing only when it is
- * unusual, then what it published and how long ago. The exact time goes in
+ * unusual, then what it uploaded and how long ago. The exact time goes in
  * `title`. */
 export function machineLine(machine: Machine, now: number): { text: string; title?: string } {
   const at = machine.published?.last_synced_at;
@@ -112,7 +102,7 @@ export function machineLine(machine: Machine, now: number): { text: string; titl
   if (!at || !machine.published) return { text: [...parts, lastPublish(machine)].join(" · ") };
   parts.push(
     `${machine.published.chats.toLocaleString()} chats`,
-    `published ${agoLabel(Date.parse(at), now * 1000)}`,
+    `uploaded ${agoLabel(Date.parse(at), now * 1000)}`,
   );
   return { text: parts.join(" · "), title: new Date(at).toLocaleString() };
 }
@@ -122,6 +112,6 @@ export function lastPublish(machine: Machine): string {
   if (!at)
     return machine.receiving
       ? `receiving ${machine.receiving.covered} of ${machine.receiving.total} chats`
-      : "nothing published yet";
-  return `${machine.published?.chats.toLocaleString()} chats · last published ${new Date(at).toLocaleString()}`;
+      : "nothing uploaded yet";
+  return `${machine.published?.chats.toLocaleString()} chats · last uploaded ${new Date(at).toLocaleString()}`;
 }

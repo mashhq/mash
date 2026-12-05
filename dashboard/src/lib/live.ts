@@ -1,11 +1,9 @@
-// Hears from `mash dash` that history changed, on this machine or on one
-// that publishes to the shared index, over one Server-Sent Events stream per
-// tab. An event names chats, never their text: whatever is on screen rereads
-// itself through the ordinary history routes.
+// One service stream per tab announces changes from every machine.
+// Readers refresh through the ordinary history routes using machine and chat IDs.
 import { listen } from "./transport";
 
 export interface Change {
-  /** The machine whose published history changed; null for this machine's own index. */
+  /** The source machine; null when every machine needs refreshing. */
   readonly node: string | null;
   /** Chats that were added, removed or changed. Empty when `all` is set. */
   readonly chats: readonly string[];
@@ -33,15 +31,10 @@ export function parseChange(data: string): Change | undefined {
   return ids.length === chats.length ? { node, chats: ids, all, records } : undefined;
 }
 
-/**
- * Whether a change is news for the chat `id` shown from `machine`. `local`
- * says the chat is read from this machine's own index rather than the shared one.
- */
-export function concerns(change: Change, id: string, machine: string, local: boolean): boolean {
-  if (change.all) return true;
-  if (!change.chats.includes(id)) return false;
-  // A dashboard without an index of its own hears of its own node by name.
-  return change.node === null ? local : change.node === machine;
+/** Whether the event affects this machine's chat. */
+export function concerns(change: Change, id: string, machine: string): boolean {
+  if (change.node !== null && change.node !== machine) return false;
+  return change.all || change.chats.includes(id);
 }
 
 const listeners = new Set<(change: Change) => void>();

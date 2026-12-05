@@ -24,7 +24,7 @@ import {
   type RecordPage,
   scopedRecordPage,
 } from "../lib/records";
-import { readingScope, scope, scopeText } from "../lib/scope.svelte";
+import { scope, scopeText } from "../lib/scope.svelte";
 import { createScoped } from "../lib/scoped.svelte";
 import { statusOptions } from "../lib/status";
 import { foldedNote } from "../lib/subagents";
@@ -38,16 +38,18 @@ import Skeleton from "./Skeleton.svelte";
 // Everything here follows the viewing scope chosen in the top bar.
 const catalogue = createScoped();
 const status = createQuery(() => statusOptions);
-// Memory still shows when the chat list cannot be read (see readingScope).
-const reading = $derived(readingScope(catalogue.data, catalogue.isError, scope.chosen));
+// A catalogue failure still permits a memory request to the same server.
+const reading = $derived(
+  catalogue.data?.scope ?? (catalogue.isError ? scope.resolve() : undefined),
+);
 function memoryQuery(params: string) {
   return () => ({
     ...stableRead,
-    queryKey: ["records", `overview:${params}`, reading ? scopeText(reading.scope) : ""],
+    queryKey: ["records", `overview:${params}`, reading ? scopeText(reading) : ""],
     enabled: reading !== undefined,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       reading
-        ? scopedRecordPage(params, reading.scope, reading.reach, signal)
+        ? scopedRecordPage(params, reading, signal)
         : Promise.reject(new Error("The viewing scope is not known yet.")),
   });
 }
@@ -63,11 +65,11 @@ const decisions = createQuery(() => decisionOptions);
 const decided = $derived(decisionsByChat(decisions.data?.records ?? []));
 const machines = $derived(groupChats(chats, (chat) => chat.machine));
 const providers = $derived(groupChats(chats, (chat) => chat.agent));
-const localNode = $derived(catalogue.data?.reach.localNode ?? "");
+const localNode = $derived(catalogue.data?.localNode ?? "");
 
 /** A count read from one page of a longer list is a lower bound, and says so. */
 function counted(page: RecordPage): string {
-  const more = page.nextOffset !== null || page.nextCursor !== null;
+  const more = page.nextOffset !== null;
   return `${page.records.length.toLocaleString()}${more ? "+" : ""}`;
 }
 // Only memories whose current revision still awaits a review count, whatever
@@ -141,7 +143,7 @@ const tiles = $derived([
 {#if status.data && !status.data.configuration.loaded}<p class="card tight warn" style:display="flex" style:gap="10px" style:align-items="flex-start"><Icon icon={WarningIcon} size={17} style="flex:none;margin-top:2px" state="strong" /><span>Mash is not set up on this machine yet. <a class="a" href="#/setup">Set it up here</a>: choose which agent histories to index and connect your agents.</span></p>{/if}
 <QueryError title="Couldn’t load chats" query={catalogue} />
 {#if latest && catalogue.data}
-  <OverviewResume chat={latest} local={onThisMachine(latest, localNode, catalogue.data.reach.sharedOnly)} />
+  <OverviewResume chat={latest} local={onThisMachine(latest, localNode)} />
 {/if}
 {#if catalogue.data && chats.length}
   <div class="ov-tiles">

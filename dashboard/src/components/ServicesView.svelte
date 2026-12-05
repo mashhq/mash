@@ -58,18 +58,16 @@ const enabled = $derived(access.data !== undefined);
 const fleet = createQuery(() => serviceOptions(enabled));
 // Without a machine in the address, the page shows the local one.
 const selectedId = $derived(machineId || access.data?.localNode || "");
-// Whether this machine's history reaches the shared server is known only here,
+// Whether this machine's history reaches the Mash server is known only here,
 // so the map shows it for this machine alone.
 const status = createQuery(() => statusOptions);
-const publication = $derived(
-  selectedId && selectedId === access.data?.localNode ? (status.data?.publication ?? null) : null,
-);
+const uploadStatus = $derived(selectedId === access.data?.localNode ? status.data : undefined);
 const machine = $derived(fleet.data?.find((machine) => machine.id === selectedId));
 const healthy = $derived(
   (fleet.data ?? []).filter((machine) => machineState(machine) === "healthy").length,
 );
 const service = $derived(machine?.services.find((service) => service.id === serviceId));
-// The shared server as it reports this machine's group: its address, its
+// The Mash server as it reports this machine's group: its address, its
 // machines and when each published. It speaks for the machine it was read
 // from and for the machines it lists, not for a machine of another group.
 const serverView = createQuery(() => ({ ...serverViewOptions, enabled }));
@@ -271,12 +269,11 @@ const checked = $derived(Math.max(0, ...(fleet.data ?? []).map((entry) => entry.
     <dl class="stats">
       <div><dt class="eyebrow">status</dt><dd><b class="st tone-{machine.reachable ? serviceTone(service.state) : 'unknown'}"><ToneIcon tone={machine.reachable ? serviceTone(service.state) : "unknown"} />{machine.reachable ? service.summary : "Machine unreachable"}</b><small title={checkedTime(service.checked_at)}>checked {agoLabel(service.checked_at * 1000, Date.now())}{service.pid ? ` / PID ${service.pid}` : ""}</small></dd></div>
       {#if compatibility}
-        <div><dt class="eyebrow">schema</dt><dd><b class="st tone-{compatibility.state === 'healthy' ? 'ok' : 'warn'}"><ToneIcon tone={compatibility.state === "healthy" ? "ok" : "warn"} />{compatibility.state === "healthy" ? "Compatible" : "Needs attention"}</b><small>database {compatibility.database_schema ?? "unknown"} / supported {compatibility.supported_schema ?? "unknown"}</small></dd></div>
         <div><dt class="eyebrow">build</dt><dd><b class="mono">{compatibility.running_build.slice(0, 12) || "unknown"}</b><small>dashboard {compatibility.observer_build.slice(0, 12)}</small></dd></div>
       {/if}
     </dl>
     {#if compatibility && (compatibility.blocked || compatibility.next_step)}
-      <section class="card butter" aria-label="Schema compatibility"><h2 class="h2">Schema compatibility</h2><p style:margin-top="6px">{compatibility.blocked}</p><p style:margin-top="6px"><strong>Next step.</strong> <span>{compatibility.next_step}</span></p></section>
+      <section class="card butter" aria-label="Runtime compatibility"><h2 class="h2">Runtime compatibility</h2><p style:margin-top="6px">{compatibility.blocked}</p><p style:margin-top="6px"><strong>Next step.</strong> <span>{compatibility.next_step}</span></p></section>
     {/if}
     {@const controllable = service.actions.length > 0 || service.logs_available}
     <section class="sec">
@@ -330,7 +327,7 @@ const checked = $derived(Math.max(0, ...(fleet.data ?? []).map((entry) => entry.
       {/if}
     </div>
     <div class="c-side">
-      {#if map && place}<MapPanel {map} {place} {report} {publication} controls={serviceControls} />{/if}
+      {#if map && place}<MapPanel {map} {place} {report} uploads={uploadStatus?.uploads ?? null} uploadError={uploadStatus?.uploadError ?? null} controls={serviceControls} />{/if}
       {#if selectedId}{@render activity()}{/if}
       {@render attention()}
     </div>

@@ -6,7 +6,7 @@ interface ChatRef {
   readonly source_id: string;
   readonly chat_id: string;
 }
-export interface SnapshotScope {
+export interface HistorySelection {
   readonly chats?: readonly ChatRef[] | null;
   readonly turns?: readonly (ChatRef & { readonly turn_id: string })[] | null;
   readonly start?: number | null;
@@ -20,7 +20,7 @@ export interface SnapshotScope {
 function epoch(value: unknown): number | null {
   if (value === null) return null;
   if (typeof value !== "number" || !Number.isSafeInteger(value))
-    throw new Error("Mash returned an invalid snapshot timestamp.");
+    throw new Error("Mash returned an invalid history timestamp.");
   return value;
 }
 function reference(value: unknown): ChatRef {
@@ -29,11 +29,11 @@ function reference(value: unknown): ChatRef {
 }
 function agent(value: unknown): Agent {
   const name = text(value);
-  if (!isAgent(name)) throw new Error("Mash returned an unsupported snapshot agent.");
+  if (!isAgent(name)) throw new Error("Mash returned an unsupported history agent.");
   return name;
 }
 
-export function parseSnapshotScope(value: unknown): SnapshotScope | null {
+export function parseHistorySelection(value: unknown): HistorySelection | null {
   if (value == null) return null;
   const row = object(value);
   const fields = [
@@ -47,12 +47,12 @@ export function parseSnapshotScope(value: unknown): SnapshotScope | null {
     "exclude_subagents",
   ];
   if (Object.keys(row).some((key) => !fields.includes(key)))
-    throw new Error("This snapshot selection requires a newer dashboard.");
+    throw new Error("This history selection requires a newer dashboard.");
   if (row.chats != null && row.turns != null)
-    throw new Error("Mash returned both chat and turn snapshot selections.");
+    throw new Error("Mash returned both chat and turn history selections.");
   if (row.exclude_subagents !== undefined && typeof row.exclude_subagents !== "boolean")
     throw new Error("Mash returned an invalid subagent selection.");
-  const scope: SnapshotScope = {
+  const scope: HistorySelection = {
     ...(row.chats === undefined
       ? {}
       : { chats: row.chats === null ? null : list(row.chats).map(reference) }),
@@ -81,6 +81,6 @@ export function parseSnapshotScope(value: unknown): SnapshotScope | null {
     ...(row.exclude_subagents === undefined ? {} : { exclude_subagents: row.exclude_subagents }),
   };
   if (scope.start != null && scope.end != null && scope.start >= scope.end)
-    throw new Error("Mash returned an invalid snapshot date range.");
+    throw new Error("Mash returned an invalid history date range.");
   return scope;
 }

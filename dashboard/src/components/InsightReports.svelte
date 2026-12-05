@@ -16,12 +16,11 @@ import InsightResultView from "./InsightResult.svelte";
 import InsightSave from "./InsightSave.svelte";
 import QueryError from "./QueryError.svelte";
 
-let { scope }: { scope: "local" | "shared" } = $props();
 const client = useQueryClient();
 const reports = createQuery(() => ({
   ...reportListOptions,
-  queryKey: [...reportListOptions.queryKey, scope],
-  queryFn: ({ signal }: { signal: AbortSignal }) => reportAction({ action: "list" }, signal, scope),
+  queryKey: reportListOptions.queryKey,
+  queryFn: ({ signal }: { signal: AbortSignal }) => reportAction({ action: "list" }, signal),
 }));
 let selected = $state<string | null>(null);
 let active = $state<SavedReport | null>(null);
@@ -52,11 +51,7 @@ async function execute(action: ReportAction): Promise<void> {
   busy = true;
   failure = "";
   try {
-    const response = await reportAction(
-      action,
-      AbortSignal.timeout(120_000),
-      active?.definition.scope ?? scope,
-    );
+    const response = await reportAction(action, AbortSignal.timeout(120_000));
     if (generation !== current) return;
     if (action.action === "delete") {
       selected = null;
@@ -105,7 +100,7 @@ async function comparePrevious(): Promise<void> {
     const response = await runInsight(
       {
         sql: active.definition.sql,
-        scope: active.definition.scope,
+        ...(active.definition.nodes ? { nodes: active.definition.nodes } : {}),
         ...(active.definition.selection === undefined
           ? {}
           : { selection: active.definition.selection }),
@@ -145,8 +140,8 @@ async function comparePrevious(): Promise<void> {
           <button class="btn sm" type="button" disabled={busy} onclick={() => deleting = true}>Delete</button>
         </div></header>
         {#if active.needs_refresh || !active.result}<p class="notice">Refresh this report to run its saved query against the current history.</p>
-        {:else}<InsightResultView result={active.result} shared={scope === "shared"} showLegend={active.definition.show_legend} onsave={saveChart} />{/if}
-        {#if compare}<h3>{active.definition.period ? "Previous period" : "Preceding equal duration"}</h3><InsightResultView result={compare} shared={scope === "shared"} showLegend={active.definition.show_legend} />{/if}
+        {:else}<InsightResultView result={active.result} showLegend={active.definition.show_legend} onsave={saveChart} />{/if}
+        {#if compare}<h3>{active.definition.period ? "Previous period" : "Preceding equal duration"}</h3><InsightResultView result={compare} showLegend={active.definition.show_legend} />{/if}
       {:else}<div class="empty"><h2>Choose a report</h2><p>Open its saved definition, then refresh when you need current results.</p></div>{/if}
     </section>
   </div>

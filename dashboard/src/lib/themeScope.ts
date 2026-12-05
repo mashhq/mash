@@ -119,7 +119,6 @@ function pythonValue(value: unknown): string {
 }
 export function themePython(
   result: ThemeResult,
-  shared: boolean,
   presentation?: ThemePresentation,
   clusterLayout: "map" | "groups" = "groups",
 ): string {
@@ -127,7 +126,7 @@ export function themePython(
   const lines = [
     "from mash import insights",
     "",
-    `with insights.connect(${shared ? "shared=True" : ""}) as session:`,
+    "with insights.connect() as session:",
     `    result = session.${result.kind}(`,
     `        unit=${JSON.stringify(request.unit)}, text=${JSON.stringify(request.text)},`,
     `        scope=insights.AnalysisScope.model_validate_json(`,

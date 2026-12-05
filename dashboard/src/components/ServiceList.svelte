@@ -37,7 +37,6 @@ let {
 const purpose: Record<Service["kind"], string> = {
   watcher: "Watches agent histories and indexes new chats as they appear.",
   qdrant: "Answers searches from this page, the desktop app, Raycast and MCP.",
-  sqlite: "Mash's copy of your chats on this machine. A file, not a process.",
   mcp: "Lets your agents search past chats and record decisions.",
   dashboard: "This page and the apps that open it.",
   server: "Keeps history in one place for all your machines.",

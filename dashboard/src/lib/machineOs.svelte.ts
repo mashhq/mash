@@ -1,6 +1,6 @@
 // Which system each machine runs, for the logo beside a machine's name on any
 // page. It asks the same two questions as the status marks (this dashboard's
-// service checks and the shared server's report) and shares their cache, but
+// service checks and the Mash server's report) and shares their cache, but
 // never on a timer: the answer is read once, kept, and refreshed only when a
 // page that shows the machines' state reads it again. So a logo in the rail or
 // in a chat's meta line adds no background requests, and a failed read is not

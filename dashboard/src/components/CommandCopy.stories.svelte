@@ -14,7 +14,7 @@ const { Story } = defineMeta({
   render: narrow,
 });
 
-const long = "mash index --rebuild-local-views --full && mash status --shared";
+const long = "mash index --full && mash status";
 </script>
 
 {#snippet narrow(args: ComponentProps<typeof CommandCopy>)}

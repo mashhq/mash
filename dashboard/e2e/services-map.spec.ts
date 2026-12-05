@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { fitsViewport } from "./shell";
 
 // The Services page draws every machine's services as a map: the chosen
-// machine's pipeline in full, the shared server it publishes to, and the
+// machine's pipeline in full, the Mash server it publishes to, and the
 // other machines as cards. These fixtures cover a healthy group, a stopped
 // search service with a machine that does not answer, and a phone.
 
@@ -31,19 +31,12 @@ function laptop(searchStopped: boolean) {
       service("watcher-leadership", "Index watcher", "watcher", "healthy", {
         summary: "Running · watching this index",
       }),
-      service("sqlite", "SQLite index", "sqlite", "healthy", { summary: "Readable · compatible" }),
-      searchStopped
-        ? service("managed-qdrant", "Qdrant", "qdrant", "stopped", {
-            actions: ["start"],
-            logs_available: true,
-          })
-        : service("managed-qdrant", "Qdrant", "qdrant", "healthy", {
-            actions: ["stop", "restart"],
-          }),
+      service("managed-qdrant", "Qdrant", "qdrant", "healthy"),
       service("runtime-41", "Mash MCP · PID 41", "mcp", "healthy", { pid: 41 }),
       service("runtime-42", "Mash MCP · PID 42", "mcp", "healthy", { pid: 42 }),
-      service("shared-server", "Shared server endpoint", "server", "healthy", {
-        summary: "Readiness endpoint responded successfully",
+      service("server", "Mash server", "server", searchStopped ? "stopped" : "healthy", {
+        actions: searchStopped ? ["start"] : [],
+        summary: searchStopped ? "Stopped" : "Connected",
       }),
     ],
   };
@@ -55,12 +48,7 @@ function publisher(id: string, reachable = true) {
     checked_at: 1794140000,
     reachable,
     warnings: reachable ? [] : ["Machine could not be reached"],
-    services: reachable
-      ? [
-          service("sqlite", "SQLite index", "sqlite"),
-          service("shared-server", "Shared server endpoint", "server"),
-        ]
-      : [],
+    services: reachable ? [service("server", "Mash server endpoint", "server")] : [],
   };
 }
 
@@ -74,7 +62,7 @@ const publishedAgo = (node: string, secondsAgo: number, documents = "ready") => 
   published: { chats: 40, messages: 900, instance: "i", last_synced_at: iso(secondsAgo) },
   search: { metadata: "ready", lexical: "ready", dense: documents },
 });
-/** The shared server's own report of laptop's group. `studio` joined but
+/** The Mash server's own report of laptop's group. `studio` joined but
  * never published, and this dashboard has no services entry for it. */
 const serverView = {
   admin_key: false,
@@ -97,31 +85,26 @@ const serverView = {
   },
 };
 
-/** This machine's `mash status`, publishing to the shared server as `shared` says. */
-function status(shared: unknown) {
+function status(uploadError: string | null) {
   return {
     ready: true,
-    chats: 12,
-    messages: 340,
-    searchable_messages: 300,
-    models_installed: true,
-    query_models: "available",
-    local_qdrant: { state: "reachable", url: "http://127.0.0.1:6334" },
-    realized_mode: "hybrid",
-    database_path: "/fixture/mash.db",
-    recommended_action: null,
-    shared,
+    server: {
+      url: "https://mash.harbor.example",
+      node: "laptop",
+      group: "harbor",
+      state: "ready",
+      message: null,
+    },
+    history: { group_id: "harbor", nodes: [] },
+    uploads: { pending_commands: 0, pending_sources: 0, acknowledged: 12, history_revision: 12 },
+    upload_error: uploadError,
     configuration: {
       path: "/fixture/config.toml",
       loaded: true,
       providers: { codex: { roots: ["/fixture/codex"] } },
-      index: { since_days: null, destination: "both" },
-      embeddings: { backend: "local" },
-      qdrant: { url: "http://127.0.0.1:6334", vector_search: { algorithm: "hnsw" } },
-      views: { query: { ranking: "rrf" } },
+      index: { since_days: null },
       records: { enabled: true },
       redaction: { output: true, publication: true },
-      shared: { group_id: "harbor", node_id: "laptop", api_url: "https://mash.harbor.example" },
     },
   };
 }
@@ -130,13 +113,13 @@ async function mock(
   page: Page,
   problem: boolean,
   report = false,
-  publication: unknown = { state: "published" },
+  uploadError: string | null = null,
 ): Promise<{ actions: () => number }> {
   let actions = 0;
   await page.route("**/api/**", (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname === "/api/status") return route.fulfill({ json: status(publication) });
-    if (url.pathname === "/api/shared/server")
+    if (url.pathname === "/api/status") return route.fulfill({ json: status(uploadError) });
+    if (url.pathname === "/api/server")
       return route.fulfill({ json: report ? serverView : { admin_key: false, may_change: false } });
     if (url.pathname === "/api/services/access")
       return route.fulfill({ json: { authentication_required: false, local_node: "laptop" } });
@@ -183,10 +166,9 @@ test.describe("at 1440px", () => {
     for (const name of [
       "Agent histories",
       "Automatic indexing",
-      "SQLite index",
-      "Local search",
+      "Search index",
       "Mash MCP",
-      "Shared server",
+      "Mash server",
     ])
       await expect(map.getByRole("link", { name: new RegExp(name) })).toBeVisible();
     await expect(map.getByRole("link", { name: /Mash MCP.*2 sessions/ })).toBeVisible();
@@ -197,21 +179,21 @@ test.describe("at 1440px", () => {
     );
     // The connections are there in words too.
     await expect(map.getByRole("list", { name: "Connections" })).toContainText(
-      "Automatic indexing publishes Shared server: working",
+      "Automatic indexing uploads Mash server: working",
     );
     // There is no list view to switch to.
     await expect(
       page.getByRole("heading", { level: 2, name: "Services", exact: true }),
     ).toHaveCount(0);
-    await map.getByRole("link", { name: /Local search/ }).click();
+    await map.getByRole("link", { name: /Search index/ }).click();
     await expect(page).toHaveURL(/place=search/);
-    const panel = page.getByRole("complementary", { name: "Local search details" });
-    await expect(panel).toContainText("built from the SQLite copy of your chats");
+    const panel = page.getByRole("complementary", { name: "Search index details" });
+    await expect(panel).toContainText("built by your Mash server from its history database");
     await expect(panel.getByRole("link", { name: "Full details" })).toHaveAttribute(
       "href",
       "#/services?machine=laptop&service=managed-qdrant",
     );
-    await expect(map.getByRole("link", { name: /Local search/ })).toHaveAttribute(
+    await expect(map.getByRole("link", { name: /Search index/ })).toHaveAttribute(
       "aria-current",
       "true",
     );
@@ -223,23 +205,23 @@ test.describe("at 1440px", () => {
 
   test("a stopped service shows what it breaks and how to start it", async ({ page }) => {
     const fixture = await mock(page, true);
-    await page.goto("/#/services?machine=laptop&place=search");
+    await page.goto("/#/services?machine=laptop&place=server");
     const map = page.getByRole("region", { name: "How your services connect" });
-    await expect(map.getByRole("link", { name: /Local search.*Stopped/ })).toBeVisible();
+    await expect(map.getByRole("link", { name: /Mash server.*Stopped/ })).toBeVisible();
     // The readers are not at fault, but they cannot search.
-    await expect(map.getByRole("link", { name: /Mash MCP.*local search is down/ })).toBeVisible();
+    await expect(map.getByRole("link", { name: /Mash MCP.*mash server is down/ })).toBeVisible();
     await expect(map.getByRole("list", { name: "Connections" })).toContainText(
-      "Mash MCP searches Local search: broken",
+      "Mash MCP queries Mash server: broken",
     );
     await expect(map.getByRole("link", { name: /workstation.*Did not answer/ })).toBeVisible();
     await expect(
       page.getByRole("region", { name: "Needs attention on workstation" }),
     ).toBeVisible();
-    const panel = page.getByRole("complementary", { name: "Local search details" });
+    const panel = page.getByRole("complementary", { name: "Mash server details" });
     await expect(panel).toContainText("What this stops");
     await panel.getByRole("button", { name: "Start", exact: true }).click();
     const confirm = panel.getByRole("group", { name: "Confirm service action" });
-    await expect(confirm).toContainText("Start Qdrant on laptop?");
+    await expect(confirm).toContainText("Start Mash server on laptop?");
     // Asked from the panel, the question appears once.
     await expect(page.getByRole("group", { name: "Confirm service action" })).toHaveCount(1);
     await shoot(page, "problem");
@@ -248,9 +230,9 @@ test.describe("at 1440px", () => {
   });
 });
 
-test.describe("with the shared server's report", () => {
+test.describe("with the Mash server's report", () => {
   for (const width of [1440, 390]) {
-    test(`the shared band shows the server, its machines and when each published at ${width}px`, async ({
+    test(`the server band shows the server, its machines and when each published at ${width}px`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: width > 500 ? 1000 : 844 });
@@ -261,58 +243,54 @@ test.describe("with the shared server's report", () => {
         map.getByText("https://mash.harbor.example").filter({ visible: true }).first(),
       ).toBeVisible();
       await expect(
-        map.getByRole("link", { name: /Shared server.*harbor · 4 machines/ }),
+        map.getByRole("link", { name: /Mash server.*harbor · 4 machines/ }),
       ).toBeVisible();
       // The server's search index is its own box, with the state the server
       // reports: behind on build-box, so its connection is not yet confirmed.
       await expect(
-        map.getByRole("link", { name: /Search on server.*Catching up with build-box/ }),
+        map.getByRole("link", { name: /Search index.*Catching up with build-box/ }),
       ).toBeVisible();
       await expect(map.getByRole("list", { name: "Connections" })).toContainText(
-        "Shared server builds Search on server: not confirmed",
+        "Mash server builds Search index: not confirmed",
       );
       await expect(
-        map.getByRole("link", { name: /workstation.*Healthy.*published 28m ago/ }),
+        map.getByRole("link", { name: /workstation.*Healthy.*uploaded 28m ago/ }),
       ).toHaveAttribute("href", "#/services?machine=workstation");
       await expect(map.getByRole("link", { name: /build-box.*5 days old/ })).toBeVisible();
       // A machine only the server knows of has a card but no map to open.
       await expect(
-        map.getByText("nothing published yet").filter({ visible: true }).first(),
+        map.getByText("nothing uploaded yet").filter({ visible: true }).first(),
       ).toBeVisible();
       await expect(map.getByRole("link", { name: /studio/ })).toHaveCount(0);
       await expect(
         map
-          .getByText(/publishes · 12m ago/)
+          .getByText(/uploads · 12m ago/)
           .filter({ visible: true })
           .first(),
       ).toBeVisible();
       await shoot(page, "shared-band");
-      await map.getByRole("link", { name: /Shared server/ }).click();
-      const panel = page.getByRole("complementary", { name: "Shared server details" });
+      await map.getByRole("link", { name: /Mash server/ }).click();
+      const panel = page.getByRole("complementary", { name: "Mash server details" });
       await expect(panel).toContainText("harbor");
-      const machines = panel.getByRole("region", { name: "Machines publishing here" });
+      const machines = panel.getByRole("region", { name: "Machines uploading here" });
       await expect(machines).toContainText("workstation");
-      await expect(machines).toContainText("published 28m ago");
+      await expect(machines).toContainText("uploaded 28m ago");
       await expect(machines).toContainText("5 days old");
-      await expect(machines).toContainText("nothing published yet");
+      await expect(machines).toContainText("nothing uploaded yet");
       expect(await fitsViewport(page)).toBe(true);
     });
   }
 
-  test("a refused publication shows on this machine's shared server, not another's", async ({
-    page,
-  }) => {
+  test("a queue inspection error belongs to its machine", async ({ page }) => {
     const refused =
       "The watcher's publications have been refused for 5 hours: set MASH_NODE_TOKEN to this node's API token";
-    await mock(page, false, true, { state: "pending", error: refused });
+    await mock(page, false, true, refused);
     await page.goto("/#/services?machine=laptop&place=server");
-    const panel = page.getByRole("complementary", { name: "Shared server details" });
-    await expect(
-      panel.getByRole("status").filter({ hasText: "aren't reaching the server" }),
-    ).toContainText("set MASH_NODE_TOKEN");
+    const panel = page.getByRole("complementary", { name: "Mash server details" });
+    await expect(panel.getByRole("alert")).toContainText("set MASH_NODE_TOKEN");
     await page.goto("/#/services?machine=workstation&place=server");
     await expect(
-      page.getByRole("complementary", { name: "Shared server details" }),
+      page.getByRole("complementary", { name: "Mash server details" }),
     ).not.toContainText("aren't reaching the server");
   });
 
@@ -322,7 +300,7 @@ test.describe("with the shared server's report", () => {
     await page.goto("/#/services");
     const map = page.getByRole("region", { name: "How your services connect" });
     await expect(map.getByText("address not reported").filter({ visible: true })).toBeVisible();
-    await expect(map.getByRole("link", { name: /Search on server/ })).toHaveCount(0);
+    await expect(map.getByRole("link", { name: /Search index/ })).toBeVisible();
   });
 });
 
@@ -333,18 +311,12 @@ test.describe("at 390px", () => {
     await mock(page, true);
     await page.goto("/#/services");
     const map = page.getByRole("region", { name: "How your services connect" });
-    for (const name of [
-      "Shared server",
-      "Agent histories",
-      "Automatic indexing",
-      "SQLite index",
-      "Local search",
-    ])
+    for (const name of ["Mash server", "Agent histories", "Automatic indexing", "Search index"])
       await expect(map.getByRole("link", { name: new RegExp(name) })).toBeVisible();
-    await expect(map.getByText("searched by")).toBeVisible();
+    await expect(map.getByText("queried by")).toBeVisible();
     await shoot(page, "phone");
-    await map.getByRole("link", { name: /Local search/ }).click();
-    await expect(page.getByRole("complementary", { name: "Local search details" })).toBeVisible();
+    await map.getByRole("link", { name: /Search index/ }).click();
+    await expect(page.getByRole("complementary", { name: "Search index details" })).toBeVisible();
     expect(await fitsViewport(page)).toBe(true);
   });
 });

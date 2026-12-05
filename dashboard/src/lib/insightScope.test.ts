@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import distributions from "../stories/insightDistributions.json";
 import { parseReport } from "./insightReports";
-import { parseSnapshotScope } from "./insightScope";
+import { parseHistorySelection } from "./insightScope";
 import { parseResult } from "./insights";
 
 const scope = {
@@ -15,9 +15,9 @@ const scope = {
   exclude_subagents: true,
 };
 
-describe("canonical snapshot scope", () => {
+describe("canonical history selection", () => {
   it("retains all filters and missing-date coverage through query results and saved reports", () => {
-    expect(parseSnapshotScope(scope)).toEqual(scope);
+    expect(parseHistorySelection(scope)).toEqual(scope);
     const result = {
       ...distributions.histogram,
       provenance: { ...distributions.histogram.provenance, scope, excluded_undated_messages: 3 },
@@ -49,9 +49,9 @@ describe("canonical snapshot scope", () => {
   });
   it("retains source-qualified turns and intentionally empty selections", () => {
     const turns = { turns: [{ source_id: "local", chat_id: "one", turn_id: "turn" }] };
-    expect(parseSnapshotScope(turns)).toEqual(turns);
-    expect(parseSnapshotScope({ chats: [] })).toEqual({ chats: [] });
-    expect(parseSnapshotScope(null)).toBeNull();
+    expect(parseHistorySelection(turns)).toEqual(turns);
+    expect(parseHistorySelection({ chats: [] })).toEqual({ chats: [] });
+    expect(parseHistorySelection(null)).toBeNull();
   });
   it.each([
     { chats: [], turns: [] },
@@ -63,7 +63,7 @@ describe("canonical snapshot scope", () => {
     { exclude_subagents: "false" },
     { new_filter: true },
   ])("rejects malformed or unsupported scopes %o", (scope) => {
-    expect(() => parseSnapshotScope(scope)).toThrow();
+    expect(() => parseHistorySelection(scope)).toThrow();
   });
   it.each([-1, 0.5, "3", null, Infinity])("rejects invalid undated counts %s", (count) => {
     expect(() =>

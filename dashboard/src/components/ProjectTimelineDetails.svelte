@@ -19,14 +19,12 @@ let {
   phase = null,
   marker = null,
   presentation,
-  scope,
   onpresentation,
 }: {
   result: ThemeResult;
   phase?: ProjectPhase | null;
   marker?: FocusChange | null;
   presentation: ThemePresentation;
-  scope: "local" | "shared";
   onpresentation: (value: ThemePresentation) => void;
 } = $props();
 let editing = $state(false);
@@ -111,7 +109,7 @@ function restoreLabel(): void {
     {#each members.slice(0, evidenceLimit) as member, index (`${member.ref.source_id}:${member.ref.chat_id}:${member.ref.turn_id ?? index}`)}
       {@const source = result.provenance.sources.find((source) => source.id === member.ref.source_id)}
       {@const observed = timelineEvidenceTime(member.timestamps, phase, marker)}
-      <a href={chatHref(member.ref.chat_id, source?.node ?? "", member.first_message_id ?? "", scope === "shared")}>
+      <a href={chatHref(member.ref.chat_id, source?.node ?? "", member.first_message_id ?? "")}>
         <strong><span>{member.title || "Untitled conversation"}</span><Icon icon={ArrowSquareOutIcon} size={14} /></strong>
         <small>{observed === null ? "Undated" : `Observed ${timelineDate(new Date(observed).toISOString(), showYears)}`} · {source?.node ?? member.ref.source_id}</small>
         <span class="open-link">{member.ref.turn_id && member.first_message_id ? "Open turn beginning" : "Open conversation beginning"}</span>

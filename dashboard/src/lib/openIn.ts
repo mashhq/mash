@@ -18,15 +18,13 @@ const hashed = /^[0-9a-f]{24}$/;
 
 /**
  * Whether the chat's session belongs to the machine showing the dashboard,
- * where its agent and that agent's app are. A chat from another machine, or
- * read from the shared index, would open nothing here.
+ * where its agent and that agent's app are.
  */
 export function onThisMachine(
   chat: { readonly machine: string },
   localNode: string | undefined,
-  shared: boolean,
 ): boolean {
-  return !shared && localNode !== undefined && chat.machine === localNode;
+  return localNode !== undefined && chat.machine === localNode;
 }
 
 /**

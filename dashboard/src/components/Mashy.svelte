@@ -39,7 +39,6 @@ const openChat = $derived.by((): OpenChat | undefined => {
   return {
     id: route.id,
     ...(route.node ? { node: route.node } : {}),
-    ...(route.shared ? { shared: true } : {}),
     ...(title ? { title: plainTitle(title) } : {}),
   };
 });

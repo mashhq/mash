@@ -32,7 +32,6 @@ export type Route =
       readonly id: string;
       readonly node: string;
       readonly message: string;
-      readonly shared: boolean;
     }
   | { readonly page: "missing" };
 
@@ -103,7 +102,6 @@ export function parseRoute(address: string): Route {
         id: chat,
         node: params.get("node") ?? "",
         message: params.get("message") ?? "",
-        shared: params.get("shared") === "true",
       };
   } catch {
     // A malformed escape in a pasted link is an unknown page, not a crash.
@@ -111,8 +109,8 @@ export function parseRoute(address: string): Route {
   return { page: "missing" };
 }
 
-export function chatHref(id: string, node = "", message = "", shared = false): string {
-  return `#/chat/${encodeURIComponent(id)}?${new URLSearchParams({ node, message, ...(shared ? { shared: "true" } : {}) })}`;
+export function chatHref(id: string, node = "", message = ""): string {
+  return `#/chat/${encodeURIComponent(id)}?${new URLSearchParams({ node, message })}`;
 }
 export function settingsHref(section = ""): string {
   return section ? `#/settings?${new URLSearchParams({ section })}` : "#/settings";
