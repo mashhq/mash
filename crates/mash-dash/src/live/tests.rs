@@ -123,7 +123,7 @@ async fn every_machine_is_passed_on_and_a_lost_upstream_means_reread() {
         node_id: "here".into(),
         api_url,
         // Any variable that is always set; the stand-in server takes any token.
-        token_env: "PATH".into(),
+        token_env: "MASH_TEST_API_TOKEN".into(),
         publication_redaction: crate::redaction::Policy::ON,
     };
     let live = Live::new(Some(config));

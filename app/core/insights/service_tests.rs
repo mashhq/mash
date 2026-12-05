@@ -34,7 +34,7 @@ async fn analytics_revision_detects_changes_without_reloading_selected_history()
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("node.toml");
     std::fs::write(&path, format!(
-        "version=1\nproviders={{}}\n[server]\napi_url=\"http://{address}\"\ngroup_id=\"personal\"\nnode_id=\"desktop\"\ntoken_env=\"PATH\"\n"
+        "version=1\nproviders={{}}\n[server]\napi_url=\"http://{address}\"\ngroup_id=\"personal\"\nnode_id=\"desktop\"\ntoken_env=\"MASH_TEST_API_TOKEN\"\n"
     )).unwrap();
     let configuration = crate::config::load(Some(&path)).unwrap();
     let app = Router::new()

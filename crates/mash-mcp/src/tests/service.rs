@@ -23,7 +23,7 @@ impl Fixture {
         let address = listener.local_addr().unwrap();
         let config = directory.join("config.toml");
         std::fs::write(&config, format!(
-            "version=1\nproviders={{}}\n{options}\n[server]\napi_url='http://{address}'\ngroup_id='group'\nnode_id='machine'\ntoken_env='PATH'\n"
+            "version=1\nproviders={{}}\n{options}\n[server]\napi_url='http://{address}'\ngroup_id='group'\nnode_id='machine'\ntoken_env='MASH_TEST_API_TOKEN'\n"
         )).unwrap();
         let task = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
         Self {

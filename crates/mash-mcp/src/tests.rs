@@ -122,7 +122,7 @@ async fn exact_mcp_search_bypasses_model_permits_and_uses_service_filters() {
 async fn typed_search_requests_validate_before_touching_models_or_storage() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("config.toml");
-    std::fs::write(&config, "version=1\nproviders={}\n[server]\napi_url='http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='PATH'\n").unwrap();
+    std::fs::write(&config, "version=1\nproviders={}\n[server]\napi_url='http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='MASH_TEST_API_TOKEN'\n").unwrap();
     let database = dir.path().join("missing.sqlite3");
     let models = dir.path().join("missing-models");
     let server = Mash {

@@ -78,7 +78,7 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
         &config,
         format!(
             "version = 1\n[providers]\n[server]\ngroup_id='fixture'\nnode_id='home'\napi_url='http://{address}'\ntoken_env='HOME'\n[assistant]\nbase_url = 'http://{address}'\n\
-             token_env = 'PATH'\nmodel = 'fixture/model'\nenabled = {enabled}\n"
+             token_env = 'MASH_TEST_API_TOKEN'\nmodel = 'fixture/model'\nenabled = {enabled}\n"
         ),
     )
     .unwrap();

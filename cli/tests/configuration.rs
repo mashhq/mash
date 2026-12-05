@@ -181,7 +181,7 @@ fn public_index_flags_validate_before_database_or_scanning() {
             version = 1
             providers = {codex = {roots = [(codex_root.to_str().unwrap())]}}
             index = {since_days = 90}
-            server = {api_url="http://127.0.0.1:9", group_id="isolated", node_id="test", token_env="PATH"}
+            server = {api_url="http://127.0.0.1:9", group_id="isolated", node_id="test", token_env="MASH_TEST_API_TOKEN"}
         })
         .expect("config TOML"),
     )

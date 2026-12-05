@@ -4,7 +4,7 @@ use super::*;
 async fn invalid_fusion_overrides_bypass_busy_model_work_and_leave_paths_untouched() {
     let root = tempfile::tempdir().unwrap();
     let config = root.path().join("node.toml");
-    std::fs::write(&config, "version=1\nproviders={}\n[server]\napi_url='http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='PATH'\n").unwrap();
+    std::fs::write(&config, "version=1\nproviders={}\n[server]\napi_url='http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='MASH_TEST_API_TOKEN'\n").unwrap();
     let queue = root.path().join("ingestion");
     let models = root.path().join("missing-models");
     let server = Mash {
@@ -53,7 +53,7 @@ async fn invalid_fusion_overrides_bypass_busy_model_work_and_leave_paths_untouch
     );
     std::fs::write(
         root.path().join("node.toml"),
-        "version=1\nproviders={}\n[views.query]\nintent='exact-mention'\n[server]\napi_url='http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='PATH'\n",
+        "version=1\nproviders={}\n[views.query]\nintent='exact-mention'\n[server]\napi_url='http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='MASH_TEST_API_TOKEN'\n",
     )
     .unwrap();
     let request: Search =

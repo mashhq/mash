@@ -33,7 +33,7 @@ async fn unavailable_service_refuses_index_without_claiming_completion() {
     std::fs::write(
         &config,
         format!(
-            "version = 1\n[providers.claude-code]\nroots = [{:?}]\n[server]\ngroup_id = 'group'\nnode_id = 'node'\napi_url = 'http://127.0.0.1:9'\ntoken_env = 'PATH'\n",
+            "version = 1\n[providers.claude-code]\nroots = [{:?}]\n[server]\ngroup_id = 'group'\nnode_id = 'node'\napi_url = 'http://127.0.0.1:9'\ntoken_env = 'MASH_TEST_API_TOKEN'\n",
             dir.path()
         ),
     )
@@ -182,7 +182,7 @@ async fn mcp_status_reports_unreachable_service() {
             "version = 1\nproviders = {}\n",
             "[views.build]\nrepresentations = 'lexical-only'\n",
             "[views.query]\nintent = 'exact-mention'\n",
-            "[server]\napi_url = 'http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='PATH'\n",
+            "[server]\napi_url = 'http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='MASH_TEST_API_TOKEN'\n",
         ),
     )
     .unwrap();

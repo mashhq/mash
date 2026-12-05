@@ -38,7 +38,7 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
                     api_url=(service.url.as_str()),
                     group_id=(service.identity.group_id.as_str()),
                     node_id=(service.identity.node_id.as_str()),
-                    token_env="PATH"
+                    token_env="MASH_TEST_API_TOKEN"
                 }
             })
             .unwrap(),

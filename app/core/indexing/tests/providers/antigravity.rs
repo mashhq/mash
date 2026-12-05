@@ -20,7 +20,7 @@ async fn core_searches_native_antigravity_messages_and_threads_with_real_models(
                 api_url=(service.url.as_str()),
                 group_id=(service.identity.group_id.as_str()),
                 node_id=(service.identity.node_id.as_str()),
-                token_env="PATH"
+                token_env="MASH_TEST_API_TOKEN"
             }
         })
         .unwrap(),

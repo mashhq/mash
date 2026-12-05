@@ -6,7 +6,7 @@ use super::*;
 async fn http_busy_mutations_leave_authenticated_history_reads_available() {
     let directory = tempfile::tempdir().unwrap();
     let service = mash_server::test_support::Service::start(directory.path()).await;
-    let token = std::env::var("PATH").unwrap();
+    let token = std::env::var("MASH_TEST_API_TOKEN").unwrap();
     let permit = service
         .mutations
         .clone()
