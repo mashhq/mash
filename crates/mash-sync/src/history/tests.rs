@@ -187,8 +187,9 @@ async fn postgres_record_evidence_tracks_canonical_content_quote_and_role() {
     };
     sqlx::query("INSERT INTO mash.records(group_id,node_id,id,owner,kind,scope,revision) SELECT group_id,node_id,'record',record_owner,'note',$3,1 FROM mash.machines WHERE group_id=$1 AND node_id=$2")
         .bind(&identity.group_id).bind(&identity.node_id).bind(crate::records::encode(&crate::records::Scope::Personal).unwrap()).execute(&mut *transaction).await.unwrap();
-    sqlx::query("INSERT INTO mash.record_revisions(group_id,node_id,record_id,revision,body,recorded_at) VALUES($1,$2,'record',1,$3,1000)")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(sqlx::types::Json(body)).execute(&mut *transaction).await.unwrap();
+    super::records::mutation::insert_body(&mut transaction, &identity, "record", 1, &body, 1000)
+        .await
+        .unwrap();
     sqlx::query("INSERT INTO mash.record_evidence(group_id,node_id,record_id,revision,position,chat_id,message_id,fingerprint,quote,purpose,source_role) VALUES($1,$2,'record',1,0,'chat','prompt',$3,'prompt','endorsement','user')")
         .bind(&identity.group_id).bind(&identity.node_id).bind(blake3::hash(original.content.as_bytes()).to_hex().to_string()).execute(&mut *transaction).await.unwrap();
     transaction.commit().await.unwrap();

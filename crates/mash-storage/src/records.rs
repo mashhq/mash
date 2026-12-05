@@ -72,8 +72,8 @@ impl Body {
     }
 
     pub fn validate(&self) -> Result<(), AppError> {
-        bounded(&self.statement, 4096, "statement")?;
-        bounded(&self.recorded_by, 256, "recorded_by")?;
+        bounded_text(&self.statement, 4096, "statement")?;
+        bounded_text(&self.recorded_by, 256, "recorded_by")?;
         // Notes exist only because the person asked for one, so nothing
         // proposes them for review: a candidate note would be an agent's guess.
         if matches!(self.details, Details::Note { .. }) && self.review != Review::Established {
@@ -388,6 +388,16 @@ pub fn bounded(value: &str, max: usize, field: &str) -> Result<(), AppError> {
     if value.trim().is_empty() || value.len() > max || value.contains('\0') {
         return Err(AppError::usage(format!(
             "{field} must contain 1 to {max} bytes and no NUL"
+        )));
+    }
+    Ok(())
+}
+
+/// Canonical memory text may contain every Unicode scalar, including NUL.
+pub fn bounded_text(value: &str, max: usize, field: &str) -> Result<(), AppError> {
+    if value.trim().is_empty() || value.len() > max {
+        return Err(AppError::usage(format!(
+            "{field} must contain 1 to {max} bytes"
         )));
     }
     Ok(())

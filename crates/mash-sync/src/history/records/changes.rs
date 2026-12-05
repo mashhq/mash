@@ -202,9 +202,10 @@ async fn create(
         records::Scope::LocalProject { path } => *path = crate::redaction::Policy::ON.text(path),
         records::Scope::Personal | records::Scope::Chat { .. } => {}
     }
-    sqlx::query("INSERT INTO mash.records(group_id,node_id,id,owner,kind,scope,display_scope,revision) VALUES($1,$2,$3,$4,$5,$6,$7,1)")
+    sqlx::query("INSERT INTO mash.records(group_id,node_id,id,owner,kind,scope,display_scope,revision,analytical_nul) VALUES($1,$2,$3,$4,$5,$6,$7,1,$8)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(owner).bind(body.details.kind())
-        .bind(records::encode(scope)?).bind(records::encode(&display)?).execute(&mut *connection).await.map_err(database)?;
+        .bind(records::encode(scope)?).bind(records::encode(&crate::history::value::analytical_json(&display)?)?)
+        .bind(crate::history::value::contains_nul(scope)?).execute(&mut *connection).await.map_err(database)?;
     mutation::insert_revision(connection, identity, id, 1, body, sources, timestamp).await
 }
 
@@ -222,8 +223,8 @@ async fn duplicate(
     scope: &records::Scope,
     body: &records::Body,
 ) -> Result<Option<records::Receipt>, AppError> {
-    let ids: Vec<String> = sqlx::query_scalar("SELECT r.id FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND r.node_id=$2 AND NOT r.forgotten AND r.scope=$3 AND r.kind=$4 AND v.body->>'statement'=$5 ORDER BY r.id")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(records::encode(scope)?).bind(body.details.kind()).bind(&body.statement)
+    let ids: Vec<String> = sqlx::query_scalar("SELECT r.id FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND r.node_id=$2 AND NOT r.forgotten AND r.scope=$3 AND r.kind=$4 AND v.statement_lower=$5 ORDER BY r.id")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(records::encode(scope)?).bind(body.details.kind()).bind(body.statement.to_lowercase().into_bytes())
         .fetch_all(&mut *connection).await.map_err(database)?;
     for id in ids {
         let record = super::reading::read(

@@ -1,4 +1,5 @@
 use super::{AppError, HistoryStore, Identity, PgConnection, database, records};
+use crate::history::value::{JsonText, analytical, analytical_json, contains_nul};
 use sqlx::types::Json;
 
 impl HistoryStore {
@@ -93,11 +94,7 @@ pub(super) async fn insert_revision(
     if revision > 1000 {
         return Err(AppError::usage("record history limit reached"));
     }
-    let mut display = body.clone();
-    display.redact(crate::redaction::Policy::ON);
-    sqlx::query("INSERT INTO mash.record_revisions(group_id,node_id,record_id,revision,body,display_body,recorded_at) VALUES($1,$2,$3,$4,$5,$6,$7)")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(revision).bind(Json(body)).bind(Json(display)).bind(timestamp)
-        .execute(&mut *connection).await.map_err(database)?;
+    insert_body(connection, identity, id, revision, body, timestamp).await?;
     for (position, source) in sources.iter().enumerate() {
         insert_evidence(connection, identity, id, revision, position, source).await?;
     }
@@ -112,7 +109,25 @@ pub(super) async fn insert_revision(
     Ok(())
 }
 
-pub(super) async fn insert_evidence(
+pub(in crate::history) async fn insert_body(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    id: &str,
+    revision: i64,
+    body: &records::Body,
+    timestamp: i64,
+) -> Result<(), AppError> {
+    let mut display = body.clone();
+    display.redact(crate::redaction::Policy::ON);
+    sqlx::query("INSERT INTO mash.record_revisions(group_id,node_id,record_id,revision,body,display_body,recorded_at,statement_lower,analytical_nul) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(revision)
+        .bind(JsonText(body)).bind(Json(analytical_json(&display)?)).bind(timestamp)
+        .bind(body.statement.to_lowercase().into_bytes()).bind(contains_nul(body)?)
+        .execute(connection).await.map_err(database)?;
+    Ok(())
+}
+
+pub(in crate::history) async fn insert_evidence(
     connection: &mut PgConnection,
     identity: &Identity,
     id: &str,
@@ -127,8 +142,13 @@ pub(super) async fn insert_evidence(
     });
     sqlx::query("INSERT INTO mash.record_evidence(group_id,node_id,record_id,revision,position,chat_id,message_id,fingerprint,quote,display_quote,purpose,source_role) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(revision).bind(i32::try_from(position).map_err(|_|AppError::usage("too much record evidence"))?)
-        .bind(&source.chat_id).bind(&source.message_id).bind(&source.fingerprint).bind(&source.quote).bind(crate::redaction::Policy::ON.text(&source.quote))
-        .bind(purpose).bind(source.source_role.as_ref().map(crate::role::Role::as_str)).execute(connection).await.map_err(database)?;
+        .bind(&source.chat_id).bind(&source.message_id).bind(&source.fingerprint).bind(source.quote.as_bytes()).bind(analytical(&crate::redaction::Policy::ON.text(&source.quote)))
+        .bind(purpose).bind(source.source_role.as_ref().map(crate::role::Role::as_str)).execute(&mut *connection).await.map_err(database)?;
+    if source.quote.contains('\0') {
+        sqlx::query("UPDATE mash.record_revisions SET analytical_nul=true WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(revision)
+            .execute(connection).await.map_err(database)?;
+    }
     Ok(())
 }
 
