@@ -180,11 +180,15 @@ bash tools/mutation-check.sh --list  # Review scope without building.
 just mutation-check                  # Baseline first; then isolated mutations.
 ```
 
-For native chat certification, set the disposable `MASH_TEST_QDRANT_URL`, review
+For native chat certification, set `MASH_TEST_POSTGRES_URL`,
+`MASH_TEST_QDRANT_URL` and `MASH_TEST_QDRANT_GRPC_URL` to disposable services, review
 `bash tools/mutation-check.sh --list-certification`, and run
-`just mutation-certification`. Its separate scope covers `Store::certify` with
-real-backend coverage-merge, stale-head and parallel-baseline regressions, plus
-common Qdrant freshness predicates and local reader identity checks. Set
+`just mutation-certification`. Its scope covers PostgreSQL source completeness,
+Qdrant revision and source-eligibility certification, retained evidence merging,
+forgetting during uploads, and memory citation/endorsement guards. The selected
+tests use native ingestion and canonical PostgreSQL reads. The ordinary
+`mutation-check` audit covers pure revision, timestamp provenance, source
+eligibility and search-document validation. Set
 `MASH_MUTATION_DIFF` to an existing unified diff to bound any audit to changed
 hunks; the same filter applies to its list mode. Retain that diff with the
 results and check that the selected list is nonempty. This does not disable
