@@ -20,6 +20,7 @@ use std::time::{Duration, Instant, SystemTime};
 use mash_silver::discovery::{
     Discovery, cutoff_modified_ns, discover_history_files, verify_authoritative_discovery,
 };
+pub use mash_silver::ingestion;
 pub(crate) use mash_silver::*;
 
 #[cfg(test)]

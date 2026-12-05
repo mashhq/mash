@@ -95,7 +95,10 @@ impl Endpoint {
             Duration::from_secs(125)
         } else if matches!(self, Self::AnalyticsRevision | Self::AnalyticsSchema) {
             Duration::from_secs(10)
-        } else if matches!(self, Self::Query) {
+        } else if matches!(
+            self,
+            Self::Query | Self::RecordMutate | Self::RecordExtract | Self::Forget
+        ) {
             // The server runs a bounded query; leave room for its 30s budget.
             Duration::from_secs(35)
         } else if matches!(self, Self::Search | Self::SearchTyping | Self::Freshness) {

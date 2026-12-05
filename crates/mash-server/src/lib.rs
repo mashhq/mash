@@ -40,7 +40,7 @@ use mash_app::{
 };
 #[cfg(test)]
 use mash_app::{core, openapi, search_filter, search_results, semantic, views};
-use mash_model::{AppError, attachments as files, platform, progress, redaction};
+use mash_model::{AppError, platform, progress, redaction};
 #[cfg(test)]
 use mash_model::{message_context, provider, role, tools};
 use store::Store;
@@ -178,7 +178,7 @@ async fn authorize_inner(app: App, mut request: Request, next: Next) -> Response
     }
     request.extensions_mut().insert(identity.clone());
     let timeout = if request.uri().path() == "/v1/ingestion" {
-        Duration::from_secs(1800)
+        Duration::from_mins(30)
     } else {
         Duration::from_secs(600)
     };
@@ -281,6 +281,8 @@ fn unpublished_nodes(
         .into_iter()
         .collect()
 }
+mod memory;
+mod mutations;
 mod search;
 
 async fn list_records(
@@ -309,26 +311,26 @@ async fn view(
     State(app): State<App>,
     Extension(id): Extension<Identity>,
     input: Result<Json<protocol::View>, JsonRejection>,
-) -> Result<Json<Vec<crate::storage::Message>>, ApiError> {
+) -> Result<Json<protocol::HistoryWindow>, ApiError> {
     let input = json(input)?;
     if input.context > 1000 || input.id.is_empty() || input.id.len() > 4096 {
         return Err(AppError::usage("invalid view request").into());
     }
-    let mut messages = app.store.view(&id, input).await?;
+    let mut window = app.store.view(&id, input).await?;
     let redaction = app.store.responses();
-    for message in &mut messages {
+    for message in &mut window.messages {
         message.mask_text(|text| redaction.text(text));
         redaction.attachments(&mut message.attachments);
         redaction.tools(&mut message.tools);
     }
-    Ok(Json(messages))
+    Ok(Json(window))
 }
 
 async fn chat_page(
     State(app): State<App>,
     Extension(id): Extension<Identity>,
     input: Result<Json<protocol::ChatPage>, JsonRejection>,
-) -> Result<Json<Vec<crate::storage::Message>>, ApiError> {
+) -> Result<Json<protocol::HistoryWindow>, ApiError> {
     let input = json(input)?;
     if input.limit == 0
         || input.limit > 500
@@ -337,14 +339,14 @@ async fn chat_page(
     {
         return Err(AppError::usage("invalid chat page request").into());
     }
-    let mut messages = app.store.chat_page(&id, input).await?;
+    let mut window = app.store.chat_page(&id, input).await?;
     let redaction = app.store.responses();
-    for message in &mut messages {
+    for message in &mut window.messages {
         message.mask_text(|text| redaction.text(text));
         redaction.attachments(&mut message.attachments);
         redaction.tools(&mut message.tools);
     }
-    Ok(Json(messages))
+    Ok(Json(window))
 }
 pub(crate) use machines::node_name;
 pub use machines::{add_admin, add_node, retire, revoke_admin};

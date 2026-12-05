@@ -86,12 +86,44 @@ async fn postgres_history_transactions_scope_and_derive_turns() {
     let catalogue = store.catalog(&identity).await.unwrap();
     assert_eq!(catalogue.len(), 1);
     assert_eq!(catalogue[0].first_message_id.as_deref(), Some("prompt"));
-    assert_eq!(store.page(&identity, "chat", 1, 10).await.unwrap().len(), 1);
+    let page = store.page(&identity, "chat", 1, 10).await.unwrap();
+    assert_eq!(page.messages.len(), 1);
+    let window = page.chat.unwrap();
+    assert_eq!(
+        (
+            window.message_count,
+            window.omitted_before,
+            window.omitted_after
+        ),
+        (2, 1, 0)
+    );
+    let first = store.page(&identity, "chat", 0, 1).await.unwrap();
+    assert_eq!(first.chat.unwrap().omitted_after, 1);
+    let exhausted = store.page(&identity, "chat", 2, 10).await.unwrap();
+    assert!(exhausted.messages.is_empty());
+    let window = exhausted.chat.unwrap();
+    assert_eq!(
+        (
+            window.message_count,
+            window.omitted_before,
+            window.omitted_after
+        ),
+        (2, 2, 0)
+    );
+    assert!(
+        store
+            .page(&other, "chat", 0, 10)
+            .await
+            .unwrap()
+            .chat
+            .is_none()
+    );
     assert_eq!(
         store
             .view(&identity, "prompt", 1, false)
             .await
             .unwrap()
+            .messages
             .len(),
         2
     );
@@ -100,6 +132,7 @@ async fn postgres_history_transactions_scope_and_derive_turns() {
             .view(&other, "prompt", 1, false)
             .await
             .unwrap()
+            .messages
             .is_empty()
     );
     assert_eq!(

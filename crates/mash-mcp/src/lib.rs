@@ -146,7 +146,7 @@ struct GetAttachment {
 }
 
 mod analytics;
-use analytics::{QuerySilver, View};
+use analytics::View;
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -693,41 +693,6 @@ impl Mash {
             directory: request.directory.into(),
         })
         .await
-    }
-
-    #[tool(
-        annotations(read_only_hint = true, destructive_hint = false),
-        description = "Count or list canonical history with a typed request targeting messages, chats or turns, or run PostgreSQL SELECT over the documented Insights views. Filters include agent, chat, role and time. Give exactly one of request or sql. Use node to select one authorized machine."
-    )]
-    async fn query_silver(&self, Parameters(input): Parameters<QuerySilver>) -> CallToolResult {
-        match (input.request, input.sql) {
-            (Some(request), None) => {
-                self.execute(Operation::Query {
-                    request,
-                    node: input.node,
-                })
-                .await
-            }
-            (None, Some(sql)) => {
-                self.execute(Operation::Analytics(core::insights::Request::Query(
-                    core::insights::Query {
-                        nodes: input.node.map(|node| vec![node]),
-                        selection: None,
-                        sql,
-                        parameters: std::collections::BTreeMap::default(),
-                        limits: core::insights::Limits {
-                            max_rows: input.limit.unwrap_or(200),
-                            ..Default::default()
-                        },
-                        chart: None,
-                    },
-                )))
-                .await
-            }
-            _ => CallToolResult::error(vec![ContentBlock::text(
-                "provide exactly one of request or sql",
-            )]),
-        }
     }
 
     #[tool(

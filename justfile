@@ -398,6 +398,17 @@ check +targets:
 fleet operation +targets:
     cd "$(bash tools/worktree.sh deploy-tree)" && bash tools/fleet.sh "$@"
 
+# Validate the local PostgreSQL, Qdrant and Mash Compose configuration
+[group('deploy')]
+compose-check:
+    uv run --no-project python deployment/compose/test_compose.py
+
+# Boot and restart a disposable Compose stack using an explicitly built Linux binary
+[group('deploy')]
+[positional-arguments]
+compose-smoke binary:
+    {{ DEV_RUN }} bash deployment/compose/smoke.sh "$1"
+
 # ---- release ----------------------------------------------------------------
 
 # Install the pinned cargo-release that tools/release.sh is written against

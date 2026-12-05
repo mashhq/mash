@@ -84,6 +84,8 @@ pub fn members(config: &Configuration) -> Vec<Identity> {
 pub struct Configuration {
     /// Environment variable containing the server-only PostgreSQL connection URL.
     pub database_url_env: String,
+    /// Separate least-privilege PostgreSQL login for analytical SELECT queries.
+    pub analytics_database_url_env: String,
     /// Private service state and the exclusive service owner lock.
     data_dir: Option<std::path::PathBuf>,
     version: u32,
@@ -165,6 +167,16 @@ impl Configuration {
         })
     }
 
+    pub fn analytics_database_url(&self) -> Result<String, AppError> {
+        env_name(&self.analytics_database_url_env)?;
+        std::env::var(&self.analytics_database_url_env).map_err(|_| {
+            AppError::configuration(format!(
+                "set {} to the analytical PostgreSQL connection URL",
+                self.analytics_database_url_env
+            ))
+        })
+    }
+
     pub(super) fn max_upload_bytes(&self) -> Result<u64, AppError> {
         self.max_upload_mib
             .checked_mul(1024 * 1024)
@@ -227,6 +239,7 @@ fn validate_settings(config: &Configuration) -> Result<(), AppError> {
     config.embeddings.validate()?;
     config.data_dir()?;
     env_name(&config.database_url_env)?;
+    env_name(&config.analytics_database_url_env)?;
     for (group, policy) in &config.views.query.groups {
         crate::config::validate_identifier(group, "group_id")?;
         policy.validate()?;
@@ -355,7 +368,7 @@ mod tests {
     #[test]
     fn durable_memory_is_default_and_profiles_are_strict() {
         let default: super::Configuration =
-            toml::from_str("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nnodes=[]")
+            toml::from_str("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]")
                 .unwrap();
         assert_eq!(
             default.qdrant_memory,
@@ -363,13 +376,13 @@ mod tests {
         );
         for profile in ["durable", "cached", "cold"] {
             let text = format!(
-                "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nnodes=[]\nqdrant_memory='{profile}'"
+                "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\nqdrant_memory='{profile}'"
             );
             assert!(toml::from_str::<super::Configuration>(&text).is_ok());
         }
         for profile in ["ram", "pinned", "disk"] {
             let text = format!(
-                "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nnodes=[]\nqdrant_memory='{profile}'"
+                "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\nqdrant_memory='{profile}'"
             );
             assert!(toml::from_str::<super::Configuration>(&text).is_err());
         }
@@ -383,7 +396,7 @@ mod tests {
             "[redaction]\nremote_embeddings=false",
         ] {
             let error = toml::from_str::<Configuration>(&format!(
-                "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nnodes=[]\n{setting}"
+                "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\n{setting}"
             ))
             .err()
             .expect("removed setting");
@@ -397,7 +410,7 @@ mod tests {
     #[test]
     fn remote_embeddings_are_configurable() {
         let config: Configuration = toml::from_str(
-            "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nnodes=[]\n[embeddings]\nbackend='remote'\nurl='https://example.com/embed'\ntoken_env='MASH_TEST_TOKEN'\ntimeout_seconds=120",
+            "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\n[embeddings]\nbackend='remote'\nurl='https://example.com/embed'\ntoken_env='MASH_TEST_TOKEN'\ntimeout_seconds=120",
         )
         .unwrap();
         assert!(matches!(
@@ -405,7 +418,7 @@ mod tests {
             crate::config::Embeddings::Remote { .. }
         ));
         let default: Configuration =
-            toml::from_str("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nnodes=[]")
+            toml::from_str("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]")
                 .unwrap();
         assert_eq!(default.embeddings, crate::config::Embeddings::default());
     }
@@ -413,14 +426,14 @@ mod tests {
     #[test]
     fn redaction_switches_default_on_and_reject_unknown_keys() {
         let default: Configuration =
-            toml::from_str("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nnodes=[]")
+            toml::from_str("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]")
                 .unwrap();
         assert!(default.redaction.responses);
         let off: Configuration =
-            toml::from_str("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nnodes=[]\n[redaction]\nresponses=false").unwrap();
+            toml::from_str("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\n[redaction]\nresponses=false").unwrap();
         assert!(!off.redaction.responses);
         assert!(
-            toml::from_str::<Configuration>("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nnodes=[]\n[redaction]\noutput=false")
+            toml::from_str::<Configuration>("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\n[redaction]\noutput=false")
                 .is_err()
         );
     }
@@ -455,7 +468,7 @@ mod tests {
 
     #[test]
     fn group_query_defaults_are_typed_and_reject_unconfigured_groups_before_credentials() {
-        let text = "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nnodes=[{group_id='team',node_id='node',token_env='MASH_QUERY_TEST_TOKEN'}]\n[views.query.groups.team]\nalgorithm='hnsw'\nef_runtime=80\n";
+        let text = "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[{group_id='team',node_id='node',token_env='MASH_QUERY_TEST_TOKEN'}]\n[views.query.groups.team]\nalgorithm='hnsw'\nef_runtime=80\n";
         let config: Configuration = toml::from_str(text).unwrap();
         assert_eq!(
             config.views.query.groups["team"],
@@ -495,7 +508,7 @@ mod tests {
         let path = directory.path().join("server.toml");
         std::fs::write(
             &path,
-            "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nnodes=[]\n",
+            "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\n",
         )
         .unwrap();
         // Nothing added yet: the configuration alone names no node.
@@ -531,7 +544,7 @@ mod tests {
             "{group_id='team',node_id='x',token_hash='not-hex'}",
         ] {
             let config: Configuration = toml::from_str(&format!(
-                "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nnodes=[{node}]\n"
+                "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[{node}]\n"
             ))
             .unwrap();
             assert!(identities(&config).is_err(), "{node}");
