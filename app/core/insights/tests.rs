@@ -158,15 +158,16 @@ async fn analytics_embeddings_missing_assets_do_not_install() {
 #[test]
 fn analytics_reports_are_namespaced_by_full_configuration_path_and_service() {
     let root = tempfile::tempdir().unwrap();
-    let path = root.path().join("node.toml");
+    let root_path = root.path().canonicalize().unwrap();
+    let path = root_path.join("node.toml");
     std::fs::write(&path, "version=1\nproviders={}\n[server]\napi_url=\"http://127.0.0.1:8787\"\ngroup_id=\"personal\"\nnode_id=\"desktop\"\ntoken_env=\"MASH_TEST_API_TOKEN\"\n").unwrap();
     let mut configuration = crate::config::load(Some(&path)).unwrap();
     let first = reports::directory(&configuration);
     assert_eq!(
         first.parent().unwrap(),
-        root.path().join("node.toml.insights-reports")
+        root_path.join("node.toml.insights-reports")
     );
-    configuration.path = root.path().join("node.config");
+    configuration.path = root_path.join("node.config");
     assert_ne!(first, reports::directory(&configuration));
     configuration.path = path;
     configuration.shared.as_mut().unwrap().group_id = "work".into();

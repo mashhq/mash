@@ -150,6 +150,12 @@ worktree-previews:
 test crate='mash-app' *nextest_args:
     {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo test-clif --locked -p "$1" "${@:2}"
 
+# Exercise fleet checks and explicit refresh against a disposable service
+[group('test')]
+[positional-arguments]
+fleet-probe-check binary:
+    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} uv run --no-project python .github/scripts/fleet-probe-smoke.py "$1" cargo test-clif --locked -p mash-fleet --profile ci --run-ignored only --no-tests fail -E 'test(probe_checks_without_ingestion_and_refreshes_only_when_requested)'
+
 # The dashboard's formatting, dependencies, types, unit tests and production build
 [group('test')]
 dashboard-check:

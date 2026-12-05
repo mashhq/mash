@@ -125,7 +125,13 @@ async fn status_reports_resolved_service_configuration_and_provider_roots() {
     let configuration = &body["configuration"];
     assert_eq!(
         configuration["path"],
-        fixture.path().join("node.toml").to_str().unwrap()
+        fixture
+            .path()
+            .join("node.toml")
+            .canonicalize()
+            .unwrap()
+            .to_str()
+            .unwrap()
     );
     assert_eq!(configuration["loaded"], true);
     assert_eq!(
