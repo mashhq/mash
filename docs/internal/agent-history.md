@@ -42,8 +42,8 @@ durations. Provider status strings retain their original vocabulary.
 
 Interpretation version 4 causes existing source checkpoints to request replay
 through the ordinary indexing path. Retained metadata survives archive and
-shared publication. Imported history whose provider source is unavailable keeps
-unknown fields until that source can be read again.
+shared publication. Fields absent from canonical history remain unknown until
+their provider source can be read again.
 
 The canonical analytical reader exposes `messages.model_id` as observed and
 `messages.requested_model_id` separately. Its `tool_calls` rows retain source,
@@ -51,6 +51,12 @@ chat and endpoint message identities. Pairing requires unique matches in both
 directions and respects canonical branch ancestry. A selected date range may
 leave a call or result unmatched. Duplicate or ambiguous matches have null
 duration and explicit `pairing_status` and `duration_status` values.
+
+When a scope excludes an intermediate ancestor, a bounded canonical query reads
+its identity and parent header to establish the branch. Excluded bodies and tool
+observations remain outside the snapshot. Dangling ancestry produces explicit
+ambiguity, cycles fail the read, and chats with tree evidence never use linear
+ordinal pairing for separate roots.
 
 Analytical `started_at` and `completed_at` preserve epoch milliseconds.
 `duration_message_id` identifies the observation supporting the duration.

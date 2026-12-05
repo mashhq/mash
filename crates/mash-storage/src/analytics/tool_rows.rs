@@ -1,6 +1,6 @@
 //! Pair canonical tool observations without crossing branches or counting duplicates.
 use super::{AppError, DurationStatus, MAX_ROWS, PairingStatus, ToolCall, ancestry::Ancestry};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub(super) struct Entry {
     pub id: String,
@@ -24,8 +24,12 @@ struct Group {
     results: Vec<usize>,
 }
 
-pub(super) fn rows(source: &str, entries: &[Entry]) -> Result<Vec<ToolCall>, AppError> {
-    let ancestry = Ancestry::new(entries)?;
+pub(super) fn rows(
+    source: &str,
+    entries: &[Entry],
+    tree_chats: &HashSet<String>,
+) -> Result<Vec<ToolCall>, AppError> {
+    let ancestry = Ancestry::new(entries, tree_chats)?;
     let mut groups = HashMap::<(&str, &str), Group>::new();
     let mut calls = Vec::new();
     let mut results = Vec::new();
@@ -131,15 +135,19 @@ fn pair(
     let mut result_counts = HashMap::<usize, usize>::new();
     for call in &group.calls {
         for result in &group.results {
-            if ancestry.precedes(entries, calls[*call].entry, results[*result].entry) {
-                candidates.push((*call, *result));
+            let relation = ancestry.relation(entries, calls[*call].entry, results[*result].entry);
+            if relation != super::ancestry::Relation::Unrelated {
+                candidates.push((*call, *result, relation));
                 *call_counts.entry(*call).or_default() += 1;
                 *result_counts.entry(*result).or_default() += 1;
             }
         }
     }
-    for (call, result) in candidates {
-        if call_counts[&call] == 1 && result_counts[&result] == 1 {
+    for (call, result, relation) in candidates {
+        if relation == super::ancestry::Relation::Ancestor
+            && call_counts[&call] == 1
+            && result_counts[&result] == 1
+        {
             paired[call] = Some(result);
             used[result] = true;
         } else {

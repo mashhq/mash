@@ -1,5 +1,6 @@
 use super::{AppError, Chat, Evidence, MAX_BYTES, MAX_ROWS, Memory, Message, Turn, redaction};
 use rusqlite::{Connection, Row};
+mod ancestry;
 
 const CURRENT_RECORDS: &str = "records r JOIN record_revisions v ON v.record_id=r.id AND v.revision=r.revision
  WHERE r.forgotten=0 AND NOT EXISTS (
@@ -69,7 +70,12 @@ impl<'a> Reader<'a> {
     }
 
     pub fn tool_calls(&mut self) -> Result<Vec<super::ToolCall>, AppError> {
-        let rows = super::tool_rows::rows(self.source, &self.activity)?;
+        if self.activity.iter().all(|entry| entry.activity.is_empty()) {
+            self.activity.clear();
+            return Ok(Vec::new());
+        }
+        let tree_chats = self.tool_ancestry()?;
+        let rows = super::tool_rows::rows(self.source, &self.activity, &tree_chats)?;
         for row in &rows {
             self.account(row)?;
         }

@@ -190,3 +190,117 @@ fn analytics_metadata_does_not_pair_across_siblings_or_infer_message_gap_duratio
         assert!(row.duration_ms.is_none());
     }
 }
+
+#[test]
+fn analytics_metadata_scope_restores_ancestor_headers_without_excluded_observations() {
+    let (_directory, path, db) = tests::fixture();
+    insert(&db, "call", 1, Some("message"), &call("id", Some(10)));
+    insert(&db, "middle", 2, Some("call"), &call("excluded", Some(999)));
+    insert(&db, "result", 3, Some("middle"), &result("id", 20));
+    db.execute("UPDATE messages SET created_at=NULL,content_packed=silver_pack(CAST(zeroblob(1000000) AS TEXT)) WHERE id='middle'", []).unwrap();
+    let selected = snapshot_scoped(
+        &path,
+        "node",
+        redaction::Policy::ON,
+        &SnapshotScope {
+            start: Some(1000),
+            end: Some(4000),
+            ..SnapshotScope::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(selected.messages.len(), 2);
+    assert_eq!(selected.tool_calls.len(), 1);
+    assert_eq!(selected.tool_calls[0].pairing_status, PairingStatus::Paired);
+    assert_eq!(selected.tool_calls[0].duration_ms, Some(20));
+    assert!(
+        !selected
+            .messages
+            .iter()
+            .any(|message| message.id == "middle")
+    );
+    assert_eq!(selected.excluded_undated_messages, 2);
+}
+
+#[test]
+fn analytics_metadata_dangling_ancestry_is_ambiguous_and_cycles_fail_closed() {
+    let (_directory, path, db) = tests::fixture();
+    insert(&db, "call", 1, Some("message"), &call("id", Some(10)));
+    insert(&db, "result", 2, Some("absent"), &result("id", 20));
+    let selected = snapshot(&path, "node", redaction::Policy::ON).unwrap();
+    assert_eq!(selected.tool_calls.len(), 2);
+    assert!(
+        selected
+            .tool_calls
+            .iter()
+            .all(|row| row.pairing_status == PairingStatus::Ambiguous && row.duration_ms.is_none())
+    );
+    db.execute(
+        "UPDATE messages SET context_parent='result' WHERE id='call'",
+        [],
+    )
+    .unwrap();
+    db.execute(
+        "UPDATE messages SET context_parent='call' WHERE id='result'",
+        [],
+    )
+    .unwrap();
+    assert!(snapshot(&path, "node", redaction::Policy::ON).is_err());
+}
+
+#[test]
+fn analytics_metadata_scoped_mixed_chat_never_treats_tree_roots_as_linear() {
+    let (_directory, path, db) = tests::fixture();
+    insert(&db, "call", 1, None, &call("id", None));
+    insert(&db, "result", 2, None, &result("id", 20));
+    insert(&db, "tree-root", 3, Some(""), &Activity::default());
+    let selected = snapshot_scoped(
+        &path,
+        "node",
+        redaction::Policy::ON,
+        &SnapshotScope {
+            start: Some(1000),
+            end: Some(3000),
+            ..SnapshotScope::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(selected.tool_calls.len(), 2);
+    assert!(
+        selected
+            .tool_calls
+            .iter()
+            .all(|row| row.pairing_status != PairingStatus::Paired)
+    );
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::test_runner::Config::with_cases(48))]
+    #[test]
+    fn analytics_metadata_branch_pairing_preserves_generated_measurements(durations in proptest::collection::vec(0_u64..10000, 1..10)) {
+        let mut entries = Vec::new();
+        for (index, duration) in durations.iter().enumerate() {
+            let root = format!("root-{index}");
+            let called = format!("call-{index}");
+            for (id, parent, activity) in [
+                (root.clone(), String::new(), Activity::default()),
+                (called.clone(), root, call("reused", Some(*duration))),
+                (format!("result-{index}"), called, result("reused", *duration)),
+            ] {
+                entries.push(tool_rows::Entry { id, chat_id: "chat".into(), turn_id: None, ordinal: 0,
+                    parent: Some(parent), activity, kind: None });
+            }
+        }
+        entries.reverse(); // Display order does not determine ancestry.
+        let rows = tool_rows::rows("source", &entries, &["chat".to_owned()].into()).unwrap();
+        proptest::prop_assert_eq!(rows.len(), durations.len());
+        for (index, duration) in durations.iter().enumerate() {
+            let id = format!("call-{index}");
+            let result_id = format!("result-{index}");
+            let row = rows.iter().find(|row| row.call_message_id.as_ref() == Some(&id)).unwrap();
+            proptest::prop_assert_eq!(row.result_message_id.as_deref(), Some(result_id.as_str()));
+            proptest::prop_assert_eq!(row.duration_ms, Some(*duration));
+            proptest::prop_assert_eq!(row.pairing_status, PairingStatus::Paired);
+        }
+    }
+}
