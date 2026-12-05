@@ -3,6 +3,8 @@ use super::{SearchMode, SearchResponse, required_shared};
 use crate::{AppError, config::ResolvedConfig, shared};
 use std::path::Path;
 
+mod notice;
+
 pub(super) struct Input {
     pub(super) query: String,
     pub(super) intent: Option<crate::views::exact::Intent>,
@@ -87,6 +89,10 @@ pub(super) fn resolve(
 }
 
 #[tracing::instrument(name = "search", skip_all)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one search pipeline with shared paging and output policy"
+)]
 pub(super) async fn run(
     configuration: &ResolvedConfig,
     models: &Path,
@@ -174,6 +180,9 @@ pub(super) async fn run(
         notice: None,
         freshness_warnings: Vec::new(),
     };
+    if page.offset == 0 {
+        response.notice = notice::empty_notice(&response);
+    }
     if sort == crate::search_filter::Sort::Recent {
         response.results.newest_first();
     }
