@@ -47,8 +47,8 @@ const READS: [&str; 8] = [
 
 /// Actions whose body is a credential, recorded without it.
 const SECRET_BODIES: [&str; 3] = [
-    "/api/shared/join",
-    "/api/shared/admin/key",
+    "/api/server/join",
+    "/api/server/admin/key",
     "/api/services/assistant",
 ];
 

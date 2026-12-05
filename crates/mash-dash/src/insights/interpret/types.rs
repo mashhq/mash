@@ -1,6 +1,5 @@
 //! Explicitly consented model interpretation of selected canonical history.
 
-use mash_app::core::insights::Scope;
 use mash_model::provider::Provider;
 use serde::{Deserialize, Serialize};
 
@@ -30,8 +29,6 @@ pub struct Filters {
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "InsightsInterpretRequest")]
 pub struct Request {
-    #[serde(default)]
-    pub scope: Scope,
     pub kind: Kind,
     pub question: String,
     #[serde(default)]
@@ -89,7 +86,7 @@ pub struct Source {
 pub struct Response {
     pub kind: Kind,
     pub model: String,
-    pub snapshot_id: String,
+    pub source_revision: String,
     pub sources: Vec<Source>,
     pub analyzed_messages: usize,
     pub matched_messages: usize,

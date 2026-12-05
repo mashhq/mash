@@ -1,6 +1,6 @@
 use super::types::{Filters, Group, Interpretation, Kind};
 use crate::{AppError, redaction};
-use mash_app::analytics::Snapshot;
+use mash_app::analytics::Dataset;
 use mash_model::role::Role;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,14 +24,14 @@ pub struct Selection {
     pub truncated: bool,
 }
 
-pub fn select(snapshot: &Snapshot, filters: &Filters) -> Selection {
-    let sources: BTreeSet<_> = snapshot
+pub fn select(dataset: &Dataset, filters: &Filters) -> Selection {
+    let sources: BTreeSet<_> = dataset
         .sources
         .iter()
         .filter(|source| filters.nodes.is_empty() || filters.nodes.contains(&source.node))
         .map(|source| source.id.as_str())
         .collect();
-    let chats: BTreeSet<_> = snapshot
+    let chats: BTreeSet<_> = dataset
         .chats
         .iter()
         .filter(|chat| sources.contains(chat.source_id.as_str()))
@@ -45,7 +45,7 @@ pub fn select(snapshot: &Snapshot, filters: &Filters) -> Selection {
         })
         .map(|chat| (chat.source_id.as_str(), chat.id.as_str()))
         .collect();
-    let mut matched: Vec<_> = snapshot
+    let mut matched: Vec<_> = dataset
         .messages
         .iter()
         .filter(|message| matches!(message.role, Role::User | Role::Assistant))

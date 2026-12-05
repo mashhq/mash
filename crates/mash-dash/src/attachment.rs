@@ -50,9 +50,6 @@ struct AttachmentParams {
     attachment: String,
     /// The node the chat page was read with.
     node: Option<String>,
-    /// Whether the chat page was read from the shared index.
-    #[serde(default)]
-    shared: bool,
     /// The digest the page was shown. When it still matches, the answer may
     /// be kept; when it does not, the attachment changed and is refused.
     digest: Option<String>,
@@ -74,7 +71,6 @@ async fn attachment(
             message_id: params.message,
             attachment_id: params.attachment,
             node: params.node,
-            shared: params.shared,
         }),
     };
     let file = match core::execute(request).await {
@@ -118,46 +114,6 @@ async fn attachment(
             "invalid retained attachment bytes",
         ))),
     }
-}
-
-/// Another machine's answer for one of its attachments, passed on with
-/// headers this dashboard chose: the type decides inline or download again,
-/// and only the cache and digest values this module itself sends are kept.
-pub(crate) fn relay(from: &reqwest::header::HeaderMap, body: Vec<u8>) -> Response {
-    let text = |name: HeaderName| from.get(name).and_then(|value| value.to_str().ok());
-    // A peer that chose a download keeps it one; the other way is never taken.
-    // Its file name rides along so the download saves under it, as it would
-    // from this machine; `served` sanitises the name again.
-    let disposition = text(header::CONTENT_DISPOSITION).unwrap_or_default();
-    let name = peer_name(disposition);
-    let mut answer = served(
-        text(header::CONTENT_TYPE).unwrap_or_default(),
-        name.as_deref(),
-        disposition.starts_with("attachment"),
-    );
-    let cache = if text(header::CACHE_CONTROL) == Some(KEPT) {
-        KEPT
-    } else {
-        CHECKED
-    };
-    answer.push((header::CACHE_CONTROL, HeaderValue::from_static(cache)));
-    if let Some(tag) = text(header::ETAG).filter(|tag| digest_tag(tag))
-        && let Ok(value) = HeaderValue::from_str(tag)
-    {
-        answer.push((header::ETAG, value));
-    }
-    with_headers(StatusCode::OK, answer, body)
-}
-
-fn digest_tag(tag: &str) -> bool {
-    tag.strip_prefix('"')
-        .and_then(|rest| rest.strip_suffix('"'))
-        .is_some_and(|hex| {
-            hex.len() == 64
-                && hex
-                    .bytes()
-                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        })
 }
 
 /// Headers an attachment answer chose, which the dashboard's own hardening
@@ -226,35 +182,6 @@ fn plain_type(media_type: &str) -> bool {
     media_type
         .split_once('/')
         .is_some_and(|(kind, subtype)| token(kind) && token(subtype))
-}
-
-/// `attachment` with an ASCII `filename` and the exact UTF-8 `filename*`.
-/// The file name in a peer's `filename*=UTF-8''…` download header, decoded.
-/// Anything malformed gives no name, and the download is saved as
-/// "attachment", as before.
-fn peer_name(disposition: &str) -> Option<String> {
-    let encoded = disposition
-        .split(';')
-        .map(str::trim)
-        .find_map(|part| part.strip_prefix("filename*=UTF-8''"))?;
-    let mut bytes = Vec::with_capacity(encoded.len());
-    let mut rest = encoded;
-    while let Some(c) = rest.chars().next() {
-        if c == '%' {
-            let byte = rest
-                .get(1..3)
-                .and_then(|hex| u8::from_str_radix(hex, 16).ok())?;
-            bytes.push(byte);
-            rest = &rest[3..];
-        } else {
-            let mut buffer = [0; 4];
-            bytes.extend_from_slice(c.encode_utf8(&mut buffer).as_bytes());
-            rest = &rest[c.len_utf8()..];
-        }
-    }
-    String::from_utf8(bytes)
-        .ok()
-        .filter(|name| !name.trim().is_empty())
 }
 
 fn download_name(name: &str) -> String {

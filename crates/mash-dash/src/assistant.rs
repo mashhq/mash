@@ -82,8 +82,6 @@ struct OpenChat {
     #[serde(default)]
     node: Option<String>,
     #[serde(default)]
-    shared: bool,
-    #[serde(default)]
     title: Option<String>,
 }
 

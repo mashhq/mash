@@ -1,4 +1,4 @@
-use super::{Dash, Paths, Reach, access, allowed_hosts, assistant, core, live, router, services};
+use super::{Dash, Paths, Reach, access, allowed_hosts, assistant, live, router, services};
 use futures_util::{FutureExt, future::BoxFuture};
 use mash_model::AppError;
 use serde::Serialize;
@@ -42,7 +42,6 @@ async fn serve(
         listen,
         hosts: names,
         access_token_env,
-        shared_only,
     } = reach;
     let access = access::Access::load(access_token_env.as_deref())?;
     if !names.is_empty() && !access.required() {
@@ -69,30 +68,22 @@ async fn serve(
     let mut hosts = allowed_hosts(address);
     hosts.extend(names);
     let warn_about_access = !loopback && !access.required();
-    // Live updates watch the local index and, when one is configured, listen
-    // to the shared one. A configuration that cannot be read leaves that out;
-    // the history routes report what is wrong with it.
-    let database =
-        (!shared_only).then(|| paths.db.clone().unwrap_or_else(core::default_database_path));
+    // The configured service supplies live updates for every machine.
+    // History routes report configuration failures to the reader.
     let config = paths.config.clone();
     let upstream = tokio::task::spawn_blocking(move || crate::config::load(config.as_deref()))
         .await
         .ok()
         .and_then(Result::ok)
-        .and_then(|config| config.shared)
-        .map(|config| live::Upstream {
-            config,
-            own: shared_only,
-        });
+        .and_then(|config| config.shared);
     let state = Arc::new(Dash {
         console: crate::mcp::console::Console::new(paths.clone()),
-        live: live::Live::new(database, upstream),
+        live: live::Live::new(upstream),
         questions: Arc::new(tokio::sync::Semaphore::new(assistant::MAX_QUESTIONS)),
         paths,
         hosts,
         loopback,
         access,
-        shared_only,
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
         services,
     });

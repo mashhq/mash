@@ -1,6 +1,6 @@
-//! The shared server as this dashboard sees it: its state, read with this
+//! The Mash server as this dashboard sees it: its state, read with this
 //! machine's token; managing its machines with the admin key saved here; and
-//! joining a shared index from a join string.
+//! joining a Mash server from a join string.
 //!
 //! Reading the state needs nothing more than the dashboard does. Joining and
 //! management change this machine or the server, so they are offered only
@@ -26,56 +26,71 @@ use serde::{Deserialize, Serialize};
 
 use super::Dash;
 
+pub(super) async fn connection(
+    configuration: &mash_app::config::ResolvedConfig,
+) -> Option<mash_app::config::ServerConnection> {
+    let config = configuration.shared.as_ref()?;
+    let mut connection = mash_app::config::ServerConnection::from(config);
+    match mash_app::shared::freshness(config).await {
+        Ok(_) => connection.state = mash_app::config::ConnectionState::Ready,
+        Err(error) => {
+            connection.state = mash_app::config::ConnectionState::Unavailable;
+            connection.message = Some(error.error.message);
+        }
+    }
+    Some(connection)
+}
+
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
     use super::contract::{changes, reads};
     use aide::axum::routing::{get_with, post_with};
     router
         .api_route(
-            "/api/shared/server",
+            "/api/server",
             get_with(
                 server,
                 reads::<ServerView>(
-                    "/api/shared/server",
-                    "The shared server this machine publishes to, as it reports this machine's group.",
+                    "/api/server",
+                    "The Mash server this machine publishes to, as it reports this machine's group.",
                 ),
             ),
         )
         .api_route(
-            "/api/shared/admin",
+            "/api/server/admin",
             get_with(
                 overview,
                 reads::<Overview>(
-                    "/api/shared/admin",
-                    "Every machine of the shared server, read with the admin key saved here.",
+                    "/api/server/admin",
+                    "Every machine of the Mash server, read with the admin key saved here.",
                 ),
             ),
         )
         .api_route(
-            "/api/shared/admin/key",
+            "/api/server/admin/key",
             post_with(
                 set_key,
                 changes::<KeyState>(
-                    "/api/shared/admin/key",
+                    "/api/server/admin/key",
                     "Save an admin key on this machine after the server accepts it, or forget it.",
                 ),
             ),
         )
         .api_route(
-            "/api/shared/admin/change",
+            "/api/server/admin/change",
             post_with(
                 change,
                 changes::<ChangeAnswer>(
-                    "/api/shared/admin/change",
+                    "/api/server/admin/change",
                     "Add, replace, remove or delete one machine with the admin key saved here.",
                 ),
             ),
         )
         .api_route(
-            "/api/shared/join",
+            "/api/server/join",
             post_with(
                 join_shared,
                 changes::<JoinAnswerView>(
-                    "/api/shared/join",
+                    "/api/server/join",
                     "Check a join string without saving anything, or join with it.",
                 ),
             ),
@@ -113,10 +128,10 @@ async fn shared_config(state: &Dash) -> Result<Option<mash_app::config::SharedCo
         .map(|config| config.shared)
 }
 
-/// The shared server as this machine sees it.
+/// The Mash server as this machine sees it.
 #[derive(Serialize, schemars::JsonSchema)]
 struct ServerView {
-    /// This machine's shared settings, when it joined one.
+    /// This machine's server settings, when it joined one.
     #[serde(skip_serializing_if = "Option::is_none")]
     server: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -161,7 +176,7 @@ async fn server(State(state): State<Arc<Dash>>) -> Response {
     axum::Json(view).into_response()
 }
 
-/// The shared settings and the saved admin key, or why management is not
+/// The server settings and the saved admin key, or why management is not
 /// possible here.
 async fn management(
     state: &Dash,
@@ -175,7 +190,7 @@ async fn management(
     else {
         return Err(Box::new(failed(
             StatusCode::BAD_REQUEST,
-            &AppError::usage("this machine has not joined a shared index"),
+            &AppError::usage("this machine has not joined a Mash server"),
         )));
     };
     let key = admin_key::load().ok_or_else(|| {
@@ -253,7 +268,7 @@ async fn set_key(
         Ok(None) => {
             return failed(
                 StatusCode::BAD_REQUEST,
-                &AppError::usage("join a shared index before adding its admin key"),
+                &AppError::usage("join a Mash server before adding its admin key"),
             );
         }
         Err(error) => return failed(StatusCode::BAD_REQUEST, &error),

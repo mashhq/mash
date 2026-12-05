@@ -1,4 +1,4 @@
-use super::search::{LiveParams, SearchParams, live_operation, search_operation};
+use super::search::{SearchParams, search_operation};
 use super::{Operation, allowed_hosts, content_type};
 
 fn record_fixture() -> (tempfile::TempDir, crate::core::Paths, String) {
@@ -63,10 +63,9 @@ async fn only_a_signed_in_caller_mints_a_code_that_signs_another_browser_in() {
         hosts: allowed_hosts(address),
         loopback: false,
         access: super::access::Access::new(Some(TOKEN)),
-        shared_only: false,
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(0)),
         services: super::services::Services::load(None).unwrap(),
-        live: super::live::Live::new(None, None),
+        live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -117,10 +116,9 @@ async fn a_reachable_dashboard_serves_history_only_after_sign_in() {
         hosts,
         loopback: false,
         access: super::access::Access::new(Some(TOKEN)),
-        shared_only: false,
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(0)),
         services: super::services::Services::load(None).unwrap(),
-        live: super::live::Live::new(None, None),
+        live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -215,10 +213,9 @@ async fn dashboard_shared_chat_source_never_falls_back_to_local_node() {
         hosts: allowed_hosts(address),
         loopback: address.ip().is_loopback(),
         access: super::access::Access::new(None),
-        shared_only: false,
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(0)),
         services: super::services::Services::load(None).unwrap(),
-        live: super::live::Live::new(None, None),
+        live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -275,10 +272,9 @@ async fn dashboard_records_expose_real_filtered_history_without_mutation() {
         hosts: allowed_hosts(address),
         loopback: address.ip().is_loopback(),
         access: super::access::Access::new(None),
-        shared_only: false,
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(0)),
         services: super::services::Services::load(None).unwrap(),
-        live: super::live::Live::new(None, None),
+        live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -371,10 +367,9 @@ async fn dashboard_reports_status_read_only_and_compresses_responses() {
         hosts: allowed_hosts(address),
         loopback: address.ip().is_loopback(),
         access: super::access::Access::new(None),
-        shared_only: false,
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
         services: super::services::Services::load(None).unwrap(),
-        live: super::live::Live::new(None, None),
+        live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -464,10 +459,9 @@ async fn dashboard_http_guards_host_methods_and_serves_real_catalogue() {
         hosts: allowed_hosts(address),
         loopback: address.ip().is_loopback(),
         access: super::access::Access::new(None),
-        shared_only: false,
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
         services: super::services::Services::load(None).unwrap(),
-        live: super::live::Live::new(None, None),
+        live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -531,52 +525,16 @@ async fn dashboard_http_guards_host_methods_and_serves_real_catalogue() {
 }
 
 #[test]
-fn live_search_reads_this_machine_with_the_box_filters() {
-    let params = || LiveParams {
-        q: "chec".into(),
-        provider: "codex".into(),
-        project: "/p".into(),
-        days: Some(7),
-        limit: Some(5),
-        include_subagents: false,
-    };
-    let Operation::LiveSearch {
-        query,
-        limit,
-        filters,
-    } = live_operation(params(), false).unwrap()
-    else {
-        panic!("expected a live search")
-    };
-    assert_eq!((query.as_str(), limit), ("chec", Some(5)));
-    assert_eq!(filters.project, ["/p"]);
-    assert_eq!(filters.days, Some(7));
-    // A dashboard that serves only the shared index has no index of its own.
-    assert!(live_operation(params(), true).is_err());
-    assert!(
-        live_operation(
-            LiveParams {
-                provider: "nope".into(),
-                ..params()
-            },
-            false
-        )
-        .is_err()
-    );
-}
-
-#[test]
 fn empty_queries_list_chats_and_queries_search_with_filters() {
     let params = || SearchParams {
         provider: "claude-code, codex".into(),
         machine: "xenia".into(),
         ..Default::default()
     };
-    let listed = search_operation(params(), false).unwrap();
-    let Operation::ListChats { input, shared, .. } = listed else {
+    let listed = search_operation(params()).unwrap();
+    let Operation::ListChats { input, .. } = listed else {
         panic!("expected a chat listing")
     };
-    assert!(!shared);
     assert_eq!(input.provider.len(), 2);
     assert_eq!(input.node, ["xenia"]);
     let query = || SearchParams {
@@ -586,46 +544,32 @@ fn empty_queries_list_chats_and_queries_search_with_filters() {
         sort: crate::search_filter::Sort::Recent,
         ..Default::default()
     };
-    let searched = search_operation(query(), false).unwrap();
+    let searched = search_operation(query()).unwrap();
     let Operation::Search {
         query: text,
         intent,
         filters,
-        shared,
         ..
     } = searched
     else {
         panic!("expected a search")
     };
-    assert!(!shared);
     assert_eq!(intent, None);
     let explicit = crate::views::exact::Intent::ExactMention;
     assert!(matches!(
-        search_operation(SearchParams { intent: Some(explicit), ..query() }, true).unwrap(),
-        Operation::Search { intent: Some(value), shared: true, .. } if value == explicit
+        search_operation(SearchParams { intent: Some(explicit), ..query() }).unwrap(),
+        Operation::Search { intent: Some(value), .. } if value == explicit
     ));
     let query_text = text;
-    // A machine with no history of its own reads only the shared index.
-    assert!(matches!(
-        search_operation(params(), true).unwrap(),
-        Operation::ListChats { shared: true, .. }
-    ));
-    assert!(matches!(
-        search_operation(query(), true).unwrap(),
-        Operation::Search { shared: true, .. }
-    ));
     assert_eq!(query_text, "backfill");
     assert_eq!(filters.project, ["/p"]);
     assert_eq!(filters.days, Some(7));
     assert_eq!(filters.sort, crate::search_filter::Sort::Recent);
     assert!(
-        search_operation(
-            SearchParams {
-                provider: "nope".into(),
-                ..Default::default()
-            },
-            false
-        )
+        search_operation(SearchParams {
+            provider: "nope".into(),
+            ..Default::default()
+        })
         .is_err()
     );
 }
@@ -674,10 +618,9 @@ async fn setup_runs_only_where_the_dashboard_is_private_and_against_the_file_it_
             hosts: allowed_hosts(address),
             loopback,
             access: super::access::Access::new(None),
-            shared_only: false,
             model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(0)),
             services: super::services::Services::load(None).unwrap(),
-            live: super::live::Live::new(None, None),
+            live: super::live::Live::new(None),
             questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
         }));
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -792,10 +735,9 @@ async fn settings_are_changed_only_where_the_dashboard_is_private() {
             hosts: allowed_hosts(address),
             loopback,
             access: super::access::Access::new(None),
-            shared_only: false,
             model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(0)),
             services: super::services::Services::load(None).unwrap(),
-            live: super::live::Live::new(None, None),
+            live: super::live::Live::new(None),
             questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
         }));
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -891,10 +833,9 @@ async fn project_choices_are_kept_beside_the_index_and_changed_only_where_privat
             hosts: allowed_hosts(address),
             loopback,
             access: super::access::Access::new(None),
-            shared_only: false,
             model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(0)),
             services: super::services::Services::load(None).unwrap(),
-            live: super::live::Live::new(None, None),
+            live: super::live::Live::new(None),
             questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
         }));
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -978,10 +919,9 @@ async fn an_open_network_dashboard_never_joins_or_manages_machines() {
         hosts: allowed_hosts(address),
         loopback: false,
         access: super::access::Access::new(None),
-        shared_only: false,
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(0)),
         services: super::services::Services::load(None).unwrap(),
-        live: super::live::Live::new(None, None),
+        live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -990,12 +930,12 @@ async fn an_open_network_dashboard_never_joins_or_manages_machines() {
     let key = format!("mash-admin.{}", "a".repeat(64));
     for (path, body) in [
         (
-            "/api/shared/join",
+            "/api/server/join",
             serde_json::json!({"join": "mash-join.x", "apply": true}),
         ),
-        ("/api/shared/admin/key", serde_json::json!({"key": key})),
+        ("/api/server/admin/key", serde_json::json!({"key": key})),
         (
-            "/api/shared/admin/change",
+            "/api/server/admin/change",
             serde_json::json!({"change": "add", "node_id": "desk"}),
         ),
     ] {
@@ -1004,10 +944,10 @@ async fn an_open_network_dashboard_never_joins_or_manages_machines() {
         let text = response.text().await.unwrap();
         assert!(!text.contains(&key), "{path} repeats no key");
     }
-    let response = client.get(url("/api/shared/admin")).send().await.unwrap();
+    let response = client.get(url("/api/server/admin")).send().await.unwrap();
     assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
     let view: serde_json::Value = client
-        .get(url("/api/shared/server"))
+        .get(url("/api/server"))
         .send()
         .await
         .unwrap()

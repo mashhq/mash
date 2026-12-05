@@ -28,8 +28,6 @@ pub(crate) enum Action {
 
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 pub(super) struct Compatibility {
-    pub database_schema: Option<i64>,
-    pub supported_schema: Option<i64>,
     pub running_build: String,
     pub observer_build: String,
     pub state: State,
@@ -77,76 +75,37 @@ pub(super) fn now() -> u64 {
         .as_secs()
 }
 
-pub(super) fn compatibility(
-    database: Option<i64>,
-    supported: Option<i64>,
-    build: &str,
-) -> Compatibility {
-    let (state, blocked, next_step) = match (database, supported) {
-        (Some(db), Some(version)) if db == version => (
-            State::Healthy,
-            "None from schema compatibility.",
-            "No schema change is needed.",
-        ),
-        (Some(db), Some(version)) if db > version => (
-            State::Failed,
-            "This runtime cannot open the newer database schema.",
-            "Upgrade the binary, or reconnect the MCP/restart the watcher if a newer binary is already installed. Do not downgrade the database.",
-        ),
-        (Some(_), Some(_)) => (
-            State::Failed,
-            "This runtime cannot use the older database until it is upgraded.",
-            "Use the matching release's supported SQLite migration path. Unsupported schemas need export/import recovery; restarting alone will not upgrade the database.",
-        ),
-        _ => (
-            State::Unknown,
-            "Schema compatibility could not be verified.",
-            "Check database access. Reconnect older MCPs that do not report their schema version.",
-        ),
-    };
+pub(super) fn compatibility(build: &str) -> Compatibility {
+    let current = build == crate::build_revision();
     Compatibility {
-        database_schema: database,
-        supported_schema: supported,
         running_build: build.into(),
         observer_build: crate::build_revision().into(),
-        state,
-        blocked: blocked.into(),
-        next_step: next_step.into(),
+        state: if current {
+            State::Healthy
+        } else {
+            State::Degraded
+        },
+        blocked: String::new(),
+        next_step: if current {
+            "Using the installed build."
+        } else {
+            "Reconnect the agent or restart the watcher to use the installed build."
+        }
+        .into(),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
-    fn services_compatibility_never_confuses_running_with_usable() {
-        assert!(
-            compatibility(Some(65), Some(64), "old")
-                .blocked
-                .contains("newer")
-        );
-        assert!(
-            compatibility(Some(64), Some(65), "new")
-                .next_step
-                .contains("migration")
+    fn services_report_build_difference_without_claiming_schema_compatibility() {
+        assert_eq!(
+            super::compatibility(crate::build_revision()).state,
+            super::State::Healthy
         );
         assert_eq!(
-            compatibility(Some(65), Some(64), "old").state,
-            State::Failed
+            super::compatibility("different").state,
+            super::State::Degraded
         );
-        assert_eq!(
-            compatibility(Some(64), Some(65), "new").state,
-            State::Failed
-        );
-        assert_eq!(
-            compatibility(Some(65), Some(65), "old-but-compatible").state,
-            State::Healthy
-        );
-        assert_eq!(
-            compatibility(Some(65), None, "legacy").state,
-            State::Unknown
-        );
-        assert_eq!(compatibility(None, Some(65), "new").state, State::Unknown);
     }
 }

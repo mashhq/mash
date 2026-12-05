@@ -146,10 +146,9 @@ async fn paced_fixture(
         hosts: super::super::allowed_hosts(address),
         loopback: access.is_none(),
         access: super::super::access::Access::new(access),
-        shared_only: false,
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(0)),
         services: super::super::services::Services::load(None).unwrap(),
-        live: super::super::live::Live::new(None, None),
+        live: super::super::live::Live::new(None),
         questions: Arc::new(tokio::sync::Semaphore::new(super::MAX_QUESTIONS)),
     }));
     tasks.push(tokio::spawn(async move {
