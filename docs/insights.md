@@ -141,7 +141,7 @@ include sensitive history. Choose what to share. Add the package's `dataframes`
 extra to use `activity.to_pandas()`.
 
 Use `mash.tables()` and `mash.describe("messages")` to discover the analytical
-views. They cover sources, chats, messages, turns, memories and evidence.
+views. They cover sources, chats, messages, turns, tool calls, memories and evidence.
 Joins use both `source_id` and the row's ID to keep machines distinct. Timestamp
 columns include their time zone. Missing timestamps remain null.
 
@@ -201,6 +201,27 @@ with insights.connect(scope=scope, exclude_subagents=True) as mash:
 sessions.save_csv("working-sessions.csv")
 ```
 
+Show the distribution with explicit duration ranges. `within_color` compares
+the proportion of sessions for each agent, even when their session counts differ.
+
+```python
+sessions.chart(
+    kind="histogram",
+    x="elapsed_minutes",
+    color="agent",
+    bins=[0, 5, 15, 30, 60, 120, 240],
+    overflow=True,
+    normalize="within_color",
+    x_title="Session duration in minutes",
+).save("session-lengths.html")
+```
+
+Histogram ranges include their lower edge and exclude their upper edge, with the
+last range including its upper edge. `overflow=True` adds ranges below and above
+the supplied edges. Without overflow, out-of-range observations produce an error.
+Tooltips show each range's count, group total, share and missing-value count.
+Truncated query results are labelled on the chart.
+
 Each row contains the source, chat, session number, agent, project, machine label,
 first and last event times, message count and `elapsed_minutes`. A gap greater
 than 30 minutes begins a new session. Chats and machines are grouped separately.
@@ -212,6 +233,71 @@ measurement includes idle time. Turn timestamps likewise describe recorded
 message boundaries. Their duration can include pauses, and `turns.closed` means
 that a following turn established a boundary. Tool runtimes require explicit
 execution measurements from the originating agent.
+
+### Show shares and rankings
+
+Use the prompting query above to make a donut chart. Each row represents one
+category, and its numeric value determines the share.
+
+```python
+prompts.chart(
+    kind="donut", x="agent", y="prompts", title="My recorded prompts by agent"
+).save("prompt-share.html")
+
+prompts.chart(
+    kind="bar", x="prompts", y="agent", orientation="horizontal",
+    tooltip=["agent", "prompts"],
+).save("agent-ranking.html")
+```
+
+`kind="pie"` produces a filled pie. Pie and donut values must be finite,
+nonnegative and have a positive total. Horizontal bars use a numeric x axis and
+a category or date y axis. HTML exports fit phone screens, with values available
+by hover or tap.
+
+### Compare tool runtimes and model usage
+
+Tool runtimes use execution measurements recorded by the agent. Include coverage
+alongside the average so you can see how many calls contributed to it.
+
+```python
+with insights.connect(scope=scope, exclude_subagents=True) as mash:
+    tools = mash.sql("""
+        SELECT coalesce(tool_name, 'Unknown tool') AS tool,
+               count(*) AS activities,
+               count(duration_ms) AS measured,
+               avg(duration_ms) / 1000.0 AS average_seconds
+        FROM tool_calls
+        GROUP BY tool_name
+        ORDER BY average_seconds DESC NULLS LAST
+    """)
+    models = mash.sql("""
+        SELECT coalesce(model_id, 'Unknown model') AS model,
+               count(*) AS messages
+        FROM messages
+        WHERE role = 'assistant' AND nullif(dialogue_text, '') IS NOT NULL
+        GROUP BY model_id
+        ORDER BY messages DESC
+    """)
+
+tools.save_csv("tool-runtimes.csv")
+models.chart(kind="bar", x="messages", y="model", orientation="horizontal").save(
+    "model-usage.html"
+)
+```
+
+`model_id` identifies the recorded response model. `requested_model_id` preserves
+a separately recorded request. Model usage above counts assistant messages with
+dialogue. Missing metadata stays visible as “Unknown model”.
+
+`duration_status` identifies measured, missing and ambiguous tool runtimes.
+`pairing_status` describes whether the selected history contains a matched call
+and result, one endpoint, or an ambiguous match. Result-only activities have
+unknown tool names. Scope boundaries can leave one endpoint outside the selection.
+Each runtime retains its measurement source and supporting message ID.
+
+Previously indexed history may need reindexing to recover newly supported fields
+from the agent's original files. Availability depends on what that agent recorded.
 
 ## Ask an agent
 

@@ -1,6 +1,16 @@
 """The analytical contract is independent of silver's physical tables."""
 
-from .models import Chat, Column, Evidence, Memory, Message, Record, Source, Turn
+from .models import (
+    Chat,
+    Column,
+    Evidence,
+    Memory,
+    Message,
+    Record,
+    Source,
+    ToolCall,
+    Turn,
+)
 
 TABLES: dict[str, tuple[type[Record], str]] = {
     "sources": (Source, "Snapshot source revisions and known coverage."),
@@ -10,10 +20,14 @@ TABLES: dict[str, tuple[type[Record], str]] = {
         "Canonical messages. Join chats using source_id and chat_id.",
     ),
     "turns": (Turn, "Derived conversation turns, scoped to source_id."),
+    "tool_calls": (
+        ToolCall,
+        "Canonical tool activity with source-qualified pairs and execution evidence.",
+    ),
     "memories": (Memory, "Current, non-forgotten memory records."),
     "evidence": (Evidence, "Valid canonical evidence supporting memory revisions."),
 }
-TIMESTAMPS = {"started_at", "updated_at", "created_at", "recorded_at"}
+TIMESTAMPS = {"started_at", "completed_at", "updated_at", "created_at", "recorded_at"}
 INTEGERS = {"revision", "ordinal", "schema_version"}
 
 
@@ -33,14 +47,16 @@ def describe_schema() -> Schema:
     for name, (model, description) in TABLES.items():
         columns = []
         for field in model.model_fields:
-            if name == "chats" and field == "is_subagent":
-                continue  # Preserve the version-one logical SQL view contract.
+            if name == "tool_calls" and field in {"call_execution", "result_execution"}:
+                continue  # Endpoint records support rescoping the flat logical view.
             sql_type = "VARCHAR"
             if field in TIMESTAMPS:
                 sql_type = "TIMESTAMP WITH TIME ZONE"
             elif field in INTEGERS:
                 sql_type = "BIGINT"
-            elif field == "closed":
+            elif field == "duration_ms":
+                sql_type = "UBIGINT"
+            elif field in {"closed", "is_subagent"}:
                 sql_type = "BOOLEAN"
             columns.append(Column(name=field, type=sql_type))
         tables.append(Table(name=name, description=description, columns=columns))

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from .errors import AnalyticsError
 from .models import Snapshot, SnapshotScope
 from .snapshot import validate_identity
+from .tool_rows import select_tools
 
 if TYPE_CHECKING:
     from .analysis.models import AnalysisScope
@@ -94,6 +95,7 @@ def select_snapshot(snapshot: Snapshot, scope: SnapshotScope) -> Snapshot:
             "scope": scope.model_copy(deep=True),
             "excluded_undated_messages": unknown_dates,
             "messages": messages,
+            "tool_calls": select_tools(snapshot.tool_calls, messages),
             "chats": [c for c in snapshot.chats if (c.source_id, c.id) in chat_ids],
             "turns": [t for t in snapshot.turns if (t.source_id, t.id) in turn_ids],
             "evidence": evidence,

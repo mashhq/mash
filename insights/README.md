@@ -54,8 +54,8 @@ charts use elapsed time for spacing. Timestamp groups retain their full precisio
 
 ## Analytical contract
 
-Version 1 exposes `sources`, `chats`, `messages`, `turns`, `memories`, and
-`evidence`. Discover their columns with `describe`. Join conversation and message
+Version 1 exposes `sources`, `chats`, `messages`, `turns`, `tool_calls`, `memories`,
+and `evidence`. Discover their columns with `describe`. Join conversation and message
 identities using **both `source_id` and the relevant ID**. Timestamp columns are
 UTC `TIMESTAMP WITH TIME ZONE`; missing timestamps remain SQL nulls. Counts
 describe indexed history and carry each source's coverage status.
@@ -63,6 +63,29 @@ describe indexed history and carry each source's coverage status.
 The logical contract is independent of silver's physical schema. Additive
 columns can appear in version 1. Removing columns or changing their meaning or
 type requires a new contract version.
+
+`messages.model_id` holds an observed response model when recorded by the agent.
+`requested_model_id` preserves a separately recorded request. Older messages may
+have neither. Model-only metadata does not change the message's dialogue role.
+`chats.is_subagent` exposes the canonical subagent flag.
+
+`tool_calls` contains source-qualified tool activities, their call/result message
+IDs, names and native kinds, pairing status, and explicit runtime evidence.
+The tool row's `id` is local to its snapshot. Use the source-qualified call and
+result message IDs when comparing evidence across different selections.
+`duration_ms` is an unsigned millisecond count. `started_at` and `completed_at`
+are UTC timestamps. `duration_source` distinguishes a provider's recorded duration
+from an explicit execution-boundary pair, and `duration_message_id` identifies the
+message supplying the selected measurement. Ordinary message gaps never become
+tool runtimes. `duration_status` is `measured`, `missing` or `ambiguous`.
+
+Pairing status is `paired`, `call_only`, `result_only` or `ambiguous`. A single
+provider item can carry a measured execution without a separate result message.
+Result-only rows have unknown call-owned names and kinds. When selecting from an
+explicit snapshot, removing one endpoint recomputes timing from the remaining
+endpoint's execution record. Previously ambiguous pairing stays ambiguous because
+the reduced snapshot cannot establish the missing ancestry. Nested endpoint
+records support this operation and are omitted from the flat SQL view.
 
 Each connection pins source identities and revisions on its first read. Analysis
 reads selected dialogue through the Rust reader. Later selections and SQL reads

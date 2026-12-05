@@ -10,7 +10,7 @@ def validate_identity(snapshot: Snapshot) -> None:
         raise AnalyticsError(
             "invalid_snapshot", "Invalid or duplicate source identity."
         )
-    for name in ("chats", "messages", "turns", "memories"):
+    for name in ("chats", "messages", "turns", "memories", "tool_calls"):
         records = getattr(snapshot, name)
         keys = {(record.source_id, record.id) for record in records}
         if len(keys) != len(records):
@@ -40,6 +40,25 @@ def validate_identity(snapshot: Snapshot) -> None:
     messages = {
         (message.source_id, message.id): message for message in snapshot.messages
     }
+    for tool in snapshot.tool_calls:
+        if (tool.source_id, tool.chat_id) not in chats:
+            raise AnalyticsError("invalid_snapshot", "Unknown tool conversation.")
+        if tool.call_message_id is None and tool.result_message_id is None:
+            raise AnalyticsError("invalid_snapshot", "Tool activity needs a message.")
+        for message_id in (tool.call_message_id, tool.result_message_id):
+            if message_id is not None:
+                message = messages.get((tool.source_id, message_id))
+                if message is None or message.chat_id != tool.chat_id:
+                    raise AnalyticsError("invalid_snapshot", "Invalid tool message.")
+        if tool.turn_id is not None:
+            turn = turns.get((tool.source_id, tool.turn_id))
+            if turn is None or turn.chat_id != tool.chat_id:
+                raise AnalyticsError("invalid_snapshot", "Invalid tool turn.")
+        if tool.duration_message_id is not None and tool.duration_message_id not in {
+            tool.call_message_id,
+            tool.result_message_id,
+        }:
+            raise AnalyticsError("invalid_snapshot", "Invalid tool duration evidence.")
     memories = {(memory.source_id, memory.id): memory for memory in snapshot.memories}
     for evidence in snapshot.evidence:
         memory = memories.get((evidence.source_id, evidence.record_id))
