@@ -172,6 +172,7 @@ with insights.connect(scope=scope, exclude_subagents=True) as mash:
         FROM messages m
         JOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id
         WHERE m.role = 'user'
+          AND nullif(coalesce(m.dialogue_text, m.content), '') IS NOT NULL
         GROUP BY c.agent
         ORDER BY prompts DESC
     """)
@@ -183,7 +184,10 @@ Use the project value recorded in `chats.project`. You can also select agents,
 source IDs, or source-qualified chat or turn IDs. Dates include the start and
 exclude the end. Messages with missing timestamps are excluded by date filters,
 and the result reports how many were excluded. Prompt counts measure recorded
-user messages, which can include instructions inserted by the agent application.
+user messages containing dialogue, which can include instructions inserted by the
+agent application. `coalesce(dialogue_text, content)` selects dialogue while
+supporting older records whose dialogue projection is absent. An empty projection
+identifies an activity-only message.
 
 Scoped connections retain chats and turns that have selected messages. Their
 original start and end times remain available. Memories are included when they
@@ -263,19 +267,20 @@ alongside the average so you can see how many calls contributed to it.
 ```python
 with insights.connect(scope=scope, exclude_subagents=True) as mash:
     tools = mash.sql("""
-        SELECT coalesce(tool_name, 'Unknown tool') AS tool,
+        SELECT coalesce(tool_name, tool_kind, 'Unknown tool') AS tool,
                count(*) AS activities,
                count(duration_ms) AS measured,
                avg(duration_ms) / 1000.0 AS average_seconds
         FROM tool_calls
-        GROUP BY tool_name
+        GROUP BY tool
         ORDER BY average_seconds DESC NULLS LAST
     """)
     models = mash.sql("""
         SELECT coalesce(model_id, 'Unknown model') AS model,
                count(*) AS messages
         FROM messages
-        WHERE role = 'assistant' AND nullif(dialogue_text, '') IS NOT NULL
+        WHERE role = 'assistant'
+          AND nullif(coalesce(dialogue_text, content), '') IS NOT NULL
         GROUP BY model_id
         ORDER BY messages DESC
     """)
