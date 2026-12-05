@@ -75,6 +75,14 @@ class AnalysisControls(Record):
         default_factory=list
     )
     label_exclude_paths: bool = False
+    keyword_diversity: Similarity = Field(
+        default=0.0,
+        description=(
+            "Lexical keyword diversity from 0 (weight order) to 1 (token novelty). "
+            "Reranks displayed terms using token-overlap MMR after label exclusions. "
+            "Preserves fitted assignments and original term weights."
+        ),
+    )
     focus: SemanticFocus | None = None
     categories: Annotated[list[AnalysisCategory], Field(max_length=50)] = Field(
         default_factory=list
