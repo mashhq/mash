@@ -1,6 +1,9 @@
 //! How synthetic messages, reasoning and tool parts become stored messages.
 use super::*;
-use crate::{role::Role, tools::Activity};
+use crate::{
+    role::Role,
+    tools::{Activity, DurationSource, Execution, ExecutionStatus},
+};
 use serde_json::{Value, json};
 
 type Shape = (Role, String, Option<String>, Activity);
@@ -39,12 +42,14 @@ fn reply(text: &str) -> Shape {
     )
 }
 
-fn call(name: &str, id: &str, input: &Value) -> Shape {
+fn call(name: &str, id: &str, input: &Value, execution: Option<Execution>) -> Shape {
+    let mut activity = Activity::call(Some(name), Some(id), Some(input));
+    activity.tool_calls[0].execution = execution;
     (
         Role::Assistant,
         format!("Tool: {name}\n{input}"),
         Some(String::new()),
-        Activity::call(Some(name), Some(id), Some(input)),
+        activity,
     )
 }
 
@@ -177,18 +182,30 @@ fn opencode_reasoning_and_tools_are_their_own_messages_beside_the_reply() {
             call(
                 "read",
                 "call_read",
-                &json!({"filePath":"/work/importer.py"})
+                &json!({"filePath":"/work/importer.py"}),
+                Some(Execution {
+                    status: Some(ExecutionStatus::Completed),
+                    ..Execution::default()
+                })
             ),
             result(
                 "call_read",
                 "def parse(): ...\nFile plot.png: file:///work/plot.png",
                 false
             ),
-            call("bash", "call_bash", &json!({"command":"false"})),
+            call(
+                "bash",
+                "call_bash",
+                &json!({"command":"false"}),
+                Some(Execution {
+                    status: Some(ExecutionStatus::Error),
+                    ..Execution::default()
+                })
+            ),
             result("call_bash", "exit status 1", true),
             // A call still running, and one whose arguments are still arriving.
-            call("grep", "call_slow", &json!({"pattern":"mutation"})),
-            call("write", "call_partial", &json!("{\"filePath\":")),
+            call("grep", "call_slow", &json!({"pattern":"mutation"}), None),
+            call("write", "call_partial", &json!("{\"filePath\":"), None),
             reply("The parser now validates input."),
         ]
     );
@@ -243,16 +260,32 @@ fn opencode_legacy_parts_split_the_same_way_keyed_by_their_rows() {
         INSERT INTO part VALUES('prt_7','step','beta','{\"type\":\"step-finish\",\"reason\":\"tool-calls\"}');").unwrap();
     let source = discover(&path).unwrap().remove(1).identity;
     let chat = parse(&source).unwrap().chat.unwrap();
+    let completed = Execution {
+        status: Some(ExecutionStatus::Completed),
+        duration_ms: Some(1),
+        started_at_ms: Some(1),
+        completed_at_ms: Some(2),
+        duration_source: Some(DurationSource::ExecutionBoundaries),
+    };
+    let failed = Execution {
+        status: Some(ExecutionStatus::Error),
+        ..completed.clone()
+    };
     assert_eq!(
         shape(&chat)[1..],
         [
             aside(Role::Assistant, "[Thinking] legacy thought"),
             reply("Legacy answer"),
-            call("read", "toolu_1", &json!({"filePath":"/work/importer.py"})),
+            call(
+                "read",
+                "toolu_1",
+                &json!({"filePath":"/work/importer.py"}),
+                Some(completed)
+            ),
             result("toolu_1", "legacy output", false),
-            call("bash", "toolu_2", &json!({"command":"false"})),
+            call("bash", "toolu_2", &json!({"command":"false"}), Some(failed)),
             result("toolu_2", "legacy failure", true),
-            call("grep", "toolu_3", &json!({})),
+            call("grep", "toolu_3", &json!({}), None),
         ]
     );
     let rows = chat.messages.inline();

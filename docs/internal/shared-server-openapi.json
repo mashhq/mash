@@ -95,6 +95,16 @@
         "additionalProperties": false,
         "description": "The tool calls a native entry makes and the results it reports.\nOne provider message can carry several of each.",
         "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelAttribution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tool_calls": {
             "items": {
               "$ref": "#/components/schemas/ToolCall"
@@ -1177,6 +1187,22 @@
         ],
         "type": "object"
       },
+      "DurationSource": {
+        "description": "How the duration was measured. Neither option uses message chronology.",
+        "enum": [
+          "provider",
+          "execution_boundaries"
+        ],
+        "type": "string"
+      },
+      "DurationStatus": {
+        "enum": [
+          "measured",
+          "missing",
+          "ambiguous"
+        ],
+        "type": "string"
+      },
       "EmbeddingText": {
         "enum": [
           "dialogue",
@@ -1237,6 +1263,60 @@
             "type": "string"
           }
         ]
+      },
+      "Execution": {
+        "additionalProperties": false,
+        "description": "The provider's execution fields for this invocation. Millisecond precision\nis retained independently of the message's display timestamp.",
+        "properties": {
+          "completed_at_ms": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "duration_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "duration_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DurationSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at_ms": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExecutionStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Native status vocabulary, retained verbatim for forward compatibility."
+          }
+        },
+        "type": "object"
+      },
+      "ExecutionStatus": {
+        "description": "Known lifecycle states with unrecognized provider states retained verbatim.",
+        "type": "string"
       },
       "Filter": {
         "description": "Values within one field are alternatives. Compose fields with all, any, and not.",
@@ -2036,9 +2116,21 @@
           "id": {
             "type": "string"
           },
+          "model_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "ordinal": {
             "format": "int64",
             "type": "integer"
+          },
+          "requested_model_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "role": {
             "$ref": "#/components/schemas/Role"
@@ -2138,6 +2230,25 @@
           "flexible"
         ],
         "type": "string"
+      },
+      "ModelAttribution": {
+        "additionalProperties": false,
+        "description": "A response's reported model and the model requested for its enclosing turn.\nProviders may route a request to another model. Missing identities stay absent.",
+        "properties": {
+          "observed": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requested": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
       },
       "NodeFingerprintSummary": {
         "properties": {
@@ -2379,6 +2490,15 @@
           "records"
         ],
         "type": "object"
+      },
+      "PairingStatus": {
+        "enum": [
+          "paired",
+          "call_only",
+          "result_only",
+          "ambiguous"
+        ],
+        "type": "string"
       },
       "Phase": {
         "enum": [
@@ -3610,6 +3730,11 @@
             },
             "type": "array"
           },
+          "excluded_undated_messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "format_version": {
             "format": "uint32",
             "minimum": 0,
@@ -3627,12 +3752,29 @@
             },
             "type": "array"
           },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotScope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Scoped memories require selected evidence; evidence is restricted to this scope."
+          },
           "snapshot_id": {
             "type": "string"
           },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/Source"
+            },
+            "type": "array"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/ToolCall2"
             },
             "type": "array"
           },
@@ -3653,6 +3795,84 @@
           "memories",
           "evidence"
         ],
+        "type": "object"
+      },
+      "SnapshotScope": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "chats": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/ChatRef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "end": {
+            "default": null,
+            "description": "Exclusive UTC epoch milliseconds.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "exclude_subagents": {
+            "default": false,
+            "type": "boolean"
+          },
+          "projects": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sources": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "start": {
+            "default": null,
+            "description": "Inclusive UTC epoch milliseconds. Undated messages are excluded when bounded.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "turns": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/TurnRef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Sort": {
@@ -3844,6 +4064,16 @@
               "null"
             ]
           },
+          "execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Execution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "input": {
             "description": "The provider's arguments, verbatim; a JSON string when the provider\nrecords encoded or free-form arguments."
           },
@@ -3857,6 +4087,135 @@
         },
         "type": "object"
       },
+      "ToolCall2": {
+        "additionalProperties": false,
+        "properties": {
+          "call_execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Execution"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Endpoint observations permit exact recomputation after further scoping."
+          },
+          "call_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "call_message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chat_id": {
+            "type": "string"
+          },
+          "completed_at": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "duration_message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "duration_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DurationSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_status": {
+            "$ref": "#/components/schemas/DurationStatus"
+          },
+          "id": {
+            "type": "string"
+          },
+          "pairing_status": {
+            "$ref": "#/components/schemas/PairingStatus"
+          },
+          "result_execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Execution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result_message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "started_at": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool_kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "turn_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "source_id",
+          "id",
+          "chat_id",
+          "pairing_status",
+          "duration_status"
+        ],
+        "type": "object"
+      },
       "ToolResult": {
         "additionalProperties": false,
         "description": "One reported tool result. Its output stays in the entry's content.",
@@ -3865,6 +4224,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Execution"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "is_error": {
@@ -4264,6 +4633,62 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Selection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/analytics/source/scoped": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotScope"
               }
             }
           },

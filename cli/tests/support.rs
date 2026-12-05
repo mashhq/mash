@@ -1,4 +1,5 @@
 use super::{Command, Connection, Path, Value};
+use mash_silver::certificate::INTERPRETATION_VERSION;
 
 pub(super) use crate::test_support::{HANG_GUARD, create_valid_model_marker};
 
@@ -57,11 +58,11 @@ pub(super) fn seed_readiness_database(path: &Path, dialogue_text: Option<&str>) 
         .pragma_update(None, "user_version", version)
         .unwrap();
     connection
-        .execute_batch(
-            "UPDATE silver_state SET interpretation_version=3 WHERE singleton=1;
+        .execute_batch(&format!(
+            "UPDATE silver_state SET interpretation_version={INTERPRETATION_VERSION} WHERE singleton=1;
          INSERT INTO chats(id,provider,source_path,source_key)
          VALUES ('session','codex','/tmp/session.jsonl','file:/tmp/session.jsonl');",
-        )
+        ))
         .expect("readiness history");
     connection
         .execute(
@@ -132,12 +133,12 @@ impl NodeFixture {
         // This fixture owns synthetic canonical rows, so it supplies explicit scan
         // evidence. Gold and its certificate are produced only by the real CLI.
         open_silver(&self.database)
-            .execute_batch(
-                "UPDATE silver_state SET interpretation_version=3 WHERE singleton=1;
+            .execute_batch(&format!(
+                "UPDATE silver_state SET interpretation_version={INTERPRETATION_VERSION} WHERE singleton=1;
              INSERT INTO silver_scans(provider,interpretation_version,state)
-             VALUES('codex',3,1)
-             ON CONFLICT(provider) DO UPDATE SET interpretation_version=3,state=1;",
-            )
+             VALUES('codex',{INTERPRETATION_VERSION},1)
+             ON CONFLICT(provider) DO UPDATE SET interpretation_version={INTERPRETATION_VERSION},state=1;",
+            ))
             .unwrap();
         configure_qdrant(&self.config);
         run_json(&[

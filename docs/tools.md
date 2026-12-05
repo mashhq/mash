@@ -157,6 +157,7 @@ history.
 <div class="param"><span class="name"><code>limits</code><small>object</small></span><span class="about"><small>Default <code>{"max_bytes":1000000,"max_rows":1000,"timeout_ms":10000}</code>.</small></span></div>
 <div class="param"><span class="name"><code>parameters</code><small>object</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>scope</code><small>one of <code>local</code>, <code>shared</code></small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>selection</code><small>object</small></span><span class="about"></span></div>
 </div>
 </details>
 
