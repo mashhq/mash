@@ -23,6 +23,9 @@ test("cluster groups preserve evidence, names and coordinates across views and p
     "on",
   );
   await expect(page.locator("figure svg")).toHaveCount(1);
+  await expect(page.locator('.chart svg [role="graphics-symbol"]:not([aria-label])')).toHaveCount(
+    0,
+  );
   const points = page.locator(".chart svg path[role='graphics-symbol']");
   const count = await points.count();
   expect(count).toBeGreaterThan(1);
@@ -52,6 +55,13 @@ test("cluster groups preserve evidence, names and coordinates across views and p
   await expect(points).toHaveCount(count);
   await page.getByRole("switch", { name: "Show ungrouped", exact: true }).click();
   await expect(points).toHaveCount(count - 1);
+  await expect(page.locator('.chart svg [role="graphics-symbol"]:not([aria-label])')).toHaveCount(
+    0,
+  );
+  await expect(page.locator(".chart svg .ungrouped_points")).toHaveAttribute(
+    "aria-label",
+    "Ungrouped chats",
+  );
   await points.first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("link").first()).toHaveAttribute("href", /#\/chat\/.*node=/);

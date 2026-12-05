@@ -6,6 +6,7 @@ export async function fixture(
   quality = false,
   legacy = false,
   clusterNoise = false,
+  cloud: { terms: readonly string[]; legacy?: boolean } | null = null,
 ): Promise<void> {
   await page.addInitScript(() => {
     let change: ((event: MessageEvent) => void) | undefined;
@@ -34,7 +35,7 @@ export async function fixture(
     if (["/api/insights/chats", "/api/insights/analysis", "/api/insights/reports"].includes(path)) {
       const body: unknown = route.request().postDataJSON();
       const response = await page.evaluate(
-        async ({ path, body, longTitle, quality, legacy, clusterNoise }) => {
+        async ({ path, body, longTitle, quality, legacy, clusterNoise, cloud }) => {
           const fixturePath = "/src/demo/themes.ts";
           const modelPath = "/src/lib/themes.ts";
           const fixtures = await import(/* @vite-ignore */ fixturePath);
@@ -44,6 +45,46 @@ export async function fixture(
           if (path.endsWith("/analysis")) {
             const options = parseThemeOptions(request?.request);
             const result = fixtures.themeFixture(options, Date.now());
+            if (cloud && result.topics?.length) {
+              const cloudPath = "/src/demo/themeClouds.ts";
+              const { themeCloudFixture } = await import(/* @vite-ignore */ cloudPath);
+              const topic = result.topics[0];
+              topic.terms = cloud.terms.map((term, index) => ({
+                term,
+                weight: (cloud.terms.length - index) / cloud.terms.length,
+              }));
+              const chart = themeCloudFixture(topic);
+              if (cloud.legacy) {
+                chart.vega = {
+                  $schema: "https://vega.github.io/schema/vega/v5.json",
+                  data: [
+                    {
+                      name: "words",
+                      values: chart.vega.data[0].values,
+                      transform: [
+                        {
+                          type: "wordcloud",
+                          text: { field: "term" },
+                          fontSize: { field: "weight" },
+                        },
+                      ],
+                    },
+                  ],
+                  marks: [
+                    {
+                      type: "text",
+                      encode: {
+                        update: {
+                          text: { field: "term" },
+                          fill: { signal: "cloudColor || '#f0be3c'" },
+                        },
+                      },
+                    },
+                  ],
+                };
+              }
+              result.charts[`wordcloud:${topic.id}`] = chart;
+            }
             if (clusterNoise && options.action === "clusters" && result.membership.length) {
               result.membership[0].cluster_id = null;
               result.membership[0].ungrouped_reason = "density_noise";
@@ -102,7 +143,7 @@ export async function fixture(
             fixtures.themeDemo(path, request, Date.now())?.body ?? { reports: [], deleted: null }
           );
         },
-        { path, body, longTitle, quality, legacy, clusterNoise },
+        { path, body, longTitle, quality, legacy, clusterNoise, cloud },
       );
       return route.fulfill({ json: response });
     }

@@ -40,8 +40,11 @@ def test_native_regions_bound_every_actual_point(snapshot, count, groups):
     assert spec["usermeta"]["mash.y"] == "vertical"
     assert spec["usermeta"]["mash.color"] == "category"
     assert spec["usermeta"]["mash.layout"] == "cluster-regions-v1"
-    positions = point_positions(chart.to_svg())
+    svg = chart.to_svg()
+    positions = point_positions(svg)
     assert len(positions) == count
+    assert 'aria-label="Grouped chats"' in svg
+    assert 'aria-label="Ungrouped chats"' in svg
     assert all(
         math.isfinite(x) and math.isfinite(y) and 0 <= x <= 720 and 0 <= y <= 540
         for x, y in positions.values()

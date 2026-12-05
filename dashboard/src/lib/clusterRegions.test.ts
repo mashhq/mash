@@ -103,7 +103,11 @@ it.each([
   });
   try {
     await view.runAsync();
-    expect(await view.toSVG()).not.toContain("NaN");
+    const svg = await view.toSVG();
+    expect(svg).not.toContain("NaN");
+    expect(svg).toContain('aria-label="Grouped chats"');
+    expect(svg).toContain('aria-label="Ungrouped chats"');
+    if (rows.length) expect(svg).toContain('aria-label="Chat 0, ');
   } finally {
     view.finalize();
   }

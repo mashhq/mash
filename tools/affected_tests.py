@@ -40,8 +40,11 @@ DASHBOARD = "dashboard"
 MAPPING = "e2e/affected.json"
 SPEC_GLOB = "e2e/*.spec.ts"
 SOURCE_SUFFIXES = (".svelte", ".ts", ".css")
-# The dashboard and Python SDK import this same chart specification.
-SHARED_SOURCES = ("../insights/src/mash/insights/cluster_regions.json",)
+# The dashboard and Python SDK import the same chart specifications.
+SHARED_SOURCES = (
+    "../insights/src/mash/insights/cluster_regions.json",
+    "../insights/src/mash/insights/wordcloud.json",
+)
 # The order a bundler tries when an import names no extension. `./x.js` may
 # name `x.ts`: TypeScript's bundler resolution allows the compiled name.
 RESOLVE_SUFFIXES = ("", ".ts", ".svelte.ts", ".svelte", ".js", ".css", "/index.ts", "/index.js")

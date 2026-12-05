@@ -3,6 +3,7 @@ import type { TopLevelSpec } from "vega-lite";
 import { agents } from "./agents";
 import { isClusterRegions, themedClusterRegions } from "./clusterRegions";
 import type { ChartKind, ChartPoint } from "./insightChart";
+import { wordcloudSpec } from "./wordcloud";
 
 export type VegaChartSpec = Readonly<Record<string, unknown>>;
 
@@ -265,29 +266,14 @@ function themedWordcloud(
   height: number,
   accentIndex?: number,
 ): Spec {
-  const data = spec.data;
-  const marks = spec.marks;
-  if (
-    !Array.isArray(data) ||
-    data.length !== 1 ||
-    !data[0] ||
-    !Array.isArray(data[0].values) ||
-    data[0].values.length > 25 ||
-    !Array.isArray(data[0].transform) ||
-    data[0].transform.length !== 1 ||
-    data[0].transform[0]?.type !== "wordcloud" ||
-    !Array.isArray(marks) ||
-    marks.length !== 1 ||
-    marks[0]?.type !== "text"
-  )
-    throw new Error("Mash word clouds require bounded inline words and a text mark.");
+  const rebuilt = wordcloudSpec(spec);
+  const definition = { ...rebuilt };
+  delete definition.title;
   const styles = getComputedStyle(host);
   const token = (name: string) => styles.getPropertyValue(name).trim();
   const colors = Array.from({ length: 8 }, (_, index) => token(`--chart-${index + 1}`));
-  const signals = Array.isArray(spec.signals) ? spec.signals : [];
+  const signals = Array.isArray(rebuilt.signals) ? rebuilt.signals : [];
   const config = spec.config && typeof spec.config === "object" ? spec.config : {};
-  const definition = { ...spec };
-  delete definition.title;
   // Vega validates the grammar on embedding. The local loader denies all external IO.
   return {
     ...definition,
@@ -295,9 +281,12 @@ function themedWordcloud(
     height,
     padding: 0,
     background: "transparent",
-    autosize: { type: "fit", contains: "padding", resize: true },
+    autosize: { type: "none", contains: "padding" },
     signals: [
-      ...signals.filter((signal) => signal.name !== "cloudFont" && signal.name !== "cloudColor"),
+      ...signals.filter(
+        (signal) => !["cloudFont", "cloudColor", "cloudHeight"].includes(signal.name),
+      ),
+      { name: "cloudHeight", value: height },
       { name: "cloudFont", value: token("--type-sans") },
       {
         name: "cloudColor",

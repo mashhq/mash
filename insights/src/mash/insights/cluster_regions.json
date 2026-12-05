@@ -220,6 +220,7 @@
     {
       "name": "chat_points",
       "type": "symbol",
+      "description": "Grouped chats",
       "from": {
         "data": "points"
       },
@@ -309,6 +310,7 @@
     {
       "name": "ungrouped_points",
       "type": "symbol",
+      "description": "Ungrouped chats",
       "from": {
         "data": "ungrouped"
       },
