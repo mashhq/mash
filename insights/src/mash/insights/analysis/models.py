@@ -126,6 +126,7 @@ class AnalysisCoverage(Record):
     sampled: bool = False
     subagent_excluded_units: int = 0
     cleaned_empty_units: int = 0
+    acknowledgement_excluded_units: int = 0
     focus_excluded_units: int = 0
     unclassified_units: int = 0
     acknowledgement_excluded_units: int = 0
@@ -199,6 +200,17 @@ class AnalysisRequest(Record):
     embedding_batch: EmbeddingBatch | None = None
 
 
+class TopicMerge(Record):
+    parent_run_id: str
+    topic_ids: list[str]
+    merged_topic_id: str
+    label: str
+    score_aggregation: Literal["sum", "maximum"]
+    term_aggregation: Literal["support_weighted_stored_terms"] = (
+        "support_weighted_stored_terms"
+    )
+
+
 class AnalysisProvenance(Record):
     operation: Literal["topics", "clusters"]
     snapshot_id: str
@@ -215,6 +227,7 @@ class AnalysisProvenance(Record):
     device: str = "cpu"
     precision: str = "float64"
     presentation: AnalysisPresentation = Field(default_factory=AnalysisPresentation)
+    topic_merges: list[TopicMerge] = Field(default_factory=list)
 
 
 class Member(Record):
@@ -222,6 +235,9 @@ class Member(Record):
     title: str
     timestamps: list[int]
     first_message_id: str | None = None
+    project: str | None = None
+    project_known: bool = False
+    context_refs: list[UnitRef] = Field(default_factory=list)
     weight: float | None = None
     cluster_id: str | None = None
     ungrouped_reason: (
@@ -247,9 +263,10 @@ class QualificationResult(Record):
     chats: int
     days: int
     projects: int
+    projects_complete: bool = True
     units: int
     threshold: Annotated[float, Field(ge=0, le=1)]
-    reasons: list[Literal["min_chats", "min_days", "min_projects"]]
+    reasons: list[Literal["min_chats", "min_days", "min_projects", "min_units"]]
 
 
 class Projection(Record):
@@ -278,6 +295,7 @@ class Topic(Record):
     matched_units: int | None = None
     signature: str | None = None
     qualification: QualificationResult | None = None
+    term_basis: Literal["model", "merged_stored_terms"] = "model"
 
 
 class Cluster(Record):
