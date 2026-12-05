@@ -1,7 +1,7 @@
 use super::*;
 
 #[tokio::test]
-#[ignore = "requires disposable Qdrant and explicitly installed models"]
+#[ignore = "requires disposable PostgreSQL, Qdrant, and explicitly installed MASH_TEST_MODELS_DIR"]
 async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project_filters() {
     use crate::core::{IndexRequest, Operation, Paths, Request, Response};
     for format in [Format::Agent, Format::Ide] {
@@ -20,13 +20,30 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
             Format::WorkspaceState => unreachable!("holds no chats to retrieve"),
         };
         assert!(path.exists());
+        let models = std::path::PathBuf::from(std::env::var_os("MASH_TEST_MODELS_DIR").unwrap());
+        let service =
+            mash_server::test_support::Service::start_with_models(dir.path(), &models).await;
         let config = dir.path().join("config.toml");
-        std::fs::write(&config,toml::to_string(&toml::toml!{version=1 providers={cursor={roots=[(dir.path().to_str().unwrap())]}} index={all_history=true}}).unwrap()).unwrap();
-        let url = crate::views::local::test_support::configure(&config);
+        std::fs::write(
+            &config,
+            toml::to_string(&toml::toml! {
+                version=1
+                providers={cursor={roots=[(dir.path().to_str().unwrap())]}}
+                index={all_history=true}
+                server={
+                    api_url=(service.url.as_str()),
+                    group_id=(service.identity.group_id.as_str()),
+                    node_id=(service.identity.node_id.as_str()),
+                    token_env="PATH"
+                }
+            })
+            .unwrap(),
+        )
+        .unwrap();
         let paths = Paths {
             config: Some(config.clone()),
-            db: Some(dir.path().join("index.sqlite3")),
-            models_dir: Some(std::env::var_os("MASH_TEST_MODELS_DIR").unwrap().into()),
+            db: None,
+            models_dir: Some(models),
         };
         crate::core::execute(Request {
             paths: paths.clone(),
@@ -42,7 +59,6 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
                 let Response::Search(response) = crate::core::execute(Request {
                     paths: paths.clone(),
                     operation: Operation::Search {
-                        shared_vector_search: None,
                         fusion: crate::views::config::FusionOverrides::default(),
                         ranking: None,
                         diagnostics: false,
@@ -61,8 +77,6 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
                             },
                             ..Default::default()
                         }),
-                        shared: false,
-                        local: true,
                     },
                 })
                 .await
@@ -81,10 +95,6 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
                 }
             }
         }
-        let configuration = crate::config::load(Some(&config)).unwrap();
-        let local = crate::views::local::Local::open(paths.db.as_ref().unwrap(), &configuration)
-            .await
-            .unwrap();
-        crate::views::local::test_support::cleanup(&local, &url).await;
+        service.cleanup().await;
     }
 }
