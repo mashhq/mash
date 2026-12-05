@@ -1,10 +1,10 @@
-# Audit silver revision, analytical snapshots, timestamp provenance and search-document guards.
-# Qdrant freshness belongs to the disposable-backend certification audit.
-examine_globs = ["app/core/insights.rs", "crates/mash-silver/src/revision.rs", "crates/mash-silver/src/enrichment.rs", "crates/mash-search/src/views/qdrant.rs", "crates/mash-storage/src/storage/gold_input.rs", "crates/mash-storage/src/storage/gold_input/*.rs", "crates/mash-storage/src/storage/search_input.rs", "crates/mash-storage/src/storage/records.rs"]
-examine_re = ["crates/mash-silver/src/revision.rs", "Timestamps::is_current_for", "document_hit", "crates/mash-storage/src/storage/gold_input", "crates/mash-storage/src/storage/search_input.rs", '(replace |in )(current|source_current|requires_endorsement)( ->|$)']
-test_package = ["mash-app", "mash-silver", "mash-storage", "mash-search", "mash-sync"]
+# Pure revision, source eligibility, timestamp provenance and search-document guards.
+# PostgreSQL and Qdrant boundaries belong to the certification audit.
+examine_globs = ["crates/mash-silver/src/revision.rs", "crates/mash-silver/src/certificate.rs", "crates/mash-silver/src/enrichment.rs", "crates/mash-search/src/views/qdrant.rs"]
+examine_re = ["crates/mash-silver/src/revision.rs", "Certificate::permits_views", "Timestamps::is_current_for", "document_hit"]
+test_package = ["mash-silver", "mash-search"]
 test_tool = "nextest"
 # Mutated bodies can leave arguments unused; tests must judge those mutations.
 cap_lints = true
-additional_cargo_args = ["--locked", "--lib", "-Zcodegen-backend", "--config", 'profile.dev.package.mash-app.codegen-backend="cranelift"', "--config", 'profile.dev.package.mash-query.codegen-backend="cranelift"', "--config", 'profile.dev.package.mash-silver.codegen-backend="cranelift"']
-additional_cargo_test_args = ["-E", "test(revision::tests) | test(enrichment::timestamp_tests) | test(codex_paginated) | test(views::qdrant::document_tests) | test(storage::gold_input) | test(storage::search_input::tests) | test(native_records) | test(analytics_source_changes_are_rejected_after_work)", "--no-tests", "fail", "--test-threads", "2"]
+additional_cargo_args = ["--locked", "--lib", "-Zcodegen-backend", "--config", 'profile.dev.package.mash-query.codegen-backend="cranelift"', "--config", 'profile.dev.package.mash-silver.codegen-backend="cranelift"']
+additional_cargo_test_args = ["-E", "test(revision::tests) | test(certificate::tests) | test(enrichment::timestamp_tests) | test(views::qdrant::document_tests)", "--no-tests", "fail", "--test-threads", "2"]

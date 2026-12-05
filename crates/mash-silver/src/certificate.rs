@@ -38,3 +38,39 @@ impl Certificate {
             )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn source_view_eligibility_requires_current_interpretation_and_finished_scan() {
+        for version in [
+            0,
+            INTERPRETATION_VERSION - 1,
+            INTERPRETATION_VERSION,
+            INTERPRETATION_VERSION + 1,
+        ] {
+            for completeness in [
+                Completeness::Unverified,
+                Completeness::Pending,
+                Completeness::Incomplete,
+                Completeness::Complete,
+            ] {
+                let certificate = Certificate {
+                    revision: 0,
+                    interpretation_version: version,
+                    completeness,
+                    rejected_sources: u64::from(completeness == Completeness::Incomplete),
+                };
+                let expected = version == INTERPRETATION_VERSION
+                    && [Completeness::Incomplete, Completeness::Complete].contains(&completeness);
+                assert_eq!(certificate.permits_views(), expected);
+                assert_eq!(
+                    certificate.is_complete(),
+                    completeness == Completeness::Complete
+                );
+            }
+        }
+    }
+}
