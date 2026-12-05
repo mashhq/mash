@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+pub mod archive;
 
 use crate::storage::Counts;
 pub use crate::views::retrieval::Candidates;
