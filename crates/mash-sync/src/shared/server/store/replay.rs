@@ -1,4 +1,4 @@
-//! Reconstruct shared views from shared silver alone, e.g. after losing Qdrant data.
+//! Reconstruct the search index from canonical history after losing Qdrant data.
 use super::{Identity, Store};
 use crate::AppError;
 use crate::views::bulk::{BulkPolicy, BulkViews};

@@ -39,7 +39,7 @@ pub(super) async fn revoked(mut response: reqwest::Response) -> bool {
 /// What a machine whose credential was removed or replaced is told.
 pub fn revoked_credential() -> AppError {
     AppError::credential_revoked(
-        "the shared server no longer accepts this machine's credential: its operator removed this machine or replaced its credential. Join again with a new join string, or stop sharing",
+        "the Mash service no longer accepts this machine's credential. Its operator removed this machine or replaced its credential. Reconnect with a new join string",
     )
 }
 
@@ -50,7 +50,7 @@ pub(crate) async fn unauthorized(response: reqwest::Response) -> AppError {
         return revoked_credential();
     }
     let mut error = AppError::shared(
-        "shared index authorization failed; check node token and group configuration",
+        "Mash service authorization failed; check node token and group configuration",
     );
     error.error.retryable = false;
     error

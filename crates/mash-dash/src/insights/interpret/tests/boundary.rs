@@ -215,6 +215,12 @@ async fn interpretation_boundary_drafts_sql_using_schema_without_history() {
     assert_eq!(result.analyzed_messages, 0);
     assert_eq!(fixture.calls.load(Ordering::SeqCst), 1);
     let observed = fixture.observed.lock().unwrap();
+    assert!(
+        observed.as_ref().unwrap()["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("read-only PostgreSQL SELECT")
+    );
     let input: Value = serde_json::from_str(
         observed.as_ref().unwrap()["messages"][1]["content"]
             .as_str()

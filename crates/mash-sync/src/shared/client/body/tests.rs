@@ -273,7 +273,7 @@ async fn malformed_trailing_and_truncated_state_never_return_partial_data() {
         .await
         .unwrap_err();
         assert_eq!(error.error.kind, crate::ErrorKind::SharedIndex);
-        assert_eq!(error.error.message, "invalid shared index HTTP response");
+        assert_eq!(error.error.message, "invalid Mash service HTTP response");
         assert_eq!(CAPACITY.bulk.available_permits(), 1);
     }
 }

@@ -186,7 +186,7 @@ async fn mutation_posts_and_authorization_failures_are_never_replayed() {
         assert_eq!(state.calls.load(Ordering::SeqCst), 1);
         assert_eq!(error.error.retryable, status != StatusCode::UNAUTHORIZED);
         if status == StatusCode::SERVICE_UNAVAILABLE {
-            assert!(error.error.message.contains("mash status --shared"));
+            assert!(error.error.message.contains("`mash status`"));
             assert!(error.error.message.contains("phase and progress"));
         }
         server.abort();
@@ -270,7 +270,7 @@ async fn query_budget_errors_preserve_guidance_without_exposing_arbitrary_respon
             assert_eq!(error.error.kind, crate::ErrorKind::SharedIndex);
             assert_eq!(
                 error.error.message,
-                "shared index rejected invalid or oversized data"
+                "Mash service rejected invalid or oversized data"
             );
         }
         assert!(!error.error.retryable);

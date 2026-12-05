@@ -83,7 +83,7 @@ async fn redeem_join(join: &crate::shared::join::Join, plan: &InitPlan) -> Resul
         .shared
         .as_ref()
         .map(|shared| shared.token_env.clone())
-        .ok_or_else(|| AppError::internal("a join plan names its shared index"))?;
+        .ok_or_else(|| AppError::internal("a join plan names its Mash service"))?;
     crate::blocking(move || {
         let tokens = crate::config::saved_tokens()
             .ok_or_else(|| AppError::configuration("cannot find the home directory"))?;

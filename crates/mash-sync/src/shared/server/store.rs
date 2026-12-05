@@ -177,7 +177,7 @@ impl Store {
         let lock = self
             .views_writes
             .lock()
-            .map_err(|_| AppError::internal("shared views write locks are poisoned"))?
+            .map_err(|_| AppError::internal("search index write locks are poisoned"))?
             .entry((identity.group_id.clone(), identity.node_id.clone()))
             .or_default()
             .clone();
@@ -364,7 +364,7 @@ impl Store {
             .await
     }
 
-    /// Fail before streaming when shared silver is unreachable.
+    /// Fail before streaming when the history database is unreachable.
     pub async fn available(&self, identity: &Identity) -> Result<(), AppError> {
         self.head(identity).await.map(|_| ())
     }

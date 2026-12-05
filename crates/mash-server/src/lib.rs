@@ -207,7 +207,7 @@ struct SharedQuery {
     request: crate::silver_query::Request,
 }
 
-/// Typed, read-only query over one node's shared silver. Scope is derived from
+/// Typed, read-only query over one machine's history. Scope is derived from
 /// the token, never the body: `node` may only name a member of that group, and
 /// there is no SQL field to accept.
 async fn query(

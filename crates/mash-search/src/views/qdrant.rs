@@ -262,9 +262,8 @@ pub async fn check(config: &crate::config::QdrantConfig) -> Result<(), AppError>
         .api_key_env
         .as_ref()
         .map(|name| {
-            std::env::var(name).map_err(|_| {
-                AppError::configuration(format!("set {name} to the local Qdrant API key"))
-            })
+            std::env::var(name)
+                .map_err(|_| AppError::configuration(format!("set {name} to the Qdrant API key")))
         })
         .transpose()?;
     let api = api::Client::new(&config.url, key.as_deref(), 1024 * 1024)?;

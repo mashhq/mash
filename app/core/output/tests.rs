@@ -149,7 +149,7 @@ fn readable_evidence_cannot_forge_metadata_and_lookup_stays_exact() {
     })).unwrap());
     let structured = serialize(&response, Detail::Compact).unwrap();
     let readable = text::render(&response, Detail::Compact, &structured).unwrap();
-    assert!(readable.contains("shared / own-node"));
+    assert!(readable.contains("machine own-node"));
     assert!(
         !readable
             .lines()

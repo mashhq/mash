@@ -65,21 +65,13 @@ fn anchors(
 }
 
 fn origin(node: Option<&str>, lookup: Option<&Lookup>) -> String {
-    match lookup {
-        Some(lookup) => lookup.view.shared.as_deref().map_or_else(
-            || {
-                format!(
-                    "local{}",
-                    node.map_or_else(String::new, |node| format!(" / {}", safe(node)))
-                )
-            },
-            |node| format!("shared / {}", safe(node)),
-        ),
-        None => node.map_or_else(
-            || "index unspecified".into(),
-            |node| format!("node {} (index unspecified)", safe(node)),
-        ),
-    }
+    lookup
+        .and_then(|lookup| lookup.view.shared.as_deref())
+        .or(node)
+        .map_or_else(
+            || "machine unspecified".into(),
+            |node| format!("machine {}", safe(node)),
+        )
 }
 
 fn thread(out: &mut String, number: usize, value: &Chat<'_>) -> Result<(), serde_json::Error> {
@@ -134,11 +126,10 @@ fn search(out: &mut String, value: &Search<'_>) -> Result<(), serde_json::Error>
     json(out, "Intent", &value.intent)?;
     json(out, "Mode", value.realized_mode)?;
     json(out, "Unit", &value.unit)?;
-    line(out, &format!("Shared results included: {}", value.shared));
-    warning(out, "shared search", value.shared_error);
-    warning(out, "shared context", value.shared_context_error);
+    warning(out, "search", value.shared_error);
+    warning(out, "context", value.shared_context_error);
     for message in value.freshness_warnings {
-        warning(out, "local indexing", Some(message));
+        warning(out, "indexing", Some(message));
     }
     if let Some(notice) = value.notice {
         line(out, &safe(notice));
@@ -458,8 +449,8 @@ mod tests {
                 shared: None,
             },
         };
-        assert_eq!(origin(Some("own-node"), Some(&lookup)), "local / own-node");
-        assert_eq!(origin(Some("peer"), None), "node peer (index unspecified)");
-        assert_eq!(origin(None, None), "index unspecified");
+        assert_eq!(origin(Some("own-node"), Some(&lookup)), "machine own-node");
+        assert_eq!(origin(Some("peer"), None), "machine peer");
+        assert_eq!(origin(None, None), "machine unspecified");
     }
 }

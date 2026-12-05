@@ -31,7 +31,7 @@ pub(crate) struct Lookup {
 }
 
 impl Row {
-    /// Shared rows name their publishing node; rows read from local silver do not.
+    /// Keep the source machine in every lookup so chat identities remain unambiguous.
     fn new(mut chat: Chat) -> Self {
         let lookup = chat.first_message_id.take().map(|id| Lookup {
             view: crate::search_results::lookup::View {

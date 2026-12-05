@@ -327,7 +327,7 @@ impl Inventory {
                         .any(|id| !selected.contains(id))
                 })
         {
-            return Err("include required shared servers in the deployment selection".into());
+            return Err("include required Mash servers in the deployment selection".into());
         }
         Ok(selected)
     }
@@ -416,7 +416,7 @@ impl Inventory {
         let mut servers = HashSet::new();
         for (_, service, _) in self.servers() {
             if ids.contains(service.id.as_str()) || !servers.insert(service.id.as_str()) {
-                return Err("fleet shared servers require IDs unique among all targets".into());
+                return Err("fleet Mash servers require IDs unique among all targets".into());
             }
         }
         if self.machines.iter().any(|machine| {
@@ -426,7 +426,7 @@ impl Inventory {
                 .iter()
                 .any(|id| !servers.contains(id.as_str()))
         }) {
-            return Err("fleet dependency names an unknown shared server".into());
+            return Err("fleet dependency names an unknown Mash server".into());
         }
         Ok(())
     }

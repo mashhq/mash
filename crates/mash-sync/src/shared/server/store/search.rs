@@ -76,7 +76,7 @@ impl Store {
                 };
                 if dense && searched && !views.searchable(&self.views, &node) {
                     return Err(AppError::shared(
-                        "shared views are stale, incomplete or incompatible; republish from nodes or restart the API with --replay-views",
+                        "the search index is stale, incomplete or incompatible; restart mash-server with --replay-views to rebuild it from retained history",
                     ));
                 }
                 Ok(Some((node_id, searched)))
@@ -105,7 +105,7 @@ impl Store {
         let searchable = self.searchable_nodes(identity, &input, !exact).await?;
         if !searchable.initialized && exact && !input.exclude_self {
             return Err(AppError::shared(
-                "shared lexical index has not been initialized; run mash index",
+                "the word-search index has not been initialized; run mash index",
             ));
         }
         let mut candidates = self

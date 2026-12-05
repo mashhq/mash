@@ -39,7 +39,7 @@ pub struct Request {
     pub provider: Vec<Provider>,
     #[arg(
         long,
-        help = "Only chats from this machine of the shared index, by node ID (repeatable)"
+        help = "Only chats from the named machine, by node ID (repeatable)"
     )]
     #[serde(deserialize_with = "crate::search_filter::one_or_many")]
     pub node: Vec<String>,

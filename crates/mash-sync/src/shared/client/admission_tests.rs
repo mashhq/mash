@@ -84,7 +84,7 @@ async fn admission_deadline_expires_without_sending_or_exposing_request_metadata
         error
             .error
             .message
-            .starts_with("the shared index at 127.0.0.1:"),
+            .starts_with("the Mash service at 127.0.0.1:"),
         "{}",
         error.error.message
     );

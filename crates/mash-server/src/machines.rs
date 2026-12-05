@@ -45,9 +45,9 @@ pub async fn add_node(path: &Path, node: &str, api_url: &str) -> Result<(), AppE
             "join": join,
             "expires_in_hours": enrollment::JOIN_LIFETIME / 3600,
             "next": if new_group {
-                "This group is new to the server: restart mash-server so it accepts machines in it. Then, on that machine, run `mash init --join` with the join value, or paste it into Join a shared index in Mash. It works once, for 24 hours, and contains the machine's credential: pass it privately."
+                "This group is new to the server: restart mash-server so it accepts machines in it. Then, on that machine, run `mash init --join` with the join value, or paste it into Join a Mash server in Mash. It works once, for 24 hours, and contains the machine's credential: pass it privately."
             } else {
-                "On that machine, run `mash init --join` with the join value, or paste it into Join a shared index in Mash. A running server accepts it without a restart. It works once, for 24 hours, and contains the machine's credential: pass it privately."
+                "On that machine, run `mash init --join` with the join value, or paste it into Join a Mash server in Mash. A running server accepts it without a restart. It works once, for 24 hours, and contains the machine's credential: pass it privately."
             },
         }),
     )
@@ -86,7 +86,7 @@ pub fn add_admin(path: &Path, name: &str) -> Result<(), AppError> {
         &serde_json::json!({
             "admin_key": name,
             "key": key,
-            "next": "In Mash on the machine you manage from, open Settings, then Shared index, then Manage this server, and paste this key. It is shown only now and lets its holder add, remove and replace machines: keep it in a password manager and pass it privately. Run with --revoke-admin to stop accepting it.",
+            "next": "In Mash on the machine you manage from, open Machines, then Manage this server, and paste this key. It is shown only now and lets its holder add, remove and replace machines: keep it in a password manager and pass it privately. Run with --revoke-admin to stop accepting it.",
         }),
     )
 }

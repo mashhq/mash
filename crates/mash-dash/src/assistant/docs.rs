@@ -85,7 +85,7 @@ const GUIDES: [(&str, &str, &str); 24] = [
     ),
     (
         "shared-index",
-        "Set up a shared index",
+        "Connect machines to one Mash service",
         include_str!("../../../../docs/shared-index.md"),
     ),
     (
@@ -359,7 +359,7 @@ mod tests {
     fn the_guides_are_found_by_what_they_are_about() {
         assert!(sections().len() > 40);
         let found = look_up("install qdrant", "");
-        assert!(found.contains("mash qdrant install"), "{found}");
+        assert!(found.contains("Docker Compose stack"), "{found}");
         // What matches best comes first, and its page is named for a link.
         assert!(look_up("export a transcript", "").contains("(page dashboard)"));
         assert!(look_up("zzqqxx", "").contains("say nothing that matches"));
@@ -406,8 +406,8 @@ mod tests {
     #[test]
     fn shared_use_and_setup_guides_are_available() {
         assert!(page("search-across-machines") && page("shared-index"));
-        assert!(look_up("", "search-across-machines").contains("--shared"));
+        assert!(look_up("", "search-across-machines").contains("--node"));
         assert!(look_up("", "search-across-machines").contains("--local"));
-        assert!(look_up("", "shared-index").contains("mash-server --setup --add-node"));
+        assert!(look_up("", "shared-index").contains("docker compose run --rm --no-deps mash"));
     }
 }

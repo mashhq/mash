@@ -18,7 +18,7 @@ const SEARCH_PREVIEW_BYTES: usize = 2 * PREVIEW_BYTES;
 const READER_BYTES: usize = 64 * 1024;
 
 fn invalid() -> AppError {
-    AppError::shared("invalid shared index HTTP response")
+    AppError::shared("invalid Mash service HTTP response")
 }
 
 pub(super) async fn read<T: DeserializeOwned + Send + 'static>(

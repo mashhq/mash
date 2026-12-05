@@ -133,7 +133,7 @@ fn server_name(request: &reqwest::RequestBuilder) -> String {
 
 fn timed_out(server: &str) -> AppError {
     AppError::shared(format!(
-        "the shared index at {server} did not answer in time; it may be busy, so try again shortly"
+        "the Mash service at {server} did not answer in time; it may be busy, so try again shortly"
     ))
 }
 
@@ -180,7 +180,7 @@ async fn response_admitted<T: serde::de::DeserializeOwned + Send + 'static>(
                 .capacity(admission)
                 .acquire()
                 .await
-                .map_err(|_| AppError::shared("shared index HTTP admission is unavailable"))?;
+                .map_err(|_| AppError::shared("Mash service HTTP admission is unavailable"))?;
             admitted = true;
             tracing::Span::current().record("queue_ms", crate::progress::milliseconds(started));
             // Keep transport/retry state off the nested CLI/MCP indexing future.
@@ -234,7 +234,7 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
                 timed_out(server)
             } else {
                 AppError::shared(format!(
-                    "could not reach the shared index at {server}; check its address and the network"
+                    "could not reach the Mash service at {server}; check its address and the network"
                 ))
             }
         })?;
@@ -291,25 +291,25 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
                     408 | 504 => {
                         "shared query exceeded its time budget; narrow the query or choose a smaller node"
                     }
-                    _ => "shared query failed; inspect `mash status --shared`",
+                    _ => "shared query failed; inspect `mash status`",
                 };
                 let mut error = AppError::shared(message);
                 error.error.retryable = matches!(status.as_u16(), 408 | 504);
                 return Err(error);
             }
             let message = match status.as_u16() {
-                409 if search => "shared index changed while searching; retry the search",
+                409 if search => "Mash service changed while searching; retry the search",
                 401 | 403 => {
-                    "shared index authorization failed; check node token and group configuration"
+                    "Mash service authorization failed; check node token and group configuration"
                 }
                 409 => {
-                    "shared index revision or node identity conflict; retry indexing or choose a new node_id"
+                    "Mash service revision or node identity conflict; retry indexing or choose a new node_id"
                 }
-                400 | 413 | 422 => "shared index rejected invalid or oversized data",
+                400 | 413 | 422 => "Mash service rejected invalid or oversized data",
                 503 => {
-                    "shared index service is unavailable or mutation capacity is busy; inspect `mash status --shared` activity for the active node, phase and progress before retrying"
+                    "Mash service service is unavailable or mutation capacity is busy; inspect `mash status` activity for the active node, phase and progress before retrying"
                 }
-                _ => "shared index service is unavailable; retry later",
+                _ => "Mash service service is unavailable; retry later",
             };
             let mut error = AppError::shared(message);
             error.error.retryable = !matches!(status.as_u16(), 400 | 401 | 403 | 413 | 422);
@@ -363,11 +363,11 @@ pub async fn events(config: &SharedConfig) -> Result<reqwest::Response, AppError
     let response = request(config, reqwest::Method::GET, Endpoint::Events)?
         .send()
         .await
-        .map_err(|_| AppError::shared("could not reach the shared index for live changes"))?;
+        .map_err(|_| AppError::shared("could not reach the Mash service for live changes"))?;
     if response.status().is_success() {
         Ok(response)
     } else {
-        Err(AppError::shared("the shared index offers no live changes"))
+        Err(AppError::shared("the Mash service offers no live changes"))
     }
 }
 
@@ -407,7 +407,7 @@ struct QueryBody<'a> {
     request: &'a crate::silver_query::Request,
 }
 
-/// Run a typed, read-only query against shared silver.
+/// Run a typed, read-only query against canonical history in the service.
 pub async fn query(
     config: &SharedConfig,
     node: Option<&str>,

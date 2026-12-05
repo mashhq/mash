@@ -2,7 +2,7 @@
 name = "mash-server"
 version.workspace = true
 edition = "2024"
-description = "The authenticated HTTP service for Mash's shared index"
+description = "The authenticated HTTP service for Mash history, search and analytics"
 license = "MIT OR Apache-2.0"
 publish = false
 
