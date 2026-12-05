@@ -83,20 +83,22 @@ impl<'a> Reader<'a> {
     pub fn messages(
         &mut self,
         selection: Option<&super::Selection>,
+        scope: Option<&super::SnapshotScope>,
     ) -> Result<Vec<Message>, AppError> {
         let source_id = self.source.to_owned();
         let policy = self.policy;
-        let sql = match selection {
-            Some(_) => super::selection::MESSAGES,
-            None => {
+        let sql = match (selection, scope) {
+            (_, Some(_)) => super::scope::MESSAGES,
+            (Some(_), _) => super::selection::MESSAGES,
+            (None, None) => {
                 "SELECT id,chat_id,turn_id,ordinal,role,content,created_at,search_projection FROM messages m WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=m.chat_id) ORDER BY id"
             }
         };
-        let parameters = selection
-            .map(|selection| {
-                serde_json::to_string(selection).map_err(|error| AppError::usage(error.to_string()))
-            })
-            .transpose()?;
+        let parameters = scope
+            .map(serde_json::to_string)
+            .or_else(|| selection.map(serde_json::to_string))
+            .transpose()
+            .map_err(|error| AppError::usage(error.to_string()))?;
         let bound = parameters
             .as_ref()
             .map_or_default(|value| vec![value.as_str(), source_id.as_str()]);
@@ -115,10 +117,27 @@ impl<'a> Reader<'a> {
         })
     }
 
-    pub fn turns(&mut self) -> Result<Vec<Turn>, AppError> {
+    pub fn excluded_undated(&self, scope: Option<&super::SnapshotScope>) -> Result<u64, AppError> {
+        let Some(scope) = scope.filter(|scope| scope.start.is_some() || scope.end.is_some()) else {
+            return Ok(0);
+        };
+        let scope =
+            serde_json::to_string(scope).map_err(|error| AppError::usage(error.to_string()))?;
+        self.connection.query_row(
+            "SELECT count(*) FROM json_each(?1,'$.chats') selected CROSS JOIN messages m
+             ON m.chat_id=selected.value->>'$.chat_id'
+             WHERE m.created_at IS NULL
+             AND NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=m.chat_id)
+             AND (json_extract(?1,'$.turns') IS NULL OR (m.chat_id,m.turn_id) IN
+             (SELECT value->>'$.chat_id',value->>'$.turn_id' FROM json_each(?1,'$.turns') WHERE value->>'$.source_id'=?2))",
+            [&scope, self.source], |row| row.get::<_, u32>(0),
+        ).map(u64::from).map_err(AppError::database)
+    }
+
+    pub fn turns(&mut self, ids: Option<&str>) -> Result<Vec<Turn>, AppError> {
         let source_id = self.source.to_owned();
-        let sql = "SELECT id,chat_id,boundary,closed,created_at,updated_at FROM turns u WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=u.chat_id) ORDER BY id";
-        self.query(sql, |row| {
+        let sql = "SELECT id,chat_id,boundary,closed,created_at,updated_at FROM turns u WHERE NOT EXISTS (SELECT 1 FROM tombstones t WHERE t.chat_id=u.chat_id) AND (?1 IS NULL OR u.id IN (SELECT value FROM json_each(?1))) ORDER BY id";
+        self.query_parameters(sql, [ids], |row| {
             Ok(Turn {
                 source_id: source_id.clone(),
                 id: row.get(0)?,
@@ -131,13 +150,14 @@ impl<'a> Reader<'a> {
         })
     }
 
-    pub fn memories(&mut self) -> Result<Vec<Memory>, AppError> {
+    pub fn memories(&mut self, messages: Option<&str>) -> Result<Vec<Memory>, AppError> {
         let source_id = self.source.to_owned();
         let policy = self.policy;
         let sql = format!(
-            "SELECT r.id,r.kind,r.scope,r.revision,v.body,v.recorded_at FROM {CURRENT_RECORDS} ORDER BY r.id"
+            "SELECT r.id,r.kind,r.scope,r.revision,v.body,v.recorded_at FROM {CURRENT_RECORDS}
+             AND (?1 IS NULL OR EXISTS (SELECT 1 FROM record_evidence selected WHERE selected.record_id=r.id AND selected.revision=r.revision AND selected.message_id IN (SELECT value FROM json_each(?1)))) ORDER BY r.id"
         );
-        self.query(&sql, |row| {
+        self.query_parameters(&sql, [messages], |row| {
             let body: crate::records::Body = serde_json::from_str(&row.get::<_, String>(4)?)
                 .map_err(|error| {
                     rusqlite::Error::FromSqlConversionFailure(
@@ -158,13 +178,13 @@ impl<'a> Reader<'a> {
         })
     }
 
-    pub fn evidence(&mut self) -> Result<Vec<Evidence>, AppError> {
+    pub fn evidence(&mut self, messages: Option<&str>) -> Result<Vec<Evidence>, AppError> {
         let source_id = self.source.to_owned();
         let policy = self.policy;
         let sql = format!(
-            "SELECT e.record_id,e.revision,e.chat_id,e.message_id,e.quote FROM record_evidence e JOIN (SELECT r.id,r.revision FROM {CURRENT_RECORDS}) current ON current.id=e.record_id AND current.revision=e.revision ORDER BY e.record_id,e.position"
+            "SELECT e.record_id,e.revision,e.chat_id,e.message_id,e.quote FROM record_evidence e JOIN (SELECT r.id,r.revision FROM {CURRENT_RECORDS}) current ON current.id=e.record_id AND current.revision=e.revision WHERE (?1 IS NULL OR e.message_id IN (SELECT value FROM json_each(?1))) ORDER BY e.record_id,e.position"
         );
-        self.query(&sql, |row| {
+        self.query_parameters(&sql, [messages], |row| {
             Ok(Evidence {
                 source_id: source_id.clone(),
                 record_id: row.get(0)?,

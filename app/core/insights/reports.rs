@@ -50,6 +50,8 @@ impl Action {
 pub struct Definition {
     #[serde(default)]
     pub scope: super::Scope,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<crate::analytics::SnapshotScope>,
     pub name: String,
     pub collection: String,
     pub sql: Option<String>,

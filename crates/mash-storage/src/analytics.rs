@@ -1,9 +1,13 @@
 //! A complete, bounded read-only snapshot of canonical silver for analytics.
 mod reading;
+mod scope;
+#[cfg(test)]
+mod scope_tests;
 mod selection;
 #[cfg(test)]
 mod tests;
 mod types;
+pub use scope::SnapshotScope;
 pub use selection::{ChatRef, Selection, Text, TurnRef};
 pub use types::*;
 
@@ -37,7 +41,7 @@ pub fn snapshot_on(
     node: &str,
     policy: redaction::Policy,
 ) -> Result<Snapshot, AppError> {
-    snapshot_with_selection(connection, node, policy, None)
+    snapshot_with_selection(connection, node, policy, None, None)
 }
 
 /// Read selected canonical dialogue for analysis. Message content uses silver's
@@ -65,7 +69,22 @@ pub fn snapshot_selected_on(
     selection: &Selection,
 ) -> Result<Snapshot, AppError> {
     selection.validate()?;
-    snapshot_with_selection(connection, node, policy, Some(selection))
+    snapshot_with_selection(connection, node, policy, Some(selection), None)
+}
+
+pub fn snapshot_scoped(
+    database: &Path,
+    node: &str,
+    policy: redaction::Policy,
+    scope: &SnapshotScope,
+) -> Result<Snapshot, AppError> {
+    scope.validate()?;
+    let mut connection = Connection::open_with_flags(
+        database,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(AppError::database)?;
+    snapshot_with_selection(&mut connection, node, policy, None, Some(scope))
 }
 
 fn snapshot_with_selection(
@@ -73,6 +92,7 @@ fn snapshot_with_selection(
     node: &str,
     policy: redaction::Policy,
     selection: Option<&Selection>,
+    scope: Option<&SnapshotScope>,
 ) -> Result<Snapshot, AppError> {
     connection
         .busy_timeout(Duration::from_secs(5))
@@ -85,7 +105,7 @@ fn snapshot_with_selection(
     connection
         .progress_handler(10_000, Some(move || started.elapsed() > TIMEOUT))
         .map_err(AppError::database)?;
-    let result = read_transaction(connection, node, policy, selection);
+    let result = read_transaction(connection, node, policy, selection, scope);
     connection
         .progress_handler(0, None::<fn() -> bool>)
         .map_err(AppError::database)?;
@@ -97,6 +117,7 @@ fn read_transaction(
     node: &str,
     policy: redaction::Policy,
     selection: Option<&Selection>,
+    scope: Option<&SnapshotScope>,
 ) -> Result<Snapshot, AppError> {
     let transaction = connection.transaction().map_err(AppError::database)?;
     let schema_version: i64 = transaction
@@ -134,10 +155,34 @@ fn read_transaction(
     let mut reader = reading::Reader::new(&transaction, &id, policy);
     let chats = reader.chats()?;
     let resolved = selection.map(|selection| selection.for_metadata(&chats));
-    let messages = reader.messages(resolved.as_ref())?;
-    let turns = reader.turns()?;
-    let memories = reader.memories()?;
-    let evidence = reader.evidence()?;
+    let resolved_scope = scope.map(|scope| scope.resolved(&chats));
+    let excluded_undated_messages = reader.excluded_undated(resolved_scope.as_ref())?;
+    let messages = reader.messages(resolved.as_ref(), resolved_scope.as_ref())?;
+    let selected_messages = scope
+        .map(|_| {
+            serde_json::to_string(
+                &messages
+                    .iter()
+                    .map(|message| &message.id)
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .transpose()
+        .map_err(|error| AppError::usage(error.to_string()))?;
+    let selected_turns = scope
+        .map(|_| {
+            serde_json::to_string(
+                &messages
+                    .iter()
+                    .filter_map(|message| message.turn_id.as_ref())
+                    .collect::<std::collections::BTreeSet<_>>(),
+            )
+        })
+        .transpose()
+        .map_err(|error| AppError::usage(error.to_string()))?;
+    let turns = reader.turns(selected_turns.as_deref())?;
+    let memories = reader.memories(selected_messages.as_deref())?;
+    let evidence = reader.evidence(selected_messages.as_deref())?;
     let record_revision = digest(&(&memories, &evidence))?;
     let mut snapshot = Snapshot {
         format_version: 1,
@@ -155,7 +200,12 @@ fn read_transaction(
         turns,
         memories,
         evidence,
+        scope: scope.cloned(),
+        excluded_undated_messages,
     };
+    if scope.is_some() {
+        scope::restrict_metadata(&mut snapshot);
+    }
     snapshot.snapshot_id = match selection {
         Some(selection) => digest(&(selection, &snapshot))?,
         None => digest(&snapshot)?,
@@ -186,8 +236,18 @@ impl Snapshot {
             turns: Vec::new(),
             memories: Vec::new(),
             evidence: Vec::new(),
+            scope: None,
+            excluded_undated_messages: 0,
         };
         for snapshot in snapshots {
+            result.excluded_undated_messages += snapshot.excluded_undated_messages;
+            if result.sources.is_empty() {
+                result.scope.clone_from(&snapshot.scope);
+            } else if result.scope != snapshot.scope {
+                return Err(AppError::usage(
+                    "analytics sources have incompatible selections",
+                ));
+            }
             result.sources.extend(snapshot.sources);
             result.chats.extend(snapshot.chats);
             result.messages.extend(snapshot.messages);

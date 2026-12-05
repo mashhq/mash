@@ -1,6 +1,6 @@
 use super::*;
 
-fn fixture() -> (tempfile::TempDir, std::path::PathBuf, Connection) {
+pub(super) fn fixture() -> (tempfile::TempDir, std::path::PathBuf, Connection) {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("silver.sqlite3");
     let mut connection = Connection::open(&path).unwrap();
@@ -19,6 +19,9 @@ fn analytics_source_is_complete_canonical_and_stable() {
     let encoded = serde_json::to_string(&first).unwrap();
     assert!(!encoded.contains("/private/bronze"));
     assert!(!encoded.contains("source_path"));
+    let value = serde_json::to_value(&first).unwrap();
+    assert!(value.get("scope").is_none());
+    assert!(value.get("excluded_undated_messages").is_none());
     assert_eq!(
         first.snapshot_id,
         snapshot(&path, "machine", redaction::Policy::ON)
@@ -393,6 +396,7 @@ fn analytics_selected_uses_silver_dialogue_without_decoding_tool_bodies() {
         "local",
         redaction::Policy::ON,
         Some(&Selection::default()),
+        None,
     )
     .unwrap();
     assert_eq!(selected.messages.len(), 1);

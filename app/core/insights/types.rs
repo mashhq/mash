@@ -41,6 +41,8 @@ pub struct Catalog {
 pub struct Query {
     #[serde(default, skip_serializing)]
     pub scope: Scope,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<crate::analytics::SnapshotScope>,
     pub sql: String,
     #[serde(default)]
     pub parameters: BTreeMap<String, Scalar>,
@@ -216,7 +218,7 @@ pub struct ResultSet {
 #[serde(deny_unknown_fields)]
 #[serde(untagged)]
 pub enum Provenance {
-    Query(QueryProvenance),
+    Query(Box<QueryProvenance>),
     Analysis(Box<super::analysis::Provenance>),
 }
 
@@ -228,6 +230,18 @@ pub struct QueryProvenance {
     pub sql: String,
     pub parameters: BTreeMap<String, Scalar>,
     pub executed_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<crate::analytics::SnapshotScope>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub excluded_undated_messages: u64,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "Serde skip predicates receive references"
+)]
+pub(super) fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 
 #[derive(Serialize)]

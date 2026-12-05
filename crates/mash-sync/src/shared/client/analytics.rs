@@ -53,3 +53,11 @@ async fn receive(
     })
     .await
 }
+
+pub async fn source_scoped(
+    config: &SharedConfig,
+    scope: &mash_storage::analytics::SnapshotScope,
+) -> Result<mash_storage::analytics::Snapshot, AppError> {
+    scope.validate()?;
+    receive(request(config, reqwest::Method::POST, Endpoint::AnalyticsScope)?.json(scope)).await
+}

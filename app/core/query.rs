@@ -9,6 +9,20 @@ pub(super) async fn run(
     models: &Path,
 ) -> Result<Response, AppError> {
     match operation {
+        Operation::AnalyticsSource {
+            shared,
+            scope: Some(selection),
+            ..
+        } => {
+            let scope = if shared {
+                super::insights::Scope::Shared
+            } else {
+                super::insights::Scope::Local
+            };
+            super::insights::source_scoped(configuration, database, scope, Some(selection))
+                .await
+                .map(Response::AnalyticsSource)
+        }
         Operation::Analytics(request) => {
             super::insights::run_with_models(configuration, database, models, request)
                 .await
@@ -17,6 +31,7 @@ pub(super) async fn run(
         Operation::AnalyticsSource {
             shared,
             selection: Some(selection),
+            scope: None,
         } => {
             let scope = if shared {
                 super::insights::Scope::Shared
@@ -30,6 +45,7 @@ pub(super) async fn run(
         Operation::AnalyticsSource {
             shared,
             selection: None,
+            scope: None,
         } => {
             if shared {
                 return crate::shared::client::analytics::source(required_shared(configuration)?)

@@ -66,6 +66,38 @@ fn analytics_embeddings_cli_rejects_empty_input_before_models() {
 }
 
 #[test]
+fn analytics_scope_cli_reads_all_roles_and_bounded_selection() {
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("silver.sqlite3");
+    let config = directory.path().join("config.toml");
+    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
+    let storage = mash_app::storage::Storage::open(&database).unwrap();
+    storage.connection.execute_batch("INSERT INTO chats(id,provider,title) VALUES('chat','codex','Example');
+        INSERT INTO messages(id,chat_id,ordinal,role,content_packed,created_at) VALUES
+        ('user-message','chat',0,'user','hello',100),('tool-message','chat',1,'tool','output',101);").unwrap();
+    let output = Command::cargo_bin("mash")
+        .unwrap()
+        .args([
+            "--config",
+            config.to_str().unwrap(),
+            "--db",
+            database.to_str().unwrap(),
+            "query",
+            "--analytics-scope",
+        ])
+        .write_stdin(r#"{"start":101,"end":102}"#)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let result: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(result["messages"].as_array().unwrap().len(), 1);
+    assert_eq!(result["messages"][0]["role"], "tool");
+    assert_eq!(result["scope"]["start"], 101);
+}
+
+#[test]
 fn analytics_source_cli_reads_complete_silver_without_models() {
     let directory = tempfile::tempdir().unwrap();
     let database = directory.path().join("silver.sqlite3");

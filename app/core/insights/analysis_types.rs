@@ -206,6 +206,10 @@ pub enum Operation {
 pub struct Provenance {
     pub operation: Operation,
     pub snapshot_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<crate::analytics::SnapshotScope>,
+    #[serde(default, skip_serializing_if = "super::super::types::is_zero")]
+    pub excluded_undated_messages: u64,
     pub sources: Vec<crate::analytics::Source>,
     pub executed_at: String,
     pub run_id: String,
@@ -323,6 +327,10 @@ pub struct Cluster {
 pub enum Result {
     Preview {
         snapshot_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<crate::analytics::SnapshotScope>,
+        #[serde(default, skip_serializing_if = "super::super::types::is_zero")]
+        excluded_undated_messages: u64,
         unit: Unit,
         text: Text,
         coverage: Coverage,
@@ -332,6 +340,10 @@ pub enum Result {
     },
     Prepare {
         snapshot_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<crate::analytics::SnapshotScope>,
+        #[serde(default, skip_serializing_if = "super::super::types::is_zero")]
+        excluded_undated_messages: u64,
         unit: Unit,
         text: Text,
         coverage: Coverage,

@@ -6,7 +6,7 @@
 )]
 pub(super) struct Query {
     /// SQL to run; the connection is read-only and bounded.
-    #[arg(long, required_unless_present_any = ["request", "analytics_source", "analytics_embeddings", "analytics_selection"], conflicts_with_all = ["request", "analytics_source", "analytics_embeddings", "analytics_selection"])]
+    #[arg(long, required_unless_present_any = ["request", "analytics_source", "analytics_embeddings", "analytics_selection", "analytics_scope"], conflicts_with_all = ["request", "analytics_source", "analytics_embeddings", "analytics_selection", "analytics_scope"])]
     pub(super) sql: Option<String>,
     /// Complete read-only canonical snapshot for Mash Insights, with source revisions.
     #[arg(long, conflicts_with_all = ["sql", "request", "limit", "node"])]
@@ -17,6 +17,9 @@ pub(super) struct Query {
     /// Internal canonical dialogue selection for Mash Insights.
     #[arg(long, hide = true, conflicts_with_all = ["sql", "request", "analytics_source", "analytics_embeddings", "limit", "node"])]
     pub(super) analytics_selection: bool,
+    /// Internal canonical SQL snapshot scope, supplied on stdin.
+    #[arg(long, hide = true, conflicts_with_all = ["sql", "request", "analytics_source", "analytics_embeddings", "analytics_selection", "limit", "node"])]
+    pub(super) analytics_scope: bool,
     /// Typed request as JSON, e.g.
     /// '{"target":"messages","filter":{"provider":"codex"},"limit":20}'.
     #[arg(long, conflicts_with = "sql")]
@@ -41,6 +44,10 @@ pub(super) fn embeddings() -> Result<mash_app::core::insights::embeddings::Input
 }
 
 pub(super) fn selection() -> Result<mash_app::analytics::Selection, crate::AppError> {
+    read_input(60 * 1024)
+}
+
+pub(super) fn scope() -> Result<mash_app::analytics::SnapshotScope, crate::AppError> {
     read_input(60 * 1024)
 }
 
