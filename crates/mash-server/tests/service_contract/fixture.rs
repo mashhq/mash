@@ -1,0 +1,195 @@
+use mash_app::shared::protocol::HistoryWindow;
+use mash_silver::ingestion::{Receipt, Upload};
+use serde::{Serialize, de::DeserializeOwned};
+use std::{
+    io::BufRead,
+    process::{Child, Stdio},
+    time::{Duration, Instant},
+};
+
+pub(super) const FIRST: &str = "fixture-first-machine-token-32-characters";
+pub(super) const SECOND: &str = "fixture-second-machine-token-32-characters";
+pub(super) const OTHER: &str = "fixture-other-group-token-32-characters";
+
+pub(super) struct Service {
+    child: Child,
+    root: tempfile::TempDir,
+    url: String,
+    group: String,
+    client: reqwest::Client,
+}
+
+#[derive(serde::Deserialize)]
+struct Listening {
+    listening: std::net::SocketAddr,
+}
+
+impl Service {
+    pub(super) fn start() -> Self {
+        let root = tempfile::tempdir().unwrap();
+        let group = format!(
+            "http-contract-{}",
+            root.path().file_name().unwrap().to_string_lossy()
+        );
+        let config = format!(
+            "version=1\nlisten='127.0.0.1:0'\n\
+             database_url_env='MASH_TEST_POSTGRES_URL'\n\
+             analytics_database_url_env='MASH_TEST_ANALYTICS_POSTGRES_URL'\n\
+             qdrant_url_env='MASH_TEST_QDRANT_URL'\n\
+             qdrant_grpc_url_env='MASH_TEST_QDRANT_GRPC_URL'\n\
+             data_dir={data:?}\n\
+             [views.build]\nrepresentations='lexical-only'\n\
+             [[nodes]]\ngroup_id={group:?}\nnode_id='first'\ntoken_env='MASH_HTTP_FIRST'\n\
+             [[nodes]]\ngroup_id={group:?}\nnode_id='second'\ntoken_env='MASH_HTTP_SECOND'\n\
+             [[nodes]]\ngroup_id={other:?}\nnode_id='first'\ntoken_env='MASH_HTTP_OTHER'\n",
+            data = root.path().join("service").to_str().unwrap(),
+            other = format!("{group}-other")
+        );
+        std::fs::write(root.path().join("server.toml"), config).unwrap();
+        let child = Self::spawn(root.path());
+        let mut service = Self {
+            child,
+            root,
+            url: String::new(),
+            group,
+            client: reqwest::Client::builder()
+                .timeout(Duration::from_secs(30))
+                .build()
+                .unwrap(),
+        };
+        service.await_ready();
+        service
+    }
+
+    fn spawn(root: &std::path::Path) -> Child {
+        for name in [
+            "MASH_TEST_POSTGRES_URL",
+            "MASH_TEST_ANALYTICS_POSTGRES_URL",
+            "MASH_TEST_QDRANT_URL",
+            "MASH_TEST_QDRANT_GRPC_URL",
+        ] {
+            assert!(std::env::var_os(name).is_some(), "set {name}");
+        }
+        std::process::Command::new(
+            std::env::var_os("MASH_TEST_SERVER_BINARY")
+                .expect("set MASH_TEST_SERVER_BINARY to the current mash-server binary"),
+        )
+        .arg("--server-config")
+        .arg(root.join("server.toml"))
+        .env("MASH_HTTP_FIRST", FIRST)
+        .env("MASH_HTTP_SECOND", SECOND)
+        .env("MASH_HTTP_OTHER", OTHER)
+        .env("MASH_TEST_EXIT_WITH_STDIN", "1")
+        .env_remove("MASH_TRACE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap()
+    }
+
+    fn await_ready(&mut self) {
+        let stderr = self.child.stderr.take().unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for line in std::io::BufReader::new(stderr).lines() {
+                let _ = sender.send(line.unwrap());
+            }
+        });
+        let deadline = Instant::now() + Duration::from_secs(120);
+        let mut startup = Vec::new();
+        loop {
+            let line = receiver
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .unwrap_or_else(|error| panic!("service startup {error}: {startup:?}"));
+            if let Ok(listening) = serde_json::from_str::<Listening>(&line) {
+                self.url = format!("http://{}", listening.listening);
+                return;
+            }
+            startup.push(line);
+        }
+    }
+
+    pub(super) fn restart(&mut self) {
+        self.child.kill().unwrap();
+        self.child.wait().unwrap();
+        self.child = Self::spawn(self.root.path());
+        self.await_ready();
+    }
+
+    pub(super) async fn post<T: Serialize>(
+        &self,
+        route: &str,
+        token: &str,
+        body: &T,
+    ) -> reqwest::Response {
+        self.client
+            .post(format!("{}/v1/{route}", self.url))
+            .bearer_auth(token)
+            .json(body)
+            .send()
+            .await
+            .unwrap()
+    }
+
+    pub(super) async fn json<T: Serialize, R: DeserializeOwned>(
+        &self,
+        route: &str,
+        token: &str,
+        body: &T,
+    ) -> R {
+        let response = self.post(route, token, body).await;
+        let status = response.status();
+        let text = response.text().await.unwrap();
+        assert!(status.is_success(), "{route} {status}: {text}");
+        serde_json::from_str(&text).unwrap_or_else(|error| panic!("{route}: {error}: {text}"))
+    }
+
+    pub(super) async fn upload(&self, token: &str, upload: &Upload) -> Receipt {
+        let receipt = self.json("ingestion", token, upload).await;
+        upload.verify_receipt(&receipt).unwrap();
+        receipt
+    }
+
+    pub(super) async fn chat(&self, token: &str, offset: u32, limit: u32) -> HistoryWindow {
+        self.json(
+            "chat",
+            token,
+            &mash_app::shared::protocol::ChatPage {
+                node_id: "first".into(),
+                chat_id: "conversation".into(),
+                offset,
+                limit,
+            },
+        )
+        .await
+    }
+
+    pub(super) async fn cleanup(&self) {
+        let url = std::env::var("MASH_TEST_QDRANT_URL").unwrap();
+        for group in [&self.group, &format!("{}-other", self.group)] {
+            for suffix in ["state", "messages"] {
+                let response = self
+                    .client
+                    .delete(format!(
+                        "{url}/collections/mash_views_{}_{suffix}",
+                        blake3::hash(group.as_bytes()).to_hex()
+                    ))
+                    .send()
+                    .await
+                    .unwrap();
+                assert!(
+                    response.status().is_success()
+                        || response.status() == reqwest::StatusCode::NOT_FOUND
+                );
+            }
+        }
+    }
+}
+
+impl Drop for Service {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
