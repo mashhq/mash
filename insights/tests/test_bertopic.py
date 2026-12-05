@@ -151,6 +151,19 @@ def test_label_only_changes_preserve_fit_and_signatures(prepared, installed):
     assert len(hidden.charts) == 2
 
 
+def test_keyword_diversity_preserves_fit_and_signatures(prepared, installed):
+    result = topics(prepared, options(), batch(prepared))
+    diverse = topics(prepared, options(keyword_diversity=0.7), batch(prepared))
+    assert diverse.topic_weights == result.topic_weights
+    assert diverse.provenance.request.controls.keyword_diversity == 0.7
+    assert [topic.signature for topic in diverse.topics] == [
+        topic.signature for topic in result.topics
+    ]
+    assert [topic.keywords for topic in diverse.topics] != [
+        topic.keywords for topic in result.topics
+    ]
+
+
 def test_automatic_outliers_and_repeatability(prepared, installed):
     request = options(min_cluster_size=3, min_samples=2).model_copy(
         update={"topic_count": "auto"}

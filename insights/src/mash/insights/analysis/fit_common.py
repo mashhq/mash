@@ -6,20 +6,64 @@ from uuid import uuid4
 
 import numpy as np
 import sklearn
+from numpy.typing import NDArray
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 
 from ..errors import AnalyticsError
 from .cleaning import display_mask
+from .controls import AnalysisControls
 from .models import AnalysisOptions, AnalysisProvenance, PreparedAnalysis, TopicTerm
 
 
-def terms(components, words, contents: list[str], options: AnalysisOptions):
-    allowed = display_mask(list(words), contents, options.controls)
+def ranked_terms(
+    scores: NDArray[np.float64],
+    words: NDArray[np.str_],
+    contents: list[str],
+    controls: AnalysisControls,
+    *,
+    limit: int,
+) -> list[int]:
+    """Select lexical MMR terms, retaining stable weight order to break ties.
+
+    Relevance is the original weight divided by the largest eligible weight.
+    Redundancy is maximum token-set Jaccard similarity to a selected term.
+    The first term always has the largest eligible weight. Later terms maximize
+    (1 - diversity) * relevance - diversity * redundancy. This changes only
+    displayed selection and order, never fitted weights or assignments.
+    """
+    allowed = display_mask(list(words), contents, controls)
     order = [
-        index
-        for index in np.argsort(-components, kind="stable")
-        if components[index] > 0 and allowed[index]
+        int(index)
+        for index in np.argsort(-scores, kind="stable")
+        if scores[index] > 0 and allowed[index]
     ]
+    diversity = controls.keyword_diversity
+    if not diversity or len(order) < 2:
+        return order[:limit]
+    tokens = [set(str(words[index]).casefold().split()) for index in order]
+    relevance = scores[order] / scores[order[0]]
+    redundancy = np.zeros(len(order))
+    used = np.zeros(len(order), dtype=bool)
+    selected = []
+    candidate = 0
+    for _ in range(min(limit, len(order))):
+        selected.append(order[candidate])
+        overlap = np.array(
+            [
+                len(term & tokens[candidate]) / len(term | tokens[candidate])
+                for term in tokens
+            ]
+        )
+        redundancy = np.maximum(redundancy, overlap)
+        used[candidate] = True
+        ranking = (1 - diversity) * relevance - diversity * redundancy
+        ranking[used] = -np.inf
+        candidate = int(np.argmax(ranking))
+    return selected
+
+
+def terms(components, words, contents: list[str], options: AnalysisOptions):
+    order = ranked_terms(components, words, contents, options.controls, limit=25)
     total = components.sum()
     measured = (
         [
