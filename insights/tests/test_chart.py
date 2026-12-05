@@ -175,3 +175,52 @@ def test_temporal_line_uses_true_utc_time_spacing(snapshot):
         next(scale for scale in compiled["scales"] if scale["name"] == "x")["type"]
         == "utc"
     )
+    assert "point" not in spec["mark"]
+
+
+@pytest.mark.parametrize("x", ["'2026-12-03'", "DATE '2026-12-03'", "3"])
+def test_single_observation_line_has_visible_point_and_tooltip(snapshot, x):
+    with connect(snapshot=snapshot) as session:
+        result = session.sql(f"SELECT {x} AS day, 1 AS prompts")
+    chart = result.chart(kind="line", x="day", y="prompts")
+    specification = chart.to_dict()
+    assert specification["mark"]["point"]["filled"] is True
+    assert specification["data"]["values"][0]["__mash_row"] == 0
+    assert specification["usermeta"]["mash.insights"] == result.provenance.model_dump(
+        mode="json"
+    )
+    root = ElementTree.fromstring(chart.to_svg())
+    points = [
+        node for node in root.iter() if node.get("aria-roledescription") == "point"
+    ]
+    assert len(points) == 1
+    assert points[0].get("d") == "M4,0A4,4,0,1,1,-4,0A4,4,0,1,1,4,0"
+    assert "prompts: 1" in points[0].get("aria-label", "")
+
+
+def test_line_points_only_highlight_singleton_series_with_valid_coordinates(snapshot):
+    with connect(snapshot=snapshot) as session:
+        result = session.sql(
+            "SELECT * FROM (VALUES (1, 2, 'regular'), (2, 3, 'regular'), "
+            "(1, NULL, 'sparse'), (2, 4, 'sparse'), (NULL, 5, 'sparse'), "
+            "(1, NULL, 'missing')) AS data(x, y, agent)"
+        )
+    chart = result.chart(kind="line", x="x", y="y", color="agent")
+    assert chart.to_dict()["mark"]["point"]["size"] == {
+        "expr": "indexof([3], datum.__mash_row) >= 0 ? 64 : 0"
+    }
+    root = ElementTree.fromstring(chart.to_svg())
+    points = [
+        node
+        for node in root.iter()
+        if node.get("aria-roledescription") == "point" and node.get("d") != "M0,0"
+    ]
+    assert len(points) == 1
+    assert points[0].get("aria-label") == "x: 2; y: 4; agent: sparse"
+
+
+@pytest.mark.parametrize("rows", ["(1, NULL)", "(NULL, 1)"])
+def test_missing_line_coordinates_do_not_create_points(snapshot, rows):
+    with connect(snapshot=snapshot) as session:
+        result = session.sql(f"SELECT * FROM (VALUES {rows}) AS data(x, y)")
+    assert "point" not in result.chart(kind="line", x="x", y="y").to_dict()["mark"]

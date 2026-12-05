@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import TYPE_CHECKING, Literal
 
 import altair as alt
@@ -82,6 +83,32 @@ def scale(kind: FieldType) -> alt.Scale | alt.UndefinedType:
 
 def order(kind: FieldType) -> None | alt.UndefinedType:
     return None if kind in {"nominal", "ordinal"} else alt.Undefined
+
+
+def singleton_points(
+    rows: list[dict], spec: ChartSpec
+) -> alt.OverlayMarkDef | alt.UndefinedType:
+    if spec.type != "line":
+        return alt.Undefined
+    assert spec.y is not None
+    valid_rows = [
+        row for row in rows if row[spec.x] is not None and row[spec.y] is not None
+    ]
+    counts = Counter(row.get(spec.color) for row in valid_rows)
+    singleton_ids = [
+        row["__mash_row"] for row in valid_rows if counts[row.get(spec.color)] == 1
+    ]
+    if not singleton_ids:
+        return alt.Undefined
+    # A one-observation line has no segment to draw. Native point overlays keep
+    # its color, tooltip and row identity while other series keep their lines.
+    return alt.OverlayMarkDef(
+        filled=True,
+        size=alt.ExprRef(
+            expr=f"indexof({orjson.dumps(singleton_ids).decode()}, "
+            "datum.__mash_row) >= 0 ? 64 : 0"
+        ),
+    )
 
 
 def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
@@ -169,18 +196,19 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
         if horizontal:
             y_offset = alt.YOffset(field=literal_field(spec.color))
             offset = alt.Undefined
+    rows = [
+        {**dict(zip(columns, row, strict=True)), "__mash_row": index}
+        for index, row in enumerate(result.rows)
+    ]
     mark = alt.MarkDef(
         type=MARKS[spec.type],
         tooltip=True,
+        point=singleton_points(rows, spec),
         filled=True if cluster_map else alt.Undefined,
         size=90 if cluster_map else alt.Undefined,
         opacity=0.8 if cluster_map else alt.Undefined,
         orient="horizontal" if horizontal else alt.Undefined,
     )
-    rows = [
-        {**dict(zip(columns, row, strict=True)), "__mash_row": index}
-        for index, row in enumerate(result.rows)
-    ]
     if spec.type == "range_bar":
         x = x.title(None)
         y = y.title(None)
