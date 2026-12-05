@@ -30,6 +30,92 @@ fn start() -> Command {
     }
 }
 
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_archive_zero_interpretation_remains_unverified_after_unrelated_scan() {
+    use mash_silver::certificate::Completeness;
+    let (store, source, target, dir) = fixture().await;
+    ingest_source(&store, &source).await;
+    sqlx::query("UPDATE mash.source_contributions SET interpretation_version=0,stamp=jsonb_set(stamp,'{interpretation_version}','0') WHERE group_id=$1 AND node_id=$2")
+        .bind(&source.group_id).bind(&source.node_id).execute(&store.pool).await.unwrap();
+    sqlx::query("UPDATE mash.machines SET head=jsonb_set(head,'{source_silver,completeness}','\"unverified\"') WHERE group_id=$1 AND node_id=$2")
+        .bind(&source.group_id).bind(&source.node_id).execute(&store.pool).await.unwrap();
+    let path = dir.path().join("source.ndjson");
+    let manifest = store.export_archive(&source, &path).await.unwrap();
+    store
+        .import_archive(
+            &target,
+            &protocol::Import {
+                operation_id: "restore".into(),
+                digest: manifest.digest,
+            },
+            &path,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .head(&target)
+            .await
+            .unwrap()
+            .unwrap()
+            .source_silver
+            .unwrap()
+            .completeness,
+        Completeness::Unverified
+    );
+    for (index, command) in [
+        Command::StartScan {
+            scan: "unrelated".into(),
+            provider: Provider::ClaudeCode,
+            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+            authoritative: true,
+            cutoff_modified_ns: None,
+        },
+        Command::FinishScan {
+            scan: "unrelated".into(),
+            complete: true,
+        },
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        store
+            .ingest(
+                &target,
+                &Upload::new("new-installation".into(), index as u64 + 1, command).unwrap(),
+            )
+            .await
+            .unwrap();
+    }
+    assert_eq!(
+        store
+            .head(&target)
+            .await
+            .unwrap()
+            .unwrap()
+            .source_silver
+            .unwrap()
+            .completeness,
+        Completeness::Unverified
+    );
+    let retained:i32=sqlx::query_scalar("SELECT interpretation_version FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2").bind(&target.group_id).bind(&target.node_id).fetch_one(&store.pool).await.unwrap();
+    assert_eq!(retained, 0);
+    let mut invalid_stamp = stamp();
+    invalid_stamp.interpretation_version = 0;
+    let invalid = Upload::new(
+        "new-installation".into(),
+        3,
+        Command::ObserveSource {
+            scan: "unrelated".into(),
+            source: contribution(),
+            stamp: invalid_stamp,
+        },
+    );
+    assert!(invalid.is_err());
+    clean(&store, &target).await;
+}
+
 async fn ingest_source(store: &HistoryStore, identity: &Identity) {
     let bytes = b"A retained attachment";
     let digest = blake3::hash(bytes).to_hex().to_string();
