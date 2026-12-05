@@ -1553,16 +1553,14 @@ When one appears, update the crate if a fixed release exists. Add it to
 `ignore` in `deny.toml` only with the reason written beside it, and only when
 no fix exists or the affected code is not reachable from Mash.
 
-## Generated SQLite queries
+## PostgreSQL history queries
 
-SQLite query models are generated with sqlc 1.31.1 / sqlc-gen-rust 0.1.12.
-Generated output is checked in; normal Cargo builds require no generator.
-To regenerate as part of a build, install these versions and run
-`just CODEGEN=1 build` (add `--release --locked` for release).
-`just generate-queries` regenerates without compiling; `just check-generated`
-checks for stale output. Generation reads the same SQLite schema SQL used at runtime.
-CI checks regeneration against committed output. Dynamic canonical predicates
-reuse the generated projection and decoder; schema initialization and writes remain explicit.
+Canonical history uses SQLx with bound parameters and typed Rust rows in
+`crates/mash-sync/src/history`. SQLx applies the embedded migrations in
+`crates/mash-sync/migrations` during server initialization. Exercise query and migration
+changes against disposable PostgreSQL through the focused history tests.
+The service architecture and analytical authorization contract are described in
+[PostgreSQL service](postgres-service.md).
 
 ## Using Mash in Codex during development
 

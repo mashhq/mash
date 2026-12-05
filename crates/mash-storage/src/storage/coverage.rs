@@ -6,7 +6,7 @@ use crate::{
     silver::certificate::{Completeness, INTERPRETATION_VERSION},
 };
 use rusqlite::OptionalExtension;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 fn count(row: &rusqlite::Row<'_>, column: &str) -> rusqlite::Result<u64> {
     let value: i64 = row.get(column)?;
@@ -62,7 +62,7 @@ impl Storage {
     }
 }
 
-#[derive(Debug, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct Retained {
     pub chats: u64,
     pub messages: u64,

@@ -2,6 +2,7 @@ use super::{Admission, Duration, Semaphore};
 #[derive(Clone, Copy)]
 pub enum Endpoint {
     Freshness,
+    Coverage,
     Search,
     SearchTyping,
     Fingerprints,
@@ -48,6 +49,7 @@ impl Endpoint {
     pub(super) const fn route(self) -> &'static str {
         match self {
             Self::Freshness => "freshness",
+            Self::Coverage => "coverage",
             Self::Search => "search",
             Self::SearchTyping => "search/typing",
             Self::Fingerprints => "fingerprints",
@@ -101,7 +103,7 @@ impl Endpoint {
             Duration::from_secs(10)
         } else if matches!(
             self,
-            Self::Query | Self::RecordMutate | Self::RecordExtract | Self::Forget
+            Self::Query | Self::Coverage | Self::RecordMutate | Self::RecordExtract | Self::Forget
         ) {
             // The server runs a bounded query; leave room for its 30s budget.
             Duration::from_secs(35)
