@@ -115,6 +115,28 @@ Full-history turn duration took 18.48–18.53 seconds, tool duration 7.89–11.2
 and literal-text queries 13.59–30.76 seconds. Current execution plans will determine
 the next optimization, preserving each query's result and selection semantics.
 
+Two subsequent changes preserve the native transaction and authorization
+boundaries. Analytical sessions now select a custom prepared plan for each scope.
+The reused-connection regression executes eight changing machine/date selections,
+verifies eight custom plans and zero generic plans, and checks that rollback
+restores the connection's ordinary settings and removes its authorization.
+
+Turn selection now qualifies the chat once and checks protected message membership
+through the physical turn key. The database's same-chat foreign key supports this
+simplification. Two full-history probes measured 457–531 ms for the query and
+489–588 ms including provenance and warning checks. These are database-path
+measurements, with SDK and concurrent-load measurements still pending. Focused
+PostgreSQL regressions cover empty and null selections, duplicate IDs across
+machines, metadata filters, date bounds, undated messages and selected turns.
+
+A four-reader HTTP regression recorded 148 complete committed-state observations
+while ingestion, source correction, competing memory edits and forgetting ran.
+Every reader overlapped mutation requests, with four reader requests outstanding
+at peak. It also checks late upload completion and repeated deletion. The test
+observes client request intervals. Database execution overlap is unobserved.
+This checkpoint used the preceding service binary, so combined-build acceptance
+remains part of the final gate.
+
 ### 1. Query execution and authorization
 
 For native PostgreSQL, inspect the actual plans and parameter behavior before
@@ -172,10 +194,12 @@ behavior. Every candidate must provide native atomic multi-table transactions.
 
 ### 4. Operations, migration and completion
 
-Validate the pinned Compose installation, startup readiness, upgrade procedure,
-backup/restore and extension availability on supported server platforms. Re-run
-the populated-database migration and canonical archive comparisons with the
-chosen extension present. Exercise CLI, MCP, SDK and dashboard through the same
+Validate the pinned Compose installation, startup readiness, upgrade procedure
+and backup/restore on supported server platforms. Verify the populated-database
+migration and canonical archive comparisons with the adopted native PostgreSQL
+execution path. Any future extension additionally requires supported-platform
+availability and extension upgrade/restore checks. Exercise CLI, MCP, SDK and
+dashboard through the same
 service, including outage and recovery. Finish the removal and acceptance work
 listed below, then prepare the production cutover with an explicit rollback
 boundary and preserved source inventory.
