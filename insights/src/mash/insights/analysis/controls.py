@@ -51,6 +51,7 @@ class AnalysisCategory(Record):
 
 
 class TopicQualification(Record):
+    min_units: Annotated[int, Field(ge=1, le=100_000)] = 1
     min_chats: Annotated[int, Field(ge=1, le=100_000)] = 1
     min_days: Annotated[int, Field(ge=0, le=100_000)] = 0
     min_projects: Annotated[int, Field(ge=0, le=100_000)] = 0

@@ -18,6 +18,9 @@ def member(unit) -> Member:
         title=unit.title,
         timestamps=unit.timestamps,
         first_message_id=unit.first_message_id,
+        project=unit.project,
+        project_known=True,
+        context_refs=unit.context_refs,
     )
 
 
