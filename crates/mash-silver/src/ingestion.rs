@@ -1,0 +1,182 @@
+//! Bounded client delivery commands. The service owns canonical reconciliation.
+//!
+//! Identity comes from authentication. A client instance and sequence identify
+//! each immutable command. The service persists its receipt in the same
+//! transaction as the command, including commands that only stage a source.
+use serde::{Deserialize, Serialize};
+
+use crate::{NormalizedMessage, enrichment, provider::Provider, subagent::Subagent};
+
+mod validation;
+
+/// Maximum encoded command size, including metadata and JSON escaping.
+pub const MAX_COMMAND_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_CHUNK_MESSAGES: usize = 1024;
+/// Bounds staging for a single source without requiring it in one request.
+pub const MAX_SOURCE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+pub const MAX_SOURCE_MESSAGES: u64 = 2_000_000;
+pub const VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Upload {
+    pub version: u32,
+    /// Opaque client installation identity. Changing it requires server admission.
+    pub instance: String,
+    /// Starts at one and advances only after a matching receipt.
+    pub sequence: u64,
+    /// BLAKE3 of the canonical JSON encoding of `command`.
+    pub digest: String,
+    pub command: Command,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Receipt {
+    pub instance: String,
+    pub sequence: u64,
+    pub digest: String,
+    /// Unchanged by staging. Only committed canonical changes advance it.
+    pub history_revision: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Source {
+    pub provider: Provider,
+    /// BLAKE3 of the adapter source identity. Never a native filesystem path.
+    pub key: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stamp {
+    pub size_bytes: u64,
+    pub modified_ns: i64,
+    pub fingerprint: String,
+    pub interpretation_version: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Chat {
+    pub id: String,
+    pub title: Option<String>,
+    pub project: Option<String>,
+    pub repository: Option<String>,
+    pub created_at: Option<i64>,
+    pub updated_at: Option<i64>,
+    pub subagent: Option<Subagent>,
+    pub ssh_copy: bool,
+    pub enrichment: enrichment::Evidence,
+    /// Includes ancestry-only nodes that a source uses to connect branches.
+    pub claude_lineage: Option<crate::claude::Lineage>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Command {
+    StartScan {
+        scan: String,
+        provider: Provider,
+        interpretation_version: u32,
+        /// Missing-source reconciliation is allowed only after complete discovery.
+        authoritative: bool,
+        /// Sources older than this cutoff remain retained when absent.
+        cutoff_modified_ns: Option<i64>,
+    },
+    BeginSource {
+        scan: String,
+        attempt: String,
+        source: Source,
+        stamp: Stamp,
+        chat: Box<Chat>,
+    },
+    AppendMessages {
+        attempt: String,
+        /// Exact count already staged for this attempt.
+        offset: u64,
+        /// Attachments must already be converted to retained metadata. Native
+        /// file paths and inline provider payloads are rejected at this boundary.
+        messages: Vec<NormalizedMessage>,
+    },
+    AppendAttachment {
+        attempt: String,
+        metadata: crate::attachments::Metadata,
+        /// Base64 bytes, already retained and masked by the ingestion client.
+        data: String,
+    },
+    CommitSource {
+        attempt: String,
+        messages: u64,
+    },
+    AbortSource {
+        attempt: String,
+    },
+    /// An unchanged source participates in the scan without resending text.
+    /// The service verifies the stamp against its committed contribution.
+    ObserveSource {
+        scan: String,
+        source: Source,
+        stamp: Stamp,
+    },
+    /// An incomplete source retains its previous committed contribution.
+    RejectSource {
+        scan: String,
+        source: Source,
+        stamp: Stamp,
+    },
+    /// A successfully parsed empty source removes only its own contribution.
+    RemoveSource {
+        scan: String,
+        source: Source,
+        stamp: Stamp,
+    },
+    FinishScan {
+        scan: String,
+        /// False discovery must never remove unobserved contributions.
+        complete: bool,
+    },
+}
+
+impl Chat {
+    pub fn from_parsed(chat: &crate::Chat) -> Result<Self, crate::AppError> {
+        Ok(Self {
+            id: chat.id.clone(),
+            title: chat.title.clone(),
+            project: chat.project.clone(),
+            repository: chat.repository.clone(),
+            created_at: chat.created_at,
+            updated_at: chat.updated_at,
+            subagent: chat.origin.subagent.clone(),
+            ssh_copy: chat.origin.ssh_copy,
+            enrichment: enrichment::Evidence::capture(chat)?,
+            claude_lineage: chat.claude_lineage.clone(),
+        })
+    }
+}
+
+impl Source {
+    pub fn from_native(provider: Provider, source: &crate::SourceIdentity) -> Self {
+        Self {
+            provider,
+            key: blake3::hash(source.key().as_bytes()).to_hex().to_string(),
+        }
+    }
+}
+
+impl Stamp {
+    pub fn from_native(stamp: &crate::SourceStamp) -> Result<Self, crate::AppError> {
+        let (size, fingerprint) = stamp.checkpoint();
+        Ok(Self {
+            size_bytes: u64::try_from(size)
+                .map_err(|_| crate::AppError::usage("negative source size"))?,
+            modified_ns: stamp.activity_ns.unwrap_or(stamp.modified_ns),
+            fingerprint: fingerprint.to_owned(),
+            interpretation_version: crate::certificate::INTERPRETATION_VERSION,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;
