@@ -47,7 +47,7 @@ let markers = $state(true);
 let details = $state(false);
 let browse = $state(false);
 let container = $state<HTMLElement>();
-let phaseList = $state<{ focusSelected: () => Promise<void> }>();
+let focusRequest = $state(0);
 const phone = new MediaQuery("(max-width: 760px)");
 const timeline = $derived(result.phases);
 const first = $derived(Date.parse(timeline?.coverage.start ?? "") || 0);
@@ -107,8 +107,7 @@ async function zoomTo(value: string): Promise<void> {
     return;
   }
   browse = true;
-  await tick();
-  await phaseList?.focusSelected();
+  focusRequest += 1;
 }
 </script>
 
@@ -190,7 +189,7 @@ async function zoomTo(value: string): Promise<void> {
         {/if}
         {#if phone.current || browse}
           <ProjectTimelineList
-            bind:this={phaseList}
+            {focusRequest}
             {result} {presentation} {scope} {selected} {start} {end} {markers} {phase} {marker}
             inlineDetails={phone.current} onselect={select} {onpresentation}
           />
