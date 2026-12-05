@@ -714,7 +714,7 @@ impl Mash {
                         nodes: input.node.map(|node| vec![node]),
                         selection: None,
                         sql,
-                        parameters: Default::default(),
+                        parameters: std::collections::BTreeMap::default(),
                         limits: core::insights::Limits {
                             max_rows: input.limit.unwrap_or(200),
                             ..Default::default()
