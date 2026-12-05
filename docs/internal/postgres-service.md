@@ -1,5 +1,11 @@
 # One Mash service with PostgreSQL history
 
+The next proposed storage iteration targets ClickHouse following the analytical
+performance review. This document describes the implemented PostgreSQL baseline
+used for comparison and contract verification. Production cutover remains pending.
+The detailed replacement plan defines its prototype, phases and acceptance tests.
+[ClickHouse implementation plan](clickhouse-service.md)
+
 ## Decision and scope
 
 Mash will use one service-owned PostgreSQL history database and one derived

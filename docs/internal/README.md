@@ -15,6 +15,7 @@ documentation website and its search. User guides live in [docs](../README.md).
 - [Upgrade operations](upgrades.md)
 - [PostgreSQL migration contract](database-migrations.md)
 - [PostgreSQL service architecture and migration](postgres-service.md)
+- [ClickHouse history and analytics implementation plan](clickhouse-service.md) (proposed)
 - [Documentation website](documentation-site.md)
 - [Desktop app](desktop-app.md)
 - [Contract with the Raycast extension](raycast-contract.md)
