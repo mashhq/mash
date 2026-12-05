@@ -53,11 +53,12 @@ async fn server_mutation_admission_preserves_cli_reads_and_recovers() {
     drop(waiters);
     drop(active);
     assert_eq!(fixture.json(&["forget", "session"])["forgotten"], true);
-    assert!(
+    assert_eq!(
         fixture.json(&["list-chats"])["chats"]
             .as_array()
             .unwrap()
-            .is_empty()
+            .as_slice(),
+        []
     );
     fixture.cleanup().await;
 }
@@ -135,7 +136,10 @@ async fn status_before_first_index_is_not_ready_and_completed_empty_index_is_rea
     let fixture = Fixture::new().await;
     let absent = fixture.json(&["status"]);
     assert_eq!(absent["ready"], false);
-    assert!(absent["history"]["nodes"].as_array().unwrap().is_empty());
+    assert_eq!(
+        absent["history"]["nodes"].as_array().unwrap().as_slice(),
+        []
+    );
     let root = fixture.path().join("codex");
     std::fs::create_dir(&root).unwrap();
     fixture.provider(Provider::Codex, &root);

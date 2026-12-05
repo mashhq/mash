@@ -96,6 +96,29 @@ versions and must violate `CompleteHasCurrentSources`. The model abstracts
 modification timestamps into membership of the scan's scope and interpreter
 versions into current or stale. It omits concurrent machines.
 
+`SourceViewReadiness` checks source eligibility at both certification and
+readiness boundaries. `SourceChange` maps to the PostgreSQL head update in
+`history/ingestion/head.rs`. `Prepare` captures the revision and source
+certificate in `shared/server/store/sync.rs::certify_inner`; `Stamp` represents
+its separately awaited Qdrant metadata write. `Current` maps to
+`Store::views_current` and `Store::readiness`. Both require the current source
+certificate to permit views. Complete and incomplete current-version sources
+permit certification. Pending and unverified sources do not. Canonical history
+reads remain available throughout these transitions.
+
+The model permits source changes between preparation and the Qdrant write.
+Its 72 bounded states cover two canonical revisions and the four source
+states. The missing-read-guard and missing-write-guard configurations each
+produce their named expected counterexample. It abstracts document writes to
+one revision marker and excludes multiple owners, physical durability and
+ranking. Actual PostgreSQL/Qdrant regressions
+`postgres_ingestion_search_interruption_repair_and_forget_privacy` and
+`postgres_empty_scan_and_retained_source_versions_control_view_readiness`
+cover pending scans, retained unknown interpreter versions, interruption and
+replay, canonical readability, and certification of an explicitly completed
+empty scan at revision zero. An untouched service has no completed head and
+is reported as unready by status and installation inspection.
+
 `AnalyticalReports` covers the private report-definition files in
 `insights/src/mash/insights/reports/store.py`. `Acquire` maps to the cross-process
 file lock, `Check` to the revision check, and `Commit` to atomic replacement,
