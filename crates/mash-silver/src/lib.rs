@@ -26,6 +26,7 @@ pub mod dialogue;
 pub mod discovery;
 pub mod enrichment;
 pub mod identities;
+pub mod ingestion;
 pub mod json;
 pub mod messages;
 pub mod mirror;
