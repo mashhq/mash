@@ -114,47 +114,30 @@ pub(super) fn index(out: &mut String, value: &IndexResponse) -> Result<(), serde
     Ok(())
 }
 
-fn counts(out: &mut String, value: &crate::export::HistoryCounts) {
-    line(
-        out,
-        &format!(
-            "Silver data: {} chats, {} messages · {} attachment files, {} bytes",
-            value.chats, value.messages, value.attachment_files, value.attachment_bytes
-        ),
-    );
-}
-
 pub(super) fn exported(
     out: &mut String,
-    value: &crate::export::Exported,
+    value: &crate::core::archive::Exported,
 ) -> Result<(), serde_json::Error> {
     line(
         out,
         &format!(
-            "Mash silver exported to {}",
+            "Mash history exported to {}",
             safe(&value.directory.display().to_string())
         ),
     );
-    line(out, &format!("Format version: {}", value.format_version));
-    counts(out, &value.counts);
-    json(out, "Silver", &value.silver)
+    json(out, "Archive", &value.manifest)
 }
 
 pub(super) fn imported(
     out: &mut String,
-    value: &crate::export::Imported,
+    value: &crate::core::archive::Imported,
 ) -> Result<(), serde_json::Error> {
     line(
         out,
-        &format!(
-            "Mash silver imported into {}",
-            safe(&value.database.display().to_string())
-        ),
+        &format!("Mash history imported for machine {}", safe(&value.machine)),
     );
-    counts(out, &value.counts);
     line(out, &format!("Search ready: {}", value.search_ready));
-    json(out, "Silver", &value.silver)?;
-    json(out, "Next action", &value.recommended_action)
+    json(out, "Receipt", &value.receipt)
 }
 
 pub(super) fn attachments(

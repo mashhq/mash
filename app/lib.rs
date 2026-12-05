@@ -40,7 +40,6 @@ use mash_model::{Action, AppError, ErrorKind};
 pub use mash_model::{attachments, database_error, platform, progress, redaction, scratch};
 pub use mash_search::{blocking, config};
 pub mod core;
-use mash_storage::export;
 /// Registers the silver text codec on a raw connection, as tests need to read silver directly.
 #[doc(hidden)]
 pub use storage::packed::register as register_silver_codec;

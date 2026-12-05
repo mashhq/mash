@@ -160,11 +160,6 @@ struct ExportSilver {
 struct ImportSilver {
     /// Local export directory created by `export_silver`.
     directory: String,
-    /// New SQLite database path; existing databases and attachment directories are refused.
-    database: String,
-    /// Continue the exporting node's shared identity; for upgrades that retire it.
-    #[serde(default)]
-    keep_identity: bool,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -686,7 +681,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = false, destructive_hint = false),
-        description = "Export local silver to a new directory, including retained attachments and deletion/checkpoint evidence, without models or network access. Excludes views/models/config. Contains canonical private history, not redacted search output."
+        description = "Export this machine's canonical history from the configured Mash service to a new private directory, including attachments, memories and deletion evidence. The archive contains sensitive canonical history."
     )]
     async fn export_silver(&self, Parameters(request): Parameters<ExportSilver>) -> CallToolResult {
         self.execute(Operation::ExportSilver {
@@ -697,13 +692,11 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = false, destructive_hint = false),
-        description = "Verify and import a local silver export to a new database. Never overwrites or merges existing history and does not change this MCP session's configured database. Search requires explicit views rebuild using the imported database."
+        description = "Verify and import a canonical archive into the configured Mash service. Requires a newly configured machine with an unused upload queue. Preserves chat, message and memory identities and rebuilds search data. Retrying the same archive resolves the original operation receipt."
     )]
     async fn import_silver(&self, Parameters(request): Parameters<ImportSilver>) -> CallToolResult {
         self.execute(Operation::ImportSilver {
             directory: request.directory.into(),
-            database: request.database.into(),
-            keep_identity: request.keep_identity,
         })
         .await
     }

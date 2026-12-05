@@ -1,98 +1,108 @@
 use super::*;
 
-#[test]
-fn export_imports_history_offline_and_requires_explicit_views_rebuild() {
-    let root = tempfile::tempdir().unwrap();
-    let provider = root.path().join("provider");
-    std::fs::create_dir(&provider).unwrap();
-    std::fs::write(provider.join("session.jsonl"),
-        r#"{"type":"user","sessionId":"thread","uuid":"message","message":{"role":"user","content":"needle canonical evidence"}}"#).unwrap();
-    let config = root.path().join("node.toml");
-    std::fs::write(&config, format!("version=1\n[providers.claude-code]\nroots=[{}]\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n",
-        toml::Value::String(provider.to_str().unwrap().into()))).unwrap();
-    configure_qdrant(&config);
-    let original = root.path().join("original.sqlite3");
-    let export = root.path().join("export");
-    let imported = root.path().join("imported.sqlite3");
-    let models = root.path().join("no-models");
-    let base = [
-        "--config",
-        config.to_str().unwrap(),
-        "--models-dir",
-        models.to_str().unwrap(),
-    ];
-    let original_args = [base.as_slice(), &["--db", original.to_str().unwrap()]].concat();
-    run_json(&[original_args.as_slice(), &["index"]].concat());
-    // Canonical export must survive unusable gold and must not repair it.
-    let online_config = std::fs::read_to_string(&config).unwrap();
-    let mut offline: toml::Value = toml::from_str(&online_config).unwrap();
-    offline["qdrant"]["url"] = "http://127.0.0.1:9".into();
-    offline["qdrant"]["grpc_url"] = "http://127.0.0.1:9".into();
-    std::fs::write(&config, toml::to_string(&offline).unwrap()).unwrap();
-    let views = support::views_path(&original);
-    std::fs::write(&views, b"unreadable gold fixture").unwrap();
-    let created = run_json(
-        &[
-            original_args.as_slice(),
-            &["export", export.to_str().unwrap()],
-        ]
-        .concat(),
-    );
-    assert_eq!(created["counts"]["chats"], 1);
-    assert_eq!(created["counts"]["messages"], 1);
-    assert_eq!(std::fs::read(&views).unwrap(), b"unreadable gold fixture");
-    // The usage log beside the index records the commands, and a backup
-    // never carries it.
-    assert!(root.path().join("usage.sqlite3").exists());
-    let exported: Vec<_> = std::fs::read_dir(&export)
+fn archive_arguments(directory: &Path) -> Vec<String> {
+    vec![
+        "--config".into(),
+        directory.join("node.toml").to_str().unwrap().into(),
+        "--db".into(),
+        directory.join("unused.sqlite3").to_str().unwrap().into(),
+        "--models-dir".into(),
+        directory.join("no-models").to_str().unwrap().into(),
+    ]
+}
+
+fn archive_command(directory: &Path, arguments: &[&str]) -> std::process::Output {
+    Command::cargo_bin("mash")
         .unwrap()
-        .map(|entry| entry.unwrap().file_name())
-        .collect();
-    assert!(
-        !exported
-            .iter()
-            .any(|name| name.to_string_lossy().contains("usage")),
-        "{exported:?}"
-    );
-    std::fs::remove_dir_all(provider).unwrap();
-    // The source index's arguments, so the import's usage entry stays in this
-    // test's directory rather than reaching the developer's ~/.mash.
-    let result = run_json(
-        &[
-            original_args.as_slice(),
-            &[
-                "import",
-                export.to_str().unwrap(),
-                "--into",
-                imported.to_str().unwrap(),
-            ],
-        ]
-        .concat(),
-    );
-    assert_eq!(result["search_ready"], false);
-    assert!(!support::views_path(&imported).exists());
-    assert_eq!(result["recommended_action"], "rebuild-local-views");
-    std::fs::write(&config, online_config).unwrap();
-    let imported_args = [base.as_slice(), &["--db", imported.to_str().unwrap()]].concat();
-    let search_args = [imported_args.as_slice(), &["search", "needle", "--local"]].concat();
-    let before = Command::cargo_bin("mash")
-        .unwrap()
-        .args(&search_args)
+        .args(archive_arguments(directory))
+        .args(arguments)
         .output()
-        .unwrap();
-    assert_eq!(error_kind(&before), "search-not-ready");
-    let rebuilt = run_json(
-        &[
-            imported_args.as_slice(),
-            &["index", "--rebuild-local-views"],
-        ]
-        .concat(),
+        .unwrap()
+}
+
+fn archive_json(directory: &Path, arguments: &[&str]) -> Value {
+    let output = archive_command(directory, arguments);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(rebuilt["scanned_files"], 0);
-    assert_eq!(rebuilt["model_inferences"], 0);
-    let results = run_json(&search_args);
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cli_archive_roundtrip_preserves_history_and_replays_import_receipt() {
+    let source = tempfile::tempdir().unwrap();
+    let target = tempfile::tempdir().unwrap();
+    let first = mash_server::test_support::Service::start(source.path()).await;
+    let second = mash_server::test_support::Service::start(target.path()).await;
+    let history = source.path().join("session.jsonl");
+    std::fs::write(&history, r#"{"type":"user","sessionId":"thread","uuid":"message","message":{"role":"user","content":"needle canonical evidence"}}"#).unwrap();
+    let mut configuration: toml::Value = toml::from_str(&first.configuration()).unwrap();
+    configuration["providers"] = toml::toml! {
+        claude-code = { roots = [(history.to_str().unwrap())] }
+    }
+    .into();
+    std::fs::write(
+        source.path().join("node.toml"),
+        toml::to_string(&configuration).unwrap(),
+    )
+    .unwrap();
+    std::fs::write(target.path().join("node.toml"), second.configuration()).unwrap();
+    archive_json(source.path(), &["index", "--all-history"]);
+    let directory = source.path().join("archive");
+    let archive_path = directory.to_str().unwrap();
+    let exported = archive_json(source.path(), &["export", archive_path]);
+    assert_eq!(exported["manifest"]["chats"], 1);
+    assert_eq!(exported["manifest"]["messages"], 1);
+    let files: std::collections::BTreeSet<_> = std::fs::read_dir(&directory)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(
+        files,
+        ["history.jsonl".into(), "manifest.json".into()].into()
+    );
+    assert!(
+        !archive_command(source.path(), &["export", archive_path])
+            .status
+            .success()
+    );
+    assert!(
+        !archive_command(source.path(), &["import", archive_path])
+            .status
+            .success()
+    );
+    let bytes = std::fs::read(directory.join("history.jsonl")).unwrap();
+    let mut corrupted = bytes.clone();
+    corrupted[0] = b'!';
+    std::fs::write(directory.join("history.jsonl"), corrupted).unwrap();
+    assert!(
+        !archive_command(target.path(), &["import", archive_path])
+            .status
+            .success()
+    );
+    std::fs::write(directory.join("history.jsonl"), &bytes).unwrap();
+    let imported = archive_json(target.path(), &["import", archive_path]);
+    assert_eq!(imported["search_ready"], true);
+    assert_eq!(imported["receipt"]["messages"], 1);
+    let replayed = archive_json(target.path(), &["import", archive_path]);
+    assert_eq!(imported["receipt"], replayed["receipt"]);
+    let results = archive_json(
+        target.path(),
+        &["search", "needle", "--intent", "exact-mention"],
+    );
     assert_eq!(results["results"].as_array().unwrap().len(), 1);
-    assert!(!models.exists());
-    cleanup_local_gold(&original, "local");
-    cleanup_local_gold(&imported, "local");
+    let listing = archive_json(target.path(), &["list-chats"]);
+    let message = listing["chats"][0]["lookup"]["view"]["id"]
+        .as_str()
+        .unwrap();
+    let view = archive_json(target.path(), &["view", message]);
+    assert_eq!(view["messages"][0]["content"], "needle canonical evidence");
+    for path in [source.path(), target.path()] {
+        assert!(!path.join("unused.sqlite3").exists());
+        assert!(!path.join("no-models").exists());
+    }
+    first.cleanup().await;
+    second.cleanup().await;
 }

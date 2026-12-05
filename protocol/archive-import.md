@@ -37,6 +37,13 @@ concurrent identical imports, and import racing the first upload. They also
 exercise source contributions, source coverage, retained files, branch identity,
 and memory history through actual export/import calls.
 
+The CLI also holds the local upload-queue writer lock while importing and
+requires that queue to be unused. `cli_archive_roundtrip_preserves_history_and_replays_import_receipt`
+exercises upload, authenticated export, corrupt-body rejection, successful
+import, identical receipt replay, search and view through the normal commands.
+HTTP mutation admission remains owned by the worker after a client disconnects.
+Uploads and downloads have bounded disk spools and a 30-minute deadline.
+
 ## Bounds and assumptions
 
 The model has one machine and four requests. PostgreSQL row locking and atomic

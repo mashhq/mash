@@ -275,18 +275,10 @@ enum Command {
     /// limit) or --sql for a read-only SQL escape hatch. Stable views are
     /// chats, messages and documents.
     Query(analytics::Query),
-    /// Export local silver and retained attachments to a new private directory.
+    /// Export this machine's canonical history to a new private directory.
     Export { directory: PathBuf },
-    /// Import verified silver into a new database; project views explicitly afterward.
-    Import {
-        directory: PathBuf,
-        #[arg(long, value_name = "NEW_DATABASE")]
-        into: PathBuf,
-        /// Continue the exporting node's shared identity (upgrades only; retire
-        /// the exporting database first).
-        #[arg(long)]
-        keep_identity: bool,
-    },
+    /// Import an archive into a newly configured machine and rebuild its search data.
+    Import { directory: PathBuf },
     /// Manage semantic retrieval models.
     Models {
         #[command(subcommand)]

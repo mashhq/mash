@@ -29,11 +29,13 @@ pub enum Endpoint {
     Events,
     Ingestion,
     Forget,
+    Archive,
+    ArchiveImport,
 }
 
 impl Endpoint {
     pub(super) const fn bulk(self) -> bool {
-        matches!(self, Self::Ingestion)
+        matches!(self, Self::Ingestion | Self::Archive | Self::ArchiveImport)
     }
 
     pub(super) fn capacity(self, admission: &'static Admission) -> &'static Semaphore {
@@ -73,6 +75,8 @@ impl Endpoint {
             Self::Events => "events",
             Self::Ingestion => "ingestion",
             Self::Forget => "forget",
+            Self::Archive => "archive",
+            Self::ArchiveImport => "archive/import",
         }
     }
 

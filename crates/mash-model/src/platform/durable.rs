@@ -85,3 +85,39 @@ pub fn directories(path: &Path) -> io::Result<Vec<std::path::PathBuf>> {
     paths.sort();
     Ok(paths)
 }
+
+/// A newly created private output directory, removed unless creation completes.
+pub struct OutputDirectory {
+    path: std::path::PathBuf,
+    complete: bool,
+}
+
+impl OutputDirectory {
+    pub fn create(path: &Path) -> io::Result<Self> {
+        let parent = path
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        directory(parent)?;
+        let mut builder = fs::DirBuilder::new();
+        super::private_directory(&mut builder);
+        builder.create(path)?;
+        Ok(Self {
+            path: path.to_owned(),
+            complete: false,
+        })
+    }
+
+    pub fn keep(mut self) -> Self {
+        self.complete = true;
+        self
+    }
+}
+
+impl Drop for OutputDirectory {
+    fn drop(&mut self) {
+        if !self.complete {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+}

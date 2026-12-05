@@ -246,15 +246,7 @@ impl Cli {
                 }
             }
             Command::Export { directory } => Operation::ExportSilver { directory },
-            Command::Import {
-                directory,
-                into,
-                keep_identity,
-            } => Operation::ImportSilver {
-                directory,
-                database: into,
-                keep_identity,
-            },
+            Command::Import { directory } => Operation::ImportSilver { directory },
             Command::Models {
                 command: ModelsCommand::Install,
             } => Operation::ModelsInstall,

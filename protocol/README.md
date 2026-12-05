@@ -607,7 +607,7 @@ instead of being discarded), and silver is claimed only when the views cover
 every chat (`synced`) and were built from the head (`current`). `sync_upload`
 writes its uncertified marker under the same lock without dropping recorded
 chats, and starts fresh (deleting documents) only when no compatible views
-exist. Regressions: `qdrant_source_recipe_pinning_rejects_mismatches_and_mixed_retained_vectors`
+exist. Regressions: `qdrant_recipe_switch_fences_old_writers_and_rebuilds_all_retained_chats`
 (partial rebuild after a recipe change is not current) and
 `qdrant_backfill_lanes_assign_ordered_revisions` (lanes finishing in either
 order end current). No model change: these restore the modeled guarantee.
