@@ -83,6 +83,8 @@ def provenance(
         operation="topics" if options.action == "topics" else "clusters",
         snapshot_id=prepared.snapshot_id,
         sources=prepared.sources,
+        scope=prepared.scope,
+        excluded_undated_messages=prepared.excluded_undated_messages,
         executed_at=datetime.now(UTC).isoformat(),
         run_id=uuid4().hex,
         request=options,

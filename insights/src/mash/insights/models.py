@@ -3,7 +3,7 @@
 import math
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Scalar = str | int | float | bool | None
 
@@ -19,6 +19,36 @@ def validate_parameters(values: dict[str, Scalar]) -> dict[str, Scalar]:
 
 class Record(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+
+class ChatRef(Record):
+    source_id: str
+    chat_id: str
+
+
+class TurnRef(ChatRef):
+    turn_id: str
+
+
+class SnapshotScope(Record):
+    """Canonical selection with inclusive start/exclusive end in epoch milliseconds."""
+
+    chats: list[ChatRef] | None = None
+    turns: list[TurnRef] | None = None
+    start: int | None = None
+    end: int | None = None
+    projects: list[str] | None = None
+    agents: list[str] | None = None
+    sources: list[str] | None = None
+    exclude_subagents: bool = False
+
+    @model_validator(mode="after")
+    def selection(self):
+        if self.chats is not None and self.turns is not None:
+            raise ValueError("Choose chats or turns, not both.")
+        if self.start is not None and self.end is not None and self.start >= self.end:
+            raise ValueError("The end must follow the start.")
+        return self
 
 
 class Source(Record):
@@ -92,6 +122,8 @@ class Snapshot(Record):
     turns: list[Turn] = Field(default_factory=list)
     memories: list[Memory] = Field(default_factory=list)
     evidence: list[Evidence] = Field(default_factory=list)
+    scope: SnapshotScope | None = None
+    excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
 
 
 class Limits(Record):
@@ -132,6 +164,8 @@ class Provenance(Record):
     sql: str
     parameters: dict[str, Scalar]
     executed_at: str
+    scope: SnapshotScope | None = None
+    excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
 
 
 class QueryRequest(Record):
@@ -141,6 +175,7 @@ class QueryRequest(Record):
     parameters: dict[str, Scalar] = Field(default_factory=dict)
     limits: Limits = Field(default_factory=Limits)
     chart: ChartSpec | None = None
+    selection: SnapshotScope | None = None
 
     @field_validator("parameters")
     @classmethod

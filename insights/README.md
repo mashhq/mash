@@ -70,6 +70,30 @@ must match the pinned revisions. If history has changed, reconnect after the
 `source_changed` error. An explicitly supplied `Snapshot` remains fixed.
 Materialized results remain usable after the connection closes.
 Use `connect(shared=True)` for the configured shared node group.
+Use `connect(scope=AnalysisScope(...), exclude_subagents=True)` to load a
+bounded canonical snapshot before SQL or analysis. Scope dates select message
+timestamps in `[start, end)`. Undated messages are excluded when a date bound is
+present; `provenance.excluded_undated_messages` records their count. Lists and
+timezone-aware ISO strings are accepted by `AnalysisScope`.
+
+The selected snapshot contains every matching message role and only chats and
+turns referenced by those messages, retaining their original time bounds.
+Memories require selected valid evidence; only selected evidence is included.
+`provenance.scope` retains the selection. Source coverage still describes the
+indexed source, while the scope describes this result's subset. An explicit
+snapshot can receive the same filters. To change the connection scope of an
+already-scoped snapshot, select again from the original source. SQL and analysis
+filters can narrow an existing connection's results.
+
+`activity_sessions(idle_minutes=30)` returns a `QueryResult` containing contiguous
+dated events within each source-qualified chat. Gaps strictly greater than the
+threshold create another session. Duration is the first-to-last event span,
+and one-event sessions have zero duration. The output includes `source_id`,
+`chat_id`, `session_number`, `started_at`, `ended_at`, `elapsed_minutes`,
+`message_count`, `agent`, `project` and the source node's `machine` label.
+Missing event times are excluded with a warning. A connection's date boundaries
+clip activity; original chat and turn bounds remain available in their views.
+
 For a custom installation, pass `config=`, `database=` or `executable=` to
 `connect`; the Rust reader receives these paths directly as arguments.
 Source revisions and snapshot identity accompany every result. Large integers
@@ -82,12 +106,20 @@ Python replacement scans, and configuration changes are disabled. DuckDB has a
 256 MB query-memory budget and two worker threads. `Limits` controls query time,
 returned rows, and response bytes including provenance. A `threading.Event` passed as
 `cancel_event` can cancel an active query. Truncated results are marked explicitly.
+Canonical source reading and DuckDB snapshot loading each have a separate
+120-second limit. Source reads and lazy snapshot loading honor query cancellation.
+Loading uses bounded column batches. Query limits apply to query execution after
+the snapshot has loaded.
 
 ## Saved reports
 
 The report API saves query definitions, date rules and chart settings. Results
 stay in memory and are recomputed on refresh. The directory is chosen by the
 calling application. Updates and deletion require the current report revision.
+
+For scoped SQL reports, set `Definition.selection` to the query's
+`provenance.scope`. Refresh reads that selection again and validates it before
+publishing the result. Themes keep their selection in `AnalysisOptions`.
 
 ```python
 from pathlib import Path

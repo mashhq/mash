@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 import threading
 import time
 from pathlib import Path
@@ -12,7 +11,8 @@ import orjson
 from pydantic import ValidationError
 
 from .errors import AnalyticsError
-from .models import Snapshot
+from .models import Snapshot, SnapshotScope
+from .selection import canonical_scope
 
 if TYPE_CHECKING:
     from .analysis.models import AnalysisOptions
@@ -27,91 +27,67 @@ def read_snapshot(
     database: str | Path | None = None,
     shared: bool = False,
     analysis: AnalysisOptions | None = None,
+    scope: SnapshotScope | None = None,
     deadline: float | None = None,
     cancel_event: threading.Event | None = None,
 ) -> Snapshot:
+    from .analysis.runtime import invoke
+
+    if analysis is not None and scope is not None:
+        raise AnalyticsError("invalid_selection", "Choose one snapshot selection.")
     command = [executable]
     if config is not None:
         command.extend(["--config", str(config)])
     if database is not None:
         command.extend(["--db", str(database)])
-    command.extend(
-        ["query", "--analytics-selection" if analysis else "--analytics-source"]
-    )
+    mode, payload = "--analytics-source", b""
+    if scope is not None:
+        mode, payload = "--analytics-scope", scope.model_dump_json().encode()
+    if analysis is not None:
+        selection = canonical_scope(analysis.selection).model_dump(mode="json")
+        selection.pop("exclude_subagents")
+        mode = "--analytics-selection"
+        payload = orjson.dumps({**selection, "text": analysis.text})
+    if len(payload) > 60 * 1024:
+        raise AnalyticsError(
+            "selection_too_large",
+            "The selection exceeds 60 KiB. "
+            "Select fewer references or use project and date filters.",
+        )
+    command.extend(["query", mode])
     if shared:
         command.append("--shared")
-    if analysis is not None:
-        from .analysis.runtime import invoke
-
-        selection = analysis.selection.model_dump(mode="json")
-        selection["start"] = (
-            int(analysis.selection.start.timestamp() * 1000)
-            if analysis.selection.start
-            else None
-        )
-        selection["end"] = (
-            int(analysis.selection.end.timestamp() * 1000)
-            if analysis.selection.end
-            else None
-        )
-        payload = orjson.dumps({**selection, "text": analysis.text})
-        if len(payload) > 60 * 1024:
-            raise AnalyticsError(
-                "selection_too_large",
-                "The selection exceeds 60 KiB. "
-                "Select fewer references or use project and date filters.",
-            )
+    try:
         raw = invoke(
             command,
             payload,
-            deadline=deadline or time.monotonic() + 120,
+            deadline=deadline if deadline is not None else time.monotonic() + 120,
             cancel_event=cancel_event,
             maximum=MAX_SOURCE_BYTES,
         )
-        try:
-            return Snapshot.model_validate_json(raw)
-        except ValidationError as error:
-            raise AnalyticsError(
-                "invalid_snapshot", "Mash returned an incompatible snapshot."
-            ) from error
-    timed_out = threading.Event()
+    except AnalyticsError as error:
+        # Preserve source error names and any specific error from the Rust reader.
+        failures = {
+            "analysis_unavailable": ("source_unavailable", "Could not run Mash."),
+            "analysis_worker": ("source_unavailable", "The snapshot reader failed."),
+            "analysis_timeout": ("source_timeout", "Reading silver timed out."),
+            "result_too_large": (
+                "source_too_large",
+                "Snapshot exceeds its byte limit.",
+            ),
+        }
+        if analysis is None and error.code in failures:
+            code, message = failures[error.code]
+            raise AnalyticsError(code, message) from error
+        raise
     try:
-        with subprocess.Popen(
-            command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
-        ) as process:
-
-            def terminate() -> None:
-                timed_out.set()
-                process.kill()
-
-            timer = threading.Timer(120, terminate)
-            timer.start()
-            try:
-                assert process.stdout is not None
-                raw = process.stdout.read(MAX_SOURCE_BYTES + 1)
-                if len(raw) > MAX_SOURCE_BYTES:
-                    process.kill()
-                    raise AnalyticsError(
-                        "source_too_large", "Snapshot exceeds 256 MiB."
-                    )
-                process.wait()
-                if timed_out.is_set():
-                    raise AnalyticsError("source_timeout", "Reading silver timed out.")
-                if process.returncode:
-                    raise AnalyticsError(
-                        "source_unavailable",
-                        "Mash could not provide an analytics snapshot.",
-                    )
-            finally:
-                timer.cancel()
-                timer.join()
-    except OSError as error:
-        raise AnalyticsError(
-            "source_unavailable", "Could not run the Mash snapshot reader."
-        ) from error
-    try:
-        return Snapshot.model_validate_json(raw)
+        snapshot = Snapshot.model_validate_json(raw)
     except ValidationError as error:
         raise AnalyticsError(
             "invalid_snapshot", "Mash returned an incompatible snapshot."
         ) from error
+    if scope is not None and snapshot.scope != scope:
+        raise AnalyticsError(
+            "invalid_snapshot", "Mash returned a snapshot with a different scope."
+        )
+    return snapshot

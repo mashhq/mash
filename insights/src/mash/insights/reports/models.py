@@ -11,7 +11,7 @@ from pydantic import Field, field_validator, model_validator
 from ..analysis.controls import AnalysisPresentation
 from ..analysis.models import AnalysisOptions, EmbeddingBatch
 from ..analysis.results import ClusterResult, TopicResult
-from ..models import ChartSpec, Record, Scalar, Snapshot
+from ..models import ChartSpec, Record, Scalar, Snapshot, SnapshotScope
 from ..result import QueryResult
 
 ReportId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
@@ -49,6 +49,7 @@ class Definition(Record):
     show_legend: bool = True
     refresh: Literal["manual", "on_open"] = "manual"
     scope: Literal["local", "shared"] = "local"
+    selection: SnapshotScope | None = None
     analysis_presentation: AnalysisPresentation = Field(
         default_factory=AnalysisPresentation
     )
@@ -62,6 +63,8 @@ class Definition(Record):
 
     @model_validator(mode="after")
     def one_operation(self) -> Definition:
+        if self.selection is not None and self.analysis is not None:
+            raise ValueError("Set analysis selection within the analysis options.")
         if (self.sql is None) == (self.analysis is None):
             raise ValueError("A saved view requires exactly one query or analysis.")
         if self.analysis is not None and self.analysis.action not in {

@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from mash.insights import connect
 from mash.insights.errors import AnalyticsError
+from mash.insights.models import SnapshotScope
 from mash.insights.reports.models import (
     Definition,
     FixedPeriod,
@@ -181,6 +182,39 @@ def test_service_refresh_and_reopen_use_real_duckdb(tmp_path, snapshot):
         tmp_path,
     )
     assert deleted.deleted == saved.id
+
+
+def test_scoped_report_refresh_keeps_selection(tmp_path, snapshot):
+    scope = SnapshotScope(sources=["server"])
+    saved = execute(
+        request(
+            snapshot, action="save", definition=definition(selection=scope).model_dump()
+        ),
+        tmp_path,
+    ).reports[0]
+    refreshed = execute(
+        request(
+            snapshot, action="refresh", id=saved.id, expected_revision=saved.revision
+        ),
+        tmp_path,
+    ).reports[0]
+    assert isinstance(refreshed.result, QueryResult)
+    assert refreshed.result.rows == [[0]]
+    assert refreshed.result.provenance.scope == scope
+    assert ReportStore(tmp_path).get(saved.id).definition.selection == scope
+
+
+def test_saved_report_rejects_session_scope_mismatch(tmp_path, snapshot):
+    from mash.insights import AnalysisScope
+    from mash.insights.reports import refresh_report
+
+    store = ReportStore(tmp_path)
+    report = store.save(definition())
+    with connect(
+        snapshot=snapshot, scope=AnalysisScope(sources=("server",))
+    ) as session:
+        with pytest.raises(AnalyticsError, match="saved report's history selection"):
+            refresh_report(store, report, session)
 
 
 def test_fixed_period_round_trip_and_on_open_refresh(tmp_path, snapshot):

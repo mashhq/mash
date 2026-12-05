@@ -20,6 +20,7 @@ from .reports.service import execute as execute_report
 from .reports.service import inspect as inspect_report
 from .schema import describe_schema
 from .sdk import connect
+from .selection import select_snapshot
 
 MAX_INPUT_BYTES = 257 * 1024 * 1024
 REQUEST = TypeAdapter(ProcessRequest)
@@ -46,7 +47,10 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
         }
     if not isinstance(request, QueryRequest):
         return {"ok": True, "result": describe_schema().model_dump()}
-    with connect(snapshot=request.snapshot) as session:
+    snapshot = request.snapshot
+    if request.selection is not None:
+        snapshot = select_snapshot(snapshot, request.selection)
+    with connect(snapshot=snapshot) as session:
         result = session.sql(request.sql, request.parameters, limits=request.limits)
         if request.chart is not None:
             Chart(result, request.chart)
