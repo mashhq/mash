@@ -51,6 +51,7 @@ impl Dataset {
             format_version: 1,
             source_revision: revision.source_revision,
             sources: revision.sources,
+            warnings: Vec::new(),
             chats: Vec::new(),
             messages: Vec::new(),
             tool_calls: Vec::new(),
