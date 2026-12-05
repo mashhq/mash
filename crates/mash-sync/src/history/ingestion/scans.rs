@@ -54,7 +54,12 @@ pub(super) async fn seen(
     rejected: bool,
 ) -> Result<(), AppError> {
     sqlx::query("INSERT INTO mash.scan_sources(group_id,node_id,scan_id,source_key,rejected) VALUES($1,$2,$3,$4,$5) ON CONFLICT(group_id,node_id,scan_id,source_key) DO UPDATE SET rejected=EXCLUDED.rejected")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(scan).bind(key).bind(rejected).execute(connection).await.map_err(database)?;
+        .bind(&identity.group_id).bind(&identity.node_id).bind(scan).bind(key).bind(rejected).execute(&mut *connection).await.map_err(database)?;
+    if !rejected {
+        sqlx::query("DELETE FROM mash.source_rejections r USING mash.ingestion_scans s WHERE r.group_id=$1 AND r.node_id=$2 AND r.source_key=$4 AND s.group_id=r.group_id AND s.node_id=r.node_id AND s.provider=r.provider AND s.id=$3")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(scan).bind(key)
+            .execute(connection).await.map_err(database)?;
+    }
     Ok(())
 }
 
@@ -67,7 +72,11 @@ pub(super) async fn observe(
     rejected: bool,
 ) -> Result<(), AppError> {
     verify(connection, identity, scan, source, stamp).await?;
-    if !rejected {
+    if rejected {
+        sqlx::query("INSERT INTO mash.source_rejections(group_id,node_id,provider,source_key,modified_ns) VALUES($1,$2,$3,$4,$5) ON CONFLICT(group_id,node_id,provider,source_key) DO UPDATE SET modified_ns=EXCLUDED.modified_ns")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&source.key).bind(stamp.modified_ns)
+            .execute(&mut *connection).await.map_err(database)?;
+    } else {
         let kept: Option<Json<Stamp>> = sqlx::query_scalar("SELECT stamp FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND source_key=$4")
             .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&source.key)
             .fetch_optional(&mut *connection).await.map_err(database)?;
@@ -97,6 +106,10 @@ pub(super) async fn finish(
     }
     let mut changed = false;
     if complete && authoritative {
+        // A narrower scan provides no evidence about old rejected sources.
+        sqlx::query("DELETE FROM mash.source_rejections r WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND ($5::bigint IS NULL OR modified_ns >= $5) AND NOT EXISTS(SELECT 1 FROM mash.scan_sources seen WHERE seen.group_id=r.group_id AND seen.node_id=r.node_id AND seen.scan_id=$4 AND seen.source_key=r.source_key)")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(&provider).bind(scan).bind(cutoff)
+            .execute(&mut *connection).await.map_err(database)?;
         let missing: Vec<String> = sqlx::query_scalar("SELECT source_key FROM mash.source_contributions s WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND ($5::bigint IS NULL OR modified_ns >= $5) AND NOT EXISTS(SELECT 1 FROM mash.scan_sources seen WHERE seen.group_id=s.group_id AND seen.node_id=s.node_id AND seen.scan_id=$4 AND seen.source_key=s.source_key)")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&provider).bind(scan).bind(cutoff)
             .fetch_all(&mut *connection).await.map_err(database)?;
