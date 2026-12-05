@@ -190,12 +190,22 @@ export function phaseLabel(phase: ProjectPhase, presentation: ThemePresentation)
     phase.topic_label
   );
 }
-export function timelineDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(value));
+const dateFormatter = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+const yearFormatter = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+export function timelineCrossesYears(start: number, end: number): boolean {
+  return new Date(start).getUTCFullYear() !== new Date(end - 1).getUTCFullYear();
+}
+export function timelineDate(value: string, withYear = false): string {
+  return (withYear ? yearFormatter : dateFormatter).format(new Date(value));
 }
 export function timelineEvidenceTime(
   timestamps: readonly number[],
@@ -214,6 +224,7 @@ export function timelineEvidenceTime(
     : timestamps;
   return observed.length ? Math.min(...observed) : null;
 }
-export function timelineRange(start: string, end: string): string {
-  return `${timelineDate(start)} – ${timelineDate(new Date(Date.parse(end) - 1).toISOString())}`;
+export function timelineRange(start: string, end: string, withYear = false): string {
+  const years = withYear || timelineCrossesYears(Date.parse(start), Date.parse(end));
+  return `${timelineDate(start, years)} – ${timelineDate(new Date(Date.parse(end) - 1).toISOString(), years)}`;
 }
