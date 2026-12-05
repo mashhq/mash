@@ -115,6 +115,8 @@ def test_closed_session_rejects_all_service_operations():
 
 
 def test_dataset_read_is_explicit(monkeypatch, dataset):
+    dataset.warnings = ["Selected text represents NUL characters with ␀."]
+
     def invoke(command, payload, **bounds):
         request = orjson.loads(payload)
         assert request["operation"] == "source"

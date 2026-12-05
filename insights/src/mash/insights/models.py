@@ -163,6 +163,7 @@ class Dataset(Record):
     format_version: Literal[1] = 1
     source_revision: str
     sources: list[Source]
+    warnings: list[str] = Field(default_factory=list)
     chats: list[Chat] = Field(default_factory=list)
     messages: list[Message] = Field(default_factory=list)
     tool_calls: list[ToolCall] = Field(default_factory=list)

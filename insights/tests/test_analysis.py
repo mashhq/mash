@@ -295,6 +295,25 @@ def test_clusters_semantic_vectors_noise_and_identity(corpus):
         clusters(prepared, options, batch)
 
 
+@pytest.mark.parametrize("action", ["prepare", "preview", "topics", "clusters"])
+def test_source_warnings_survive_analysis(corpus, action):
+    warning = "Selected text represents NUL characters with ␀."
+    corpus.warnings = [warning]
+    options = AnalysisOptions(action=action, topic_count=3, group_count=3)
+    prepared = prepare(corpus, options)
+    result = execute(
+        AnalysisRequest(
+            operation="analysis",
+            dataset=corpus,
+            request=options,
+            embedding_batch=embeddings(prepared) if action == "clusters" else None,
+        )
+    )
+    assert result.warnings.count(warning) == 1
+    result.warnings.append("Changed result")
+    assert corpus.warnings == [warning]
+
+
 def test_automatic_group_count_is_bounded(corpus, monkeypatch):
     options = AnalysisOptions(action="clusters")
     prepared = prepare(corpus, options)

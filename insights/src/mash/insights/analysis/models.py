@@ -156,6 +156,7 @@ class PreviewFields(Record):
     text: Literal["user", "dialogue"]
     coverage: AnalysisCoverage
     sources: list[Source]
+    warnings: list[str] = Field(default_factory=list)
     scope: QueryScope | None = None
     excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
     preparation_changes: PreparationChanges = Field(default_factory=PreparationChanges)

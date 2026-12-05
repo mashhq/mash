@@ -203,6 +203,7 @@ def prepare(dataset: Dataset, options: AnalysisOptions) -> PreparedAnalysis:
         text=options.text,
         coverage=coverage,
         sources=dataset.sources,
+        warnings=list(dataset.warnings),
         units=units,
         preparation_changes=changes,
         guidance=guidance(options),
