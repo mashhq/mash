@@ -119,7 +119,6 @@ fn collect_inner(paths: &Paths, mut init: InitRequest, customize: bool) -> Resul
         } else {
             None
         },
-        hold_publication: false,
     };
     let quick = !customize
         && !current.loaded

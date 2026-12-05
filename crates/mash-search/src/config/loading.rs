@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use directories::BaseDirs;
 
 use super::document::parse_document;
-use super::{DEFAULT_SINCE_DAYS, IndexDestination, ResolvedConfig};
+use super::{DEFAULT_SINCE_DAYS, ResolvedConfig};
 use crate::AppError;
 use crate::provider::{Provider, ProviderRoots};
 
@@ -63,7 +63,6 @@ pub(super) fn load_from_paths(
                 views: crate::views::config::Configuration::default(),
                 providers,
                 since_days: Some(DEFAULT_SINCE_DAYS),
-                destination: IndexDestination::Local,
                 connected_agents: Vec::new(),
             });
         }
@@ -118,7 +117,6 @@ pub(super) fn load_from_paths(
         since_days: parsed.since_days,
         shared: parsed.shared,
         views: parsed.views,
-        destination: parsed.destination,
         connected_agents: parsed.connected_agents,
     })
 }

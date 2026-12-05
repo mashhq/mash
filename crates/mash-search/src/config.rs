@@ -51,18 +51,10 @@ pub struct ResolvedConfig {
     pub views: crate::views::config::Configuration,
     pub providers: ProviderRoots,
     pub since_days: Option<u32>,
-    pub destination: IndexDestination,
     /// Agents that `mash init` registered Mash with (`[agents] connected`).
     /// `status --installation` expects them even if a registration is removed;
     /// empty when the configuration predates the field.
     pub connected_agents: Vec<crate::config::Agent>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum IndexDestination {
-    Local,
-    Both,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
@@ -75,11 +67,6 @@ pub struct SharedConfig {
     /// Whether uploads mask credentials; set from `[redaction]`, not this table.
     #[serde(skip)]
     pub publication_redaction: crate::redaction::Policy,
-    /// Agents whose chats this machine keeps to itself. It still indexes and
-    /// searches them; publication leaves them, and the memories that cite
-    /// them, out entirely. Changing the list republishes everything.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub unshared: Vec<crate::provider::Provider>,
 }
 
 impl SharedConfig {
@@ -165,6 +152,7 @@ pub struct ConfigurationStatus {
     path: PathBuf,
     loaded: bool,
     views: crate::views::config::Configuration,
+    #[serde(rename = "server")]
     shared: Option<SharedConfig>,
     providers: BTreeMap<Provider, ProviderStatus>,
     index: IndexStatus,
@@ -178,7 +166,6 @@ struct ProviderStatus {
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 struct IndexStatus {
     since_days: Option<u32>,
-    destination: IndexDestination,
 }
 
 impl ResolvedConfig {
@@ -209,7 +196,6 @@ impl ResolvedConfig {
                 .collect(),
             index: IndexStatus {
                 since_days: self.since_days,
-                destination: self.destination,
             },
         }
     }
