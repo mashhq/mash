@@ -160,7 +160,9 @@ impl HistoryStore {
                 "history owner cannot authorize the analytics reader session",
             ));
         }
-        sqlx::query("SELECT set_config('statement_timeout',$1,true),set_config('search_path','pg_catalog',true),set_config('TimeZone','UTC',true),set_config('work_mem','4MB',true),set_config('jit','off',true)")
+        // Scope parameters can select one turn or the entire history. A generic
+        // prepared plan cannot specialize those membership and date predicates.
+        sqlx::query("SELECT set_config('statement_timeout',$1,true),set_config('search_path','pg_catalog',true),set_config('TimeZone','UTC',true),set_config('work_mem','4MB',true),set_config('jit','off',true),set_config('plan_cache_mode','force_custom_plan',true)")
             .bind(format!("{timeout_ms}ms")).execute(session.connection()).await.map_err(database)?;
         Ok(session)
     }

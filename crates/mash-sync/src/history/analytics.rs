@@ -11,6 +11,8 @@ mod parameters;
 #[cfg(test)]
 mod payload_tests;
 #[cfg(test)]
+mod plan_cache_tests;
+#[cfg(test)]
 mod planning_tests;
 mod provenance;
 mod schema;
