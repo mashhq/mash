@@ -3,6 +3,7 @@ use std::process::{Child, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
+use super::service::Fixture;
 use super::*;
 
 struct Watching {
@@ -17,11 +18,12 @@ impl Watching {
 
     fn start_binary(root: &Path, extra: &[&str], executable: &Path) -> Self {
         let mut child = std::process::Command::new(executable)
+            .env("HOME", root)
+            .env("USERPROFILE", root)
+            .env("MASH_USAGE", "off")
             .args([
                 "--config",
-                root.join("config.toml").to_str().unwrap(),
-                "--db",
-                root.join("index.sqlite3").to_str().unwrap(),
+                root.join("node.toml").to_str().unwrap(),
                 "--models-dir",
                 root.join("models").to_str().unwrap(),
                 "index",
@@ -69,23 +71,23 @@ impl Watching {
 }
 
 #[cfg(unix)]
-#[test]
-fn qdrant_runtime_upgrade_stops_idle_and_standby_cli_watchers() {
-    let root = tempfile::tempdir().unwrap();
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn qdrant_runtime_upgrade_stops_idle_and_standby_cli_watchers() {
+    let root = Fixture::new().await;
     let sources = root.path().join("history");
     std::fs::create_dir(&sources).unwrap();
     history(&sources.join("session.jsonl"), "before upgrade");
-    configure(root.path(), &sources);
+    configure(&root, &sources);
     create_valid_model_marker(&root.path().join("models"));
     let executable = root.path().join("mash");
     std::os::unix::fs::symlink(assert_cmd::cargo::cargo_bin!("mash"), &executable).unwrap();
     let mut leader = Watching::start_binary(root.path(), &[], &executable);
-    assert_eq!(leader.next()["indexed_messages"], 1);
+    assert_eq!(leader.next()["uploaded_sources"], 1);
     let mut standby = Watching::start_binary(root.path(), &[], &executable);
     let deadline = std::time::Instant::now() + HANG_GUARD;
     loop {
         // Each live runtime holds a readable record and a sibling lock.
-        if std::fs::read_dir(root.path().join("index.sqlite3.runtimes"))
+        if std::fs::read_dir(root.path().join("node.toml.runtimes"))
             .unwrap()
             .count()
             == 4
@@ -115,46 +117,36 @@ fn qdrant_runtime_upgrade_stops_idle_and_standby_cli_watchers() {
         }
     }
     assert_eq!(
-        std::fs::read_dir(root.path().join("index.sqlite3.runtimes"))
+        std::fs::read_dir(root.path().join("node.toml.runtimes"))
             .unwrap()
             .count(),
         0
     );
-    let connection = super::support::open_silver(root.path().join("index.sqlite3"));
-    let content: String = connection
-        .query_row("SELECT content FROM messages ", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(content, "before upgrade");
-    cleanup_local_gold(&root.path().join("index.sqlite3"), "local");
+    assert_eq!(retained(&root), "before upgrade");
+    drop(leader);
+    drop(standby);
+    root.cleanup().await;
 }
 
 // A supervisor may never respawn an exited job (launchd defers keep-alive
 // spawns while a domain is in on-demand-only mode), so a replaced watcher
 // starts its replacement in its own process. No Qdrant: passes fail and retry.
 #[cfg(unix)]
-#[test]
-fn a_replaced_watcher_starts_its_replacement_in_the_same_process() {
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_replaced_watcher_starts_its_replacement_in_the_same_process() {
     use std::os::unix::fs::PermissionsExt;
-    let root = tempfile::tempdir().unwrap();
+    let root = Fixture::new().await;
     let sources = root.path().join("history");
     std::fs::create_dir(&sources).unwrap();
     history(&sources.join("session.jsonl"), "before upgrade");
-    let unreachable = "http://127.0.0.1:9";
-    std::fs::write(
-        root.path().join("config.toml"),
-        toml::to_string(&toml::toml! {
-            version = 1
-            providers = {codex = {roots = [(sources.to_str().unwrap())]}}
-            index = {destination = "local"}
-            qdrant = {url = unreachable, grpc_url = unreachable}
-        })
-        .unwrap(),
-    )
-    .unwrap();
+    configure(&root, &sources);
+    root.configure(|configuration| {
+        configuration["server"]["api_url"] = "http://127.0.0.1:9".into();
+    });
     let executable = root.path().join("mash");
     std::os::unix::fs::symlink(assert_cmd::cargo::cargo_bin!("mash"), &executable).unwrap();
     let mut watcher = Watching::start_binary(root.path(), &[], &executable);
-    let runtimes = root.path().join("index.sqlite3.runtimes");
+    let runtimes = root.path().join("node.toml.runtimes");
     let deadline = std::time::Instant::now() + HANG_GUARD;
     while std::fs::read_dir(&runtimes).map_or(0, Iterator::count) < 2 {
         assert!(std::time::Instant::now() < deadline, "watcher registered");
@@ -187,6 +179,8 @@ fn a_replaced_watcher_starts_its_replacement_in_the_same_process() {
         "{report}"
     );
     assert_eq!(lines[2], "0", "the old runtime's lease was released first");
+    drop(watcher);
+    root.cleanup().await;
 }
 
 impl Drop for Watching {
@@ -200,34 +194,39 @@ fn history(path: &Path, content: &str) {
     std::fs::write(path, format!("{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"watch-session\"}}}}\n{{\"type\":\"response_item\",\"payload\":{{\"type\":\"function_call_output\",\"call_id\":\"tool\",\"output\":{}}}}}\n", serde_json::to_string(content).unwrap())).unwrap();
 }
 
-fn configure(root: &Path, sources: &Path) {
-    std::fs::write(
-        root.join("config.toml"),
-        toml::to_string(&toml::toml! {
-            version = 1
-            providers = {codex = {roots = [(sources.to_str().unwrap())]}}
-            index = {destination = "local",all_history = true}
-        })
-        .unwrap(),
-    )
-    .unwrap();
-    configure_qdrant(&root.join("config.toml"));
+fn configure(fixture: &Fixture, sources: &Path) {
+    fixture.provider(mash_model::provider::Provider::Codex, sources);
+    fixture.configure(|configuration| {
+        configuration.insert(
+            "index".into(),
+            toml::Value::try_from(toml::toml! { all_history = true }).unwrap(),
+        );
+    });
+}
+
+fn retained(fixture: &Fixture) -> String {
+    let chats = fixture.json(&["list-chats"]);
+    let id = chats["chats"][0]["lookup"]["view"]["id"].as_str().unwrap();
+    fixture.json(&["view", id])["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .to_owned()
 }
 
 // Bounding the write burst needs SIGSTOP/SIGCONT, which Windows lacks.
 #[cfg(unix)]
-#[test]
-fn qdrant_watcher_coalesces_writes_tracks_atomic_replacement_and_deletion() {
-    let dir = tempfile::tempdir().unwrap();
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn qdrant_watcher_coalesces_writes_tracks_atomic_replacement_and_deletion() {
+    let dir = Fixture::new().await;
     let root = dir.path();
     let sources = root.join("history");
     std::fs::create_dir(&sources).unwrap();
     let source = sources.join("session.jsonl");
     history(&source, "initial");
-    configure(root, &sources);
+    configure(&dir, &sources);
     create_valid_model_marker(&root.join("models"));
     let watcher = Watching::start(root, &[]);
-    assert_eq!(watcher.next()["indexed_messages"], 1);
+    assert_eq!(watcher.next()["uploaded_sources"], 1);
     watcher.quiet();
     // Queue one burst before the watcher can process it. Sleeping between writes
     // does not bound their spacing on a loaded host and can exceed the debounce.
@@ -250,21 +249,17 @@ fn qdrant_watcher_coalesces_writes_tracks_atomic_replacement_and_deletion() {
             .unwrap()
             .success()
     );
-    assert_eq!(watcher.next()["changed_messages"], 1);
-    let connection = super::support::open_silver(root.join("index.sqlite3"));
-    let content: String = connection
-        .query_row("SELECT content FROM messages ", [], |r| r.get(0))
-        .unwrap();
-    assert_eq!(content, "three");
+    assert_eq!(watcher.next()["uploaded_sources"], 1);
+    assert_eq!(retained(&dir), "three");
     watcher.quiet();
     std::fs::write(sources.join("notes.txt"), "unrelated").unwrap();
     watcher.quiet();
     let temporary = sources.join("replacement.tmp");
     history(&temporary, "replacement");
     std::fs::rename(temporary, &source).unwrap();
-    assert_eq!(watcher.next()["changed_messages"], 1);
+    assert_eq!(watcher.next()["uploaded_sources"], 1);
     std::fs::remove_file(source).unwrap();
-    assert_eq!(watcher.next()["indexed_messages"], 0);
+    assert_eq!(watcher.next()["uploaded_sources"], 0);
     watcher.quiet();
     #[cfg(unix)]
     {
@@ -275,54 +270,51 @@ fn qdrant_watcher_coalesces_writes_tracks_atomic_replacement_and_deletion() {
         assert_eq!(watcher.next()["watching"], false);
     }
     drop(watcher);
-    cleanup_local_gold(&root.join("index.sqlite3"), "local");
+    dir.cleanup().await;
 }
 
-#[test]
-fn qdrant_watcher_recovers_missing_roots_and_reloads_configuration() {
-    let dir = tempfile::tempdir().unwrap();
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn qdrant_watcher_recovers_missing_roots_and_reloads_configuration() {
+    let dir = Fixture::new().await;
     let root = dir.path();
     let sources = root.join("missing");
-    configure(root, &sources);
+    configure(&dir, &sources);
     create_valid_model_marker(&root.join("models"));
     let watcher = Watching::start(root, &[]);
     std::thread::sleep(Duration::from_millis(500));
     std::fs::create_dir(&sources).unwrap();
     history(&sources.join("session.jsonl"), "created later");
-    assert_eq!(watcher.next()["indexed_messages"], 1);
+    assert_eq!(watcher.next()["uploaded_sources"], 1);
     let next = root.join("other");
     std::fs::create_dir(&next).unwrap();
     history(&next.join("session.jsonl"), "new root");
-    configure(root, &next);
+    configure(&dir, &next);
     watcher.next();
-    let connection = super::support::open_silver(root.join("index.sqlite3"));
-    let content: String = connection
-        .query_row("SELECT content FROM messages ", [], |r| r.get(0))
-        .unwrap();
-    assert_eq!(content, "new root");
+    assert_eq!(retained(&dir), "new root");
     watcher.quiet();
     history(&sources.join("session.jsonl"), "excluded old root");
     watcher.quiet();
     drop(watcher);
-    cleanup_local_gold(&root.join("index.sqlite3"), "local");
+    dir.cleanup().await;
 }
 
-#[test]
-fn qdrant_mcp_indexes_only_on_explicit_request_and_stops_when_session_closes() {
-    let dir = tempfile::tempdir().unwrap();
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn qdrant_mcp_indexes_only_on_explicit_request_and_stops_when_session_closes() {
+    let dir = Fixture::new().await;
     let root = dir.path();
     let sources = root.join("history");
     std::fs::create_dir(&sources).unwrap();
     history(&sources.join("session.jsonl"), "MCP watched output");
-    configure(root, &sources);
+    configure(&dir, &sources);
     create_valid_model_marker(&root.join("models"));
     let mut child = std::process::Command::new(assert_cmd::cargo::cargo_bin!("mash"))
+        .env("HOME", root)
+        .env("USERPROFILE", root)
+        .env("MASH_USAGE", "off")
         .args([
             "mcp",
             "--config",
-            root.join("config.toml").to_str().unwrap(),
-            "--db",
-            root.join("index.sqlite3").to_str().unwrap(),
+            root.join("node.toml").to_str().unwrap(),
             "--models-dir",
             root.join("models").to_str().unwrap(),
         ])
@@ -362,7 +354,13 @@ fn qdrant_mcp_indexes_only_on_explicit_request_and_stops_when_session_closes() {
         serde_json::json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
     );
     assert!(
-        !root.join("index.sqlite3").exists(),
+        dir.service
+            .store
+            .history()
+            .head(&dir.service.identity)
+            .await
+            .unwrap()
+            .is_none(),
         "MCP startup does not ingest"
     );
     send(
@@ -378,7 +376,10 @@ fn qdrant_mcp_indexes_only_on_explicit_request_and_stops_when_session_closes() {
     );
     let response = watcher.next();
     assert_eq!(response["id"], 3);
-    assert_eq!(response["result"]["structuredContent"]["messages"], 1);
+    assert_eq!(
+        response["result"]["structuredContent"]["history"]["nodes"][0]["messages"],
+        1
+    );
     drop(stdin);
     let deadline = std::time::Instant::now() + HANG_GUARD;
     loop {
@@ -391,7 +392,7 @@ fn qdrant_mcp_indexes_only_on_explicit_request_and_stops_when_session_closes() {
     }
     watcher.quiet(); // No CLI response may follow the MCP shutdown.
     drop(watcher);
-    cleanup_local_gold(&root.join("index.sqlite3"), "local");
+    dir.cleanup().await;
 }
 
 #[cfg(unix)]
@@ -404,11 +405,12 @@ struct Elected {
 impl Elected {
     fn start(root: &Path) -> Self {
         let mut child = std::process::Command::new(assert_cmd::cargo::cargo_bin!("mash"))
+            .env("HOME", root)
+            .env("USERPROFILE", root)
+            .env("MASH_USAGE", "off")
             .args([
                 "--config",
-                root.join("config.toml").to_str().unwrap(),
-                "--db",
-                root.join("index.sqlite3").to_str().unwrap(),
+                root.join("node.toml").to_str().unwrap(),
                 "--models-dir",
                 root.join("models").to_str().unwrap(),
                 "index",
@@ -472,19 +474,19 @@ impl Elected {
 }
 
 #[cfg(unix)]
-#[test]
-fn qdrant_killed_leader_fails_over_to_a_standby_that_indexes_changes_from_the_gap() {
-    let dir = tempfile::tempdir().unwrap();
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn qdrant_killed_leader_fails_over_to_a_standby_that_indexes_changes_from_the_gap() {
+    let dir = Fixture::new().await;
     let root = dir.path();
     let sources = root.join("history");
     std::fs::create_dir(&sources).unwrap();
     let source = sources.join("session.jsonl");
     history(&source, "before failover");
-    configure(root, &sources);
+    configure(&dir, &sources);
     create_valid_model_marker(&root.join("models"));
     let mut leader = Elected::start(root);
     assert_eq!(leader.role(), "leader");
-    assert_eq!(leader.watching.next()["indexed_messages"], 1);
+    assert_eq!(leader.watching.next()["uploaded_sources"], 1);
     let standby = Elected::start(root);
     assert_eq!(standby.role(), "standby");
     // A standby cannot index before it holds the lock.
@@ -498,12 +500,9 @@ fn qdrant_killed_leader_fails_over_to_a_standby_that_indexes_changes_from_the_ga
     leader.watching.child.wait().unwrap();
 
     assert_eq!(standby.role(), "leader");
-    assert_eq!(standby.watching.next()["changed_messages"], 1);
-    let content: String = super::support::open_silver(root.join("index.sqlite3"))
-        .query_row("SELECT content FROM messages ", [], |r| r.get(0))
-        .unwrap();
-    assert_eq!(content, "written while leaderless");
+    assert_eq!(standby.watching.next()["uploaded_sources"], 1);
+    assert_eq!(retained(&dir), "written while leaderless");
     drop(standby);
     drop(leader);
-    cleanup_local_gold(&root.join("index.sqlite3"), "local");
+    dir.cleanup().await;
 }

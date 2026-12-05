@@ -26,9 +26,9 @@ pub(in crate::core) async fn status(
     } else {
         None
     };
-    let ready = history
-        .as_ref()
-        .is_some_and(|history| history.nodes.iter().all(|node| node.lexical_current));
+    let ready = history.as_ref().is_some_and(|history| {
+        !history.nodes.is_empty() && history.nodes.iter().all(|node| node.lexical_current)
+    });
     let queue = configuration
         .path
         .parent()

@@ -14,8 +14,18 @@ impl Fixture {
 
     pub async fn with_response_redaction(policy: Policy) -> Self {
         let directory = tempfile::tempdir().unwrap();
-        std::fs::create_dir(directory.path().join(".mash")).unwrap();
         let service = Service::start_with_response_redaction(directory.path(), policy).await;
+        Self::from_service(directory, service)
+    }
+
+    pub async fn with_models(models: &Path) -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let service = Service::start_with_models(directory.path(), models).await;
+        Self::from_service(directory, service)
+    }
+
+    fn from_service(directory: tempfile::TempDir, service: Service) -> Self {
+        std::fs::create_dir(directory.path().join(".mash")).unwrap();
         let configuration = format!(
             "{}\n[views.query]\nintent='exact-mention'\n",
             service.configuration()

@@ -37,9 +37,6 @@ impl Scope {
         }
         Ok(())
     }
-    pub(crate) fn includes(&self, node: &str) -> bool {
-        self.node.is_empty() || self.node.iter().any(|value| value == node)
-    }
 }
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
@@ -87,8 +84,25 @@ pub(super) async fn server(
     scope: Scope,
 ) -> Result<Report, AppError> {
     scope.validate()?;
-    let freshness = crate::shared::freshness(super::required_shared(configuration)?).await?;
-    let members = server_members(&freshness, &scope)?;
+    let rows = crate::shared::client::coverage(
+        super::required_shared(configuration)?,
+        &crate::shared::protocol::coverage::Request {
+            provider: scope.provider.clone(),
+            node: scope.node.clone(),
+            after: scope.after,
+            before: scope.before,
+        },
+    )
+    .await?;
+    let members: Vec<_> = rows
+        .into_iter()
+        .map(|row| Member {
+            node_id: row.node_id,
+            source_silver: row.source_silver,
+            retained: Some(row.retained),
+            providers: None,
+        })
+        .collect();
     let unavailable_nodes = scope
         .node
         .iter()
@@ -106,33 +120,4 @@ pub(super) async fn server(
             Limitation::ProviderScanStateUnreported,
         ],
     })
-}
-
-pub fn server_members(
-    freshness: &crate::shared::Freshness,
-    scope: &Scope,
-) -> Result<Vec<Member>, AppError> {
-    let unscoped = scope.provider.is_empty() && scope.after.is_none() && scope.before.is_none();
-    freshness
-        .nodes
-        .iter()
-        .filter(|node| scope.includes(&node.node_id))
-        .map(|node| {
-            let chats = u64::try_from(node.chats)
-                .map_err(|_| AppError::shared("invalid service chat count"))?;
-            let messages = u64::try_from(node.messages)
-                .map_err(|_| AppError::shared("invalid service message count"))?;
-            Ok(Member {
-                node_id: node.node_id.clone(),
-                source_silver: node.source_silver.clone(),
-                providers: None,
-                retained: unscoped.then_some(Retained {
-                    chats,
-                    messages,
-                    earliest_message_at: None,
-                    latest_message_at: None,
-                }),
-            })
-        })
-        .collect()
 }

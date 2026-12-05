@@ -90,7 +90,7 @@ impl Timestamps {
                     message_id,
                     rule_version,
                     ..
-                }) => *rule_version == VERSION && !message_id.is_empty(),
+                }) => *rule_version == VERSION && (1..=4096).contains(&message_id.len()),
                 _ => true,
             })
     }
@@ -216,7 +216,7 @@ impl Evidence {
                     Some(Origin::FirstVisibleUserMessage {
                         message_id,
                         rule_version,
-                    }) => !message_id.is_empty() && *rule_version == VERSION,
+                    }) => (1..=4096).contains(&message_id.len()) && *rule_version == VERSION,
                     _ => true,
                 })
     }

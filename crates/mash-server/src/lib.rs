@@ -20,6 +20,7 @@ mod archive;
 mod attachments;
 mod chats;
 mod contexts;
+mod coverage;
 mod events;
 mod group_status;
 mod ingestion;

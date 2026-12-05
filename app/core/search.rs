@@ -3,6 +3,7 @@ use super::{SearchMode, SearchResponse, required_shared};
 use crate::{AppError, config::ResolvedConfig, shared};
 use std::path::Path;
 
+mod notice;
 mod warnings;
 
 pub(super) struct Input {
@@ -200,6 +201,9 @@ pub(super) async fn run(
         notice: None,
         freshness_warnings: warnings::read(configuration, &filters.filter).await,
     };
+    if page.offset == 0 {
+        response.notice = notice::empty_notice(&response);
+    }
     if sort == crate::search_filter::Sort::Recent {
         response.results.newest_first();
     }
