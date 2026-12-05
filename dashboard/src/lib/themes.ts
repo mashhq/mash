@@ -1,4 +1,5 @@
 import { insightRequest, list, object, parseChart, text } from "./insights";
+import { parseProjectTimeline } from "./projectTimeline";
 import { parseThemeControls, parseThemePresentation } from "./themeControls";
 import {
   parsePreparation,
@@ -56,6 +57,14 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
   const limits = row.limits == null ? null : object(row.limits);
   const embeddings = row.embeddings == null ? null : object(row.embeddings);
   const controls = row.controls === undefined ? undefined : parseThemeControls(row.controls);
+  const timeline = row.timeline == null ? null : object(row.timeline);
+  if (
+    timeline &&
+    timeline.interval !== "day" &&
+    timeline.interval !== "week" &&
+    timeline.interval !== "month"
+  )
+    throw new Error("Unsupported timeline interval.");
   if (controls?.acknowledgement_mode === "context" && row.unit !== "turn")
     throw new Error("Acknowledgement context requires analysis by turn.");
   const topicCount = row.topic_count === "auto" ? "auto" : numeric(row.topic_count ?? 8);
@@ -73,6 +82,15 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
     throw new Error("Mash returned an invalid theme count.");
   return {
     action: row.action,
+    ...(timeline
+      ? {
+          timeline: {
+            interval: timeline.interval as "day" | "week" | "month",
+            min_share: numeric(timeline.min_share),
+            min_units: numeric(timeline.min_units),
+          },
+        }
+      : {}),
     ...(controls === undefined ? {} : { controls }),
     ...(limits
       ? {
@@ -272,8 +290,8 @@ export function parseThemeResult(value: unknown): ThemeResult {
   });
   const memberships: Record<string, readonly ThemeMember[]> = {};
   const allMemberships: Record<string, readonly ThemeMember[]> = {};
+  const units = row.kind === "topics" ? list(row.units).map(member) : [];
   if (row.kind === "topics") {
-    const units = list(row.units).map(member);
     for (const [key, values] of Object.entries(object(row.topic_weights))) {
       const weights = list(values).map(numeric);
       if (weights.length !== units.length)
@@ -298,6 +316,12 @@ export function parseThemeResult(value: unknown): ThemeResult {
       memberships[key] = [...(memberships[key] ?? []), item];
     }
   return {
+    phases: parseProjectTimeline(
+      row.phases,
+      units.length,
+      summaries.map((summary) => summary.id),
+    ),
+    timelineUnits: units,
     score_kind: scoreKind,
     projection: projection
       ? {
@@ -368,7 +392,10 @@ export async function previewThemes(
   signal: AbortSignal,
 ): Promise<ThemePreview> {
   const row = object(
-    await insightRequest("analysis", signal, { scope, request: { ...request, action: "preview" } }),
+    await insightRequest("analysis", signal, {
+      scope,
+      request: { ...request, timeline: null, action: "preview" },
+    }),
   );
   if (row.kind !== "preview") throw new Error("Mash did not return an analysis preview.");
   return {

@@ -9,6 +9,7 @@ export type ChartKind =
   | "bar"
   | "stacked_bar"
   | "stacked_area"
+  | "range_bar"
   | "line"
   | "scatter"
   | "heatmap"

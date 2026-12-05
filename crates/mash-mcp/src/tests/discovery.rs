@@ -89,6 +89,8 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         "categories",
         "qualification",
         "exclude_subagents",
+        "timeline",
+        "min_share",
     ] {
         assert!(analysis_schema.contains(&format!("\"{field}\"")));
     }

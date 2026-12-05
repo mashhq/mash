@@ -6,6 +6,7 @@ from .analysis.controls import (
     AnalysisPresentation,
     DisplayLabel,
     SemanticFocus,
+    TimelineOptions,
     TopicQualification,
     WordColor,
 )
@@ -17,6 +18,7 @@ from .analysis.models import (
     LocalEmbeddings,
     TurnRef,
 )
+from .analysis.project_timeline import ProjectPhase, ProjectTimeline, TimelineData
 from .analysis.results import ClusterResult, TopicResult
 from .analysis.topic_other import TopicFiltering, TopicOtherSummary
 from .errors import AnalyticsError
@@ -49,4 +51,8 @@ __all__ = [
     "SemanticFocus",
     "TopicQualification",
     "WordColor",
+    "TimelineOptions",
+    "ProjectTimeline",
+    "ProjectPhase",
+    "TimelineData",
 ]

@@ -3,6 +3,10 @@
 mod controls;
 #[path = "analysis_metadata.rs"]
 mod metadata;
+#[path = "analysis_timeline.rs"]
+mod timeline;
+#[path = "analysis_timeline_validation.rs"]
+mod timeline_validation;
 #[path = "analysis_types.rs"]
 mod types;
 use super::{embeddings, reports, runtime, types::ProcessRequest};
@@ -10,6 +14,7 @@ use crate::{AppError, config::ResolvedConfig};
 pub use controls::*;
 pub use metadata::*;
 use std::path::Path;
+pub use timeline::*;
 pub use types::*;
 
 pub(super) async fn run(
@@ -61,6 +66,7 @@ pub(super) async fn prepare_embeddings(
     }
     let mut request = options.clone();
     request.action = Action::Prepare;
+    request.timeline = None;
     let prepared: Result = runtime::invoke(
         &configuration.analytics.executable,
         &reports::directory(database),
@@ -193,6 +199,9 @@ pub(super) async fn current(
 }
 
 pub(super) fn validate(options: &Options) -> std::result::Result<(), AppError> {
+    if let Some(timeline) = &options.timeline {
+        timeline.validate(options.action)?;
+    }
     if !(1..=100_000).contains(&options.limits.max_units)
         || !(1..=64_000_000).contains(&options.limits.max_text_bytes)
         || !(1..=120_000).contains(&options.limits.timeout_ms)
@@ -253,5 +262,6 @@ fn validate_result(
             "analysis result does not match the requested operation and snapshot",
         ));
     }
+    result.validate_timeline()?;
     Ok(())
 }

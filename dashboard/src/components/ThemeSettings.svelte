@@ -52,6 +52,8 @@ let showExcluded = $state(false);
 let colorMode = $state<"single" | "multicolor">("single");
 let wordColors = $state<ThemePresentation["word_colors"]>([]);
 let failure = $state("");
+let phaseShare = $state(0.15);
+let phaseUnits = $state(1);
 let lastOptions: ThemeOptions | null = null;
 let lastSection: string | null = null;
 let lastPresentation: ThemePresentation | null = null;
@@ -74,6 +76,7 @@ const sections = [
   ["focus", "Focus"],
   ["words", "Words and paths"],
   ["qualification", "What counts as a theme"],
+  ["phases", "What counts as a phase"],
   ["categories", "My categories"],
   ["method", "Method"],
   ["display", "Display"],
@@ -113,6 +116,8 @@ $effect(() => {
   showExcluded = presentation.show_excluded;
   colorMode = presentation.wordcloud_color_mode;
   wordColors = presentation.word_colors.map((word) => ({ ...word }));
+  phaseShare = options.timeline?.min_share ?? 0.15;
+  phaseUnits = options.timeline?.min_units ?? 1;
 });
 function lines(value: string): string[] {
   return value
@@ -130,6 +135,8 @@ function summary(key: string): string {
       return `${lines(excludes).length} input exclusions · ${lines(labelExcludes).length} label exclusions`;
     case "qualification":
       return `${controls.qualification.min_chats}+ chats · ${controls.qualification.min_days}+ days${assignments ? " · assigned dialogue" : ` · association ${controls.qualification.min_weight}`}`;
+    case "phases":
+      return `${Math.round(phaseShare * 100)}% activity share · ${phaseUnits}+ ${options.unit}s per period`;
     case "categories":
       return mode === "categories"
         ? `${controls.categories.length} named categories`
@@ -174,6 +181,9 @@ function apply(): void {
         group_count: next.cluster_algorithm === "kmeans" ? groupCount : "auto",
         seed,
         sample_size: sampleSize ?? null,
+        ...(options.timeline
+          ? { timeline: { ...options.timeline, min_share: phaseShare, min_units: phaseUnits } }
+          : {}),
       },
       parseThemePresentation({
         ...presentation,
@@ -200,7 +210,7 @@ function apply(): void {
       <div class="body">
         {#if !section}
           <p>Choose what matters. Settings stay with your saved view.</p>
-          <div class="rows">{#each sections.filter(([key]) => action === "topics" || !["qualification", "categories"].includes(key)) as [key, title] (key)}<button class="setting" type="button" onclick={() => section = key}><span><strong>{title}</strong><small>{summary(key)}</small></span><Icon icon={CaretRightIcon} size={16} /></button>{/each}</div>
+          <div class="rows">{#each sections.filter(([key]) => (action === "topics" || !["qualification", "categories"].includes(key)) && (key !== "phases" || options.timeline) && (key !== "display" || !options.timeline)) as [key, title] (key)}<button class="setting" type="button" onclick={() => section = key}><span><strong>{title}</strong><small>{summary(key)}</small></span><Icon icon={CaretRightIcon} size={16} /></button>{/each}</div>
         {:else if section === "input"}
           <label>Dialogue to analyse<Select.Root type="single" value={text} onValueChange={(value) => { if (value === "user" || value === "dialogue") text = value; }}><Select.Trigger aria-label="Dialogue to analyse">{text === "user" ? "Your messages" : "Full dialogue"}</Select.Trigger><Select.Content><Select.Item value="user" label="Your messages" /><Select.Item value="dialogue" label="Full dialogue" /></Select.Content></Select.Root></label>
           <label class="switch"><span><strong>Exclude subagent chats</strong><small>Uses the agent's recorded subagent marker.</small></span><Switch bind:checked={controls.exclude_subagents} /></label>
@@ -218,10 +228,17 @@ function apply(): void {
           <label class="switch"><span>Hide words extracted from file paths</span><Switch bind:checked={controls.label_exclude_paths} /></label>
           <p>Up to 100 literal words or phrases per list. Matches ignore case and respect word boundaries.</p>
         {:else if section === "qualification"}
-          <p>A theme qualifies when its supporting dialogue meets every condition. You can inspect excluded themes after the run.</p>
+          <p>A theme qualifies when its supporting dialogue meets every condition. {options.timeline ? "Qualified themes can appear as phases on the timeline." : "You can inspect excluded themes after the run."}</p>
           <div class="fields"><label>Minimum chats<input type="number" min="1" max="100000" bind:value={controls.qualification.min_chats} required /></label><label>Minimum active days<input type="number" min="0" max="100000" bind:value={controls.qualification.min_days} required /></label><label>Minimum projects<input type="number" min="0" max="100000" bind:value={controls.qualification.min_projects} required /></label>{#if !assignments}<label>Minimum association<input type="number" min="0" max="1" step="0.01" bind:value={controls.qualification.min_weight} required /></label>{/if}</div>
           <p>Support counts distinct chats, UTC days and known projects. Zero days or projects means any.</p>
           <p>{#if mode === "categories"}A chat or turn counts as support when its cosine similarity reaches both the minimum association and category thresholds.{:else if assignments}Each assigned chat or turn counts as one supporting item.{:else if controls.qualification.min_weight === 0}Any positive topic weight counts as support.{:else}A chat or turn counts as support when this theme has at least {Math.round(controls.qualification.min_weight * 100)}% of its topic weight. Lower-scoring matches remain available under View all.{/if}</p>
+        {:else if section === "phases" && options.timeline}
+          <p>A phase joins adjacent periods where a qualified theme reaches both thresholds.</p>
+          <div class="fields">
+            <label>Minimum activity share<input type="number" min="0" max="1" step="0.01" bind:value={phaseShare} required /></label>
+            <label>Minimum supporting {options.unit}s per period<input type="number" min="1" max="100000" step="1" bind:value={phaseUnits} required /></label>
+          </div>
+          <p>Activity share runs from 0 to 1. These thresholds apply to each {options.timeline.interval}. Theme qualification applies across the full selection.</p>
         {:else if section === "categories"}
           <ToggleGroup.Root type="single" value={mode} onValueChange={(value) => { if (value) mode = value; }} aria-label="Theme discovery"><ToggleGroup.Item value="discover">Discover themes</ToggleGroup.Item><ToggleGroup.Item value="categories">Use my categories</ToggleGroup.Item></ToggleGroup.Root>
           {#if mode === "categories"}

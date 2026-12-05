@@ -2,6 +2,7 @@ import { type ChartSpec, object, type Scalar, text } from "../lib/insights";
 import { defaultThemeControls } from "../lib/themeControls";
 import { parseThemeOptions, type ThemeOptions } from "../lib/themes";
 import { chats } from "./history";
+import { projectTimelineFixture } from "./projectTimeline";
 import { themeChartFixture } from "./themeChart";
 import { themeCloudFixture, themeTerms } from "./themeClouds";
 
@@ -274,6 +275,9 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
       unclassified,
       units,
       topic_weights: weights,
+      ...(options.timeline
+        ? { phases: projectTimelineFixture(units, topics, provenance.run_id) }
+        : {}),
       provenance,
       warnings,
       charts: {

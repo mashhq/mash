@@ -102,10 +102,18 @@ class Limits(Record):
 
 class ChartSpec(Record):
     type: Literal[
-        "bar", "line", "scatter", "heatmap", "stacked_bar", "stacked_area", "wordcloud"
+        "bar",
+        "line",
+        "scatter",
+        "heatmap",
+        "stacked_bar",
+        "stacked_area",
+        "wordcloud",
+        "range_bar",
     ]
     x: Annotated[str, Field(min_length=1, max_length=256)]
     y: Annotated[str, Field(min_length=1, max_length=256)]
+    x_end: Annotated[str, Field(min_length=1, max_length=256)] | None = None
     color: Annotated[str, Field(min_length=1, max_length=256)] | None = None
     color_domain: Annotated[list[str], Field(max_length=100)] | None = None
     title: Annotated[str, Field(max_length=1000)] | None = None

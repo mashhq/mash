@@ -13,7 +13,7 @@ from ..errors import AnalyticsError
 from ..models import ChartSpec, Record
 from ..result import QueryResult
 from .cluster_result import ClusterResult as ClusterResult
-from .controls import AnalysisPresentation
+from .controls import AnalysisPresentation, TimelineOptions
 from .models import (
     AnalysisCoverage,
     AnalysisPreview,
@@ -25,6 +25,7 @@ from .models import (
     ScoredMember,
     Topic,
 )
+from .project_timeline import Interval, ProjectTimeline, TimelineData
 from .result_common import chart_table, member_page, presentation_for
 from .topic_other import OtherReason, TopicOtherSummary
 
@@ -45,6 +46,7 @@ class TopicResult(Record):
     provenance: AnalysisProvenance
     warnings: list[str] = Field(default_factory=list)
     charts: dict[str, QueryResult] = Field(default_factory=dict)
+    phases: TimelineData | None = None
     score_kind: Literal["mixture", "cosine_similarity", "assignment"] = "mixture"
     unclassified: list[Member] = Field(default_factory=list)
     focus_excluded: list[ScoredMember] = Field(default_factory=list)
@@ -195,7 +197,46 @@ class TopicResult(Record):
                 if topic.terms
             }
         )
+        options = self.provenance.request.timeline
+        result.phases = None
+        if options is not None:
+            timeline = self.project_timeline(
+                interval=options.interval,
+                min_share=options.min_share,
+                min_units=options.min_units,
+                presentation=presentation,
+            )
+            result.phases = TimelineData.model_validate(
+                timeline.model_dump(exclude={"units"})
+            )
+            result.charts["phases"] = timeline.table()
         return result
+
+    def project_timeline(
+        self,
+        *,
+        interval: Interval | None = None,
+        min_share: float | None = None,
+        min_units: int | None = None,
+        presentation: AnalysisPresentation | None = None,
+    ) -> ProjectTimeline:
+        """Derive recurring project phases from this run's measured topic scores.
+
+        Phases join adjacent UTC bins meeting min_share and min_units. Evidence
+        retains original source identities and timestamps, including undated units.
+        """
+        from .timeline_build import build_timeline
+
+        stored = self.provenance.request.timeline or TimelineOptions()
+        return build_timeline(
+            self,
+            TimelineOptions(
+                interval=interval if interval is not None else stored.interval,
+                min_share=min_share if min_share is not None else stored.min_share,
+                min_units=min_units if min_units is not None else stored.min_units,
+            ),
+            presentation_for(self.charts, presentation),
+        )
 
     def table(self, *, presentation: AnalysisPresentation | None = None) -> QueryResult:
         presentation = presentation_for(self.charts, presentation)

@@ -92,6 +92,11 @@ pub(in crate::core::insights) async fn run(
         120_000,
     )
     .await?;
+    for report in &result.reports {
+        if let Some(super::ReportResult::Analysis(analysis)) = &report.result {
+            analysis.validate_timeline()?;
+        }
+    }
     if result.reports.iter().any(|report| report.result.is_some()) {
         let expected =
             snapshot_id.ok_or_else(|| AppError::usage("unexpected analytical report result"))?;

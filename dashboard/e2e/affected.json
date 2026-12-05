@@ -128,6 +128,7 @@
     "pagination.spec.ts": ["overview", "search", "chat"],
     "plugin-repair.spec.ts": ["services"],
     "project-choices.spec.ts": ["search", "projects"],
+    "project-timeline.spec.ts": ["insights"],
     "quick.spec.ts": ["overview", "settings", "quick", "chat"],
     "reading.spec.ts": ["chat"],
     "records.spec.ts": ["overview", "records", "record", "chat"],
