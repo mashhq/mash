@@ -23,8 +23,7 @@ def session_query(idle_minutes: float) -> tuple[str, dict[str, Scalar]]:
             WHERE created_at IS NOT NULL
         ), boundaries AS (
             SELECT *, CASE WHEN previous_at IS NULL
-                OR date_diff('millisecond', previous_at, created_at)
-                    / 60000.0 > $idle_minutes
+                OR extract(epoch FROM (created_at - previous_at)) / 60.0 > $idle_minutes
                 THEN 1 ELSE 0 END AS starts_session
             FROM ordered
         ), numbered AS (
@@ -37,8 +36,8 @@ def session_query(idle_minutes: float) -> tuple[str, dict[str, Scalar]]:
             SELECT source_id, chat_id, session_number,
                 min(created_at) AS started_at,
                 max(created_at) AS ended_at,
-                date_diff('millisecond', min(created_at), max(created_at))
-                    / 60000.0 AS elapsed_minutes,
+                extract(epoch FROM (max(created_at) - min(created_at))) / 60.0
+                    AS elapsed_minutes,
                 count(*) AS message_count
             FROM numbered
             GROUP BY source_id, chat_id, session_number

@@ -1,4 +1,4 @@
-"""Preserve endpoint-owned execution measurements when selecting a snapshot."""
+"""Preserve endpoint-owned execution measurements when selecting a dataset."""
 
 from .models import Message, ToolCall
 

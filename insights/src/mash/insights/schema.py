@@ -13,7 +13,7 @@ from .models import (
 )
 
 TABLES: dict[str, tuple[type[Record], str]] = {
-    "sources": (Source, "Snapshot source revisions and known coverage."),
+    "sources": (Source, "Dataset source revisions and known coverage."),
     "chats": (Chat, "One conversation per source_id and id."),
     "messages": (
         Message,

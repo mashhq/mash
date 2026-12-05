@@ -11,10 +11,8 @@ from ..analysis.runtime import run
 from ..analysis.worker import execute as run_inline
 from ..chart import Chart
 from ..errors import AnalyticsError
-from ..models import Provenance, Scalar
-from ..planning import plan_query
-from ..sdk import Session, connect
-from ..selection import select_snapshot
+from ..models import Provenance, QueryRequest, Scalar
+from ..sdk import Session
 from .models import (
     Definition,
     DeleteReport,
@@ -137,10 +135,13 @@ def inspect(request: ReportInspectRequest, directory: Path) -> ReportResponse:
         reports=[report],
         resolved_analysis=resolve_analysis(report.definition) if refresh else None,
         resolved_revision=report.revision if refresh else None,
-        resolved_plan=(
-            plan_query(
-                report.definition.sql,
-                bound_parameters(report.definition),
+        resolved_query=(
+            QueryRequest(
+                operation="query",
+                nodes=report.definition.nodes,
+                sql=report.definition.sql,
+                parameters=bound_parameters(report.definition),
+                chart=report.definition.chart,
                 selection=report.definition.selection,
             )
             if refresh and report.definition.sql is not None
@@ -152,9 +153,9 @@ def inspect(request: ReportInspectRequest, directory: Path) -> ReportResponse:
 def refresh_analysis(
     store: ReportStore, report: SavedReport, request: ReportRequest, *, isolated: bool
 ) -> SavedReport:
-    if request.snapshot is None:
+    if request.dataset is None:
         raise AnalyticsError(
-            "snapshot_required", "Refreshing an analysis requires current silver."
+            "dataset_required", "Refreshing an analysis requires current silver."
         )
     options = request.resolved_analysis or resolve_analysis(report.definition)
     assert options is not None
@@ -174,7 +175,7 @@ def refresh_analysis(
             )
     analysis_request = AnalysisRequest(
         operation="analysis",
-        snapshot=request.snapshot,
+        dataset=request.dataset,
         request=options,
         embedding_batch=request.embedding_batch,
     )
@@ -227,13 +228,51 @@ def execute(
             return ReportResponse(
                 reports=[refresh_analysis(store, report, request, isolated=isolated)]
             )
-        if request.snapshot is None:
-            raise AnalyticsError(
-                "snapshot_required", "Refreshing a report requires current silver."
-            )
-        snapshot = request.snapshot
-        if report.definition.selection is not None:
-            snapshot = select_snapshot(snapshot, report.definition.selection)
-        with connect(snapshot=snapshot) as session:
-            report = refresh_report(store, report, session)
+        report = refresh_query(store, report, request)
     return ReportResponse(reports=[report])
+
+
+def refresh_query(
+    store: ReportStore, report: SavedReport, request: ReportRequest
+) -> SavedReport:
+    query, result = request.resolved_query, request.query_result
+    if query is None or result is None or request.resolved_revision is None:
+        raise AnalyticsError(
+            "query_required", "Refreshing a report requires its service query result."
+        )
+    store.check_revision(report, request.resolved_revision)
+    definition = report.definition
+    expected_parameters = dict(query.parameters)
+    if definition.period is not None:
+        for boundary in ("from", "to"):
+            expected_parameters.pop(boundary, None)
+    saved_parameters = dict(definition.parameters)
+    if definition.period is not None:
+        for boundary in ("from", "to"):
+            saved_parameters.pop(boundary, None)
+    if (
+        query.sql != definition.sql
+        or query.selection != definition.selection
+        or query.nodes != definition.nodes
+        or query.chart != definition.chart
+        or expected_parameters != saved_parameters
+    ):
+        raise AnalyticsError(
+            "report_conflict", "The resolved query differs from its saved definition."
+        )
+    provenance = result.provenance
+    if (
+        not isinstance(provenance, Provenance)
+        or provenance.sql != query.sql
+        or provenance.parameters != query.parameters
+        or provenance.scope != query.selection
+    ):
+        raise AnalyticsError(
+            "result_mismatch", "The service result does not match the resolved query."
+        )
+    rendered = result.model_copy(deep=True)
+    if definition.chart is not None:
+        Chart(rendered, definition.chart)
+        rendered.visualization = definition.chart
+    rendered.enforce_byte_limit(query.limits.max_bytes)
+    return store.complete_refresh(report.id, report.revision, rendered)
