@@ -105,13 +105,15 @@ async fn coverage(
     identity: &Identity,
     revision: u64,
 ) -> Result<Certificate, AppError> {
-    let (scans, pending, incomplete, rejected): (i64, i64, i64, i64) = sqlx::query_as("WITH latest AS (SELECT DISTINCT ON(provider) complete,interpretation_version FROM mash.ingestion_scans WHERE group_id=$1 AND node_id=$2 ORDER BY provider,start_sequence DESC) SELECT count(*),count(*) FILTER(WHERE complete IS NULL),count(*) FILTER(WHERE complete=false OR interpretation_version<>$3),(SELECT count(*) FROM mash.source_rejections WHERE group_id=$1 AND node_id=$2) FROM latest")
+    let (scans, pending, incomplete, rejected, outdated): (i64, i64, i64, i64, bool) = sqlx::query_as("WITH latest AS (SELECT DISTINCT ON(provider) complete,interpretation_version FROM mash.ingestion_scans WHERE group_id=$1 AND node_id=$2 ORDER BY provider,start_sequence DESC) SELECT count(*),count(*) FILTER(WHERE complete IS NULL),count(*) FILTER(WHERE complete=false OR interpretation_version<>$3),(SELECT count(*) FROM mash.source_rejections WHERE group_id=$1 AND node_id=$2),EXISTS(SELECT 1 FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 AND interpretation_version<>$3) FROM latest")
         .bind(&identity.group_id).bind(&identity.node_id).bind(i64::from(INTERPRETATION_VERSION))
         .fetch_one(connection).await.map_err(database)?;
     let completeness = if scans == 0 {
         Completeness::Unverified
     } else if pending > 0 {
         Completeness::Pending
+    } else if outdated {
+        Completeness::Unverified
     } else if incomplete > 0 || rejected > 0 {
         Completeness::Incomplete
     } else {
