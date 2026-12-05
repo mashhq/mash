@@ -8,7 +8,7 @@ use crate::{
 };
 use std::collections::BTreeMap;
 
-fn query(sql: &str) -> Query {
+pub(super) fn query(sql: &str) -> Query {
     Query {
         nodes: None,
         selection: None,
