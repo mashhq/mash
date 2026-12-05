@@ -16,12 +16,3 @@ sql:
         options:
           db_crate: rusqlite
           output: queries.rs
-  - engine: sqlite
-    schema: crates/mash-storage/src/storage/silver.sql
-    queries: queries/sqlite/shared.sql
-    codegen:
-      - plugin: rust
-        out: crates/mash-sync/src/shared/silver_store/generated
-        options:
-          db_crate: rusqlite
-          output: queries.rs

@@ -3,7 +3,7 @@ use super::Identity;
 use super::configuration::{Configuration, env_name, required_endpoint};
 use crate::AppError;
 use crate::history::HistoryStore;
-use crate::shared::silver_store::{self, Head};
+use crate::history::{self, Head};
 use crate::shared::{Freshness, NodeFreshness, protocol};
 use crate::storage::Counts;
 use crate::views::qdrant::{self as qdrant_index, NodeViews};
@@ -416,7 +416,7 @@ impl Store {
         if !self.nodes(&identity.group_id).contains(&input.node_id) {
             return Ok(Vec::new());
         }
-        let node = silver_store::node_identity(&identity.group_id, &input.node_id);
+        let node = history::node_identity(&identity.group_id, &input.node_id);
         self.history
             .page(&node, &input.chat_id, input.offset, input.limit)
             .await
@@ -437,7 +437,7 @@ impl Store {
         if !self.nodes(&identity.group_id).contains(&input.node_id) {
             return Ok(Vec::new());
         }
-        let node = silver_store::node_identity(&identity.group_id, &input.node_id);
+        let node = history::node_identity(&identity.group_id, &input.node_id);
         let projection = matches!(
             input.content,
             crate::storage::MessageContent::SearchProjection

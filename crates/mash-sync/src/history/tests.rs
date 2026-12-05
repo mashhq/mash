@@ -59,7 +59,7 @@ pub(super) fn message(id: &str, ordinal: i64, role: Role) -> MessageRecord {
 async fn postgres_history_transactions_scope_and_derive_turns() {
     let url = std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL");
     let store = HistoryStore::open(&url).await.unwrap();
-    let group = crate::shared::silver_store::token().unwrap();
+    let group = crate::history::token().unwrap();
     let identity = Identity {
         group_id: group,
         node_id: "one".into(),
@@ -144,7 +144,7 @@ async fn postgres_history_safe_columns_preserve_model_attribution() {
     .await
     .unwrap();
     let identity = Identity {
-        group_id: crate::shared::silver_store::token().unwrap(),
+        group_id: crate::history::token().unwrap(),
         node_id: "machine".into(),
         generation: String::new(),
         dimensions: 384,
@@ -189,7 +189,7 @@ async fn postgres_record_evidence_tracks_canonical_content_quote_and_role() {
         .await
         .unwrap();
     let identity = Identity {
-        group_id: crate::shared::silver_store::token().unwrap(),
+        group_id: crate::history::token().unwrap(),
         node_id: "memory".into(),
         generation: String::new(),
         dimensions: 384,
@@ -296,7 +296,7 @@ async fn postgres_history_tool_activity_preserves_branches_and_exact_durations()
     let url = std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL");
     let store = HistoryStore::open(&url).await.unwrap();
     let identity = Identity {
-        group_id: crate::shared::silver_store::token().unwrap(),
+        group_id: crate::history::token().unwrap(),
         node_id: "tools".into(),
         generation: String::new(),
         dimensions: 384,

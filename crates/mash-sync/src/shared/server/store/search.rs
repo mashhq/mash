@@ -4,8 +4,8 @@
 //! when the query could read its documents.
 use super::{Identity, Store, fan_out};
 use crate::AppError;
+use crate::history;
 use crate::shared::protocol;
-use crate::shared::silver_store;
 use crate::views::qdrant as qdrant_index;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -131,7 +131,7 @@ impl Store {
             }
         }
         let found = fan_out(wanted, |(node, messages)| async move {
-            let scope = silver_store::node_identity(&identity.group_id, &node);
+            let scope = history::node_identity(&identity.group_id, &node);
             let mut rows = BTreeMap::new();
             let mut chats = BTreeMap::new();
             for (id, provider, chat) in messages {

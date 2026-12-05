@@ -1,12 +1,6 @@
-use super::{HistoryStore, database};
+use super::{Head, HistoryStore, database, token};
 use crate::shared::protocol::{ChatRecord, MessageRecord};
-use crate::{
-    AppError,
-    shared::{
-        server::Identity,
-        silver_store::{Head, token},
-    },
-};
+use crate::{AppError, shared::server::Identity};
 use sqlx::{PgConnection, types::Json};
 
 impl HistoryStore {
@@ -51,7 +45,7 @@ impl HistoryStore {
         .await
         .map_err(database)?;
         if let Some(Json(mut head)) = head {
-            head.last_synced_at = Some(crate::shared::silver_store::now());
+            head.last_synced_at = Some(crate::history::now());
             put_head(&mut transaction, identity, &head).await?;
         }
         transaction.commit().await.map_err(database)

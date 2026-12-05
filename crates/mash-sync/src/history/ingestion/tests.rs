@@ -80,7 +80,7 @@ async fn postgres_ingestion_attachment_reads_require_current_message_and_machine
         .await
         .unwrap();
     let identity = Identity {
-        group_id: crate::shared::silver_store::token().unwrap(),
+        group_id: crate::history::token().unwrap(),
         node_id: "attachments".into(),
         generation: String::new(),
         dimensions: 384,
@@ -176,7 +176,7 @@ async fn postgres_ingestion_empty_source_observation_after_scan_supersession() {
     .await
     .unwrap();
     let identity = Identity {
-        group_id: crate::shared::silver_store::token().unwrap(),
+        group_id: crate::history::token().unwrap(),
         node_id: "machine".into(),
         generation: String::new(),
         dimensions: 384,
@@ -251,7 +251,7 @@ async fn postgres_ingestion_receipts_and_interrupted_source_replacement() {
     .await
     .unwrap();
     let identity = Identity {
-        group_id: crate::shared::silver_store::token().unwrap(),
+        group_id: crate::history::token().unwrap(),
         node_id: "machine".into(),
         generation: String::new(),
         dimensions: 384,
