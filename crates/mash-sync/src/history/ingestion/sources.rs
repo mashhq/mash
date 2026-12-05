@@ -53,6 +53,9 @@ pub(super) async fn messages(
             "source chunk offset does not match staged messages",
         ));
     }
+    if offset.saturating_add(messages.len() as u64) > mash_silver::ingestion::MAX_SOURCE_MESSAGES {
+        return Err(AppError::usage("source message limit exceeded"));
+    }
     let discarded = discarded(connection, identity, attempt).await?;
     let mut bytes = 0;
     for (index, message) in messages.iter().enumerate() {

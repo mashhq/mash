@@ -14,6 +14,22 @@ struct SearchRow {
 }
 
 impl HistoryStore {
+    pub async fn chat_fingerprint(
+        &self,
+        identity: &Identity,
+        chat: &str,
+    ) -> Result<Option<String>, AppError> {
+        sqlx::query_scalar(
+            "SELECT fingerprint FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3",
+        )
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(chat)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(database)
+    }
+
     /// A blob is readable only while a retained message in this machine cites it.
     pub async fn attachment(
         &self,

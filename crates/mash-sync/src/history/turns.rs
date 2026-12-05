@@ -1,4 +1,4 @@
-use super::{database, reading};
+use super::database;
 use crate::{
     AppError,
     shared::server::Identity,
@@ -7,44 +7,31 @@ use crate::{
 use sqlx::PgConnection;
 use std::collections::HashMap;
 
+#[derive(sqlx::FromRow)]
+struct Message {
+    id: String,
+    ordinal: i64,
+    role: String,
+    projection: String,
+    context_parent: Option<String>,
+    created_at: Option<i64>,
+}
+
+struct Member {
+    id: String,
+    created_at: Option<i64>,
+}
+
 /// Turn identity and revision use the same pure derivation as migrated history.
 pub(super) async fn derive(
     connection: &mut PgConnection,
     identity: &Identity,
     chat_id: &str,
 ) -> Result<(), AppError> {
-    let messages = reading::messages(connection, identity, chat_id).await?;
-    let positions = messages
-        .iter()
-        .map(|message| (message.id.as_str(), message.ordinal))
-        .collect::<HashMap<_, _>>();
-    let sources = messages
-        .iter()
-        .map(|message| {
-            let parent = match message.context.parent() {
-                None => None,
-                Some("") => Some(-1),
-                Some(parent) => Some(
-                    *positions
-                        .get(parent)
-                        .filter(|ordinal| **ordinal < message.ordinal)
-                        .ok_or_else(|| {
-                            AppError::usage(
-                                "message parent must precede its child in the same chat",
-                            )
-                        })?,
-                ),
-            };
-            Ok(Source {
-                id: &message.id,
-                ordinal: message.ordinal,
-                role: &message.role,
-                projection: &message.projection,
-                context_parent: parent,
-            })
-        })
-        .collect::<Result<Vec<_>, AppError>>()?;
-    let derived = turns::extract(chat_id, &sources);
+    let messages=sqlx::query_as::<_,Message>("SELECT id,ordinal,role,projection,context_parent,created_at FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(chat_id).fetch_all(&mut *connection).await.map_err(database)?;
+    let chat = chat_id.to_owned();
+    let (derived, messages) = crate::blocking(move || prepare(&chat, messages)).await?;
     sqlx::query(
         "UPDATE mash.messages SET turn_id=NULL WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
     )
@@ -85,4 +72,54 @@ pub(super) async fn derive(
             .execute(&mut *connection).await.map_err(database)?;
     }
     Ok(())
+}
+
+fn prepare(
+    chat_id: &str,
+    messages: Vec<Message>,
+) -> Result<(Vec<turns::Turn>, Vec<Member>), AppError> {
+    let positions = messages
+        .iter()
+        .map(|message| (message.id.as_str(), message.ordinal))
+        .collect::<HashMap<_, _>>();
+    let roles = messages
+        .iter()
+        .map(|message| crate::role::Role::from(message.role.as_str()))
+        .collect::<Vec<_>>();
+    let sources = messages
+        .iter()
+        .zip(&roles)
+        .map(|(message, role)| {
+            let parent = match message.context_parent.as_deref() {
+                None => None,
+                Some("") => Some(-1),
+                Some(parent) => Some(
+                    *positions
+                        .get(parent)
+                        .filter(|ordinal| **ordinal < message.ordinal)
+                        .ok_or_else(|| {
+                            AppError::usage(
+                                "message parent must precede its child in the same chat",
+                            )
+                        })?,
+                ),
+            };
+            Ok(Source {
+                id: &message.id,
+                ordinal: message.ordinal,
+                role,
+                projection: &message.projection,
+                context_parent: parent,
+            })
+        })
+        .collect::<Result<Vec<_>, AppError>>()?;
+    let derived = turns::extract(chat_id, &sources);
+    let members = messages
+        .into_iter()
+        .map(|message| Member {
+            id: message.id,
+            created_at: message.created_at,
+        })
+        .collect();
+    Ok((derived, members))
 }
