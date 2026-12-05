@@ -48,7 +48,7 @@ const blocks = [
   "StatusBadge",
   "ToneIcon",
   "UpdateBanner",
-  "ViewingSwitcher",
+  "MachineFilter",
   "ServerConnection",
   "JoinServer",
   "ServerHelp",

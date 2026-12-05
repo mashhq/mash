@@ -1,10 +1,10 @@
 <script module lang="ts">
 import { defineMeta } from "@storybook/addon-svelte-csf";
-import ViewingSwitcher from "./ViewingSwitcher.svelte";
+import MachineFilter from "./MachineFilter.svelte";
 
 const { Story } = defineMeta({
-  title: "Blocks/ViewingSwitcher",
-  component: ViewingSwitcher,
+  title: "Blocks/MachineFilter",
+  component: MachineFilter,
   args: { place: "bar" },
 });
 </script>

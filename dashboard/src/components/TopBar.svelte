@@ -15,8 +15,8 @@ import { FIND_EVENT } from "../lib/findField";
 import { catalogOptions } from "../lib/queries";
 import { router } from "../lib/route.svelte";
 import { shell } from "../lib/shell";
+import MachineFilter from "./MachineFilter.svelte";
 import TopSearch from "./TopSearch.svelte";
-import ViewingSwitcher from "./ViewingSwitcher.svelte";
 
 let { railOpen, toggleRail }: { railOpen: boolean; toggleRail: () => void } = $props();
 const catalogue = createQuery(() => catalogOptions);
@@ -80,7 +80,7 @@ function focusSearch(event: KeyboardEvent): void {
   {/if}
   <TopSearch {modifier} />
   <div class="top-end">
-    {#if !catalogue.error}<div class="top-viewing"><ViewingSwitcher place="bar" /></div>{/if}
+    {#if !catalogue.error}<div class="top-viewing"><MachineFilter place="bar" /></div>{/if}
     <button id="find" class="top-btn" type="button" aria-label="Show search" aria-expanded={searching} onclick={toggleField}><Icon icon={MagnifyingGlassIcon} size={18} /></button>
     <button id="burger" class="top-btn" type="button" aria-label="Open navigation" aria-expanded={railOpen} onclick={toggleRail}><span class="menu-ico"><Icon icon={ListIcon} size={18} /></span></button>
   </div>

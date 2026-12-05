@@ -50,7 +50,9 @@ test("the search box shows chats that mention what is typed, and falls back to t
   await expect(said).toContainText("the deploy step retries forever");
   await expect(said).toHaveAttribute("href", /#\/chat\/chat-7\?node=local&message=m-3/);
   // It waits for a pause, so a burst of typing asks once, and never pages.
-  expect(typed.map((params) => Object.fromEntries(params))).toEqual([{ q: "deplo", limit: "5" }]);
+  expect(typed.map((params) => Object.fromEntries(params))).toEqual([
+    { q: "deplo", limit: "5", offset: "0", machine: "", project: "", provider: "" },
+  ]);
   // Where live search is unavailable, the box still matches chat titles.
   answering = false;
   await searchBox(page).fill("Conversation 11");

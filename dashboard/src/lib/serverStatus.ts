@@ -1,5 +1,5 @@
 // What the Mash server reports about its group, read once and used by the
-// services map's shared band and the viewing switcher's machine rows.
+// services map's connected machines and the viewing switcher's machine rows.
 //
 // Everything here comes from the server's own status report, read with this
 // machine's token (`/api/server`). When the report is missing, or lacks

@@ -29,13 +29,13 @@ export function createLiveSearch(options: () => LiveSearchOptions): LiveSearch {
     return () => clearTimeout(timer);
   });
   const result = createQuery(() => {
-    const { enabled, catalogue, withoutCatalogue } = options();
+    const { enabled, catalogue, withoutCatalogue, limit } = options();
     const machines = catalogue?.scope.kind === "node" ? [catalogue.scope.node] : [];
     const applied = { ...parseApplied(""), query: paused, machines };
     return {
-      queryKey: ["live-search", paused, machines],
+      queryKey: ["live-search", paused, machines, limit],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        search(applied, catalogue?.localNode ?? "", signal),
+        search(applied, catalogue?.localNode ?? "", signal, limit),
       enabled: enabled && paused.length >= 2 && (!!catalogue || withoutCatalogue === true),
       networkMode: "always" as const,
       staleTime: 30_000,

@@ -478,6 +478,7 @@ fn empty_queries_list_chats_and_queries_search_with_filters() {
     let Operation::Search {
         query: text,
         intent,
+        limit,
         filters,
         ..
     } = searched
@@ -485,6 +486,15 @@ fn empty_queries_list_chats_and_queries_search_with_filters() {
         panic!("expected a search")
     };
     assert_eq!(intent, None);
+    assert_eq!(limit, Some(10));
+    assert!(matches!(
+        search_operation(SearchParams {
+            limit: Some(5),
+            ..query()
+        })
+        .unwrap(),
+        Operation::Search { limit: Some(5), .. }
+    ));
     let explicit = crate::views::exact::Intent::ExactMention;
     assert!(matches!(
         search_operation(SearchParams { intent: Some(explicit), ..query() }).unwrap(),

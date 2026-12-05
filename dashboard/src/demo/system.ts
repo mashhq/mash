@@ -216,7 +216,6 @@ const fleetActions = [
   "preflight",
   "deploy",
   "sync",
-  "local-views",
   "watch-start",
   "watch-stop",
   "watch-status",

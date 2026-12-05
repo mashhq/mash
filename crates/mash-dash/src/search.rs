@@ -23,6 +23,8 @@ pub(super) struct SearchParams {
     /// Search intent override. Omission uses the machine's configured default.
     pub(super) intent: Option<crate::views::exact::Intent>,
     pub(super) offset: usize,
+    /// Maximum results for this page. Omission uses ten.
+    pub(super) limit: Option<usize>,
     /// relevance (default) or recent: newest first within each page of matching chats.
     pub(super) sort: crate::search_filter::Sort,
     /// Also search chats agents started as subagents; they are left out otherwise.
@@ -73,7 +75,7 @@ pub(super) fn search_operation(params: SearchParams) -> Result<Operation, AppErr
     Ok(Operation::Search {
         query: params.q,
         intent: params.intent,
-        limit: Some(10),
+        limit: Some(params.limit.unwrap_or(10)),
         offset: params.offset,
         unit: Some(crate::search_results::SearchUnit::Chats),
         fusion: crate::views::config::FusionOverrides::default(),

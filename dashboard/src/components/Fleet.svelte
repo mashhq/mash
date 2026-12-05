@@ -12,7 +12,6 @@ import FileTextIcon from "phosphor-svelte/lib/FileTextIcon";
 import HardDrivesIcon from "phosphor-svelte/lib/HardDrivesIcon";
 import LaptopIcon from "phosphor-svelte/lib/LaptopIcon";
 import ListChecksIcon from "phosphor-svelte/lib/ListChecksIcon";
-import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 import StopIcon from "phosphor-svelte/lib/StopIcon";
 import Icon from "$lib/components/Icon.svelte";
@@ -59,7 +58,7 @@ const groups: readonly {
 }[] = [
   { name: "Check", icon: ListChecksIcon, actions: ["status", "preflight", "watch-status"] },
   { name: "Update", icon: DownloadSimpleIcon, actions: ["deploy"] },
-  { name: "Index", icon: ArrowsClockwiseIcon, actions: ["sync", "local-views", "replay-views"] },
+  { name: "History and search", icon: ArrowsClockwiseIcon, actions: ["sync", "replay-views"] },
   { name: "Watchers", icon: EyeIcon, actions: ["watch-start", "watch-stop", "watch-logs"] },
 ];
 const blurb: Record<FleetAction, string> = {
@@ -67,8 +66,7 @@ const blurb: Record<FleetAction, string> = {
   preflight: "Checks that a deployment could run. Changes nothing.",
   "watch-status": "Reads whether each machine's watcher is running. Changes nothing.",
   deploy: "Builds and installs Mash. Services can be interrupted while it runs.",
-  sync: "Indexes new history and publishes it. Can take several minutes.",
-  "local-views": "Rebuilds local search from stored history. Can take several minutes.",
+  sync: "Uploads new agent history to the Mash server. Can take several minutes.",
   "replay-views": "Rebuilds the search index on the server. Can take several minutes.",
   "watch-start": "Installs the configured supervisor job and starts the watcher.",
   "watch-stop": "Stops the watcher. New chats stop appearing until it is started again.",
@@ -82,7 +80,6 @@ const icons = {
   "watch-status": EyeIcon,
   deploy: DownloadSimpleIcon,
   sync: CloudArrowUpIcon,
-  "local-views": MagnifyingGlassIcon,
   "replay-views": HardDrivesIcon,
   "watch-start": PlayIcon,
   "watch-stop": StopIcon,

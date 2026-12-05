@@ -148,6 +148,7 @@ export async function search(
   applied: Applied,
   localNode: string,
   signal: AbortSignal,
+  limit?: number,
 ): Promise<SearchPage> {
   const params = new URLSearchParams({
     q: applied.query,
@@ -157,6 +158,7 @@ export async function search(
     offset: String(applied.offset),
   });
   if (applied.days !== null) params.set("days", String(applied.days));
+  if (limit !== undefined) params.set("limit", String(limit));
   if (applied.rank !== "relevance") params.set("sort", applied.rank);
   if (applied.intent !== "default") params.set("intent", applied.intent);
   if (applied.subagentHits === "included") params.set("include_subagents", "true");
