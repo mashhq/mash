@@ -18,6 +18,8 @@ pub mod output;
 pub(crate) mod qdrant;
 mod query;
 pub mod search;
+#[cfg(test)]
+mod service_tests;
 pub mod setup;
 mod traced;
 pub mod uninstall;
