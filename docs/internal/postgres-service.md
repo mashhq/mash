@@ -95,9 +95,12 @@ Support authenticated PostgreSQL TLS and local connections with explicit policy.
 1. A client creates a stable operation ID and digest for a bounded canonical
    upload, and durably records the payload before sending it.
 2. The service authenticates group/machine identity independently of request data.
-3. One database transaction checks the expected source revision and receipt,
-   applies canonical changes, derives affected turns, updates coverage and
-   commits the new source revision and operation result.
+3. Each bounded command has its own delivery sequence and transactional receipt.
+   Begin and append commands durably stage a source. The commit command replaces
+   its canonical contribution and derives affected turns in the same transaction
+   as its receipt and history revision. Staging advances delivery progress while
+   leaving canonical history at its last complete contribution. Completed scans
+   reconcile missing sources only within their authoritative discovery scope.
 4. The acknowledgement identifies that committed operation and revision.
    Repeating the same ID and digest returns its recorded result. Reusing an ID
    with different content fails. A connection loss is resolved through receipt
@@ -154,6 +157,13 @@ PostgreSQL views. Bind values, enforce group and machine scope independently
 of query text, use read-only transactions and bounded execution, row and byte
 limits. Restrict query capabilities and database privileges so analytical SQL
 cannot mutate history, invoke unsafe functions or reach other groups.
+
+Maintain output-safe analytical text with canonical writes using the existing
+credential masker. Analytical expressions operate on these safe fields so text
+transforms and aggregates preserve the output privacy boundary. Preserve raw
+canonical fields according to the configured capture policy. Derive branch-aware
+tool invocation measurements in the same transaction as changed messages and
+turns, reusing the existing pairing and duration-evidence rules.
 
 The SDK uses the Mash service credential and never receives PostgreSQL access.
 Keep `from mash import insights`, saved query definitions, provenance, source

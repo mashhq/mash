@@ -1,8 +1,15 @@
 //! Pair canonical tool observations without crossing branches or counting duplicates.
-use super::{AppError, DurationStatus, MAX_ROWS, PairingStatus, ToolCall, ancestry::Ancestry};
+use crate::AppError;
+use ancestry::Ancestry;
 use std::collections::{HashMap, HashSet};
 
-pub(super) struct Entry {
+mod ancestry;
+mod types;
+pub use types::{DurationStatus, PairingStatus, ToolCall};
+
+const MAX_ROWS: usize = 2_000_000;
+
+pub struct Entry {
     pub id: String,
     pub chat_id: String,
     pub turn_id: Option<String>,
@@ -24,7 +31,11 @@ struct Group {
     results: Vec<usize>,
 }
 
-pub(super) fn rows(
+#[expect(
+    clippy::implicit_hasher,
+    reason = "internal canonical pairing uses the same standard hash sets as its callers"
+)]
+pub fn rows(
     source: &str,
     entries: &[Entry],
     tree_chats: &HashSet<String>,
@@ -56,7 +67,7 @@ pub(super) fn rows(
         }
         if calls.len() + results.len() > MAX_ROWS {
             return Err(AppError::usage(
-                "analytics tool activity exceeds the complete-snapshot row limit",
+                "canonical tool activity exceeds the per-chat row limit",
             ));
         }
     }
@@ -136,7 +147,7 @@ fn pair(
     for call in &group.calls {
         for result in &group.results {
             let relation = ancestry.relation(entries, calls[*call].entry, results[*result].entry);
-            if relation != super::ancestry::Relation::Unrelated {
+            if relation != ancestry::Relation::Unrelated {
                 candidates.push((*call, *result, relation));
                 *call_counts.entry(*call).or_default() += 1;
                 *result_counts.entry(*result).or_default() += 1;
@@ -144,7 +155,7 @@ fn pair(
         }
     }
     for (call, result, relation) in candidates {
-        if relation == super::ancestry::Relation::Ancestor
+        if relation == ancestry::Relation::Ancestor
             && call_counts[&call] == 1
             && result_counts[&result] == 1
         {

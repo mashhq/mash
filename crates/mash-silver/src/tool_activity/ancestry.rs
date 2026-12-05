@@ -1,5 +1,5 @@
 //! Bounded forest intervals for branch-aware tool pairing.
-use super::{AppError, tool_rows::Entry};
+use super::{AppError, Entry};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, PartialEq, Eq)]

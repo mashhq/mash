@@ -1,4 +1,4 @@
-//! Logical tool invocations and the observations that support each measurement.
+//! Canonical tool invocations and the observations supporting each measurement.
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
