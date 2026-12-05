@@ -1,6 +1,8 @@
 use super::*;
 use axum::{Router, routing::post};
 
+mod capture;
+
 #[tokio::test]
 async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() {
     let app = Router::new().route(
