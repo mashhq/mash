@@ -48,7 +48,7 @@ for dependency in java timeout sha256sum; do
 done
 verify_jar || { echo "Missing or incorrect TLC $version jar: $jar" >&2; exit 2; }
 
-models=(AnalyticalReports FleetJobs ServiceControl Publication BackfillOrdering BackfillReceipts BackfillTarget CoverageMerge SharedViews NativeSilver RetryViews LocalUpgrade LocalWriter LocalGold RuntimeUpgrade MutationAdmission SyncTransfer ProgressiveBackfill PublishFairness CommitCertify SystemdCutover LegacyActivation SilverMigration Records SharedRecords RecallBackfill RecordExtraction)
+models=(AnalyticalReports FleetJobs ServiceControl Publication BackfillOrdering BackfillReceipts BackfillTarget CoverageMerge SharedViews NativeSilver RetryViews LocalUpgrade LocalWriter LocalGold RuntimeUpgrade MutationAdmission SyncTransfer SourceIngestion ProgressiveBackfill PublishFairness CommitCertify SystemdCutover LegacyActivation SilverMigration Records SharedRecords RecallBackfill RecordExtraction)
 self_test=false
 if [[ ${1:-} == --self-test ]]; then
     [[ $# == 1 ]] || { echo 'Unexpected self-test argument' >&2; exit 2; }
@@ -59,7 +59,7 @@ elif [[ $# == 0 ]]; then
 else
     for model in "$@"; do
         case "$model" in
-            AnalyticalReports|FleetJobs|ServiceControl|Publication|BackfillOrdering|BackfillReceipts|BackfillTarget|CoverageMerge|SharedViews|NativeSilver|RetryViews|LocalUpgrade|LocalWriter|LocalGold|RuntimeUpgrade|MutationAdmission|SyncTransfer|ProgressiveBackfill|PublishFairness|CommitCertify|SystemdCutover|LegacyActivation|SilverMigration|Records|SharedRecords|RecallBackfill|RecordExtraction) ;;
+            AnalyticalReports|FleetJobs|ServiceControl|Publication|BackfillOrdering|BackfillReceipts|BackfillTarget|CoverageMerge|SharedViews|NativeSilver|RetryViews|LocalUpgrade|LocalWriter|LocalGold|RuntimeUpgrade|MutationAdmission|SyncTransfer|SourceIngestion|ProgressiveBackfill|PublishFairness|CommitCertify|SystemdCutover|LegacyActivation|SilverMigration|Records|SharedRecords|RecallBackfill|RecordExtraction) ;;
             *) echo "Unknown model: $model" >&2; exit 2 ;;
         esac
     done
@@ -115,6 +115,13 @@ for model in "${models[@]}"; do
     fi
     if [[ $model == MutationAdmission ]]; then
         check MutationAdmission MutationAdmissionTwoSlots
+    fi
+    if [[ $model == SourceIngestion ]]; then
+        check SourceIngestion SourceIngestionEarlyCheckpoint CheckpointHasReceipt
+        check SourceIngestion SourceIngestionSplitReceipt AtomicReceipts
+        check SourceIngestion SourceIngestionEarlyVisible CanonicalAtCommit
+        check SourceIngestion SourceIngestionEarlyPrune RetainUnacknowledged
+        check SourceIngestion SourceIngestionChangedRetry ImmutableCommands
     fi
 done
 if $self_test; then
