@@ -34,6 +34,7 @@ const blocks = [
   "ProjectTimeline",
   "ProjectTimelineChart",
   "ProjectTimelineDetails",
+  "ProjectTimelineList",
   "KindPill",
   "LoadError",
   "MachineCard",
