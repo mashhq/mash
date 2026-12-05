@@ -110,7 +110,6 @@ pub(super) async fn run(
         crate::views::exact::Intent::RelatedDiscussion => {
             let outcome = shared::search(
                 server,
-                None,
                 &configuration.reranking,
                 models,
                 &input.query,

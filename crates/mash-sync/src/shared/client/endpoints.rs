@@ -18,13 +18,6 @@ pub enum Endpoint {
     ChatPage,
     View,
     Contexts,
-    /// Bulk-shape fixture for transport tests; the legacy index route it named
-    /// was removed from the released router.
-    #[allow(
-        dead_code,
-        reason = "bulk-shape fixture for transport tests after the route cutover"
-    )]
-    Index,
     Attachments,
     Attachment,
     Query,
@@ -33,11 +26,12 @@ pub enum Endpoint {
     AnalyticsPlan,
     Events,
     Ingestion,
+    Forget,
 }
 
 impl Endpoint {
     pub(super) const fn bulk(self) -> bool {
-        matches!(self, Self::Index | Self::Ingestion)
+        matches!(self, Self::Ingestion)
     }
 
     pub(super) fn capacity(self, admission: &'static Admission) -> &'static Semaphore {
@@ -66,7 +60,6 @@ impl Endpoint {
             Self::ChatPage => "chat",
             Self::View => "view",
             Self::Contexts => "contexts",
-            Self::Index => "index",
             Self::Attachments => "attachments",
             Self::Attachment => "attachment",
             Self::Query => "query",
@@ -75,6 +68,7 @@ impl Endpoint {
             Self::AnalyticsPlan => "analytics/source/planned",
             Self::Events => "events",
             Self::Ingestion => "ingestion",
+            Self::Forget => "forget",
         }
     }
 

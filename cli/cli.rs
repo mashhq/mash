@@ -365,10 +365,6 @@ enum Command {
         /// every visitor signs in with.
         #[arg(long, value_name = "NAME")]
         access_token_env: Option<String>,
-        /// Show only the shared index, for a machine with no agent history of
-        /// its own. Needs a [shared] table in the configuration.
-        #[arg(long)]
-        shared_only: bool,
         /// Explicit service inventory and authentication (TOML). Enables fleet management.
         #[arg(long, value_name = "PATH")]
         services_config: Option<PathBuf>,
@@ -390,10 +386,6 @@ enum DashCommand {
         /// Port for the dashboard on this machine and in its address.
         #[arg(long, default_value_t = 8790)]
         port: u16,
-        /// Show only the shared index, for a machine with no agent history of
-        /// its own, such as the server that holds the shared index.
-        #[arg(long)]
-        shared_only: bool,
         /// Make the address reachable from the public internet with Tailscale
         /// Funnel, for devices that are not on your tailnet. The sign-in is
         /// then all that protects your history. Needs --port 443, 8443 or 10000.

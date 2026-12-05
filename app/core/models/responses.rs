@@ -116,7 +116,7 @@ pub use crate::views::diagnostics::{SearchMode, SearchResponse};
 pub struct ViewResponse {
     pub(crate) id: String,
     /// The viewed message's chat and how many of its messages lie outside
-    /// the returned window. Local views only.
+    /// the returned window.
     #[serde(default, flatten, skip_serializing_if = "Option::is_none")]
     pub chat: Option<crate::storage::ChatWindow>,
     /// How to read on when messages before or after the window were omitted.
@@ -136,7 +136,7 @@ impl ViewResponse {
         }
     }
 
-    /// A local view with its place in the chat, and a notice when the chat
+    /// A view with its place in the chat, and a notice when the chat
     /// continues beyond the returned messages.
     pub(crate) fn window(
         id: String,
@@ -194,15 +194,7 @@ pub(in crate::core) enum ModelAvailability {
     Unavailable,
 }
 
-#[derive(Debug, Serialize)]
-pub struct ForgetResponse {
-    pub(in crate::core) id: String,
-    pub(in crate::core) forgotten: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) local_views_error: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) shared: Option<shared::Publication>,
-}
+pub type ForgetResponse = shared::protocol::ForgetResult;
 
 #[derive(Debug, Serialize)]
 pub struct ModelsInstallResponse {

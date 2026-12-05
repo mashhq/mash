@@ -49,14 +49,14 @@ pub(super) async fn view(
     node: Option<String>,
 ) -> Result<ViewResponse, AppError> {
     let node = source_node(configuration, node)?;
-    let mut messages = shared::view(required_shared(configuration)?, &node, &id, context).await?;
-    if messages.is_empty() {
+    let mut window = shared::view(required_shared(configuration)?, &node, &id, context).await?;
+    if window.messages.is_empty() {
         return Err(AppError::not_found(format!(
             "machine {node:?} has no message with ID {id:?}; use lookup.view from a chat or search result"
         )));
     }
-    mask_messages(configuration, &mut messages);
-    Ok(ViewResponse::messages(id, messages))
+    mask_messages(configuration, &mut window.messages);
+    Ok(ViewResponse::window(id, window.chat, window.messages))
 }
 
 pub(super) async fn chat_messages(
@@ -70,7 +70,7 @@ pub(super) async fn chat_messages(
         return Err(AppError::usage("chat page limit must be between 1 and 500"));
     }
     let node = source_node(configuration, node)?;
-    let mut messages = shared::chat_page(
+    let mut window = shared::chat_page(
         required_shared(configuration)?,
         &shared::protocol::ChatPage {
             node_id: node,
@@ -80,8 +80,8 @@ pub(super) async fn chat_messages(
         },
     )
     .await?;
-    mask_messages(configuration, &mut messages);
-    Ok(ViewResponse::messages(chat_id, messages))
+    mask_messages(configuration, &mut window.messages);
+    Ok(ViewResponse::window(chat_id, window.chat, window.messages))
 }
 
 fn mask_messages(configuration: &ResolvedConfig, messages: &mut [crate::storage::Message]) {

@@ -83,8 +83,8 @@ async fn search_revision_conflicts_retry_once_without_indexing_progress() {
 #[tokio::test]
 async fn mutation_posts_and_authorization_failures_are_never_replayed() {
     for (endpoint, status) in [
-        (Endpoint::Index, StatusCode::SERVICE_UNAVAILABLE),
-        (Endpoint::Index, StatusCode::CONFLICT),
+        (Endpoint::Ingestion, StatusCode::SERVICE_UNAVAILABLE),
+        (Endpoint::Ingestion, StatusCode::CONFLICT),
         (Endpoint::Search, StatusCode::SERVICE_UNAVAILABLE),
         (Endpoint::Search, StatusCode::UNAUTHORIZED),
         (Endpoint::Freshness, StatusCode::UNAUTHORIZED),

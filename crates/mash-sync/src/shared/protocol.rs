@@ -182,6 +182,27 @@ impl ContextResult {
     }
 }
 
+/// Canonical transcript messages with their position in the complete chat.
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub struct HistoryWindow {
+    pub chat: Option<crate::storage::ChatWindow>,
+    pub messages: Vec<crate::storage::Message>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Forget {
+    pub id: String,
+    pub node_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub struct ForgetResult {
+    pub id: String,
+    pub forgotten: bool,
+    pub revision: i64,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
