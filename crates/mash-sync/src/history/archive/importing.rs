@@ -144,6 +144,8 @@ async fn restore(
     let mut current: Option<CurrentChat> = None;
     let mut last_chat = String::new();
     let mut phase = 0;
+    let mut messages = 0_u64;
+    let mut analyze_at = 10_000_u64;
     loop {
         let frame = reader.next().await?;
         let next_phase = order(&frame)?;
@@ -152,6 +154,7 @@ async fn restore(
         }
         phase = next_phase;
         if !matches!(frame, Frame::Message { .. }) {
+            refresh_statistics(connection, messages, &mut analyze_at).await?;
             close_chat(connection, identity, &mut current).await?;
         }
         match frame {
@@ -191,6 +194,7 @@ async fn restore(
                 writing::write_message(connection, identity, &current.chat, &message).await?;
                 current.fingerprint.push(&message)?;
                 current.ordinal += 1;
+                messages += 1;
             }
             Frame::Attachment { digest, data } => {
                 attachment(connection, identity, &digest, &data).await?;
@@ -214,6 +218,26 @@ async fn restore(
             frame => super::sources::import(connection, identity, &frame).await?,
         }
     }
+}
+
+pub(super) async fn refresh_statistics(
+    connection: &mut PgConnection,
+    messages: u64,
+    analyze_at: &mut u64,
+) -> Result<(), AppError> {
+    if messages < *analyze_at {
+        return Ok(());
+    }
+    // Autovacuum cannot see this transaction's growing archive. Stale tiny-table
+    // estimates can make each chat derivation scan the entire machine instead
+    // of its chat index. Refresh before derivation, with geometrically increasing
+    // intervals to bound maintenance work for large atomic imports.
+    sqlx::query("ANALYZE mash.messages, mash.turns, mash.tool_activity")
+        .execute(connection)
+        .await
+        .map_err(database)?;
+    *analyze_at = messages.saturating_mul(2);
+    Ok(())
 }
 
 fn order(frame: &Frame) -> Result<u8, AppError> {
