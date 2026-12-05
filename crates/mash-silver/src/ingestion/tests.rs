@@ -1,5 +1,82 @@
 use super::*;
 
+#[test]
+fn ingestion_metadata_evidence_message_ids_preserve_the_4096_byte_bound() {
+    use enrichment::{Boundary, Evidence, Origin, TimestampOrigin, Timestamps};
+    for (message_id, accepted) in [
+        (String::new(), false),
+        ("x".repeat(4096), true),
+        ("x".repeat(4097), false),
+        ("é".repeat(2048), true),
+        ("é".repeat(2049), false),
+    ] {
+        for field in ["title", "created_at", "updated_at"] {
+            let mut chat = Chat {
+                id: "chat".into(),
+                source_session: None,
+                title: None,
+                project: None,
+                repository: None,
+                created_at: None,
+                updated_at: None,
+                subagent: None,
+                ssh_copy: false,
+                enrichment: Evidence {
+                    version: enrichment::VERSION,
+                    title: None,
+                    project: None,
+                    repository: None,
+                    timestamps: Some(Timestamps {
+                        created_at: None,
+                        updated_at: None,
+                    }),
+                },
+            };
+            if field == "title" {
+                chat.title = Some("title".into());
+                chat.enrichment.title = Some(Origin::FirstVisibleUserMessage {
+                    message_id: message_id.clone(),
+                    rule_version: enrichment::VERSION,
+                });
+            } else {
+                let origin = TimestampOrigin::MessageBoundary {
+                    message_id: message_id.clone(),
+                    selection: if field == "created_at" {
+                        Boundary::Minimum
+                    } else {
+                        Boundary::Maximum
+                    },
+                    rule_version: enrichment::VERSION,
+                };
+                let times = chat.enrichment.timestamps.as_mut().unwrap();
+                if field == "created_at" {
+                    chat.created_at = Some(1);
+                    times.created_at = Some(origin);
+                } else {
+                    chat.updated_at = Some(1);
+                    times.updated_at = Some(origin);
+                }
+            }
+            let command = Command::BeginSource {
+                scan: "scan".into(),
+                attempt: "attempt".into(),
+                source: Source {
+                    provider: Provider::Codex,
+                    key: "0".repeat(64),
+                },
+                stamp: Stamp {
+                    size_bytes: 0,
+                    modified_ns: 0,
+                    fingerprint: "fingerprint".into(),
+                    interpretation_version: crate::certificate::INTERPRETATION_VERSION,
+                },
+                chat: Box::new(chat),
+            };
+            assert_eq!(Upload::new("instance".into(), 1, command).is_ok(), accepted);
+        }
+    }
+}
+
 fn upload() -> Upload {
     Upload::new(
         "client-instance".into(),
