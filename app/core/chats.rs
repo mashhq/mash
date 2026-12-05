@@ -1,26 +1,15 @@
 //! Metadata discovery independent of inference; merge before global pagination.
 use super::required_shared;
 use crate::AppError;
-use crate::chat_catalog::{Chat, Collector, Request};
+use crate::chat_catalog::{Chat, Request};
 use crate::config::ResolvedConfig;
-use crate::observability::retrieval::{Capture, Guard, Measurement, Stage};
 use crate::shared;
-use crate::storage::Storage;
-use crate::views::diagnostics::{Artifact, Scope, Source};
 use serde::Serialize;
-use std::path::Path;
-use std::time::Duration;
-
-#[cfg(test)]
-mod tests;
 
 #[derive(Debug, Serialize)]
 pub struct Response {
     pub chats: Vec<Row>,
     pub(crate) next_offset: Option<usize>,
-    pub shared: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub shared_error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) diagnostics: Option<Diagnostics>,
 }
@@ -43,11 +32,11 @@ pub(crate) struct Lookup {
 
 impl Row {
     /// Shared rows name their publishing node; rows read from local silver do not.
-    fn new(mut chat: Chat, local_node: &str, shared_only: bool) -> Self {
+    fn new(mut chat: Chat) -> Self {
         let lookup = chat.first_message_id.take().map(|id| Lookup {
             view: crate::search_results::lookup::View {
                 id,
-                shared: (shared_only || chat.node_id != local_node).then(|| chat.node_id.clone()),
+                shared: Some(chat.node_id.clone()),
             },
         });
         Self { chat, lookup }
@@ -56,15 +45,8 @@ impl Row {
 
 #[derive(Debug, Serialize)]
 pub(crate) struct Diagnostics {
-    policy_version: u16,
-    selected_artifacts: Vec<Artifact>,
-    requested_scope: Scope,
-    completed_sources: Vec<Source>,
-    shared_fallback: bool,
     returned_results: usize,
-    /// Listing core time; excludes CLI/MCP startup and configuration loading.
     elapsed_ms: u64,
-    stages: Vec<Measurement>,
 }
 
 /// A bounded catalogue, retaining machine identity even for copied histories.
@@ -73,82 +55,19 @@ pub struct DashboardCatalog {
     pub(crate) chats: Vec<Chat>,
     pub(crate) local_node: String,
     pub(crate) truncated: bool,
-    pub(crate) shared_error: Option<String>,
-    /// This dashboard has no index of its own and reads only the shared one,
-    /// so nothing in it is "this machine's" except what the machine published.
-    pub(crate) shared_only: bool,
-    /// This machine is configured to publish to and read a shared index, so
-    /// other machines' published chats can be listed beside its own.
-    pub(crate) joined: bool,
 }
 
-pub(super) async fn dashboard(
-    config: &ResolvedConfig,
-    database: &Path,
-    shared_only: bool,
-) -> Result<DashboardCatalog, AppError> {
-    if shared_only && config.shared.is_none() {
-        return Err(AppError::configuration(
-            "a shared-only dashboard needs a [shared] table in the configuration",
-        ));
-    }
-    let local_node = config
-        .shared
-        .as_ref()
-        .map_or("local", |shared| shared.node_id.as_str())
-        .to_owned();
-    let node = local_node.clone();
-    let path = database.to_path_buf();
-    let local = crate::blocking(move || {
-        if shared_only {
-            return Ok(Vec::new());
-        }
-        Storage::open_silver(&path)?.chat_candidates(
-            &Request {
-                limit: 100,
-                offset: 10_000,
-                ..Default::default()
-            },
-            &node,
-        )
-    });
-    let remote = async {
-        match &config.shared {
-            Some(shared) => shared::catalog(shared).await,
-            None => Ok(Vec::new()),
-        }
-    };
-    let (local, remote) = tokio::join!(local, remote);
-    let mut chats = local?;
-    let shared_error = match remote {
-        Ok(remote) => {
-            // This machine's own chats come from its index unless it has none.
-            chats.extend(
-                remote
-                    .into_iter()
-                    .filter(|chat| shared_only || chat.node_id != local_node),
-            );
-            None
-        }
-        // Without a local index there is nothing to fall back to.
-        Err(error) if shared_only => return Err(error),
-        Err(error) => Some(error.error.message),
-    };
+pub(super) async fn dashboard(config: &ResolvedConfig) -> Result<DashboardCatalog, AppError> {
+    let server = required_shared(config)?;
+    let chats = shared::catalog(server).await?;
+    let node = server.node_id.clone();
     let output = config.redaction.output();
-    let catalog =
-        crate::blocking(move || Ok(finish_dashboard(chats, local_node, shared_error, output)))
-            .await?;
-    Ok(DashboardCatalog {
-        shared_only,
-        joined: config.shared.is_some(),
-        ..catalog
-    })
+    crate::blocking(move || Ok(finish_dashboard(chats, node, output))).await
 }
 
 fn finish_dashboard(
     mut chats: Vec<Chat>,
     local_node: String,
-    shared_error: Option<String>,
     output: crate::redaction::Policy,
 ) -> DashboardCatalog {
     chats.sort_by(|a, b| {
@@ -211,153 +130,32 @@ fn finish_dashboard(
         chats,
         local_node,
         truncated,
-        shared_error,
-        shared_only: false,
-        joined: false,
     }
 }
 
 #[tracing::instrument(name = "list_chats", skip_all)]
 pub(super) async fn run(
-    config: &ResolvedConfig,
-    database: &Path,
+    configuration: &ResolvedConfig,
     input: Request,
-    local_only: bool,
-    shared_only: bool,
     diagnostics: bool,
 ) -> Result<Response, AppError> {
+    input.validate()?;
     let started = std::time::Instant::now();
-    let capture = diagnostics.then(Capture::default);
-    let work = run_inner(config, database, input, local_only, shared_only);
-    let mut response = match &capture {
-        Some(capture) => capture.scope(work).await?,
-        None => work.await?,
-    };
-    for row in &mut response.chats {
-        row.chat.metadata.redact(config.redaction.output());
+    let page = shared::list_chats(required_shared(configuration)?, &input).await?;
+    if page.chats.len() > input.limit || page.next_offset.is_some_and(|next| next <= input.offset) {
+        return Err(AppError::shared("invalid service chat pagination"));
     }
-    if let Some(capture) = capture {
-        let use_shared = shared_only || (!local_only && config.shared.is_some());
-        response.diagnostics = Some(Diagnostics {
-            policy_version: 1,
-            selected_artifacts: vec![Artifact::Metadata],
-            requested_scope: if shared_only {
-                Scope::Shared
-            } else if use_shared {
-                Scope::Combined
-            } else {
-                Scope::Local
-            },
-            completed_sources: if shared_only {
-                vec![Source::Shared]
-            } else if response.shared {
-                vec![Source::Local, Source::Shared]
-            } else {
-                vec![Source::Local]
-            },
-            shared_fallback: response.shared_error.is_some(),
-            returned_results: response.chats.len(),
-            elapsed_ms: crate::progress::milliseconds(started),
-            stages: capture.finish(),
-        });
+    let mut chats: Vec<_> = page.chats.into_iter().map(Row::new).collect();
+    for row in &mut chats {
+        row.chat.metadata.redact(configuration.redaction.output());
     }
-    Ok(response)
-}
-
-async fn run_inner(
-    config: &ResolvedConfig,
-    database: &Path,
-    input: Request,
-    local_only: bool,
-    shared_only: bool,
-) -> Result<Response, AppError> {
-    super::validate_chat_request(&input, local_only, shared_only)?;
-    let use_shared = shared_only || (!local_only && config.shared.is_some());
-    let node = config
-        .shared
-        .as_ref()
-        .map_or("local", |config| config.node_id.as_str());
-    let local = async {
-        if shared_only {
-            return Ok::<Vec<Chat>, AppError>(Vec::new());
-        }
-        let mut stage = Guard::begin(Stage::LocalMetadata);
-        let input = input.clone();
-        let path = database.to_path_buf();
-        let node = node.to_owned();
-        let rows =
-            crate::blocking(move || Storage::open_silver(&path)?.chat_candidates(&input, &node))
-                .await?;
-        stage.complete(None, Some(rows.len()));
-        Ok(rows)
-    };
-    let remote = async {
-        if !use_shared {
-            return Ok::<Vec<Chat>, AppError>(Vec::new());
-        }
-        let mut stage = Guard::begin(Stage::SharedMetadata);
-        let mut request = input.clone();
-        request.exclude_self |= !shared_only;
-        let rows = tokio::time::timeout(
-            Duration::from_secs(2),
-            shared_window(required_shared(config)?, request),
-        )
-        .await
-        .map_err(|_| AppError::shared("shared thread discovery deadline exceeded"))??;
-        stage.complete(None, Some(rows.len()));
-        Ok(rows)
-    };
-    let (local, remote) = tokio::join!(local, remote);
-    let local = local?;
-    let (remote, shared_error) = match remote {
-        Ok(rows) => (rows, None),
-        Err(error) if !shared_only => (Vec::new(), Some(error.error.message)),
-        Err(error) => return Err(error),
-    };
-    let mut collector = Collector::new(input)?;
-    let mut stage = Guard::begin(Stage::MetadataMerge);
-    let candidates = local.len() + remote.len();
-    for thread in local.into_iter().chain(remote) {
-        collector.push(thread);
-    }
-    let page = collector.finish();
-    stage.complete(Some(candidates), Some(page.chats.len()));
+    let diagnostics = diagnostics.then(|| Diagnostics {
+        returned_results: chats.len(),
+        elapsed_ms: crate::progress::milliseconds(started),
+    });
     Ok(Response {
-        chats: page
-            .chats
-            .into_iter()
-            .map(|chat| Row::new(chat, node, shared_only))
-            .collect(),
+        chats,
         next_offset: page.next_offset,
-        shared: use_shared && shared_error.is_none(),
-        shared_error,
-        diagnostics: None,
+        diagnostics,
     })
-}
-
-async fn shared_window(
-    config: &crate::config::SharedConfig,
-    mut request: Request,
-) -> Result<Vec<Chat>, AppError> {
-    let window = request.offset + request.limit + 1;
-    request.offset = 0;
-    let mut rows = Vec::new();
-    while rows.len() < window {
-        request.limit = (window - rows.len()).min(100);
-        let page = shared::list_chats(config, &request).await?;
-        if page.chats.len() > request.limit
-            || (page.next_offset.is_some() && page.chats.len() != request.limit)
-            || page
-                .next_offset
-                .is_some_and(|next| next != request.offset + request.limit || next > 10_000)
-        {
-            return Err(AppError::shared("invalid shared thread pagination"));
-        }
-        rows.extend(page.chats);
-        let Some(offset) = page.next_offset else {
-            break;
-        };
-        request.offset = offset;
-    }
-    Ok(rows)
 }

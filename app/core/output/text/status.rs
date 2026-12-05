@@ -12,7 +12,6 @@ pub(super) fn coverage(
     json(out, "  Unavailable nodes", &value.unavailable_nodes)?;
     for member in &value.members {
         line(out, &format!("  Node: {}", safe(&member.node_id)));
-        json(out, "    Index", &member.index)?;
         match &member.retained {
             Some(rows) => json(out, "    Retained rows (message bounds in Unix ms)", rows)?,
             None => line(out, "    Scoped retained rows: unknown/unreported"),

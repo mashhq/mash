@@ -90,12 +90,18 @@ impl Cli {
                 local,
                 shared,
                 diagnostics,
-            } => Operation::ListChats {
-                input,
-                local,
-                shared,
-                diagnostics,
-            },
+            } => {
+                crate::core::validate_chat_request(&input, local, shared)?;
+                let mut input = input;
+                if local {
+                    let config = crate::config::load(paths.config.as_deref())?;
+                    let server = config.shared.ok_or_else(|| {
+                        AppError::configuration("configure a Mash service in [server]")
+                    })?;
+                    input.node = vec![server.node_id];
+                }
+                Operation::ListChats { input, diagnostics }
+            }
             Command::Memory(arguments) => Operation::Records(arguments.into_list()?),
             Command::Index {
                 rebuild_local_views,
@@ -177,13 +183,13 @@ impl Cli {
             } => Operation::View {
                 id,
                 context,
-                shared,
+                node: shared,
             },
             Command::Status {
                 installation,
                 agent,
                 probe,
-                shared,
+                shared: _,
                 coverage,
                 scope,
             } => {
@@ -200,7 +206,6 @@ impl Cli {
                     }
                 } else {
                     Operation::Status {
-                        shared,
                         coverage: coverage.then_some(*scope),
                     }
                 }

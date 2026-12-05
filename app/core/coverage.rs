@@ -58,20 +58,12 @@ pub(crate) struct Report {
 pub(super) enum Limitation {
     SourceFreshnessNotChecked,
     HistoricalScanScopeUnrecorded,
-    SharedProviderScanStateUnreported,
-}
-
-#[derive(Debug, Serialize, schemars::JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum Index {
-    Local,
-    Shared,
+    ProviderScanStateUnreported,
 }
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct Member {
     pub(crate) node_id: String,
-    pub(crate) index: Index,
     pub(crate) source_silver: Option<crate::silver::certificate::Certificate>,
     /// Scoped canonical row counts; null when this source does not report them.
     pub(crate) retained: Option<Retained>,
@@ -90,98 +82,33 @@ pub(crate) struct Scan {
     pub(super) rejected_sources: u64,
 }
 
-pub(super) async fn local(
-    database: &std::path::Path,
-    config: &crate::config::ResolvedConfig,
+pub(super) async fn server(
+    configuration: &crate::config::ResolvedConfig,
     scope: Scope,
 ) -> Result<Report, AppError> {
     scope.validate()?;
-    let database = database.to_path_buf();
-    let config = config.clone();
-    crate::blocking(move || {
-        let node = config
-            .shared
-            .as_ref()
-            .map_or("local", |c| c.node_id.as_str());
-        let mut members = Vec::new();
-        if scope.includes(node) {
-            let storage = database
-                .is_file()
-                .then(|| crate::storage::Storage::open_silver(&database))
-                .transpose()?;
-            let providers = if scope.provider.is_empty() {
-                Provider::ALL.to_vec()
-            } else {
-                scope.provider.clone()
-            };
-            let scans = providers
-                .into_iter()
-                .map(|provider| {
-                    let (state, rejected_sources) = storage.as_ref().map_or(
-                        Ok((crate::silver::certificate::Completeness::Unverified, 0)),
-                        |storage| storage.coverage_scan(provider),
-                    )?;
-                    Ok(Scan {
-                        provider,
-                        configured: config
-                            .providers
-                            .get(&provider)
-                            .is_some_and(|roots| !roots.is_empty()),
-                        state,
-                        rejected_sources,
-                    })
-                })
-                .collect::<Result<Vec<_>, AppError>>()?;
-            members.push(Member {
-                node_id: node.to_owned(),
-                index: Index::Local,
-                source_silver: storage
-                    .as_ref()
-                    .map(crate::storage::Storage::silver_certificate)
-                    .transpose()?,
-                retained: storage
-                    .as_ref()
-                    .map(|s| s.coverage_retained(&scope.selection().resolve(node)?))
-                    .transpose()?,
-                providers: Some(scans),
-            });
-        }
-        let unavailable_nodes = scope
-            .node
-            .iter()
-            .filter(|id| !members.iter().any(|m| &m.node_id == *id))
-            .cloned()
-            .collect();
-        Ok(Report {
-            scope,
-            absence_proven: false,
-            members,
-            unavailable_nodes,
-            limitations: vec![
-                Limitation::SourceFreshnessNotChecked,
-                Limitation::HistoricalScanScopeUnrecorded,
-            ],
-        })
+    let freshness = crate::shared::freshness(super::required_shared(configuration)?).await?;
+    let members = server_members(&freshness, &scope)?;
+    let unavailable_nodes = scope
+        .node
+        .iter()
+        .filter(|id| !members.iter().any(|member| &member.node_id == *id))
+        .cloned()
+        .collect();
+    Ok(Report {
+        scope,
+        absence_proven: false,
+        members,
+        unavailable_nodes,
+        limitations: vec![
+            Limitation::SourceFreshnessNotChecked,
+            Limitation::HistoricalScanScopeUnrecorded,
+            Limitation::ProviderScanStateUnreported,
+        ],
     })
-    .await
 }
 
-impl Report {
-    pub(crate) fn add_shared(
-        &mut self,
-        freshness: &crate::shared::Freshness,
-    ) -> Result<(), AppError> {
-        self.members.extend(shared_members(freshness, &self.scope)?);
-        self.unavailable_nodes
-            .retain(|id| !self.members.iter().any(|m| &m.node_id == id));
-        self.limitations
-            .push(Limitation::SharedProviderScanStateUnreported);
-        Ok(())
-    }
-}
-
-/// What the shared freshness report says each node retains, as coverage members.
-pub fn shared_members(
+pub fn server_members(
     freshness: &crate::shared::Freshness,
     scope: &Scope,
 ) -> Result<Vec<Member>, AppError> {
@@ -192,12 +119,11 @@ pub fn shared_members(
         .filter(|node| scope.includes(&node.node_id))
         .map(|node| {
             let chats = u64::try_from(node.chats)
-                .map_err(|_| AppError::shared("invalid shared chat count"))?;
+                .map_err(|_| AppError::shared("invalid service chat count"))?;
             let messages = u64::try_from(node.messages)
-                .map_err(|_| AppError::shared("invalid shared message count"))?;
+                .map_err(|_| AppError::shared("invalid service message count"))?;
             Ok(Member {
                 node_id: node.node_id.clone(),
-                index: Index::Shared,
                 source_silver: node.source_silver.clone(),
                 providers: None,
                 retained: unscoped.then_some(Retained {

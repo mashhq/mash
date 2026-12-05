@@ -30,8 +30,6 @@ pub fn serialize(
         Response::ListChats(value) => serde_json::to_value(List {
             chats: value.chats.iter().map(Chat::from).collect(),
             next_offset: value.next_offset,
-            shared: value.shared,
-            shared_error: value.shared_error.as_deref(),
             diagnostics: value.diagnostics.as_ref(),
         }),
         Response::Status(value) => serde_json::to_value(Status::from(value.as_ref())),
@@ -325,9 +323,7 @@ impl<'a> From<&'a crate::records::Page> for Memories<'a> {
 struct List<'a> {
     chats: Vec<Chat<'a>>,
     next_offset: Option<usize>,
-    shared: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    shared_error: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     diagnostics: Option<&'a super::chats::Diagnostics>,
 }
