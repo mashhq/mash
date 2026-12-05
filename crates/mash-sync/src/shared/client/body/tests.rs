@@ -130,10 +130,10 @@ async fn complete_large_state_matches_typed_records_across_header_and_chunked_mo
         );
     let service = serve(router).await;
     for (path, endpoint, gzip) in [
-        ("fixed", Endpoint::Freshness, false),
+        ("fixed", Endpoint::Archive, false),
         ("fixed", Endpoint::Freshness, false),
         ("chunked", Endpoint::Freshness, false),
-        ("fixed", Endpoint::Freshness, true),
+        ("fixed", Endpoint::Archive, true),
         ("fixed", Endpoint::Freshness, true),
         ("chunked", Endpoint::Freshness, true),
         ("fixed", Endpoint::Search, false),
@@ -186,7 +186,7 @@ impl<'de> Deserialize<'de> for Prefix {
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn state_decode_starts_before_eof_and_cancellation_wakes_blocked_io() {
+async fn bulk_decode_starts_before_eof_and_cancellation_wakes_blocked_io() {
     static CAPACITY: Admission = Admission::new(1, 1);
     let (entered, started) = tokio::sync::oneshot::channel();
     *ENTERED.lock().unwrap() = Some(entered);
@@ -211,13 +211,15 @@ async fn state_decode_starts_before_eof_and_cancellation_wakes_blocked_io() {
     ))
     .await;
     let request = reqwest::Client::new().get(format!("{}/", service.url));
-    let pending = tokio::spawn(async move {
-        response_admitted::<Prefix>(request, Endpoint::Ingestion, &CAPACITY).await
+    let mut pending = tokio::spawn(async move {
+        response_admitted::<Prefix>(request, Endpoint::Archive, &CAPACITY).await
     });
-    tokio::time::timeout(crate::test_support::HANG_GUARD, started)
-        .await
-        .unwrap()
-        .unwrap();
+    tokio::select! {
+        _ = &mut pending => panic!("bulk response completed before streaming decode began"),
+        result = tokio::time::timeout(crate::test_support::HANG_GUARD, started) => {
+            result.unwrap().unwrap();
+        }
+    }
     assert!(
         !pending.is_finished(),
         "complete response still requires EOF"
