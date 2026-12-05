@@ -215,20 +215,6 @@ pub fn validate_search_request(request: &Request) -> Result<(), AppError> {
     .map(|_| ())
 }
 
-pub fn validate_chat_request(
-    input: &crate::chat_catalog::Request,
-    local: bool,
-    shared: bool,
-) -> Result<(), AppError> {
-    input.validate()?;
-    if local && shared {
-        return Err(AppError::usage(
-            "local and shared thread discovery are mutually exclusive",
-        ));
-    }
-    Ok(())
-}
-
 #[expect(
     clippy::too_many_lines,
     reason = "Keep the mechanical operation-to-core dispatch together."

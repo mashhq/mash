@@ -229,7 +229,9 @@ async fn analytics_project_timeline_process_preserves_payload() {
     let parsed: analysis::Result = super::runtime::invoke(
         &executable,
         directory.path(),
-        super::types::ProcessRequest::Schema,
+        super::types::ProcessRequest::ReportInspect {
+            request: super::reports::Action::List,
+        },
         1000,
     )
     .await
