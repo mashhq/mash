@@ -1,0 +1,181 @@
+use super::tests::fixture;
+use crate::history::HistoryStore;
+use sqlx::{AssertSqlSafe, PgConnection};
+
+async fn count(connection: &mut PgConnection) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM mash_analytics_v1.chats")
+        .fetch_one(connection)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
+async fn postgres_analytics_database_privileges_enforce_scope_without_query_guard() {
+    let (store, identity) = fixture().await;
+    let (other, other_identity) = fixture().await;
+    let another_node = crate::shared::server::Identity {
+        node_id: "another-machine".into(),
+        ..identity.clone()
+    };
+    store.admit(&another_node).await.unwrap();
+    let chat = store.chat(&identity, "chat").await.unwrap().unwrap();
+    let messages = store.chat_messages(&identity, "chat").await.unwrap();
+    let mut transaction = store.write(&another_node).await.unwrap();
+    crate::history::replace_chat(&mut transaction, &another_node, &chat, &messages)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    let allowed = [identity.node_id.clone()];
+    let owner: String = sqlx::query_scalar("SELECT current_user::text")
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+    let mut session = store
+        .analytics_session(&identity.group_id, &allowed, 10_000)
+        .await
+        .unwrap();
+    assert_eq!(count(session.connection()).await, 1);
+    sqlx::query("SELECT set_config('mash.group_id',$1,true),set_config('mash.nodes','{}',true)")
+        .bind(&other_identity.group_id)
+        .execute(session.connection())
+        .await
+        .unwrap();
+    assert_eq!(count(session.connection()).await, 1);
+    let visible: Vec<String> =
+        sqlx::query_scalar("SELECT DISTINCT group_id FROM mash_analytics_v1.messages")
+            .fetch_all(session.connection())
+            .await
+            .unwrap();
+    assert_eq!(visible, vec![identity.group_id.clone()]);
+    session.finish().await.unwrap();
+    let mut session = store
+        .analytics_session(
+            &identity.group_id,
+            &[identity.node_id.clone(), another_node.node_id.clone()],
+            10_000,
+        )
+        .await
+        .unwrap();
+    assert_eq!(count(session.connection()).await, 2);
+    session.finish().await.unwrap();
+
+    for sql in [
+        "SELECT content FROM mash.messages",
+        "SELECT * FROM mash.analytics_context",
+        "SELECT * FROM mash.analytics_identity",
+        "UPDATE mash.analytics_context SET nodes=ARRAY['analytics']",
+        "CREATE FUNCTION mash_analytics_v1.escape() RETURNS text LANGUAGE sql AS 'SELECT current_user::text'",
+    ] {
+        let mut session = store
+            .analytics_session(&identity.group_id, &allowed, 10_000)
+            .await
+            .unwrap();
+        assert!(
+            sqlx::query(AssertSqlSafe(sql))
+                .execute(session.connection())
+                .await
+                .is_err(),
+            "restricted reader accepted {sql}"
+        );
+        session.finish().await.unwrap();
+    }
+    let mut session = store
+        .analytics_session(&identity.group_id, &allowed, 10_000)
+        .await
+        .unwrap();
+    assert!(
+        sqlx::query("SELECT set_config('role',$1,true)")
+            .bind(owner)
+            .execute(session.connection())
+            .await
+            .is_err()
+    );
+    session.finish().await.unwrap();
+    let pool = store.analytics_pool.as_ref().unwrap();
+    let mut connection = pool.acquire().await.unwrap();
+    assert_eq!(count(&mut connection).await, 0);
+    drop(connection);
+    let mut session = store
+        .analytics_session(&identity.group_id, &[], 10_000)
+        .await
+        .unwrap();
+    assert_eq!(count(session.connection()).await, 0);
+    session.finish().await.unwrap();
+    store.retire(&identity).await.unwrap();
+    store.retire(&another_node).await.unwrap();
+    other.retire(&other_identity).await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
+async fn postgres_analytics_authorization_expires_at_transaction_and_cancellation_boundaries() {
+    let (store, identity) = fixture().await;
+    let allowed = [identity.node_id.clone()];
+    let mut session = store
+        .analytics_session(&identity.group_id, &allowed, 10_000)
+        .await
+        .unwrap();
+    assert_eq!(count(session.connection()).await, 1);
+    sqlx::query("ROLLBACK")
+        .execute(session.connection())
+        .await
+        .unwrap();
+    sqlx::query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(session.connection())
+        .await
+        .unwrap();
+    assert_eq!(count(session.connection()).await, 0);
+    session.finish().await.unwrap();
+
+    let mut session = store
+        .analytics_session(&identity.group_id, &allowed, 100)
+        .await
+        .unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+    assert_eq!(count(session.connection()).await, 0);
+    session.finish().await.unwrap();
+
+    let mut session = store
+        .analytics_session(&identity.group_id, &allowed, 10_000)
+        .await
+        .unwrap();
+    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(session.connection())
+        .await
+        .unwrap();
+    drop(session);
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        loop {
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM mash.analytics_context WHERE backend_pid=$1)",
+            )
+            .bind(pid)
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+            if !exists {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let mut session = store
+        .analytics_session("another-group", &allowed, 10_000)
+        .await
+        .unwrap();
+    assert_eq!(count(session.connection()).await, 0);
+    session.finish().await.unwrap();
+    store.retire(&identity).await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
+async fn postgres_analytics_rejects_owner_login_and_missing_reader_configuration() {
+    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
+    assert!(HistoryStore::open_with_analytics(&url, &url).await.is_err());
+    let store = HistoryStore::open(&url).await.unwrap();
+    assert!(store.analytics_session("group", &[], 1000).await.is_err());
+}

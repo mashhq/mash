@@ -6,7 +6,11 @@ mod output;
 mod parameters;
 mod provenance;
 mod schema;
+mod security;
+#[cfg(test)]
+mod security_tests;
 mod selection;
+pub use security::AnalyticsSession;
 mod source;
 #[cfg(test)]
 mod source_tests;

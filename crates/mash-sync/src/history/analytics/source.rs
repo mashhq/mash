@@ -1,11 +1,7 @@
 //! Bounded canonical selections for numerical analysis and cheap revision checks.
 use super::{Catalog, Dataset, Revision, RevisionQuery, SCOPE, SourceQuery, TOOLS, provenance};
-use crate::{
-    AppError,
-    history::{HistoryStore, database},
-    shared::server::Identity,
-};
-use sqlx::{PgConnection, Postgres, Transaction};
+use crate::{AppError, history::HistoryStore, shared::server::Identity};
+use sqlx::PgConnection;
 use std::time::Duration;
 mod reading;
 use reading::Reader;
@@ -25,10 +21,16 @@ impl HistoryStore {
     ) -> Result<Revision, AppError> {
         let context = context(allowed, request.nodes.as_deref(), None)?;
         tokio::time::timeout(Duration::from_secs(10), async {
-            let mut transaction = self.analytics_read().await?;
-            let revision =
-                provenance::revision(&mut transaction, &identity.group_id, &context).await?;
-            transaction.rollback().await.map_err(database)?;
+            let mut session = self
+                .analytics_session(
+                    &identity.group_id,
+                    request.nodes.as_deref().unwrap_or(allowed),
+                    10_000,
+                )
+                .await?;
+            let transaction = session.connection();
+            let revision = provenance::revision(transaction, &identity.group_id, &context).await?;
+            session.finish().await?;
             Ok(revision)
         })
         .await
@@ -43,16 +45,22 @@ impl HistoryStore {
     ) -> Result<Catalog, AppError> {
         let context = context(allowed, request.nodes.as_deref(), None)?;
         tokio::time::timeout(Duration::from_secs(30), async {
-            let mut transaction = self.analytics_read().await?;
-            let revision =
-                provenance::revision(&mut transaction, &identity.group_id, &context).await?;
+            let mut session = self
+                .analytics_session(
+                    &identity.group_id,
+                    request.nodes.as_deref().unwrap_or(allowed),
+                    30_000,
+                )
+                .await?;
+            let transaction = session.connection();
+            let revision = provenance::revision(transaction, &identity.group_id, &context).await?;
             let mut reader = Reader::new(&identity.group_id, &context);
             let mut chats: Vec<super::Chat> = reader
-                .read(&mut transaction, &format!("{CHATS} LIMIT 10001"))
+                .read(transaction, &format!("{CHATS} LIMIT 10001"))
                 .await?;
             let truncated = chats.len() > 10_000;
             chats.truncate(10_000);
-            transaction.rollback().await.map_err(database)?;
+            session.finish().await?;
             Ok(Catalog {
                 sources: revision.sources,
                 chats,
@@ -82,8 +90,15 @@ impl HistoryStore {
                 .acquire()
                 .await
                 .map_err(|_| AppError::internal("analytical service is closed"))?;
-            let mut transaction = self.analytics_read().await?;
-            let mut result = read(&mut transaction, &identity.group_id, &context).await?;
+            let mut session = self
+                .analytics_session(
+                    &identity.group_id,
+                    request.nodes.as_deref().unwrap_or(allowed),
+                    30_000,
+                )
+                .await?;
+            let transaction = session.connection();
+            let mut result = read(transaction, &identity.group_id, &context).await?;
             result.scope = request.selection.as_ref().map(super::Selection::scope);
             if request
                 .selection
@@ -91,31 +106,18 @@ impl HistoryStore {
                 .is_none_or(|selection| selection.text.is_none())
             {
                 result.excluded_undated_messages = provenance::undated(
-                    &mut transaction,
+                    transaction,
                     &identity.group_id,
                     &context,
                     result.scope.as_ref(),
                 )
                 .await?;
             }
-            transaction.rollback().await.map_err(database)?;
+            session.finish().await?;
             Ok(result)
         })
         .await
         .map_err(|_| AppError::usage("analytical selection exceeded its time limit"))?
-    }
-
-    async fn analytics_read(&self) -> Result<Transaction<'_, Postgres>, AppError> {
-        let mut transaction = self.pool.begin().await.map_err(database)?;
-        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-            .execute(&mut *transaction)
-            .await
-            .map_err(database)?;
-        sqlx::query("SET LOCAL statement_timeout='30s'")
-            .execute(&mut *transaction)
-            .await
-            .map_err(database)?;
-        Ok(transaction)
     }
 }
 
