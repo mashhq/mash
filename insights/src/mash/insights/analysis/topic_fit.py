@@ -4,6 +4,8 @@ import warnings
 from importlib.metadata import version
 
 import numpy as np
+from numpy.typing import NDArray
+from scipy.sparse import csr_matrix
 from sklearn.decomposition import NMF, LatentDirichletAllocation
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.metrics.pairwise import cosine_similarity
@@ -14,6 +16,25 @@ from .models import AnalysisOptions, EmbeddingBatch, PreparedAnalysis, Topic
 from .qualification import qualify, signature
 from .results import TopicResult
 from .semantic import category_vectors, member, semantic_inputs
+
+
+def nmf_supported(
+    matrix: csr_matrix,
+    mixtures: NDArray[np.float64],
+    components: NDArray[np.float64],
+) -> NDArray[np.bool_]:
+    """Require a resolvable squared-error improvement over a zero reconstruction."""
+    input_squared_norm = np.asarray(matrix.multiply(matrix).sum(axis=1)).ravel()
+    input_component_products = matrix @ components.T
+    reconstruction_component_products = mixtures @ (components @ components.T)
+    improvement = np.sum(
+        mixtures * (2 * input_component_products - reconstruction_component_products),
+        axis=1,
+    )
+    # ||x||² - ||x - WH||² = 2<x, WH> - ||WH||² avoids subtracting near-equal
+    # residuals. Below one relative float64 epsilon the fit cannot resolve an
+    # improvement over zero. This also survives reciprocal rescaling of W and H.
+    return improvement > np.finfo(np.float64).eps * input_squared_norm
 
 
 def discover(prepared: PreparedAnalysis, options: AnalysisOptions):
@@ -56,15 +77,24 @@ def discover(prepared: PreparedAnalysis, options: AnalysisOptions):
             "Choose fewer topics or include more varied dialogue.",
         )
     totals = mixtures.sum(axis=1)
-    modeled = totals > 0
-    mixtures = mixtures[modeled] / totals[modeled, None]
+    supported = (
+        totals > 0 if lda else nmf_supported(matrix, mixtures, model.components_)
+    )
+    # Retain unsupported NMF inputs as zero-weight Other units with source evidence.
+    modeled = totals > 0 if lda else np.ones(len(units), dtype=bool)
+    mixtures = np.divide(
+        mixtures,
+        totals[:, None],
+        out=np.zeros_like(mixtures),
+        where=supported[:, None],
+    )[modeled]
     evidence = cosine_similarity(matrix[modeled], model.components_)
     units = [unit for unit, keep in zip(units, modeled, strict=True) if keep]
     algorithm = (
         "count-unicode-1-2gram-20000-english-stopwords;lda-batch-50;row-normalized"
         if lda
         else "tfidf-unicode-1-2gram-20000-english-stopwords;"
-        "nmf-nndsvda-500;row-normalized"
+        "nmf-nndsvda-500;nmf-zero-baseline-eps-v1;row-normalized"
     )
     summaries = []
     for index, components in enumerate(model.components_):
@@ -89,10 +119,19 @@ def discover(prepared: PreparedAnalysis, options: AnalysisOptions):
             )
         )
     notices = [
-        "Topic weights describe overlapping mixtures and sum to one per analysed unit.",
+        "Topic weights describe overlapping mixtures and sum to one "
+        "per supported unit.",
         "Supporting examples are chosen by how closely their wording "
         "matches each theme.",
     ]
+    if not lda and not supported.all():
+        unassigned_count = int((~supported).sum())
+        unit_label = options.unit + ("s" if unassigned_count != 1 else "")
+        notices.append(
+            "Too little topic evidence to assign a theme to "
+            f"{unassigned_count} {unit_label}. "
+            "Their original messages remain available as unclassified."
+        )
     if caught:
         notices.append(
             f"{options.controls.topic_algorithm.upper()} reached its iteration limit. "
