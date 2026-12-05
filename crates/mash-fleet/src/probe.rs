@@ -471,6 +471,7 @@ mod tests {
         let chats = || {
             let result = std::process::Command::new(&binary)
                 .args(["--config", config.to_str().unwrap(), "list-chats"])
+                .env("HOME", root)
                 .output()
                 .unwrap();
             assert!(
@@ -488,6 +489,8 @@ mod tests {
             mode: Mode::Check,
             all_history: false,
             command: vec![
+                "env".into(),
+                format!("HOME={}", root.display()).into(),
                 binary.clone(),
                 "mcp".into(),
                 "--config".into(),
@@ -544,7 +547,7 @@ mod tests {
         assert!(
             findings
                 .iter()
-                .any(|f| f.check == "server" && f.state == report::Health::Ok)
+                .any(|f| f.check == "search-service" && f.state == report::Health::Ok)
         );
         assert!(findings.iter().all(|f| f.state != report::Health::Problem));
         assert!(!root.join("missing-models").exists());
