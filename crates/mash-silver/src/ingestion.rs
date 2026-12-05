@@ -61,6 +61,7 @@ pub struct Stamp {
 #[serde(deny_unknown_fields)]
 pub struct Chat {
     pub id: String,
+    pub source_session: Option<String>,
     pub title: Option<String>,
     pub project: Option<String>,
     pub repository: Option<String>,
@@ -146,6 +147,7 @@ impl Chat {
     pub fn from_parsed(chat: &crate::Chat) -> Result<Self, crate::AppError> {
         Ok(Self {
             id: chat.id.clone(),
+            source_session: chat.source.session.clone(),
             title: chat.title.clone(),
             project: chat.project.clone(),
             repository: chat.repository.clone(),
