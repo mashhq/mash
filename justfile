@@ -159,6 +159,12 @@ dashboard-check:
     {{ DEV_RUN }} pnpm --dir dashboard test
     {{ DEV_RUN }} pnpm --dir dashboard build
 
+# Real server/client processes, PostgreSQL and Qdrant in Chromium and phone WebKit
+[group('test')]
+[positional-arguments]
+dashboard-service-browser *args:
+    {{ DEV_RUN }} pnpm --dir dashboard test:browser --config playwright.service.config.ts "$@"
+
 # Documentation content, site types, rendering tests and production output
 [group('test')]
 docs-check:

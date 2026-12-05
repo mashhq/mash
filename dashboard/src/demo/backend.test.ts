@@ -242,4 +242,19 @@ describe("the demo answers in the shapes mash dash sends", () => {
     expect(get("/api/console/call?name=search").status).toBe(403);
     expect(get("/api/elsewhere").status).toBe(404);
   });
+
+  it("offers the service query and archive tool schemas in the demo console", () => {
+    const catalogue = parseConsole(body("/api/console/tools"));
+    const query = catalogue.tools.find((tool) => tool.name === "query_silver");
+    expect(query?.about).toContain("PostgreSQL SELECT");
+    expect(query?.params.map((parameter) => parameter.name)).toEqual([
+      "limit",
+      "node",
+      "request",
+      "sql",
+    ]);
+    const archive = catalogue.tools.find((tool) => tool.name === "import_silver");
+    expect(archive?.about).toContain("machine");
+    expect(archive?.readOnly).toBe(false);
+  });
 });
