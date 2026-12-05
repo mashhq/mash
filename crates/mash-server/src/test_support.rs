@@ -164,6 +164,10 @@ impl Service {
     }
 
     pub async fn cleanup(&self) {
+        self.store.retire(&self.identity).await.unwrap();
+        let remaining = self.store.history().counts(&self.identity).await.unwrap();
+        assert_eq!(remaining.chats, 0);
+        assert_eq!(remaining.messages, 0);
         let url = std::env::var("MASH_TEST_QDRANT_URL").unwrap();
         for metadata in [true, false] {
             let collection = mash_app::views::qdrant::collection(&self.identity.group_id, metadata);
