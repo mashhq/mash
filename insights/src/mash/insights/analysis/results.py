@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Annotated, Literal
 
@@ -25,6 +26,7 @@ from .models import (
     Topic,
 )
 from .result_common import chart_table, member_page, presentation_for
+from .topic_other import OtherReason, TopicOtherSummary
 
 if TYPE_CHECKING:
     from ..chart import Chart
@@ -46,7 +48,43 @@ class TopicResult(Record):
     score_kind: Literal["mixture", "cosine_similarity", "assignment"] = "mixture"
     unclassified: list[Member] = Field(default_factory=list)
     focus_excluded: list[ScoredMember] = Field(default_factory=list)
+    acknowledgement_excluded: list[Member] = Field(default_factory=list)
     preparation_changes: PreparationChanges = Field(default_factory=PreparationChanges)
+
+    def merge(self, topic_ids: Sequence[str], *, label: str) -> TopicResult:
+        """Return a derived result with selected topics aggregated under a label.
+
+        Mixtures sum weights, assignments unite membership, and category matches
+        take the maximum cosine score. Support, examples, charts and Other counts
+        are recomputed. The returned provenance records the parent and operation.
+        Terms aggregate the retained terms, whose full vocabulary is unavailable.
+        """
+        from .topic_merge import merge_topics
+
+        return merge_topics(self, topic_ids, label=label)
+
+    def other_summary(self) -> TopicOtherSummary:
+        """Count modelled Other units separately from focus and upstream exclusions."""
+        from .topic_other import other_summary
+
+        return other_summary(self)
+
+    def other_members(
+        self,
+        *,
+        reason: OtherReason = "all",
+        limit: int = 100,
+        cursor: str | None = None,
+    ) -> MemberPage:
+        """Page Other evidence. The default includes modelled Other units only.
+
+        Select focus_excluded or acknowledgement_excluded to inspect those
+        upstream exclusions separately. The summary reports counts for filtering
+        stages whose individual references are unavailable in stored results.
+        """
+        from .topic_other import other_members
+
+        return other_members(self, reason, limit, cursor)
 
     def wordcloud(
         self, topic_id: str, *, presentation: AnalysisPresentation | None = None
@@ -93,6 +131,11 @@ class TopicResult(Record):
             "Word placement can vary with the renderer and fonts. Terms that do not "
             "fit remain available in the table."
         )
+        if topic.term_basis == "merged_stored_terms":
+            result.warnings.append(
+                "These terms aggregate the stored terms of merged topics, weighted "
+                "by their support. Full original vocabularies are unavailable."
+            )
         return Chart(result, specification)
 
     def members(

@@ -18,6 +18,7 @@ from .analysis.models import (
     TurnRef,
 )
 from .analysis.results import ClusterResult, TopicResult
+from .analysis.topic_other import TopicFiltering, TopicOtherSummary
 from .errors import AnalyticsError
 from .models import ChartSpec, Limits, Snapshot
 from .result import QueryResult
@@ -39,6 +40,8 @@ __all__ = [
     "TurnRef",
     "ClusterResult",
     "TopicResult",
+    "TopicFiltering",
+    "TopicOtherSummary",
     "AnalysisCategory",
     "AnalysisControls",
     "AnalysisPresentation",
