@@ -41,6 +41,7 @@ pub mod snapshot;
 pub mod source;
 pub mod sqlite_source;
 pub mod subagent;
+pub mod tool_activity;
 pub mod turns;
 
 #[cfg(test)]

@@ -132,6 +132,7 @@ pub async fn replace_chat(
         fingerprint.push(message)?;
     }
     super::turns::derive(connection, identity, &chat.id).await?;
+    super::tool_activity::derive(connection, identity, &chat.id, chat.provider).await?;
     sqlx::query("UPDATE mash.chats SET fingerprint=$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)
         .bind(&identity.node_id)

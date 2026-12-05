@@ -1,5 +1,4 @@
 //! A complete, bounded read-only snapshot of canonical silver for analytics.
-mod ancestry;
 mod planned;
 #[cfg(test)]
 mod planned_tests;
@@ -7,9 +6,8 @@ pub use planned::{ReadPlan, Table, snapshot_planned, snapshot_planned_on};
 #[cfg(test)]
 mod metadata_tests;
 mod reading;
-mod tool_rows;
-mod tool_types;
-pub use tool_types::{DurationStatus, PairingStatus, ToolCall};
+use mash_silver::tool_activity as tool_rows;
+pub use mash_silver::tool_activity::{DurationStatus, PairingStatus, ToolCall};
 mod scope;
 #[cfg(test)]
 mod scope_tests;

@@ -35,6 +35,7 @@ serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }
 schemars = "1.2"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-native-roots", "postgres", "derive", "migrate", "macros", "json"] }
+sqlparser = { version = "0.64", features = ["visitor"] }
 
 [dev-dependencies]
 mash-search = { path = "../mash-search", features = ["test-support"] }

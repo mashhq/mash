@@ -10,9 +10,11 @@ mod ingestion;
 mod reading;
 mod rows;
 mod transcript;
+mod tool_activity;
 mod turns;
 mod writing;
 pub use writing::replace_chat;
+pub mod analytics;
 
 #[cfg(test)]
 mod tests;

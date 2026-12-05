@@ -1,0 +1,269 @@
+# One Mash service with PostgreSQL history
+
+## Decision and scope
+
+Mash will use one service-owned PostgreSQL history database and one derived
+Qdrant search index. Every client uses the authenticated Mash HTTP API. The
+service can run on loopback for one machine or on another machine for several
+clients. A loopback installation works without external networking after its
+dependencies and any selected models are installed.
+
+This is the implementation specification for the user-approved replacement of
+local silver, local gold and SQLite canonical storage. Delivery is tracked in
+Beads epic `mash-4cph`. The existing implementation remains authoritative until
+each affected entry point is converted and verified.
+
+The product vocabulary is **Mash server**, **history database**, **search index**,
+**machines**, **server connection**, and **upload status**. Machine selection
+filters a single history source. Remove local/shared destination switches,
+published-copy selection and peer-dashboard history federation.
+
+Radical simplification is a completion requirement. Remove superseded stores,
+configuration, runtime branches, generated queries, helpers, fixtures and
+documentation as their replacements become usable. Maintain one production
+storage implementation. Run the existing-history migration with one-off operator
+tooling outside the shipped product and its dependency graph.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  A[Agent histories on each machine] --> B[Mash ingestion client]
+  B --> C[Durable pending uploads and checkpoints]
+  C --> D[Authenticated Mash service]
+  E[CLI, MCP, dashboard and Python SDK] --> D
+  D --> F[PostgreSQL history database]
+  F --> G[Derived Qdrant search index]
+  D --> G
+  D --> H[Bounded analytical results and canonical selections]
+```
+
+### Responsibilities
+
+| Component | Responsibility |
+| --- | --- |
+| Ingestion client | Detect native histories, parse all six supported agents, normalize and mask records, durably queue uploads, advance checkpoints after acknowledgement |
+| Mash service | Authenticate machines, enforce group scope, apply canonical changes, serve history and memories, run analytics, coordinate search projection and emit change events |
+| PostgreSQL | Own chats, messages, derived turns, memories, evidence, tombstones, source revisions, coverage, ingestion receipts and search freshness evidence |
+| Qdrant | Hold rebuildable dialogue search documents and vectors |
+| Dashboard | Present one history source with machine filters, setup, status, search, transcripts, memories, Insights and Themes |
+| Python SDK | Submit bounded analytical queries and obtain selected canonical data for numerical analysis and charts |
+
+The client has no queryable canonical history database and owns no Qdrant
+collection. Pending uploads are bounded delivery state. Their lifecycle ends
+after a matching durable acknowledgement. Native agent databases remain read-only
+inputs and may still require Rusqlite.
+
+## Storage and Rust implementation
+
+Use PostgreSQL through SQLx on Tokio, with its PostgreSQL driver, bounded pool,
+parameter binding and migrations. Retire sqlc generation for canonical storage.
+Keep concrete typed functions and records. SQLx query checking and disposable
+database integration tests verify schema agreement. Builds must remain possible
+without access to a developer's private database.
+
+Use native PostgreSQL types for queryable facts, including timestamps, booleans,
+counts, durations and structured metadata. Store message text in PostgreSQL text
+columns using its native storage compression. The one-off migration tool decodes
+the legacy packed-text format. Analytical counts and timing queries
+must avoid loading text columns.
+
+Scope identities and foreign keys by authenticated group and source machine.
+Preserve stable chat/message IDs, branch ancestry and source provenance through
+migration. Identical provider IDs from different machines must remain addressable.
+Deduplication policy must preserve evidence of source contributions and must be
+consistent between browsing, search and analytics.
+
+Derive turns on the service after canonical message changes. Persist tool activity
+and model metadata in typed queryable form using the existing canonical
+interpretation rules. Preserve unknown timestamps and missing model/duration
+coverage instead of substituting zero or inferred certainty.
+
+Preserve current memory kinds and lifecycle from the active model and migrations,
+including citation fingerprints, stale evidence, supersession, confirmations,
+operation receipts and forgetting. The historical SQLite creation script alone
+does not describe the current record schema.
+
+Apply schema migrations under PostgreSQL migration locking. Reject unsupported
+future versions before accepting writes. Health and diagnostic reads never
+migrate. Connection settings refer to server-side secrets and never expose
+database credentials through the browser, SDK, logs or error serialization.
+Support authenticated PostgreSQL TLS and local connections with explicit policy.
+
+## Ingestion, failure recovery and search
+
+1. A client creates a stable operation ID and digest for a bounded canonical
+   upload, and durably records the payload before sending it.
+2. The service authenticates group/machine identity independently of request data.
+3. Each bounded command has its own delivery sequence and transactional receipt.
+   Begin and append commands durably stage a source. The commit command replaces
+   its canonical contribution and derives affected turns in the same transaction
+   as its receipt and history revision. Staging advances delivery progress while
+   leaving canonical history at its last complete contribution. Completed scans
+   reconcile missing sources only within their authoritative discovery scope.
+4. The acknowledgement identifies that committed operation and revision.
+   Repeating the same ID and digest returns its recorded result. Reusing an ID
+   with different content fails. A connection loss is resolved through receipt
+   lookup or the same idempotent operation.
+5. The client persists the acknowledged checkpoint before discarding the payload.
+   Restart recovers pending uploads and incomplete checkpoint updates.
+6. Search projection follows the history commit. Certification requires matching
+   committed history and the current search recipe. Partial Qdrant writes leave
+   search visibly incomplete and can be rebuilt from PostgreSQL.
+
+Transactions serialize conflicting changes to a source while allowing independent
+machines to ingest concurrently. Stale writers, forgotten chats and superseded
+source instances cannot resurrect deleted history through retries or backfills.
+Scope deletion intent across provider contributions and derived artifacts.
+
+Review existing TLA+ models for admission, receipts, commit/certification ordering,
+retries, backfills and tombstones. Replace local-store assumptions and map each
+atomic action to its actual PostgreSQL transaction or awaited Qdrant operation.
+Pair modeled failures with Rust boundary and process interruption tests.
+
+Retain the existing embedding recipes, cosine retrieval, BM25, RRF, reranking,
+masking and dialogue-only search behavior. Move ownership of search indexing to
+the service. Explicitly configured inference workers remain bounded and
+authenticated. No implicit billable retries or automatic model downloads are
+introduced by this migration.
+
+## API, clients and configuration
+
+Replace `[shared]` and local/both destinations with a single server connection
+and stable machine identity in strict TOML. Server configuration owns PostgreSQL,
+Qdrant, group membership and inference settings. Bind service installations to
+loopback by default and retain authentication on loopback.
+
+Route every normal CLI and MCP operation through the same typed application
+client, including search, chat lists, view, memory mutation, query, export,
+import, forgetting and status. Indexing uses the ingestion client. Keep MCP
+wrappers independent of CLI argument construction.
+
+Retain source machine filters and agent-native deep links. Remove storage-source
+flags from the advertised interface. Released Raycast contracts require a
+coordinated transition of their existing flags and serialized fields. Any
+temporary input normalization maps directly to the sole service and must have
+an identified consumer and removal condition. It cannot retain an old backend.
+
+Add service-side memory mutation and archive operations where the old service
+only supplied reads. Preserve typed errors, admission, operation receipts,
+revision conflicts and output masking. Regenerate OpenAPI and TypeScript
+contracts from the final types.
+
+## Analytics and Python
+
+Execute ordinary analytical SQL on the service against versioned logical
+PostgreSQL views. Bind values, enforce group and machine scope independently
+of query text, use read-only transactions and bounded execution, row and byte
+limits. Restrict query capabilities and database privileges so analytical SQL
+cannot mutate history, invoke unsafe functions or reach other groups.
+
+Maintain output-safe analytical text with canonical writes using the existing
+credential masker. Analytical expressions operate on these safe fields so text
+transforms and aggregates preserve the output privacy boundary. Preserve raw
+canonical fields according to the configured capture policy. Derive branch-aware
+tool invocation measurements in the same transaction as changed messages and
+turns, reusing the existing pairing and duration-evidence rules.
+
+The SDK uses the Mash service credential and never receives PostgreSQL access.
+Keep `from mash import insights`, saved query definitions, provenance, source
+revisions, coverage and chart interfaces. Remove DuckDB execution, snapshot
+planning and whole-history JSON loading. Topic modeling and clustering
+receive bounded canonical selections for their Python algorithms.
+
+Migrate saved local report scopes to their originating machine. Preserve selected
+chat scopes and date semantics. Invalidate results tied to earlier snapshots.
+Forgetting invalidates affected reports and derived evidence. Retain the current
+visualization library and interactive charts through the engine change.
+
+Benchmark prompt share, daily prompts, agent/machine combinations, verbosity,
+session distributions, turn duration, tool duration and themes over week, month
+and full-history scopes. Record preparation, query, network and rendering times
+separately, with concurrent ingestion and reproducible source identities.
+
+## Dashboard and installation
+
+Replace the storage selector with all-machines and selected-machine filters.
+Remove live-peer/published-copy routing and source fallback. A failed server
+connection must be visible. Use one bounded server event stream, with reconnect
+reconciliation and the existing transcript scroll-position behavior.
+
+Update setup, settings, Machines, status, service controls, search, quick search,
+transcripts, attachments, memories, Insights, Themes, reports and deep links.
+Show pending and acknowledged ingestion honestly. Keep host-local supervisor
+actions separate from history access and retain their existing allowlists.
+
+Provide a coherent single-machine installation of PostgreSQL, Mash service and
+Qdrant, plus a client-only installation pointing to another server. Preserve the
+thin desktop shell. Fleet supervision, doctor, upgrades and uninstall must
+understand ownership of each service and its data. Credentials stay server-side
+or in the platform's existing private client configuration.
+
+## Migration and rollback
+
+Read inventoried existing SQLite databases through one-off operator tooling
+stored with the private migration artifacts. Validate its supported input schema
+versions explicitly. Keep this tool, its legacy decoder and its SQLite schema
+handling outside the shipped binaries, SDK, dependencies and regular setup.
+Keep native agent SQLite readers independent of canonical storage migration. Preserve
+portable archive readability and attachments while moving archive ingestion and
+export to the service.
+
+Inventory sources and revisions before migration. Pause old writers for the
+cutover and identify server history plus unacknowledged client contributions.
+Import bounded batches with durable receipts and resumable progress. Preserve
+canonical identities, source membership, raw text, metadata, branches, memories,
+citations, tombstones and coverage. Derive and verify turns using the active
+rules. Confirm supported schema versions and decode their actual current layout.
+
+Verify record counts, canonical hashes and representative queries independently
+before changing client endpoints. Keep original files recoverable until explicit
+cleanup. Rollback before accepting new PostgreSQL writes restores the previous
+endpoint. After new writes, rollback requires exporting or reconciling those
+writes first. Never describe a pointer switch alone as lossless rollback.
+
+Search collections remain derived. Reuse verified compatible vectors where
+possible, while preserving history-bound certification. Record any deliberate
+rebuild and its readiness separately from the successful history migration.
+
+## Implementation sequence
+
+The Beads epic owns status and dependencies for these work packages.
+
+1. Define service contracts, schema, naming and acceptance evidence. Update
+   contradictory development instructions to the approved architecture.
+2. Implement SQLx/PostgreSQL storage, migrations and typed canonical operations.
+   Wire service initialization, history routes, memory mutations and search
+   freshness to it. Verify with a disposable PostgreSQL instance.
+3. Replace local ingestion and publication with durable direct uploads. Route
+   application clients to the service and delete local search/history branches.
+4. Move analytical execution to PostgreSQL views and update the Python SDK,
+   reports and canonical selection APIs.
+5. Convert the dashboard to one service and machine filtering, including all
+   setup, status and live-update behavior.
+6. Complete loopback provisioning, client-only setup, fleet lifecycle and
+   portable archive operations. Prepare the separate one-off migration tool.
+7. Remove superseded code, dependencies, generated SQL, flags, config, fixtures,
+   documentation and diagrams. Update user-facing terminology throughout.
+8. Perform complete acceptance, performance and migration audits, then land
+   validated commits through the normal merge workflow.
+
+## Completion evidence
+
+| Requirement | Required evidence |
+| --- | --- |
+| PostgreSQL is canonical | Normal ingestion/read/memory/export/import routes operate against a real PostgreSQL database and survive process restart |
+| Client storage is minimal | Fresh client installation creates no canonical SQLite or Qdrant index, and pending-upload state clears after acknowledgement |
+| One deployment model | Loopback works with external network disabled, and two remote clients use the same APIs and machine filters |
+| Canonical fidelity | Before/after IDs, hashes, branches, turns, tool metadata, memories, citations, attachments and tombstones match independent oracles |
+| Reliable ingestion | Failure before commit, lost acknowledgement, concurrent upload, stale writer, restart and retries preserve exactly the committed canonical state |
+| Forgetting | Replays cannot restore deleted history, search and analytical evidence are invalidated, and removal completes across derived artifacts |
+| Analytics | SDK and dashboard return equivalent scoped answers, month/full-history queries complete within configured bounds without eager text snapshots |
+| Dashboard | Desktop Chromium and phone WebKit acceptance covers setup, filtering, search, transcript, memory, charts, outage and reconnect |
+| Simplification | Inspect all production entry points and dependency manifests, remove retired local/shared backends, and verify SQLite migration tooling is absent from the shipped product |
+| Terminology | Audit CLI help, configuration, SDK, dashboard, website, docs, diagrams and generated schemas for obsolete product language |
+| Quality | Focused Rust and property tests, protocol checks, complete Python suite, frontend lint/knip/check/test/build, reviewed visual baselines and release-batch validation |
+
+Tests on new helpers alone cannot establish completion. The final audit must
+exercise public entry points against PostgreSQL and Qdrant and inspect the
+remaining code paths for each requirement above.
