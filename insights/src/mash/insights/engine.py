@@ -16,6 +16,8 @@ from .result import QueryResult
 from .schema import TIMESTAMPS, describe_schema
 from .snapshot import validate_identity
 
+LOAD_BATCH_SIZE = 2048
+
 
 def scalar(value: object) -> Scalar:
     """Keep exact decimals and large integers representable in JSON clients."""
@@ -36,7 +38,13 @@ def scalar(value: object) -> Scalar:
 
 
 class Engine:
-    def __init__(self, snapshot: Snapshot):
+    def __init__(
+        self,
+        snapshot: Snapshot,
+        *,
+        cancel_event: threading.Event | None = None,
+    ):
+        load_deadline = time.monotonic() + 120
         validate_identity(snapshot)
         self.snapshot = snapshot.model_copy(deep=True)
         self.lock = threading.Lock()
@@ -56,31 +64,41 @@ class Engine:
         try:
             self.connection.execute("SET TimeZone = 'UTC'")
             self.connection.execute("SET lock_configuration = true")
-            self._load()
-        except (duckdb.Error, OverflowError, ValueError):
+            self._load(load_deadline, cancel_event)
+        except (AnalyticsError, duckdb.Error, OverflowError, ValueError):
             self.connection.close()
             raise
 
-    def _load(self) -> None:
+    def _load(self, deadline: float, cancel_event: threading.Event | None) -> None:
         for table in describe_schema().tables:
             fields = ", ".join(f'"{c.name}" {c.type}' for c in table.columns)
             self.connection.execute(f'CREATE TABLE "{table.name}" ({fields})')
             records = getattr(self.snapshot, table.name)
-            rows = []
-            for record in records:
-                row = []
+            # Column batches avoid one DuckDB execution per history record, without
+            # enabling external readers or adding a DataFrame/Arrow dependency.
+            expressions = ", ".join(
+                f"unnest(CAST(? AS {column.type}[]))" for column in table.columns
+            )
+            for offset in range(0, len(records), LOAD_BATCH_SIZE):
+                if cancel_event is not None and cancel_event.is_set():
+                    raise AnalyticsError("cancelled", "Snapshot loading was cancelled.")
+                if time.monotonic() >= deadline:
+                    raise AnalyticsError(
+                        "source_timeout", "Snapshot loading timed out."
+                    )
+                values = []
                 for column in table.columns:
-                    value = getattr(record, column.name)
-                    if column.name in TIMESTAMPS and value is not None:
-                        value = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(
-                            milliseconds=value
-                        )
-                    row.append(value)
-                rows.append(row)
-            if rows:
-                placeholders = ",".join("?" for _ in table.columns)
-                self.connection.executemany(
-                    f'INSERT INTO "{table.name}" VALUES ({placeholders})', rows
+                    batch = []
+                    for record in records[offset : offset + LOAD_BATCH_SIZE]:
+                        value = getattr(record, column.name)
+                        if column.name in TIMESTAMPS and value is not None:
+                            value = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(
+                                milliseconds=value
+                            )
+                        batch.append(value)
+                    values.append(batch)
+                self.connection.execute(
+                    f'INSERT INTO "{table.name}" SELECT {expressions}', values
                 )
 
     def close(self) -> None:
@@ -157,6 +175,8 @@ class Engine:
                     sql=sql,
                     parameters=parameters,
                     executed_at=datetime.now(UTC).isoformat(),
+                    scope=self.snapshot.scope,
+                    excluded_undated_messages=self.snapshot.excluded_undated_messages,
                 ),
                 warnings=[
                     f"Source {source.node} has {source.coverage} coverage."
@@ -164,6 +184,18 @@ class Engine:
                     if source.coverage != "complete"
                 ],
             )
+            if self.snapshot.scope is not None:
+                result.warnings.append(
+                    "Results cover the connection scope. Chat and turn times retain "
+                    "their original bounds; memories and evidence require selected "
+                    "messages."
+                )
+            if self.snapshot.excluded_undated_messages:
+                result.warnings.append(
+                    "Date filtering excluded "
+                    f"{self.snapshot.excluded_undated_messages} "
+                    "messages with unknown times."
+                )
             # Include the success envelope and provenance in the byte budget.
             used_bytes = len(orjson.dumps({"ok": True, "result": result.model_dump()}))
             if used_bytes > limits.max_bytes:

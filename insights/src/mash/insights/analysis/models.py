@@ -7,17 +7,8 @@ from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
 
-from ..models import Record, Snapshot, Source
+from ..models import ChatRef, Record, Snapshot, SnapshotScope, Source, TurnRef
 from .controls import AnalysisControls, AnalysisPresentation, TimelineOptions
-
-
-class ChatRef(Record):
-    source_id: str
-    chat_id: str
-
-
-class TurnRef(ChatRef):
-    turn_id: str
 
 
 class UnitRef(ChatRef):
@@ -32,6 +23,18 @@ class AnalysisScope(Record):
     projects: tuple[str, ...] | None = None
     agents: tuple[str, ...] | None = None
     sources: tuple[str, ...] | None = None
+
+    @field_validator("chats", "turns", "projects", "agents", "sources", mode="before")
+    @classmethod
+    def sequences(cls, value: object) -> object:
+        return tuple(value) if isinstance(value, list) else value
+
+    @field_validator("start", "end", mode="before")
+    @classmethod
+    def iso_dates(cls, value: object) -> object:
+        if isinstance(value, str):
+            return datetime.fromisoformat(value)
+        return value
 
     @field_validator("start", "end")
     @classmethod
@@ -152,6 +155,8 @@ class PreviewFields(Record):
     text: Literal["user", "dialogue"]
     coverage: AnalysisCoverage
     sources: list[Source]
+    scope: SnapshotScope | None = None
+    excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
     preparation_changes: PreparationChanges = Field(default_factory=PreparationChanges)
 
 
@@ -218,6 +223,8 @@ class AnalysisProvenance(Record):
     operation: Literal["topics", "clusters"]
     snapshot_id: str
     sources: list[Source]
+    scope: SnapshotScope | None = None
+    excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
     executed_at: str
     run_id: str
     request: AnalysisOptions

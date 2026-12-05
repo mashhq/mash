@@ -197,6 +197,8 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
     )
     return PreparedAnalysis(
         snapshot_id=snapshot.snapshot_id,
+        scope=snapshot.scope,
+        excluded_undated_messages=snapshot.excluded_undated_messages,
         unit=options.unit,
         text=options.text,
         coverage=coverage,

@@ -151,6 +151,68 @@ new connection. Use `insights.connect(shared=True)` to query the configured
 shared group. The analytical views have a versioned contract independent of
 the underlying storage schema.
 
+### Select history before loading it
+
+For a project or a date range, put the selection on the connection. Mash reads
+the matching records before running your query. The same selection applies to
+later queries, themes and clusters on that connection.
+
+```python
+from mash import insights
+
+scope = insights.AnalysisScope(
+    projects=["/path/to/your/project"],
+    start="2026-11-01T00:00:00Z",
+    end="2026-12-01T00:00:00Z",
+)
+
+with insights.connect(scope=scope, exclude_subagents=True) as mash:
+    prompts = mash.sql("""
+        SELECT c.agent, count(*) AS prompts
+        FROM messages m
+        JOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id
+        WHERE m.role = 'user'
+        GROUP BY c.agent
+        ORDER BY prompts DESC
+    """)
+
+prompts.chart(kind="bar", x="agent", y="prompts").save("prompts.html")
+```
+
+Use the project value recorded in `chats.project`. You can also select agents,
+source IDs, or source-qualified chat or turn IDs. Dates include the start and
+exclude the end. Messages with missing timestamps are excluded by date filters,
+and the result reports how many were excluded. Prompt counts measure recorded
+user messages, which can include instructions inserted by the agent application.
+
+Scoped connections retain chats and turns that have selected messages. Their
+original start and end times remain available. Memories are included when they
+have evidence among those selected messages, and only selected evidence is
+returned. The result's provenance records the scope alongside source revisions.
+
+### Measure working sessions
+
+Use an explicit idle threshold to split a chat into periods of recorded activity.
+
+```python
+with insights.connect(scope=scope, exclude_subagents=True) as mash:
+    sessions = mash.activity_sessions(idle_minutes=30)
+
+sessions.save_csv("working-sessions.csv")
+```
+
+Each row contains the source, chat, session number, agent, project, machine label,
+first and last event times, message count and `elapsed_minutes`. A gap greater
+than 30 minutes begins a new session. Chats and machines are grouped separately.
+A session with one event has zero elapsed time. Missing timestamps are omitted
+and reported in warnings. Date selections clip the available activity.
+
+For total chat span, subtract `chats.started_at` from `chats.updated_at`. That
+measurement includes idle time. Turn timestamps likewise describe recorded
+message boundaries. Their duration can include pauses, and `turns.closed` means
+that a following turn established a boundary. Tool runtimes require explicit
+execution measurements from the originating agent.
+
 ## Ask an agent
 
 With Insights installed and the [Mash plugin](plugin.md) connected, ask

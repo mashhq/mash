@@ -26,6 +26,8 @@ from .errors import AnalyticsError
 from .models import Limits, Scalar, Snapshot, validate_parameters
 from .result import QueryResult
 from .schema import Table, describe_schema
+from .selection import canonical_scope, select_snapshot
+from .sessions import session_query
 from .source import read_snapshot
 
 PARAMETERS = TypeAdapter(dict[str, Scalar])
@@ -42,7 +44,18 @@ class Session:
         config: str | Path | None = None,
         database: str | Path | None = None,
         shared: bool = False,
+        scope: AnalysisScope | None = None,
+        exclude_subagents: bool = False,
     ):
+        self._scope = (
+            canonical_scope(
+                scope or AnalysisScope(), exclude_subagents=exclude_subagents
+            )
+            if scope is not None or exclude_subagents
+            else None
+        )
+        if snapshot is not None and self._scope is not None:
+            snapshot = select_snapshot(snapshot, self._scope)
         self._snapshot = snapshot.model_copy(deep=True) if snapshot else None
         self._engine = Engine(snapshot) if snapshot else None
         self._executable, self._config = executable, config
@@ -85,22 +98,61 @@ class Session:
         limits: Limits | None = None,
         cancel_event: threading.Event | None = None,
     ) -> QueryResult:
+        parameters = validate_parameters(
+            PARAMETERS.validate_python(params or {}, strict=True)
+        )
         with self._source_lock:
             self._check_open()
             if self._engine is None:
+                self._engine = Engine(
+                    self._load_snapshot(cancel_event), cancel_event=cancel_event
+                )
+        return self._engine.query(sql, parameters, limits or Limits(), cancel_event)
+
+    def _load_snapshot(
+        self, cancel_event: threading.Event | None, deadline: float | None = None
+    ) -> Snapshot:
+        with self._source_lock:
+            self._check_open()
+            if self._snapshot is None:
                 snapshot = read_snapshot(
                     self._executable,
                     self._config,
                     database=self._database,
                     shared=self._shared,
+                    scope=self._scope,
+                    deadline=deadline,
+                    cancel_event=cancel_event,
                 )
                 self._pin_sources(snapshot)
                 self._snapshot = snapshot
-                self._engine = Engine(self._snapshot)
-        parameters = validate_parameters(
-            PARAMETERS.validate_python(params or {}, strict=True)
+            return self._snapshot
+
+    def activity_sessions(
+        self,
+        *,
+        idle_minutes: float = 30,
+        limits: Limits | None = None,
+        cancel_event: threading.Event | None = None,
+    ) -> QueryResult:
+        """Split each chat at gaps greater than idle_minutes between dated messages.
+
+        Duration is first-to-last recorded event within each session, in minutes.
+        Single-event sessions have zero span. Scope boundaries clip event coverage.
+        """
+        sql, parameters = session_query(idle_minutes)
+        result = self.sql(sql, parameters, limits=limits, cancel_event=cancel_event)
+        unknown = self.sql(
+            "SELECT count(*) AS missing FROM messages WHERE created_at IS NULL",
+            cancel_event=cancel_event,
+        ).rows[0][0]
+        result.warnings.append(
+            "Session durations span recorded events in the selected history; "
+            "single-event sessions have zero duration."
         )
-        return self._engine.query(sql, parameters, limits or Limits(), cancel_event)
+        if unknown:
+            result.warnings.append(f"Excluded {unknown} messages with unknown times.")
+        return result
 
     def _check_open(self) -> None:
         if self._closed:
@@ -127,6 +179,8 @@ class Session:
         self._check_open()
         deadline = time.monotonic() + options.limits.timeout_ms / 1000
         snapshot = self._snapshot
+        if self._scope is not None:
+            snapshot = self._load_snapshot(cancel_event, deadline)
         if snapshot is None:
             snapshot = read_snapshot(
                 self._executable,
@@ -310,14 +364,25 @@ def connect(
     config: str | Path | None = None,
     database: str | Path | None = None,
     shared: bool = False,
+    scope: AnalysisScope | None = None,
+    exclude_subagents: bool = False,
 ) -> Session:
     """Connect to canonical silver, or use an explicit typed snapshot.
 
     The first operation pins source revisions. Analytical reads request selected
     dialogue; later selections and SQL reads must match those revisions or fail
     with source_changed. Reconnect for fresh history. Supplied snapshots remain
-    fixed. Python never reads SQLite files or agent-provider histories.
+    fixed. A connection scope loads canonical records once, before SQL or analysis.
+    All later operations remain within that scope. Its dates select message times
+    in [start, end); retained chats and turns preserve their original time bounds.
+    Python never reads SQLite files or agent-provider histories.
     """
     return Session(
-        snapshot, executable=executable, config=config, database=database, shared=shared
+        snapshot,
+        executable=executable,
+        config=config,
+        database=database,
+        shared=shared,
+        scope=scope,
+        exclude_subagents=exclude_subagents,
     )

@@ -11,8 +11,9 @@ from ..analysis.runtime import run
 from ..analysis.worker import execute as run_inline
 from ..chart import Chart
 from ..errors import AnalyticsError
-from ..models import Scalar
+from ..models import Provenance, Scalar
 from ..sdk import Session, connect
+from ..selection import select_snapshot
 from .models import (
     Definition,
     DeleteReport,
@@ -93,6 +94,13 @@ def refresh_report(
         )
     assert report.definition.sql is not None
     result = session.sql(report.definition.sql, bound_parameters(report.definition))
+    if (
+        not isinstance(result.provenance, Provenance)
+        or result.provenance.scope != report.definition.selection
+    ):
+        raise AnalyticsError(
+            "scope_mismatch", "Connect using the saved report's history selection."
+        )
     if report.definition.chart is not None:
         Chart(result, report.definition.chart)
         result.visualization = report.definition.chart
@@ -213,6 +221,9 @@ def execute(
             raise AnalyticsError(
                 "snapshot_required", "Refreshing a report requires current silver."
             )
-        with connect(snapshot=request.snapshot) as session:
+        snapshot = request.snapshot
+        if report.definition.selection is not None:
+            snapshot = select_snapshot(snapshot, report.definition.selection)
+        with connect(snapshot=snapshot) as session:
             report = refresh_report(store, report, session)
     return ReportResponse(reports=[report])
