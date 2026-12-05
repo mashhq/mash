@@ -8,6 +8,7 @@ export function recurringTimeline(
     daysBetween?: number;
     focusChanges?: boolean;
     topicCount?: number;
+    topicsPerPeriod?: number;
   } = {},
 ): ThemeResult {
   const timeline = required(projectTimelineResult.phases ?? undefined, "timeline");
@@ -24,10 +25,11 @@ export function recurringTimeline(
       : topic;
   });
   const first = Date.parse("2026-01-01");
+  const topicsPerPeriod = options.topicsPerPeriod ?? templates.length;
   const phases = Array.from({ length: count }, (_, index) => {
     const topic = required(topics[index % topics.length], "topic");
     const time =
-      first + Math.floor(index / templates.length) * (options.daysBetween ?? 2) * 86_400_000;
+      first + Math.floor(index / topicsPerPeriod) * (options.daysBetween ?? 2) * 86_400_000;
     const start = new Date(time).toISOString().slice(0, 10);
     const end = new Date(time + 86_400_000).toISOString().slice(0, 10);
     return {
@@ -71,7 +73,7 @@ export function recurringTimeline(
       phases,
       markers: options.focusChanges
         ? phases
-            .filter((_, index) => index % templates.length === 0)
+            .filter((_, index) => index % topicsPerPeriod === 0)
             .map((phase) => ({
               kind: "focus_change" as const,
               period: phase.start,
@@ -82,12 +84,12 @@ export function recurringTimeline(
         : [],
       gaps: [],
       activity: phases
-        .filter((_, index) => index % templates.length === 0)
+        .filter((_, index) => index % topicsPerPeriod === 0)
         .map((phase) => ({
           period: phase.start,
           end: phase.end,
-          unit_count: 5,
-          chat_count: 5,
+          unit_count: topicsPerPeriod,
+          chat_count: topicsPerPeriod,
         })),
       coverage: {
         ...timeline.coverage,

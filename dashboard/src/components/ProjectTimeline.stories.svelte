@@ -41,6 +41,7 @@ const { Story } = defineMeta({
 <Story name="Phase ceiling" args={{ result: recurringTimeline(10000) }} />
 <Story name="Sparse phases" args={{ result: recurringTimeline(60, { daysBetween: 30 }) }} />
 <Story name="Dense changes" args={{ result: recurringTimeline(1000, { focusChanges: true }) }} />
+<Story name="Dense fortnight" args={{ result: recurringTimeline(350, { topicCount: 50, topicsPerPeriod: 50 }) }} />
 <Story name="Phone" tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Refreshing" args={{ busy: true }} />
 <Story name="Older saved view" args={{ result: { ...projectTimelineResult, phases: null } }} />
