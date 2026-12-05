@@ -448,11 +448,10 @@ mod tests {
         let value = crate::core::coverage::Report {
             scope: crate::core::coverage::Scope::default(),
             absence_proven: false,
-            limitations: vec![crate::core::coverage::Limitation::SharedProviderScanStateUnreported],
+            limitations: vec![crate::core::coverage::Limitation::ProviderScanStateUnreported],
             unavailable_nodes: vec!["unavailable".into()],
             members: vec![crate::core::coverage::Member {
                 node_id: "peer".into(),
-                index: crate::core::coverage::Index::Shared,
                 source_silver: None,
                 retained: None,
                 providers: None,

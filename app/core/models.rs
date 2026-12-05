@@ -75,11 +75,7 @@ pub enum Operation {
     /// Configure, register with agents and index for the first time.
     Init(super::setup::InitRequest),
     Index(IndexRequest),
-    /// `shared_only` leaves out this machine's own index, for a machine that
-    /// only serves the shared one.
-    DashboardCatalog {
-        shared_only: bool,
-    },
+    DashboardCatalog,
     /// Dashboard node identities resolve locally without first listing chats.
     ChatContext {
         id: String,
@@ -88,8 +84,6 @@ pub enum Operation {
     },
     ListChats {
         input: Box<crate::chat_catalog::Request>,
-        local: bool,
-        shared: bool,
         diagnostics: bool,
     },
     Search {
@@ -117,18 +111,16 @@ pub enum Operation {
     View {
         id: String,
         context: u32,
-        shared: Option<String>,
+        node: Option<String>,
     },
-    /// One local or shared chat's messages by display position, for the dashboard.
+    /// One machine's chat messages by display position.
     ChatMessages {
         chat_id: String,
         offset: u32,
         limit: u32,
         node: Option<String>,
-        shared: bool,
     },
     Status {
-        shared: bool,
         coverage: Option<super::coverage::Scope>,
     },
     /// Examine this machine and name what is wrong and how to repair it.
@@ -205,7 +197,6 @@ pub struct ChatAttachment {
     pub message_id: String,
     pub attachment_id: String,
     pub node: Option<String>,
-    pub shared: bool,
 }
 
 #[derive(Debug, Serialize)]
