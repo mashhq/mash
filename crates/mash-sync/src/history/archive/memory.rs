@@ -2,6 +2,8 @@ use super::{format::Writer, invalid};
 use crate::{AppError, history::database, shared::server::Identity};
 use mash_storage::records::{self, transfer::Row};
 use sqlx::{AssertSqlSafe, PgConnection, types::Json};
+mod validation;
+pub(super) use validation::verify;
 
 pub(super) async fn export(
     connection: &mut PgConnection,
@@ -29,6 +31,7 @@ pub(super) async fn import(
     owner: &str,
     row: &Row,
 ) -> Result<(), AppError> {
+    validation::row(row)?;
     let mut display = row.clone();
     display.redact(crate::redaction::Policy::ON);
     if let Row::Checkpoint {
@@ -102,19 +105,5 @@ pub(super) async fn import(
         .execute(connection)
         .await
         .map_err(database)?;
-    Ok(())
-}
-
-pub(super) async fn verify(
-    connection: &mut PgConnection,
-    identity: &Identity,
-) -> Result<(), AppError> {
-    let invalid: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.records r LEFT JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND r.node_id=$2 AND ((NOT r.forgotten AND (v.record_id IS NULL OR v.body#>>'{details,kind}'<>r.kind)) OR (r.forgotten AND EXISTS(SELECT 1 FROM mash.record_revisions old WHERE old.group_id=r.group_id AND old.node_id=r.node_id AND old.record_id=r.id))))")
-        .bind(&identity.group_id).bind(&identity.node_id).fetch_one(connection).await.map_err(database)?;
-    if invalid {
-        return Err(super::invalid(
-            "memory revisions do not match their headers",
-        ));
-    }
     Ok(())
 }
