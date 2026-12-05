@@ -16,7 +16,6 @@ mod models;
 mod operation;
 pub mod output;
 pub(crate) mod qdrant;
-pub mod qdrant_prune;
 mod query;
 pub mod search;
 pub mod setup;
@@ -415,7 +414,6 @@ async fn dispatch(
             let removed = qdrant::uninstall(&host, delete_storage).await;
             removed.map(Response::QdrantUninstall)
         }
-        Operation::QdrantPrune(r) => qdrant_prune::respond(r, database, configuration).await,
         Operation::Init(_) => Err(AppError::internal("init runs before configuration loads")),
         Operation::Uninstall(_) => Err(AppError::internal(
             "uninstall runs before configuration loads",
