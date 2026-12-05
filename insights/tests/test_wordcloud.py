@@ -44,10 +44,10 @@ PHRASES = [
 
 
 @pytest.fixture
-def themes(snapshot):
-    snapshot.messages[0].content = "apple orchard harvest fruit apple orchard"
+def themes(dataset):
+    dataset.messages[0].content = "apple orchard harvest fruit apple orchard"
     options = AnalysisOptions(action="topics", topic_count=1, seed=42)
-    return topics(prepare(snapshot, options), options)
+    return topics(prepare(dataset, options), options)
 
 
 def test_shared_native_spec_retains_measured_terms_and_source_evidence(themes):
@@ -222,11 +222,11 @@ def test_optional_native_spec_obeys_byte_budget(themes):
     assert not result.truncated
 
 
-def test_analysis_response_budget_includes_clouds(snapshot, themes):
+def test_analysis_response_budget_includes_clouds(dataset, themes):
     options = themes.provenance.request.model_copy(deep=True)
-    snapshot.messages[0].content = "apple orchard harvest fruit apple orchard"
+    dataset.messages[0].content = "apple orchard harvest fruit apple orchard"
     options.limits.max_response_bytes = 1024
     with pytest.raises(AnalyticsError, match="response budget"):
         execute(
-            AnalysisRequest(operation="analysis", snapshot=snapshot, request=options)
+            AnalysisRequest(operation="analysis", dataset=dataset, request=options)
         )
