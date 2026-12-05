@@ -15,6 +15,8 @@ export interface ThemeControls {
   exclude_subagents: boolean;
   exclude_repeated_paragraphs: boolean;
   exclude_runtime_notices: boolean;
+  acknowledgement_mode: "keep" | "exclude" | "context";
+  keyword_diversity: number;
   exclude_terms: string[];
   exclude_paths: boolean;
   label_exclude_terms: string[];
@@ -22,7 +24,13 @@ export interface ThemeControls {
   focus: { description: string; min_similarity: number } | null;
   categories: ThemeCategory[];
   category_threshold: number;
-  qualification: { min_chats: number; min_days: number; min_projects: number; min_weight: number };
+  qualification: {
+    min_units: number;
+    min_chats: number;
+    min_days: number;
+    min_projects: number;
+    min_weight: number;
+  };
 }
 export interface ThemePresentation {
   show_ungrouped: boolean;
@@ -41,6 +49,8 @@ export function defaultThemeControls(): ThemeControls {
     exclude_subagents: false,
     exclude_repeated_paragraphs: false,
     exclude_runtime_notices: false,
+    acknowledgement_mode: "keep",
+    keyword_diversity: 0,
     exclude_terms: [],
     exclude_paths: false,
     label_exclude_terms: [],
@@ -48,7 +58,7 @@ export function defaultThemeControls(): ThemeControls {
     focus: null,
     categories: [],
     category_threshold: 0.35,
-    qualification: { min_chats: 1, min_days: 0, min_projects: 0, min_weight: 0 },
+    qualification: { min_units: 1, min_chats: 1, min_days: 0, min_projects: 0, min_weight: 0 },
   };
 }
 export function defaultThemePresentation(): ThemePresentation {
@@ -134,6 +144,8 @@ export function parseThemeControls(value: unknown): ThemeControls {
     exclude_subagents: flag(row.exclude_subagents),
     exclude_repeated_paragraphs: flag(row.exclude_repeated_paragraphs),
     exclude_runtime_notices: flag(row.exclude_runtime_notices),
+    acknowledgement_mode: choice(row.acknowledgement_mode, ["keep", "exclude", "context"], "keep"),
+    keyword_diversity: number(row.keyword_diversity, 0, 0, 1, false),
     exclude_terms: texts(row.exclude_terms, 100, 200),
     exclude_paths: flag(row.exclude_paths),
     label_exclude_terms: texts(row.label_exclude_terms, 100, 200),
@@ -147,6 +159,7 @@ export function parseThemeControls(value: unknown): ThemeControls {
     categories,
     category_threshold: number(row.category_threshold, 0.35, 0, 1, false),
     qualification: {
+      min_units: number(qualification.min_units, 1, 1, 100000),
       min_chats: number(qualification.min_chats, 1, 1, 100000),
       min_days: number(qualification.min_days, 0, 0, 100000),
       min_projects: number(qualification.min_projects, 0, 0, 100000),

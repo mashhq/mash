@@ -7,6 +7,7 @@ describe("New dashboard qualification", () => {
   it("starts with explicit support requirements while old requests retain compatibility defaults", () => {
     const fresh = defaultThemeOptions();
     expect(fresh.controls?.qualification).toEqual({
+      min_units: 1,
       min_chats: 3,
       min_days: 2,
       min_projects: 1,
@@ -16,6 +17,7 @@ describe("New dashboard qualification", () => {
     delete old.controls;
     expect(parseThemeOptions(old).controls).toBeUndefined();
     expect(parseThemeControls(undefined).qualification).toEqual({
+      min_units: 1,
       min_chats: 1,
       min_days: 0,
       min_projects: 0,
@@ -33,8 +35,9 @@ describe("New dashboard qualification", () => {
           { ...a, turn_id: "2" },
         ],
       }),
-    ).toEqual({ min_chats: 1, min_days: 0, min_projects: 0, min_weight: 0.2 });
+    ).toEqual({ min_units: 1, min_chats: 1, min_days: 0, min_projects: 0, min_weight: 0.2 });
     expect(startingThemeQualification({ chats: [a, b] })).toEqual({
+      min_units: 1,
       min_chats: 2,
       min_days: 2,
       min_projects: 1,

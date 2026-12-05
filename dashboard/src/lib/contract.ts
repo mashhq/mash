@@ -748,6 +748,8 @@ export interface components {
             authentication_required: boolean;
             local_node: string;
         };
+        /** @enum {string} */
+        AcknowledgementMode: "keep" | "exclude" | "context";
         /** @description One admin action, kept so the operator can see who changed what. */
         Action: {
             /** @description `add`, `replace`, `remove` or `delete`. */
@@ -1410,6 +1412,8 @@ export interface components {
             name: string;
         };
         Controls: {
+            /** @default keep */
+            acknowledgement_mode: components["schemas"]["AcknowledgementMode"];
             /** @default [] */
             categories: components["schemas"]["Category"][];
             /**
@@ -1440,6 +1444,11 @@ export interface components {
             exclude_terms: string[];
             /** @default null */
             focus: components["schemas"]["Focus"] | null;
+            /**
+             * Format: double
+             * @default 0
+             */
+            keyword_diversity: number;
             /** @default false */
             label_exclude_paths: boolean;
             /** @default [] */
@@ -1461,6 +1470,7 @@ export interface components {
              *       "min_chats": 1,
              *       "min_days": 0,
              *       "min_projects": 0,
+             *       "min_units": 1,
              *       "min_weight": 0
              *     }
              */
@@ -1471,6 +1481,11 @@ export interface components {
         /** @enum {string} */
         Coverage: "complete" | "partial" | "unknown";
         Coverage2: {
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            acknowledgement_excluded_units: number;
             /** Format: uint64 */
             analysed_units: number;
             /** Format: uint64 */
@@ -2366,7 +2381,13 @@ export interface components {
         };
         Member2: {
             cluster_id?: string | null;
+            /** @default [] */
+            context_refs: components["schemas"]["UnitRef"][];
             first_message_id?: string | null;
+            /** @default null */
+            project: string | null;
+            /** @default false */
+            project_known: boolean;
             ref: components["schemas"]["UnitRef"];
             timestamps: number[];
             title: string;
@@ -2488,6 +2509,7 @@ export interface components {
             action: components["schemas"]["Action2"];
             /**
              * @default {
+             *       "acknowledgement_mode": "keep",
              *       "categories": [],
              *       "category_threshold": 0.35,
              *       "cluster_algorithm": "auto",
@@ -2497,6 +2519,7 @@ export interface components {
              *       "exclude_subagents": false,
              *       "exclude_terms": [],
              *       "focus": null,
+             *       "keyword_diversity": 0,
              *       "label_exclude_paths": false,
              *       "label_exclude_terms": [],
              *       "min_cluster_size": null,
@@ -2506,6 +2529,7 @@ export interface components {
              *         "min_chats": 1,
              *         "min_days": 0,
              *         "min_projects": 0,
+             *         "min_units": 1,
              *         "min_weight": 0
              *       },
              *       "topic_algorithm": "nmf"
@@ -2611,7 +2635,22 @@ export interface components {
              * Format: uint64
              * @default 0
              */
+            acknowledgement_messages: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
             affected_units: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            context_unavailable_units: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            contextualized_units: number;
             /**
              * Format: uint64
              * @default 0
@@ -2635,6 +2674,8 @@ export interface components {
         };
         PreparedUnit: {
             content: string;
+            /** @default [] */
+            context_refs: components["schemas"]["UnitRef"][];
             fingerprint: string;
             first_message_id?: string | null;
             /** @default null */
@@ -2710,6 +2751,8 @@ export interface components {
                 [key: string]: string;
             };
             sources: components["schemas"]["Source2"][];
+            /** @default [] */
+            topic_merges: components["schemas"]["TopicMerge"][];
         };
         Provenance2: components["schemas"]["QueryProvenance"] | components["schemas"]["Provenance"];
         /** @enum {string} */
@@ -2774,13 +2817,18 @@ export interface components {
              */
             min_projects: number;
             /**
+             * Format: uint32
+             * @default 1
+             */
+            min_units: number;
+            /**
              * Format: double
              * @default 0
              */
             min_weight: number;
         };
         /** @enum {string} */
-        QualificationReason: "min_chats" | "min_days" | "min_projects";
+        QualificationReason: "min_units" | "min_chats" | "min_days" | "min_projects";
         /** @enum {string} */
         QualificationStatus: "qualified" | "excluded";
         Query: {
@@ -3010,7 +3058,10 @@ export interface components {
             kind: "preview";
             /**
              * @default {
+             *       "acknowledgement_messages": 0,
              *       "affected_units": 0,
+             *       "context_unavailable_units": 0,
+             *       "contextualized_units": 0,
              *       "removed_paths": 0,
              *       "removed_terms": 0,
              *       "repeated_paragraphs": 0,
@@ -3023,6 +3074,8 @@ export interface components {
             text: components["schemas"]["Text"];
             unit: components["schemas"]["Unit2"];
         } | {
+            /** @default [] */
+            acknowledgement_excluded: components["schemas"]["PreparedUnit"][];
             coverage: components["schemas"]["Coverage2"];
             /** @default [] */
             guidance: components["schemas"]["Guidance"][];
@@ -3030,7 +3083,10 @@ export interface components {
             kind: "prepare";
             /**
              * @default {
+             *       "acknowledgement_messages": 0,
              *       "affected_units": 0,
+             *       "context_unavailable_units": 0,
+             *       "contextualized_units": 0,
              *       "removed_paths": 0,
              *       "removed_terms": 0,
              *       "repeated_paragraphs": 0,
@@ -3044,6 +3100,8 @@ export interface components {
             unit: components["schemas"]["Unit2"];
             units: components["schemas"]["PreparedUnit"][];
         } | {
+            /** @default [] */
+            acknowledgement_excluded: components["schemas"]["Member2"][];
             charts: {
                 [key: string]: components["schemas"]["ResultSet"];
             };
@@ -3056,7 +3114,10 @@ export interface components {
             kind: "topics";
             /**
              * @default {
+             *       "acknowledgement_messages": 0,
              *       "affected_units": 0,
+             *       "context_unavailable_units": 0,
+             *       "contextualized_units": 0,
              *       "removed_paths": 0,
              *       "removed_terms": 0,
              *       "repeated_paragraphs": 0,
@@ -3079,6 +3140,8 @@ export interface components {
             units: components["schemas"]["Member2"][];
             warnings: string[];
         } | {
+            /** @default [] */
+            acknowledgement_excluded: components["schemas"]["Member2"][];
             charts: {
                 [key: string]: components["schemas"]["ResultSet"];
             };
@@ -3093,7 +3156,10 @@ export interface components {
             membership: components["schemas"]["Member2"][];
             /**
              * @default {
+             *       "acknowledgement_messages": 0,
              *       "affected_units": 0,
+             *       "context_unavailable_units": 0,
+             *       "contextualized_units": 0,
              *       "removed_paths": 0,
              *       "removed_terms": 0,
              *       "repeated_paragraphs": 0,
@@ -3195,6 +3261,8 @@ export interface components {
         };
         /** @enum {string} */
         Scope3: "local" | "shared";
+        /** @enum {string} */
+        ScoreAggregation: "sum" | "maximum";
         /** @enum {string} */
         ScoreKind: "mixture" | "cosine_similarity" | "assignment";
         Search: {
@@ -3761,6 +3829,10 @@ export interface components {
         /** @enum {string} */
         TargetState: "waiting" | "running" | "succeeded" | "failed" | "skipped" | "unknown";
         /** @enum {string} */
+        TermAggregation: "support_weighted_stored_terms";
+        /** @enum {string} */
+        TermBasis: "model" | "merged_stored_terms";
+        /** @enum {string} */
         Text: "user" | "dialogue";
         /** @enum {string} */
         TextPreparation: "preserve" | "collapse-whitespace";
@@ -3891,6 +3963,8 @@ export interface components {
             representative_units: components["schemas"]["UnitRef"][];
             /** @default null */
             signature: string | null;
+            /** @default model */
+            term_basis: components["schemas"]["TermBasis"];
             /** @default [] */
             terms: components["schemas"]["TopicTerm"][];
             /** Format: double */
@@ -3898,6 +3972,15 @@ export interface components {
         };
         /** @enum {string} */
         TopicAlgorithm: "nmf" | "lda" | "bertopic";
+        TopicMerge: {
+            label: string;
+            merged_topic_id: string;
+            parent_run_id: string;
+            score_aggregation: components["schemas"]["ScoreAggregation"];
+            /** @default support_weighted_stored_terms */
+            term_aggregation: components["schemas"]["TermAggregation"];
+            topic_ids: string[];
+        };
         TopicQualification: {
             /** Format: uint64 */
             chats: number;
@@ -3905,6 +3988,8 @@ export interface components {
             days: number;
             /** Format: uint64 */
             projects: number;
+            /** @default true */
+            projects_complete: boolean;
             reasons: components["schemas"]["QualificationReason"][];
             status: components["schemas"]["QualificationStatus"];
             /** Format: double */

@@ -33,6 +33,15 @@ pub enum ProjectionMethod {
     Umap,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AcknowledgementMode {
+    #[default]
+    Keep,
+    Exclude,
+    Context,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Focus {
@@ -60,6 +69,8 @@ pub struct Category {
 #[serde(default, deny_unknown_fields)]
 pub struct Qualification {
     #[schemars(range(min = 1, max = 100_000))]
+    pub min_units: u32,
+    #[schemars(range(min = 1, max = 100_000))]
     pub min_chats: u32,
     #[schemars(range(min = 0, max = 100_000))]
     pub min_days: u32,
@@ -72,6 +83,7 @@ pub struct Qualification {
 impl Default for Qualification {
     fn default() -> Self {
         Self {
+            min_units: 1,
             min_chats: 1,
             min_days: 0,
             min_projects: 0,
@@ -100,6 +112,9 @@ pub struct Controls {
     pub exclude_repeated_paragraphs: bool,
     /// Remove complete standalone side-sessions-event notices from analytical text.
     pub exclude_runtime_notices: bool,
+    pub acknowledgement_mode: AcknowledgementMode,
+    #[schemars(range(min = 0, max = 1))]
+    pub keyword_diversity: f64,
     #[schemars(length(max = 100))]
     pub exclude_terms: Vec<String>,
     pub exclude_paths: bool,
@@ -125,6 +140,8 @@ impl Default for Controls {
             exclude_subagents: false,
             exclude_repeated_paragraphs: false,
             exclude_runtime_notices: false,
+            acknowledgement_mode: AcknowledgementMode::default(),
+            keyword_diversity: 0.0,
             exclude_terms: Vec::new(),
             exclude_paths: false,
             label_exclude_terms: Vec::new(),
@@ -154,10 +171,12 @@ impl Controls {
             ));
         }
         if !(1..=100_000).contains(&qualification.min_chats)
+            || !(1..=100_000).contains(&qualification.min_units)
             || qualification.min_days > 100_000
             || qualification.min_projects > 100_000
             || !threshold(qualification.min_weight)
             || !threshold(self.category_threshold)
+            || !threshold(self.keyword_diversity)
             || self
                 .min_cluster_size
                 .is_some_and(|value| !(2..=100_000).contains(&value))

@@ -1,6 +1,11 @@
 import { insightRequest, list, object, parseChart, text } from "./insights";
 import { parseThemeControls, parseThemePresentation } from "./themeControls";
-import { parsePreparation, parseQualification } from "./themeMetadata";
+import {
+  parsePreparation,
+  parseQualification,
+  parseTermBasis,
+  parseTopicMerges,
+} from "./themeMetadata";
 import type {
   ThemeChart,
   ThemeCoverage,
@@ -51,6 +56,8 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
   const limits = row.limits == null ? null : object(row.limits);
   const embeddings = row.embeddings == null ? null : object(row.embeddings);
   const controls = row.controls === undefined ? undefined : parseThemeControls(row.controls);
+  if (controls?.acknowledgement_mode === "context" && row.unit !== "turn")
+    throw new Error("Acknowledgement context requires analysis by turn.");
   const topicCount = row.topic_count === "auto" ? "auto" : numeric(row.topic_count ?? 8);
   if (
     row.action === "clusters" &&
@@ -105,8 +112,14 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
 }
 function coverage(value: unknown): ThemeCoverage {
   const row = object(value);
+  const acknowledgementCount = numeric(
+    row.acknowledgement_excluded_units === undefined ? 0 : row.acknowledgement_excluded_units,
+  );
+  if (!Number.isSafeInteger(acknowledgementCount) || acknowledgementCount < 0)
+    throw new Error("Mash returned an invalid acknowledgement count.");
   return {
     subagent_excluded_units: numeric(row.subagent_excluded_units ?? 0),
+    acknowledgement_excluded_units: acknowledgementCount,
     cleaned_empty_units: numeric(row.cleaned_empty_units ?? 0),
     focus_excluded_units: numeric(row.focus_excluded_units ?? 0),
     unclassified_units: numeric(row.unclassified_units ?? 0),
@@ -139,6 +152,9 @@ function sources(value: unknown): readonly ThemeSource[] {
 function member(value: unknown): ThemeMember {
   const row = object(value);
   return {
+    project: row.project == null ? null : text(row.project),
+    project_known: row.project_known === undefined ? false : flag(row.project_known),
+    context_refs: list(row.context_refs === undefined ? [] : row.context_refs).map(parseRef),
     first_message_id: row.first_message_id == null ? null : text(row.first_message_id),
     ref: parseRef(row.ref),
     title: text(row.title),
@@ -194,6 +210,7 @@ function parseProvenance(value: unknown): ThemeProvenance {
     precision: row.precision === undefined ? "float64" : text(row.precision),
     input_fingerprint: row.input_fingerprint == null ? null : text(row.input_fingerprint),
     presentation: parseThemePresentation(row.presentation),
+    topic_merges: parseTopicMerges(row.topic_merges),
   };
 }
 function topicTerms(value: unknown): ThemeSummary["terms"] {
@@ -243,6 +260,7 @@ export function parseThemeResult(value: unknown): ThemeResult {
       label: text(item.label),
       keywords: list(item.keywords).map(text),
       terms: row.kind === "topics" ? topicTerms(item.terms) : [],
+      term_basis: parseTermBasis(item.term_basis),
       value: numeric(
         row.kind === "topics"
           ? scoreKind === "mixture"
@@ -296,6 +314,9 @@ export function parseThemeResult(value: unknown): ThemeResult {
         }
       : null,
     preparation_changes: parsePreparation(row.preparation_changes),
+    acknowledgement_excluded: list(
+      row.acknowledgement_excluded === undefined ? [] : row.acknowledgement_excluded,
+    ).map(member),
     focus_excluded: list(row.focus_excluded ?? []).map((value) => {
       const excluded = object(value);
       return { member: member(excluded.member), similarity: numeric(excluded.similarity) };

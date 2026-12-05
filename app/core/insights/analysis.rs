@@ -203,6 +203,8 @@ pub(super) fn validate(options: &Options) -> std::result::Result<(), AppError> {
             .sample_size
             .is_some_and(|value| !(1..=100_000).contains(&value))
         || (options.selection.turns.is_some() && options.unit != Unit::Turn)
+        || (options.controls.acknowledgement_mode == AcknowledgementMode::Context
+            && options.unit != Unit::Turn)
     {
         return Err(AppError::usage("invalid analytical selection or limits"));
     }
