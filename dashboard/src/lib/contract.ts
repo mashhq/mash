@@ -784,7 +784,7 @@ export interface components {
             tool_results?: components["schemas"]["ToolResult"][];
         };
         /** @enum {string} */
-        ActivityKind: "publication" | "attachment";
+        ActivityKind: "publication" | "attachment" | "memory" | "forget";
         ActivityReport: {
             active: components["schemas"]["Active"][];
             /** Format: uint */
