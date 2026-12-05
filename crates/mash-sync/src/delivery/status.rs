@@ -11,6 +11,24 @@ pub struct Status {
     pub history_revision: u64,
 }
 
+/// Read the durable machine identity without taking writer admission or
+/// creating state. Joining must preserve the identity bound to this service.
+pub fn instance(directory: &Path, target: &str) -> Result<Option<String>, AppError> {
+    let bytes = match durable::read(&directory.join("state.json"), MAX_STATE_BYTES) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(AppError::io(error)),
+    };
+    let state: State = serde_json::from_slice(&bytes)
+        .map_err(|_| AppError::database_data("invalid upload queue state"))?;
+    if state.target != target {
+        return Err(AppError::configuration(
+            "upload queue belongs to another server or machine",
+        ));
+    }
+    Ok(Some(state.instance))
+}
+
 pub fn inspect(directory: &Path) -> Result<Option<Status>, AppError> {
     let path = directory.join("state.json");
     for _ in 0..3 {
@@ -65,6 +83,29 @@ pub fn inspect(directory: &Path) -> Result<Option<Status>, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn delivery_identity_is_read_only_and_bound_to_its_target() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path().join("missing");
+        assert!(instance(&directory, "target").unwrap().is_none());
+        assert!(!directory.exists());
+        let queue = super::super::Queue::open(&directory, "target").unwrap();
+        let before = std::fs::read(directory.join("state.json")).unwrap();
+        assert_eq!(
+            instance(&directory, "target").unwrap().unwrap(),
+            queue.instance()
+        );
+        assert!(instance(&directory, "other-target").is_err());
+        assert_eq!(std::fs::read(directory.join("state.json")).unwrap(), before);
+        drop(queue);
+        let reopened = super::super::Queue::open(&directory, "target").unwrap();
+        assert_eq!(
+            instance(&directory, "target").unwrap().unwrap(),
+            reopened.instance()
+        );
+    }
+
     #[test]
     fn delivery_inspection_reads_pending_commands_without_writer_admission() {
         let dir = tempfile::tempdir().unwrap();

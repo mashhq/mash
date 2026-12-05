@@ -95,14 +95,11 @@ fn installation_inspection_bypasses_broken_mash_resources_and_is_read_only() {
     let root = tempfile::tempdir().unwrap();
     let config = root.path().join("broken.toml");
     std::fs::write(&config, "not a valid configuration").unwrap();
-    let db = root.path().join("missing-db");
     let models = root.path().join("missing-models");
     let (code, report) = report(
         isolated(root.path())
             .arg("--config")
             .arg(&config)
-            .arg("--db")
-            .arg(&db)
             .arg("--models-dir")
             .arg(&models)
             .args(["status", "--installation", "--agent", "codex"]),
@@ -111,7 +108,7 @@ fn installation_inspection_bypasses_broken_mash_resources_and_is_read_only() {
     assert_eq!(report["clients"].as_array().unwrap().len(), 1);
     assert_eq!(report["summary"]["attention"], 3);
     assert!(report["resources"]["findings"].as_array().unwrap().iter().any(|finding| finding["component"] == "configuration" && finding["state"] == "invalid"));
-    assert!(!db.exists());
+    assert!(!root.path().join("ingestion").exists());
     assert!(!models.exists());
     assert_eq!(
         std::fs::read_to_string(config).unwrap(),
@@ -119,84 +116,50 @@ fn installation_inspection_bypasses_broken_mash_resources_and_is_read_only() {
     );
 }
 
-#[test]
-fn installation_reports_schema_mismatch_and_help_uses_selected_database() {
-    let root = tempfile::tempdir().unwrap();
-    let database = root.path().join("old.sqlite3");
-    let connection = rusqlite::Connection::open(&database).unwrap();
-    connection.execute_batch("PRAGMA user_version=45; CREATE TABLE retained(value TEXT); INSERT INTO retained VALUES('keep');").unwrap();
-    drop(connection);
-    let before = std::fs::read(&database).unwrap();
-    let report = json(
-        isolated(root.path())
-            .arg("--db")
-            .arg(&database)
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn installation_service_inspection_preserves_configuration_and_history() {
+    let fixture = super::service::Fixture::new().await;
+    let config = fixture.path().join("node.toml");
+    let before = std::fs::read(&config).unwrap();
+    let value = json(
+        isolated(fixture.path())
+            .arg("--config")
+            .arg(&config)
             .args(["status", "--installation"]),
     );
-    assert_eq!(report["resources"]["findings"][0]["state"], "outdated");
-    assert!(
-        report["resources"]["findings"][0]["message"]
-            .as_str()
-            .unwrap()
-            .contains("45")
-    );
-    assert_eq!(report["summary"]["attention"], 1);
-    assert!(report["resources"]["connectors"].is_null());
+    let finding = value["resources"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|finding| finding["component"] == "server")
+        .unwrap();
+    assert!(matches!(
+        finding["state"].as_str(),
+        Some("present" | "unverified")
+    ));
     for args in [vec!["--help"], vec!["help"], vec!["status", "--help"]] {
-        let help = json(isolated(root.path()).arg("--db").arg(&database).args(args));
-        assert!(
-            help["help"]
-                .as_str()
-                .unwrap()
-                .contains("local index is incompatible or unreadable"),
-            "{help}"
+        let help = json(
+            isolated(fixture.path())
+                .arg("--config")
+                .arg(&config)
+                .args(args),
         );
+        assert!(help["help"].as_str().unwrap().contains("Usage:"));
     }
-    let help = json(
-        isolated(root.path())
-            .arg("--help")
-            .arg("--db")
-            .arg(&database),
-    );
+    assert_eq!(std::fs::read(&config).unwrap(), before);
     assert!(
-        help["help"]
-            .as_str()
+        fixture
+            .service
+            .store
+            .history()
+            .head(&fixture.service.identity)
+            .await
             .unwrap()
-            .contains("local index is incompatible or unreadable")
+            .is_none()
     );
-    assert_eq!(std::fs::read(&database).unwrap(), before);
-    assert!(!root.path().join("old.views.sqlite3").exists());
-}
-
-#[test]
-fn installation_detects_interrupted_upgrade_even_without_active_database() {
-    let root = tempfile::tempdir().unwrap();
-    let database = root.path().join("absent.sqlite3");
-    let marker = root.path().join("absent.sqlite3.upgrade-in-progress");
-    std::fs::create_dir(&marker).unwrap();
-    std::fs::write(marker.join("backup"), "/retained/private-backup").unwrap();
-    let report = json(
-        isolated(root.path())
-            .arg("--db")
-            .arg(&database)
-            .args(["status", "--installation"]),
-    );
-    assert_eq!(report["resources"]["findings"][0]["state"], "failed");
-    assert_eq!(report["summary"]["attention"], 1);
-    let help = json(
-        isolated(root.path())
-            .arg("--db")
-            .arg(&database)
-            .arg("--help"),
-    );
-    assert!(
-        help["help"]
-            .as_str()
-            .unwrap()
-            .contains("upgrade is unfinished")
-    );
-    assert!(!database.exists());
-    assert!(marker.is_dir());
+    assert!(!fixture.path().join("ingestion").exists());
+    assert!(!fixture.path().join("models").exists());
+    fixture.cleanup().await;
 }
 
 #[test]
@@ -250,10 +213,13 @@ fn installation_lists_provider_setup_without_claiming_missing_sources_are_connec
             .filter(|provider| provider["provider"] != "codex")
             .all(|provider| provider["configured"] == false)
     );
-    assert_eq!(
-        report["resources"]["findings"][0]["state"],
-        "not_configured"
-    );
+    let finding = report["resources"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|finding| finding["component"] == "configuration")
+        .unwrap();
+    assert_eq!(finding["state"], "invalid");
     assert!(!root.path().join("data").exists());
 }
 
@@ -266,8 +232,6 @@ fn installation_status_includes_summary_without_changing_search_readiness() {
     command
         .arg("--config")
         .arg(&config)
-        .arg("--db")
-        .arg(root.path().join("db"))
         .arg("--models-dir")
         .arg(root.path().join("models"))
         .arg("status");

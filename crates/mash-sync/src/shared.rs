@@ -108,7 +108,7 @@ pub struct NodeFreshness {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_silver: Option<crate::silver::certificate::Certificate>,
     pub node_id: String,
-    /// The local database that owns this node's publications.
+    /// The durable upload identity that owns this machine's history.
     pub instance: String,
     pub revision: i64,
     pub last_synced_at: Option<String>,

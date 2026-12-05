@@ -35,7 +35,7 @@ impl Search {
     }
     pub fn validate_request(self) -> Result<(), AppError> {
         self.validate()
-            .map_err(|_| AppError::usage("shared vector ef_runtime must be between 1 and 4096"))
+            .map_err(|_| AppError::usage("vector ef_runtime must be between 1 and 4096"))
     }
 }
 
@@ -49,9 +49,7 @@ impl Algorithm {
         let policy = match (self, ef) {
             (Self::Exact, None) => Search::Exact {},
             (Self::Exact, Some(_)) => {
-                return Err(AppError::usage(
-                    "shared-hnsw-ef requires shared-vector-search hnsw",
-                ));
+                return Err(AppError::usage("--hnsw-ef requires --vector-search hnsw"));
             }
             (Self::Hnsw, ef) => Search::Hnsw {
                 ef_runtime: ef.unwrap_or(default_ef()),

@@ -4,6 +4,7 @@ use crate::{AppError, config::ResolvedConfig, shared};
 use std::path::Path;
 
 mod notice;
+mod warnings;
 
 pub(super) struct Input {
     pub(super) query: String,
@@ -13,6 +14,7 @@ pub(super) struct Input {
     pub(super) unit: Option<crate::search_results::SearchUnit>,
     pub(super) fusion: crate::views::config::FusionOverrides,
     pub(super) ranking: Option<crate::views::config::Ranking>,
+    pub(super) vector_search: Option<crate::views::vector::Search>,
     pub(super) diagnostics: bool,
     pub(super) filters: crate::search_filter::Selection,
 }
@@ -29,6 +31,7 @@ pub(super) async fn preflight(
         unit,
         fusion,
         ranking,
+        vector_search,
         filters,
         ..
     } = operation
@@ -39,6 +42,7 @@ pub(super) async fn preflight(
         resolve(query, intent, (**filters).clone(), &server.node_id)?;
         resolve_fusion(*fusion, intent, configuration.views.query.fusion)?;
         resolve_ranking(*ranking, intent, configuration.views.query.ranking)?;
+        validate_vector_search(*vector_search, intent)?;
         if intent.semantic() {
             shared::require_dense(server).await?;
         }
@@ -70,6 +74,21 @@ pub(super) fn resolve_ranking(
         ));
     }
     Ok(ranking.unwrap_or(default))
+}
+
+fn validate_vector_search(
+    policy: Option<crate::views::vector::Search>,
+    intent: crate::views::exact::Intent,
+) -> Result<(), AppError> {
+    if let Some(policy) = policy {
+        if !intent.semantic() {
+            return Err(AppError::usage(
+                "vector search overrides require related-discussion intent",
+            ));
+        }
+        policy.validate_request()?;
+    }
+    Ok(())
 }
 
 pub(super) fn resolve(
@@ -107,6 +126,8 @@ pub(super) async fn run(
     let mut options = crate::views::config::Options::new(unit);
     options.fusion = resolve_fusion(input.fusion, intent, configuration.views.query.fusion)?;
     options.ranking = resolve_ranking(input.ranking, intent, configuration.views.query.ranking)?;
+    validate_vector_search(input.vector_search, intent)?;
+    options.vector_search = input.vector_search;
     options.output_redaction = configuration.redaction.output();
     let fields = input.filters.fields();
     let sort = input.filters.sort;
@@ -178,7 +199,7 @@ pub(super) async fn run(
         shared_context_error: context_error,
         diagnostics: None,
         notice: None,
-        freshness_warnings: Vec::new(),
+        freshness_warnings: warnings::read(configuration, &filters.filter).await,
     };
     if page.offset == 0 {
         response.notice = notice::empty_notice(&response);
@@ -196,6 +217,7 @@ pub(super) async fn run(
             options.ranking,
         );
         diagnostics.filter_fields = fields;
+        diagnostics.vector_override = input.vector_search;
         response.diagnostics = Some(diagnostics);
     }
     Ok(response)
@@ -242,7 +264,7 @@ pub(super) async fn live(
         shared_context_error: None,
         diagnostics: None,
         notice: None,
-        freshness_warnings: Vec::new(),
+        freshness_warnings: warnings::read(configuration, &filters.filter).await,
     };
     crate::search_results::lookup::attach(&mut response.results, &server.node_id, true, true);
     Ok(response)

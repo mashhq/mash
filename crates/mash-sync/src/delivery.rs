@@ -13,7 +13,7 @@ use mash_silver::ingestion::{Command, Outcome, Receipt, Source, Stamp, Upload};
 use serde::{Deserialize, Serialize};
 
 mod status;
-pub use status::{Status, inspect};
+pub use status::{Status, inspect, instance};
 pub mod capture;
 pub mod scan;
 

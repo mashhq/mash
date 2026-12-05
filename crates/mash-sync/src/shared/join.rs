@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 mod client;
 pub use client::{
     CheckAnswer, CheckRequest, Published, RedeemAnswer, RedeemRequest, check, conflicting_owner,
-    join, local_instance, redeem, refusal,
+    join, redeem, refusal,
 };
 
 const PREFIX: &str = "mash-join.";

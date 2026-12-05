@@ -129,12 +129,12 @@ pub async fn search_prepared(
         unit,
         fusion: _,
         ranking,
-        shared_vector_search,
+        vector_search,
         output_redaction: _,
     } = options;
     let request = protocol::Search {
         match_mode: filters.match_mode,
-        vector_policy: shared_vector_search,
+        vector_policy: vector_search,
         intent: crate::views::exact::Intent::RelatedDiscussion,
         query: query.to_owned(),
         unit,

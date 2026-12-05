@@ -109,6 +109,7 @@ mod tests {
             unit: None,
             fusion: crate::views::config::FusionOverrides::default(),
             ranking: None,
+            vector_search: None,
             diagnostics,
             filters: Box::default(),
         }
