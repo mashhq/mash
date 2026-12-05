@@ -9,6 +9,8 @@ pub struct Snapshot {
     pub sources: Vec<Source>,
     pub chats: Vec<Chat>,
     pub messages: Vec<Message>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tool_calls: Vec<super::ToolCall>,
     pub turns: Vec<Turn>,
     pub memories: Vec<Memory>,
     pub evidence: Vec<Evidence>,
@@ -68,6 +70,10 @@ pub struct Message {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dialogue_text: Option<String>,
     pub created_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested_model_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
