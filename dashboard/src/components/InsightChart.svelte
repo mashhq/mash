@@ -58,6 +58,10 @@ $effect(() => {
     try {
       // Canvas word measurements must use the same loaded fonts as the SVG text.
       await document.fonts.ready;
+      if (kind === "wordcloud") {
+        const font = getComputedStyle(container).getPropertyValue("--type-sans").trim();
+        await document.fonts.load(`500 12px ${font}`);
+      }
       if (disposed) return;
       parseVegaChart(chart);
       const target = document.createElement("div");
