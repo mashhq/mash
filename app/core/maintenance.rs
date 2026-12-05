@@ -41,20 +41,15 @@ pub(super) async fn install_models(
 }
 
 fn model_install_guidance(configuration: &ResolvedConfig) -> (Option<crate::Action>, &'static str) {
-    if !configuration.loaded {
+    if configuration.loaded {
         (
-            Some(crate::Action::Init),
-            "Run `mash init` to set up your histories and build search data. After indexing, pass `--intent related-discussion` to search by meaning.",
-        )
-    } else if configuration.views.build.dense_enabled() {
-        (
-            Some(crate::Action::Index),
-            "Run `mash index` to refresh search data. Pass `--intent related-discussion` to search by meaning.",
+            None,
+            "Query models are installed on this machine. Semantic search also requires models and `representations = \"lexical-and-dense\"` in `[views.build]` on your Mash service. Once the service is ready, pass `--intent related-discussion` to search by meaning. See https://getmash.io/indexing/#enable-semantic-search",
         )
     } else {
         (
-            None,
-            "Your configuration builds word search only. Set `representations = \"lexical-and-dense\"` in `[views.build]` before running `mash index`. See https://getmash.io/indexing/#enable-semantic-search",
+            Some(crate::Action::Init),
+            "Run `mash init` to set up your histories and build search data. After indexing, pass `--intent related-discussion` to search by meaning.",
         )
     }
 }
@@ -65,20 +60,24 @@ mod tests {
     use crate::{Action, config, views::config::Representations};
 
     #[test]
-    fn model_install_guidance_matches_the_configuration() {
+    fn model_install_guidance_uses_service_owned_representations() {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("config.toml");
         std::fs::write(&path, "version = 1\nproviders = {}\n").unwrap();
         let mut configuration = config::load(Some(&path)).unwrap();
 
         let (action, next) = model_install_guidance(&configuration);
-        assert_eq!(action, Some(Action::Index));
+        assert_eq!(action, None);
         assert!(next.contains("--intent related-discussion"));
+        assert!(next.contains("on your Mash service"));
 
         configuration.views.build.representations = Representations::LexicalOnly;
         let (action, next) = model_install_guidance(&configuration);
         assert_eq!(action, None);
-        assert!(next.contains("`representations = \"lexical-and-dense\"` in `[views.build]`"));
+        assert_eq!(
+            next,
+            model_install_guidance(&config::load(Some(&path)).unwrap()).1
+        );
         assert!(next.contains("#enable-semantic-search"));
 
         configuration.loaded = false;

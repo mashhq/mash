@@ -21,15 +21,12 @@ toml = "1.1"
 reqwest = { version = "0.12", default-features = false, features = ["gzip", "json", "rustls-tls", "stream"] }
 getrandom = "0.4"
 tokio-util = { version = "0.7", features = ["io-util", "rt"] }
-tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }
 tracing = "0.1"
 futures-util = "0.3"
 tempfile = "3.27.0"
 blake3 = "1.8.5"
 jiff = { version = "1.0.1", default-features = false, features = ["std"] }
-rusqlite = { version = "0.41.0", features = ["bundled", "modern_sqlite", "blob", "functions", "hooks"] }
 base64 = "0.22.1"
-prost = "0.14.4"
 zstd = "0.13.3"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }

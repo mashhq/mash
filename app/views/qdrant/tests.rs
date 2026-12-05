@@ -8,6 +8,7 @@ mod exact;
 mod ingestion;
 use ingestion::ingest;
 mod memory;
+mod ownership;
 mod physical;
 mod readiness;
 mod recipe;
