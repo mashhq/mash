@@ -6,6 +6,8 @@ use sqlx::{PgConnection, types::Json};
 
 mod commands;
 mod commit;
+#[cfg(test)]
+mod concurrency_tests;
 pub(super) mod head;
 #[cfg(test)]
 mod privacy_tests;
