@@ -78,38 +78,7 @@ impl Command {
                 messages,
             } => {
                 identifier(attempt)?;
-                if messages.is_empty()
-                    || messages.len() > MAX_CHUNK_MESSAGES
-                    || offset.saturating_add(messages.len() as u64) > MAX_SOURCE_MESSAGES
-                {
-                    return Err(AppError::usage("invalid ingestion message chunk bounds"));
-                }
-                let mut ids = std::collections::BTreeSet::new();
-                for message in messages {
-                    identifier(&message.id)?;
-                    if !ids.insert(&message.id)
-                        || message.ordinal < 0
-                        || !message.context.valid(&message.id)
-                    {
-                        return Err(AppError::usage(
-                            "invalid ingestion message identity or ancestry",
-                        ));
-                    }
-                    let metadata = message
-                        .attachments
-                        .iter()
-                        .map(|source| match source {
-                            crate::attachments::Source::Retained { metadata } => {
-                                Ok(metadata.clone())
-                            }
-                            _ => Err(AppError::usage(
-                                "ingestion attachments must contain canonical metadata",
-                            )),
-                        })
-                        .collect::<Result<Vec<_>, _>>()?;
-                    crate::attachments::validate_metadata(&metadata)?;
-                }
-                Ok(())
+                message_chunk(*offset, messages)
             }
             Self::AppendAttachment {
                 attempt,
@@ -118,6 +87,22 @@ impl Command {
             } => {
                 identifier(attempt)?;
                 attachment(metadata, data)
+            }
+            Self::AppendLineage { attempt, parents } => {
+                identifier(attempt)?;
+                if parents.is_empty() || parents.len() > MAX_CHUNK_MESSAGES {
+                    return Err(AppError::usage("invalid ingestion lineage chunk size"));
+                }
+                for (id, parent) in parents {
+                    identifier(id)?;
+                    if let Some(parent) = parent {
+                        identifier(parent)?;
+                        if id == parent {
+                            return Err(AppError::usage("a message cannot be its own parent"));
+                        }
+                    }
+                }
+                Ok(())
             }
             Self::CommitSource { attempt, messages } => {
                 identifier(attempt)?;
@@ -149,6 +134,36 @@ impl Command {
             Self::FinishScan { scan, .. } => identifier(scan),
         }
     }
+}
+
+fn message_chunk(offset: u64, messages: &[crate::NormalizedMessage]) -> Result<(), AppError> {
+    if messages.is_empty()
+        || messages.len() > MAX_CHUNK_MESSAGES
+        || offset.saturating_add(messages.len() as u64) > MAX_SOURCE_MESSAGES
+    {
+        return Err(AppError::usage("invalid ingestion message chunk bounds"));
+    }
+    let mut ids = std::collections::BTreeSet::new();
+    for message in messages {
+        identifier(&message.id)?;
+        if !ids.insert(&message.id) || message.ordinal < 0 || !message.context.valid(&message.id) {
+            return Err(AppError::usage(
+                "invalid ingestion message identity or ancestry",
+            ));
+        }
+        let metadata = message
+            .attachments
+            .iter()
+            .map(|source| match source {
+                crate::attachments::Source::Retained { metadata } => Ok(metadata.clone()),
+                _ => Err(AppError::usage(
+                    "ingestion attachments must contain canonical metadata",
+                )),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        crate::attachments::validate_metadata(&metadata)?;
+    }
+    Ok(())
 }
 
 fn attachment(metadata: &crate::attachments::Metadata, data: &str) -> Result<(), AppError> {
