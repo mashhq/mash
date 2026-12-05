@@ -268,9 +268,12 @@ is normalized across the full theme vocabulary, so
 the retained terms can sum to less than one. Older materialized results have an
 empty `terms` list until the analysis is rerun.
 `wordcloud(topic_id)` returns a normal `Chart` using these measured associations.
-Font sizes use square-root scaling. Word placement can vary between renders and
-font environments. Terms that cannot fit remain in `cloud.result.rows`. Older
-results ask you to rerun the analysis when requesting a word cloud.
+Font sizes use square-root scaling and adapt together to the available space.
+Word placement can vary between renders and font environments. If packing omits
+any term, the chart displays a labelled, weight-ordered alternative with all
+terms. Long labels may be shortened there, with full text and weights available
+in tooltips and `cloud.result.rows`. Older results with missing term weights ask
+you to rerun the analysis when requesting a word cloud.
 
 `AnalysisLimits` defaults to 10,000 units, 8 MB of selected text, 120 seconds and
 1 MB of response data. Budget overflow asks you to narrow the selection or set
@@ -354,6 +357,13 @@ and unassigned units, alongside separate upstream filtering and focus exclusions
 `other_members(reason="all", limit=20)` pages the modelled Other units. Choose
 `reason="acknowledgement_excluded"` or `reason="focus_excluded"` for those source
 references. The summary identifies missing coverage in historical results.
+
+NMF retains a unit with zero topic weights when its reconstruction improves on
+zero by at most float64 relative precision. These units appear under
+`other_members(reason="unassigned")`, retain their source references and contribute
+zero topic support to phases. Supported units have mixture weights summing to one.
+The recorded algorithm includes `nmf-zero-baseline-eps-v1` for this rule.
+Refreshing a saved report applies the current analysis implementation.
 
 `merge(topic_ids, label="Reviewed theme")` returns a derived result with new run
 identity, requalified support, regenerated charts and recorded merge provenance.
