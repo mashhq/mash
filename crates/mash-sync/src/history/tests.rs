@@ -153,6 +153,7 @@ pub(super) fn message(id: &str, ordinal: i64, role: Role) -> MessageRecord {
 }
 
 mod metadata;
+mod migrations;
 mod transcript;
 
 #[tokio::test]

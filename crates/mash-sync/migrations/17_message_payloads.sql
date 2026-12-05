@@ -32,6 +32,9 @@ SELECT group_id,node_id,id,chat_id,ordinal,role,context_parent,turn_id,created_a
        display_tools->'model'->>'requested',char_length(display_projection),
        btrim(display_projection)<>'',octet_length(projection)>0
 FROM mash.messages;
+-- Resolve the copied turn references before PostgreSQL builds indexes on this
+-- populated table. Its deferred FK otherwise leaves pending trigger events.
+SET CONSTRAINTS ALL IMMEDIATE;
 
 DROP VIEW mash_analytics_v1.evidence;
 DROP VIEW mash_analytics_v1.memories;
