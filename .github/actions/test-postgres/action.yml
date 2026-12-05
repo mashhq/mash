@@ -15,12 +15,20 @@ runs:
           --volume "$RUNNER_TEMP/mash-test-postgres:/var/lib/postgresql/data" \
           postgres:17-alpine
         for attempt in {1..60}; do
-          if docker exec mash-test-postgres pg_isready -U postgres -d mash_test; then
+          # The image starts a temporary socket-only server before creating
+          # POSTGRES_DB. Wait for the final TCP server and the actual database.
+          if docker exec -e PGPASSWORD=mash-test-only mash-test-postgres \
+            psql -h 127.0.0.1 -U postgres -d mash_test -Atqc 'SELECT 1'; then
             break
+          fi
+          if [[ $attempt == 60 ]]; then
+            docker logs mash-test-postgres
+            exit 1
           fi
           sleep 1
         done
-        docker exec -i mash-test-postgres psql -v ON_ERROR_STOP=1 -U postgres -d mash_test <<'SQL'
+        docker exec -i -e PGPASSWORD=mash-test-only mash-test-postgres \
+          psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U postgres -d mash_test <<'SQL'
         CREATE ROLE mash_analytics_reader LOGIN PASSWORD 'mash-reader-test-only'
           NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
         GRANT mash_analytics_reader TO postgres WITH INHERIT TRUE, SET FALSE;
