@@ -90,7 +90,10 @@ async fn certified_dense_history_stays_ready_without_client_query_model_assets()
     );
     assert!(!fixture.path().join("absent-models").exists());
     let results = fixture.json(&["search", "canonical", "--intent", "exact-mention"]);
-    assert_ne!(results["results"].as_array().unwrap().as_slice(), []);
+    assert_ne!(
+        results["results"].as_array().unwrap().as_slice(),
+        &[] as &[Value]
+    );
     let error = fixture
         .command(&["search", "canonical", "--intent", "related-discussion"])
         .output()

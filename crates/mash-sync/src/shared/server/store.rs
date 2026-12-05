@@ -324,7 +324,11 @@ impl Store {
                 silver_revision: head.silver_revision.clone(),
                 source_silver: head.source_silver.clone(),
                 node_id,
-                instance: head.instance.clone(),
+                instance: self
+                    .history
+                    .publisher(&node)
+                    .await?
+                    .unwrap_or_else(|| head.instance.clone()),
                 revision: head.revision,
                 last_synced_at: head.last_synced_at.clone(),
                 last_updated_at: head.last_updated_at.clone(),

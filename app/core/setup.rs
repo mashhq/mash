@@ -17,7 +17,7 @@ pub(super) mod cursor;
 mod guidance;
 mod marketplace;
 mod opencode;
-use guidance::{BROWSE_NOW, CONNECT_NOW, agent_next_steps, index_later};
+use guidance::{CONNECT_NOW, agent_next_steps, index_later};
 pub(super) mod backfill;
 mod join;
 mod terminal;
@@ -130,47 +130,31 @@ impl InitResponse {
     }
 }
 
-/// Indexing needs Qdrant, so check it before `init` changes anything: a
-/// refused check leaves configuration and agent settings as they were.
+/// Verify the service before saving setup or connecting agents. Join strings
+/// are checked separately before their credential is redeemed.
 pub(super) async fn preflight(paths: &Paths, request: &InitRequest) -> Result<(), AppError> {
-    if !request.index {
+    if !request.index || request.join.is_some() {
         return Ok(());
     }
-    let config_path = match &paths.config {
-        Some(path) => path.clone(),
-        None => crate::config::default_path()?,
-    };
-    // A kept or reviewed configuration keeps its Qdrant settings; a newly
-    // written one uses the defaults.
-    let kept = config_path.exists()
-        && request
-            .plan
-            .as_ref()
-            .map_or(!request.force, |plan| plan.previous.is_some());
-    let qdrant = if kept {
-        crate::blocking(move || crate::config::load(Some(&config_path)))
-            .await?
-            .qdrant
+    let server = if let Some(plan) = &request.plan {
+        plan.choices.shared.clone()
     } else {
-        crate::config::QdrantConfig::default()
+        let config_path = paths.config.clone();
+        crate::blocking(move || crate::config::load(config_path.as_deref()))
+            .await?
+            .shared
     };
-    crate::views::qdrant::check(&qdrant).await.map_err(|mut error| {
-        let rerun = "rerun `mash init`";
-        let unavailable = (error.error.kind == crate::ErrorKind::QdrantUnavailable)
-            .then(|| {
-                crate::views::qdrant::unavailable_message(&qdrant.url, Some(BROWSE_NOW), rerun)
-            })
-            .flatten();
-        error.error.message = match unavailable {
-            Some(message) => {
-                error.error.recommended_action = Some(crate::Action::StartQdrant);
-                format!("`mash init` changed nothing. {CONNECT_NOW} {message}")
-            }
-            None => format!(
-                "`mash init` changed nothing: indexing needs the local Qdrant service. {} Then {rerun}.",
-                error.error.message
-            ),
-        };
+    let result = match server {
+        Some(server) => crate::shared::freshness(&server).await.map(|_| ()),
+        None => Err(AppError::configuration(
+            "Start Mash with Docker Compose and connect using `mash init --join <join string>`. See https://getmash.io/installation/",
+        )),
+    };
+    result.map_err(|mut error| {
+        error.error.message = format!(
+            "`mash init` changed nothing. {CONNECT_NOW} {}",
+            error.error.message
+        );
         error
     })
 }
@@ -317,13 +301,7 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
         .unwrap_or_default();
     next.extend(retention.clone());
     if !request.index {
-        // Indexing reports an unreadable configuration itself.
-        let path = config.path.clone();
-        let observed = match crate::blocking(move || crate::config::load(Some(&path))).await {
-            Ok(loaded) => Some(crate::views::qdrant::reachability(&loaded.qdrant).await),
-            Err(_) => None,
-        };
-        next.push(index_later(observed));
+        next.push(index_later());
     }
     Ok(InitResponse {
         config,

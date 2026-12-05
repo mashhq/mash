@@ -48,15 +48,18 @@ impl Store {
         Ok(())
     }
 
-    /// What the server holds under one name: the index that published it
-    /// and how many chats and messages, or nothing when it never published.
+    /// The upload identity and history retained under one machine name.
     pub async fn published(&self, identity: &Identity) -> Result<Option<Published>, AppError> {
         let Some(head) = self.head(identity).await? else {
             return Ok(None);
         };
         let counts = self.history.counts(identity).await?;
         Ok(Some(Published {
-            instance: head.instance,
+            instance: self
+                .history
+                .publisher(identity)
+                .await?
+                .unwrap_or(head.instance),
             chats: counts.chats,
             messages: counts.messages,
             last_synced_at: head.last_synced_at,

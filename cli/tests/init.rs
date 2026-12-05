@@ -76,9 +76,9 @@ fn init(env: &[(&str, String)], arguments: &[&str]) -> Value {
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
-#[test]
-fn init_configures_registers_and_indexes_detected_history() {
-    let (root, env) = fixture(false);
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn init_configures_registers_and_indexes_detected_history() {
+    let (root, mut env) = fixture(false);
     let home = root.path();
     let value = init(&env, &["--no-index"]);
     let config = home.join(".mash/config.toml");
@@ -89,9 +89,9 @@ fn init_configures_registers_and_indexes_detected_history() {
         home.join(".claude/projects").display().to_string()
     );
     assert!(value["config"]["providers"].get("codex").is_none());
-    configure_qdrant(&config);
+    let service = connect_service(home, &mut env).await;
     let indexed = init(&env, &["--no-agents"]);
-    assert_eq!(indexed["index"]["indexed_messages"], 1, "{indexed}");
+    assert_eq!(indexed["index"]["uploaded_sources"], 1, "{indexed}");
     for agent in &value["agents"].as_array().unwrap()[..] {
         assert_eq!(agent["mcp"]["state"], "done", "{value}");
         assert_eq!(agent["plugin"]["state"], "done", "{value}");
@@ -123,7 +123,7 @@ fn init_configures_registers_and_indexes_detected_history() {
 
     let search = Command::cargo_bin("mash")
         .unwrap()
-        .args(["search", "initneedle", "--local"])
+        .args(["search", "initneedle"])
         .env_clear()
         .envs(env.iter().map(|(key, value)| (*key, value.as_str())))
         .output()
@@ -137,7 +137,6 @@ fn init_configures_registers_and_indexes_detected_history() {
     )
     .unwrap();
     let (_registered_home, registered) = fixture(true);
-    let mut env = env;
     env.retain(|(key, _)| *key != "PATH");
     env.extend(registered.into_iter().filter(|(key, _)| *key == "PATH"));
     let again = init(&env, &["--no-index"]);
@@ -163,7 +162,7 @@ fn init_configures_registers_and_indexes_detected_history() {
             .display()
             .to_string()
     );
-    cleanup_local_gold(&home.join(".mash/mash.sqlite3"), "local");
+    service.cleanup().await;
 }
 
 #[test]
@@ -199,20 +198,79 @@ fn init_reports_why_a_plugin_could_not_be_installed() {
     }
 }
 
-#[test]
-fn init_memory_backfill_is_explicit_and_agent_exit_does_not_certify_a_review() {
-    let (root, env) = fixture(false);
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn init_join_preserves_durable_machine_identity_and_refuses_another_machine() {
+    let (root, mut env) = fixture(false);
     init(&env, &["--no-index", "--no-agents"]);
-    let database = root.path().join(".mash/mash.sqlite3");
-    std::fs::create_dir_all(database.parent().unwrap()).unwrap();
-    seed_readiness_database(&database, None);
-    let connection = Connection::open(&database).unwrap();
-    connection
-        .execute(
-            "UPDATE chats SET updated_at=9223372036854775807,source_fingerprint=?1",
-            ["a".repeat(64)],
-        )
-        .unwrap();
+    let service = connect_service(root.path(), &mut env).await;
+    init(&env, &["--no-agents"]);
+    let state = root.path().join(".mash/ingestion/state.json");
+    let before = std::fs::read(&state).unwrap();
+    let join = mash_app::shared::join::Join {
+        api_url: service.url.clone(),
+        group_id: service.identity.group_id.clone(),
+        node_id: service.identity.node_id.clone(),
+        credential: mash_app::shared::join::Credential::Token(std::env::var("PATH").unwrap()),
+    }
+    .encode()
+    .unwrap();
+    let joined = init(&env, &["--join", &join, "--no-index", "--no-agents"]);
+    assert_eq!(joined["config"]["written"], true);
+    assert_eq!(std::fs::read(&state).unwrap(), before);
+    let (other, other_env) = fixture(false);
+    let (code, _, error) = mash(
+        &other_env,
+        &["init", "--join", &join, "--no-index", "--no-agents"],
+    );
+    assert_ne!(code, 0);
+    assert_eq!(error["error"]["kind"], "conflict", "{error}");
+    assert!(!other.path().join(".mash/config.toml").exists());
+    assert!(!other.path().join(".mash/ingestion").exists());
+    assert!(!error.to_string().contains(&join));
+    service.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn init_memory_backfill_is_explicit_and_agent_exit_does_not_certify_a_review() {
+    use mash_app::records::{capture, extraction};
+    use mash_app::shared::client::records;
+    let (root, mut env) = fixture(false);
+    init(&env, &["--no-index", "--no-agents"]);
+    let service = connect_service(root.path(), &mut env).await;
+    let path = root.path().join(".mash/config.toml");
+    let mut configuration: toml::Value =
+        toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    configuration.as_table_mut().unwrap().insert(
+        "records".into(),
+        toml::Value::Table(toml::map::Map::from_iter([(
+            "backfill_since".into(),
+            toml::Value::Integer(0),
+        )])),
+    );
+    std::fs::write(&path, toml::to_string(&configuration).unwrap()).unwrap();
+    init(&env, &["--no-agents"]);
+    let mut server = mash_app::config::load(Some(&path)).unwrap().shared.unwrap();
+    server.token_env = "PATH".into();
+    let policy = capture::Policy {
+        backfill_since: Some(0),
+        ..Default::default()
+    };
+    let task = records::capture(
+        &server,
+        &policy,
+        &capture::Request {
+            backfill: true,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap()
+    .backfill
+    .unwrap();
+    let inspected = extraction::Inspect {
+        scope: task.scope.clone(),
+        chat_id: task.chat_id.clone(),
+    };
     let normal = init(&env, &["--yes", "--no-index", "--no-agents"]);
     assert!(normal.get("memory").is_none());
     let calls = root.path().join("calls.log");
@@ -220,7 +278,6 @@ fn init_memory_backfill_is_explicit_and_agent_exit_does_not_certify_a_review() {
         !calls.exists(),
         "ordinary init must not start a backfill agent"
     );
-
     for agent in ["codex", "claude-code"] {
         let incomplete = init(
             &env,
@@ -240,16 +297,26 @@ fn init_memory_backfill_is_explicit_and_agent_exit_does_not_certify_a_review() {
                 .unwrap()
                 .contains("without completing")
         );
-        let checkpoints: i64 = connection
-            .query_row("SELECT count(*) FROM record_checkpoints", [], |row| {
-                row.get(0)
-            })
-            .unwrap();
-        assert_eq!(checkpoints, 0, "exit zero must not mark a review complete");
+        assert!(
+            !records::extraction(&server, &inspected)
+                .await
+                .unwrap()
+                .up_to_date,
+            "exit zero must not mark a review complete"
+        );
     }
-    // Simulate the durable result of a previously completed extraction. An
-    // explicit resume skips it without assigning anything to another agent.
-    connection.execute("INSERT INTO record_checkpoints(scope,chat_id,source_fingerprint) VALUES(?1,'session',?2)", rusqlite::params![r#"{"kind":"chat","id":"session"}"#, "a".repeat(64)]).unwrap();
+    records::extract(
+        &server,
+        &extraction::Request {
+            operation_id: "completed-review".into(),
+            scope: task.scope,
+            chat_id: task.chat_id,
+            source_fingerprint: task.source_fingerprint,
+            records: Vec::new(),
+        },
+    )
+    .await
+    .unwrap();
     let previous = std::fs::read_to_string(&calls).unwrap();
     let resumed = init(
         &env,
@@ -264,6 +331,7 @@ fn init_memory_backfill_is_explicit_and_agent_exit_does_not_certify_a_review() {
     assert_eq!(resumed["memory"]["complete"], true, "{resumed}");
     assert_eq!(resumed["memory"]["reviewed"], 0);
     assert_eq!(std::fs::read_to_string(calls).unwrap(), previous);
+    service.cleanup().await;
 }
 
 #[test]
@@ -352,154 +420,78 @@ fn mash(env: &[(&str, String)], arguments: &[&str]) -> (i32, Value, Value) {
     )
 }
 
-/// Word search with a test HTTP endpoint and an unreachable gRPC endpoint.
+/// Keep agent CLI PATH separate from the service credential.
+async fn connect_service(
+    home: &std::path::Path,
+    env: &mut Vec<(&'static str, String)>,
+) -> mash_server::test_support::Service {
+    let service = mash_server::test_support::Service::start(home).await;
+    let path = home.join(".mash/config.toml");
+    if !path.exists() {
+        configure_search_service(home, &service.url);
+    }
+    let mut configuration: toml::Value =
+        toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let server: toml::Value = toml::from_str(&service.configuration()).unwrap();
+    configuration
+        .as_table_mut()
+        .unwrap()
+        .insert("server".into(), server["server"].clone());
+    configuration["server"]["token_env"] = "MASH_INIT_TEST_TOKEN".into();
+    std::fs::write(path, toml::to_string(&configuration).unwrap()).unwrap();
+    env.push(("MASH_INIT_TEST_TOKEN", std::env::var("PATH").unwrap()));
+    service
+}
+
 fn configure_search_service(home: &std::path::Path, url: &str) -> std::path::PathBuf {
     let config = home.join(".mash/config.toml");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
-    std::fs::write(
-        &config,
-        format!(
-            "version = 1\n[providers.claude-code]\nroots = [{}]\n[views.build]\nrepresentations = 'lexical-only'\n[views.query]\nintent = 'exact-mention'\n[qdrant]\nurl = '{url}'\ngrpc_url = 'http://127.0.0.1:9'\n",
-            toml::Value::String(home.join(".claude/projects").display().to_string())
-        ),
-    )
-    .unwrap();
+    std::fs::write(&config, format!(
+        "version=1\n[providers.claude-code]\nroots=[{}]\n[views.query]\nintent='exact-mention'\n[server]\napi_url='{url}'\ngroup_id='test'\nnode_id='machine'\ntoken_env='PATH'\n",
+        toml::Value::String(home.join(".claude/projects").display().to_string())
+    )).unwrap();
     config
 }
 
 #[test]
-fn init_without_qdrant_changes_nothing_and_status_says_to_start_it() {
+fn init_without_a_service_changes_nothing_and_reports_the_connection() {
     let (root, env) = fixture(false);
     let home = root.path();
     let config = configure_search_service(home, "http://127.0.0.1:9");
-    let before = std::fs::read_to_string(&config).unwrap();
+    let before = std::fs::read(&config).unwrap();
     let (code, stdout, error) = mash(&env, &["init", "--yes"]);
-    assert_eq!(code, 11, "{error}");
+    assert_ne!(code, 0, "{error}");
     assert!(stdout.is_null(), "{stdout}");
-    assert_eq!(error["error"]["kind"], "qdrant-unavailable", "{error}");
-    assert_eq!(error["error"]["recommended_action"], "start-qdrant");
+    assert_eq!(error["error"]["kind"], "shared-index", "{error}");
     let message = error["error"]["message"].as_str().unwrap();
     assert!(
-        message.starts_with(
-            "`mash init` changed nothing. To connect your agents now and index later, run `mash init --no-index`."
-        ),
+        message.starts_with("`mash init` changed nothing."),
         "{message}"
     );
-    for part in [
-        "changed nothing",
-        "http://127.0.0.1:9/",
-        // R2 S-002: the route to reading history before Qdrant runs.
-        "To read your chats before Qdrant runs, run `mash init --no-index`, then `mash index`",
-        "word search with `mash search`, `mash list-chats` and `mash view <message id>` read it without Qdrant.",
-        "Then rerun `mash init`.",
-        "Guide: https://getmash.io/installation/#start-the-local-search-service",
-    ] {
-        assert!(message.contains(part), "{message}");
-    }
-    // One sequence: start Qdrant, then one next step.
-    assert_eq!(message.matches("Then ").count(), 1, "{message}");
-    assert!(!message.contains("retry"), "{message}");
-    // No agent CLI ran, no history was read and the configuration is intact.
+    assert!(message.contains("mash init --no-index"), "{message}");
+    assert!(message.contains("127.0.0.1:9"), "{message}");
     assert!(!home.join("calls.log").exists());
-    assert!(!home.join(".mash/mash.sqlite3").exists());
-    assert_eq!(std::fs::read_to_string(&config).unwrap(), before);
-
-    // Status keeps liveness apart from readiness and does not loop on index.
+    assert!(!home.join(".mash/ingestion").exists());
+    assert_eq!(std::fs::read(&config).unwrap(), before);
     let (code, status, _) = mash(&env, &["status"]);
-    assert_eq!(code, 0, "{status}");
+    assert_eq!(code, 0);
     assert_eq!(status["ready"], false);
-    assert_eq!(status["local_qdrant"]["state"], "unreachable", "{status}");
-    assert_eq!(status["local_qdrant"]["url"], "http://127.0.0.1:9");
-    assert_eq!(status["recommended_action"], "start-qdrant");
-    let (code, installation, _) = mash(&env, &["status", "--installation"]);
-    assert_eq!(code, 0, "{installation}");
-    let finding = installation["resources"]["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|finding| finding["component"] == "qdrant")
-        .unwrap();
-    assert_eq!(finding["state"], "missing", "{finding}");
-    let next = installation["summary"]["next_action"].as_str().unwrap();
-    assert!(
-        next.starts_with("Start Qdrant at http://127.0.0.1:9"),
-        "{next}"
-    );
-    assert!(next.contains("mash index"), "{next}");
-
-    // Setup without indexing still works, and says what indexing needs.
+    assert_eq!(status["server"]["state"], "unavailable");
+    assert_eq!(status["server"]["url"], "http://127.0.0.1:9");
     let (code, configured, _) = mash(&env, &["init", "--yes", "--no-index"]);
     assert_eq!(code, 0, "{configured}");
-    let next = configured["next"].as_array().unwrap();
-    let step = next
-        .iter()
-        .filter_map(Value::as_str)
-        .find(|step| step.contains("Could not reach Qdrant at http://127.0.0.1:9/"))
-        .unwrap_or_else(|| panic!("{next:?}"));
-    for part in [
-        "To read your chats now, run `mash index`: it saves your history before it needs Qdrant",
-        "word search with `mash search`, `mash list-chats` and `mash view <message id>` read it without Qdrant.",
-        "Then run `mash index` to make search current.",
-    ] {
-        assert!(step.contains(part), "{step}");
+    assert!(configured["next"].to_string().contains("Docker Compose"));
+    assert!(configured["next"].to_string().contains("mash index"));
+    assert!(home.join("calls.log").exists());
+    for operation in ["index", "list-chats"] {
+        let (code, _, error) = mash(&env, &[operation]);
+        assert_ne!(code, 0, "{error}");
+        assert_eq!(error["error"]["kind"], "shared-index");
     }
-    assert_eq!(step.matches("Then ").count(), 1, "{step}");
-    assert!(!configured["next"].to_string().contains("search works"));
-
-    reads_before_and_after_a_failed_index(&env);
-}
-
-/// What a configured machine without Qdrant says before and after `index`.
-fn reads_before_and_after_a_failed_index(env: &[(&str, String)]) {
-    // P1 S-002: configured but not indexed, reads name `mash index` and
-    // Qdrant rather than sending the user back to `mash init`.
-    let (code, stdout, error) = mash(env, &["list-chats"]);
-    assert_eq!(code, 3, "{error}");
-    assert!(stdout.is_null(), "{stdout}");
-    assert_eq!(error["error"]["kind"], "database-missing", "{error}");
-    assert_eq!(error["error"]["recommended_action"], "index", "{error}");
-    let message = error["error"]["message"].as_str().unwrap();
-    for part in [
-        "Mash is configured, but nothing is indexed yet",
-        "Run `mash index`: it saves your history",
-        "needs Qdrant at http://127.0.0.1:9",
-    ] {
-        assert!(message.contains(part), "{message}");
-    }
-    assert!(!message.contains("mash init"), "{message}");
-
-    // R2 S-001: index commits history, then fails on Qdrant, and says the
-    // saved chats are readable without it.
-    let (code, stdout, error) = mash(env, &["index"]);
-    assert_eq!(code, 11, "{error}");
-    assert!(stdout.is_null(), "{stdout}");
-    assert_eq!(error["error"]["kind"], "qdrant-unavailable", "{error}");
-    assert_eq!(error["error"]["retryable"], true, "{error}");
-    assert_eq!(error["error"]["recommended_action"], "start-qdrant");
-    let message = error["error"]["message"].as_str().unwrap();
-    for part in [
-        "Could not reach Qdrant at http://127.0.0.1:9/",
-        "Your 1 indexed chat is saved on this machine",
-        "Word search with `mash search`, `mash list-chats` and `mash view <message id>` (MCP `search`, `list_chats` and `view`) read it without Qdrant.",
-        "Then run `mash index` again to make search current.",
-    ] {
-        assert!(message.contains(part), "{message}");
-    }
-    assert_eq!(message.matches("Then ").count(), 1, "{message}");
-
-    // Word search scans the saved chats while Qdrant is down, and says so.
-    let (code, found, error) = mash(env, &["search", "initneedle"]);
-    assert_eq!(code, 0, "{error}");
-    assert_eq!(found["results"].as_array().unwrap().len(), 1, "{found}");
-    let notice = found["notice"].as_str().unwrap();
-    assert!(notice.contains("Qdrant is not running"), "{notice}");
-    let (code, listed, error) = mash(env, &["list-chats"]);
-    assert_eq!(code, 0, "{error}");
-    assert_eq!(listed["chats"].as_array().unwrap().len(), 1, "{listed}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn qdrant_rejection_directs_status_and_doctor_to_connection() {
+async fn service_rejection_directs_status_and_doctor_to_credentials() {
     let (root, env) = fixture(false);
     let home = root.path();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -507,75 +499,74 @@ async fn qdrant_rejection_directs_status_and_doctor_to_connection() {
         configure_search_service(home, &format!("http://{}", listener.local_addr().unwrap()));
     let before = std::fs::read(&config).unwrap();
     let stub = axum::Router::new().route(
-        "/",
+        "/v1/freshness",
         axum::routing::get(|| async { axum::http::StatusCode::UNAUTHORIZED }),
     );
     let server = tokio::spawn(async move { axum::serve(listener, stub).await.unwrap() });
-
+    let (code, _, error) = mash(&env, &["init", "--yes"]);
+    assert_ne!(code, 0);
+    assert!(
+        error["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("changed nothing")
+    );
     let (code, status, _) = mash(&env, &["status"]);
     assert_eq!(code, 0, "{status}");
     assert_eq!(status["ready"], false);
-    assert_eq!(status["local_qdrant"]["state"], "rejected");
-    assert!(status["recommended_action"].is_null(), "{status}");
-
+    assert_eq!(status["server"]["state"], "unavailable");
     let (code, doctor, _) = mash(&env, &["doctor"]);
     assert_eq!(code, 1, "{doctor}");
-    let finding = |check: &str| {
-        doctor["findings"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|finding| finding["check"] == check)
-            .unwrap()
-    };
-    let service = finding("search-service");
-    assert_eq!(service["state"], "problem");
-    assert!(service["cause"].as_str().unwrap().contains("HTTP 401"));
-    assert!(service["repair"].as_str().unwrap().contains("API key"));
-    assert!(finding("index").get("repair").is_none(), "{doctor}");
+    let finding = doctor["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|finding| finding["check"] == "search-service")
+        .unwrap();
+    assert_eq!(finding["state"], "problem");
+    assert!(finding["repair"].as_str().unwrap().contains("credentials"));
     assert_eq!(std::fs::read(&config).unwrap(), before);
-    assert!(!home.join(".mash/mash.sqlite3").exists());
+    assert!(!home.join(".mash/ingestion").exists());
+    assert!(!home.join("calls.log").exists());
     server.abort();
 }
 
-/// Answers every HTTP request as Qdrant 1.20 would answer its root, so the
-/// reachability check passes while every later collection request fails.
-fn version_only_qdrant() -> String {
-    use std::io::{Read, Write};
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { return };
-            let mut request = [0_u8; 8192];
-            let _ = stream.read(&mut request);
-            let body = r#"{"title":"qdrant - vector search engine","version":"1.20.0"}"#;
-            let _ = write!(
-                stream,
-                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
-                body.len()
-            );
-        }
-    });
-    url
-}
-
-#[test]
-fn init_keeps_its_setup_report_when_the_first_index_fails() {
-    let (root, env) = fixture(false);
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn init_keeps_its_setup_report_when_the_first_index_fails() {
+    let (root, mut env) = fixture(false);
     let home = root.path();
-    configure_search_service(home, &version_only_qdrant());
+    let service = connect_service(home, &mut env).await;
+    let freshness =
+        serde_json::to_value(service.store.freshness(&service.identity).await.unwrap()).unwrap();
+    let stub = axum::Router::new()
+        .route(
+            "/v1/freshness",
+            axum::routing::get(move || {
+                let freshness = freshness.clone();
+                async move { axum::Json(freshness) }
+            }),
+        )
+        .route(
+            "/v1/ingestion",
+            axum::routing::post(|| async { axum::http::StatusCode::SERVICE_UNAVAILABLE }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let task = tokio::spawn(async move { axum::serve(listener, stub).await.unwrap() });
+    let path = home.join(".mash/config.toml");
+    let mut configuration: toml::Value =
+        toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    configuration["server"]["api_url"] = url.into();
+    std::fs::write(&path, toml::to_string(&configuration).unwrap()).unwrap();
     let (code, report, error) = mash(&env, &["init", "--yes"]);
     assert_ne!(code, 0, "{report}");
-    // The error still fails the command, on stderr as any failure would.
     assert_eq!(report["index_error"], error["error"], "{report}");
     assert!(report.get("index").is_none(), "{report}");
     assert_eq!(report["config"]["written"], false, "{report}");
     for agent in report["agents"].as_array().unwrap() {
         assert_eq!(agent["mcp"]["state"], "done", "{report}");
     }
-    let next = report["next"].as_array().unwrap();
-    let first = next[0].as_str().unwrap();
+    let first = report["next"][0].as_str().unwrap();
     assert!(first.starts_with("Setup was saved"), "{first}");
     assert!(first.contains("mash index"), "{first}");
     assert!(report["next"].to_string().contains("Restart your agents"));
@@ -584,6 +575,8 @@ fn init_keeps_its_setup_report_when_the_first_index_fails() {
             .unwrap()
             .contains("mcp add")
     );
+    task.abort();
+    service.cleanup().await;
 }
 
 /// Stand-in agent CLIs that keep a Mash registration in the agents' real
