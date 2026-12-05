@@ -1,7 +1,12 @@
 # Mash fleet deployment
 
+Start the history service with the [Docker Compose stack](compose/README.md).
+It runs Mash, PostgreSQL and Qdrant with separate credentials, health checks and
+persistent volumes. Fleet operations manage the clients that upload history
+and the explicitly configured server targets.
+
 Ansible owns fleet selection, platform builds, API-first installation, required
-schema migrations and readiness checks. `mash-fleet` is the Rust command-line
+service updates and readiness checks. `mash-fleet` is the Rust command-line
 entry point; its internal MCP probe checks installed history and performs
 explicitly requested refreshes. It delegates orchestration to these playbooks.
 
@@ -49,7 +54,7 @@ run: every selected machine is examined. It reads only. `tools/fleet.sh doctor
 TARGET...` is the same operation; it is not available through `--fleet-config`.
 
 `--all` selects eligible hosts from the inventory, including child groups:
-history hosts for sync, local views and watchers; API hosts for replay; both
+history hosts for sync and watchers; API hosts for replay; both
 for deployment and readiness checks. It cannot be combined with named targets.
 Offline machines have separate skipped reports; a skip does not mean the
 requested operation took place. Unknown names and host patterns are rejected.
@@ -78,11 +83,9 @@ These operations do not install Mash, download models, or change indexing
 configuration. Starting the watcher does trigger its normal initial indexing.
 
 `watch status` reports supervisor state with readiness marked `unchecked`.
-Use `status` to check schema, build and search readiness over MCP. A node
-whose shared publication is pending still passes when it published within the
-last ten minutes without an error: a watcher publishes after each pass, so its
-shared copy trails by a minute at a time. The result then says the shared copy
-is catching up. `logs` returns
+Use `status` to check the installed build, service connection, upload queue
+and search readiness over MCP. Pending uploads or stale search views prevent
+a ready result. `logs` returns
 the last 100 log lines; output and private reports may contain sensitive history
 or paths. macOS logs use `~/Library/Logs/mash-index-watch.log`; configure rotation
 locally for long-running installations. Watcher commands never retry failed
@@ -97,25 +100,18 @@ allowlist. After a fleet stop removes the macOS login plist, use fleet start to
 install it again before starting it through the dashboard.
 
 Builds produce separate `mash` and `mash-server` executables at the same version.
-Install `mash-server` on API hosts and use
-`mash-server --server-config /absolute/path/to/server.toml` in the service unit.
-History nodes and MCP launchers continue to use `mash`; `mash dash` is unchanged.
-Do not point both roles at the same installed executable. Existing units using
-`mash serve` must be updated during their next planned deployment. Merely
-installing the new CLI does not replace or restart a running server.
-For an existing systemd service that still runs `mash serve`, the trusted
-`tools/restart-systemd-api.sh` installer accepts `--previous-binary PATH` and
-`--next-unit PATH`. Set its destination to the separate `mash-server` path and
-provide a complete private unit file whose `ExecStart` uses that path with
-`--server-config`. Preflight checks the running old executable; installation
-stops the service before replacing its unit and reloading systemd. A failure
-before activation restores the previous unit and executable. After activation,
-the pending marker requires forward recovery. Inspect existing unit drop-ins
-before preparing the replacement, because they can override its settings.
-Once the split is verified, ordinary deployments use the new server path.
-The macOS builder copies its CLI to `OUTPUT` and its server to `OUTPUT-server`,
-each with its own checksum and revision file; Linux keeps both in the release
-target directory. Release archives and public installers include both binaries.
+Install `mash` on history clients and MCP hosts. For the Compose service,
+replace `deployment/compose/bin/mash-server` with the intended Linux build,
+then run `docker compose up --build --wait` from that directory.
+The service configuration supplies PostgreSQL writer and analytical-reader
+credentials, plus Qdrant endpoints. Clients receive only their Mash connection
+and bearer token.
+
+A manually supervised server starts with
+`mash-server --server-config /absolute/path/to/server.toml`.
+Its supervisor must provide both PostgreSQL connection variables and the
+configured Qdrant credentials. The [Compose configuration](compose/server.toml)
+shows the required fields.
 
 ### Windows machines
 
@@ -187,8 +183,8 @@ bash tools/fleet.sh replay-views shared-api
 ### Deploying built artifacts
 
 A deployment installs binaries that CI already built whenever it can, and
-compiles only when it cannot. The install steps, index upgrade, service
-restarts and readiness check are the same either way: the download is put
+compiles only when it cannot. The install steps, service
+restarts and readiness check are the same either way. The download is put
 where the platform's source build would have left its binaries, and the
 inventory's `mash_install` commands run unchanged.
 
@@ -304,8 +300,8 @@ Only macOS has an installer step so far.
 between its existing authenticated `mash_verify` checks. Configure that hook to
 restart the owning service with the installed `mash-server --replay-views`,
 wait for replay and certification, and restore normal startup settings. This
-operation builds and installs nothing, does not upgrade silver, and accepts only
-API targets. Replay re-embeds from shared silver and may keep the API unavailable
+operation accepts only API targets and rebuilds search views from canonical
+PostgreSQL history. Replay may keep the API unavailable
 for a long time; retain private progress logs and verify freshness afterward.
 
 Commit and push focused, validated changes without deploying each one. Deploy
@@ -323,9 +319,8 @@ and reuses eligible validation evidence before stamping the release binary.
 Both `preflight` and `deploy` check prerequisites before compilation: available
 required APIs, configured lifecycle/release identity checks, authentication and
 install access. All targets declare read-only `mash_deploy_preflight` commands.
-The legacy API installer uses `check-dev-api.sh --deployment` for identity,
-authentication and writable release paths, plus a configured service-manager
-check. The example rejects an active supervised API when using the PID installer.
+For a Compose server, configure those commands to check the stack and its
+authenticated API before replacing the container image.
 Preflight success reports `deployed: false`.
 Failure blocks all builds and installations. Existing service-manager/PID
 mismatches must be repaired through the owning lifecycle tooling.
@@ -336,105 +331,35 @@ Unknown targets and missing API dependencies fail; offline targets are skipped.
 Default rollout selects shared-api and xenia. Include Macs only when requested
 or known available. Builds run once per selected platform.
 
-An API installer that preserves the existing shared silver root must include
-`bash tools/check-shared-silver.sh crates/mash-storage/src/storage/schema.rs /absolute/shared-silver`
-in its read-only deployment preflight. This checks every immediate group/node
-SQLite file against the source release's schema before compilation; unknown or
-unreadable schemas fail. A successful lifecycle/authentication check alone does
-not establish schema compatibility. This check performs no retirement or
-upgrade: crossing schemas requires a separate plan preserving node histories,
-transfer receipts and accepted writes. Keep ordinary installed-service health
-checks separate so the current release remains checkable during preparation.
-Repeat the compatibility check at the install boundary before stopping the
-service; preflight is an observation, not a fence against later source/state
-changes. A planned cross-schema procedure must supply its own tested cutover.
+## Service upgrades and history
 
-Ordinary deployment performs no ingestion or model downloads. An actual silver
-upgrade preserves a private export and runs one explicit sync to re-ingest stale
-source interpretation, rebuild views and publish. Missing models require explicit installation. The API helper
-locks rollouts, rolls back failed releases and keeps identical healthy releases.
+Back up PostgreSQL and Mash's service-state volume before replacing the server.
+Startup applies the embedded PostgreSQL migrations. Health checks read readiness
+without changing database schemas. The `postgres_schema` field in
+`mash --version-info` and `mash-server --version-info` identifies the schema
+supported by that build.
 
-For a systemd-owned API, configure the trusted inventory commands to call
-`tools/restart-systemd-api.sh` with `preflight`, `install`, or `check`. Its remaining
-arguments are the user service unit, candidate artifact, installed binary,
-server TOML, environment file, release pointer, API URL, token variable name,
-private backup root, and shared-silver directory. The unit must run that binary
-with the supplied configuration and environment, and own every server writer to
-that directory. Do not substitute the legacy PID-based installer.
-Use `--next-environment PATH` to switch a prepared environment file while the
-service is stopped, for example to select a fresh Qdrant instance. The old file
-is retained and restored with the binary on pre-activation failure. After
-activation, keep both the new environment and new state during forward recovery.
+Keep PostgreSQL major-version upgrades separate from Mash binary updates.
+Retain the previous backup and migration logs until the new service passes
+authenticated history, search and analytical queries. Once a new binary has
+accepted writes, recover the service forward using the retained state.
 
-The upgrade policy prefers tested in-place SQLite migrations and preservation of
-valid Qdrant data. The current schema-62 tools do not implement migrations yet;
-the following retirement procedure is a legacy fallback, not the default design
-for future schema changes. See [migration design](../docs/internal/database-migrations.md).
-Inspect any active rollout and recovery markers before changing its plan.
+Qdrant search data is rebuilt from PostgreSQL with an explicit
+`mash-server --replay-views` operation when needed. Ordinary client updates
+preserve the client's upload queue so unfinished ingestion can resume.
+Model downloads remain explicit.
 
-Unsupported shared schema changes handled by these tools require the explicit
-`--retire-incompatible-silver` option and a
-verified republish plan for every affected node. While the service is stopped,
-the systemd installer retains the **entire** old shared-silver directory,
-including its transfer catalogue and spool, under the private backup root on
-the same filesystem. All nodes then need to republish; shared search is incomplete
-until they do. Verify local export/import compatibility and retained histories
-before starting this operation. Archive record versions can change independently
-of the SQLite schema; the local upgrade tool does not convert arbitrary archives.
+The fleet probe verifies build and MCP contract identity, the service connection,
+the client's completed upload queue and current search views. It runs bounded
+word-search checks and semantic checks when the service's configured view
+recipe enables them. Restart existing MCP connections after upgrading and
+reload updated plugin instructions. Keep probe reports and exports private.
 
-The systemd installer restores old state only if failure occurs before candidate
-activation. Once activation starts, the new process may have accepted writes even
-if readiness fails, so automatic rollback is forbidden. Failures leave a
-`POINTER.systemd-pending` marker identifying the retained directory and phase.
-Inspect and recover that release forward before removing the marker; rerunning
-deployment does not bypass it. Process-crash recovery is conservative and manual;
-the script does not promise power-loss atomicity or control separately launched
-servers. See the `SystemdCutover` model and disposable shell fixtures.
-
-The legacy process installer uses the same activation boundary: it can restore
-the previous process before activation, but requires forward recovery afterward.
-Its marker is `POINTER.deploy-pending`; the retained directory records the phase,
-candidate PID, previous release record and process logs. This prevents an old
-binary from reopening a database the candidate may already have migrated.
-See `LegacyActivation` for the bounded model and its limitations.
-
-The probe verifies build and contract identity, query readiness, shared freshness
-and bounded lexical/available semantic searches. Restart existing Mash MCP
-connections after upgrading the binary, and reload updated plugin instructions.
-Canonical exports and Runner logs remain private.
-
-The existing export/import upgrade path requires a stopped node: stop index watchers and agent MCP
-sessions and keep them stopped through cutover. The upgrader checks open database
-files with `lsof` before export and again before cutover; this is not a fence
-against newly started processes. Targets need `jq` and `lsof`. It validates a
-portable import in a private staging directory before moving any active files,
-keeps originals under `retired/`, and installs attachments before the new database.
-Publication identity is preserved only when the export contains it.
-
-Select an exporter for the node's actual current schema, rather than retaining
-an override from an earlier migration. Verify the installed binary's version
-and read-only status against the intended database. When the API and local CLI
-share an installed binary path, preserve and verify an immutable exporter copy
-before the API-first replacement, then pass that copy as `OLD_BINARY` to the
-local upgrader. The Macs' installed binaries live on separate hosts and remain
-available until their own local upgrade step. A successful executable-access
-check alone does not establish exporter compatibility.
-
-An interrupted cutover leaves `DATABASE.upgrade-in-progress/backup`, pointing to
-the private recovery directory. Subsequent deployment refuses to proceed even if
-the active database is absent. Inspect the stopped upgrade and all retained files,
-then recover the complete database/WAL/attachments together before clearing the
-marker. Do not remove the marker to force a retry over an unknown intermediate state.
-Successful moves are not a power-loss durability guarantee.
-
-Schema-45 releases that export format 1 need the intermediate exporter at
-`a88c99344f6d03bec4147ff57915ad5a08bdc3d6`, which reads schema 45 without modifying
-it and exports portable format 2. Build this separately, verify its artifact,
-and select its remote executable as the optional fifth argument to
-`tools/upgrade-remote-index.sh` in the private Ansible inventory. The fourth
-argument is the explicit database path (or empty for the platform default).
-This selects an exporter, not an alternative installed release. Retain the old
-database and export until the current importer and explicit refresh pass.
+For data from an older SQLite installation, follow the explicit legacy import
+procedure in [the upgrade guide](../docs/upgrades.md). Retain the original
+database and a verified export until the service has accepted the history.
+The current CLI's PostgreSQL schema metadata cannot establish an older SQLite
+file's export compatibility.
 
 Local gates are authoritative for a source build; hosted CI is optional there.
 A deployment from a commit's artifact relies on that commit's CI run instead.
@@ -445,9 +370,7 @@ covers artifact deployment against a fake `gh`: checksum refusal, fallback,
 stale processes and the desktop app swap.
 # Full-history refresh after upgrades
 
-Schema upgrades run the refresh probe with `--all-history`, so sources outside
-the ordinary age window are reparsed before readiness is checked. For an explicit
-repair of an already upgraded node, set `mash_refresh_all_history: true` in its
+When an adapter upgrade requires rereading older sources, run an explicit
+full-history refresh. Set `mash_refresh_all_history: true` in its
 private inventory and run the normal `fleet.sh sync` operation. Remove that setting
-after repair to restore the ordinary refresh window. Checks and local-view replay
-never use this option.
+after repair to restore the ordinary refresh window. Read-only checks leave the history range unchanged.

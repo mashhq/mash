@@ -321,7 +321,9 @@
       "ActivityKind": {
         "enum": [
           "publication",
-          "attachment"
+          "attachment",
+          "memory",
+          "forget"
         ],
         "type": "string"
       },

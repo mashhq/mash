@@ -5,11 +5,13 @@ use crate::views::readiness::State;
 async fn qdrant_flexible_lexical_search_matches_prefixes_and_typos() {
     use crate::views::matching::{Kind, Mode};
     let fixture = Fixture::new(VectorIndex::default()).await;
-    fixture
-        .server
-        .index(&fixture.identity, fixture.file(1, "idempotency redis4"))
-        .await
-        .unwrap();
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "idempotency redis4"),
+    )
+    .await
+    .unwrap();
     for (text, kind) in [("idemp", Kind::Prefix), ("idempotnecy", Kind::Typo)] {
         let mut input = exact_query(&fixture, text);
         input.match_mode = Mode::Flexible;
@@ -70,15 +72,10 @@ async fn qdrant_flexible_lexical_search_matches_prefixes_and_typos() {
     let mut messages = fixture.messages("idempotency");
     messages[0].content = "idemp".into();
     messages[0].projection = "idemp".into();
-    let file = Fixture::upload(&[
-        Event::Start(Fixture::start(2)),
-        Event::Batch(Batch::Chats {
-            records: vec![Fixture::chat()],
-        }),
-        Event::Batch(Batch::Messages { records: messages }),
-        Event::Finish,
-    ]);
-    fixture.server.index(&fixture.identity, file).await.unwrap();
+    let uploads = ingestion::source_uploads(6, "scan-2", Fixture::chat(), &messages);
+    ingest(&fixture.server, &fixture.identity, uploads)
+        .await
+        .unwrap();
     let mut input = fixture.query();
     input.query = "idemp".into();
     input.match_mode = Mode::Flexible;
@@ -106,11 +103,13 @@ async fn qdrant_flexible_lexical_search_matches_prefixes_and_typos() {
 async fn qdrant_typing_search_takes_one_term_as_words_with_its_prefixes() {
     use crate::views::matching::{Kind, Mode};
     let fixture = Fixture::new(VectorIndex::default()).await;
-    fixture
-        .server
-        .index(&fixture.identity, fixture.file(1, "idempotency redis4"))
-        .await
-        .unwrap();
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "idempotency redis4"),
+    )
+    .await
+    .unwrap();
     let active = std::collections::BTreeSet::from([fixture.identity.node_id.clone()]);
     let typing = |text: &str| {
         let mut input = exact_query(&fixture, text);
@@ -167,11 +166,13 @@ async fn qdrant_exact_search_follows_silver_and_survives_recipe_changes() {
             .nodes
             .is_empty()
     );
-    fixture
-        .server
-        .index(&fixture.identity, fixture.file(1, "retained"))
-        .await
-        .unwrap();
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "retained"),
+    )
+    .await
+    .unwrap();
     assert_eq!(lexical(&fixture, &fixture.server, "retained").await, 2);
     // Recipe changes affect dense retrieval, not lexical documents.
     let other = fixture
@@ -207,11 +208,13 @@ async fn qdrant_exact_search_follows_silver_and_survives_recipe_changes() {
         .await
         .unwrap();
     // Edits replace documents in place; old text is no longer searchable.
-    fixture
-        .server
-        .index(&fixture.identity, fixture.file(2, "changed"))
-        .await
-        .unwrap();
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(2, "changed"),
+    )
+    .await
+    .unwrap();
     assert_eq!(lexical(&fixture, &fixture.server, "changed").await, 2);
     assert_eq!(lexical(&fixture, &fixture.server, "retained").await, 0);
     let freshness = fixture.server.freshness(&fixture.identity).await.unwrap();

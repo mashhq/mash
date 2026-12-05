@@ -140,7 +140,6 @@ pub enum Transport {
 #[serde(default, deny_unknown_fields)]
 pub struct Deployment {
     pub requires: Vec<String>,
-    pub shared: bool,
     pub connection_check: Vec<String>,
     pub preflight: Commands,
     pub install: Commands,

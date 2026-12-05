@@ -2261,6 +2261,7 @@ dependencies = [
  "mash-cli",
  "mash-dash",
  "mash-model",
+ "mash-server",
  "mash-silver",
  "ort",
  "predicates",
@@ -2295,6 +2296,7 @@ dependencies = [
  "jiff 1.0.1",
  "mash-model",
  "mash-search",
+ "mash-server",
  "mash-silver",
  "mash-storage",
  "mash-sync",
@@ -2374,7 +2376,6 @@ version = "0.2.0"
 dependencies = [
  "blake3",
  "clap",
- "jiff 1.0.1",
  "rmcp",
  "schemars 1.2.2",
  "serde",
@@ -2388,11 +2389,13 @@ dependencies = [
 name = "mash-mcp"
 version = "0.3.3"
 dependencies = [
+ "axum",
  "base64 0.22.1",
  "blake3",
  "futures-util",
  "mash-app",
  "mash-model",
+ "mash-server",
  "mash-silver",
  "pulldown-cmark",
  "rmcp",

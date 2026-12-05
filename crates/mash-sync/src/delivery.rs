@@ -21,6 +21,20 @@ const MAX_STATE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_QUEUE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MAX_UPLOAD_BYTES: usize = mash_silver::ingestion::MAX_COMMAND_BYTES + 4096;
 
+pub fn target(config: &crate::config::SharedConfig) -> String {
+    blake3::hash(
+        format!(
+            "{}\n{}\n{}",
+            config.api_url.trim_end_matches('/'),
+            config.group_id,
+            config.node_id
+        )
+        .as_bytes(),
+    )
+    .to_hex()
+    .to_string()
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Checkpoint {
@@ -112,6 +126,20 @@ impl Queue {
 
     pub fn instance(&self) -> &str {
         &self.state.instance
+    }
+
+    /// Archive import starts a machine before its first native-history upload.
+    /// Hold this queue's writer lock until the import request has completed.
+    pub fn require_pristine(&self) -> Result<(), AppError> {
+        if self.state.acknowledged != 0
+            || !self.state.checkpoints.is_empty()
+            || !self.jobs()?.is_empty()
+        {
+            return Err(AppError::usage(
+                "import requires a newly configured machine with an unused upload queue",
+            ));
+        }
+        Ok(())
     }
 
     pub fn checkpoint_matches(&self, source: &Source, stamp: &Stamp) -> bool {

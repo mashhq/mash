@@ -124,6 +124,7 @@ for model in "${models[@]}"; do
     fi
     if [[ $model == SourceCoverage ]]; then
         check SourceCoverage SourceCoverageLatestScan CompleteHasNoUnresolved
+        check SourceCoverage SourceCoverageRetainedVersions CompleteHasCurrentSources
     fi
     if [[ $model == AnalyticalReports ]]; then
         check AnalyticalReports AnalyticalReportsNoGuard RevisionChecked

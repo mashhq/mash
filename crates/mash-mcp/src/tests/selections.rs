@@ -1,12 +1,12 @@
 use super::*;
 
 #[test]
-fn search_deserializes_the_shared_core_selection_and_rejects_unknown_fields() {
+fn search_deserializes_the_core_selection_and_rejects_unknown_fields() {
     let request: Search = serde_json::from_value(json!({
         "query":"database migration", "unit":"messages",
         "provider":["codex", "claude-code"],
         "chat":["thread-a", "thread-b"],
-        "after": 2, "before": 3, "local":true
+        "after": 2, "before": 3
     }))
     .unwrap();
     assert_eq!(
@@ -24,6 +24,8 @@ fn search_deserializes_the_shared_core_selection_and_rejects_unknown_fields() {
         json!({"query":"database", "provider":7}),
         json!({"query":"database", "provider":"not-a-provider"}),
         json!({"query":"database", "unknown_filter":[]}),
+        json!({"query":"database", "local":true}),
+        json!({"query":"database", "shared":true}),
         json!({"query":"database", "source":["external"]}),
         json!({"query":"database", "kind":["codex:message"]}),
         json!({"query":"database", "filter":{"source":["external"]}}),
@@ -61,7 +63,10 @@ fn search_deserializes_the_shared_core_selection_and_rejects_unknown_fields() {
     assert!(empty.limit.is_none());
     assert!(empty.unit.is_none());
     assert!(empty.intent.is_none());
-    let exact: Search = serde_json::from_value(json!({"query":"voyage-code-4", "intent":"exact-mention", "chat":["thread-a"], "local":true})).unwrap();
+    let exact: Search = serde_json::from_value(
+        json!({"query":"voyage-code-4", "intent":"exact-mention", "chat":["thread-a"]}),
+    )
+    .unwrap();
     assert_eq!(
         exact.intent,
         Some(crate::views::exact::Intent::ExactMention)

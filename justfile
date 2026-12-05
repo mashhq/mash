@@ -162,6 +162,11 @@ dashboard-check:
     {{ DEV_RUN }} pnpm --dir dashboard test
     {{ DEV_RUN }} pnpm --dir dashboard build
 
+# Production HTTP contracts against an explicitly configured disposable backend
+[group('test')]
+test-service:
+    {{ just }} test mash-server --test service_contract --run-ignored ignored-only
+
 # The dashboard's unit tests that import what changed since origin/main
 [group('test')]
 [positional-arguments]

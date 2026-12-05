@@ -2,6 +2,5 @@
 //! pipeline, the shared store, `blocking` and fusion.
 mod admission;
 mod attachments;
-mod chats;
 mod enrichment;
 mod ranking;

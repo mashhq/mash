@@ -17,8 +17,8 @@ the race with a machine's first ingestion. Its source mapping and bounds are in
 
 ## Run
 
-`SourceIngestion` specifies the proposed direct-ingestion contract for the
-PostgreSQL migration. Its input is one already sealed durable source job with
+`SourceIngestion` specifies direct ingestion into PostgreSQL. Its input is one
+already sealed durable source job with
 four immutable commands, BeginSource, two AppendMessages and CommitSource.
 It models each command's durable client enqueue, network transmission, atomic
 server transaction and receipt, client checkpoint persistence and queue removal.
@@ -28,10 +28,17 @@ the source contribution intact. A process interruption preserves committed
 database state and durable client files. A transaction interrupted before commit
 has no durable effect.
 
-The contract currently maps to the command and receipt types in
-`crates/mash-silver/src/ingestion.rs`. The PostgreSQL transactional staging and
-client queue are under implementation. Their transaction, filesystem and lock
-boundaries must be verified against this model before claiming runtime coverage.
+The command and receipt types live in `crates/mash-silver/src/ingestion.rs`.
+`Enqueue`, `PersistCheckpoint` and `Prune` map to
+`crates/mash-sync/src/delivery.rs`. A sealed job directory is published before
+transmission. `acknowledge` persists the receipt and final source checkpoint
+before removing command files. `Apply` maps to the transaction in
+`crates/mash-sync/src/history/ingestion.rs`. It locks the machine row through
+`HistoryStore::write`, applies the command, and commits its digest-bound receipt
+and delivery sequence together. `Replay` returns the stored receipt for matching
+bytes. Staged messages become canonical through `ingestion/commit.rs` only after
+the source's final count and active scan have been checked.
+
 The model assumes exclusive admission of one client instance and sequence,
 immutable sealed job contents, and successful file/directory persistence before
 enqueue or checkpoint completion. It does not establish those assumptions,
@@ -42,12 +49,52 @@ separate implementation checks and the corresponding existing protocol models.
 The positive configuration checks canonical visibility only at source commit,
 receipt atomicity, payload identity, checkpoint ordering and retention until
 acknowledgement. Under weak fairness of delivery operations, it also checks
-completion after failures stop. Five negative configurations independently
+completion after failures stop. The queue's restart and interruption tests in
+`delivery/tests.rs`, and PostgreSQL receipt/concurrency tests in
+`history/ingestion/tests.rs` and `history/ingestion/concurrency_tests.rs`, check
+the corresponding implementation boundaries. Five negative configurations independently
 exercise premature checkpoints, split receipts, early canonical visibility,
 early queue pruning and conflicting retries. The focused command
 `agent-test bash protocol/check.sh SourceIngestion` checks the positive case
-and all five expected counterexamples. These cases are proposed-contract
-mutations. Matching Rust fault-injection regressions remain required.
+and all five expected counterexamples. The negative configurations deliberately
+change the model's contract. They complement the Rust boundary regressions.
+
+`IngestionForgetting` covers a source already being uploaded when its chat is
+forgotten. `Begin`, `Append` and `Commit` map to the per-machine transactions in
+`history/ingestion/sources.rs` and `history/ingestion/commit.rs`. `Forget` maps to
+`history/forget.rs`, which commits the tombstone and removes canonical history,
+memory evidence and staged bodies. The discarded attempt keeps its counters so
+late chunks can advance delivery and drain the sealed client job. The model
+checks that retained metadata and bodies stay erased and that delivery can
+finish under weak fairness. Its two deliberate mutations retain existing staging
+or accept late bodies. Both must violate `ForgottenStaysErased`.
+`postgres_ingestion_forget_drains_queued_sources_without_resurrection` checks the
+database boundary with messages, attachments, lineage and receipt retries.
+The model abstracts those payloads into a count. It excludes multiple chats,
+physical storage reclamation and Qdrant deletion, which require separate checks.
+
+`SourceCoverage` models three source identities across two providers and a
+restricted time range. It tracks unresolved failures independently of the
+retained rejection table. Rejection, successful source commit or validated
+observation, and authoritative scan completion map to
+`history/ingestion/scans.rs`. A completed authoritative scan may clear only
+absent sources inside its provider and time range. Partial and unrelated scans
+preserve the remaining failures. `history/ingestion/head.rs` includes all retained
+rejections and source interpreter versions when reporting coverage. The model
+starts with any subset of sources carrying an older or unknown interpreter
+version, including the zero version retained by legacy archives. A successful
+current-version source commit or validated observation clears that source's
+version obligation. A complete authoritative scan may also remove an absent
+source inside its scope. The model checks that a successful scan cannot certify
+complete history while a known failure or stale source remains unresolved.
+`SourceCoverageLatestScan` deliberately clears earlier failures at scan start
+and must violate `CompleteHasNoUnresolved`. The PostgreSQL regression
+`postgres_rejected_source_requires_repair_or_complete_in_range_absence` exercises
+repair, narrow scans, other providers and authoritative removal.
+`SourceCoverageRetainedVersions` deliberately ignores retained interpreter
+versions and must violate `CompleteHasCurrentSources`. The model abstracts
+modification timestamps into membership of the scan's scope and interpreter
+versions into current or stale. It omits concurrent machines.
 
 `AnalyticalReports` covers the private report-definition files in
 `insights/src/mash/insights/reports/store.py`. `Acquire` maps to the cross-process
@@ -429,7 +476,7 @@ interleaving to this model: the stopped phase is final for the old runtime.
 
 Source mapping: [runtime.rs](../app/runtime.rs) `Lease::ensure_current`,
 [lib.rs](../crates/mash-mcp/src/lib.rs) `Mash::perform_response` (and `Mash::record_within`,
-which checks after both the gate and local writer admission), and
+which checks after the mutation gate), and
 [cli.rs](../cli/cli.rs) `run_parsed` (with `runtime::restart` from
 [lib.rs](../app/lib.rs) `execute` after it returns). Registry liveness uses held OS locks;
 filesystem metadata identity, lock correctness, successful registration and
@@ -438,6 +485,11 @@ without these checks are outside the contract. The model excludes source data,
 the filesystem's individual metadata reads, process crashes and reads under an
 older schema. Rust tests cover replacement, symlink switching, unverified evidence,
 queued MCP admission and the public CLI watch lifecycle.
+
+Runtime records are scoped by the canonical configuration-file path and contain
+executable identity and build revision. Removing the former SQLite schema field
+and database-based directory leaves the modeled admission and completion
+boundaries unchanged. Configuration isolation has a separate Rust regression.
 
 `RuntimeUpgradeNoGuard.cfg` deliberately removes the admission guard; TLC must
 violate `AdmissionChecked`. This supplements Rust boundary regressions and does
@@ -567,7 +619,7 @@ instead of being discarded), and silver is claimed only when the views cover
 every chat (`synced`) and were built from the head (`current`). `sync_upload`
 writes its uncertified marker under the same lock without dropping recorded
 chats, and starts fresh (deleting documents) only when no compatible views
-exist. Regressions: `qdrant_source_recipe_pinning_rejects_mismatches_and_mixed_retained_vectors`
+exist. Regressions: `qdrant_recipe_switch_fences_old_writers_and_rebuilds_all_retained_chats`
 (partial rebuild after a recipe change is not current) and
 `qdrant_backfill_lanes_assign_ordered_revisions` (lanes finishing in either
 order end current). No model change: these restore the modeled guarantee.

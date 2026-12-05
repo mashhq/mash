@@ -7,6 +7,7 @@ pub use mash_model::{message_context, provider, role, tools};
 pub mod silver;
 pub use mash_storage::silver_query;
 pub use mash_sync::history::analytics;
+pub use mash_sync::history::schema_version as postgres_schema_version;
 
 // View materialization, retrieval models, policies and query-oriented views.
 pub use mash_storage::chat_catalog;
@@ -39,7 +40,6 @@ use mash_model::{Action, AppError, ErrorKind};
 pub use mash_model::{attachments, database_error, platform, progress, redaction, scratch};
 pub use mash_search::{blocking, config};
 pub mod core;
-use mash_storage::export;
 /// Registers the silver text codec on a raw connection, as tests need to read silver directly.
 #[doc(hidden)]
 pub use storage::packed::register as register_silver_codec;

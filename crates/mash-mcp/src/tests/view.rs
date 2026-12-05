@@ -1,75 +1,5 @@
 use super::*;
 
-fn chat(id: &str, messages: &[&str]) -> crate::silver::Chat {
-    crate::silver::Chat {
-        id: id.into(),
-        provider: Provider::Codex,
-        source: crate::silver::SourceIdentity::file(id),
-        claude_lineage: None,
-        origin: mash_silver::subagent::Origin::default(),
-        title_origin: None,
-        timestamp_origins: None,
-        project: None,
-        repository: None,
-        title: Some(format!("{id} title")),
-        created_at: Some(1),
-        updated_at: Some(5),
-        messages: messages
-            .iter()
-            .zip(0_i64..)
-            .map(|(message, ordinal)| crate::silver::NormalizedMessage {
-                id: (*message).into(),
-                ordinal,
-                context: crate::message_context::MessageContext::default(),
-                role: crate::role::Role::User,
-                content: format!("{message} text"),
-                dialogue_text: None,
-                created_at: Some(ordinal + 1),
-                attachments: Vec::new(),
-                tools: crate::tools::Activity::default(),
-            })
-            .collect::<Vec<_>>()
-            .into(),
-    }
-}
-
-async fn client(
-    directory: &std::path::Path,
-) -> rmcp::service::RunningService<rmcp::RoleClient, ()> {
-    client_with(directory, "version = 1\nproviders = {}\n").await
-}
-
-async fn client_with(
-    directory: &std::path::Path,
-    configuration: &str,
-) -> rmcp::service::RunningService<rmcp::RoleClient, ()> {
-    let config = directory.join("config.toml");
-    std::fs::write(&config, configuration).unwrap();
-    let database = directory.join("index.sqlite3");
-    let mut writer = crate::storage::Storage::open_writer(&database).unwrap();
-    writer.begin_silver_scan(Provider::Codex).unwrap();
-    writer
-        .replace_chat(&chat("log-rotation", &["first-message", "second-message"]))
-        .unwrap();
-    writer.replace_chat(&chat("empty-chat", &[])).unwrap();
-    writer.finish_silver_scan(Provider::Codex, true).unwrap();
-    writer.finish_silver_ingestion().unwrap();
-    writer.commit_writer().unwrap();
-    let server = Mash {
-        runtime: None,
-        paths: Arc::new(Paths {
-            config: Some(config),
-            db: Some(database),
-            models_dir: Some(directory.join("models")),
-        }),
-        gate: Arc::default(),
-        model_work: Arc::new(tokio::sync::Semaphore::new(1)),
-    };
-    let (server_io, client_io) = tokio::io::duplex(64 * 1024);
-    tokio::spawn(async move { server.serve(server_io).await.unwrap().waiting().await });
-    ().serve(client_io).await.unwrap()
-}
-
 async fn call(
     client: &rmcp::service::RunningService<rmcp::RoleClient, ()>,
     tool: &'static str,
@@ -87,15 +17,16 @@ async fn call(
 #[tokio::test]
 async fn sdk_list_chats_rows_carry_a_first_message_view_lookup() {
     let directory = tempfile::tempdir().unwrap();
-    let client = client(directory.path()).await;
-    let listed = call(&client, "list_chats", json!({"local": true})).await;
+    let fixture = super::view_fixture::start(directory.path()).await;
+    let client = fixture.client().await;
+    let listed = call(&client, "list_chats", json!({})).await;
     assert_ne!(listed.is_error, Some(true), "{listed:?}");
     let body = listed.structured_content.unwrap();
     let rows = body["chats"].as_array().unwrap();
     let row = |id: &str| rows.iter().find(|row| row["chat_id"] == id).unwrap();
     assert_eq!(
         row("log-rotation")["lookup"],
-        json!({"view": {"id": "first-message"}})
+        json!({"view": {"id": "first-message", "shared": "machine"}})
     );
     assert!(row("log-rotation").get("first_message_id").is_none());
     assert!(row("empty-chat").get("lookup").is_none());
@@ -138,19 +69,15 @@ async fn sdk_list_chats_rows_carry_a_first_message_view_lookup() {
     assert_eq!(whole["omitted_before"], 0, "{whole}");
     assert_eq!(whole["omitted_after"], 0, "{whole}");
     assert!(whole.get("notice").is_none(), "{whole}");
-    let extended = call(
-        &client,
-        "list_chats",
-        json!({"local": true, "detail": "extended"}),
-    )
-    .await;
+    let extended = call(&client, "list_chats", json!({"detail": "extended"})).await;
     let extended = extended.structured_content.unwrap();
     assert!(
         extended["chats"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|row| row["lookup"] == json!({"view": {"id": "first-message"}}))
+            .any(|row| row["lookup"]
+                == json!({"view": {"id": "first-message", "shared": "machine"}}))
     );
 }
 
@@ -158,11 +85,12 @@ async fn sdk_list_chats_rows_carry_a_first_message_view_lookup() {
 #[tokio::test]
 async fn sdk_view_rejects_chat_and_unknown_ids_as_not_found() {
     let directory = tempfile::tempdir().unwrap();
-    let client = client(directory.path()).await;
+    let fixture = super::view_fixture::start(directory.path()).await;
+    let client = fixture.client().await;
     for (id, expected) in [
         ("log-rotation", "\"first-message\""),
         ("empty-chat", "retains no messages"),
-        ("no-such-thing", "not a chat ID"),
+        ("no-such-thing", "view requires a message ID"),
     ] {
         let result = call(&client, "view", json!({"id": id, "context": 10})).await;
         assert_eq!(result.is_error, Some(true), "{id}: {result:?}");
@@ -174,82 +102,70 @@ async fn sdk_view_rejects_chat_and_unknown_ids_as_not_found() {
     }
 }
 
-/// Word search without Qdrant scans the saved history and says so; the
-/// other reading tools keep working too.
+/// Search failure stays explicit while independently available history reads work.
 #[tokio::test]
-async fn sdk_word_search_without_qdrant_scans_the_saved_history() {
+async fn sdk_search_service_failure_does_not_fall_back_to_local_history() {
     let directory = tempfile::tempdir().unwrap();
-    let client = client_with(
-        directory.path(),
-        concat!(
-            "version = 1\nproviders = {}\n",
-            "[views.build]\nrepresentations = 'lexical-only'\n",
-            "[views.query]\nintent = 'exact-mention'\n",
-            "[qdrant]\nurl = 'http://127.0.0.1:9'\ngrpc_url = 'http://127.0.0.1:9'\n",
-        ),
-    )
-    .await;
-    let searched = call(&client, "search", json!({"query": "second text"})).await;
-    assert_ne!(searched.is_error, Some(true), "{searched:?}");
-    let body = searched.structured_content.unwrap();
-    let chats = body["results"].as_array().unwrap();
-    assert_eq!(chats.len(), 1, "{body}");
-    assert_eq!(chats[0]["chat_id"], "log-rotation", "{body}");
-    let notice = body["notice"].as_str().unwrap();
-    assert!(notice.contains("Qdrant is not running"), "{notice}");
-    assert!(notice.contains("`mash qdrant install`"), "{notice}");
-    let missing = call(&client, "search", json!({"query": "absentword"})).await;
-    assert_ne!(missing.is_error, Some(true), "{missing:?}");
-    let listed = call(&client, "list_chats", json!({"local": true})).await;
+    let fixture = super::view_fixture::start(directory.path()).await;
+    let client = fixture.client().await;
+    for query in ["second text", "absentword"] {
+        let searched = call(&client, "search", json!({"query": query})).await;
+        assert_eq!(searched.is_error, Some(true), "{searched:?}");
+        let body = searched.structured_content.unwrap();
+        assert!(body.get("results").is_none(), "{body}");
+        assert!(
+            body["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("unavailable"),
+            "{body}"
+        );
+    }
+    let listed = call(&client, "list_chats", json!({})).await;
     assert_ne!(listed.is_error, Some(true), "{listed:?}");
     let viewed = call(&client, "view", json!({"id": "first-message"})).await;
     assert_ne!(viewed.is_error, Some(true), "{viewed:?}");
+    assert!(!directory.path().join("index.sqlite3").exists());
 }
 
-/// P1 S-002: configured but not indexed yet, `list_chats` and search point to
-/// `mash index` and the Qdrant it needs, not back to `mash init`.
+/// An empty service is a valid result before the first upload.
 #[tokio::test]
-async fn sdk_reads_before_the_first_index_name_index_and_qdrant() {
+async fn sdk_reads_before_the_first_upload_return_empty_service_results() {
     let directory = tempfile::tempdir().unwrap();
-    let config = directory.path().join("config.toml");
-    std::fs::write(
-        &config,
-        "version = 1\nproviders = {}\n[qdrant]\nurl = 'http://127.0.0.1:9'\ngrpc_url = 'http://127.0.0.1:9'\n",
-    )
-    .unwrap();
-    let server = Mash {
-        runtime: None,
-        paths: Arc::new(Paths {
-            config: Some(config),
-            db: Some(directory.path().join("index.sqlite3")),
-            models_dir: Some(directory.path().join("models")),
-        }),
-        gate: Arc::default(),
-        model_work: Arc::new(tokio::sync::Semaphore::new(1)),
-    };
-    let (server_io, client_io) = tokio::io::duplex(64 * 1024);
-    tokio::spawn(async move { server.serve(server_io).await.unwrap().waiting().await });
-    let client = ().serve(client_io).await.unwrap();
-    for (tool, arguments) in [
-        ("list_chats", json!({"local": true})),
+    let router = axum::Router::new()
+        .route(
+            "/v1/chats",
+            axum::routing::post(|| async {
+                axum::Json(crate::chat_catalog::Page {
+                    chats: Vec::new(),
+                    next_offset: None,
+                })
+            }),
+        )
+        .route(
+            "/v1/search",
+            axum::routing::post(|| async {
+                axum::Json(crate::shared::protocol::Candidates {
+                    lexical: Vec::new(),
+                    semantic: Vec::new(),
+                    documents: Vec::new(),
+                })
+            }),
+        );
+    let fixture = service::Fixture::start(directory.path(), router, "").await;
+    let client = fixture.client().await;
+    for (tool, arguments, field) in [
+        ("list_chats", json!({}), "chats"),
         (
             "search",
             json!({"query": "rotation", "intent": "exact-mention"}),
+            "results",
         ),
     ] {
         let result = call(&client, tool, arguments).await;
-        assert_eq!(result.is_error, Some(true), "{tool}: {result:?}");
-        let error = &result.structured_content.unwrap()["error"];
-        assert_eq!(error["kind"], "database-missing", "{tool}: {error}");
-        assert_eq!(error["recommended_action"], "index", "{tool}: {error}");
-        let message = error["message"].as_str().unwrap();
-        for part in [
-            "Mash is configured, but nothing is indexed yet",
-            "Run `mash index`",
-            "needs Qdrant at http://127.0.0.1:9",
-        ] {
-            assert!(message.contains(part), "{tool}: {message}");
-        }
-        assert!(!message.contains("mash init"), "{tool}: {message}");
+        assert_ne!(result.is_error, Some(true), "{tool}: {result:?}");
+        let body = result.structured_content.unwrap();
+        assert_eq!(body[field], json!([]), "{tool}: {body}");
     }
+    assert!(!directory.path().join("index.sqlite3").exists());
 }

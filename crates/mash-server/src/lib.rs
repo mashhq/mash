@@ -16,6 +16,7 @@ use axum::{Router, middleware};
 mod admin;
 mod admission;
 mod analytics;
+mod archive;
 mod attachments;
 mod chats;
 mod contexts;
@@ -30,17 +31,15 @@ mod routes;
 #[cfg(test)]
 use routes::document;
 use routes::router;
-pub mod setup;
 
 use mash_app::shared::server::{Identity, configuration, store};
 use mash_app::shared::{self, protocol};
 use mash_app::{
-    blocking, chat_catalog, config, observability, records, remote, silver_query, storage,
-    write_json,
+    blocking, chat_catalog, config, observability, records, silver_query, storage, write_json,
 };
 #[cfg(test)]
 use mash_app::{core, openapi, search_filter, search_results, semantic, views};
-use mash_model::{AppError, platform, progress, redaction};
+use mash_model::{AppError, progress, redaction};
 #[cfg(test)]
 use mash_model::{message_context, provider, role, tools};
 use store::Store;
@@ -177,7 +176,10 @@ async fn authorize_inner(app: App, mut request: Request, next: Next) -> Response
         }
     }
     request.extensions_mut().insert(identity.clone());
-    let timeout = if request.uri().path() == "/v1/ingestion" {
+    let timeout = if matches!(
+        request.uri().path(),
+        "/v1/ingestion" | "/v1/archive" | "/v1/archive/import"
+    ) {
         Duration::from_mins(30)
     } else {
         Duration::from_secs(600)
@@ -348,11 +350,13 @@ async fn chat_page(
     }
     Ok(Json(window))
 }
-pub(crate) use machines::node_name;
 pub use machines::{add_admin, add_node, retire, revoke_admin};
 
 mod serve;
 pub use serve::{Activation, run};
+
+#[cfg(feature = "test-support")]
+pub mod test_support;
 
 #[cfg(test)]
 mod tests;

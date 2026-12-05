@@ -88,10 +88,10 @@ impl Cli {
             Command::ListChats {
                 input,
                 local,
-                shared,
+                shared: _,
                 diagnostics,
             } => {
-                crate::core::validate_chat_request(&input, local, shared)?;
+                input.validate()?;
                 let mut input = input;
                 if local {
                     let config = crate::config::load(paths.config.as_deref())?;
@@ -246,15 +246,7 @@ impl Cli {
                 }
             }
             Command::Export { directory } => Operation::ExportSilver { directory },
-            Command::Import {
-                directory,
-                into,
-                keep_identity,
-            } => Operation::ImportSilver {
-                directory,
-                database: into,
-                keep_identity,
-            },
+            Command::Import { directory } => Operation::ImportSilver { directory },
             Command::Models {
                 command: ModelsCommand::Install,
             } => Operation::ModelsInstall,

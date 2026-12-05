@@ -6,15 +6,23 @@ async fn qdrant_sdk_outputs_mask_credentials_in_view_discovery_and_search() {
     let chats = root.path().join("chats");
     std::fs::create_dir(&chats).unwrap();
     std::fs::write(chats.join("session.jsonl"), "{\"type\":\"user\",\"sessionId\":\"session\",\"uuid\":\"message\",\"message\":{\"role\":\"user\",\"content\":\"credentialneedle password=\\\"hunter2\\\"\"}}\n").unwrap();
+    let backend = mash_server::test_support::Service::start(root.path()).await;
     let config = root.path().join("node.toml");
-    std::fs::write(&config, format!("version=1\n[providers.claude-code]\nroots=['{}']\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n", chats.display())).unwrap();
-    let qdrant_url = crate::views::local::test_support::configure(&config);
+    std::fs::write(
+        &config,
+        format!(
+            "{}\n[providers.claude-code]\nroots=['{}']\n",
+            backend.configuration().replace("providers={}\n", ""),
+            chats.display()
+        ),
+    )
+    .unwrap();
     let configuration = crate::config::load(Some(&config)).unwrap();
     let mash = Mash {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(root.path().join("index.sqlite3")),
+            db: None,
             models_dir: Some(root.path().join("models")),
         }),
         gate: Arc::default(),
@@ -26,10 +34,10 @@ async fn qdrant_sdk_outputs_mask_credentials_in_view_discovery_and_search() {
     let server = serving.await.unwrap();
     let mut message_id = String::new();
     for (tool, arguments) in [
-        ("index", json!({})),
+        ("index", json!({"all_history":true})),
         ("view", json!({"id":"message"})),
-        ("list_chats", json!({"local":true})),
-        ("search", json!({"query":"credentialneedle","local":true})),
+        ("list_chats", json!({})),
+        ("search", json!({"query":"credentialneedle"})),
     ] {
         let arguments = if tool == "view" {
             json!({"id":message_id})
@@ -47,10 +55,15 @@ async fn qdrant_sdk_outputs_mask_credentials_in_view_discovery_and_search() {
         let output = serde_json::to_string(&result).unwrap();
         assert!(!output.contains("hunter2"));
         if tool == "index" {
-            message_id = rusqlite::Connection::open(root.path().join("index.sqlite3"))
-                .unwrap()
-                .query_row("SELECT id FROM messages LIMIT 1", [], |row| row.get(0))
+            let catalog = crate::shared::catalog(configuration.shared.as_ref().unwrap())
+                .await
                 .unwrap();
+            assert!(
+                !catalog.is_empty(),
+                "index result {output}, providers {:?}",
+                configuration.providers
+            );
+            message_id = catalog[0].first_message_id.clone().unwrap();
         }
         if tool != "index" {
             assert!(
@@ -61,9 +74,5 @@ async fn qdrant_sdk_outputs_mask_credentials_in_view_discovery_and_search() {
     }
     client.cancel().await.unwrap();
     server.waiting().await.unwrap();
-    let local =
-        crate::views::local::Local::open(&root.path().join("index.sqlite3"), &configuration)
-            .await
-            .unwrap();
-    crate::views::local::test_support::cleanup(&local, &qdrant_url).await;
+    backend.cleanup().await;
 }

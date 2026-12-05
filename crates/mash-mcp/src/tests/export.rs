@@ -1,71 +1,114 @@
 use super::*;
 
-#[tokio::test]
-async fn sdk_export_import_is_model_free_and_keeps_the_sessions_database() {
-    let root = tempfile::tempdir().unwrap();
-    let db = root.path().join("original.sqlite3");
-    let mut writer = crate::storage::Storage::open_writer(&db).unwrap();
-    writer.finish_silver_ingestion().unwrap();
-    writer.commit_writer().unwrap();
-    drop(writer);
-    let config = root.path().join("node.toml");
-    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
+async fn client(paths: Paths) -> rmcp::service::RunningService<rmcp::RoleClient, ()> {
     let mash = Mash {
         runtime: None,
-        paths: Arc::new(Paths {
-            config: Some(config),
-            db: Some(db.clone()),
-            models_dir: Some(root.path().join("missing-models")),
-        }),
+        paths: Arc::new(paths),
         gate: Arc::default(),
         model_work: Arc::new(tokio::sync::Semaphore::new(0)),
     };
     let (server_io, client_io) = tokio::io::duplex(64 * 1024);
-    let serving = tokio::spawn(async move { mash.serve(server_io).await.unwrap() });
-    let client = ().serve(client_io).await.unwrap();
-    let server = serving.await.unwrap();
-    let export = root.path().join("export");
-    let imported = root.path().join("imported.sqlite3");
-    for (name, args) in [
-        ("export_silver", json!({"directory":export})),
-        (
-            "import_silver",
-            json!({"directory":export,"database":imported}),
+    tokio::spawn(async move { mash.serve(server_io).await.unwrap().waiting().await });
+    ().serve(client_io).await.unwrap()
+}
+
+async fn archive(
+    client: &rmcp::service::RunningService<rmcp::RoleClient, ()>,
+    name: &'static str,
+    directory: &std::path::Path,
+) -> CallToolResult {
+    tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        client.call_tool(
+            CallToolRequestParams::new(name)
+                .with_arguments(json!({"directory":directory}).as_object().unwrap().clone()),
         ),
-    ] {
-        let result = tokio::time::timeout(
-            // Export/import includes durable filesystem writes; this checks that
-            // the zero model permit cannot block it, not a five-second latency SLA.
-            std::time::Duration::from_secs(30),
-            client.call_tool(
-                CallToolRequestParams::new(name).with_arguments(args.as_object().unwrap().clone()),
-            ),
-        )
-        .await
-        .unwrap()
-        .unwrap();
-        assert_ne!(result.is_error, Some(true), "{result:?}");
-        let text = &result.content[0].as_text().unwrap().text;
-        assert!(text.starts_with("Mash silver"));
-        if name == "import_silver" {
-            assert!(text.contains("Search ready: false"));
-            assert!(text.contains("rebuild-local-views"));
-        }
+    )
+    .await
+    .unwrap()
+    .unwrap()
+}
+
+#[tokio::test]
+async fn sdk_archive_roundtrip_is_model_free_and_preserves_service_history() {
+    let source = tempfile::tempdir().unwrap();
+    let target = tempfile::tempdir().unwrap();
+    let (first, paths) = super::workflows::decision_history(source.path()).await;
+    let second = mash_server::test_support::Service::start(target.path()).await;
+    let config = target.path().join("node.toml");
+    std::fs::write(&config, second.configuration()).unwrap();
+    let source_client = client(paths).await;
+    let target_client = client(Paths {
+        config: Some(config),
+        db: Some(target.path().join("unused.sqlite3")),
+        models_dir: Some(target.path().join("missing-models")),
+    })
+    .await;
+    let directory = source.path().join("archive");
+    let exported = archive(&source_client, "export_silver", &directory).await;
+    assert_ne!(exported.is_error, Some(true), "{exported:?}");
+    assert!(
+        exported.content[0]
+            .as_text()
+            .unwrap()
+            .text
+            .starts_with("Mash history exported")
+    );
+    let exported = exported.structured_content.unwrap();
+    assert_eq!(exported["manifest"]["chats"], 1);
+    assert_eq!(exported["manifest"]["messages"], 4);
+    assert_eq!(
+        archive(&source_client, "export_silver", &directory)
+            .await
+            .is_error,
+        Some(true)
+    );
+    assert_eq!(
+        archive(&source_client, "import_silver", &directory)
+            .await
+            .is_error,
+        Some(true)
+    );
+    let imported = archive(&target_client, "import_silver", &directory).await;
+    assert_ne!(imported.is_error, Some(true), "{imported:?}");
+    assert!(
+        imported.content[0]
+            .as_text()
+            .unwrap()
+            .text
+            .contains("Search ready: true")
+    );
+    let imported = imported.structured_content.unwrap();
+    assert_eq!(imported["receipt"]["chats"], 1);
+    assert_eq!(imported["receipt"]["messages"], 4);
+    let replayed = archive(&target_client, "import_silver", &directory).await;
+    assert_ne!(replayed.is_error, Some(true), "{replayed:?}");
+    assert_eq!(
+        replayed.structured_content.unwrap()["receipt"],
+        imported["receipt"]
+    );
+    for client in [&source_client, &target_client] {
+        let response = client
+            .call_tool(
+                CallToolRequestParams::new("view").with_arguments(
+                    json!({"id":"message-2","context":0})
+                        .as_object()
+                        .unwrap()
+                        .clone(),
+                ),
+            )
+            .await
+            .unwrap();
+        assert_ne!(response.is_error, Some(true), "{response:?}");
+        assert_eq!(
+            response.structured_content.unwrap()["messages"][0]["content"],
+            "Yes, let's use Qdrant."
+        );
     }
-    let result = client
-        .call_tool(
-            CallToolRequestParams::new("import_silver").with_arguments(
-                json!({"directory":export,"database":db})
-                    .as_object()
-                    .unwrap()
-                    .clone(),
-            ),
-        )
-        .await
-        .unwrap();
-    assert_eq!(result.is_error, Some(true));
-    assert!(crate::storage::Storage::open_silver(&db).is_ok());
-    assert!(crate::storage::Storage::open_silver(&imported).is_ok());
-    client.cancel().await.unwrap();
-    server.waiting().await.unwrap();
+    assert!(!target.path().join("unused.sqlite3").exists());
+    assert!(!target.path().join("missing-models").exists());
+    source_client.cancel().await.unwrap();
+    target_client.cancel().await.unwrap();
+    first.cleanup().await;
+    second.cleanup().await;
 }

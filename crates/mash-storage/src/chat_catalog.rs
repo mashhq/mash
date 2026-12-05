@@ -80,7 +80,7 @@ pub struct Request {
     #[arg(long)]
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub exclude_subagents: bool,
-    /// Exclude the caller's published copy, for combined local/shared discovery.
+    /// Exclude the caller's machine from the results.
     #[arg(skip)]
     pub exclude_self: bool,
 }
