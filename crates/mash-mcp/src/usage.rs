@@ -8,7 +8,7 @@
 use std::future::Future;
 use std::sync::OnceLock;
 
-use mash_app::core::{self, Paths};
+use mash_app::core::Paths;
 use mash_app::usage::{self, Outcome, Started, Surface};
 use rmcp::model::{CallToolRequestParams, CallToolResponse, ContentBlock};
 
@@ -80,8 +80,9 @@ where
             row.error_message = Some(error.message.to_string());
         }
     }
-    let database = paths.db.clone().unwrap_or_else(core::default_database_path);
-    usage::record(&database, row);
+    if let Ok(configuration) = paths.configuration() {
+        usage::record(&configuration, row);
+    }
     response
 }
 

@@ -1,5 +1,5 @@
 //! Mash's local usage log: one row for every tool or command call, with its
-//! arguments, outcome and timing, in `usage.sqlite3` beside the index.
+//! arguments, outcome and timing, in `usage.sqlite3` beside the configuration.
 //!
 //! Each surface records its own calls once, at its boundary: the CLI for each
 //! command it runs, the MCP server for each tool call, the dashboard for each
@@ -24,7 +24,7 @@ mod writer;
 pub use store::{clear, enabled, set_enabled};
 pub use trace::{Details, Trace};
 
-/// The file name of the log, beside the index it records calls against.
+/// The file name of the log, beside the client configuration.
 pub const FILE_NAME: &str = "usage.sqlite3";
 
 /// Where a call came from.
@@ -213,22 +213,22 @@ pub fn result_count(response: &Response) -> Option<u64> {
     u64::try_from(length).ok()
 }
 
-/// The log that sits beside `database`.
+/// The log beside the selected client configuration.
 #[must_use]
-pub fn path_for(database: &Path) -> PathBuf {
-    database.with_file_name(FILE_NAME)
+pub fn path_for(configuration: &Path) -> PathBuf {
+    configuration.with_file_name(FILE_NAME)
 }
 
-/// Queue `call` for the log beside `database`. Never blocks and never fails:
+/// Queue `call` for the log beside `configuration`. Never blocks and never fails:
 /// a call that cannot be queued is dropped and counted. `MASH_USAGE=0` turns
 /// recording off for the whole process (the per-log setting is
 /// [`set_enabled`]).
-pub fn record(database: &Path, mut call: Call) {
+pub fn record(configuration: &Path, mut call: Call) {
     if off_by_environment() {
         return;
     }
     scrub(&mut call);
-    writer::submit(path_for(database), call);
+    writer::submit(path_for(configuration), call);
 }
 
 /// Wait up to `timeout` for every queued call to be written. Processes call

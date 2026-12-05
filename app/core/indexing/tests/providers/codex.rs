@@ -35,7 +35,6 @@ async fn core_retrieves_native_codex_completed_and_mixed_dialogue() {
         .unwrap();
         let paths = Paths {
             config: Some(config),
-            db: None,
             models_dir: Some(models),
         };
         crate::core::execute(Request {

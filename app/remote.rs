@@ -592,7 +592,6 @@ fn arguments(
     let mut arguments = vec![plain(exe)?];
     for (flag, path) in [
         ("--config", &paths.config),
-        ("--db", &paths.db),
         ("--models-dir", &paths.models_dir),
     ] {
         if let Some(path) = path {

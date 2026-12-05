@@ -46,7 +46,6 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
         .unwrap();
         let paths = Paths {
             config: Some(config.clone()),
-            db: None,
             models_dir: Some(models),
         };
         crate::core::execute(Request {

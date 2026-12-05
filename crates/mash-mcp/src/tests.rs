@@ -129,7 +129,6 @@ async fn typed_search_requests_validate_before_touching_models_or_storage() {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(database.clone()),
             models_dir: Some(models.clone()),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -233,7 +232,6 @@ async fn qdrant_indexing_streams_correlated_progress_before_the_tool_result() {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(database.clone()),
             models_dir: Some(models.clone()),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),

@@ -52,7 +52,7 @@ pub(in crate::core) async fn status(
         uploads,
         upload_error,
         coverage,
-        watcher: crate::watch::service(&queue),
+        watcher: crate::watch::service(&configuration.path),
         configuration: configuration.status(),
     })
 }

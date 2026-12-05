@@ -28,7 +28,6 @@ async fn core_searches_native_antigravity_messages_and_threads_with_real_models(
     .unwrap();
     let paths = Paths {
         config: Some(config),
-        db: None,
         models_dir: Some(models),
     };
     crate::core::execute(Request {

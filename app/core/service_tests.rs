@@ -17,7 +17,6 @@ fn paths(root: &std::path::Path, address: std::net::SocketAddr) -> Paths {
     .unwrap();
     Paths {
         config: Some(config),
-        db: Some(root.join("unused.sqlite3")),
         models_dir: Some(root.join("absent-models")),
     }
 }
@@ -70,7 +69,7 @@ async fn service_core_reads_own_machine_and_preserves_chat_window() {
         assert_eq!(result.messages[0].id, "message");
         assert!(result.notice.is_some());
     }
-    assert!(!paths.db.unwrap().exists());
+    assert!(!root.path().join("ingestion").exists());
     let received = requests.lock().unwrap();
     assert_eq!(received[0]["node_id"], "machine");
     assert_eq!(received[1]["node_id"], "other-machine");
@@ -107,7 +106,6 @@ async fn service_core_outage_fails_reads_search_and_forget_without_local_state()
             .is_err()
         );
     }
-    assert!(!paths.db.unwrap().exists());
     assert!(!root.path().join("ingestion").exists());
     server.abort();
 }
@@ -237,6 +235,6 @@ async fn service_core_word_search_keeps_machine_identity_and_released_lookup() {
     assert_eq!(retrieval["items_out"], 1);
     assert_eq!(retrieval["filters_before_limit"], true);
     assert_eq!(requests.lock().unwrap()[0]["exclude_self"], false);
-    assert!(!paths.db.unwrap().exists());
+    assert!(!root.path().join("ingestion").exists());
     server.abort();
 }

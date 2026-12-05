@@ -30,7 +30,6 @@ async fn real_models_thread_discovery_and_scoped_messages() {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: None,
             models_dir: Some(models),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),

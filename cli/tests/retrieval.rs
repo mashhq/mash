@@ -46,6 +46,19 @@ async fn exact_cli_thread_excerpts_show_the_literal_and_preserve_canonical_view(
         "0",
     ]);
     assert_eq!(viewed["messages"][0]["content"], content);
+    for option in ["--node", "--shared"] {
+        let selected = fixture.json(&[
+            "view",
+            anchor["message_id"].as_str().unwrap(),
+            option,
+            &fixture.service.identity.node_id,
+        ]);
+        assert_eq!(selected["messages"], viewed["messages"]);
+    }
+    assert_eq!(
+        fixture.json(&["memory", "--all-machines"]),
+        fixture.json(&["memory", "--shared"])
+    );
     let diagnosed = fixture.json(&[
         "search",
         "if",

@@ -5,13 +5,12 @@ async fn invalid_fusion_overrides_bypass_busy_model_work_and_leave_paths_untouch
     let root = tempfile::tempdir().unwrap();
     let config = root.path().join("node.toml");
     std::fs::write(&config, "version=1\nproviders={}\n[server]\napi_url='http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='PATH'\n").unwrap();
-    let database = root.path().join("missing.sqlite3");
+    let queue = root.path().join("ingestion");
     let models = root.path().join("missing-models");
     let server = Mash {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(database.clone()),
             models_dir: Some(models.clone()),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -67,7 +66,7 @@ async fn invalid_fusion_overrides_bypass_busy_model_work_and_leave_paths_untouch
     .unwrap();
     assert_eq!(result.is_error, Some(true));
     assert_eq!(result.structured_content.unwrap()["error"]["kind"], "usage");
-    assert!(!database.exists());
+    assert!(!queue.exists());
     assert!(!models.exists());
 }
 
@@ -102,7 +101,6 @@ async fn semantic_search_checks_service_capabilities_before_busy_model_admission
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(root.path().join("absent.sqlite3")),
             models_dir: Some(root.path().join("absent-models")),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -117,7 +115,7 @@ async fn semantic_search_checks_service_capabilities_before_busy_model_admission
     .await
     .unwrap();
     assert_eq!(result.structured_content.unwrap()["error"]["kind"], "usage");
-    assert!(!root.path().join("absent.sqlite3").exists());
+    assert!(!root.path().join("ingestion").exists());
     assert!(!root.path().join("absent-models").exists());
 }
 
@@ -153,7 +151,6 @@ pub(super) async fn indexed_fixture()
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: None,
             models_dir: Some(models),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),

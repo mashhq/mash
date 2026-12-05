@@ -237,7 +237,6 @@ mod tests {
         std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
         let paths = Paths {
             config: Some(config),
-            db: Some(directory.path().join("index.sqlite3")),
             ..Paths::default()
         };
         let lease = crate::runtime::Lease::fixture(&paths, &executable);

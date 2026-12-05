@@ -5,10 +5,9 @@ async fn superseded_mcp_checks_admission_after_the_mutation_gate() {
     let root = tempfile::tempdir().unwrap();
     let executable = root.path().join("mash");
     std::fs::write(&executable, "running").unwrap();
-    let database = root.path().join("index.sqlite3");
+    let queue = root.path().join("ingestion");
     let paths = Paths {
         config: Some(root.path().join("node.toml")),
-        db: Some(database.clone()),
         ..Paths::default()
     };
     let lease = crate::runtime::Lease::fixture(&paths, &executable);
@@ -27,7 +26,7 @@ async fn superseded_mcp_checks_admission_after_the_mutation_gate() {
     drop(guard);
     let error = operation.await.unwrap_err();
     assert!(error.error.message.contains("executable was replaced"));
-    assert!(!database.exists());
+    assert!(!queue.exists());
     let help = server
         .help(Parameters(crate::guidance::Help {
             tool: None,
@@ -43,10 +42,9 @@ async fn record_waits_boundedly_for_mutation_admission_and_rechecks_the_runtime(
     let root = tempfile::tempdir().unwrap();
     let executable = root.path().join("mash");
     std::fs::write(&executable, "running").unwrap();
-    let database = root.path().join("index.sqlite3");
+    let queue = root.path().join("ingestion");
     let paths = Paths {
         config: Some(root.path().join("node.toml")),
-        db: Some(database.clone()),
         ..Paths::default()
     };
     let lease = crate::runtime::Lease::fixture(&paths, &executable);
@@ -91,5 +89,5 @@ async fn record_waits_boundedly_for_mutation_admission_and_rechecks_the_runtime(
         .unwrap()
         .unwrap_err();
     assert!(error.error.message.contains("executable was replaced"));
-    assert!(!database.exists());
+    assert!(!queue.exists());
 }

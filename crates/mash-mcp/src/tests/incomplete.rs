@@ -44,7 +44,6 @@ async fn unavailable_service_refuses_index_without_claiming_completion() {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(dir.path().join("index.sqlite3")),
             models_dir: Some(models),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -97,7 +96,6 @@ async fn qdrant_partial_indexing_streams_retry_status_before_mcp_error_and_recov
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(dir.path().join("index.sqlite3")),
             models_dir: Some(models),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -192,7 +190,6 @@ async fn mcp_status_reports_unreachable_service() {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(dir.path().join("index.sqlite3")),
             models_dir: Some(dir.path().join("models")),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),

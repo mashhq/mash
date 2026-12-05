@@ -59,7 +59,6 @@ pub(super) async fn decision_history(
         backend,
         Paths {
             config: Some(config),
-            db: None,
             models_dir: Some(root.join("missing-models")),
         },
     )

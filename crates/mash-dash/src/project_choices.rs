@@ -2,7 +2,7 @@
 //! dashboard's project lists, and which are hidden from them.
 //!
 //! The choices belong to the dashboard, not to a browser: they are kept in a
-//! small file beside the index this dashboard reads, so they follow the reader
+//! small file beside this dashboard's configuration, so they follow the reader
 //! from a laptop to a phone. Like the settings, they can be changed on the
 //! machine itself, or from a dashboard started with a services configuration
 //! and therefore behind its access token; anyone else who can open the
@@ -67,21 +67,19 @@ fn editable(state: &Dash) -> bool {
     state.loopback || state.services.managed()
 }
 
-/// The file the choices live in: beside the index this dashboard reads.
-fn file(state: &Dash) -> PathBuf {
-    let database = state
+/// Project choices live beside this dashboard's configuration.
+fn file(state: &Dash) -> Result<PathBuf, AppError> {
+    Ok(state
         .paths
-        .db
-        .clone()
-        .unwrap_or_else(mash_app::core::default_database_path);
-    database.with_file_name("dashboard-projects.json")
+        .configuration()?
+        .with_file_name("dashboard-projects.json"))
 }
 
 async fn read(State(state): State<Arc<Dash>>) -> Response {
     let path = file(&state);
     let editable = editable(&state);
     answer(
-        tokio::task::spawn_blocking(move || load(&path))
+        tokio::task::spawn_blocking(move || load(&path?))
             .await
             .unwrap_or_else(|_| Err(AppError::internal("read project choices"))),
         editable,
@@ -110,7 +108,7 @@ async fn change(
     answer(
         tokio::task::spawn_blocking(move || {
             let choices = settle(choices)?;
-            save(&path, &choices)?;
+            save(&path?, &choices)?;
             Ok(choices)
         })
         .await

@@ -240,7 +240,6 @@ fn public_index_flags_validate_before_database_or_scanning() {
 #[test]
 fn ssh_options_are_rejected_and_service_access_requires_configuration() {
     for args in [
-        vec!["view", "id", "--node", "remote"],
         vec!["search", "--federation-request"],
         vec!["view", "--federation-request"],
         vec!["--local-node", "node", "status"],
@@ -262,7 +261,11 @@ fn ssh_options_are_rejected_and_service_access_requires_configuration() {
 "#,
     )
     .expect("config");
-    for args in [vec!["search", "q"], vec!["view", "id"]] {
+    for args in [
+        vec!["search", "q"],
+        vec!["view", "id"],
+        vec!["view", "id", "--node", "remote"],
+    ] {
         let output = Command::cargo_bin("mash")
             .expect("binary")
             .env("HOME", dir.path())

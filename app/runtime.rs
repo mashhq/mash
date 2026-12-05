@@ -117,11 +117,8 @@ impl StartedExecutable {
     }
 }
 
-fn directory(paths: &Paths) -> Result<PathBuf, AppError> {
-    let configuration = match &paths.config {
-        Some(path) => path.clone(),
-        None => crate::config::default_path()?,
-    };
+pub(crate) fn directory(paths: &Paths) -> Result<PathBuf, AppError> {
+    let configuration = paths.configuration()?;
     let configuration = if configuration.is_absolute() {
         configuration
     } else {

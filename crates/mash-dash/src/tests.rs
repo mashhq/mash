@@ -542,10 +542,9 @@ fn known_assets_get_their_media_types() {
 async fn setup_runs_only_where_the_dashboard_is_private_and_against_the_file_it_showed() {
     let directory = tempfile::tempdir().unwrap();
     let config = directory.path().join("config.toml");
-    // An index of its own, so its usage log stays in this test's directory.
+    // A configuration of its own keeps the usage log in this test's directory.
     let paths = crate::core::Paths {
         config: Some(config.clone()),
-        db: Some(directory.path().join("index.sqlite3")),
         ..crate::core::Paths::default()
     };
     let mut addresses = Vec::new();
@@ -658,10 +657,9 @@ async fn settings_are_changed_only_where_the_dashboard_is_private() {
         ),
     )
     .unwrap();
-    // An index of its own, so its usage log stays in this test's directory.
+    // A configuration of its own keeps the usage log in this test's directory.
     let paths = crate::core::Paths {
         config: Some(config.clone()),
-        db: Some(directory.path().join("index.sqlite3")),
         ..crate::core::Paths::default()
     };
     let mut addresses = Vec::new();
@@ -755,10 +753,10 @@ async fn settings_are_changed_only_where_the_dashboard_is_private() {
 }
 
 #[tokio::test]
-async fn project_choices_are_kept_beside_the_index_and_changed_only_where_private() {
+async fn project_choices_are_kept_beside_configuration_and_changed_only_where_private() {
     let directory = tempfile::tempdir().unwrap();
     let paths = crate::core::Paths {
-        db: Some(directory.path().join("index.sqlite3")),
+        config: Some(directory.path().join("config.toml")),
         ..crate::core::Paths::default()
     };
     let mut addresses = Vec::new();

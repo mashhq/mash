@@ -22,7 +22,6 @@ async fn qdrant_sdk_outputs_mask_credentials_in_view_discovery_and_search() {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: None,
             models_dir: Some(root.path().join("models")),
         }),
         gate: Arc::default(),

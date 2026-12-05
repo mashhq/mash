@@ -133,18 +133,11 @@ fn service_owns_view_rebuilds_and_retired_local_flags_are_rejected() {
 #[test]
 fn opt_in_tracing_preserves_cli_json_and_excludes_configured_paths() {
     let directory = tempfile::tempdir().unwrap();
-    let config = directory.path().join("config.toml");
-    let database = directory.path().join("private-database-canary");
+    let config = directory.path().join("private-configuration-canary.toml");
     std::fs::write(&config, "version = 1\nproviders = {}\n").unwrap();
     for enabled in [false, true] {
         let mut command = Command::cargo_bin("mash").unwrap();
-        command.args([
-            "--config",
-            config.to_str().unwrap(),
-            "--db",
-            database.to_str().unwrap(),
-            "status",
-        ]);
+        command.args(["--config", config.to_str().unwrap(), "status"]);
         if enabled {
             command.env("MASH_TRACE", "1");
         } else {
@@ -155,7 +148,7 @@ fn opt_in_tracing_preserves_cli_json_and_excludes_configured_paths() {
         let status: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(status["ready"], false);
         let diagnostics = String::from_utf8(output.stderr).unwrap();
-        assert!(!diagnostics.contains("private-database-canary"));
+        assert!(!diagnostics.contains("private-configuration-canary"));
         if enabled {
             assert!(diagnostics.contains("request_id"));
             for line in diagnostics.lines() {
@@ -221,7 +214,6 @@ fn informational_flags_succeed_without_initializing_application_resources() {
         let output = Command::cargo_bin("mash")
             .unwrap()
             .args(["--config", missing.to_str().unwrap()])
-            .args(["--db", missing.to_str().unwrap()])
             .args(["--models-dir", missing.to_str().unwrap()])
             .args(&arguments)
             .env_remove("MASH_TRACE")

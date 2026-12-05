@@ -216,7 +216,6 @@ fn command(agent: Agent, directory: &Path, paths: &Paths) -> Result<Command, App
     let mut args = Vec::<String>::new();
     for (flag, path) in [
         ("--config", &paths.config),
-        ("--db", &paths.db),
         ("--models-dir", &paths.models_dir),
     ] {
         if let Some(path) = path {

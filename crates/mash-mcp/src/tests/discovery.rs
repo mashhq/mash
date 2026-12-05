@@ -58,7 +58,6 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(dir.path().join("missing.sqlite3")),
             models_dir: Some(dir.path().join("models")),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -176,7 +175,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             .starts_with("Mash status")
     );
     let body = status.structured_content.as_ref().unwrap().clone();
-    assert_eq!(body["ready"], true);
+    assert_eq!(body["ready"], false, "this machine has not indexed yet");
     assert_eq!(body["server"]["state"], "ready");
     assert!(body.get("local_artifacts").is_none());
     assert_eq!(status.structured_content.as_ref(), Some(&body));

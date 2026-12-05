@@ -47,10 +47,6 @@ pub(crate) struct Cli {
     #[arg(long, global = true, value_name = "PATH")]
     config: Option<PathBuf>,
 
-    /// Canonical mash SQLite database.
-    #[arg(long, global = true, value_name = "PATH")]
-    db: Option<PathBuf>,
-
     /// Semantic model asset directory [default: ~/.mash/models].
     #[arg(long, global = true, value_name = "PATH")]
     models_dir: Option<PathBuf>,
@@ -144,7 +140,6 @@ where
     if matches!(cli.command, Command::Dash { .. }) {
         let paths = Paths {
             config: cli.config,
-            db: cli.db,
             models_dir: cli.models_dir,
         };
         dash(&runtime, paths, cli.command)?;
@@ -152,7 +147,6 @@ where
     } else if let Command::Mcp { lean } = cli.command {
         let paths = Paths {
             config: cli.config,
-            db: cli.db,
             models_dir: cli.models_dir,
         };
         let offered = if lean {

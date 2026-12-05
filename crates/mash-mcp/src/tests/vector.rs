@@ -10,7 +10,6 @@ async fn invalid_vector_overrides_bypass_models_and_service_requests() {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: None,
             models_dir: Some(models.clone()),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),

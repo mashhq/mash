@@ -46,7 +46,6 @@ impl Cli {
     pub(super) fn paths(&self) -> Paths {
         Paths {
             config: self.config.clone(),
-            db: self.db.clone(),
             models_dir: self.models_dir.clone(),
         }
     }
@@ -261,11 +260,8 @@ impl Cli {
             Command::Qdrant {
                 command: QdrantCommand::Uninstall { delete_storage },
             } => Operation::QdrantUninstall { delete_storage },
-            Command::Uninstall { yes, keep_history } => {
-                Operation::Uninstall(crate::core::uninstall::Request {
-                    apply: yes,
-                    keep_history,
-                })
+            Command::Uninstall { yes } => {
+                Operation::Uninstall(crate::core::uninstall::Request { apply: yes })
             }
             Command::Mcp { .. } | Command::Dash { .. } | Command::Usage { .. } => {
                 return Err(AppError::usage(
@@ -294,11 +290,10 @@ pub(super) struct MemoryArguments {
     limit: Option<usize>,
     #[arg(long, default_value_t = 0)]
     offset: usize,
-    /// Every machine's records, from the shared index, a machine at a time.
-    #[arg(long)]
+    /// Include records from every authorized machine, a machine at a time.
+    #[arg(long = "all-machines", alias = "shared")]
     shared: bool,
-    /// With --shared, where to go on: the `next_cursor` of the page before,
-    /// as NODE:OFFSET.
+    /// With --all-machines, continue from the previous page's `next_cursor`.
     #[arg(long, requires = "shared", conflicts_with = "offset")]
     cursor: Option<String>,
 }

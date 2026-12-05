@@ -199,7 +199,6 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
     let paths = super::Paths {
         config: Some(configuration.path.clone()),
         models_dir: Some(models.to_path_buf()),
-        ..Default::default()
     };
     findings.push(
         crate::blocking(move || Ok(processes(&runtime::inspect(&paths))))

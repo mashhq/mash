@@ -152,8 +152,9 @@ async fn init_configures_registers_and_indexes_detected_history() {
             .ends_with("# edited\n")
     );
 
-    let forced = init(&env, &["--force", "--no-index", "--no-agents"]);
+    let forced = init(&env, &["--force", "--no-agents"]);
     assert_eq!(forced["config"]["written"], true);
+    assert!(forced.get("index").is_some(), "{forced}");
     assert_eq!(forced["agents"], serde_json::json!([]));
     assert!(home.join(".mash/config.toml.previous").exists());
     assert_eq!(

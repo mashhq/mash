@@ -84,7 +84,6 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
     .unwrap();
     let paths = core::Paths {
         config: Some(config),
-        db: None,
         models_dir: None,
     };
     let state = Dash {

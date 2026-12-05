@@ -30,7 +30,6 @@ async fn core_indexes_searches_and_views_native_opencode_threads() {
     .unwrap();
     let paths = Paths {
         config: Some(config),
-        db: None,
         models_dir: Some(models),
     };
     crate::core::execute(Request {

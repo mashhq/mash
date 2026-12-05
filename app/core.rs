@@ -144,7 +144,6 @@ async fn execute_operation(
     let path = request.paths.config;
     let configuration = crate::blocking(move || config::load(path.as_deref())).await?;
     traced::context(&configuration);
-    let database = request.paths.db.unwrap_or_else(default_database_path);
     let models = request.paths.models_dir.unwrap_or_else(default_models_path);
     search::preflight(&configuration, &request.operation).await?;
     let uses_models = match &request.operation {
@@ -168,7 +167,7 @@ async fn execute_operation(
     } else {
         None
     };
-    let mut response = dispatch(request.operation, &configuration, &database, &models)
+    let mut response = dispatch(request.operation, &configuration, &models)
         .boxed()
         .await?;
     drop(model_permit);
@@ -223,7 +222,6 @@ pub fn validate_search_request(request: &Request) -> Result<(), AppError> {
 async fn dispatch(
     command: Operation,
     configuration: &ResolvedConfig,
-    database: &Path,
     models: &Path,
 ) -> Result<Response, AppError> {
     match command {
@@ -370,7 +368,6 @@ async fn dispatch(
             agents,
             probe,
             Paths {
-                db: Some(database.to_path_buf()),
                 config: Some(configuration.path.clone()),
                 models_dir: Some(models.to_path_buf()),
             },
@@ -405,13 +402,6 @@ fn required_shared(configuration: &ResolvedConfig) -> Result<&config::SharedConf
         .shared
         .as_ref()
         .ok_or_else(|| AppError::configuration("configure a Mash service in `[server]` with `group_id`, `node_id`, `api_url` and `token_env`"))
-}
-
-pub fn default_database_path() -> PathBuf {
-    crate::platform::mash_home().map_or_else(
-        || PathBuf::from("mash.sqlite3"),
-        |directory| directory.join("mash.sqlite3"),
-    )
 }
 
 pub fn default_models_path() -> PathBuf {

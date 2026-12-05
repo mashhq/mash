@@ -9,10 +9,9 @@ use std::path::PathBuf;
 pub(super) enum Command {
     /// Set up Mash with a terminal wizard, or accept defaults with --yes.
     ///
-    /// Indexing and ranked search need a running local Qdrant service (by
-    /// default on this machine's port 6333); init checks it before changing
-    /// anything. Use --no-index to connect agents and save settings without
-    /// it; word search still works on what `mash index` saves.
+    /// Start the Mash service with Docker Compose, then connect with --join.
+    /// Setup checks the service before saving settings and connecting agents.
+    /// Use --no-index to save settings and connect agents before uploading history.
     ///
     /// Agents are connected through their own CLIs, which edit their user
     /// settings: ~/.claude.json, ~/.claude/settings.json and ~/.claude/plugins
@@ -35,7 +34,7 @@ pub(super) enum Command {
         /// Leave agent settings unchanged.
         #[arg(long)]
         no_agents: bool,
-        /// Skip the first index, which needs Qdrant running.
+        /// Save settings and connect agents, then upload history later with mash index.
         #[arg(long)]
         no_index: bool,
         /// Explicitly backfill memory with this signed-in agent, codex or
@@ -45,7 +44,7 @@ pub(super) enum Command {
         /// Plugin marketplace to add: a GitHub owner/repo, URL or local path.
         #[arg(long, default_value = crate::core::MARKETPLACE)]
         marketplace: String,
-        /// Connect this machine to a shared index with the join string that
+        /// Connect this machine to the Mash service with the join string that
         /// `mash-server --add-node` printed. It holds this machine's token.
         #[arg(long, value_name = "JOIN_STRING")]
         join: Option<String>,
@@ -54,11 +53,11 @@ pub(super) enum Command {
     ListChats {
         #[command(flatten)]
         input: Box<crate::chat_catalog::Request>,
-        /// List only this machine's chats, without contacting the shared index.
+        /// List only this machine's chats in the Mash service.
         #[arg(long, conflicts_with = "shared")]
         local: bool,
-        /// List only the shared index's chats, from every machine in the group.
-        #[arg(long)]
+        /// Kept for installed clients. The default includes every authorized machine.
+        #[arg(long, hide = true)]
         shared: bool,
         /// Include metadata source outcomes and listing/merge timings.
         #[arg(long)]
@@ -143,10 +142,8 @@ pub(super) enum Command {
         /// Select this machine's history in the Mash service.
         #[arg(long, conflicts_with = "shared")]
         local: bool,
-        /// Search as the reader types: this machine only, by words (each also
-        /// as a prefix), at most 20 chats, fast enough to run on each
-        /// keystroke. Run the search again without it for literal matches,
-        /// other machines and more results.
+        /// Search while typing, with prefix and typo matching, up to 20 chats.
+        /// The scope and filters select which machines and chats to search.
         #[arg(
             long,
             conflicts_with_all = [
@@ -172,15 +169,13 @@ pub(super) enum Command {
         /// Also return up to N messages before and after the message.
         #[arg(long, value_name = "N", default_value_t = 0)]
         context: u32,
-        /// Read shared context for this publishing node.
-        #[arg(long, value_name = "NODE_ID")]
+        /// Read context from this machine.
+        #[arg(long = "node", alias = "shared", value_name = "NODE_ID")]
         shared: Option<String>,
     },
-    /// Report readiness, including whether local Qdrant answers; --installation
-    /// discovers providers and agent setup.
+    /// Report service readiness and pending uploads. Use --installation to inspect agent setup.
     Status {
-        /// Inspect agent integrations and whether the configured Qdrant answers, without
-        /// opening the Mash index or models.
+        /// Inspect agent integrations and the configured Mash service.
         #[arg(long, conflicts_with_all = ["coverage", "shared"])]
         installation: bool,
         /// Inspect only this agent and require its integration (repeatable).
@@ -197,15 +192,15 @@ pub(super) enum Command {
         coverage: bool,
         #[command(flatten)]
         scope: Box<crate::core::coverage::Scope>,
-        /// Inspect per-node freshness in the shared index.
-        #[arg(long)]
+        /// Kept for installed clients. Status always includes the configured service.
+        #[arg(long, hide = true)]
         shared: bool,
     },
     /// Examine this machine and say what is wrong and how to repair it.
     #[command(long_about = concat!(
         "Examine this machine and say what is wrong and how to repair it.\n\n",
-        "Reads the configuration, the index, Qdrant, the watcher, running Mash ",
-        "processes, the shared copy and agent integrations, and reports each as ",
+        "Reads the configuration, service readiness, pending uploads, the watcher, ",
+        "running Mash processes and agent integrations, and reports each as ",
         "ok, warning or problem with its cause and the command that repairs it. ",
         "Changes nothing: it never indexes, migrates, downloads or restarts. ",
         "Exits 1 when it finds a problem.",
@@ -213,7 +208,7 @@ pub(super) enum Command {
     Doctor,
     /// Remove one chat and its derived search rows.
     Forget { id: String },
-    /// Run one read-only query over local silver.
+    /// Run one read-only query over canonical history in the Mash service.
     ///
     /// Use --request for the typed contract (target, filter, `group_by`, order,
     /// limit) or --sql for a read-only SQL escape hatch. Stable views are
@@ -236,24 +231,17 @@ pub(super) enum Command {
     /// Remove what Mash created on this machine; without --yes, only list it.
     #[command(long_about = concat!(
         "Remove what Mash created on this machine; without --yes, only list it.\n\n",
-        "Lists, and with --yes removes: the services Mash set up (the Qdrant search ",
-        "service and its data, the remote dashboard, an installed index watcher), ",
-        "its connections to Claude Code, Codex, GitHub Copilot and Antigravity (through their own ",
-        "CLIs; opencode has none to remove with, so its two entries are named, and Mash deletes the two it wrote for Cursor), and its ",
-        "index, models, configuration and saved tokens. ",
-        "It never removes the mash executable (the last line says how), your agents' ",
-        "own chat histories, history already published to a shared server, or files ",
-        "in Mash's directory that these commands did not create. ",
+        "With --yes, removes Mash-managed user services, agent connections, pending ",
+        "uploads, client state, downloaded models, configuration and saved tokens. ",
+        "The Mash service retains uploaded history in its Docker Compose data volumes. ",
+        "Agent histories, unrelated files and the executable remain in place. ",
+        "The final instruction explains how to remove the executable. ",
         "Exits 1 when a step fails. Rerun with the same flags to retry what is left.",
     ))]
     Uninstall {
         /// Carry out the removal. Without it nothing changes.
         #[arg(short = 'y', long)]
         yes: bool,
-        /// Keep Mash's searchable copy of your chats for a future reinstall,
-        /// along with Mash's configuration and saved tokens.
-        #[arg(long)]
-        keep_history: bool,
     },
     /// Turn off, turn on, or clear the local log of every command and tool call.
     Usage {

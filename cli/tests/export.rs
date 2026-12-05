@@ -4,8 +4,6 @@ fn archive_arguments(directory: &Path) -> Vec<String> {
     vec![
         "--config".into(),
         directory.join("node.toml").to_str().unwrap().into(),
-        "--db".into(),
-        directory.join("unused.sqlite3").to_str().unwrap().into(),
         "--models-dir".into(),
         directory.join("no-models").to_str().unwrap().into(),
     ]

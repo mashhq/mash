@@ -92,7 +92,6 @@ async fn search_continues_when_coverage_fails_and_disabled_warnings_skip_lookup(
             let response = crate::core::execute(Request {
                 paths: Paths {
                     config: Some(config.clone()),
-                    db: None,
                     models_dir: Some(root.path().join("absent-models")),
                 },
                 operation,

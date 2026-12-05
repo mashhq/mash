@@ -16,7 +16,6 @@ async fn qdrant_partial_index_result_is_traced_as_incomplete_without_source_text
     let result = crate::core::execute(crate::core::Request {
         paths: crate::core::Paths {
             config: Some(config.clone()),
-            db: None,
             models_dir: None,
         },
         operation: crate::core::Operation::Index(crate::core::IndexRequest::default()),
@@ -96,7 +95,6 @@ async fn failed_core_request_does_not_record_query_filters_paths_or_error_text()
     let request = crate::core::Request {
         paths: crate::core::Paths {
             config: Some(config.clone()),
-            db: Some(directory.path().join("path-canary")),
             models_dir: None,
         },
         operation: crate::core::Operation::Search {
@@ -196,7 +194,6 @@ async fn real_model_index_traces_client_parsing_and_service_inference_without_hi
     let response = crate::core::execute(crate::core::Request {
         paths: crate::core::Paths {
             config: Some(config),
-            db: None,
             models_dir: None,
         },
         operation: crate::core::Operation::Index(crate::core::IndexRequest::default()),

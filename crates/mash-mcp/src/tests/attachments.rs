@@ -52,7 +52,6 @@ async fn qdrant_sdk_attachments_survive_restart_and_source_removal_and_fail_clos
     let configuration = crate::config::load(Some(&config)).unwrap();
     let paths = Paths {
         config: Some(config),
-        db: None,
         models_dir: Some(root.path().join("models")),
     };
     let indexed = core::execute(Request {

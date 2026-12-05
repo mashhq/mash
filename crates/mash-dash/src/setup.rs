@@ -282,7 +282,6 @@ async fn start_index(state: &Dash) {
     let mut command = tokio::process::Command::new(executable);
     for (flag, value) in [
         ("--config", &state.paths.config),
-        ("--db", &state.paths.db),
         ("--models-dir", &state.paths.models_dir),
     ] {
         if let Some(value) = value {

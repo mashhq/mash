@@ -40,7 +40,6 @@ async fn sdk_archive_roundtrip_is_model_free_and_preserves_service_history() {
     let source_client = client(paths).await;
     let target_client = client(Paths {
         config: Some(config),
-        db: Some(target.path().join("unused.sqlite3")),
         models_dir: Some(target.path().join("missing-models")),
     })
     .await;

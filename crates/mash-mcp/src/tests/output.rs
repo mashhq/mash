@@ -140,7 +140,6 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: None,
             models_dir: Some(directory.path().join("missing-models")),
         }),
         gate: Arc::default(),

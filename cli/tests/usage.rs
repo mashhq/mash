@@ -4,7 +4,7 @@ use super::*;
 /// the client state, with the arguments Clap parsed; `mash usage off` stops that and
 /// `mash usage clear --yes` empties it.
 fn calls(home: &Path) -> Vec<(String, Value, String)> {
-    let log = home.join(".mash/usage.sqlite3");
+    let log = home.join("usage.sqlite3");
     if !log.exists() {
         return Vec::new();
     }
@@ -69,7 +69,7 @@ async fn each_command_is_recorded_once_and_the_log_can_be_turned_off_and_cleared
     assert_eq!(keys, ["config", "limit"], "{arguments}");
 
     // `mash usage` itself is not a call to record.
-    let off = mash(home, &["usage", "off"]);
+    let off = mash(home, &["--config", config, "usage", "off"]);
     assert!(off.status.success(), "{off:?}");
     let answer: Value = serde_json::from_slice(&off.stdout).unwrap();
     assert_eq!(answer["recording"], false);
@@ -77,18 +77,18 @@ async fn each_command_is_recorded_once_and_the_log_can_be_turned_off_and_cleared
     assert_eq!(calls(home).len(), 1, "nothing is recorded while off");
 
     // Clearing needs a confirmation it cannot ask for without a terminal.
-    let refused = mash(home, &["usage", "clear"]);
+    let refused = mash(home, &["--config", config, "usage", "clear"]);
     assert!(!refused.status.success(), "{refused:?}");
     assert!(String::from_utf8_lossy(&refused.stderr).contains("--yes"));
     assert_eq!(calls(home).len(), 1);
 
-    let cleared = mash(home, &["usage", "clear", "--yes"]);
+    let cleared = mash(home, &["--config", config, "usage", "clear", "--yes"]);
     assert!(cleared.status.success(), "{cleared:?}");
     let answer: Value = serde_json::from_slice(&cleared.stdout).unwrap();
     assert_eq!(answer["deleted"], 1);
     assert_eq!(calls(home).len(), 0, "nothing is recorded while off");
 
-    mash(home, &["usage", "on"]);
+    mash(home, &["--config", config, "usage", "on"]);
     mash(home, &["--config", config, "list-chats"]);
     assert_eq!(calls(home).len(), 1, "recording resumes");
     fixture.cleanup().await;
@@ -105,7 +105,7 @@ fn mash_usage_0_records_nothing() {
         .env("MASH_USAGE", "0")
         .output()
         .unwrap();
-    assert!(!directory.path().join(".mash/usage.sqlite3").exists());
+    assert!(!directory.path().join("usage.sqlite3").exists());
 }
 
 /// Beside its arguments, a call records who made it, on which machine, and
@@ -113,7 +113,6 @@ fn mash_usage_0_records_nothing() {
 #[test]
 fn a_call_records_its_caller_its_machine_and_what_the_core_noted() {
     let directory = tempfile::tempdir().unwrap();
-    std::fs::create_dir(directory.path().join(".mash")).unwrap();
     let config = directory.path().join("node.toml");
     std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
     let listed = mash(
@@ -124,7 +123,7 @@ fn a_call_records_its_caller_its_machine_and_what_the_core_noted() {
         !listed.status.success(),
         "server is unconfigured: {listed:?}"
     );
-    let log = Connection::open(directory.path().join(".mash/usage.sqlite3")).unwrap();
+    let log = Connection::open(directory.path().join("usage.sqlite3")).unwrap();
     let noted: (String, String, String, String, String) = log
         .query_row(
             "SELECT client, caller_session, platform, node, details FROM calls",

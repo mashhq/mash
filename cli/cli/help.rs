@@ -29,7 +29,6 @@ pub(super) fn help_paths(arguments: &[OsString]) -> Paths {
         |_| Paths::default(),
         |matches| Paths {
             config: matches.get_one::<PathBuf>("config").cloned(),
-            db: matches.get_one::<PathBuf>("db").cloned(),
             models_dir: matches.get_one::<PathBuf>("models_dir").cloned(),
         },
     )

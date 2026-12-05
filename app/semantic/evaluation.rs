@@ -84,7 +84,6 @@ pub fn fixture() -> (tempfile::TempDir, Paths) {
     .unwrap();
     let paths = Paths {
         config: Some(config),
-        db: Some(root.path().join("index.sqlite3")),
         models_dir: Some(
             std::env::var_os("MASH_TEST_MODELS_DIR")
                 .expect("explicit model directory")
@@ -147,7 +146,7 @@ async fn labeled_synthetic_relevance_matrix_uses_real_models_and_the_application
     .unwrap();
     let failures = evaluate(&paths).await;
     service.cleanup().await;
-    assert!(!paths.db.as_deref().unwrap().exists());
+    assert!(root.path().join("ingestion/state.json").exists());
     assert_eq!(failures, Vec::<String>::new(), "relevance regressions");
 }
 

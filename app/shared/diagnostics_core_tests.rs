@@ -28,7 +28,6 @@ async fn shared_lexical_capabilities_reject_hybrid_before_model_admission() {
     let request = Request {
         paths: Paths {
             config: Some(config),
-            db: Some(database.clone()),
             models_dir: Some(models.clone()),
         },
         operation: Operation::Search {

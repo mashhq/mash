@@ -63,7 +63,6 @@ async fn sdk_search_pages_continue_from_next_offset() {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: None,
             models_dir: Some(directory.path().join("missing-models")),
         }),
         gate: Arc::default(),

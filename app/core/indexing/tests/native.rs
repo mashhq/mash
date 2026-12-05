@@ -31,7 +31,6 @@ impl Fixture {
             service,
             paths: Paths {
                 config: Some(config),
-                db: None,
                 models_dir: None,
             },
         }

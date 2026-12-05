@@ -8,8 +8,15 @@ use std::path::PathBuf;
 #[derive(Debug, Clone, Default)]
 pub struct Paths {
     pub config: Option<PathBuf>,
-    pub db: Option<PathBuf>,
     pub models_dir: Option<PathBuf>,
+}
+
+impl Paths {
+    pub fn configuration(&self) -> Result<PathBuf, crate::AppError> {
+        self.config
+            .clone()
+            .map_or_else(crate::config::default_path, Ok)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -74,7 +81,7 @@ pub enum Operation {
         diagnostics: bool,
         filters: Box<crate::search_filter::Selection>,
     },
-    /// Search while the reader types: this machine's index only, by words,
+    /// Search the selected history while the reader types, by words,
     /// each also by its prefix and typo alternatives, even for one term.
     /// Pressing Enter runs the full `Search`.
     LiveSearch {
@@ -121,7 +128,6 @@ pub enum Operation {
     QdrantUninstall {
         delete_storage: bool,
     },
-    /// List Mash's views groups in Qdrant that no index uses; remove them on request.
     /// Remove what Mash created on this machine, or report that plan.
     Uninstall(super::uninstall::Request),
     ExportSilver {

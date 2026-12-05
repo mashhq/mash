@@ -31,7 +31,6 @@ impl Fixture {
                 runtime: None,
                 paths: Arc::new(Paths {
                     config: Some(config),
-                    db: None,
                     models_dir: Some(directory.join("missing-models")),
                 }),
                 gate: Arc::default(),

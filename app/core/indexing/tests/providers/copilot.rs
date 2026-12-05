@@ -29,7 +29,6 @@ async fn core_retrieves_native_copilot_prose_with_real_models() {
     .unwrap();
     let paths = Paths {
         config: Some(config),
-        db: None,
         models_dir: Some(models),
     };
     crate::core::execute(Request {
