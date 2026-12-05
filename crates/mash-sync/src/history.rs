@@ -104,6 +104,11 @@ impl HistoryStore {
             .acquire_timeout(Duration::from_secs(10))
             .after_connect(|connection, _| {
                 Box::pin(async move {
+                    // SQLx's ledger is unqualified. Keep it in public even
+                    // when the login itself is named like the mash schema.
+                    sqlx::query("SET search_path = public")
+                        .execute(&mut *connection)
+                        .await?;
                     sqlx::query("SET statement_timeout = '30s'")
                         .execute(&mut *connection)
                         .await?;
