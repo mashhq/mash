@@ -44,6 +44,7 @@ async fn core_indexes_searches_and_views_native_opencode_threads() {
         operation: Operation::Search {
             fusion: crate::views::config::FusionOverrides::default(),
             ranking: None,
+            vector_search: None,
             diagnostics: false,
             query: "cbioportal importer".into(),
             intent: None,

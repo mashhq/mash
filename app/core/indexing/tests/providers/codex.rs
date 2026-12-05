@@ -50,6 +50,7 @@ async fn core_retrieves_native_codex_completed_and_mixed_dialogue() {
                 operation: Operation::Search {
                     fusion: crate::views::config::FusionOverrides::default(),
                     ranking: None,
+                    vector_search: None,
                     diagnostics: false,
                     query: "cbioportal conversations".into(),
                     intent: None,

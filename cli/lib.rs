@@ -19,9 +19,6 @@ use mash_model::{AppError, platform, provider, redaction, role};
 use mash_server as server;
 use serde::Serialize;
 
-/// Registers the silver text codec on a raw connection, as tests need to read silver directly.
-#[doc(hidden)]
-pub use mash_app::register_silver_codec;
 /// Build-time generation of the bundled history skill from the live MCP contract.
 pub use mash_mcp::guidance::{generate_history_skill, validate_history_release};
 
