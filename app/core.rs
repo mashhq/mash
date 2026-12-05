@@ -167,7 +167,9 @@ async fn execute_operation(
     } else {
         None
     };
-    let mut response = dispatch(request.operation, &configuration, &database, &models).await?;
+    let mut response = dispatch(request.operation, &configuration, &database, &models)
+        .boxed()
+        .await?;
     drop(model_permit);
     if let Response::Search(search) = &mut response {
         search.query = configuration.redaction.output().text(&search.query);
@@ -287,12 +289,8 @@ async fn dispatch(
             record.redact(configuration.redaction.output());
             Ok(Response::Record(record))
         }
-        query @ (Operation::Analytics(_)
-        | Operation::AnalyticsSource { .. }
-        | Operation::QuerySilver { .. }
-        | Operation::QueryShared { .. }
-        | Operation::QueryStructured { .. }) => {
-            query::run(query, configuration, database, models).await
+        query @ (Operation::Analytics(_) | Operation::Query { .. }) => {
+            query::run(query, configuration, models).await
         }
         Operation::ExportSilver { directory } => {
             let database = database.to_path_buf();

@@ -213,72 +213,36 @@ impl Cli {
             Command::Forget { id } => Operation::Forget { id },
             Command::Query(super::analytics::Query {
                 sql,
-                analytics_source,
-                analytics_embeddings,
-                analytics_selection,
-                analytics_scope,
-                analytics_plan,
+                insights_request,
                 request,
                 limit,
-                shared,
                 node,
                 timeout_seconds,
             }) => {
-                let parsed = |request: String| {
-                    serde_json::from_str(&request)
-                        .map_err(|error| AppError::usage(format!("invalid query request: {error}")))
-                };
-                if analytics_plan {
-                    Operation::AnalyticsSource {
-                        shared,
-                        selection: None,
-                        scope: None,
-                        plan: Some(super::analytics::plan()?),
-                    }
-                } else if analytics_scope {
-                    Operation::AnalyticsSource {
-                        shared,
-                        selection: None,
-                        scope: Some(super::analytics::scope()?),
-                        plan: None,
-                    }
-                } else if analytics_selection {
-                    Operation::AnalyticsSource {
-                        shared,
-                        selection: Some(super::analytics::selection()?),
-                        scope: None,
-                        plan: None,
-                    }
-                } else if analytics_embeddings {
-                    Operation::Analytics(crate::core::insights::Request::Embeddings(
-                        super::analytics::embeddings()?,
-                    ))
-                } else if analytics_source {
-                    Operation::AnalyticsSource {
-                        shared,
-                        selection: None,
-                        scope: None,
-                        plan: None,
-                    }
-                } else if shared {
-                    let Some(request) = request else {
-                        return Err(AppError::usage("--shared requires --request"));
-                    };
-                    Operation::QueryShared {
-                        request: parsed(request)?,
+                if insights_request {
+                    Operation::Analytics(super::analytics::input()?)
+                } else if let Some(request) = request {
+                    Operation::Query {
+                        request: serde_json::from_str(&request).map_err(|error| {
+                            AppError::usage(format!("invalid query request: {error}"))
+                        })?,
                         node,
                     }
-                } else if let Some(request) = request {
-                    Operation::QueryStructured {
-                        request: parsed(request)?,
-                        timeout_seconds,
-                    }
                 } else {
-                    Operation::QuerySilver {
-                        sql: sql.unwrap_or_default(),
-                        limit: limit.unwrap_or(200),
-                        timeout_seconds,
-                    }
+                    Operation::Analytics(crate::core::insights::Request::Query(
+                        crate::core::insights::Query {
+                            nodes: node.map(|node| vec![node]),
+                            selection: None,
+                            sql: sql.unwrap_or_default(),
+                            parameters: Default::default(),
+                            limits: crate::core::insights::Limits {
+                                max_rows: limit.unwrap_or(200),
+                                timeout_ms: timeout_seconds * 1000,
+                                ..Default::default()
+                            },
+                            chart: None,
+                        },
+                    ))
                 }
             }
             Command::Export { directory } => Operation::ExportSilver { directory },

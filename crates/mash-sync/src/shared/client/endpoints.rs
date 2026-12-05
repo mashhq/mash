@@ -22,8 +22,10 @@ pub enum Endpoint {
     Attachment,
     Query,
     AnalyticsSource,
-    AnalyticsScope,
-    AnalyticsPlan,
+    AnalyticsRevision,
+    AnalyticsCatalog,
+    AnalyticsSchema,
+    AnalyticsQuery,
     Events,
     Ingestion,
     Forget,
@@ -64,8 +66,10 @@ impl Endpoint {
             Self::Attachment => "attachment",
             Self::Query => "query",
             Self::AnalyticsSource => "analytics/source",
-            Self::AnalyticsScope => "analytics/source/scoped",
-            Self::AnalyticsPlan => "analytics/source/planned",
+            Self::AnalyticsRevision => "analytics/revision",
+            Self::AnalyticsCatalog => "analytics/catalog",
+            Self::AnalyticsSchema => "analytics/schema",
+            Self::AnalyticsQuery => "analytics/query",
             Self::Events => "events",
             Self::Ingestion => "ingestion",
             Self::Forget => "forget",
@@ -86,9 +90,11 @@ impl Endpoint {
             Duration::from_secs(10)
         } else if matches!(
             self,
-            Self::AnalyticsSource | Self::AnalyticsScope | Self::AnalyticsPlan
+            Self::AnalyticsSource | Self::AnalyticsCatalog | Self::AnalyticsQuery
         ) {
-            Duration::from_secs(120)
+            Duration::from_secs(125)
+        } else if matches!(self, Self::AnalyticsRevision | Self::AnalyticsSchema) {
+            Duration::from_secs(10)
         } else if matches!(self, Self::Query) {
             // The server runs a bounded query; leave room for its 30s budget.
             Duration::from_secs(35)

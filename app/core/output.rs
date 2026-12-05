@@ -324,7 +324,6 @@ struct List<'a> {
     chats: Vec<Chat<'a>>,
     next_offset: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[serde(skip_serializing_if = "Option::is_none")]
     diagnostics: Option<&'a super::chats::Diagnostics>,
 }
 

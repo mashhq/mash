@@ -233,7 +233,7 @@ fn analytics_category_result_preserves_scores_qualification_and_exclusions() {
 #[test]
 fn analytics_export_provenance_preserves_display_settings_and_legacy_defaults() {
     let legacy = serde_json::json!({
-        "operation":"topics", "snapshot_id":"snapshot", "sources":[],
+        "operation":"topics", "source_revision":"snapshot", "sources":[],
         "executed_at":"2026-12-04T00:00:00Z", "run_id":"run",
         "request":{"action":"topics"}, "input_fingerprint":"input",
         "algorithm":"nmf", "software":{}, "recipe":"recipe", "device":"cpu",

@@ -7,21 +7,15 @@ use serde::Deserialize;
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct QuerySilver {
-    /// Typed, declarative query. Preferred over sql: it cannot name tables,
-    /// columns or SQL fragments and works the same way for shared silver.
+    /// Declarative query over one machine's canonical history.
     pub(super) request: Option<crate::silver_query::Request>,
-    /// One read-only SQL statement over local silver. Local diagnostics only.
+    /// PostgreSQL SELECT over the documented Insights views.
     pub(super) sql: Option<String>,
-    /// Query the configured shared index instead of local silver. Requires
-    /// request; SQL is never sent to another machine.
-    #[serde(default)]
-    pub(super) shared: bool,
-    /// Shared node to read; defaults to this node and must belong to the
-    /// token's group. Requires shared.
+    /// Authorized machine. Typed requests default to this machine, SQL to all machines.
     #[serde(default)]
     pub(super) node: Option<String>,
     /// Maximum rows in sql mode; request carries its own limit.
-    pub(super) limit: Option<usize>,
+    pub(super) limit: Option<u32>,
 }
 
 #[derive(Deserialize, serde::Serialize, schemars::JsonSchema)]

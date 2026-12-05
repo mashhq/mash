@@ -24,7 +24,8 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
     };
     let router = aide::axum::ApiRouter::new()
         .api_route("/v1/freshness", get(freshness))
-        .api_route("/v1/search", post(search))
+        .api_route("/v1/search", post(search::search))
+        .api_route("/v1/search/typing", post(search::typing))
         .api_route("/v1/chats", post(list_chats))
         .api_route("/v1/records", post(list_records))
         .api_route("/v1/record", post(get_record))
@@ -33,19 +34,12 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route("/v1/view", post(view))
         .api_route("/v1/contexts", post(contexts::read))
         .api_route("/v1/query", post(query))
-        .api_route(
-            "/v1/analytics/source",
-            get(super::analytics::source).post(super::analytics::selected),
-        )
+        .api_route("/v1/analytics/source", post(super::analytics::source))
+        .api_route("/v1/analytics/revision", post(super::analytics::revision))
+        .api_route("/v1/analytics/catalog", post(super::analytics::catalog))
+        .api_route("/v1/analytics/schema", get(super::analytics::schema))
+        .api_route("/v1/analytics/query", post(super::analytics::query))
         .api_route("/v1/fingerprints", get(fingerprints))
-        .api_route(
-            "/v1/analytics/source/scoped",
-            post(super::analytics::scoped),
-        )
-        .api_route(
-            "/v1/analytics/source/planned",
-            post(super::analytics::planned),
-        )
         .api_route("/v1/attachments", post(attachments::list))
         .api_route("/v1/attachment", post(attachments::get))
         .api_route("/v1/ingestion", post(ingestion::receive))

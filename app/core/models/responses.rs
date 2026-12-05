@@ -65,16 +65,6 @@ pub struct ViewResponse {
 }
 
 impl ViewResponse {
-    /// A page or window without its place in the chat.
-    pub(crate) fn messages(id: String, messages: Vec<crate::storage::Message>) -> Self {
-        Self {
-            id,
-            chat: None,
-            notice: None,
-            messages,
-        }
-    }
-
     /// A view with its place in the chat, and a notice when the chat
     /// continues beyond the returned messages.
     pub(crate) fn window(
@@ -123,14 +113,6 @@ pub struct StatusResponse {
     pub(in crate::core) coverage: Option<crate::core::coverage::Report>,
     pub(in crate::core) watcher: Option<crate::watch::Service>,
     pub(in crate::core) configuration: ConfigurationStatus,
-}
-
-#[derive(Debug, Serialize, schemars::JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub(in crate::core) enum ModelAvailability {
-    NotRequired,
-    Available,
-    Unavailable,
 }
 
 pub type ForgetResponse = shared::protocol::ForgetResult;

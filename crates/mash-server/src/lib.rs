@@ -281,15 +281,7 @@ fn unpublished_nodes(
         .into_iter()
         .collect()
 }
-async fn search(
-    State(app): State<App>,
-    Extension(id): Extension<Identity>,
-    input: Result<Json<protocol::Search>, JsonRejection>,
-) -> Result<Json<protocol::Candidates>, ApiError> {
-    let mut candidates = app.store.search(&id, json(input)?).await?;
-    shared::prepare_candidates(&mut candidates, app.store.responses());
-    Ok(Json(candidates))
-}
+mod search;
 
 async fn list_records(
     State(app): State<App>,

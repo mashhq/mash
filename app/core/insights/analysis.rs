@@ -19,46 +19,36 @@ pub use types::*;
 
 pub(super) async fn run(
     configuration: &ResolvedConfig,
-    database: &Path,
     models: &Path,
     query: Query,
 ) -> std::result::Result<Result, AppError> {
     validate(&query.request)?;
     let selection = selection(&query.request)?;
-    let snapshot = source(configuration, database, query.scope, selection.clone()).await?;
-    let snapshot_id = snapshot.snapshot_id.clone();
-    let batch =
-        prepare_embeddings(configuration, database, models, &snapshot, &query.request).await?;
+    let dataset = super::source(configuration, query.nodes.clone(), Some(selection)).await?;
+    let source_revision = dataset.source_revision.clone();
+    let batch = prepare_embeddings(configuration, models, &dataset, &query.request).await?;
     let timeout = query.request.limits.timeout_ms;
     let action = query.request.action;
     let result: Result = runtime::invoke(
         &configuration.analytics.executable,
-        &reports::directory(database),
+        &reports::directory(configuration),
         ProcessRequest::Analysis {
-            snapshot,
+            dataset,
             request: query.request,
             embedding_batch: batch,
         },
         timeout,
     )
     .await?;
-    validate_result(&result, action, &snapshot_id)?;
-    current(
-        configuration,
-        database,
-        query.scope,
-        selection,
-        &snapshot_id,
-    )
-    .await?;
+    validate_result(&result, action, &source_revision)?;
+    super::current(configuration, query.nodes, &source_revision).await?;
     Ok(result)
 }
 
 pub(super) async fn prepare_embeddings(
     configuration: &ResolvedConfig,
-    database: &Path,
     models: &Path,
-    snapshot: &crate::analytics::Snapshot,
+    dataset: &crate::analytics::Dataset,
     options: &Options,
 ) -> std::result::Result<Option<embeddings::Batch>, AppError> {
     if !options.controls.requires_embeddings(options.action) {
@@ -69,16 +59,16 @@ pub(super) async fn prepare_embeddings(
     request.timeline = None;
     let prepared: Result = runtime::invoke(
         &configuration.analytics.executable,
-        &reports::directory(database),
+        &reports::directory(configuration),
         ProcessRequest::Analysis {
-            snapshot: snapshot.clone(),
+            dataset: dataset.clone(),
             request,
             embedding_batch: None,
         },
         options.limits.timeout_ms,
     )
     .await?;
-    validate_result(&prepared, Action::Prepare, &snapshot.snapshot_id)?;
+    validate_result(&prepared, Action::Prepare, &dataset.source_revision)?;
     let Result::Prepare {
         units, guidance, ..
     } = prepared
@@ -118,10 +108,10 @@ pub(super) fn selection(
             .map_err(|_| AppError::usage("analysis dates must include a valid time zone"))
     };
     let selection = crate::analytics::Selection {
-        text: match options.text {
+        text: Some(match options.text {
             Text::User => crate::analytics::Text::User,
             Text::Dialogue => crate::analytics::Text::Dialogue,
-        },
+        }),
         chats: input.chats.as_ref().map(|items| {
             items
                 .iter()
@@ -146,56 +136,10 @@ pub(super) fn selection(
         projects: input.projects.clone(),
         agents: input.agents.clone(),
         sources: input.sources.clone(),
+        exclude_subagents: input.exclude_subagents || options.controls.exclude_subagents,
     };
     selection.validate()?;
     Ok(selection)
-}
-
-pub async fn source(
-    configuration: &ResolvedConfig,
-    database: &Path,
-    scope: super::Scope,
-    selection: crate::analytics::Selection,
-) -> std::result::Result<crate::analytics::Snapshot, AppError> {
-    if scope == super::Scope::Shared {
-        return crate::shared::client::analytics::source_selected(
-            super::super::required_shared(configuration)?,
-            &selection,
-        )
-        .await;
-    }
-    let database = database.to_path_buf();
-    let node = configuration
-        .shared
-        .as_ref()
-        .map_or_else(|| "local".to_owned(), |shared| shared.node_id.clone());
-    let policy = configuration.redaction.output();
-    crate::blocking(move || {
-        crate::analytics::snapshot_selected(&database, &node, policy, &selection)
-    })
-    .await
-}
-
-pub(super) async fn current(
-    configuration: &ResolvedConfig,
-    database: &Path,
-    scope: super::Scope,
-    selection: crate::analytics::Selection,
-    expected: &str,
-) -> std::result::Result<(), AppError> {
-    if source(configuration, database, scope, selection)
-        .await?
-        .snapshot_id
-        != expected
-    {
-        return Err(AppError::new(
-            9,
-            crate::ErrorKind::SourceChanged,
-            "History changed while this analysis was running. Run it again for current results.",
-            false,
-        ));
-    }
-    Ok(())
 }
 
 pub(super) fn validate(options: &Options) -> std::result::Result<(), AppError> {
@@ -234,11 +178,21 @@ pub(super) fn validate(options: &Options) -> std::result::Result<(), AppError> {
 fn validate_result(
     result: &Result,
     action: Action,
-    snapshot: &str,
+    expected: &str,
 ) -> std::result::Result<(), AppError> {
     let valid = match (result, action) {
-        (Result::Preview { snapshot_id, .. }, Action::Preview)
-        | (Result::Prepare { snapshot_id, .. }, Action::Prepare) => snapshot_id == snapshot,
+        (
+            Result::Preview {
+                source_revision, ..
+            },
+            Action::Preview,
+        )
+        | (
+            Result::Prepare {
+                source_revision, ..
+            },
+            Action::Prepare,
+        ) => source_revision == expected,
         (
             Result::Topics {
                 format_version: 1,
@@ -254,12 +208,12 @@ fn validate_result(
                 ..
             },
             Action::Clusters,
-        ) => provenance.snapshot_id == snapshot,
+        ) => provenance.source_revision == expected,
         _ => false,
     };
     if !valid {
         return Err(AppError::usage(
-            "analysis result does not match the requested operation and snapshot",
+            "analysis result does not match the requested operation and source revision",
         ));
     }
     result.validate_timeline()?;
