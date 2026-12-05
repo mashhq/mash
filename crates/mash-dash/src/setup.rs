@@ -59,9 +59,9 @@ enum IndexRun {
     },
     Finished {
         ok: bool,
-        chats: Option<u64>,
-        messages: Option<u64>,
-        /// What went wrong, or why search by meaning is not current.
+        uploaded_sources: Option<u64>,
+        unchanged_sources: Option<u64>,
+        /// What prevented the first index from completing.
         message: Option<String>,
     },
 }
@@ -328,21 +328,71 @@ async fn finished(mut child: tokio::process::Child) -> IndexRun {
         Some(errors) => errors.await.ok().flatten(),
         None => None,
     };
-    let report = serde_json::from_str::<serde_json::Value>(&output).unwrap_or_default();
-    let message = |value: &serde_json::Value| {
-        value["error"]["message"]
-            .as_str()
-            .or_else(|| value["embedding_error"].as_str())
-            .map(str::to_owned)
-    };
+    completed(ok, &output, error.as_deref())
+}
+
+fn completed(ok: bool, output: &str, error: Option<&str>) -> IndexRun {
+    #[derive(serde::Deserialize)]
+    struct Summary {
+        uploaded_sources: u64,
+        unchanged_sources: u64,
+    }
+    #[derive(serde::Deserialize)]
+    struct Failure {
+        error: Reason,
+    }
+    #[derive(serde::Deserialize)]
+    struct Reason {
+        message: String,
+    }
+    let report = serde_json::from_str::<Summary>(output).ok();
+    let message = std::iter::once(output)
+        .chain(error)
+        .find_map(|value| serde_json::from_str::<Failure>(value).ok())
+        .map(|failure| failure.error.message)
+        .or_else(|| {
+            (ok && report.is_none())
+                .then(|| "The index finished without a readable source summary. Run `mash status` to check history.".into())
+        });
     IndexRun::Finished {
-        ok,
-        chats: report["indexed_chats"].as_u64(),
-        messages: report["indexed_messages"].as_u64(),
-        message: message(&report).or_else(|| {
-            error
-                .and_then(|line| serde_json::from_str::<serde_json::Value>(&line).ok())
-                .and_then(|value| message(&value))
-        }),
+        ok: ok && report.is_some(),
+        uploaded_sources: report.as_ref().map(|report| report.uploaded_sources),
+        unchanged_sources: report.as_ref().map(|report| report.unchanged_sources),
+        message,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_index_reports_native_source_counts_and_rejects_unknown_output() {
+        assert!(matches!(
+            completed(
+                true,
+                r#"{"uploaded_sources":2,"unchanged_sources":3,"history_revision":7}"#,
+                None
+            ),
+            IndexRun::Finished {
+                ok: true,
+                uploaded_sources: Some(2),
+                unchanged_sources: Some(3),
+                message: None
+            }
+        ));
+        assert!(matches!(
+            completed(true, "{}", None),
+            IndexRun::Finished {
+                ok: false,
+                uploaded_sources: None,
+                unchanged_sources: None,
+                message: Some(_)
+            }
+        ));
+        assert!(matches!(
+            completed(false, "", Some(r#"{"error":{"message":"server unavailable"}}"#)),
+            IndexRun::Finished { ok: false, message: Some(message), .. } if message == "server unavailable"
+        ));
     }
 }

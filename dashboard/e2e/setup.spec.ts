@@ -107,8 +107,10 @@ test("a first visit can confirm the detected setup in one click", async ({ page 
       index: true,
     },
   ]);
-  update({ index: { state: "finished", ok: true, chats: 2, messages: 8 } });
-  await expect(page.getByRole("status")).toContainText("Indexed 2 chats and 8 messages.");
+  update({ index: { state: "finished", ok: true, uploaded_sources: 2, unchanged_sources: 8 } });
+  await expect(page.getByRole("status")).toContainText(
+    "Uploaded 2 history sources. 8 sources were already current.",
+  );
   await expect(page.getByRole("link", { name: "Open your chats" })).toBeVisible();
 });
 
@@ -143,7 +145,7 @@ test("the first review lets the reader connect just the agents they choose", asy
       index: true,
     },
   ]);
-  update({ index: { state: "finished", ok: true, chats: 2, messages: 8 } });
+  update({ index: { state: "finished", ok: true, uploaded_sources: 2, unchanged_sources: 8 } });
 });
 
 test("a configured dashboard can connect another agent without indexing history", async ({
@@ -164,7 +166,7 @@ test("a configured dashboard can connect another agent without indexing history"
         { agent: "claude-code", installed: true, connected: true },
         { agent: "codex", installed: true, connected: false },
       ],
-      index: { state: "finished", ok: true, chats: 10, messages: 20 },
+      index: { state: "finished", ok: true, uploaded_sources: 10, unchanged_sources: 20 },
     },
     [
       {
