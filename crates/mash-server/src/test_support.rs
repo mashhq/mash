@@ -7,6 +7,8 @@ pub struct Service {
     pub url: String,
     pub identity: Identity,
     pub store: store::Store,
+    pub mutations: Arc<tokio::sync::Semaphore>,
+    pub waiters: Arc<tokio::sync::Semaphore>,
     task: tokio::task::JoinHandle<()>,
     sequence: tokio::sync::Mutex<u64>,
 }
@@ -75,6 +77,8 @@ impl Service {
     ) -> Self {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
+        let mutations = Arc::new(tokio::sync::Semaphore::new(4));
+        let waiters = Arc::new(tokio::sync::Semaphore::new(admission::MAX_WAITERS));
         let app = App {
             activity: shared::activity::Registry::default(),
             mutation_capacity: 4,
@@ -82,8 +86,8 @@ impl Service {
             nodes: roster::Nodes::fixed(identities),
             live: None,
             joins: Arc::new(tokio::sync::Semaphore::new(4)),
-            uploads: Arc::new(tokio::sync::Semaphore::new(4)),
-            waiters: Arc::new(tokio::sync::Semaphore::new(admission::MAX_WAITERS)),
+            uploads: mutations.clone(),
+            waiters: waiters.clone(),
             presence: presence::Presence::default(),
         };
         let task = tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
@@ -91,6 +95,8 @@ impl Service {
             url,
             identity,
             store,
+            mutations,
+            waiters,
             task,
             sequence: tokio::sync::Mutex::new(0),
         }

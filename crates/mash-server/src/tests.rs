@@ -2,12 +2,9 @@ use super::*;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
-mod admin;
-mod admission;
 mod antigravity;
 mod attachments;
 mod chats;
-mod correlation;
 mod cursor;
 mod enrichment;
 mod events;
@@ -22,7 +19,6 @@ mod restart;
 mod selections;
 mod silver_revision;
 mod source_silver;
-mod subagents;
 mod sync;
 mod views;
 

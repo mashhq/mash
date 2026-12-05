@@ -1,12 +1,17 @@
+mod admin;
+#[cfg(feature = "test-support")]
+mod admission;
 mod analytics;
 mod catalog;
 mod context;
+mod correlation;
 mod events;
 mod exact;
 mod fixture;
 mod ingestion;
 mod memory;
 mod native;
+mod subagents;
 
 use fixture::{FIRST, OTHER, SECOND, Service};
 use mash_app::shared::protocol;
