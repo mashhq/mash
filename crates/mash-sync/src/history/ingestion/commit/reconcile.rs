@@ -74,9 +74,13 @@ pub(super) fn canonical(chat: &str, message: NormalizedMessage) -> Result<Messag
             )),
         })
         .collect::<Result<_, _>>()?;
-    let projection = message
-        .dialogue_text
-        .unwrap_or_else(|| message.content.clone());
+    let projection = if message.role == crate::role::Role::Tool {
+        String::new()
+    } else {
+        message
+            .dialogue_text
+            .unwrap_or_else(|| message.content.clone())
+    };
     Ok(MessageRecord {
         id: message.id,
         chat_id: chat.into(),
