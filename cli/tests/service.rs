@@ -63,6 +63,10 @@ impl Fixture {
     }
 
     pub fn process(&self, arguments: &[&str]) -> std::process::Command {
+        self.process_with_models(arguments, &self.path().join("absent-models"))
+    }
+
+    pub fn process_with_models(&self, arguments: &[&str], models: &Path) -> std::process::Command {
         let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin("mash"));
         command
             .env_remove("MASH_USAGE")
@@ -74,7 +78,7 @@ impl Fixture {
             .arg("--config")
             .arg(self.path().join("node.toml"))
             .arg("--models-dir")
-            .arg(self.path().join("absent-models"))
+            .arg(models)
             .args(arguments);
         command
     }
