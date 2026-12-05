@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 
 def validate_regions(result: QueryResult, specification: ChartSpec) -> None:
+    assert specification.y is not None
     if (
         specification.type != "scatter"
         or specification.color is None
@@ -52,6 +53,7 @@ def region_spec(result: QueryResult, specification: ChartSpec) -> dict:
     Packing uses stable group keys and row identities. The neutral strip always
     reserves the same space, keeping assigned groups stable when it is hidden.
     """
+    assert specification.y is not None
     names = [column.name for column in result.columns]
     rows = [
         {**dict(zip(names, row, strict=True)), "__mash_row": index}

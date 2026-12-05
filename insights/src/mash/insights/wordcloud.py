@@ -28,6 +28,7 @@ COLORS = [
 
 
 def validate_wordcloud(result: QueryResult, specification: ChartSpec) -> None:
+    assert specification.y is not None
     names = [column.name for column in result.columns]
     if len(result.rows) > 25 or any(name.startswith("__mash_") for name in names):
         raise AnalyticsError(

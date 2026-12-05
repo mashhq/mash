@@ -85,13 +85,26 @@ def order(kind: FieldType) -> None | alt.UndefinedType:
 
 
 def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
+    assert spec.y is not None
     columns = {column.name: column for column in result.columns}
     x_type, y_type = field_type(columns[spec.x].type), field_type(columns[spec.y].type)
-    temporal_bars = spec.type in {"bar", "stacked_bar"} and x_type == "temporal"
+    horizontal = spec.orientation == "horizontal"
+    temporal_bars = (
+        spec.type in {"bar", "stacked_bar", "heatmap"} and x_type == "temporal"
+    )
+    temporal_y = spec.type == "heatmap" or horizontal
+    temporal_y = temporal_y and y_type == "temporal"
     if temporal_bars:
         # Keep SQL groups as full-width bands with their exact ISO keys, including
         # fractions finer than JavaScript dates retain.
         x_type = "ordinal"
+    if temporal_y:
+        y_type = "ordinal"
+    if spec.type == "heatmap":
+        # Every SQL row describes a cell. Continuous axes without x2/y2 make
+        # rect marks cover the entire plot, concealing differences between bins.
+        x_type = "ordinal" if x_type == "quantitative" else x_type
+        y_type = "ordinal" if y_type == "quantitative" else y_type
     titles: dict[str, str | None] = {}
     cluster_map = False
     if isinstance(result.provenance, AnalysisProvenance):
@@ -106,22 +119,28 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
         cluster_map = (
             spec.type == "scatter" and result.provenance.operation == "clusters"
         )
-    same_color = spec.type == "bar" and spec.color == spec.x
+    category = spec.y if horizontal else spec.x
+    same_color = spec.type == "bar" and spec.color == category
     x = alt.X(
         field=literal_field(spec.x),
         type=x_type,
-        title=None if cluster_map else titles.get(spec.x, spec.x),
+        title=None
+        if cluster_map
+        else spec.x_title or titles.get(spec.x, spec.x.replace("_", " ")),
         scale=alt.Scale(zero=False) if cluster_map else scale(x_type),
         sort=order(x_type),
         axis=None if cluster_map else axis(x_type, temporal_bars, same_color),
+        stack=None if horizontal and spec.type == "bar" else alt.Undefined,
     )
     y = alt.Y(
         field=literal_field(spec.y),
         type=y_type,
-        title=None if cluster_map else titles.get(spec.y, spec.y),
+        title=None
+        if cluster_map
+        else spec.y_title or titles.get(spec.y, spec.y.replace("_", " ")),
         scale=alt.Scale(zero=False) if cluster_map else scale(y_type),
         sort=order(y_type),
-        axis=None if cluster_map else alt.Undefined,
+        axis=None if cluster_map else axis(y_type, temporal_y, False),
         stack=None if spec.type in {"bar", "range_bar"} else alt.Undefined,
     )
     color = alt.Undefined
@@ -141,17 +160,22 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
             legend=None if same_color else alt.Legend(labelExpr=AGENT_LABEL_EXPRESSION),
         )
     offset = alt.Undefined
-    if spec.type == "bar" and spec.color is not None and spec.color != spec.x:
+    y_offset = alt.Undefined
+    if spec.type == "bar" and spec.color is not None and spec.color != category:
         offset = alt.XOffset(
             field=literal_field(spec.color),
             title=titles.get(spec.color, alt.Undefined),
         )
+        if horizontal:
+            y_offset = alt.YOffset(field=literal_field(spec.color))
+            offset = alt.Undefined
     mark = alt.MarkDef(
         type=MARKS[spec.type],
         tooltip=True,
         filled=True if cluster_map else alt.Undefined,
         size=90 if cluster_map else alt.Undefined,
         opacity=0.8 if cluster_map else alt.Undefined,
+        orient="horizontal" if horizontal else alt.Undefined,
     )
     rows = [
         {**dict(zip(columns, row, strict=True)), "__mash_row": index}
@@ -211,15 +235,19 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
         data=alt.InlineData(name="mash", values=rows),
         mark=mark,
         width=640,
-        height=alt.Step(26) if spec.type == "range_bar" else 360,
-    ).encode(x=x, y=y, color=color, xOffset=offset, opacity=opacity)
+        height=alt.Step(26) if spec.type == "range_bar" or horizontal else 360,
+    ).encode(x=x, y=y, color=color, xOffset=offset, yOffset=y_offset, opacity=opacity)
     if spec.x_end is not None:
         chart = chart.encode(x2=alt.X2(field=literal_field(spec.x_end)))
-    if spec.type == "range_bar":
+    if spec.type == "range_bar" or spec.tooltip is not None:
         chart = chart.encode(
             tooltip=[
-                alt.Tooltip(field=literal_field(name), type=field_type(column.type))
-                for name, column in columns.items()
+                alt.Tooltip(
+                    field=literal_field(name),
+                    type=field_type(columns[name].type),
+                    title=name.replace("_", " "),
+                )
+                for name in (spec.tooltip if spec.tooltip is not None else columns)
             ]
         )
     if spec.facet is not None:
