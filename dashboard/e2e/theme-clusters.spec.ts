@@ -60,7 +60,7 @@ test("cluster groups preserve evidence, names and coordinates across views and p
   );
   await expect(page.locator(".chart svg .ungrouped_points")).toHaveAttribute(
     "aria-label",
-    "Ungrouped chats",
+    "Ungrouped items",
   );
   await points.first().click();
   const dialog = page.getByRole("dialog");
