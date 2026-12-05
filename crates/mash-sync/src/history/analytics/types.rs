@@ -1,6 +1,6 @@
 //! The bounded SQL request and result shared by HTTP, CLI and the Python SDK.
+use super::{QueryScope, Source};
 use crate::AppError;
-use mash_storage::analytics::{SnapshotScope, Source};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -11,7 +11,7 @@ pub struct Query {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nodes: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub selection: Option<SnapshotScope>,
+    pub selection: Option<QueryScope>,
     pub sql: String,
     #[serde(default)]
     pub parameters: BTreeMap<String, Scalar>,
@@ -107,6 +107,6 @@ pub struct Provenance {
     pub sql: String,
     pub parameters: BTreeMap<String, Scalar>,
     pub executed_at: String,
-    pub scope: Option<SnapshotScope>,
+    pub scope: Option<QueryScope>,
     pub excluded_undated_messages: u64,
 }

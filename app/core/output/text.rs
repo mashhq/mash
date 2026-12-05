@@ -10,7 +10,7 @@ use status::{coverage, freshness};
 
 mod formatting;
 pub(in crate::core) use formatting::safe;
-use formatting::{exact, json, line, plain, time, title, warning};
+use formatting::{exact, json, line, time, title, warning};
 
 /// Where and when a chat happened, and what started it. Its title is the result's heading.
 fn metadata(out: &mut String, value: &ChatMetadata) {
@@ -210,7 +210,6 @@ pub fn render(
         Response::ExtractRecords(value) => json(&mut out, "Extracted records", value)?,
         Response::Search(value) => search(&mut out, &Search::from(value))?,
         Response::Query(value) => json(&mut out, "Query", value)?,
-        Response::AnalyticsSource(value) => json(&mut out, "Analytics source", value)?,
         Response::Analytics(value) => json(&mut out, "Analytics", value)?,
         Response::ListChats(value) => list(&mut out, value)?,
         Response::DashboardCatalog(value) => json(&mut out, "Dashboard catalogue", value)?,
@@ -379,15 +378,7 @@ fn records(out: &mut String, value: &Memories<'_>) -> Result<(), serde_json::Err
 }
 
 fn list(out: &mut String, value: &crate::core::chats::Response) -> Result<(), serde_json::Error> {
-    line(
-        out,
-        &format!(
-            "Mash chats — {} results · shared included: {}",
-            value.chats.len(),
-            value.shared
-        ),
-    );
-    warning(out, "shared listing", value.shared_error.as_deref());
+    line(out, &format!("Mash chats — {} results", value.chats.len()));
     for (index, row) in value.chats.iter().enumerate() {
         thread(out, index + 1, &Chat::from(row))?;
     }

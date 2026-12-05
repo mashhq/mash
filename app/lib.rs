@@ -5,8 +5,8 @@
 pub mod openapi;
 pub use mash_model::{message_context, provider, role, tools};
 pub mod silver;
-pub use mash_storage::analytics;
 pub use mash_storage::silver_query;
+pub use mash_sync::history::analytics;
 
 // View materialization, retrieval models, policies and query-oriented views.
 pub use mash_storage::chat_catalog;
@@ -37,7 +37,6 @@ pub mod views {
 // Application composition and infrastructure supporting both layers.
 use mash_model::{Action, AppError, ErrorKind};
 pub use mash_model::{attachments, database_error, platform, progress, redaction, scratch};
-use mash_search::search_ranking;
 pub use mash_search::{blocking, config};
 pub mod core;
 use mash_storage::export;

@@ -139,7 +139,7 @@ impl Result {
             && timeline.run_id == *run_id
             && timeline.provenance.run_id == *run_id
             && provenance.run_id == *run_id
-            && timeline.provenance.snapshot_id == provenance.snapshot_id
+            && timeline.provenance.source_revision == provenance.source_revision
             && same_sources(&timeline.provenance, provenance)
             && timeline.min_share.is_finite()
             && (0.0..=1.0).contains(&timeline.min_share)

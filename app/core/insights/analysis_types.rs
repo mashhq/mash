@@ -1,5 +1,5 @@
 //! Typed analytical selections and results shared by dashboard and MCP.
-use super::super::{ResultSet, Scope, embeddings};
+use super::super::{ResultSet, embeddings};
 use super::{
     Controls, FocusExcluded, Guidance, PreparationChanges, ProjectTimeline, Projection, ScoreKind,
     TermBasis, TopicMerge, TopicQualification,
@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Query {
-    #[serde(default, skip_serializing)]
-    pub scope: Scope,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nodes: Option<Vec<String>>,
     pub request: Options,
 }
 
@@ -34,6 +34,8 @@ pub struct Selection {
     pub projects: Option<Vec<String>>,
     pub agents: Option<Vec<crate::provider::Provider>>,
     pub sources: Option<Vec<String>>,
+    #[serde(default)]
+    pub exclude_subagents: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -205,9 +207,9 @@ pub enum Operation {
 #[serde(deny_unknown_fields)]
 pub struct Provenance {
     pub operation: Operation,
-    pub snapshot_id: String,
+    pub source_revision: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scope: Option<crate::analytics::SnapshotScope>,
+    pub scope: Option<crate::analytics::QueryScope>,
     #[serde(default, skip_serializing_if = "super::super::types::is_zero")]
     pub excluded_undated_messages: u64,
     pub sources: Vec<crate::analytics::Source>,
@@ -326,9 +328,9 @@ pub struct Cluster {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Result {
     Preview {
-        snapshot_id: String,
+        source_revision: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        scope: Option<crate::analytics::SnapshotScope>,
+        scope: Option<crate::analytics::QueryScope>,
         #[serde(default, skip_serializing_if = "super::super::types::is_zero")]
         excluded_undated_messages: u64,
         unit: Unit,
@@ -339,9 +341,9 @@ pub enum Result {
         preparation_changes: PreparationChanges,
     },
     Prepare {
-        snapshot_id: String,
+        source_revision: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        scope: Option<crate::analytics::SnapshotScope>,
+        scope: Option<crate::analytics::QueryScope>,
         #[serde(default, skip_serializing_if = "super::super::types::is_zero")]
         excluded_undated_messages: u64,
         unit: Unit,

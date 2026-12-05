@@ -23,11 +23,7 @@ impl Operation {
             Self::Status { .. } | Self::Installation { .. } => "status",
             Self::Doctor => "doctor",
             Self::Forget { .. } => "forget",
-            Self::AnalyticsSource { .. }
-            | Self::Analytics(_)
-            | Self::QuerySilver { .. }
-            | Self::QueryStructured { .. }
-            | Self::QueryShared { .. } => "query",
+            Self::Analytics(_) | Self::Query { .. } => "query",
             Self::ModelsInstall => "models_install",
             Self::QdrantInstall => "qdrant_install",
             Self::QdrantUninstall { .. } => "qdrant_uninstall",
@@ -88,11 +84,8 @@ impl Operation {
             | Self::Status { .. }
             | Self::Doctor
             | Self::Installation { .. }
-            | Self::QuerySilver { .. }
-            | Self::AnalyticsSource { .. }
             | Self::Analytics(_)
-            | Self::QueryStructured { .. }
-            | Self::QueryShared { .. }
+            | Self::Query { .. }
             | Self::ListAttachments { .. }
             | Self::GetAttachment { .. }
             | Self::ChatAttachment(_) => false,

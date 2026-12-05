@@ -9,7 +9,7 @@ use sqlx::{AssertSqlSafe, Executor, Row, SqlSafeStr, Statement};
 use std::time::Duration;
 use tokio::sync::Semaphore;
 
-static CAPACITY: Semaphore = Semaphore::const_new(2);
+pub(super) static CAPACITY: Semaphore = Semaphore::const_new(2);
 
 impl HistoryStore {
     /// Execute against one repeatable, read-only view of the authenticated

@@ -7,10 +7,16 @@ use std::collections::BTreeMap;
 mod runtime;
 pub(super) use runtime::run;
 
-pub(super) fn directory(database: &std::path::Path) -> std::path::PathBuf {
-    let mut name = database.file_name().unwrap_or_default().to_os_string();
-    name.push(".insights-reports");
-    database.with_file_name(name)
+pub(super) fn directory(configuration: &crate::config::ResolvedConfig) -> std::path::PathBuf {
+    let target = configuration
+        .shared
+        .as_ref()
+        .map(|server| (&server.api_url, &server.group_id));
+    let identity = format!("{target:?}");
+    configuration
+        .path
+        .with_extension("insights-reports")
+        .join(blake3::hash(identity.as_bytes()).to_hex().as_str())
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -49,9 +55,9 @@ impl Action {
 #[serde(deny_unknown_fields)]
 pub struct Definition {
     #[serde(default)]
-    pub scope: super::Scope,
+    pub nodes: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub selection: Option<crate::analytics::SnapshotScope>,
+    pub selection: Option<crate::analytics::QueryScope>,
     pub name: String,
     pub collection: String,
     pub sql: Option<String>,
@@ -191,7 +197,7 @@ pub struct Reports {
     pub resolved_analysis: Option<analysis::Options>,
     pub resolved_revision: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub resolved_plan: Option<crate::analytics::ReadPlan>,
+    pub resolved_query: Option<super::Query>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

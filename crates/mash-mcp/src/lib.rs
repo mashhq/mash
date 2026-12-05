@@ -700,41 +700,31 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Count or list rows of stored history with a typed request: target messages, chats or turns; filter by provider, chat, role, time or substring; group, order and limit. shared=true reads the shared index, optionally one node of this group. sql instead runs one bounded read-only statement over this machine's chats, messages and turns tables, for diagnostics; its schema is release-specific. Give exactly one of request or sql."
+        description = "Count or list canonical history with a typed request targeting messages, chats or turns, or run PostgreSQL SELECT over the documented Insights views. Filters include agent, chat, role and time. Give exactly one of request or sql. Use node to select one authorized machine."
     )]
     async fn query_silver(&self, Parameters(input): Parameters<QuerySilver>) -> CallToolResult {
-        if input.shared {
-            let Some(request) = input.request else {
-                return CallToolResult::error(vec![ContentBlock::text(
-                    "shared queries require request; SQL is local only",
-                )]);
-            };
-            return self
-                .execute(Operation::QueryShared {
-                    request,
-                    node: input.node,
-                })
-                .await;
-        }
-        if input.node.is_some() {
-            return CallToolResult::error(vec![ContentBlock::text(
-                "node requires shared; local queries always read this machine",
-            )]);
-        }
         match (input.request, input.sql) {
             (Some(request), None) => {
-                self.execute(Operation::QueryStructured {
+                self.execute(Operation::Query {
                     request,
-                    timeout_seconds: 10,
+                    node: input.node,
                 })
                 .await
             }
             (None, Some(sql)) => {
-                self.execute(Operation::QuerySilver {
-                    sql,
-                    limit: input.limit.unwrap_or(200),
-                    timeout_seconds: 10,
-                })
+                self.execute(Operation::Analytics(core::insights::Request::Query(
+                    core::insights::Query {
+                        nodes: input.node.map(|node| vec![node]),
+                        selection: None,
+                        sql,
+                        parameters: Default::default(),
+                        limits: core::insights::Limits {
+                            max_rows: input.limit.unwrap_or(200),
+                            ..Default::default()
+                        },
+                        chart: None,
+                    },
+                )))
                 .await
             }
             _ => CallToolResult::error(vec![ContentBlock::text(

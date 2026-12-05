@@ -18,7 +18,7 @@ fn assignment_result() -> serde_json::Value {
             "unknown_time_messages":0, "selected_messages":1, "text_bytes":20, "sampled":false
         },
         "provenance":{
-            "operation":"topics", "snapshot_id":"snapshot", "sources":[],
+            "operation":"topics", "source_revision":"snapshot", "sources":[],
             "executed_at":"2026-12-04T00:00:00Z", "run_id":"run",
             "request":{"action":"topics", "topic_count":1, "controls":{"topic_algorithm":"bertopic"}},
             "input_fingerprint":"input", "algorithm":"bertopic-kmeans-ctfidf",
