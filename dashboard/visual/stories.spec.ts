@@ -76,10 +76,7 @@ for (const story of stories()) {
   test(story.id, async ({ page }) => {
     if (tags.includes("phone")) await page.setViewportSize(phone);
     await page.clock.setFixedTime(now);
-    if (
-      story.id.startsWith("blocks-themeresult--") ||
-      story.id.startsWith("blocks-insightchart--word-cloud")
-    )
+    if (story.id.startsWith("blocks-themeresult--") || story.id.startsWith("blocks-insightchart--"))
       await seedChartLayout(page);
     await page.addInitScript(watchStory);
     await page.goto(`iframe.html?id=${story.id}&viewMode=story`);
