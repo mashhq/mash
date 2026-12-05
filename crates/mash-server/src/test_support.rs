@@ -14,21 +14,38 @@ pub struct Service {
 impl Service {
     /// Requires disposable PostgreSQL and Qdrant endpoints in `MASH_TEST_*` variables.
     pub async fn start(directory: &Path) -> Self {
+        Self::configured(directory, None).await
+    }
+
+    /// Run dense ingestion against models installed explicitly by the test operator.
+    pub async fn start_with_models(directory: &Path, models: &Path) -> Self {
+        Self::configured(directory, Some(models)).await
+    }
+
+    async fn configured(directory: &Path, models: Option<&Path>) -> Self {
         let group = format!("mcp-{}", directory.file_name().unwrap().to_string_lossy());
+        let representations = if models.is_some() {
+            "lexical-and-dense"
+        } else {
+            "lexical-only"
+        };
         let configuration: configuration::Configuration = toml::from_str(&format!(
             "version=1\ndatabase_url_env='MASH_TEST_POSTGRES_URL'\n\
              analytics_database_url_env='MASH_TEST_ANALYTICS_POSTGRES_URL'\n\
              qdrant_url_env='MASH_TEST_QDRANT_URL'\n\
              qdrant_grpc_url_env='MASH_TEST_QDRANT_GRPC_URL'\n\
-             data_dir={data:?}\n[views.build]\nrepresentations='lexical-only'\n\
+             data_dir={data:?}\n[views.build]\nrepresentations={representations:?}\n\
              [[nodes]]\ngroup_id={group:?}\nnode_id='machine'\ntoken_env='PATH'\n",
             data = directory.join("service").to_str().unwrap(),
         ))
         .unwrap();
         let members = configuration::members(&configuration);
-        let store = store::initialize(&configuration, &members, false, false, false)
+        let mut store = store::initialize(&configuration, &members, false, false, false)
             .await
             .unwrap();
+        if let Some(models) = models {
+            store = store.with_models(models.to_owned());
+        }
         Self::with_store(
             store,
             configuration::identities(&configuration).unwrap(),

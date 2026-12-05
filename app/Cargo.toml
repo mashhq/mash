@@ -49,6 +49,7 @@ schemars = "1.2"
 qrcode = { version = "0.14", default-features = false }
 
 [dev-dependencies]
+mash-server = { path = "../crates/mash-server", features = ["test-support"] }
 # Paused time, so timeout tests advance the clock instead of sleeping.
 tokio = { version = "1", features = ["test-util"] }
 insta = { version = "1.49.0", features = ["json"] }

@@ -2296,6 +2296,7 @@ dependencies = [
  "jiff 1.0.1",
  "mash-model",
  "mash-search",
+ "mash-server",
  "mash-silver",
  "mash-storage",
  "mash-sync",
