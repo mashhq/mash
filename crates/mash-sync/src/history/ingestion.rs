@@ -8,6 +8,8 @@ mod commands;
 mod commit;
 #[cfg(test)]
 mod concurrency_tests;
+#[cfg(test)]
+mod coverage_tests;
 pub(super) mod head;
 #[cfg(test)]
 mod privacy_tests;

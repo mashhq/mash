@@ -1,0 +1,180 @@
+use super::{tests::*, *};
+use crate::provider::Provider;
+use mash_silver::{
+    certificate::Completeness,
+    ingestion::{Command, Source, Stamp},
+};
+
+struct Fixture {
+    store: HistoryStore,
+    identity: Identity,
+    sequence: u64,
+}
+
+impl Fixture {
+    async fn new() -> Self {
+        let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+            .await
+            .unwrap();
+        let identity = Identity {
+            group_id: crate::history::token().unwrap(),
+            node_id: "coverage".into(),
+            generation: String::new(),
+            dimensions: 384,
+        };
+        store.admit(&identity).await.unwrap();
+        Self {
+            store,
+            identity,
+            sequence: 0,
+        }
+    }
+
+    async fn apply(&mut self, command: Command) {
+        self.sequence += 1;
+        self.store
+            .ingest(&self.identity, &upload(self.sequence, command))
+            .await
+            .unwrap();
+    }
+
+    async fn coverage(&self, completeness: Completeness, rejected: u64) {
+        let certificate = self
+            .store
+            .head(&self.identity)
+            .await
+            .unwrap()
+            .unwrap()
+            .source_silver
+            .unwrap();
+        assert_eq!(certificate.completeness, completeness);
+        assert_eq!(certificate.rejected_sources, rejected);
+    }
+
+    async fn finish(&mut self, scan: &str, complete: bool) {
+        self.apply(Command::FinishScan {
+            scan: scan.into(),
+            complete,
+        })
+        .await;
+    }
+
+    async fn reject(&mut self, scan: &str) {
+        self.apply(Command::RejectSource {
+            scan: scan.into(),
+            source: Source {
+                provider: Provider::Codex,
+                key: "a".repeat(64),
+            },
+            stamp: Stamp {
+                size_bytes: 10,
+                modified_ns: 100,
+                fingerprint: "source".into(),
+                interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+            },
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_rejected_source_requires_repair_or_complete_in_range_absence() {
+    let mut fixture = Fixture::new().await;
+    fixture.apply(start("failed")).await;
+    fixture.reject("failed").await;
+    fixture.finish("failed", false).await;
+    fixture.coverage(Completeness::Incomplete, 1).await;
+
+    let mut unrelated = start("claude");
+    let Command::StartScan { provider, .. } = &mut unrelated else {
+        unreachable!()
+    };
+    *provider = Provider::ClaudeCode;
+    fixture.apply(unrelated).await;
+    fixture.finish("claude", true).await;
+    fixture.coverage(Completeness::Incomplete, 1).await;
+
+    let mut recent = start("recent");
+    let Command::StartScan {
+        cutoff_modified_ns, ..
+    } = &mut recent
+    else {
+        unreachable!()
+    };
+    *cutoff_modified_ns = Some(200);
+    fixture.apply(recent).await;
+    fixture.finish("recent", true).await;
+    fixture.coverage(Completeness::Incomplete, 1).await;
+
+    fixture.apply(start("repair")).await;
+    fixture.apply(begin("repair", "attempt")).await;
+    fixture
+        .apply(Command::AppendMessages {
+            attempt: "attempt".into(),
+            offset: 0,
+            messages: vec![message("repaired")],
+        })
+        .await;
+    fixture.coverage(Completeness::Pending, 1).await;
+    fixture
+        .apply(Command::CommitSource {
+            attempt: "attempt".into(),
+            messages: 1,
+        })
+        .await;
+    fixture.finish("repair", true).await;
+    fixture.coverage(Completeness::Complete, 0).await;
+    assert_eq!(
+        fixture
+            .store
+            .counts(&fixture.identity)
+            .await
+            .unwrap()
+            .messages,
+        1
+    );
+
+    fixture.apply(start("rejected-again")).await;
+    fixture.reject("rejected-again").await;
+    fixture.finish("rejected-again", false).await;
+    fixture.coverage(Completeness::Incomplete, 1).await;
+    assert_eq!(
+        fixture
+            .store
+            .counts(&fixture.identity)
+            .await
+            .unwrap()
+            .messages,
+        1
+    );
+
+    fixture.apply(start("partial-discovery")).await;
+    fixture.finish("partial-discovery", false).await;
+    fixture.coverage(Completeness::Incomplete, 1).await;
+    let mut builtin = start("builtin-discovery");
+    let Command::StartScan { authoritative, .. } = &mut builtin else {
+        unreachable!()
+    };
+    *authoritative = false;
+    fixture.apply(builtin).await;
+    fixture.finish("builtin-discovery", true).await;
+    fixture.coverage(Completeness::Incomplete, 1).await;
+    fixture.apply(start("deleted")).await;
+    fixture.finish("deleted", true).await;
+    fixture.coverage(Completeness::Complete, 0).await;
+    assert_eq!(
+        fixture
+            .store
+            .counts(&fixture.identity)
+            .await
+            .unwrap()
+            .messages,
+        0
+    );
+    sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
+        .bind(&fixture.identity.group_id)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+}

@@ -105,7 +105,7 @@ async fn coverage(
     identity: &Identity,
     revision: u64,
 ) -> Result<Certificate, AppError> {
-    let (scans, pending, incomplete, rejected): (i64, i64, i64, i64) = sqlx::query_as("WITH latest AS (SELECT DISTINCT ON(provider) id,complete,interpretation_version FROM mash.ingestion_scans WHERE group_id=$1 AND node_id=$2 ORDER BY provider,start_sequence DESC) SELECT count(*),count(*) FILTER(WHERE complete IS NULL),count(*) FILTER(WHERE complete=false OR interpretation_version<>$3),(SELECT count(*) FROM mash.scan_sources s JOIN latest ON latest.id=s.scan_id WHERE s.group_id=$1 AND s.node_id=$2 AND rejected) FROM latest")
+    let (scans, pending, incomplete, rejected): (i64, i64, i64, i64) = sqlx::query_as("WITH latest AS (SELECT DISTINCT ON(provider) complete,interpretation_version FROM mash.ingestion_scans WHERE group_id=$1 AND node_id=$2 ORDER BY provider,start_sequence DESC) SELECT count(*),count(*) FILTER(WHERE complete IS NULL),count(*) FILTER(WHERE complete=false OR interpretation_version<>$3),(SELECT count(*) FROM mash.source_rejections WHERE group_id=$1 AND node_id=$2) FROM latest")
         .bind(&identity.group_id).bind(&identity.node_id).bind(i64::from(INTERPRETATION_VERSION))
         .fetch_one(connection).await.map_err(database)?;
     let completeness = if scans == 0 {
