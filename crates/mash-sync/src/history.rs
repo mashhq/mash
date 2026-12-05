@@ -5,10 +5,12 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{ConnectOptions, PgPool, Postgres, Transaction};
 use std::{str::FromStr, time::Duration};
 
+mod catalog;
 mod ingestion;
 mod reading;
 mod rows;
 mod tool_activity;
+mod transcript;
 mod turns;
 mod writing;
 pub use writing::replace_chat;
