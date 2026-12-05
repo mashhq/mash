@@ -142,6 +142,7 @@ async fn execute_operation(
     }
     let path = request.paths.config;
     let configuration = crate::blocking(move || config::load(path.as_deref())).await?;
+    traced::context(&configuration);
     let database = request.paths.db.unwrap_or_else(default_database_path);
     let models = request.paths.models_dir.unwrap_or_else(default_models_path);
     search::preflight(&configuration, &request.operation).await?;

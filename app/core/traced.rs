@@ -44,6 +44,15 @@ pub(super) fn keeps_diagnostics() -> bool {
     Trace::current().is_some()
 }
 
+pub(super) fn context(configuration: &crate::config::ResolvedConfig) {
+    if let Some(trace) = Trace::current() {
+        trace.note(|details| {
+            details.node = trace::node(configuration);
+            details.settings = Some(trace::settings(configuration));
+        });
+    }
+}
+
 impl Observation {
     pub(super) async fn run(
         self,
