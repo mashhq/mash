@@ -9,7 +9,7 @@ pub struct Request {
     pub body: Body,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Match {
     pub id: String,
     pub revision: i64,
@@ -22,7 +22,7 @@ pub struct Match {
     pub overlap_percent: u32,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Response {
     pub suggestions: Vec<Match>,
     pub scan_limited: bool,
