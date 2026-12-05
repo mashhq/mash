@@ -28,6 +28,8 @@ mod source_types;
 pub mod sql;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod turn_scope_tests;
 mod types;
 pub use dataset::*;
 pub use mash_silver::tool_activity::{DurationStatus, PairingStatus, ToolCall};
