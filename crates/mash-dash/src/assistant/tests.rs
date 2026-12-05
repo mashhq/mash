@@ -73,6 +73,12 @@ async fn paced_fixture(
     let connection = rusqlite::Connection::open(&database).unwrap();
     crate::storage::packed::register(&connection).unwrap();
     connection.execute_batch("INSERT INTO chats(id,provider,title) VALUES('busy','codex','Port decision'); INSERT INTO messages(id,chat_id,ordinal,role,content_packed) VALUES('first','busy',0,'user','Which port does the fixture use?'),('second','busy',1,'assistant','It uses port 8080.'),('third','busy',2,'tool','raw tool output');").unwrap();
+    connection
+        .execute(
+            "UPDATE messages SET metadata=?1 WHERE id='second'",
+            [r#"{"model":{"observed":"fixture-model"}}"#],
+        )
+        .unwrap();
     drop(connection);
     let asked = Arc::new(Mutex::new(Vec::new()));
     let mut tasks = Vec::new();

@@ -21,6 +21,30 @@ messages after writes; they are not an independently published or archived data
 source. Provider-specific evidence, including Claude's retained branch
 contributions, remains explicit where needed to reconstruct the history.
 
+Message `metadata` retains typed model attribution and tool execution evidence.
+`model.observed` identifies the model reported on an assistant response by
+Claude Code, Copilot CLI, or OpenCode. `model.requested` records Codex rollout
+`turn_context.model`. The selected model can differ from the responding model.
+Unknown identities and Claude's synthetic responses retain null attribution.
+Codex paginated history currently has no response model identity in its item
+records. Cursor, Antigravity and Copilot IDE attribution remain unknown where
+the supported record does not establish a responding model.
+
+Tool calls and results retain optional `execution` fields. `duration_ms` has
+`duration_source` equal to `provider` for Codex item `durationMs`, or
+`execution_boundaries` for a nonnegative difference between recorded tool
+execution boundaries. Codex item start/end columns, OpenCode tool times, and
+Copilot CLI execution lifecycle events provide these boundaries. Copilot
+pairing includes the agent lane and call ID. Repeated starts are ambiguous.
+Missing, negative and reversed intervals have no calculated duration. Explicit
+zero durations remain zero. Message timestamps alone never produce execution
+durations. Provider status strings retain their original vocabulary.
+
+Interpretation version 4 causes existing source checkpoints to request replay
+through the ordinary indexing path. Retained metadata survives archive and
+shared publication. Imported history whose provider source is unavailable keeps
+unknown fields until that source can be read again.
+
 Silver stores chats, messages, and turns in separate tables. Chat provenance
 and message fingerprints live on their canonical rows; ingestion checkpoints and
 publication bookkeeping remain separate. Message roles, positions, and content
@@ -49,9 +73,10 @@ match. Search availability must not imply that an unfinished backfill is complet
 
 Exports preserve sensitive canonical agent history and retained attachments,
 without credentials, provider files, models, or retrieval indexes. Archive
-envelope `format_version = 2` and history `record_schema_version = 4` are separate
+envelope `format_version = 2` and history `record_schema_version = 5` are separate
 contracts. Record schema 3 adds native recall history; schema 4 adds extraction
-batch receipts. Schema 2 and 3 archives remain importable. Chat records describe
+batch receipts. Schema 5 adds model attribution and explicit tool execution
+metadata. Schema 2, 3 and 4 archives remain importable. Chat records describe
 history; archived parent positions are resolved to stable message IDs within the
 import transaction before commit.
 Record ownership and links are remapped for copies and retained for
@@ -61,5 +86,5 @@ The [migration policy](database-migrations.md) calls for shared local/server
 SQLite migrations and independent preservation of valid Qdrant data. Schema-62
 binaries do not implement migrations yet: incompatible local history still needs
 compatible export/import, and retired shared history needs republishing and a
-views rebuild. Shared synchronization requires protocol 4 and sync catalog schema
+views rebuild. Shared synchronization requires protocol 5 and sync catalog schema
 1; existing unversioned catalogs are rejected untouched.

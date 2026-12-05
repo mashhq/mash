@@ -12,9 +12,9 @@ use crate::shared::protocol::{self, Event};
 use prost::Message;
 use std::io::Read;
 
-// Version 4 requires native record batches, including the final record phase
-// of progressive backfill. Older peers must reject before accepting a transfer.
-pub const PROTOCOL_VERSION: u32 = 4;
+// Version 5 preserves model attribution and explicit tool execution metadata.
+// Older peers must reject before accepting a transfer that would lose fields.
+pub const PROTOCOL_VERSION: u32 = 5;
 pub const MAX_CONTROL_BYTES: usize = 64 * 1024;
 pub const MAX_ENVELOPE_BYTES: usize = 4 * 1024 * 1024;
 pub const DEFAULT_CREDIT_BYTES: u32 = 4 * 1024 * 1024;
@@ -587,33 +587,8 @@ pub struct Attachment {
     pub redacted: bool,
 }
 
-#[derive(Clone, PartialEq, Message)]
-pub struct ToolActivity {
-    #[prost(message, repeated, tag = "1")]
-    pub calls: Vec<ToolCall>,
-    #[prost(message, repeated, tag = "2")]
-    pub results: Vec<ToolResult>,
-}
-
-#[derive(Clone, PartialEq, Message)]
-pub struct ToolCall {
-    #[prost(string, optional, tag = "1")]
-    pub name: Option<String>,
-    #[prost(string, optional, tag = "2")]
-    pub call_id: Option<String>,
-    /// Opaque provider JSON, not a generic model for known protocol fields.
-    #[prost(string, optional, tag = "3")]
-    pub input_json: Option<String>,
-}
-
-#[derive(Clone, PartialEq, Message)]
-pub struct ToolResult {
-    #[prost(string, optional, tag = "1")]
-    pub call_id: Option<String>,
-    #[prost(bool, optional, tag = "2")]
-    pub is_error: Option<bool>,
-}
-
+mod tools;
+pub use tools::{ToolActivity, ToolCall, ToolResult};
 #[derive(Clone, PartialEq, Message)]
 pub struct Tombstone {
     #[prost(string, tag = "1")]

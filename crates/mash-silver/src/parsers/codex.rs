@@ -20,6 +20,8 @@ struct Candidate {
 
 #[derive(Default)]
 pub struct Extractor {
+    requested_model: Option<crate::tools::ModelAttribution>,
+    model_turn: Option<String>,
     turn: Option<String>,
     completed_user: bool,
     pending: Option<Candidate>,
@@ -28,10 +30,29 @@ pub struct Extractor {
 impl Extractor {
     pub fn next(&mut self, raw: &Record) -> Option<ExtractedMessage> {
         let payload = raw.payload.as_ref()?;
+        if raw.kind == Kind::TurnContext {
+            self.model_turn.clone_from(&payload.turn_id);
+            self.requested_model =
+                crate::tools::ModelAttribution::requested(payload.model.as_deref());
+            return None;
+        }
+        if raw.kind == Kind::SessionMeta {
+            self.requested_model = None;
+            self.model_turn = None;
+        }
         if raw.kind == Kind::EventMsg {
             match payload.kind {
                 Kind::TaskStarted => {
                     let turn = payload.turn_id.clone()?;
+                    if self
+                        .model_turn
+                        .as_ref()
+                        .or(self.turn.as_ref())
+                        .is_some_and(|previous| previous != &turn)
+                    {
+                        self.requested_model = None;
+                        self.model_turn = None;
+                    }
                     if let Some(candidate) = &mut self.pending {
                         if candidate.next_turn {
                             candidate.turn = Some(turn.clone());
@@ -54,19 +75,24 @@ impl Extractor {
                         self.pending = None;
                     }
                     self.turn = None;
+                    self.requested_model = None;
+                    self.model_turn = None;
                     self.completed_user = false;
                     return None;
                 }
                 _ => {}
             }
         }
-        let (origin, message) = if raw.kind == Kind::ResponseItem {
+        let (origin, mut message) = if raw.kind == Kind::ResponseItem {
             (Origin::Raw, extract_codex_response_item(raw)?)
         } else if raw.kind == Kind::EventMsg && payload.kind == Kind::ItemCompleted {
             (Origin::Completed, completed(raw)?)
         } else {
             return None;
         };
+        if message.role == Role::Assistant {
+            message.tools.model.clone_from(&self.requested_model);
+        }
         // Tool/context records do not take the place of a dialogue counterpart.
         if message.content.trim().is_empty()
             || !matches!(message.role, Role::User | Role::Assistant)

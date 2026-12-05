@@ -86,7 +86,12 @@ fn claude_records_parallel_calls_and_linked_results_with_error_flags() {
     );
     let legacy = by_text("legacy result");
     assert_eq!(legacy.tools.tool_results[0].is_error, None);
-    assert!(by_text("index is unavailable.").tools.is_empty());
+    let response = &by_text("index is unavailable.").tools;
+    assert!(response.tool_calls.is_empty() && response.tool_results.is_empty());
+    assert_eq!(
+        response.model.as_ref().unwrap().observed.as_deref(),
+        Some("synthetic-model")
+    );
     assert!(by_text("list the fixtures").tools.is_empty());
 }
 
@@ -232,4 +237,46 @@ fn a_current_claude_copy_replaces_one_awaiting_its_reread() {
     let mut other = current();
     other.1 = Some("elsewhere".into());
     assert!(claude::reconcile_readings([Ok(current()), Ok(other)]).is_err());
+}
+
+#[test]
+fn metadata_interpretation_replays_unchanged_sources_and_preserves_identity() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("history.jsonl");
+    fs::write(&path, "{\"type\":\"assistant\",\"sessionId\":\"s\",\"uuid\":\"a\",\"message\":{\"role\":\"assistant\",\"model\":\"recorded-model\",\"content\":\"answer\"}}\n").unwrap();
+    let parsed = parse_claude(&path).unwrap().chat.unwrap();
+    let message_id = parsed.messages.inline()[0].id.clone();
+    let database = root.path().join("silver.sqlite3");
+    let options = IndexOptions {
+        providers: [(Provider::ClaudeCode, vec![path])].into(),
+        roots_are_authoritative: true,
+        since_days: None,
+    };
+    let mut storage = Storage::open_writer(&database).unwrap();
+    index(&mut storage, &options).unwrap();
+    storage.commit_writer().unwrap();
+    drop(storage);
+    let db = rusqlite::Connection::open(&database).unwrap();
+    crate::storage::packed::register(&db).unwrap();
+    db.execute_batch(
+        "UPDATE messages SET metadata=NULL,fingerprint='old';
+        UPDATE claude_source_messages SET metadata=NULL;
+        UPDATE chats SET source_fingerprint='old';
+        UPDATE source_checkpoints SET interpretation_version=3;
+        UPDATE silver_scans SET interpretation_version=3;
+        UPDATE silver_state SET interpretation_version=3;",
+    )
+    .unwrap();
+    drop(db);
+    let mut storage = Storage::open_writer(&database).unwrap();
+    let replay = index(&mut storage, &options).unwrap();
+    assert_eq!(replay.checkpoint_skipped_sources, 0);
+    storage.commit_writer().unwrap();
+    let rows = storage.view(&message_id, 0).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].id, message_id);
+    assert_eq!(
+        rows[0].tools.model.as_ref().unwrap().observed.as_deref(),
+        Some("recorded-model")
+    );
 }

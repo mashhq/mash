@@ -15,6 +15,7 @@ pub enum Kind {
     TaskStarted,
     TaskComplete,
     SessionMeta,
+    TurnContext,
     Message,
     FunctionCall,
     CustomToolCall,
@@ -66,6 +67,7 @@ impl Kind {
             Self::TaskStarted => "task_started",
             Self::TaskComplete => "task_complete",
             Self::SessionMeta => "session_meta",
+            Self::TurnContext => "turn_context",
             Self::Message => "message",
             Self::FunctionCall => "function_call",
             Self::CustomToolCall => "custom_tool_call",
@@ -210,6 +212,7 @@ pub struct Git {
 
 #[derive(Default, Deserialize)]
 pub struct Payload {
+    pub model: Option<String>,
     #[serde(rename = "type", default)]
     pub kind: Kind,
     pub id: Option<String>,
@@ -237,44 +240,8 @@ pub struct Payload {
     pub metadata: Metadata,
 }
 
-#[derive(Deserialize)]
-#[serde(tag = "type")]
-pub enum CompletedItem {
-    UserMessage {
-        id: String,
-        content: Vec<UserText>,
-    },
-    AgentMessage {
-        id: String,
-        content: Vec<AgentText>,
-    },
-    #[serde(other)]
-    Other,
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "type")]
-pub enum UserText {
-    #[serde(rename = "text")]
-    Text { text: String },
-    #[serde(rename = "image")]
-    Image { image_url: Option<String> },
-    #[serde(rename = "local_image")]
-    LocalImage { path: std::path::PathBuf },
-    #[serde(other)]
-    Other,
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "type")]
-pub enum AgentText {
-    Text {
-        text: String,
-    },
-    #[serde(other)]
-    Other,
-}
-
+mod completed;
+pub use completed::{AgentText, CompletedItem, UserText};
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub enum Content {
