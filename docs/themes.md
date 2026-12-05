@@ -10,10 +10,13 @@ Insights runtime first. [Install Insights](insights.md#install-insights)
 **Recurring themes** shows word clouds labelled with recurring words. Choose a
 theme card to explore its words and supporting chats. Larger words have stronger
 association with that theme. **Inspect chart values** includes every returned
-term and its weight, including words that could not fit in the cloud.
+term and its weight. Clouds resize to fit the available space. If the words
+cannot all fit, a labelled alternative shows every term in weight order.
 With the default method, the first supporting chats are chosen for how closely
 their words match the theme. **View all** opens the full list ordered by
 association score. NMF and LDA let a conversation contribute to several themes.
+NMF keeps conversations with no measurable fit **unclassified**, with zero topic
+weight. Select the unclassified count to inspect their original messages.
 BERTopic assigns each conversation to at most one theme. Switch to **Over time**
 to see weekly activity or **Summary** to compare overall weights or assigned counts.
 
@@ -53,6 +56,11 @@ instructions can still become prominent themes. Open the supporting chats to
 understand what a label represents. A narrower selection can help you explore
 a particular project or conversation.
 
+Refreshing with more conversations can change the discovered themes. Keep the
+same selection, settings and seed when reproducing a run. For tracking named
+subjects over time, supply categories with descriptions and examples so each
+run measures the same subjects. Refresh saved analyses to apply updated scoring.
+
 ## Follow a project's phases
 
 Open **Insights → Project timeline** and choose a project and period. Run the
@@ -64,7 +72,14 @@ Select a band to inspect its dates and supporting conversations. Open a source
 to read the original messages. The activity strip shows the analysed history
 over the same period. Zoom into a shorter period and move backward or forward
 to explore it. On a phone, phases appear in date order with their supporting
-details below the selected phase.
+details below the selected phase. Long lists show 30 entries per page, with
+page controls to reach the rest. On a larger screen, **Browse phases and changes**
+opens the same chronological list.
+
+Dense timelines show outlined groups labelled with their phase count. Select
+one to explore its first phase. Mash zooms into the individual bands and gaps,
+or opens the phase in the chronological list when the range remains crowded.
+The chronological list includes every phase and change in the selected range.
 
 Suggested labels come from the theme analysis. Edit a label to give a phase a
 name you recognize, then save the view to retain it. You can also supply your
