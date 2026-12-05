@@ -24,7 +24,7 @@ pub mod publication;
 use crate::views::qdrant as qdrant_index;
 use crate::views::qdrant::Settings as GroupView;
 pub mod retrieval;
-mod reuse;
+pub(crate) mod reuse;
 pub mod server;
 use crate::silver::revision as silver_revision;
 pub mod silver_store;
