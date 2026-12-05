@@ -100,6 +100,8 @@ impl HistoryStore {
             let transaction = session.connection();
             let mut result = read(transaction, &identity.group_id, &context).await?;
             result.scope = request.selection.as_ref().map(super::Selection::scope);
+            result.warnings =
+                provenance::warnings(transaction, &identity.group_id, &context).await?;
             if request
                 .selection
                 .as_ref()

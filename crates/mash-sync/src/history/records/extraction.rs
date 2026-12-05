@@ -1,4 +1,5 @@
 use super::{AppError, HistoryStore, Identity, PgConnection, database, records};
+use crate::history::value::OptionalUtf8;
 use records::extraction::{Inspect, Request, Result as Receipt, State};
 use sqlx::types::Json;
 
@@ -10,14 +11,14 @@ async fn source(
 ) -> Result<String, AppError> {
     super::validate_scope(scope)?;
     records::bounded(chat, 512, "extraction chat ID")?;
-    let (fingerprint,repository,project):(String,Option<String>,Option<String>)=sqlx::query_as("SELECT fingerprint,repository,project FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3")
+    let (fingerprint,repository,project):(String,OptionalUtf8,OptionalUtf8)=sqlx::query_as("SELECT fingerprint,repository,project FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat).fetch_optional(connection).await.map_err(database)?
         .ok_or_else(||records::conflict("extraction chat is missing or forgotten"))?;
     let in_scope = match scope {
         records::Scope::Personal => true,
         records::Scope::Chat { id } => id == chat,
-        records::Scope::Repository { identity } => repository.as_ref() == Some(identity),
-        records::Scope::LocalProject { path } => project.as_ref() == Some(path),
+        records::Scope::Repository { identity } => repository.0.as_ref() == Some(identity),
+        records::Scope::LocalProject { path } => project.0.as_ref() == Some(path),
     };
     if !in_scope {
         return Err(AppError::usage(

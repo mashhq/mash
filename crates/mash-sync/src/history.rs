@@ -20,6 +20,7 @@ mod search;
 mod tool_activity;
 mod transcript;
 mod turns;
+mod value;
 mod writing;
 pub use writing::replace_chat;
 pub mod analytics;

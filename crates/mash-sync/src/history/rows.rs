@@ -6,8 +6,11 @@ use sqlx::{FromRow, types::Json};
 pub(super) struct ChatRow {
     pub id: String,
     pub provider: String,
+    #[sqlx(try_from = "super::value::OptionalUtf8")]
     pub title: Option<String>,
+    #[sqlx(try_from = "super::value::OptionalUtf8")]
     pub project: Option<String>,
+    #[sqlx(try_from = "super::value::OptionalUtf8")]
     pub repository: Option<String>,
     pub created_at: Option<i64>,
     pub updated_at: Option<i64>,
@@ -43,7 +46,9 @@ pub(super) struct MessageRow {
     pub ordinal: i64,
     pub role: String,
     pub context_parent: Option<String>,
+    #[sqlx(try_from = "super::value::Utf8")]
     pub content: String,
+    #[sqlx(try_from = "super::value::Utf8")]
     pub projection: String,
     pub created_at: Option<i64>,
     pub tools: Json<Activity>,

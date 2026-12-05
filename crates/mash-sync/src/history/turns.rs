@@ -12,6 +12,7 @@ struct Message {
     id: String,
     ordinal: i64,
     role: String,
+    #[sqlx(try_from = "super::value::Utf8")]
     projection: String,
     context_parent: Option<String>,
     created_at: Option<i64>,
