@@ -1,5 +1,4 @@
-//! Readiness for `status`: the local search service, the index, the agents
-//! connected to it and the shared copy.
+//! Service readiness, history freshness and client upload state.
 use super::{Status, json, line, safe, warning};
 
 pub(super) fn coverage(
@@ -45,67 +44,32 @@ pub(super) fn coverage(
 }
 
 pub(super) fn status(out: &mut String, value: &Status<'_>) -> Result<(), serde_json::Error> {
-    line(
-        out,
-        &format!("Mash status — local search ready: {}", value.ready),
-    );
-    line(
-        out,
-        &format!(
-            "Local Qdrant: {} at {}",
-            super::plain(&serde_json::to_value(value.local_qdrant.state)?),
-            safe(&value.local_qdrant.url)
-        ),
-    );
-    warning(out, "local Qdrant", value.local_qdrant.message.as_deref());
-    if let Some(watcher) = value
-        .watcher
-        .filter(|watcher| watcher.running == Some(false))
-    {
-        warning(
+    line(out, &format!("Mash status — search ready: {}", value.ready));
+    match value.server {
+        Some(server) => {
+            line(out, &format!("Mash server: {}", safe(&server.url)));
+            json(out, "Connection", &server.state)?;
+            warning(out, "connection", server.message.as_deref());
+        }
+        None => warning(
             out,
-            "watcher",
-            Some(&format!(
-                "a watcher service is installed ({}) but no `mash index --watch` runs for this index, so history changes are not indexed automatically. Start it with its service manager (`launchctl kickstart gui/$(id -u)/dev.mash.index-watch` on macOS, `systemctl --user start mash-index-watch.service` on Linux) and check its log.",
-                watcher.definition.display()
-            )),
-        );
+            "connection",
+            Some("configure a Mash server with `mash init`"),
+        ),
     }
-    json(out, "Artifacts", value.local_artifacts)?;
     agents(out, &serde_json::to_value(value.installation)?);
-    json(out, "Query models", value.query_models)?;
-    line(
-        out,
-        &format!(
-            "Models installed: {} · dense support: {}",
-            value.models_installed, value.semantic_support
-        ),
-    );
-    line(
-        out,
-        &format!(
-            "Retained: {} chats, {} messages · searchable: {} · embeddings: {}",
-            value.chats, value.messages, value.searchable_messages, value.embeddings
-        ),
-    );
-    json(out, "Mode", value.realized_mode)?;
-    if let Some(action) = value.recommended_action {
-        json(out, "Next action", action)?;
+    if let Some(watcher) = value.watcher {
+        json(out, "Automatic indexing", watcher)?;
     }
-    if let Some(silver) = value.silver {
-        json(out, "Silver", silver)?;
+    if let Some(uploads) = value.uploads {
+        json(out, "Uploads", uploads)?;
     }
-    line(out, "Readiness does not certify complete provider history.");
-    warning(out, "shared status", value.shared_error);
-    if let Some(publication) = &value.shared {
-        json(out, "Shared publication", &publication.state)?;
-        warning(out, "shared publication", publication.error);
+    warning(out, "uploads", value.upload_error);
+    if let Some(history) = &value.history {
+        freshness(out, history)?;
     }
-    if let Some(shared) = &value.shared_index {
-        freshness(out, shared)?;
-    }
-    if let Some(value) = value.coverage {
-        coverage(out, value)?;
+    if let Some(report) = value.coverage {
+        coverage(out, report)?;
     }
     Ok(())
 }
@@ -114,9 +78,9 @@ pub(super) fn freshness(
     out: &mut String,
     shared: &crate::shared::FreshnessSummary<'_>,
 ) -> Result<(), serde_json::Error> {
-    line(out, &format!("Shared group: {}", safe(shared.group_id)));
+    line(out, &format!("History group: {}", safe(shared.group_id)));
     if let Some(unpublished) = shared.unpublished_nodes {
-        json(out, "Unpublished nodes", &unpublished)?;
+        json(out, "Machines awaiting history", &unpublished)?;
     }
     for node in &shared.nodes {
         line(
