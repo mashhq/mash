@@ -57,6 +57,7 @@ fn connection_options(url: &str) -> Result<PgConnectOptions, AppError> {
 #[derive(Clone)]
 pub struct HistoryStore {
     pool: PgPool,
+    analytics_pool: Option<PgPool>,
 }
 
 /// Database failures omit server messages, SQL and row values because those can
@@ -83,6 +84,7 @@ impl HistoryStore {
     #[cfg(any(test, feature = "test-support"))]
     pub fn unavailable() -> Self {
         Self {
+            analytics_pool: None,
             pool: PgPoolOptions::new()
                 .acquire_timeout(Duration::from_millis(100))
                 .connect_lazy_with(
@@ -118,7 +120,10 @@ impl HistoryStore {
             .run(&pool)
             .await
             .map_err(|_| AppError::schema("history database migration failed"))?;
-        Ok(Self { pool })
+        Ok(Self {
+            pool,
+            analytics_pool: None,
+        })
     }
 
     pub async fn ping(&self) -> Result<(), AppError> {

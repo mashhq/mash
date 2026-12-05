@@ -1,5 +1,5 @@
 WITH mash_query_nodes AS (
-    SELECT * FROM mash.machines
+    SELECT * FROM mash_analytics_v1.sources
     WHERE group_id=$1 AND node_id IN (SELECT jsonb_array_elements_text($2->'nodes'))
       AND ($2->'selection'->'sources' IS NULL OR $2->'selection'->'sources'='null'::jsonb
            OR instance IN (SELECT jsonb_array_elements_text($2->'selection'->'sources')))

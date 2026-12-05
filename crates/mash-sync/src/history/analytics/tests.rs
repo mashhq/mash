@@ -19,9 +19,12 @@ fn query(sql: &str) -> Query {
 }
 
 pub(super) async fn fixture() -> (HistoryStore, Identity) {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::open_with_analytics(
+        &std::env::var("MASH_TEST_POSTGRES_URL").unwrap(),
+        &std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap(),
+    )
+    .await
+    .unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "analytics".into(),
