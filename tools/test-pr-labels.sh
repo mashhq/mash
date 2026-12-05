@@ -28,7 +28,7 @@ check 'no description, tooling' \
 	$'.github/workflows/release.yml\njustfile\nMakefile' ''
 check 'two boxes ticked sets no category' \
 	'label: area:storage label: touches:schema ' \
-	'crates/mash-storage/src/storage/silver.sql' "$(body x x 'Claude Code wrote the tests')"
+	'crates/mash-sync/src/history/migrations/1_history.sql' "$(body x x 'Claude Code wrote the tests')"
 check 'a maintainer category wins and stale needs are removed' \
 	'label: area:cli unlabel: needs:ai-disclosure unlabel: needs:intent ' \
 	'cli/src/main.rs' "$(body x ' ' None)" $'category:feature\nneeds:intent\nneeds:ai-disclosure'

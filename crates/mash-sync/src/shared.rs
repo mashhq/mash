@@ -117,7 +117,5 @@ pub struct NodeFreshness {
     pub messages: i64,
 }
 
-#[cfg(any(test, feature = "test-support"))]
-pub mod test_support;
 #[cfg(test)]
 mod tests;

@@ -661,24 +661,12 @@ coverage, so assess uncovered behavior as well as the aggregate percentage.
 Coverage needs LLVM instrumentation; regular development continues to use
 Cranelift.
 
-For bounded local build and CLI search measurements, use installed models and
-a dedicated disposable Qdrant instance. The script copies a bounded sample of
-provider histories; captures contain private history and must stay outside Git:
-
-```bash
-agent-test uv run --no-project python tools/benchmark-views.py \
-  --binary /path/to/mash --models /path/to/installed/models \
-  --qdrant-url http://127.0.0.1:6333 \
-  --qdrant-grpc-url http://127.0.0.1:6334 \
-  --output /home/james/scratch/mash-artifacts/local-views-measurement
-```
-
-The script compares lexical/dense replay and search timings while checking that
-replay preserves canonical silver. Timings include CLI startup. Process memory
-and CPU exclude the Qdrant server; SQLite size reports cover silver only.
-Missing memory measurements fail the capture. These measurements do not establish
-relevance or fleet performance. The former SQLite scan and ANN replay benchmarks
-were removed with SQLite gold.
+For indexing, search and analytical measurements, use a dedicated Mash server
+with disposable PostgreSQL and Qdrant instances and installed models. Measure
+the client and both database processes separately, including request latency,
+memory, CPU and stored bytes. Keep source revisions and query parameters with
+each result so repeated measurements can use the same history. Captures contain
+private history and belong under `/home/james/scratch/mash-artifacts`, outside Git.
 
 CPU indexing reserves two workers for long embedding batches and allows short
 batches to use all eight workers. It preserves the dynamically quantized model's
@@ -1553,16 +1541,14 @@ When one appears, update the crate if a fixed release exists. Add it to
 `ignore` in `deny.toml` only with the reason written beside it, and only when
 no fix exists or the affected code is not reachable from Mash.
 
-## Generated SQLite queries
+## PostgreSQL history queries
 
-SQLite query models are generated with sqlc 1.31.1 / sqlc-gen-rust 0.1.12.
-Generated output is checked in; normal Cargo builds require no generator.
-To regenerate as part of a build, install these versions and run
-`just CODEGEN=1 build` (add `--release --locked` for release).
-`just generate-queries` regenerates without compiling; `just check-generated`
-checks for stale output. Generation reads the same SQLite schema SQL used at runtime.
-CI checks regeneration against committed output. Dynamic canonical predicates
-reuse the generated projection and decoder; schema initialization and writes remain explicit.
+Canonical history uses SQLx with bound parameters and typed Rust rows in
+`crates/mash-sync/src/history`. SQLx applies the embedded migrations in
+`history/migrations` during server initialization. Exercise query and migration
+changes against disposable PostgreSQL through the focused history tests.
+The service architecture and analytical authorization contract are described in
+[PostgreSQL service](postgres-service.md).
 
 ## Using Mash in Codex during development
 

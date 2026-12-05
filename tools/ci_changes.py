@@ -65,9 +65,9 @@ CLAIMS: tuple[tuple[str, frozenset[str]], ...] = (
     *(
         (pattern, RUST)
         for pattern in (
-            "crates/*", "app/*", "cli/*", "fixtures/*", "queries/*", "protocol/*", "plugins/*",
+            "crates/*", "app/*", "cli/*", "fixtures/*", "protocol/*", "plugins/*",
             "deployment/*", "packaging/*", "Cargo.toml", "Cargo.lock",
-            "rust-toolchain.toml", "deny.toml", "sqlc.yaml", ".cargo/*", ".config/*",
+            "rust-toolchain.toml", "deny.toml", ".cargo/*", ".config/*",
         )
     ),
     # The Scoop manifest a release renders from a template under packaging/:

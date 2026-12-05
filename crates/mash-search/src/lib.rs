@@ -6,12 +6,12 @@
 // Typed async search futures include transport tracing and concurrent retrieval.
 #![recursion_limit = "256"]
 
+#[cfg(test)]
+use mash_model::test_support;
 use mash_model::{
     Action, AppError, ErrorKind, attachments, message_context, platform, progress, provider,
     redaction, role, scratch,
 };
-#[cfg(test)]
-use mash_model::{test_support, tools};
 use mash_storage::{records, search_filter, search_query, search_results, silver, storage};
 
 pub mod config;
@@ -21,20 +21,17 @@ pub mod semantic;
 pub mod views;
 
 /// Runs `work` on a blocking thread with the caller's progress sink, model
-/// cache, tracing context and writer admission.
+/// cache and tracing context.
 pub async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, AppError> + Send + 'static,
 ) -> Result<T, AppError> {
     let sink = progress::current_sink();
     let indexer_cache = semantic::indexer::current();
     let context = observability::ThreadContext::capture();
-    let admission = storage::admission::current();
     tokio::task::spawn_blocking(move || {
-        storage::admission::on_blocking_thread(admission, || {
-            context.run(|| {
-                semantic::indexer::on_blocking_thread(indexer_cache, || {
-                    progress::on_blocking_thread(sink, work)
-                })
+        context.run(|| {
+            semantic::indexer::on_blocking_thread(indexer_cache, || {
+                progress::on_blocking_thread(sink, work)
             })
         })
     })
