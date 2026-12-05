@@ -185,7 +185,7 @@ async fn cleanup(root: &std::path::Path) {
 }
 
 #[tokio::test]
-async fn mcp_status_reports_unreachable_qdrant_and_recommends_starting_it() {
+async fn mcp_status_reports_unreachable_service() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("config.toml");
     std::fs::write(
@@ -194,7 +194,7 @@ async fn mcp_status_reports_unreachable_qdrant_and_recommends_starting_it() {
             "version = 1\nproviders = {}\n",
             "[views.build]\nrepresentations = 'lexical-only'\n",
             "[views.query]\nintent = 'exact-mention'\n",
-            "[qdrant]\nurl = 'http://127.0.0.1:9'\ngrpc_url = 'http://127.0.0.1:9'\n",
+            "[server]\napi_url = 'http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='PATH'\n",
         ),
     )
     .unwrap();
@@ -208,25 +208,14 @@ async fn mcp_status_reports_unreachable_qdrant_and_recommends_starting_it() {
         gate: Arc::new(tokio::sync::Mutex::new(())),
         model_work: Arc::new(tokio::sync::Semaphore::new(1)),
     };
-    let result = server
-        .perform(Operation::Status {
-            shared: false,
-            coverage: None,
-        })
-        .await;
+    let result = server.perform(Operation::Status { coverage: None }).await;
     assert_ne!(result.is_error, Some(true));
     let status = result.structured_content.unwrap();
     assert_eq!(status["ready"], false);
-    assert_eq!(status["local_qdrant"]["state"], "unreachable", "{status}");
-    assert_eq!(status["local_qdrant"]["url"], "http://127.0.0.1:9");
-    assert_eq!(status["recommended_action"], "start-qdrant");
+    assert_eq!(status["server"]["state"], "unavailable", "{status}");
+    assert_eq!(status["server"]["url"], "http://127.0.0.1:9");
+    assert!(status["history"].is_null());
     let text = &result.content[0].as_text().unwrap().text;
-    assert!(
-        text.contains("Local Qdrant: unreachable at http://127.0.0.1:9"),
-        "{text}"
-    );
-    assert!(
-        text.contains("Start the configured Qdrant service"),
-        "{text}"
-    );
+    assert!(text.contains("Mash server: http://127.0.0.1:9"), "{text}");
+    assert!(text.contains("unavailable"), "{text}");
 }

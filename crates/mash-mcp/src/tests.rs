@@ -17,37 +17,39 @@ mod records;
 mod redaction;
 mod runtime;
 mod selections;
+mod service;
 mod skill;
 mod usage;
 mod view;
 mod workflows;
 
 #[tokio::test]
-async fn exact_mcp_search_bypasses_model_permits_and_preserves_completed_silver() {
+async fn exact_mcp_search_bypasses_model_permits_and_uses_service_filters() {
     let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join("index.sqlite3");
-    let mut writer = crate::storage::Storage::open_writer(&database).unwrap();
-    writer.finish_silver_ingestion().unwrap();
-    let certificate = writer.silver_certificate().unwrap();
-    writer.commit_writer().unwrap();
-    drop(writer);
-    let config = directory.path().join("config.toml");
-    std::fs::write(
-        &config,
-        "version=1\nproviders={}\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n",
+    let queries = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let captured = queries.clone();
+    let router = axum::Router::new().route(
+        "/v1/search",
+        axum::routing::post(
+            move |axum::Json(request): axum::Json<crate::shared::protocol::Search>| {
+                captured.lock().unwrap().push(request);
+                async {
+                    axum::Json(crate::shared::protocol::Candidates {
+                        lexical: Vec::new(),
+                        semantic: Vec::new(),
+                        documents: Vec::new(),
+                    })
+                }
+            },
+        ),
+    );
+    let fixture = service::Fixture::start(
+        directory.path(),
+        router,
+        "[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n",
     )
-    .unwrap();
-    let (gold, url) = crate::views::local::test_support::lexical(&database, &config).await;
-    let server = Mash {
-        runtime: None,
-        paths: Arc::new(Paths {
-            config: Some(config),
-            db: Some(database.clone()),
-            models_dir: Some(directory.path().join("missing-models")),
-        }),
-        gate: Arc::new(tokio::sync::Mutex::new(())),
-        model_work: Arc::new(tokio::sync::Semaphore::new(0)),
-    };
+    .await;
+    let server = &fixture.mash;
     let result = tokio::time::timeout(
         crate::test_support::HANG_GUARD,
         server.search(Parameters(Search {
@@ -58,7 +60,6 @@ async fn exact_mcp_search_bypasses_model_permits_and_preserves_completed_silver(
             offset: None,
             fusion: None,
             ranking: None,
-            shared_vector: None,
             diagnostics: true,
             unit: Some(crate::search_results::SearchUnit::Messages),
             filters: crate::search_filter::Selection {
@@ -69,8 +70,6 @@ async fn exact_mcp_search_bypasses_model_permits_and_preserves_completed_silver(
                 ))),
                 ..Default::default()
             },
-            shared: false,
-            local: true,
         })),
     )
     .await
@@ -97,27 +96,30 @@ async fn exact_mcp_search_bypasses_model_permits_and_preserves_completed_silver(
     );
     let stages = data["diagnostics"]["stages"].as_array().unwrap();
     assert_eq!(stages.len(), 2);
-    assert_eq!(stages[0]["stage"], "local-exact");
+    assert_eq!(stages[0]["stage"], "shared-candidates");
     assert_eq!(stages[0]["items_out"], 0);
     assert_eq!(stages[0]["filters_before_limit"], true);
     assert_eq!(stages[1]["stage"], "fusion");
     assert_eq!(stages[1]["items_out"], 0);
     assert_eq!(stages[1]["filters_before_limit"], false);
-    assert_eq!(
-        crate::storage::Storage::open_silver(&database)
+    let queries = queries.lock().unwrap();
+    assert_eq!(queries.len(), 1);
+    assert_eq!(queries[0].query, "for");
+    assert_eq!(queries[0].intent, crate::views::exact::Intent::ExactMention);
+    assert_eq!(queries[0].vector, [] as [f64; 0]);
+    assert!(
+        serde_json::to_string(&queries[0].filter)
             .unwrap()
-            .silver_certificate()
-            .unwrap(),
-        certificate
+            .contains("private-filter-canary")
     );
-    crate::views::local::test_support::cleanup(&gold, &url).await;
+    assert!(!directory.path().join("index.sqlite3").exists());
 }
 
 #[tokio::test]
 async fn typed_search_requests_validate_before_touching_models_or_storage() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("config.toml");
-    std::fs::write(&config, "version = 1\nproviders = {}\n").unwrap();
+    std::fs::write(&config, "version=1\nproviders={}\n[server]\napi_url='http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='PATH'\n").unwrap();
     let database = dir.path().join("missing.sqlite3");
     let models = dir.path().join("missing-models");
     let server = Mash {
@@ -130,8 +132,10 @@ async fn typed_search_requests_validate_before_touching_models_or_storage() {
         gate: Arc::new(tokio::sync::Mutex::new(())),
         model_work: Arc::new(tokio::sync::Semaphore::new(1)),
     };
-    let invalid_filter = crate::search_filter::Filter::Project(vec![String::new()]);
-    for (local, shared, filter) in [(true, true, None), (true, false, Some(invalid_filter))] {
+    for filter in [
+        crate::search_filter::Filter::Project(vec![String::new()]),
+        crate::search_filter::Filter::Node(vec![String::new()]),
+    ] {
         let result = server
             .search(Parameters(Search {
                 detail: Detail::Extended,
@@ -141,16 +145,13 @@ async fn typed_search_requests_validate_before_touching_models_or_storage() {
                 offset: None,
                 fusion: None,
                 ranking: None,
-                shared_vector: None,
                 diagnostics: false,
                 unit: Some(crate::search_results::SearchUnit::Chats),
                 filters: crate::search_filter::Selection {
                     provider: vec![Provider::Codex],
-                    filter,
+                    filter: Some(filter),
                     ..Default::default()
                 },
-                local,
-                shared,
             }))
             .await;
         assert_eq!(result.is_error, Some(true));
@@ -165,12 +166,9 @@ async fn typed_search_requests_validate_before_touching_models_or_storage() {
             offset: None,
             fusion: None,
             ranking: None,
-            shared_vector: None,
             diagnostics: false,
             unit: Some(crate::search_results::SearchUnit::Chats),
             filters: crate::search_filter::Selection::default(),
-            local: true,
-            shared: false,
         }))
         .await;
     assert_eq!(result.is_error, Some(true));

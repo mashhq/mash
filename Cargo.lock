@@ -2387,6 +2387,7 @@ dependencies = [
 name = "mash-mcp"
 version = "0.3.3"
 dependencies = [
+ "axum",
  "base64 0.22.1",
  "blake3",
  "futures-util",
