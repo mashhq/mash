@@ -1,10 +1,10 @@
 # One Mash service with PostgreSQL history
 
-The next proposed storage iteration targets ClickHouse following the analytical
-performance review. This document describes the implemented PostgreSQL baseline
-used for comparison and contract verification. Production cutover remains pending.
-The detailed replacement plan defines its prototype, phases and acceptance tests.
-[ClickHouse implementation plan](clickhouse-service.md)
+PostgreSQL is the implemented service foundation. The next checkpoint evaluates
+an analytical extension, starting with `pg_duckdb`, against the existing protected
+query path. Production cutover follows performance, correctness and operational
+acceptance. The user's December 5 requirement makes database-managed multi-table
+transactions mandatory.
 
 ## Decision and scope
 
@@ -29,6 +29,88 @@ configuration, runtime branches, generated queries, helpers, fixtures and
 documentation as their replacements become usable. Maintain one production
 storage implementation. Run the existing-history migration with one-off operator
 tooling outside the shipped product and its dependency graph.
+
+## Analytical acceleration plan
+
+Keep canonical writes, source reconciliation, memory edits, forgetting, receipts
+and revision changes inside PostgreSQL transactions. The database supplies atomic
+commit, isolation, rollback and crash recovery. Client upload queues retain their
+delivery role, with each receipt committed alongside its canonical changes.
+
+The ClickHouse experiment exposed the cost of application-managed publication,
+pending-write journals, generation selection and delayed-write cleanup. That
+candidate has been retired under the transaction requirement. Its private
+benchmarks and prototype evidence remain available for architectural comparison.
+
+`pg_duckdb` is the first extension to evaluate. It can execute analytical reads
+over existing PostgreSQL tables using DuckDB's vectorized engine. Canonical data
+continues to reside in PostgreSQL. Read performance still depends on the physical
+tables, query shape and extension support. The extension's native DuckDB table
+features are outside this proposed deployment. [Official project](https://github.com/duckdb/pg_duckdb)
+
+### 1. Compatibility and authorization
+
+Pin a verified extension release, PostgreSQL major version and container digest
+in a disposable fixture. Reproduce the actual logical views, restricted reader,
+transaction-bound authorization context and prepared scalar parameters. Exercise
+date and machine scopes, raw-payload exclusion, nulls, NUL representations,
+Unicode, joins, quantiles and empty results.
+
+Capture `EXPLAIN` for each catalogue query and identify the executor actually
+used. Check custom and generic prepared plans, SQL and security-definer functions,
+row policies and repeatable-read behavior. Record rejected or PostgreSQL-executed
+query shapes explicitly. Disable external filesystem/network access and extension
+installation or autoload for analytical readers. Re-run the existing SQL escape
+and authorization tests against the extension-enabled fixture.
+
+### 2. Matched performance and write-load measurements
+
+Use the frozen month facts for the first comparison, verifying source hashes and
+result parity. Then measure week, month and full-history scopes through the real
+Mash service and Python SDK. Compare ordinary PostgreSQL and extension execution
+on the same physical layout with the same resource ceilings. Include the complete
+authorization, scope, provenance, transport and conversion costs.
+
+Measure the nine existing queries serially and with four concurrent readers.
+Report per-query p50/p95, throughput, errors, memory and CPU. Repeat while bounded
+ingestion appends and corrects chats, memories are edited and history is forgotten.
+Record publication latency, conflicts, lock waits and acknowledged-write recovery.
+Retain the six-agent ingestion contracts and independently verify query results
+through concurrent changes. The proposed interaction target is a month-query p95
+below 500 ms, subject to review against the complete measured workload.
+
+### 3. Integration after the measured decision
+
+If the extension passes compatibility and performance review, provision it with
+PostgreSQL and select its executor inside the existing bounded analytical
+transaction. Preserve SQLx/Tokio writes, logical schema, typed API, Python entry
+points, saved reports and visualization contracts. Expose useful executor
+diagnostics for unsupported query shapes. Keep extension configuration and memory
+limits owned by the service installation.
+
+If the results require another candidate, compare PostgreSQL columnar extensions
+or persistent DuckDB against the same transactional and analytical workload.
+Evaluate storage duplication, update/delete propagation, query freshness, reader
+authorization and backup/restore before choosing one. Persistent DuckDB requires
+a service-owned database and validation of its write conflicts and constraint
+behavior. Every candidate must provide native atomic multi-table transactions.
+
+### 4. Operations, migration and completion
+
+Validate the pinned Compose installation, startup readiness, upgrade procedure,
+backup/restore and extension availability on supported server platforms. Re-run
+the populated-database migration and canonical archive comparisons with the
+chosen extension present. Exercise CLI, MCP, SDK and dashboard through the same
+service, including outage and recovery. Finish the removal and acceptance work
+listed below, then prepare the production cutover with an explicit rollback
+boundary and preserved source inventory.
+
+The current PostgreSQL rehearsal has migrated approximately 1.619 million
+messages across four machines, with independent canonical archive parity after
+the compact-metadata migration. The limited two-repetition SDK checkpoint still
+showed month-query outliers around 2–9 seconds and full-history outliers up to
+34 seconds. Those observations motivate the extension evaluation. They establish
+the baseline workload and carry no extension speed claim.
 
 ## Architecture
 
@@ -208,8 +290,10 @@ turns, reusing the existing pairing and duration-evidence rules.
 
 The SDK uses the Mash service credential and never receives PostgreSQL access.
 Keep `from mash import insights`, saved query definitions, provenance, source
-revisions, coverage and chart interfaces. Remove DuckDB execution, snapshot
-planning and whole-history JSON loading. Topic modeling and clustering
+revisions, coverage and chart interfaces. Replace the former standalone DuckDB
+snapshot executor with direct service queries, using the selected analytical
+executor inside PostgreSQL. Remove snapshot planning and whole-history JSON
+loading. Topic modeling and clustering
 receive bounded canonical selections for their Python algorithms.
 
 Migrate saved local report scopes to their originating machine. Preserve selected
