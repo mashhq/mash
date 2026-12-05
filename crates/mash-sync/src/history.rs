@@ -6,6 +6,7 @@ use sqlx::{ConnectOptions, PgPool, Postgres, Transaction};
 use std::{str::FromStr, time::Duration};
 
 mod catalog;
+pub use catalog::SearchFact;
 mod forget;
 mod head;
 pub use head::{Head, node_identity, now, token};

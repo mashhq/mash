@@ -13,7 +13,45 @@ struct CatalogRow {
     ssh_copy: bool,
 }
 
+#[derive(FromRow)]
+struct SearchRow {
+    #[sqlx(flatten)]
+    chat: CatalogRow,
+    message_id: String,
+    turn_id: Option<String>,
+    fingerprint: String,
+}
+
+pub struct SearchFact {
+    pub chat: Chat,
+    pub turn_id: Option<String>,
+    pub fingerprint: String,
+}
+
 impl HistoryStore {
+    /// Fetch canonical metadata and freshness evidence for a candidate batch
+    /// in one statement, so every field describes the same database snapshot.
+    pub async fn search_facts(
+        &self,
+        identity: &Identity,
+        messages: &[String],
+    ) -> Result<BTreeMap<String, SearchFact>, AppError> {
+        let rows = sqlx::query_as::<_, SearchRow>("SELECT c.id,c.provider,c.title,c.project,c.repository,c.created_at,c.updated_at,c.enrichment,c.subagent,c.ssh_copy,(SELECT title FROM mash.chats p WHERE p.group_id=c.group_id AND p.node_id=c.node_id AND p.id=c.subagent->>'parent_chat_id') AS parent_title,NULL::text AS first_message_id,0::bigint AS subagents,m.id AS message_id,m.turn_id,c.fingerprint FROM mash.messages m JOIN mash.chats c ON c.group_id=m.group_id AND c.node_id=m.node_id AND c.id=m.chat_id WHERE m.group_id=$1 AND m.node_id=$2 AND m.id=ANY($3)")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(messages).fetch_all(&self.pool).await.map_err(database)?;
+        rows.into_iter()
+            .map(|row| {
+                Ok((
+                    row.message_id,
+                    SearchFact {
+                        chat: row.chat.into_chat(identity)?,
+                        turn_id: row.turn_id,
+                        fingerprint: row.fingerprint,
+                    },
+                ))
+            })
+            .collect()
+    }
+
     pub async fn catalog(&self, identity: &Identity) -> Result<Vec<Chat>, AppError> {
         let rows = sqlx::query_as::<_, CatalogRow>("SELECT c.id,c.provider,c.title,c.project,c.repository,c.created_at,c.updated_at,c.enrichment,c.subagent,c.ssh_copy,(SELECT title FROM mash.chats p WHERE p.group_id=c.group_id AND p.node_id=c.node_id AND p.id=c.subagent->>'parent_chat_id') AS parent_title,(SELECT id FROM mash.messages m WHERE m.group_id=c.group_id AND m.node_id=c.node_id AND m.chat_id=c.id ORDER BY ordinal LIMIT 1) AS first_message_id,(SELECT count(*) FROM mash.chats child WHERE child.group_id=c.group_id AND child.node_id=c.node_id AND child.subagent->>'parent_chat_id'=c.id) AS subagents FROM mash.chats c WHERE c.group_id=$1 AND c.node_id=$2 ORDER BY c.id")
             .bind(&identity.group_id).bind(&identity.node_id).fetch_all(&self.pool).await.map_err(database)?;
@@ -50,17 +88,6 @@ impl HistoryStore {
                 ))
             })
             .collect()
-    }
-
-    pub async fn message_turn(
-        &self,
-        identity: &Identity,
-        chat: &str,
-        message: &str,
-    ) -> Result<Option<String>, AppError> {
-        sqlx::query_scalar("SELECT turn_id FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND id=$4")
-            .bind(&identity.group_id).bind(&identity.node_id).bind(chat).bind(message)
-            .fetch_optional(&self.pool).await.map(Option::flatten).map_err(database)
     }
 }
 
