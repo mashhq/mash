@@ -34,7 +34,7 @@ fn concurrent_models_install_returns_a_retryable_error_before_changing_assets() 
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(6));
-    assert!(output.stdout.is_empty());
+    assert_eq!(output.stdout, [] as [u8; 0]);
     let error: Value = serde_json::from_slice(&output.stderr).unwrap();
     assert_eq!(error["error"]["kind"], "model-busy");
     assert_eq!(error["error"]["retryable"], true);
@@ -48,8 +48,9 @@ fn concurrent_models_install_returns_a_retryable_error_before_changing_assets() 
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn oversized_model_metadata_fails_semantic_search_without_changing_assets() {
-    let fixture = Fixture::new().await;
-    fixture.service.seed(&chat(None)).await;
+    let server_models = tempfile::tempdir().unwrap();
+    let fixture = Fixture::with_models(server_models.path()).await;
+    fixture.service.seed(&chat(Some(""))).await;
     let models = fixture.path().join("absent-models");
     create_valid_model_marker(&models);
     let marker = std::fs::File::create(models.join("installed.json")).unwrap();
@@ -62,7 +63,7 @@ async fn oversized_model_metadata_fails_semantic_search_without_changing_assets(
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(4));
-    assert!(output.stdout.is_empty());
+    assert_eq!(output.stdout, [] as [u8; 0]);
     let error: Value = serde_json::from_slice(&output.stderr).unwrap();
     assert_eq!(error["error"]["kind"], "model");
     assert_eq!(error["error"]["recommended_action"], "models install");
@@ -89,7 +90,10 @@ async fn certified_dense_history_stays_ready_without_client_query_model_assets()
     );
     assert!(!fixture.path().join("absent-models").exists());
     let results = fixture.json(&["search", "canonical", "--intent", "exact-mention"]);
-    assert!(!results["results"].as_array().unwrap().is_empty());
+    assert_ne!(
+        results["results"].as_array().unwrap().as_slice(),
+        &[] as &[Value]
+    );
     let error = fixture
         .command(&["search", "canonical", "--intent", "related-discussion"])
         .output()

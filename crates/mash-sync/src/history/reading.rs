@@ -11,6 +11,19 @@ use sqlx::{PgConnection, types::Json};
 use std::collections::BTreeMap;
 
 impl HistoryStore {
+    /// Upload ownership is retained independently from the canonical machine ID.
+    pub async fn publisher(&self, identity: &Identity) -> Result<Option<String>, AppError> {
+        sqlx::query_scalar::<_, Option<String>>(
+            "SELECT ingestion_instance FROM mash.machines WHERE group_id=$1 AND node_id=$2",
+        )
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(database)
+        .map(Option::flatten)
+    }
+
     pub async fn head(&self, identity: &Identity) -> Result<Option<Head>, AppError> {
         sqlx::query_scalar::<_, Option<Json<Head>>>(
             "SELECT head FROM mash.machines WHERE group_id=$1 AND node_id=$2",

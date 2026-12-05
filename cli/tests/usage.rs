@@ -113,6 +113,7 @@ fn mash_usage_0_records_nothing() {
 #[test]
 fn a_call_records_its_caller_its_machine_and_what_the_core_noted() {
     let directory = tempfile::tempdir().unwrap();
+    std::fs::create_dir(directory.path().join(".mash")).unwrap();
     let config = directory.path().join("node.toml");
     std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
     let listed = mash(

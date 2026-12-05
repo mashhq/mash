@@ -18,7 +18,15 @@ impl Store {
         if revision != before {
             self.events.announce_all(identity, revision, false);
         }
-        if revision > 0 && !self.views_current(identity).await? {
+        // An explicitly completed empty scan has revision zero and still
+        // needs a certified empty search index.
+        let initialized = revision > 0
+            || self
+                .head(identity)
+                .await?
+                .and_then(|head| head.source_silver)
+                .is_some_and(|source| source.permits_views());
+        if initialized && !self.views_current(identity).await? {
             self.refresh_search(identity).await?;
         }
         Ok(receipt)
