@@ -10,6 +10,7 @@ use crate::views::qdrant::{self as qdrant_index, NodeViews};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
+mod analytics;
 mod catalog;
 mod fingerprints;
 mod forget;
