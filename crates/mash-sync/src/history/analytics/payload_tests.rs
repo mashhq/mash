@@ -111,6 +111,11 @@ async fn postgres_analytics_metadata_migration_backfill_matches_canonical_writer
 #[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
 async fn postgres_analytics_jit_setting_is_transaction_local() {
     let (store, identity) = fixture().await;
+    let owner_timeout: String = sqlx::query_scalar("SHOW statement_timeout")
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+    assert_eq!(owner_timeout, "30s");
     let mut session = store
         .analytics_session(
             &identity.group_id,

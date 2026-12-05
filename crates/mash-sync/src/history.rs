@@ -92,6 +92,21 @@ pub(super) fn database(error: sqlx::Error) -> AppError {
     AppError::new(5, ErrorKind::Database, detail, retryable)
 }
 
+async fn migrate(pool: &PgPool, migrations: &sqlx::migrate::Migrator) -> Result<(), AppError> {
+    let mut connection = pool.acquire().await.map_err(database)?;
+    // This startup-only connection is never reused, including when its future
+    // is cancelled or SQLx exits while holding the migration advisory lock.
+    connection.close_on_drop();
+    sqlx::query("SET statement_timeout = '30min'")
+        .execute(&mut *connection)
+        .await
+        .map_err(database)?;
+    migrations
+        .run(&mut *connection)
+        .await
+        .map_err(|_| AppError::schema("history database migration failed"))
+}
+
 impl HistoryStore {
     #[cfg(any(test, feature = "test-support"))]
     pub fn unavailable() -> Self {
@@ -133,10 +148,7 @@ impl HistoryStore {
             .connect_with(options)
             .await
             .map_err(database)?;
-        MIGRATIONS
-            .run(&pool)
-            .await
-            .map_err(|_| AppError::schema("history database migration failed"))?;
+        migrate(&pool, &MIGRATIONS).await?;
         Ok(Self {
             pool,
             analytics_pool: None,
