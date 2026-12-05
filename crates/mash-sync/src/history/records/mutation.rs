@@ -119,10 +119,12 @@ pub(in crate::history) async fn insert_body(
 ) -> Result<(), AppError> {
     let mut display = body.clone();
     display.redact(crate::redaction::Policy::ON);
-    sqlx::query("INSERT INTO mash.record_revisions(group_id,node_id,record_id,revision,body,display_body,recorded_at,statement_lower,analytical_nul) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
+    // Use the database's case mapping for consistency with migrated rows.
+    // NUL-separated text parameters rejoin losslessly as UTF-8 bytes.
+    sqlx::query("INSERT INTO mash.record_revisions(group_id,node_id,record_id,revision,body,display_body,recorded_at,statement_lower,analytical_nul) VALUES($1,$2,$3,$4,$5,$6,$7,(SELECT string_agg(convert_to(lower(part),'UTF8'),decode('00','hex') ORDER BY ordinal) FROM unnest($8::text[]) WITH ORDINALITY AS parts(part,ordinal)),$9)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(revision)
         .bind(JsonText(body)).bind(Json(analytical_json(&display)?)).bind(timestamp)
-        .bind(body.statement.to_lowercase().into_bytes()).bind(contains_nul(body)?)
+        .bind(body.statement.split('\0').collect::<Vec<_>>()).bind(contains_nul(body)?)
         .execute(connection).await.map_err(database)?;
     Ok(())
 }
