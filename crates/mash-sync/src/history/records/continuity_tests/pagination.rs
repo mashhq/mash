@@ -98,7 +98,7 @@ async fn postgres_records_history_byte_cap_keeps_a_complete_continuation() {
         .await
         .unwrap();
     sqlx::query("INSERT INTO mash.record_evidence(group_id,node_id,record_id,revision,position,chat_id,message_id,fingerprint,quote,display_quote,purpose,source_role)
-        SELECT group_id,node_id,record_id,revision,n,'chat','missing-'||n,repeat('a',64),repeat('x',8192),repeat('x',8192),'context','user'
+        SELECT group_id,node_id,record_id,revision,n,'chat','missing-'||n,repeat('a',64),convert_to(repeat('x',8192),'UTF8'),repeat('x',8192),'context','user'
         FROM mash.record_revisions CROSS JOIN generate_series(0,255) n WHERE group_id=$1 AND node_id=$2")
         .bind(&identity.group_id).bind(&identity.node_id).execute(&mut *transaction).await.unwrap();
     transaction.commit().await.unwrap();
