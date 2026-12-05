@@ -122,7 +122,14 @@ def test_cleanup_boundaries_repetition_and_canonical_subagents(corpus):
     chat_schema = next(
         table for table in describe_schema().tables if table.name == "chats"
     )
-    assert "is_subagent" not in {column.name for column in chat_schema.columns}
+    assert (
+        next(
+            column.type
+            for column in chat_schema.columns
+            if column.name == "is_subagent"
+        )
+        == "BOOLEAN"
+    )
 
 
 def test_empty_cleanup_and_label_only_preserve_membership(corpus):

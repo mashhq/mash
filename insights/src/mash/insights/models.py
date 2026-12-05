@@ -82,6 +82,52 @@ class Message(Record):
     content: str
     dialogue_text: str | None = None
     created_at: int | None = None
+    model_id: str | None = None
+    requested_model_id: str | None = None
+
+
+class ToolExecution(Record):
+    status: str | None = None
+    duration_ms: Annotated[int, Field(ge=0, le=2**64 - 1)] | None = None
+    started_at_ms: int | None = None
+    completed_at_ms: int | None = None
+    duration_source: Literal["provider", "execution_boundaries"] | None = None
+
+
+class ToolCall(Record):
+    source_id: str
+    id: str
+    chat_id: str
+    turn_id: str | None = None
+    call_id: str | None = None
+    tool_name: str | None = None
+    tool_kind: str | None = None
+    call_message_id: str | None = None
+    result_message_id: str | None = None
+    status: str | None = None
+    duration_ms: Annotated[int, Field(ge=0, le=2**64 - 1)] | None = None
+    started_at: int | None = None
+    completed_at: int | None = None
+    duration_source: Literal["provider", "execution_boundaries"] | None = None
+    duration_message_id: str | None = None
+    pairing_status: Literal["paired", "call_only", "result_only", "ambiguous"]
+    duration_status: Literal["measured", "missing", "ambiguous"]
+    call_execution: ToolExecution | None = None
+    result_execution: ToolExecution | None = None
+
+    @model_validator(mode="after")
+    def measured_duration(self):
+        measured = self.duration_status == "measured"
+        fields = (self.duration_ms, self.duration_source, self.duration_message_id)
+        if measured and any(value is None for value in fields):
+            raise ValueError("Measured tools require duration and source evidence.")
+        if not measured and any(value is not None for value in fields):
+            raise ValueError("Unknown tool durations must remain absent.")
+        if self.call_message_id is None and self.call_execution is not None:
+            raise ValueError("Call execution requires its source message.")
+        if self.result_message_id is None and self.result_execution is not None:
+            raise ValueError("Result execution requires its source message.")
+        return self
 
 
 class Turn(Record):
@@ -119,6 +165,7 @@ class Snapshot(Record):
     sources: list[Source]
     chats: list[Chat] = Field(default_factory=list)
     messages: list[Message] = Field(default_factory=list)
+    tool_calls: list[ToolCall] = Field(default_factory=list)
     turns: list[Turn] = Field(default_factory=list)
     memories: list[Memory] = Field(default_factory=list)
     evidence: list[Evidence] = Field(default_factory=list)

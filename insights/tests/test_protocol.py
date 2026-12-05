@@ -26,7 +26,15 @@ def run(request, reports_dir=None):
 def test_schema_needs_no_history():
     result = run({"operation": "schema"})
     assert result["ok"]
-    assert len(result["result"]["tables"]) == 6
+    assert {table["name"] for table in result["result"]["tables"]} == {
+        "sources",
+        "chats",
+        "messages",
+        "turns",
+        "tool_calls",
+        "memories",
+        "evidence",
+    }
 
 
 def test_query_protocol(snapshot):
