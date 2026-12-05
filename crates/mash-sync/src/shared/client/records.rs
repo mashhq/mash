@@ -9,11 +9,27 @@ pub async fn mutate(
     post(config, Endpoint::RecordMutate, request).await
 }
 
+#[derive(Debug, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Capture {
+    pub policy: records::capture::Policy,
+    pub request: records::capture::Request,
+}
+
 pub async fn capture(
     config: &SharedConfig,
+    policy: &records::capture::Policy,
     request: &records::capture::Request,
 ) -> Result<records::capture::Response, AppError> {
-    post(config, Endpoint::RecordCapture, request).await
+    post(
+        config,
+        Endpoint::RecordCapture,
+        &Capture {
+            policy: policy.clone(),
+            request: request.clone(),
+        },
+    )
+    .await
 }
 
 pub async fn matches(

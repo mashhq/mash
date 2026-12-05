@@ -133,9 +133,7 @@ async fn context_deadline_preserves_completed_evidence_without_waiting_for_every
         })
         .collect::<Vec<_>>();
     let started = Instant::now();
-    let (documents, error) = context_documents(&config, None, "cache", &hits)
-        .await
-        .unwrap();
+    let (documents, error) = context_documents(&config, "cache", &hits).await.unwrap();
     assert!(started.elapsed() < CONTEXT_DEADLINE + Duration::from_secs(1));
     assert!(error.unwrap().contains("deadline"));
     assert_eq!(documents.len(), 1);

@@ -84,16 +84,6 @@ fn tools(out: &mut String, value: &crate::tools::Activity) {
     }
 }
 
-pub(super) fn publication(
-    out: &mut String,
-    value: &crate::shared::Publication,
-) -> Result<(), serde_json::Error> {
-    let value = value.summary();
-    json(out, "Shared publication", &value.state)?;
-    super::warning(out, "shared publication", value.error);
-    Ok(())
-}
-
 pub(super) fn index(out: &mut String, value: &IndexResponse) -> Result<(), serde_json::Error> {
     line(
         out,

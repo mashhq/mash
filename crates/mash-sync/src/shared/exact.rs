@@ -1,4 +1,4 @@
-//! Model-free concurrent local/shared literal retrieval.
+//! Model-free literal retrieval through the service.
 use super::{
     client::{Endpoint, post},
     protocol,

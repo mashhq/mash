@@ -212,7 +212,7 @@ async fn state_decode_starts_before_eof_and_cancellation_wakes_blocked_io() {
     .await;
     let request = reqwest::Client::new().get(format!("{}/", service.url));
     let pending = tokio::spawn(async move {
-        response_admitted::<Prefix>(request, Endpoint::Index, &CAPACITY).await
+        response_admitted::<Prefix>(request, Endpoint::Ingestion, &CAPACITY).await
     });
     tokio::time::timeout(crate::test_support::HANG_GUARD, started)
         .await
