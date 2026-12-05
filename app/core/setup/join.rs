@@ -41,7 +41,6 @@ pub fn join_plan(paths: &Paths, join: &crate::shared::join::Join) -> Result<Init
                 publication_redaction: crate::redaction::Policy::default(),
                 unshared: Vec::new(),
             }),
-            hold_publication: false,
         },
         previous,
     })
