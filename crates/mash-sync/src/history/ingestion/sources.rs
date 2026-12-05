@@ -1,0 +1,147 @@
+use super::scans;
+use crate::{AppError, history::database, shared::server::Identity};
+use mash_silver::{
+    NormalizedMessage,
+    ingestion::{Chat, MAX_SOURCE_BYTES, Source, Stamp},
+};
+use sqlx::{PgConnection, types::Json};
+
+pub(super) async fn begin(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    scan: &str,
+    attempt: &str,
+    source: &Source,
+    stamp: &Stamp,
+    chat: &Chat,
+) -> Result<(), AppError> {
+    scans::verify(connection, identity, scan, source, stamp).await?;
+    let mut chat = chat.clone();
+    for text in [&mut chat.title, &mut chat.project, &mut chat.repository]
+        .into_iter()
+        .flatten()
+    {
+        crate::redaction::private_text(text);
+    }
+    sqlx::query("INSERT INTO mash.ingestion_attempts(group_id,node_id,id,scan_id,provider,source_key,stamp,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(scan).bind(source.provider.as_str()).bind(&source.key)
+        .bind(Json(stamp)).bind(Json(chat)).execute(connection).await.map_err(database)?;
+    Ok(())
+}
+
+pub(super) async fn messages(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    attempt: &str,
+    offset: u64,
+    messages: &[NormalizedMessage],
+) -> Result<(), AppError> {
+    let staged: Option<i64> = sqlx::query_scalar(
+        "SELECT messages FROM mash.ingestion_attempts WHERE group_id=$1 AND node_id=$2 AND id=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(attempt)
+    .fetch_optional(&mut *connection)
+    .await
+    .map_err(database)?;
+    if staged.and_then(|value| u64::try_from(value).ok()) != Some(offset) {
+        return Err(AppError::usage(
+            "source chunk offset does not match staged messages",
+        ));
+    }
+    let mut bytes = 0;
+    for (index, message) in messages.iter().enumerate() {
+        let mut message = std::borrow::Cow::Borrowed(message);
+        NormalizedMessage::mask_private(&mut message);
+        message.tools.validate()?;
+        let encoded = serde_json::to_vec(&message)
+            .map_err(|_| AppError::internal("encode source message"))?;
+        bytes += encoded.len() as u64;
+        sqlx::query("INSERT INTO mash.ingestion_messages(group_id,node_id,attempt_id,ordinal,message_id,message) VALUES($1,$2,$3,$4,$5,$6)")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(attempt)
+            .bind(i64::try_from(offset + index as u64).map_err(|_| AppError::usage("source offset exhausted"))?)
+            .bind(&message.id).bind(Json(&message)).execute(&mut *connection).await.map_err(database)?;
+    }
+    budget(connection, identity, attempt, bytes).await?;
+    sqlx::query("UPDATE mash.ingestion_attempts SET messages=messages+$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(attempt)
+        .bind(i64::try_from(messages.len()).map_err(|_| AppError::usage("source message count exhausted"))?)
+        .execute(connection).await.map_err(database)?;
+    Ok(())
+}
+
+async fn budget(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    attempt: &str,
+    bytes: u64,
+) -> Result<(), AppError> {
+    let result = sqlx::query("UPDATE mash.ingestion_attempts SET bytes=bytes+$4 WHERE group_id=$1 AND node_id=$2 AND id=$3 AND bytes+$4 <= $5")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(attempt)
+        .bind(i64::try_from(bytes).map_err(|_| AppError::usage("source byte limit exceeded"))?)
+        .bind(i64::try_from(MAX_SOURCE_BYTES).map_err(|_| AppError::internal("invalid source limit"))?)
+        .execute(connection).await.map_err(database)?;
+    if result.rows_affected() != 1 {
+        return Err(AppError::usage(
+            "source byte limit exceeded or attempt missing",
+        ));
+    }
+    Ok(())
+}
+
+pub(super) async fn attachment(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    attempt: &str,
+    metadata: &crate::attachments::Metadata,
+    data: &str,
+) -> Result<(), AppError> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|_| AppError::usage("invalid attachment encoding"))?;
+    // The upload validator checked digest, MIME metadata and credential masking.
+    budget(connection, identity, attempt, bytes.len() as u64).await?;
+    sqlx::query("INSERT INTO mash.ingestion_attachments(group_id,node_id,attempt_id,digest,content) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(&metadata.digest).bind(bytes)
+        .execute(connection).await.map_err(database)?;
+    Ok(())
+}
+
+pub(super) async fn abort(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    attempt: &str,
+) -> Result<(), AppError> {
+    let result = sqlx::query(
+        "DELETE FROM mash.ingestion_attempts WHERE group_id=$1 AND node_id=$2 AND id=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(attempt)
+    .execute(connection)
+    .await
+    .map_err(database)?;
+    if result.rows_affected() != 1 {
+        return Err(AppError::usage("source attempt does not exist"));
+    }
+    Ok(())
+}
+
+pub(super) async fn lineage(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    attempt: &str,
+    parents: &mash_silver::claude::Lineage,
+) -> Result<(), AppError> {
+    let bytes =
+        serde_json::to_vec(parents).map_err(|_| AppError::internal("encode source lineage"))?;
+    budget(connection, identity, attempt, bytes.len() as u64).await?;
+    for (message, parent) in parents {
+        sqlx::query("INSERT INTO mash.ingestion_lineage(group_id,node_id,attempt_id,message_id,parent_id) VALUES($1,$2,$3,$4,$5)")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(message).bind(parent)
+            .execute(&mut *connection).await.map_err(database)?;
+    }
+    Ok(())
+}

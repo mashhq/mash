@@ -1,0 +1,75 @@
+//! Every accepted upload and its acknowledgement share one PostgreSQL commit.
+use super::{HistoryStore, database};
+use crate::{AppError, shared::server::Identity};
+use mash_silver::ingestion::{Receipt, Upload};
+use sqlx::{PgConnection, types::Json};
+
+mod commands;
+mod commit;
+mod head;
+mod scans;
+mod sources;
+#[cfg(test)]
+mod tests;
+
+impl HistoryStore {
+    pub async fn ingest(&self, identity: &Identity, upload: &Upload) -> Result<Receipt, AppError> {
+        upload.validate()?;
+        let mut transaction = self.write(identity).await?;
+        let receipt = accept(&mut transaction, identity, upload).await?;
+        transaction.commit().await.map_err(database)?;
+        Ok(receipt)
+    }
+}
+
+async fn accept(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    upload: &Upload,
+) -> Result<Receipt, AppError> {
+    let (instance, sequence, revision): (Option<String>, i64, i64) = sqlx::query_as(
+        "SELECT ingestion_instance,ingestion_sequence,revision FROM mash.machines WHERE group_id=$1 AND node_id=$2",
+    ).bind(&identity.group_id).bind(&identity.node_id).fetch_one(&mut *connection).await.map_err(database)?;
+    if instance
+        .as_ref()
+        .is_some_and(|instance| instance != &upload.instance)
+    {
+        return Err(AppError::usage(
+            "ingestion installation is no longer admitted",
+        ));
+    }
+    let next = i64::try_from(upload.sequence)
+        .map_err(|_| AppError::usage("ingestion sequence exhausted"))?;
+    let operation = format!("{}:{}", upload.instance, upload.sequence);
+    if next <= sequence {
+        let receipt: Option<Json<Receipt>> = sqlx::query_scalar(
+            "SELECT result FROM mash.ingestion_receipts WHERE group_id=$1 AND node_id=$2 AND operation_id=$3 AND request_digest=$4",
+        ).bind(&identity.group_id).bind(&identity.node_id).bind(&operation).bind(&upload.digest)
+            .fetch_optional(&mut *connection).await.map_err(database)?;
+        return receipt
+            .map(|receipt| receipt.0)
+            .ok_or_else(|| AppError::usage("ingestion retry differs from the accepted command"));
+    }
+    if sequence.checked_add(1) != Some(next) {
+        return Err(AppError::usage("ingestion command is out of sequence"));
+    }
+    let changed = commands::apply(connection, identity, &upload.command).await?;
+    let revision = revision
+        .checked_add(i64::from(changed))
+        .ok_or_else(|| AppError::usage("history revision exhausted"))?;
+    let receipt = Receipt {
+        instance: upload.instance.clone(),
+        sequence: upload.sequence,
+        digest: upload.digest.clone(),
+        history_revision: u64::try_from(revision)
+            .map_err(|_| AppError::database_data("negative history revision"))?,
+    };
+    head::update(connection, identity, upload, revision, changed).await?;
+    sqlx::query("UPDATE mash.machines SET ingestion_instance=$3,ingestion_sequence=$4,revision=$5 WHERE group_id=$1 AND node_id=$2")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(&upload.instance).bind(next).bind(revision)
+        .execute(&mut *connection).await.map_err(database)?;
+    sqlx::query("INSERT INTO mash.ingestion_receipts(group_id,node_id,operation_id,request_digest,revision,result) VALUES($1,$2,$3,$4,$5,$6)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(operation).bind(&upload.digest).bind(revision).bind(Json(&receipt))
+        .execute(connection).await.map_err(database)?;
+    Ok(receipt)
+}
