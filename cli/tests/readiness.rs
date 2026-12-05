@@ -40,7 +40,7 @@ async fn server_mutation_admission_preserves_cli_reads_and_recovers() {
         error["error"]["message"]
             .as_str()
             .unwrap()
-            .contains("queue is full")
+            .contains("mutation capacity is busy")
     );
     assert_eq!(
         fixture.json(&["view", "message"])["messages"]

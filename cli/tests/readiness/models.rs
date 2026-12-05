@@ -48,8 +48,9 @@ fn concurrent_models_install_returns_a_retryable_error_before_changing_assets() 
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn oversized_model_metadata_fails_semantic_search_without_changing_assets() {
-    let fixture = Fixture::new().await;
-    fixture.service.seed(&chat(None)).await;
+    let server_models = tempfile::tempdir().unwrap();
+    let fixture = Fixture::with_models(server_models.path()).await;
+    fixture.service.seed(&chat(Some(""))).await;
     let models = fixture.path().join("absent-models");
     create_valid_model_marker(&models);
     let marker = std::fs::File::create(models.join("installed.json")).unwrap();
