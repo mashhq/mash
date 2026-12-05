@@ -16,6 +16,7 @@ from mash.insights.reports.models import (
 from mash.insights.reports.service import execute as execute_report
 from mash.insights.reports.service import inspect as inspect_report
 from mash.insights.reports.store import ReportStore
+from mash.insights.result import QueryResult
 from mash.insights.source import read_snapshot
 
 
@@ -296,4 +297,6 @@ def test_saved_report_plan_and_refresh_share_partial_scope(snapshot, tmp_path):
         ),
         tmp_path,
     )
-    assert result.reports[0].result.rows == [[1]]
+    query_result = result.reports[0].result
+    assert isinstance(query_result, QueryResult)
+    assert query_result.rows == [[1]]
