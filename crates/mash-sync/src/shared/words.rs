@@ -34,6 +34,9 @@ async fn retrieve(
     filters.filter.validate()?;
     crate::search_query::validate_words(query)?;
     let request = word_request(query, options, filters, String::new(), false);
+    let mut measured = crate::observability::retrieval::Guard::begin(
+        crate::observability::retrieval::Stage::SharedCandidates,
+    );
     let candidates: protocol::Candidates = post(config, endpoint, &request).await?;
     if !candidates.semantic.is_empty()
         || candidates.lexical.len() > options.unit.candidate_limit()
@@ -44,6 +47,8 @@ async fn retrieve(
     {
         return Err(AppError::shared("invalid lexical response"));
     }
+    measured.complete(None, Some(candidates.lexical.len()));
+    drop(measured);
     let documents = projected_documents(candidates.documents);
     let mut hits = candidates.lexical;
     apply_projections(hits.iter_mut(), &documents);

@@ -88,10 +88,10 @@ impl Cli {
             Command::ListChats {
                 input,
                 local,
-                shared,
+                shared: _,
                 diagnostics,
             } => {
-                crate::core::validate_chat_request(&input, local, shared)?;
+                input.validate()?;
                 let mut input = input;
                 if local {
                     let config = crate::config::load(paths.config.as_deref())?;

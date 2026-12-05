@@ -39,13 +39,7 @@ pub(super) async fn catalog(
 ) -> Result<Json<Vec<crate::chat_catalog::Chat>>, ApiError> {
     let mut chats = app
         .store
-        .catalog(
-            &id,
-            &crate::chat_catalog::Request {
-                exclude_self: true,
-                ..Default::default()
-            },
-        )
+        .catalog(&id, &crate::chat_catalog::Request::default())
         .await?;
     chats.sort_by(|a, b| {
         b.metadata

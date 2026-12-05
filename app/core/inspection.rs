@@ -51,12 +51,38 @@ pub(super) async fn view(
     let node = source_node(configuration, node)?;
     let mut window = shared::view(required_shared(configuration)?, &node, &id, context).await?;
     if window.messages.is_empty() {
-        return Err(AppError::not_found(format!(
-            "machine {node:?} has no message with ID {id:?}; use lookup.view from a chat or search result"
-        )));
+        return Err(unmatched_message(configuration, &node, &id).await?);
     }
     mask_messages(configuration, &mut window.messages);
     Ok(ViewResponse::window(id, window.chat, window.messages))
+}
+
+async fn unmatched_message(
+    configuration: &ResolvedConfig,
+    node: &str,
+    id: &str,
+) -> Result<AppError, AppError> {
+    let window = shared::chat_page(
+        required_shared(configuration)?,
+        &shared::protocol::ChatPage {
+            node_id: node.to_owned(),
+            chat_id: id.to_owned(),
+            offset: 0,
+            limit: 1,
+        },
+    )
+    .await?;
+    let message = match (window.chat, window.messages.first()) {
+        (Some(_), Some(first)) => format!(
+            "{id:?} identifies a chat on machine {node:?}. Use message ID {:?} to open its first message.",
+            first.id
+        ),
+        (Some(_), None) => format!("chat {id:?} on machine {node:?} retains no messages"),
+        (None, _) => format!(
+            "machine {node:?} has no message with ID {id:?}; view requires a message ID. Use lookup.view from a chat or search result."
+        ),
+    };
+    Ok(AppError::not_found(message))
 }
 
 pub(super) async fn chat_messages(

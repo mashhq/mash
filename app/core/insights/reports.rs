@@ -13,10 +13,9 @@ pub(super) fn directory(configuration: &crate::config::ResolvedConfig) -> std::p
         .as_ref()
         .map(|server| (&server.api_url, &server.group_id));
     let identity = format!("{target:?}");
-    configuration
-        .path
-        .with_extension("insights-reports")
-        .join(blake3::hash(identity.as_bytes()).to_hex().as_str())
+    let mut directory = configuration.path.as_os_str().to_owned();
+    directory.push(".insights-reports");
+    std::path::PathBuf::from(directory).join(blake3::hash(identity.as_bytes()).to_hex().as_str())
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

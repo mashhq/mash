@@ -130,6 +130,58 @@ async fn service_core_requires_explicit_service_configuration() {
 }
 
 #[tokio::test]
+async fn service_core_missing_message_preserves_chat_lookup_guidance() {
+    async fn chat(Json(request): Json<Value>) -> Json<Value> {
+        assert_eq!(request["node_id"], "other-machine");
+        assert_eq!(request["limit"], 1);
+        match request["chat_id"].as_str().unwrap() {
+            "known" => Json(json!({
+                "chat":{"chat_id":"known", "message_count":2, "omitted_before":0, "omitted_after":1},
+                "messages":[{"id":"first-message", "ordinal":0, "role":"user", "content":"hello", "created_at":null}]
+            })),
+            "empty" => Json(json!({
+                "chat":{"chat_id":"empty", "message_count":0, "omitted_before":0, "omitted_after":0},
+                "messages":[]
+            })),
+            _ => Json(json!({"chat":null, "messages":[]})),
+        }
+    }
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let paths = paths(root.path(), listener.local_addr().unwrap());
+    let app = Router::new()
+        .route(
+            "/v1/view",
+            post(|| async { Json(json!({"chat":null, "messages":[]})) }),
+        )
+        .route("/v1/chat", post(chat));
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    for (id, guidance) in [
+        ("known", "\"first-message\""),
+        ("empty", "retains no messages"),
+        ("unknown", "view requires a message ID"),
+    ] {
+        let error = execute(Request {
+            paths: paths.clone(),
+            operation: Operation::View {
+                id: id.into(),
+                context: 0,
+                node: Some("other-machine".into()),
+            },
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(error.error.kind, crate::ErrorKind::NotFound);
+        assert!(
+            error.error.message.contains(guidance),
+            "{}",
+            error.error.message
+        );
+    }
+    server.abort();
+}
+
+#[tokio::test]
 async fn service_core_word_search_keeps_machine_identity_and_released_lookup() {
     async fn search(State(requests): State<Requests>, Json(request): Json<Value>) -> Json<Value> {
         requests.lock().unwrap().push(request);
@@ -156,7 +208,7 @@ async fn service_core_word_search_keeps_machine_identity_and_released_lookup() {
             limit: Some(10),
             offset: 0,
             unit: Some(crate::search_results::SearchUnit::Messages),
-            fusion: Default::default(),
+            fusion: crate::views::config::FusionOverrides::default(),
             ranking: None,
             diagnostics: true,
             filters: Box::default(),
@@ -170,6 +222,19 @@ async fn service_core_word_search_keeps_machine_identity_and_released_lookup() {
     assert_eq!(encoded["results"][0]["node_id"], "machine");
     assert_eq!(encoded["results"][0]["lookup"]["view"]["shared"], "machine");
     assert_eq!(encoded["results"][0]["lookup"]["view"]["id"], "message");
+    assert_eq!(
+        encoded["diagnostics"]["completed_sources"],
+        json!(["shared"])
+    );
+    let stages = encoded["diagnostics"]["stages"].as_array().unwrap();
+    let retrieval = stages
+        .iter()
+        .find(|stage| stage["stage"] == "shared-candidates")
+        .unwrap();
+    assert_eq!(retrieval["calls"], 1);
+    assert_eq!(retrieval["completed_calls"], 1);
+    assert_eq!(retrieval["items_out"], 1);
+    assert_eq!(retrieval["filters_before_limit"], true);
     assert_eq!(requests.lock().unwrap()[0]["exclude_self"], false);
     assert!(!paths.db.unwrap().exists());
     server.abort();

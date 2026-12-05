@@ -103,14 +103,11 @@ fn compact_listing_keeps_pagination_and_view_never_truncates() {
             }),
         }],
         next_offset: Some(50),
-        shared: true,
-        shared_error: Some("offline peer".into()),
         diagnostics: None,
     });
     let compact = serialize(&response, Detail::Compact).unwrap();
     assert_eq!(compact["next_offset"], 50);
     assert_eq!(compact["chats"][0]["node_id"], "peer");
-    assert_eq!(compact["shared_error"], "offline peer");
     assert_eq!(
         compact["chats"][0]["lookup"],
         serde_json::json!({"view": {"id": "first", "shared": "peer"}})
