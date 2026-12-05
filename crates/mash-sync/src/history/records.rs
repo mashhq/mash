@@ -2,10 +2,16 @@ use super::{HistoryStore, database};
 use crate::{AppError, records, shared::server::Identity};
 use sqlx::{PgConnection, types::Json};
 
+mod capture;
 mod changes;
 mod evidence;
+mod extraction;
+#[cfg(test)]
+mod extraction_tests;
+mod matches;
 pub(super) mod mutation;
 mod reading;
+mod recall;
 mod relations;
 mod revisions;
 #[cfg(test)]
