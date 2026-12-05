@@ -29,14 +29,14 @@ pub struct Request {
     pub offset: usize,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Task {
     pub chat_id: String,
     pub scope: super::Scope,
     pub source_fingerprint: String,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Response {
     pub enabled: bool,
     pub backfill_since: Option<i64>,
