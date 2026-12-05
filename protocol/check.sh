@@ -131,6 +131,7 @@ for model in "${models[@]}"; do
     if [[ $model == IngestionForgetting ]]; then
         check IngestionForgetting IngestionForgettingLateChunks ForgottenStaysErased
         check IngestionForgetting IngestionForgettingRetainedStaging ForgottenStaysErased
+        check IngestionForgetting IngestionForgettingLostStamp AcknowledgedStampRetained
     fi
     if [[ $model == SourceCoverage ]]; then
         check SourceCoverage SourceCoverageLatestScan CompleteHasNoUnresolved

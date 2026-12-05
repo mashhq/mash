@@ -98,8 +98,13 @@ forgotten. `Begin`, `Append` and `Commit` map to the per-machine transactions in
 memory evidence and staged bodies. The discarded attempt keeps its counters so
 late chunks can advance delivery and drain the sealed client job. The model
 checks that retained metadata and bodies stay erased and that delivery can
-finish under weak fairness. Its two deliberate mutations retain existing staging
-or accept late bodies. Both must violate `ForgottenStaysErased`.
+finish under weak fairness. Content-free source stamps survive the same forget
+transaction so `Observe`, mapped to `history/ingestion/scans.rs::observe`, can
+accept an unchanged source on the next scan. The model separately checks that
+this follow-up completes. Two deliberate mutations retain existing staging or
+accept late bodies and must violate `ForgottenStaysErased`. A third drops the
+acknowledged stamp and must violate `AcknowledgedStampRetained` after a committed chat is
+forgotten.
 `postgres_ingestion_forget_drains_queued_sources_without_resurrection` checks the
 database boundary with messages, attachments, lineage and receipt retries.
 The model abstracts those payloads into a count. It excludes multiple chats,

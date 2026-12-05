@@ -92,6 +92,11 @@ async fn claude_copies_reconcile_through_cli_and_preserve_durable_forget() {
         true
     );
     check_copies(&fixture, 0).await;
+    write_copy(&first, Some("after-forget"));
+    check_copies(&fixture, 0).await;
+    check_copies(&fixture, 0).await;
+    std::fs::remove_file(&first).unwrap();
+    check_copies(&fixture, 0).await;
     assert!(!fixture.path().join("absent-models").exists());
     fixture.cleanup().await;
 }
