@@ -129,7 +129,7 @@ async fn postgres_history_safe_columns_preserve_model_attribution() {
         .await
         .unwrap();
     transaction.commit().await.unwrap();
-    let (content, display, model): (super::value::Utf8, String, String) = sqlx::query_as("SELECT content,display_content,display_tools->'model'->>'observed' FROM mash.messages WHERE group_id=$1 AND node_id=$2")
+    let (content, display, model): (super::value::Utf8, String, String) = sqlx::query_as("SELECT content,display_content,display_tools->'model'->>'observed' FROM mash.message_details WHERE group_id=$1 AND node_id=$2")
         .bind(&identity.group_id).bind(&identity.node_id).fetch_one(&store.pool).await.unwrap();
     assert_eq!(content.0, message.content);
     assert_eq!(display, crate::redaction::Policy::ON.text(&message.content));

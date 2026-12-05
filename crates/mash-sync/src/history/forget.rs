@@ -113,7 +113,7 @@ async fn collect_attachments(
     connection: &mut PgConnection,
     identity: &Identity,
 ) -> Result<(), AppError> {
-    sqlx::query("DELETE FROM mash.attachments a WHERE a.group_id=$1 AND a.node_id=$2 AND NOT EXISTS(SELECT 1 FROM mash.messages m CROSS JOIN LATERAL jsonb_array_elements(m.display_attachments) item WHERE m.group_id=a.group_id AND m.node_id=a.node_id AND item->>'digest'=a.digest) AND NOT EXISTS(SELECT 1 FROM mash.source_messages m WHERE m.group_id=a.group_id AND m.node_id=a.node_id AND a.digest=ANY(m.attachment_digests)) AND NOT EXISTS(SELECT 1 FROM mash.ingestion_messages m WHERE m.group_id=a.group_id AND m.node_id=a.node_id AND a.digest=ANY(m.attachment_digests))")
+    sqlx::query("DELETE FROM mash.attachments a WHERE a.group_id=$1 AND a.node_id=$2 AND NOT EXISTS(SELECT 1 FROM mash.message_details m CROSS JOIN LATERAL jsonb_array_elements(m.display_attachments) item WHERE m.group_id=a.group_id AND m.node_id=a.node_id AND item->>'digest'=a.digest) AND NOT EXISTS(SELECT 1 FROM mash.source_messages m WHERE m.group_id=a.group_id AND m.node_id=a.node_id AND a.digest=ANY(m.attachment_digests)) AND NOT EXISTS(SELECT 1 FROM mash.ingestion_messages m WHERE m.group_id=a.group_id AND m.node_id=a.node_id AND a.digest=ANY(m.attachment_digests))")
         .bind(&identity.group_id).bind(&identity.node_id).execute(connection).await.map_err(database)?;
     Ok(())
 }

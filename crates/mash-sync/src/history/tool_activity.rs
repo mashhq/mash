@@ -54,7 +54,7 @@ async fn read(
     provider: Provider,
 ) -> Result<Vec<Entry>, AppError> {
     let mut stream = sqlx::query_as::<_, Message>(
-        "SELECT id,chat_id,turn_id,ordinal,context_parent,content,tools FROM mash.messages
+        "SELECT id,chat_id,turn_id,ordinal,context_parent,content,tools FROM mash.message_details
          WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal",
     )
     .bind(&identity.group_id)

@@ -73,6 +73,22 @@ Maintain masked analytical text alongside these values, representing NUL as
 counts and timing queries avoid loading large text values. The one-off migration
 tool decodes the legacy packed-text format.
 
+Keep message identity, ancestry, timestamps, model attribution and scalar dialogue
+statistics in a compact `messages` table. Store raw and masked transcript/tool
+payloads in `message_payloads`, keyed one-to-one by group, machine and message.
+The canonical writer inserts both rows in one statement inside its transaction.
+Deleting metadata cascades to its payload. Canonical readers reject a missing
+required payload. Analytical metadata queries prune the unique payload join.
+Migration 17 creates a fresh compact metadata heap and retains the original
+payload heap, preserving bytes without duplicating the largest stored values.
+
+`dialogue_characters` equals PostgreSQL `char_length` of masked dialogue and
+`has_dialogue` equals `btrim(dialogue_text) <> ''`, including PostgreSQL's default
+space-only trimming. The separate canonical projection-presence flag preserves
+readiness counts. Query transactions disable JIT compilation to avoid seconds of
+compilation overhead on interactive scoped aggregates. Statement, memory and
+output bounds continue to apply.
+
 Scope identities and foreign keys by authenticated group and source machine.
 Preserve stable chat/message IDs, branch ancestry and source provenance through
 migration. Identical provider IDs from different machines must remain addressable.

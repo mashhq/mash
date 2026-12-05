@@ -85,7 +85,7 @@ async fn chats(
                 source_session,
             })
             .await?;
-        let mut messages = sqlx::query_as::<_, MessageRow>("SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
+        let mut messages = sqlx::query_as::<_, MessageRow>("SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&after).fetch(&mut *connection);
         while let Some(row) = messages.try_next().await.map_err(database)? {
             writer

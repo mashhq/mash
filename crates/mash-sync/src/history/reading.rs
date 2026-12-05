@@ -56,8 +56,8 @@ impl HistoryStore {
     pub async fn counts(&self, identity: &Identity) -> Result<Counts, AppError> {
         let (chats, messages, searchable, users): (i64, i64, i64, i64) = sqlx::query_as(
             "SELECT (SELECT count(*) FROM mash.chats WHERE group_id=$1 AND node_id=$2),
-                count(*), count(*) FILTER(WHERE projection<>''),
-                count(*) FILTER(WHERE projection<>'' AND role='user')
+                count(*), count(*) FILTER(WHERE projection_present),
+                count(*) FILTER(WHERE projection_present AND role='user')
              FROM mash.messages WHERE group_id=$1 AND node_id=$2",
         )
         .bind(&identity.group_id)
@@ -158,7 +158,7 @@ pub(super) async fn messages(
     identity: &Identity,
     chat: &str,
 ) -> Result<Vec<MessageRecord>, AppError> {
-    let rows = sqlx::query_as::<_, MessageRow>("SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
+    let rows = sqlx::query_as::<_, MessageRow>("SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat)
         .fetch_all(connection).await.map_err(database)?;
     Ok(rows.into_iter().map(MessageRecord::from).collect())

@@ -15,7 +15,7 @@ pub fn schema() -> Schema {
         (
             "messages",
             "Canonical messages identified by source_id and id.",
-            "source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id",
+            "source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue",
         ),
         (
             "turns",
@@ -52,9 +52,11 @@ pub fn schema() -> Schema {
                         kind: match field {
                             "started_at" | "completed_at" | "updated_at" | "created_at"
                             | "recorded_at" => "TIMESTAMP WITH TIME ZONE",
-                            "revision" | "ordinal" | "schema_version" => "BIGINT",
+                            "revision" | "ordinal" | "schema_version" | "dialogue_characters" => {
+                                "BIGINT"
+                            }
                             "duration_ms" => "NUMERIC",
-                            "closed" | "is_subagent" => "BOOLEAN",
+                            "closed" | "is_subagent" | "has_dialogue" => "BOOLEAN",
                             _ => "TEXT",
                         }
                         .into(),

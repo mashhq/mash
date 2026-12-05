@@ -7,6 +7,8 @@ mod execution;
 mod output;
 mod parameters;
 #[cfg(test)]
+mod payload_tests;
+#[cfg(test)]
 mod planning_tests;
 mod provenance;
 mod schema;

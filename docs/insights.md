@@ -293,7 +293,7 @@ with insights.connect(scope=scope, exclude_subagents=True) as mash:
                count(*) AS messages
         FROM messages
         WHERE role = 'assistant'
-          AND nullif(coalesce(dialogue_text, content), '') IS NOT NULL
+          AND has_dialogue
         GROUP BY model_id
         ORDER BY messages DESC
     """)
@@ -307,6 +307,13 @@ models.chart(kind="bar", x="messages", y="model", orientation="horizontal").save
 `model_id` identifies the recorded response model. `requested_model_id` preserves
 a separately recorded request. Model usage above counts assistant messages with
 dialogue. Missing metadata stays visible as “Unknown model”.
+
+For response verbosity, use `avg(dialogue_characters)` over assistant messages
+with `has_dialogue`. The character count equals `char_length(dialogue_text)` on
+the masked text. `has_dialogue` equals `btrim(dialogue_text) <> ''`. Both fields
+are maintained when history changes, so these aggregates can read compact
+metadata without decompressing every response. Queries that inspect the words
+themselves still read the selected dialogue text.
 
 `duration_status` identifies measured, missing and ambiguous tool runtimes.
 `pairing_status` describes whether the selected history contains a matched call

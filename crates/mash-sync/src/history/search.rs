@@ -22,7 +22,7 @@ impl HistoryStore {
         message: &str,
         digest: &str,
     ) -> Result<Option<Vec<u8>>, AppError> {
-        sqlx::query_scalar("SELECT a.content FROM mash.attachments a WHERE a.group_id=$1 AND a.node_id=$2 AND a.digest=$4 AND EXISTS(SELECT 1 FROM mash.messages m CROSS JOIN LATERAL jsonb_array_elements(m.display_attachments) item WHERE m.group_id=a.group_id AND m.node_id=a.node_id AND m.id=$3 AND item->>'digest'=a.digest AND item->>'availability'='retained')")
+        sqlx::query_scalar("SELECT a.content FROM mash.attachments a WHERE a.group_id=$1 AND a.node_id=$2 AND a.digest=$4 AND EXISTS(SELECT 1 FROM mash.message_details m CROSS JOIN LATERAL jsonb_array_elements(m.display_attachments) item WHERE m.group_id=a.group_id AND m.node_id=a.node_id AND m.id=$3 AND item->>'digest'=a.digest AND item->>'availability'='retained')")
             .bind(&identity.group_id).bind(&identity.node_id).bind(message).bind(digest)
             .fetch_optional(&self.pool).await.map_err(database)
     }
@@ -33,7 +33,7 @@ impl HistoryStore {
         identity: &Identity,
         chat: &str,
     ) -> Result<Vec<SearchMessage>, AppError> {
-        let rows = sqlx::query_as::<_, SearchRow>("SELECT id,chat_id,ordinal,role,projection,created_at,context_parent FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
+        let rows = sqlx::query_as::<_, SearchRow>("SELECT id,chat_id,ordinal,role,projection,created_at,context_parent FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
             .bind(&identity.group_id).bind(&identity.node_id).bind(chat).fetch_all(&self.pool).await.map_err(database)?;
         Ok(rows
             .into_iter()

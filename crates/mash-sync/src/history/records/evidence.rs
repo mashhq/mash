@@ -64,7 +64,7 @@ pub(super) async fn verify(
             return Err(AppError::usage("private spans cannot support records"));
         }
         let id = resolve(connection, identity, citation).await?;
-        let source = sqlx::query_as::<_, Source>("SELECT m.id,m.chat_id,m.content,m.role,c.repository,c.project FROM mash.messages m JOIN mash.chats c ON c.group_id=m.group_id AND c.node_id=m.node_id AND c.id=m.chat_id WHERE m.group_id=$1 AND m.node_id=$2 AND m.id=$3")
+        let source = sqlx::query_as::<_, Source>("SELECT m.id,m.chat_id,m.content,m.role,c.repository,c.project FROM mash.message_details m JOIN mash.chats c ON c.group_id=m.group_id AND c.node_id=m.node_id AND c.id=m.chat_id WHERE m.group_id=$1 AND m.node_id=$2 AND m.id=$3")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&id).fetch_optional(&mut *connection).await.map_err(database)?
             .ok_or_else(|| records::conflict("cited message is missing"))?;
         let in_scope = match scope {
@@ -131,7 +131,7 @@ async fn resolve(
         .first()
         .ok_or_else(|| records::conflict("cited session has not been indexed"))?;
     let role = (citation.purpose == records::EvidenceUse::Endorsement).then_some("user");
-    sqlx::query_scalar("SELECT id FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND position($4 IN CASE WHEN $5::text IS NULL THEN content ELSE projection END)>0 AND ($5::text IS NULL OR role=$5) ORDER BY ordinal DESC LIMIT 1")
+    sqlx::query_scalar("SELECT id FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND position($4 IN CASE WHEN $5::text IS NULL THEN content ELSE projection END)>0 AND ($5::text IS NULL OR role=$5) ORDER BY ordinal DESC LIMIT 1")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat).bind(citation.quote.as_bytes()).bind(role)
         .fetch_optional(connection).await.map_err(database)?
         .ok_or_else(||records::conflict("quote was not found in that session; copy the exact words from a message"))
