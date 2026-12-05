@@ -8,7 +8,9 @@ fn index_rejects_removed_local_rebuild_options() {
         "local",
         "shared",
     ] {
-        let error = serde_json::from_value::<Index>(json!({key: true})).unwrap_err();
+        let error = serde_json::from_value::<Index>(json!({key: true}))
+            .err()
+            .expect("removed index field must be rejected");
         assert!(
             error.to_string().contains("unknown field"),
             "{key}: {error}"
