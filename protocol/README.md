@@ -80,14 +80,21 @@ observation, and authoritative scan completion map to
 `history/ingestion/scans.rs`. A completed authoritative scan may clear only
 absent sources inside its provider and time range. Partial and unrelated scans
 preserve the remaining failures. `history/ingestion/head.rs` includes all retained
-rejections when reporting coverage. The model checks that a successful scan
-cannot certify complete history while a known failure remains unresolved.
+rejections and source interpreter versions when reporting coverage. The model
+starts with any subset of sources carrying an older or unknown interpreter
+version, including the zero version retained by legacy archives. A successful
+current-version source commit or validated observation clears that source's
+version obligation. A complete authoritative scan may also remove an absent
+source inside its scope. The model checks that a successful scan cannot certify
+complete history while a known failure or stale source remains unresolved.
 `SourceCoverageLatestScan` deliberately clears earlier failures at scan start
 and must violate `CompleteHasNoUnresolved`. The PostgreSQL regression
 `postgres_rejected_source_requires_repair_or_complete_in_range_absence` exercises
-repair, narrow scans, other providers and authoritative removal. The model
-abstracts modification timestamps into membership of the scan's scope and
-omits interpreter-version checks and concurrent machines.
+repair, narrow scans, other providers and authoritative removal.
+`SourceCoverageRetainedVersions` deliberately ignores retained interpreter
+versions and must violate `CompleteHasCurrentSources`. The model abstracts
+modification timestamps into membership of the scan's scope and interpreter
+versions into current or stale. It omits concurrent machines.
 
 `AnalyticalReports` covers the private report-definition files in
 `insights/src/mash/insights/reports/store.py`. `Acquire` maps to the cross-process
@@ -469,7 +476,7 @@ interleaving to this model: the stopped phase is final for the old runtime.
 
 Source mapping: [runtime.rs](../app/runtime.rs) `Lease::ensure_current`,
 [lib.rs](../crates/mash-mcp/src/lib.rs) `Mash::perform_response` (and `Mash::record_within`,
-which checks after both the gate and local writer admission), and
+which checks after the mutation gate), and
 [cli.rs](../cli/cli.rs) `run_parsed` (with `runtime::restart` from
 [lib.rs](../app/lib.rs) `execute` after it returns). Registry liveness uses held OS locks;
 filesystem metadata identity, lock correctness, successful registration and
@@ -478,6 +485,11 @@ without these checks are outside the contract. The model excludes source data,
 the filesystem's individual metadata reads, process crashes and reads under an
 older schema. Rust tests cover replacement, symlink switching, unverified evidence,
 queued MCP admission and the public CLI watch lifecycle.
+
+Runtime records are scoped by the canonical configuration-file path and contain
+executable identity and build revision. Removing the former SQLite schema field
+and database-based directory leaves the modeled admission and completion
+boundaries unchanged. Configuration isolation has a separate Rust regression.
 
 `RuntimeUpgradeNoGuard.cfg` deliberately removes the admission guard; TLC must
 violate `AdmissionChecked`. This supplements Rust boundary regressions and does

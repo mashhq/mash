@@ -136,37 +136,29 @@ impl Store {
         let found = fan_out(wanted, |(node, messages)| async move {
             let scope = history::node_identity(&identity.group_id, &node);
             let indexed = self.views.node_views(&scope).await?;
+            let ids = messages
+                .iter()
+                .map(|(id, _, _)| id.clone())
+                .collect::<Vec<_>>();
+            let mut facts = self.history.search_facts(&scope, &ids).await?;
             let mut rows = BTreeMap::new();
-            let mut chats = BTreeMap::new();
             for (id, provider, chat) in messages {
-                let turn = self.history.message_turn(&scope, &chat, &id).await?;
-                if !chats.contains_key(&chat) {
-                    let fingerprint = self.history.chat_fingerprint(&scope, &chat).await?;
-                    let current = fingerprint
-                        .as_ref()
-                        .zip(
-                            indexed
-                                .as_ref()
-                                .and_then(|views| views.projections.get(&chat)),
-                        )
-                        .is_some_and(|(fingerprint, projection)| {
-                            fingerprint == &projection.fingerprint
-                        });
-                    if !current {
-                        chats.insert(chat.clone(), None);
-                        continue;
-                    }
-                    let facts = self.history.chat_metadata(&scope, &chat).await?;
-                    if facts.as_ref().is_some_and(|row| row.provider != provider) {
-                        return Err(AppError::database_data(
-                            "search provider disagrees with history",
-                        ));
-                    }
-                    chats.insert(chat.clone(), facts.map(|row| row.metadata));
+                let Some(fact) = facts.remove(&id) else {
+                    continue;
+                };
+                let current = indexed
+                    .as_ref()
+                    .and_then(|views| views.projections.get(&chat))
+                    .is_some_and(|projection| projection.fingerprint == fact.fingerprint);
+                if !current {
+                    continue;
                 }
-                if let Some(facts) = chats.get(&chat).cloned().flatten() {
-                    rows.insert(id, (turn, facts));
+                if fact.chat.provider != provider || fact.chat.chat_id != chat {
+                    return Err(AppError::database_data(
+                        "search identity disagrees with history",
+                    ));
                 }
+                rows.insert(id, (fact.turn_id, fact.chat.metadata));
             }
             Ok::<_, AppError>((node, rows))
         })

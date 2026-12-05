@@ -52,11 +52,13 @@ async fn assert_policy(fixture: &Fixture, memory: MemoryTier) {
 #[tokio::test]
 async fn durable_memory_activation_preserves_publications_and_is_idempotent() {
     let fixture = Fixture::with_memory(VectorIndex::default(), MemoryTier::Cached).await;
-    fixture
-        .server
-        .index(&fixture.identity, fixture.file(1, "original"))
-        .await
-        .unwrap();
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "original"),
+    )
+    .await
+    .unwrap();
     let before =
         serde_json::to_vec(&fixture.server.freshness(&fixture.identity).await.unwrap()).unwrap();
     assert!(
@@ -96,8 +98,7 @@ async fn durable_memory_activation_preserves_publications_and_is_idempotent() {
         .reopen(VectorIndex::default(), MemoryTier::Durable)
         .await
         .unwrap();
-    reopened
-        .index(&fixture.identity, fixture.file(2, "changed"))
+    ingest(&reopened, &fixture.identity, fixture.uploads(2, "changed"))
         .await
         .unwrap();
     assert_eq!(
@@ -138,9 +139,10 @@ async fn assert_filters_and_context(fixture: &Fixture) {
         )
         .await
         .unwrap();
-    assert_eq!(context.len(), 2);
+    assert_eq!(context.messages.len(), 2);
     assert!(
         context
+            .messages
             .iter()
             .all(|message| message.content.contains("canonical original"))
     );
@@ -151,11 +153,13 @@ async fn cached_and_cold_indexes_preserve_search_and_data_across_reopen_mismatch
     for memory in [MemoryTier::Cached, MemoryTier::Cold, MemoryTier::Durable] {
         for index in [VectorIndex::Exact {}, VectorIndex::Hnsw { ef_runtime: 200 }] {
             let fixture = Fixture::with_memory(index, memory).await;
-            fixture
-                .server
-                .index(&fixture.identity, fixture.file(1, "original"))
-                .await
-                .unwrap();
+            ingest(
+                &fixture.server,
+                &fixture.identity,
+                fixture.uploads(1, "original"),
+            )
+            .await
+            .unwrap();
             assert_policy(&fixture, memory).await;
             assert_filters_and_context(&fixture).await;
             let freshness =
@@ -207,7 +211,7 @@ async fn cached_and_cold_indexes_preserve_search_and_data_across_reopen_mismatch
                 1
             );
             reopened
-                .index(&fixture.identity, Fixture::forget(2, &["thread"]))
+                .forget(&fixture.identity, ingestion::forget())
                 .await
                 .unwrap();
             assert!(fixture.search().await.documents.is_empty());

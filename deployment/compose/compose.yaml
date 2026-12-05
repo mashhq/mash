@@ -1,0 +1,99 @@
+name: mash
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mash
+      POSTGRES_USER: mash
+      POSTGRES_PASSWORD: ${MASH_POSTGRES_PASSWORD:?Set MASH_POSTGRES_PASSWORD in .env}
+      MASH_ANALYTICS_POSTGRES_PASSWORD: ${MASH_ANALYTICS_POSTGRES_PASSWORD:?Set MASH_ANALYTICS_POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/mash-analytics.sh:ro
+    networks: [storage]
+    mem_limit: 2g
+    cpus: 2
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U mash -d mash']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.0
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${MASH_QDRANT_KEY:?Set MASH_QDRANT_KEY in .env}
+      QDRANT__TELEMETRY_DISABLED: 'true'
+    volumes:
+      - qdrant:/qdrant/storage
+    networks: [storage]
+    mem_limit: 2g
+    cpus: 2
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/6333;
+          printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3;
+          read -r status <&3;
+          [[ "$$status" == *' 200 '* ]]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  mash:
+    image: ${MASH_SERVER_IMAGE:-mash-server:local}
+    build: .
+    restart: unless-stopped
+    init: true
+    stop_signal: SIGINT
+    stop_grace_period: 30s
+    environment:
+      MASH_DATABASE_URL: postgresql://mash:${MASH_POSTGRES_PASSWORD:?Set MASH_POSTGRES_PASSWORD in .env}@postgres:5432/mash?sslmode=disable
+      MASH_ANALYTICS_DATABASE_URL: postgresql://mash_analytics_reader:${MASH_ANALYTICS_POSTGRES_PASSWORD:?Set MASH_ANALYTICS_POSTGRES_PASSWORD in .env}@postgres:5432/mash?sslmode=disable
+      MASH_QDRANT_URL: http://qdrant:6333
+      MASH_QDRANT_GRPC_URL: http://qdrant:6334
+      MASH_QDRANT_KEY: ${MASH_QDRANT_KEY:?Set MASH_QDRANT_KEY in .env}
+      MASH_NODE_TOKEN: ${MASH_NODE_TOKEN:?Set MASH_NODE_TOKEN in .env}
+    volumes:
+      - mash:/var/lib/mash
+      - ./server.toml:/etc/mash/server.toml:ro
+    ports:
+      - '${MASH_BIND_ADDRESS:-127.0.0.1}:${MASH_PORT:-8787}:8787'
+    networks: [storage, api]
+    mem_limit: 2g
+    cpus: 2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl --fail --silent --max-time 5 --output /dev/null
+          --header "Authorization: Bearer $$MASH_NODE_TOKEN"
+          --header 'x-mash-group: personal' --header 'x-mash-node: desktop'
+          http://127.0.0.1:8787/v1/freshness
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 20s
+
+networks:
+  storage:
+    internal: true
+  api: {}
+
+volumes:
+  postgres: {}
+  qdrant: {}
+  mash: {}

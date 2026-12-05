@@ -13,15 +13,13 @@ pub(crate) enum Response {
         help: String,
     },
     Usage(usage::Answer),
-    /// The release and the silver schema it opens; deployment compares the
-    /// latter with an existing database's `user_version` before replacing it.
+    /// The release and PostgreSQL schema supported by its history service.
     Version {
         version: &'static str,
         /// The commit this binary was built from: two copies of one version
         /// can still be different builds.
         build: &'static str,
-        silver_schema: i64,
-        silver_schema_min: i64,
+        postgres_schema: i64,
         /// How `record` evidence may name its source. The plugin hooks read
         /// this before telling an agent to cite its own session.
         record_citations: [&'static str; 2],

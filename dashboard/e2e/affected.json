@@ -134,6 +134,7 @@
     "reading.spec.ts": ["chat"],
     "records.spec.ts": ["overview", "records", "record", "chat"],
     "recovery.spec.ts": ["overview", "services"],
+    "server.spec.ts": ["machines"],
     "services-map.spec.ts": ["services"],
     "services.spec.ts": ["services"],
     "settings.spec.ts": ["settings"],

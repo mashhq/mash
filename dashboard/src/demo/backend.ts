@@ -153,6 +153,7 @@ function search(params: URLSearchParams, now: number): Answer<"/api/search"> | R
     query,
     intent: "exact-mention",
     realized_mode: "lexical",
+    shared: true,
     unit: "chats",
     results,
     next_offset: null,

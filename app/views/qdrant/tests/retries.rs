@@ -1,16 +1,17 @@
-//! Retry contracts across a committed silver write and unfinished views.
+//! Native ingestion retries across a canonical commit and unfinished views.
 use super::*;
 
 #[tokio::test]
 async fn qdrant_retry_rejects_changed_or_missing_canonical_messages() {
     let fixture = Fixture::new(VectorIndex::default()).await;
-    fixture
-        .server
-        .index(&fixture.identity, fixture.file(1, "original"))
-        .await
-        .unwrap();
-    let retained = fixture.retained();
-    // Retain silver but make views require reconstruction.
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "original"),
+    )
+    .await
+    .unwrap();
+    let retained = fixture.retained().await;
     fixture
         .store
         .put_node_views(
@@ -19,20 +20,41 @@ async fn qdrant_retry_rejects_changed_or_missing_canonical_messages() {
         )
         .await
         .unwrap();
-    for messages in [fixture.messages("changed"), Vec::new()] {
-        let file = Fixture::upload(&[
-            Event::Start(Fixture::start(1)),
-            Event::Batch(Batch::Chats {
-                records: vec![Fixture::chat()],
-            }),
-            Event::Batch(Batch::Messages { records: messages }),
-            Event::Finish,
-        ]);
+    for messages in [
+        fixture.messages("changed"),
+        vec![fixture.messages("original").remove(0)],
+    ] {
+        let conflicting = Upload::new(
+            "installation".into(),
+            3,
+            Command::AppendMessages {
+                attempt: "scan-1-thread".into(),
+                offset: 0,
+                messages: messages
+                    .into_iter()
+                    .map(|message| mash_silver::NormalizedMessage {
+                        id: message.id,
+                        ordinal: message.ordinal,
+                        context: message.context,
+                        role: message.role,
+                        content: message.content,
+                        dialogue_text: Some(message.projection),
+                        created_at: message.created_at,
+                        attachments: Vec::new(),
+                        tools: message.tools,
+                    })
+                    .collect(),
+            },
+        )
+        .unwrap();
         assert!(
-            fixture.server.index(&fixture.identity, file).await.is_err(),
-            "same revision must not certify different or missing silver data"
+            fixture
+                .server
+                .ingest(&fixture.identity, &conflicting)
+                .await
+                .is_err()
         );
-        assert_eq!(fixture.retained(), retained);
+        assert_eq!(fixture.retained().await, retained);
         assert!(
             !fixture
                 .server
@@ -43,25 +65,27 @@ async fn qdrant_retry_rejects_changed_or_missing_canonical_messages() {
                 .views_current
         );
     }
-    fixture
-        .server
-        .index(&fixture.identity, fixture.file(1, "original"))
-        .await
-        .unwrap();
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "original"),
+    )
+    .await
+    .unwrap();
     assert_eq!(fixture.search().await.semantic.len(), 2);
     fixture.cleanup().await;
 }
 
 #[tokio::test]
-async fn qdrant_retry_removes_documents_deleted_by_an_interrupted_publication() {
+async fn qdrant_retry_removes_documents_deleted_by_an_interrupted_forget() {
     let fixture = Fixture::new(VectorIndex::default()).await;
-    fixture
-        .server
-        .index(&fixture.identity, fixture.file(1, "removed"))
-        .await
-        .unwrap();
-    // A failed newer write can leave points absent from both silver and the
-    // last recorded chat map. Reconciliation must remove these too.
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "removed"),
+    )
+    .await
+    .unwrap();
     let mut chat = Fixture::chat();
     chat.id = "untracked".into();
     let mut partial = Documents::new(&fixture.identity);
@@ -74,22 +98,27 @@ async fn qdrant_retry_removes_documents_deleted_by_an_interrupted_publication() 
             .unwrap();
     }
     partial.finish(&fixture.store).await.unwrap();
-    // Complete only the real silver transaction, as when synchronization fails
-    // before its first Qdrant write. Retry has no in-memory Applied.deleted set.
-    crate::shared::silver_store::apply::write(
-        &fixture.silver,
-        &fixture.identity,
-        &Fixture::forget(2, &["thread"]),
-        fixture.store.build(),
-        &crate::shared::activity::Progress::default(),
-        None,
-        false,
-    )
-    .unwrap();
-    let retry = Fixture::upload(&[Event::Start(Fixture::start(2)), Event::Finish]);
+    let interrupted = fixture
+        .serve(fixture.store.clone())
+        .with_views_interruption();
+    assert!(
+        interrupted
+            .forget(&fixture.identity, ingestion::forget())
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        fixture
+            .history
+            .counts(&fixture.identity)
+            .await
+            .unwrap()
+            .messages,
+        0
+    );
     fixture
         .server
-        .index(&fixture.identity, retry)
+        .forget(&fixture.identity, ingestion::forget())
         .await
         .unwrap();
     assert!(
@@ -102,39 +131,34 @@ async fn qdrant_retry_removes_documents_deleted_by_an_interrupted_publication() 
             .views_current
     );
     let results = fixture.search().await;
-    assert!(
-        results.semantic.is_empty(),
-        "forgotten silver must not survive as certified search hits"
-    );
+    assert!(results.semantic.is_empty());
     assert!(results.lexical.is_empty());
     fixture.cleanup().await;
 }
 
 #[tokio::test]
-async fn qdrant_concurrent_publications_keep_views_with_the_latest_accepted_silver() {
-    for newer_first in [false, true] {
+async fn qdrant_concurrent_retries_keep_views_with_latest_canonical_history() {
+    for retry_first in [false, true] {
         let fixture = Fixture::new(VectorIndex::default()).await;
-        fixture
-            .server
-            .index(&fixture.identity, fixture.file(1, "initial"))
-            .await
-            .unwrap();
-        let old = fixture
-            .server
-            .index(&fixture.identity, fixture.file(2, "older"));
-        let new = fixture
-            .server
-            .index(&fixture.identity, fixture.file(3, "newest"));
-        let (older, newer) = if newer_first {
-            let (newer, older) = tokio::join!(new, old);
-            (older, newer)
+        ingest(
+            &fixture.server,
+            &fixture.identity,
+            fixture.uploads(1, "initial"),
+        )
+        .await
+        .unwrap();
+        let initial = fixture.uploads(1, "initial");
+        let replacement = fixture.uploads(2, "newest");
+        let retry = ingest(&fixture.server, &fixture.identity, initial);
+        let write = ingest(&fixture.server, &fixture.identity, replacement);
+        let (retried, written) = if retry_first {
+            tokio::join!(retry, write)
         } else {
-            tokio::join!(old, new)
+            let (written, retried) = tokio::join!(write, retry);
+            (retried, written)
         };
-        newer.unwrap();
-        if let Err(error) = older {
-            assert!(error.error.message.contains("newer snapshot"));
-        }
+        retried.unwrap();
+        written.unwrap();
         assert_eq!(
             fixture
                 .server
@@ -142,7 +166,7 @@ async fn qdrant_concurrent_publications_keep_views_with_the_latest_accepted_silv
                 .await
                 .unwrap()
                 .revision,
-            3
+            2
         );
         assert!(
             fixture

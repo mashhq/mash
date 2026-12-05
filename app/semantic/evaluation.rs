@@ -82,7 +82,6 @@ pub fn fixture() -> (tempfile::TempDir, Paths) {
         .unwrap(),
     )
     .unwrap();
-    crate::views::local::test_support::configure(&config);
     let paths = Paths {
         config: Some(config),
         db: Some(root.path().join("index.sqlite3")),
@@ -126,25 +125,33 @@ fn regressions(query: &Query, ids: &[&str], unit: SearchUnit) -> Vec<String> {
 }
 
 #[tokio::test]
-#[ignore = "requires installed MASH_TEST_MODELS_DIR and disposable Qdrant REST/gRPC endpoints"]
+#[ignore = "requires installed MASH_TEST_MODELS_DIR and disposable PostgreSQL/Qdrant endpoints"]
 async fn labeled_synthetic_relevance_matrix_uses_real_models_and_the_application_core() {
-    let (_root, paths) = fixture();
+    let (root, paths) = fixture();
+    let service = mash_server::test_support::Service::start_with_models(
+        root.path(),
+        paths.models_dir.as_deref().unwrap(),
+    )
+    .await;
+    let config_path = paths.config.as_deref().unwrap();
+    let mut document: toml::Table =
+        toml::from_str(&std::fs::read_to_string(config_path).unwrap()).unwrap();
+    let server: toml::Table = toml::from_str(&service.configuration()).unwrap();
+    document.insert("server".into(), server["server"].clone());
+    std::fs::write(config_path, toml::to_string(&document).unwrap()).unwrap();
     crate::core::execute(Request {
         paths: paths.clone(),
         operation: Operation::Index(crate::core::IndexRequest::default()),
     })
     .await
     .unwrap();
-    let failures = evaluate(&paths, false).await;
-    let config = crate::config::load(paths.config.as_deref()).unwrap();
-    let local = crate::views::local::Local::open(paths.db.as_deref().unwrap(), &config)
-        .await
-        .unwrap();
-    crate::views::local::test_support::cleanup(&local, &config.qdrant.url).await;
+    let failures = evaluate(&paths).await;
+    service.cleanup().await;
+    assert!(!paths.db.as_deref().unwrap().exists());
     assert_eq!(failures, Vec::<String>::new(), "relevance regressions");
 }
 
-pub async fn evaluate(paths: &Paths, shared: bool) -> Vec<String> {
+pub async fn evaluate(paths: &Paths) -> Vec<String> {
     let corpus = corpus();
     let mut failures = Vec::new();
     for unit in [SearchUnit::Messages, SearchUnit::Chats] {
@@ -172,9 +179,9 @@ pub async fn evaluate(paths: &Paths, shared: bool) -> Vec<String> {
             .unwrap() else {
                 panic!("search response");
             };
-            assert_eq!(
-                response.shared, shared,
-                "shared search must not fall back to local: {:?}",
+            assert!(
+                response.shared,
+                "service search failed: {:?}",
                 response.shared_error
             );
             assert!(response.shared_error.is_none());
@@ -189,7 +196,7 @@ pub async fn evaluate(paths: &Paths, shared: bool) -> Vec<String> {
                     .collect::<Vec<_>>(),
             };
             eprintln!(
-                "relevance shared={shared} {unit:?} {:?}: {ids:?} elapsed_ms={}",
+                "relevance {unit:?} {:?}: {ids:?} elapsed_ms={}",
                 query.text,
                 started.elapsed().as_millis()
             );
@@ -217,7 +224,7 @@ pub async fn evaluate(paths: &Paths, shared: bool) -> Vec<String> {
             failures.extend(regressions(query, &ids, unit));
         }
         eprintln!(
-            "relevance shared={shared} {unit:?}: precision@returned5={:.3} recall@5={:.3} MRR@5={:.3}",
+            "relevance {unit:?}: precision@returned5={:.3} recall@5={:.3} MRR@5={:.3}",
             precision / positive_count,
             recall / positive_count,
             reciprocal_rank / positive_count

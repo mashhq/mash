@@ -35,7 +35,6 @@ pub enum Action {
     Preflight,
     Deploy,
     Sync,
-    LocalViews,
     ReplayViews,
     WatchStart,
     WatchStop,
@@ -51,7 +50,6 @@ impl Action {
             Self::Preflight => "preflight",
             Self::Deploy => "deploy",
             Self::Sync => "sync",
-            Self::LocalViews => "local-views",
             Self::ReplayViews => "replay-views",
             Self::WatchStart => "watch-start",
             Self::WatchStop => "watch-stop",
@@ -67,7 +65,6 @@ impl Action {
             Self::Preflight,
             Self::Deploy,
             Self::Sync,
-            Self::LocalViews,
             Self::ReplayViews,
             Self::WatchStart,
             Self::WatchStop,
@@ -143,7 +140,6 @@ pub enum Transport {
 #[serde(default, deny_unknown_fields)]
 pub struct Deployment {
     pub requires: Vec<String>,
-    pub shared: bool,
     pub connection_check: Vec<String>,
     pub preflight: Commands,
     pub install: Commands,
@@ -294,9 +290,7 @@ impl Inventory {
                 .map(|(_, service, _)| service.id.as_str())
                 .chain(history.map(|machine| machine.id.as_str()))
                 .collect(),
-            Action::Sync | Action::LocalViews => {
-                history.map(|machine| machine.id.as_str()).collect()
-            }
+            Action::Sync => history.map(|machine| machine.id.as_str()).collect(),
             Action::ReplayViews => self
                 .servers()
                 .map(|(_, service, _)| service.id.as_str())

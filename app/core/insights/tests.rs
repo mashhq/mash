@@ -94,7 +94,7 @@ fn analytics_analysis_selection_preserves_instants_and_rejects_invalid_limits() 
 }
 
 #[test]
-fn analytics_existing_sql_reports_and_results_remain_readable() {
+fn analytics_sql_reports_and_service_results_preserve_visualization() {
     let definition: reports::Definition = serde_json::from_str(
         r#"{
         "name":"Messages","collection":"My reports","sql":"SELECT 1",
@@ -107,8 +107,9 @@ fn analytics_existing_sql_reports_and_results_remain_readable() {
     let result: ResultSet = serde_json::from_str(
         r#"{
         "columns":[],"rows":[],"truncated":false,"warnings":[],
-        "provenance":{"source_revision":"snapshot","sources":[],"sql":"SELECT 1",
-        "parameters":{},"executed_at":"2026-01-02T03:04:05Z"}
+        "provenance":{"source_revision":"revision","sources":[],"sql":"SELECT 1",
+        "parameters":{},"executed_at":"2026-01-02T03:04:05Z",
+        "scope":null,"excluded_undated_messages":0}
     }"#,
     )
     .unwrap();

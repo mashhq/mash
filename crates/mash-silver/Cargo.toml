@@ -43,6 +43,7 @@ must_use_candidate = { level = "allow", priority = 1 }
 return_self_not_must_use = { level = "allow", priority = 1 }
 
 [dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 insta = { version = "1.49.0", features = ["json"] }
 
 # Versioned by itself; a release leaves it alone (see release.toml).

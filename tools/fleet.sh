@@ -28,7 +28,7 @@ if [[ $operation == deploy ]]; then
 fi
 case "$operation" in
     preflight|deploy|check|doctor) playbook=$operation ;;
-    sync|local-views) playbook=refresh ;;
+    sync) playbook=refresh ;;
     replay-views) playbook=replay-views ;;
     watch-start|watch-stop|watch-status|watch-logs) playbook=watch ;;
     *) echo 'Unknown fleet operation.' >&2; exit 2 ;;
@@ -56,7 +56,7 @@ if [[ $# == 1 && "$1" == --all ]]; then
     uv run --project "$repository/deployment" --locked --no-sync \
         ansible-inventory --inventory "$inventory" --list > "$job/inventory.json"
     case "$operation" in
-        sync|local-views|watch-*) selected_groups='["mash_history"]' ;;
+        sync|watch-*) selected_groups='["mash_history"]' ;;
         replay-views) selected_groups='["mash_api"]' ;;
         *) selected_groups='["mash_api","mash_history"]' ;;
     esac

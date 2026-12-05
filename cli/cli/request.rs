@@ -234,7 +234,7 @@ impl Cli {
                             nodes: node.map(|node| vec![node]),
                             selection: None,
                             sql: sql.unwrap_or_default(),
-                            parameters: Default::default(),
+                            parameters: std::collections::BTreeMap::default(),
                             limits: crate::core::insights::Limits {
                                 max_rows: limit.unwrap_or(200),
                                 timeout_ms: timeout_seconds * 1000,
@@ -346,7 +346,7 @@ pub(super) struct SearchArguments {
     #[arg(long)]
     days: Option<u32>,
     #[arg(long)]
-    node: Vec<String>,
+    pub(super) node: Vec<String>,
     #[arg(long)]
     role: Vec<crate::role::Role>,
     #[arg(long = "chat")]

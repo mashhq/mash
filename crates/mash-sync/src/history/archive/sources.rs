@@ -75,7 +75,6 @@ fn validate(frame: &Frame) -> Result<(), AppError> {
         } => {
             if source.key.len() != 64
                 || !source.key.bytes().all(|byte| byte.is_ascii_hexdigit())
-                || stamp.interpretation_version == 0
                 || stamp.modified_ns < 0
                 || stamp.fingerprint.len() > 4096
             {

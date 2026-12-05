@@ -37,7 +37,11 @@ pub async fn initialize(
         .transpose()?;
     let root = config.data_dir()?;
     let owner = crate::blocking(move || ownership::claim(&root)).await?;
-    let history = HistoryStore::open(&config.database_url()?).await?;
+    let history = HistoryStore::open_with_analytics(
+        &config.database_url()?,
+        &config.analytics_database_url()?,
+    )
+    .await?;
     for identity in members {
         history.admit(identity).await?;
     }

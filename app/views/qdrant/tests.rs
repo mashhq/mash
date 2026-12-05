@@ -1,9 +1,11 @@
 use super::*;
-use crate::shared::protocol::{self, Batch, ChatRecord, Event, MessageRecord, Start};
+use crate::shared::protocol::{self, ChatRecord, MessageRecord};
 use crate::shared::server::store::Store as Server;
-use crate::shared::silver_store::SilverStore;
-use std::io::Write;
+use mash_silver::ingestion::{Command, Upload};
+use mash_sync::history::HistoryStore;
 mod exact;
+mod ingestion;
+use ingestion::ingest;
 mod memory;
 mod physical;
 mod readiness;
@@ -13,12 +15,12 @@ mod retries;
 mod reuse;
 mod upgrade;
 
-/// One disposable group: a SQLite silver file and its Qdrant views collections.
+/// One disposable PostgreSQL group and its Qdrant views collections.
 struct Fixture {
     store: Store,
     server: Server,
-    silver: SilverStore,
-    _directory: tempfile::TempDir,
+    history: HistoryStore,
+    models: crate::semantic::test_embeddings::Fixture,
     identity: Scope,
     url: String,
     grpc_url: String,
@@ -54,13 +56,24 @@ impl Fixture {
         .await
         .unwrap();
         store.select_views(&identity, false).await.unwrap();
-        let directory = tempfile::tempdir().unwrap();
-        let silver = SilverStore::open(&directory.path().join("silver"), [&identity]).unwrap();
+        let history = HistoryStore::open(
+            &std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL"),
+        )
+        .await
+        .unwrap();
+        history.admit(&identity).await.unwrap();
+        let models = crate::semantic::test_embeddings::Fixture::new(4);
         Self {
-            server: Server::new(silver.clone(), store.clone(), 64 * 1024 * 1024),
+            server: Server::new(
+                history.clone(),
+                store.clone(),
+                64 * 1024 * 1024,
+                std::slice::from_ref(&identity),
+            )
+            .with_models(models.path().to_owned()),
             store,
-            silver,
-            _directory: directory,
+            history,
+            models,
             identity,
             url,
             grpc_url,
@@ -69,7 +82,13 @@ impl Fixture {
 
     /// A service process over the same silver with a separately configured views handle.
     fn serve(&self, views: Store) -> Server {
-        Server::new(self.silver.clone(), views, 64 * 1024 * 1024)
+        Server::new(
+            self.history.clone(),
+            views,
+            64 * 1024 * 1024,
+            std::slice::from_ref(&self.identity),
+        )
+        .with_models(self.models.path().to_owned())
     }
 
     async fn reopen(&self, index: VectorIndex, memory: MemoryTier) -> Result<Server, AppError> {
@@ -87,15 +106,34 @@ impl Fixture {
         Ok(self.serve(views))
     }
 
-    /// The node's retained silver, serialized, for before/after comparison.
-    fn retained(&self) -> Vec<u8> {
-        let connection = self.silver.connect(&self.identity).unwrap();
-        let mut output = Vec::new();
-        crate::shared::silver_store::read::export(&connection, &mut output).unwrap();
-        output
+    /// Compare every retained canonical chat, message and tombstone.
+    async fn retained(&self) -> Vec<u8> {
+        let chats = self.history.chats(&self.identity).await.unwrap();
+        let mut messages = Vec::new();
+        for chat in &chats {
+            messages.extend(
+                self.history
+                    .chat_messages(&self.identity, &chat.id)
+                    .await
+                    .unwrap(),
+            );
+        }
+        let tombstones = self.history.tombstones(&self.identity).await.unwrap();
+        serde_json::to_vec(&(chats, messages, tombstones)).unwrap()
     }
 
     async fn cleanup(&self) {
+        self.drop_views().await;
+        for node in self.history.nodes(&self.identity.group_id).await.unwrap() {
+            let identity = Scope {
+                node_id: node,
+                ..self.identity.clone()
+            };
+            self.history.retire(&identity).await.unwrap();
+        }
+    }
+
+    async fn drop_views(&self) {
         for meta in [false, true] {
             reqwest::Client::new()
                 .delete(format!(
@@ -109,14 +147,6 @@ impl Fixture {
                 .error_for_status()
                 .unwrap();
         }
-    }
-
-    fn upload(events: &[Event]) -> tempfile::NamedTempFile {
-        let mut file = tempfile::NamedTempFile::new().unwrap();
-        for event in events {
-            writeln!(file, "{}", serde_json::to_string(event).unwrap()).unwrap();
-        }
-        file
     }
 
     fn chat() -> ChatRecord {
@@ -152,38 +182,13 @@ impl Fixture {
             .collect()
     }
 
-    fn start(revision: i64) -> Start {
-        Start {
-            views_build: None,
-            source_silver: None,
-            instance: "instance".into(),
-            revision: Some(revision),
-            base_revision: None,
-            snapshot: true,
-            forgets: vec![],
-        }
-    }
-
-    fn file(&self, revision: i64, marker: &str) -> tempfile::NamedTempFile {
-        Self::upload(&[
-            Event::Start(Self::start(revision)),
-            Event::Batch(Batch::Chats {
-                records: vec![Self::chat()],
-            }),
-            Event::Batch(Batch::Messages {
-                records: self.messages(marker),
-            }),
-            Event::Finish,
-        ])
-    }
-
-    /// A delta publication that only forgets threads.
-    fn forget(revision: i64, ids: &[&str]) -> tempfile::NamedTempFile {
-        let mut start = Self::start(revision);
-        start.snapshot = false;
-        start.base_revision = Some(revision - 1);
-        start.forgets = ids.iter().map(|id| (*id).to_owned()).collect();
-        Self::upload(&[Event::Start(start), Event::Finish])
+    fn uploads(&self, revision: u64, marker: &str) -> Vec<Upload> {
+        ingestion::source_uploads(
+            (revision - 1) * 5 + 1,
+            &format!("scan-{revision}"),
+            Self::chat(),
+            &self.messages(marker),
+        )
     }
 
     fn query(&self) -> protocol::Search {

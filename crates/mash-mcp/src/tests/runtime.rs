@@ -7,6 +7,7 @@ async fn superseded_mcp_checks_admission_after_the_mutation_gate() {
     std::fs::write(&executable, "running").unwrap();
     let database = root.path().join("index.sqlite3");
     let paths = Paths {
+        config: Some(root.path().join("node.toml")),
         db: Some(database.clone()),
         ..Paths::default()
     };
@@ -44,6 +45,7 @@ async fn record_waits_boundedly_for_mutation_admission_and_rechecks_the_runtime(
     std::fs::write(&executable, "running").unwrap();
     let database = root.path().join("index.sqlite3");
     let paths = Paths {
+        config: Some(root.path().join("node.toml")),
         db: Some(database.clone()),
         ..Paths::default()
     };

@@ -7,6 +7,7 @@ use std::{str::FromStr, time::Duration};
 
 mod archive;
 mod catalog;
+pub use catalog::SearchFact;
 mod forget;
 mod head;
 pub use head::{Head, node_identity, now, token};
@@ -26,6 +27,15 @@ pub mod analytics;
 mod tests;
 
 static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+
+/// PostgreSQL schema installed by this build's embedded migrations.
+pub fn schema_version() -> i64 {
+    MIGRATIONS
+        .iter()
+        .map(|migration| migration.version)
+        .max()
+        .unwrap_or_default()
+}
 
 fn connection_options(url: &str) -> Result<PgConnectOptions, AppError> {
     let parsed = reqwest::Url::parse(url)
@@ -104,6 +114,11 @@ impl HistoryStore {
             .acquire_timeout(Duration::from_secs(10))
             .after_connect(|connection, _| {
                 Box::pin(async move {
+                    // SQLx's ledger is unqualified. Keep it in public even
+                    // when the login itself is named like the mash schema.
+                    sqlx::query("SET search_path = public")
+                        .execute(&mut *connection)
+                        .await?;
                     sqlx::query("SET statement_timeout = '30s'")
                         .execute(&mut *connection)
                         .await?;

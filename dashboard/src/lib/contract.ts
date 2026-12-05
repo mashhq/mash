@@ -363,15 +363,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/search/live": {
+    "/api/server": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** A few chats on this machine whose words match what the reader is typing. */
-        get: operations["getApiSearchLive"];
+        /** The Mash server this machine publishes to, as it reports this machine's group. */
+        get: operations["getApiServer"];
         put?: never;
         post?: never;
         delete?: never;
@@ -380,17 +380,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/search/stream": {
+    "/api/server/admin": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** A search of every source in the viewing scope, as lines of JSON: the merged ranking so far and each source's state, after each source answers. */
-        get: operations["getApiSearchStream"];
+        /** Every machine of the Mash server, read with the admin key saved here. */
+        get: operations["getApiServerAdmin"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server/admin/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add, replace, remove or delete one machine with the admin key saved here. */
+        post: operations["postApiServerAdminChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server/admin/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save an admin key on this machine after the server accepts it, or forget it. */
+        post: operations["postApiServerAdminKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a join string without saving anything, or join with it. */
+        post: operations["postApiServerJoin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -604,91 +655,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/shared/admin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Every machine of the shared server, read with the admin key saved here. */
-        get: operations["getApiSharedAdmin"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shared/admin/change": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add, replace, remove or delete one machine with the admin key saved here. */
-        post: operations["postApiSharedAdminChange"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shared/admin/key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Save an admin key on this machine after the server accepts it, or forget it. */
-        post: operations["postApiSharedAdminKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shared/join": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Check a join string without saving anything, or join with it. */
-        post: operations["postApiSharedJoin"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shared/server": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The shared server this machine publishes to, as it reports this machine's group. */
-        get: operations["getApiSharedServer"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/status": {
         parameters: {
             query?: never;
@@ -696,7 +662,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Local readiness and the resolved configuration. */
+        /** Server readiness, pending uploads and resolved configuration. */
         get: operations["getApiStatus"];
         put?: never;
         post?: never;
@@ -715,23 +681,6 @@ export interface paths {
         };
         /** The messages around one message. */
         get: operations["getApiView"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/viewing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The other machines whose own dashboards this one can read live. */
-        get: operations["getApiViewing"];
         put?: never;
         post?: never;
         delete?: never;
@@ -835,7 +784,7 @@ export interface components {
             tool_results?: components["schemas"]["ToolResult"][];
         };
         /** @enum {string} */
-        ActivityKind: "publication" | "attachment";
+        ActivityKind: "publication" | "attachment" | "memory" | "forget";
         ActivityReport: {
             active: components["schemas"]["Active"][];
             /** Format: uint */
@@ -880,8 +829,6 @@ export interface components {
              */
             executable: string;
         };
-        /** @enum {string} */
-        AnalyticsTable: "sources" | "chats" | "messages" | "turns" | "tool_calls" | "memories" | "evidence";
         /**
          * @description A tool's answer as an agent receives it: the structured reply and the text
          *     beside it. `failed` covers tool errors and rejected arguments alike.
@@ -976,11 +923,6 @@ export interface components {
             message: string;
             /** @description The node the chat page was read with. */
             node?: string | null;
-            /**
-             * @description Whether the chat page was read from the shared index.
-             * @default false
-             */
-            shared: boolean;
         };
         Attachments: {
             message_id: string;
@@ -1082,13 +1024,13 @@ export interface components {
             all: boolean;
             /** @description Chats that were added, removed or changed. Empty when `all` is set. */
             chats: string[];
-            /** @description The machine whose published history changed; none for this machine's own index. */
+            /** @description The source machine; none when all machines need refreshing. */
             node?: string | null;
             /** @description Whether that machine's memories may have changed. */
             records: boolean;
             /**
              * Format: int64
-             * @description That history's silver revision after the change.
+             * @description The source revision after the change.
              */
             revision: number;
         };
@@ -1106,18 +1048,11 @@ export interface components {
              * @default null
              */
             assistant: components["schemas"]["AssistantSettings"] | null;
-            destination: components["schemas"]["IndexDestination"];
             hide_credentials: components["schemas"]["RedactionSettings"];
             memory_capture: boolean;
             revision: string;
             /** Format: uint32 */
             since_days?: number | null;
-            /**
-             * @description Agents kept off the shared server. Left out, the list stays as it is;
-             *     a change makes the next publication replace everything sent before.
-             * @default null
-             */
-            unshared: components["schemas"]["Provider"][] | null;
         };
         ChangeAnswer: {
             /** @description A new join string, for an addition or a replaced credential. */
@@ -1285,8 +1220,6 @@ export interface components {
              * @default 0
              */
             offset: number;
-            /** @default false */
-            shared: boolean;
         };
         ChatRef: {
             chat_id: string;
@@ -1386,18 +1319,15 @@ export interface components {
         };
         Compatibility: {
             blocked: string;
-            /** Format: int64 */
-            database_schema?: number | null;
             next_step: string;
             observer_build: string;
             running_build: string;
             state: components["schemas"]["ServiceState"];
-            /** Format: int64 */
-            supported_schema?: number | null;
         };
         /** @enum {string} */
         Completeness: "unverified" | "pending" | "incomplete" | "complete";
-        Component: ("configuration" | "plugin" | "skill" | "hooks" | "hook_trust" | "mcp" | "probe" | "index" | "runtime") | "qdrant";
+        /** @enum {string} */
+        Component: "configuration" | "plugin" | "skill" | "hooks" | "hook_trust" | "mcp" | "probe" | "runtime" | "server";
         ConfigurationStatus: {
             analytics: components["schemas"]["Analytics"];
             attachments: components["schemas"]["AttachmentConfiguration"];
@@ -1417,7 +1347,7 @@ export interface components {
             records: components["schemas"]["Policy"];
             redaction: components["schemas"]["RedactionSettings"];
             reranking: components["schemas"]["Reranking"];
-            shared?: components["schemas"]["SharedConfig"] | null;
+            server?: components["schemas"]["SharedConfig"] | null;
             views: components["schemas"]["ViewsConfiguration"];
         };
         Confirmation: {
@@ -1425,6 +1355,8 @@ export interface components {
             confirmed_at: number;
             message_id: string;
         };
+        /** @enum {string} */
+        ConnectionState: "unchecked" | "ready" | "unavailable";
         ConsoleCall: {
             /** @description The tool's arguments as a JSON object; absent means none. */
             arguments?: string | null;
@@ -1581,18 +1513,7 @@ export interface components {
         /** @description A bounded catalogue, retaining machine identity even for copied histories. */
         DashboardCatalog: {
             chats: components["schemas"]["Chat"][];
-            /**
-             * @description This machine is configured to publish to and read a shared index, so
-             *     other machines' published chats can be listed beside its own.
-             */
-            joined: boolean;
             local_node: string;
-            shared_error?: string | null;
-            /**
-             * @description This dashboard has no index of its own and reads only the shared one,
-             *     so nothing in it is "this machine's" except what the machine published.
-             */
-            shared_only: boolean;
             truncated: boolean;
         };
         DatabaseDetails: {
@@ -1627,15 +1548,15 @@ export interface components {
             chart?: components["schemas"]["Chart"] | null;
             collection: string;
             name: string;
+            /** @default null */
+            nodes: string[] | null;
             /** @default {} */
             parameters: {
                 [key: string]: components["schemas"]["Scalar"];
             };
             period?: components["schemas"]["Period"] | null;
             refresh: components["schemas"]["Refresh"];
-            /** @default local */
-            scope: components["schemas"]["Scope3"];
-            selection?: components["schemas"]["SnapshotScope"] | null;
+            selection?: components["schemas"]["QueryScope"] | null;
             show_legend: boolean;
             sql?: string | null;
             time_zone: string;
@@ -1810,35 +1731,6 @@ export interface components {
          */
         Field: "provider" | "node" | "role" | "chat" | "project" | "repository" | "after" | "before";
         /**
-         * @description Duplicate-history report across the group, keyed by canonical chat
-         *     fingerprint. Fingerprints are content hashes; no plaintext is exposed.
-         */
-        FingerprintReport: {
-            /**
-             * Format: uint64
-             * @description Approximate duplicated vector storage in Qdrant (f32 per message at the
-             *     group's embedding width). Text and index overhead are excluded.
-             */
-            duplicate_vector_bytes: number;
-            /**
-             * Format: uint64
-             * @description Chat identifiers that appear with the same fingerprint in more
-             *     than one node.
-             */
-            duplicated_chats: number;
-            nodes: components["schemas"]["NodeFingerprintSummary"][];
-            /**
-             * Format: uint64
-             * @description Extra copies beyond the first, per duplicated chat.
-             */
-            redundant_copies: number;
-            /**
-             * Format: uint64
-             * @description Messages carried by those redundant copies.
-             */
-            redundant_messages: number;
-        };
-        /**
          * @description What the setup page shows: the file's choices, what this machine has, and
          *     the first index when this dashboard started one.
          */
@@ -1858,16 +1750,13 @@ export interface components {
             };
             index: components["schemas"]["FirstRunIndex"];
             integrations: components["schemas"]["FirstRunIntegration"][];
-            models_installed: boolean;
             path: string;
-            qdrant: components["schemas"]["FirstRunQdrant"];
             /**
              * @description Names the file's contents, and is empty while there is no file. A
              *     choice states the contents it was made against.
              */
             revision: string;
-            /** @description Whether the file publishes to a shared server, which setup keeps. */
-            shared: boolean;
+            server?: components["schemas"]["ServerConnection"] | null;
             /** Format: uint32 */
             since_days?: number | null;
         };
@@ -1911,13 +1800,6 @@ export interface components {
             /** @description Whether the agent's CLI is on this machine's `PATH`. */
             installed: boolean;
         };
-        FirstRunQdrant: {
-            /** @description Why Mash could not use the configured search service. */
-            message?: string | null;
-            reachable: boolean;
-            state: components["schemas"]["Reachability"];
-            url: string;
-        };
         FirstRunRequest: {
             agents: {
                 antigravity?: boolean;
@@ -1936,7 +1818,7 @@ export interface components {
             since_days?: number | null;
         };
         /** @enum {string} */
-        FleetAction: "status" | "preflight" | "deploy" | "sync" | "local-views" | "replay-views" | "watch-start" | "watch-stop" | "watch-status" | "watch-logs";
+        FleetAction: "status" | "preflight" | "deploy" | "sync" | "replay-views" | "watch-start" | "watch-stop" | "watch-status" | "watch-logs";
         Focus: {
             description: string;
             /** Format: double */
@@ -2036,12 +1918,7 @@ export interface components {
             /** Format: uint32 */
             schema_version: number;
         };
-        /** @enum {string} */
-        Index: "local" | "shared";
-        /** @enum {string} */
-        IndexDestination: "local" | "both";
         IndexStatus: {
-            destination: components["schemas"]["IndexDestination"];
             /** Format: uint32 */
             since_days?: number | null;
         };
@@ -2172,8 +2049,6 @@ export interface components {
             filters: components["schemas"]["InsightsInterpretFilters"];
             kind: components["schemas"]["InsightsInterpretKind"];
             question: string;
-            /** @default local */
-            scope: components["schemas"]["Scope3"];
         };
         InsightsInterpretResponse: {
             /** Format: uint */
@@ -2183,7 +2058,7 @@ export interface components {
             /** Format: uint */
             matched_messages: number;
             model: string;
-            snapshot_id: string;
+            source_revision: string;
             sources: components["schemas"]["InsightsInterpretSource"][];
             sql?: string | null;
             truncated: boolean;
@@ -2257,22 +2132,10 @@ export interface components {
         Kind: "decision" | "preference" | "note";
         /** @enum {string} */
         LabelMethod: "keywords" | "supplied";
-        LexicalManifest: {
-            /**
-             * Format: uint32
-             * @description Qdrant lexical payloads and their ranked text index, with literal verification.
-             */
-            representation_version: number;
-            /** Format: uint32 */
-            schema_version: number;
-            /** Format: uint64 */
-            searchable_messages: number;
-            silver: components["schemas"]["Certificate"];
-        };
         /** @enum {string} */
         Lifecycle: "proposed" | "accepted" | "active" | "superseded" | "withdrawn";
         /** @enum {string} */
-        Limitation: "source-freshness-not-checked" | "historical-scan-scope-unrecorded" | "shared-provider-scan-state-unreported";
+        Limitation: "source-freshness-not-checked" | "historical-scan-scope-unrecorded" | "provider-scan-state-unreported";
         Limits: {
             /**
              * Format: uint32
@@ -2317,36 +2180,6 @@ export interface components {
             source_id: string;
             target_id: string;
         };
-        LiveParams: {
-            /**
-             * Format: uint32
-             * @default null
-             */
-            days: number | null;
-            /**
-             * @description Also search chats agents started as subagents; they are left out otherwise.
-             * @default false
-             */
-            include_subagents: boolean;
-            /**
-             * Format: uint
-             * @description At most 20; 8 when omitted.
-             * @default null
-             */
-            limit: number | null;
-            /**
-             * @description Comma-separated recorded working directories.
-             * @default
-             */
-            project: string;
-            /**
-             * @description Comma-separated provider names, such as `claude-code,codex`.
-             * @default
-             */
-            provider: string;
-            /** @default  */
-            q: string;
-        };
         Log: {
             /** Format: uint64 */
             checked_at: number;
@@ -2370,19 +2203,6 @@ export interface components {
         };
         Machines: {
             machines: components["schemas"]["Machine"][];
-        };
-        /** @description A Qdrant installed by `mash qdrant install`, as `mash status` reports it. */
-        Managed: {
-            binary: string;
-            definition: string;
-            /** @description Where Qdrant's own output goes: a file, or the command that shows it. */
-            logs: string;
-            /** @description The systemd unit, launchd label or scheduled task name. */
-            service: string;
-            state: components["schemas"]["ServiceState2"];
-            storage: string;
-            supervisor: components["schemas"]["Supervisor"];
-            version: string;
         };
         Manifest: {
             /** Format: uint32 */
@@ -2422,7 +2242,6 @@ export interface components {
             total_us: number;
         };
         Member: {
-            index: components["schemas"]["Index"];
             node_id: string;
             /** @description Local scan evidence only; null when the publisher does not report it. */
             providers?: components["schemas"]["Scan"][] | null;
@@ -2498,18 +2317,9 @@ export interface components {
             observed?: string | null;
             requested?: string | null;
         };
-        /** @enum {string} */
-        ModelAvailability: "not-required" | "available" | "unavailable";
         /** @description The models the configured service offers, by the names it knows them by. */
         Models: {
             models: string[];
-        };
-        NodeFingerprintSummary: {
-            /** Format: uint64 */
-            chats: number;
-            /** Format: uint64 */
-            duplicated: number;
-            node_id: string;
         };
         NodeFreshness: {
             /** @description None means the service did not report artifact publication states. */
@@ -2546,8 +2356,6 @@ export interface components {
             id: string;
             /** @default null */
             node: string | null;
-            /** @default false */
-            shared: boolean;
             /** @default null */
             title: string | null;
         };
@@ -2625,6 +2433,7 @@ export interface components {
              *       "agents": null,
              *       "chats": null,
              *       "end": null,
+             *       "exclude_subagents": false,
              *       "projects": null,
              *       "sources": null,
              *       "start": null,
@@ -2848,28 +2657,33 @@ export interface components {
             recipe: string;
             request: components["schemas"]["Options"];
             run_id: string;
-            scope?: components["schemas"]["SnapshotScope"] | null;
-            snapshot_id: string;
+            scope?: components["schemas"]["QueryScope"] | null;
             software: {
                 [key: string]: string;
             };
+            source_revision: string;
             sources: components["schemas"]["Source2"][];
             /** @default [] */
             topic_merges: components["schemas"]["TopicMerge"][];
         };
-        Provenance2: components["schemas"]["QueryProvenance"] | components["schemas"]["Provenance"];
+        Provenance2: components["schemas"]["Provenance3"] | components["schemas"]["Provenance"];
+        Provenance3: {
+            /** Format: uint64 */
+            excluded_undated_messages: number;
+            executed_at: string;
+            parameters: {
+                [key: string]: components["schemas"]["Scalar"];
+            };
+            scope?: components["schemas"]["QueryScope"] | null;
+            source_revision: string;
+            sources: components["schemas"]["Source2"][];
+            sql: string;
+        };
         /** @enum {string} */
         Provider: "claude-code" | "codex" | "opencode" | "copilot" | "cursor" | "antigravity";
         ProviderStatus: {
             roots: string[];
         };
-        Publication: {
-            error?: string | null;
-            preparation?: components["schemas"]["SnapshotWork"] | null;
-            state: components["schemas"]["PublicationState"];
-        };
-        /** @enum {string} */
-        PublicationState: "pending" | "published";
         /** @description What one machine has published to this server. */
         Published: {
             /** Format: uint64 */
@@ -2962,8 +2776,8 @@ export interface components {
             unit: components["schemas"]["SearchUnit"];
         };
         Query2: {
+            nodes?: string[] | null;
             request: components["schemas"]["Options"];
-            scope?: components["schemas"]["Scope3"];
         };
         Query3: {
             chart?: components["schemas"]["Chart"] | null;
@@ -2975,41 +2789,45 @@ export interface components {
              *     }
              */
             limits: components["schemas"]["Limits2"];
+            nodes?: string[] | null;
             /** @default {} */
             parameters: {
                 [key: string]: components["schemas"]["Scalar"];
             };
-            scope?: components["schemas"]["Scope3"];
-            selection?: components["schemas"]["SnapshotScope"] | null;
+            selection?: components["schemas"]["QueryScope"] | null;
             sql: string;
         };
-        QueryProvenance: {
-            /** Format: uint64 */
-            excluded_undated_messages?: number;
-            executed_at: string;
-            parameters: {
-                [key: string]: components["schemas"]["Scalar"];
-            };
-            scope?: components["schemas"]["SnapshotScope"] | null;
-            snapshot_id: string;
-            sources: components["schemas"]["Source2"][];
-            sql: string;
+        QueryScope: {
+            /** @default null */
+            agents: components["schemas"]["Provider"][] | null;
+            /** @default null */
+            chats: components["schemas"]["ChatRef2"][] | null;
+            /**
+             * Format: int64
+             * @description Exclusive UTC epoch milliseconds.
+             * @default null
+             */
+            end: number | null;
+            /** @default false */
+            exclude_subagents: boolean;
+            /** @default null */
+            projects: string[] | null;
+            /** @default null */
+            sources: string[] | null;
+            /**
+             * Format: int64
+             * @description Inclusive UTC epoch milliseconds. Undated messages are excluded when bounded.
+             * @default null
+             */
+            start: number | null;
+            /** @default null */
+            turns: components["schemas"]["TurnRef2"][] | null;
         };
         /**
          * @description Query-only ranking over the active lexical and dense candidate artifacts.
          * @enum {string}
          */
         Ranking: "contextual-rerank" | "fusion";
-        /**
-         * @description Whether the configured Qdrant process answers. This is liveness only:
-         *     collection schemas and search readiness are reported separately.
-         */
-        Reachability: "reachable" | "unreachable" | "rejected";
-        ReadPlan: {
-            /** @default null */
-            selection: components["schemas"]["SnapshotScope"] | null;
-            tables: components["schemas"]["AnalyticsTable"][];
-        };
         /** @enum {string} */
         ReadinessState: "missing" | "stale" | "ready" | "disabled";
         /** @description Why an answer could not be given. */
@@ -3036,7 +2854,7 @@ export interface components {
             node_id?: string | null;
             owner: string;
             revisions: components["schemas"]["RecordRevision"][];
-            scope: components["schemas"]["Scope2"];
+            scope: components["schemas"]["Scope"];
         };
         RecordDetailParams: {
             /** Format: int64 */
@@ -3066,13 +2884,6 @@ export interface components {
             /** @default null */
             chat: string | null;
             /** @default null */
-            cursor_node: string | null;
-            /**
-             * Format: uint
-             * @default 0
-             */
-            cursor_offset: number;
-            /** @default null */
             kind: components["schemas"]["Kind"] | null;
             /** @default null */
             node: string | null;
@@ -3085,8 +2896,6 @@ export interface components {
             q: string | null;
             /** @default null */
             review: components["schemas"]["Review"] | null;
-            /** @default false */
-            shared: boolean;
             /** @default null */
             state: components["schemas"]["Lifecycle"] | null;
         };
@@ -3124,15 +2933,11 @@ export interface components {
         /** @enum {string} */
         Relation: "supersedes" | "supports" | "contradicts";
         ReportResult: components["schemas"]["ResultSet"] | components["schemas"]["Result"];
-        ReportScope: {
-            /** @default local */
-            scope: components["schemas"]["Scope3"];
-        };
         Reports: {
             deleted?: string | null;
             reports: components["schemas"]["Saved"][];
             resolved_analysis?: components["schemas"]["Options"] | null;
-            resolved_plan?: components["schemas"]["ReadPlan"] | null;
+            resolved_query?: components["schemas"]["Query3"] | null;
             /** Format: uint64 */
             resolved_revision?: number | null;
         };
@@ -3184,8 +2989,8 @@ export interface components {
              *     }
              */
             preparation_changes: components["schemas"]["PreparationChanges"];
-            scope?: components["schemas"]["SnapshotScope"] | null;
-            snapshot_id: string;
+            scope?: components["schemas"]["QueryScope"] | null;
+            source_revision: string;
             sources: components["schemas"]["Source2"][];
             text: components["schemas"]["Text"];
             unit: components["schemas"]["Unit2"];
@@ -3212,8 +3017,8 @@ export interface components {
              *     }
              */
             preparation_changes: components["schemas"]["PreparationChanges"];
-            scope?: components["schemas"]["SnapshotScope"] | null;
-            snapshot_id: string;
+            scope?: components["schemas"]["QueryScope"] | null;
+            source_revision: string;
             sources: components["schemas"]["Source2"][];
             text: components["schemas"]["Text"];
             unit: components["schemas"]["Unit2"];
@@ -3363,7 +3168,7 @@ export interface components {
             format_version: number;
             tables: components["schemas"]["Table"][];
         };
-        Scope2: {
+        Scope: {
             /** @constant */
             kind: "personal";
         } | {
@@ -3379,8 +3184,6 @@ export interface components {
             /** @constant */
             kind: "chat";
         };
-        /** @enum {string} */
-        Scope3: "local" | "shared";
         /** @enum {string} */
         ScoreAggregation: "sum" | "maximum";
         /** @enum {string} */
@@ -3456,6 +3259,12 @@ export interface components {
              */
             intent: components["schemas"]["Intent"] | null;
             /**
+             * Format: uint
+             * @description Maximum results for this page. Omission uses ten.
+             * @default null
+             */
+            limit: number | null;
+            /**
              * @description Comma-separated machine (node) IDs.
              * @default
              */
@@ -3504,8 +3313,6 @@ export interface components {
             shared_error?: string | null;
             unit: components["schemas"]["SearchUnit"];
         };
-        /** @description One kind of source. The order here is the order sources are folded in. */
-        SearchSource: "words" | "meaning" | "machines";
         /** @enum {string} */
         SearchUnit: "chats" | "messages";
         Selection: {
@@ -3516,18 +3323,27 @@ export interface components {
             agents?: components["schemas"]["Provider"][] | null;
             chats?: components["schemas"]["ChatRef"][] | null;
             end?: string | null;
+            /** @default false */
+            exclude_subagents: boolean;
             projects?: string[] | null;
             sources?: string[] | null;
             start?: string | null;
             turns?: components["schemas"]["TurnRef"][] | null;
         };
-        /** @description A target that is a shared server rather than a machine. */
+        ServerConnection: {
+            group: string;
+            message?: string | null;
+            node: string;
+            state: components["schemas"]["ConnectionState"];
+            url: string;
+        };
+        /** @description A Mash server target managed on one machine. */
         ServerTarget: {
             id: string;
             machine: string;
             name: string;
         };
-        /** @description The shared server as this machine sees it. */
+        /** @description The Mash server as this machine sees it. */
         ServerView: {
             /** @description An admin key is saved on this machine. */
             admin_key: boolean;
@@ -3540,7 +3356,7 @@ export interface components {
              *     longer accepts this machine's credential.
              */
             problem?: components["schemas"]["ErrorBody"] | null;
-            /** @description This machine's shared settings, when it joined one. */
+            /** @description This machine's server settings, when it joined one. */
             server?: string | null;
             status?: components["schemas"]["SharedGroupStatus"] | null;
         };
@@ -3578,7 +3394,7 @@ export interface components {
         /** @enum {string} */
         ServiceAction: "start" | "stop" | "restart" | "reinstall_plugin";
         /** @enum {string} */
-        ServiceKind: "qdrant" | "watcher" | "mcp" | "server" | "dashboard" | "sqlite";
+        ServiceKind: "qdrant" | "watcher" | "mcp" | "server" | "dashboard";
         ServiceOperation: {
             /** Format: uint64 */
             completed_at?: number | null;
@@ -3592,17 +3408,6 @@ export interface components {
         ServiceOutcome: "pending" | "succeeded" | "failed" | "unknown";
         /** @enum {string} */
         ServiceState: "healthy" | "degraded" | "stopped" | "failed" | "unknown";
-        /** @description What the supervisor reports about the installed service. */
-        ServiceState2: ("running" | "starting" | "stopped") | "not_installed" | "failed" | "unknown";
-        /** @description The configured local Qdrant service, as one bounded request observed it. */
-        ServiceStatus: {
-            /** @description The Qdrant `mash qdrant install` set up on this machine, if any. */
-            installed?: components["schemas"]["Managed"] | null;
-            /** @description Why it is not reachable, and how to start it. */
-            message?: string | null;
-            state: components["schemas"]["Reachability"];
-            url: string;
-        };
         /** @description The settings, with whether this dashboard accepts changes to them. */
         Settings: {
             agents: {
@@ -3615,7 +3420,6 @@ export interface components {
             };
             /** @description The dashboard assistant, when the file configures a service for it. */
             assistant?: components["schemas"]["AssistantSettings"] | null;
-            destination: components["schemas"]["IndexDestination"];
             editable: boolean;
             hide_credentials: components["schemas"]["RedactionSettings"];
             memory_capture: boolean;
@@ -3625,12 +3429,9 @@ export interface components {
              *     against, so an edit made elsewhere in between is not overwritten.
              */
             revision: string;
-            /** @description Whether a shared server is configured, so history can go to it. */
-            shared: boolean;
+            server?: components["schemas"]["ServerConnection"] | null;
             /** Format: uint32 */
             since_days?: number | null;
-            /** @description Agents this machine keeps off the shared server. */
-            unshared: components["schemas"]["Provider"][];
         };
         /**
          * @description One machine's agent integrations for a dashboard, step by step. A peer
@@ -3650,12 +3451,6 @@ export interface components {
             group_id: string;
             node_id: string;
             token_env: string;
-            /**
-             * @description Agents whose chats this machine keeps to itself. It still indexes and
-             *     searches them; publication leaves them, and the memories that cite
-             *     them, out entirely. Changing the list republishes everything.
-             */
-            unshared?: components["schemas"]["Provider"][];
         };
         /** @description A group as any of its machines may read it. */
         SharedGroupStatus: {
@@ -3753,46 +3548,6 @@ export interface components {
             schema_version: number;
             silver: components["schemas"]["IdentityState"];
         };
-        SnapshotScope: {
-            /** @default null */
-            agents: components["schemas"]["Provider"][] | null;
-            /** @default null */
-            chats: components["schemas"]["ChatRef2"][] | null;
-            /**
-             * Format: int64
-             * @description Exclusive UTC epoch milliseconds.
-             * @default null
-             */
-            end: number | null;
-            /** @default false */
-            exclude_subagents: boolean;
-            /** @default null */
-            projects: string[] | null;
-            /** @default null */
-            sources: string[] | null;
-            /**
-             * Format: int64
-             * @description Inclusive UTC epoch milliseconds. Undated messages are excluded when bounded.
-             * @default null
-             */
-            start: number | null;
-            /** @default null */
-            turns: components["schemas"]["TurnRef2"][] | null;
-        };
-        SnapshotWork: {
-            /** Format: uint64 */
-            embedding_milliseconds: number;
-            /** Format: uint64 */
-            forwarded_embeddings: number;
-            /** Format: uint64 */
-            model_inferences: number;
-            /** Format: uint64 */
-            model_load_milliseconds: number;
-            /** Format: uint64 */
-            preparation_milliseconds: number;
-            /** Format: uint64 */
-            upload_bytes: number;
-        };
         /** @description The order of results that qualify as evidence. */
         Sort: "relevance" | "recent";
         /** @enum {string} */
@@ -3809,33 +3564,6 @@ export interface components {
         };
         /** @enum {string} */
         SourceField: "cwd" | "session.title" | "threads.title" | "session.directory" | "project.worktree";
-        /** @description Where one source has got to. */
-        SourceStatus: {
-            /** @description Who the source is, in words: "laptop", "by meaning", "your other machines", "xenia". */
-            label: string;
-            source: components["schemas"]["SearchSource"];
-        } & ({
-            /** @constant */
-            state: "searching";
-        } | {
-            /** Format: uint */
-            count: number;
-            /** Format: uint64 */
-            elapsed_ms: number;
-            /** @constant */
-            state: "done";
-        } | {
-            /** Format: uint64 */
-            elapsed_ms: number;
-            message: string;
-            /** @constant */
-            state: "failed";
-            timed_out: boolean;
-        } | {
-            reason: string;
-            /** @constant */
-            state: "skipped";
-        });
         /** @enum {string} */
         Speaker: "user" | "assistant";
         /** @enum {string} */
@@ -3847,48 +3575,28 @@ export interface components {
             model?: string | null;
         };
         Status2: {
+            /** Format: uint64 */
+            acknowledged: number;
+            /** Format: uint64 */
+            history_revision: number;
+            /** Format: uint64 */
+            pending_commands: number;
+            /** Format: uint64 */
+            pending_sources: number;
+        };
+        Status3: {
             available: boolean;
-            default_scope: components["schemas"]["Scope3"];
             message: string;
-            shared_available: boolean;
         };
         StatusResponse: {
-            /** Format: uint64 */
-            chats: number;
             configuration: components["schemas"]["ConfigurationStatus"];
             coverage?: components["schemas"]["CoverageReport"] | null;
-            database_path?: string | null;
-            /** @description Duplicate-history report, only when `--shared` asked for it. */
-            duplicates?: components["schemas"]["FingerprintReport"] | null;
-            /** Format: uint64 */
-            embeddings: number;
+            history?: components["schemas"]["Freshness"] | null;
             installation: components["schemas"]["Summary"];
-            lexical?: components["schemas"]["LexicalManifest"] | null;
-            local_artifacts: components["schemas"]["Artifacts"];
-            /**
-             * @description Whether the configured local Qdrant answers, apart from schema
-             *     compatibility (`local_views_error`) and search readiness (`ready`).
-             */
-            local_qdrant: components["schemas"]["ServiceStatus"];
-            local_views_error?: string | null;
-            /** Format: uint64 */
-            messages: number;
-            models_installed: boolean;
-            query_models: components["schemas"]["ModelAvailability"];
             ready: boolean;
-            realized_mode: components["schemas"]["SearchMode"];
-            recommended_action?: components["schemas"]["RecommendedAction"] | null;
-            /** Format: uint64 */
-            searchable_messages: number;
-            semantic_support: boolean;
-            shared?: components["schemas"]["Publication"] | null;
-            shared_error?: string | null;
-            shared_index?: components["schemas"]["Freshness"] | null;
-            silver?: components["schemas"]["Certificate"] | null;
-            /** Format: uint64 */
-            stored_embeddings: number;
-            views?: components["schemas"]["ViewsManifest"] | null;
-            /** @description The watcher service installed for this user, when there is one. */
+            server?: components["schemas"]["ServerConnection"] | null;
+            upload_error?: string | null;
+            uploads?: components["schemas"]["Status2"] | null;
             watcher?: components["schemas"]["Service2"] | null;
         };
         Step: {
@@ -3896,51 +3604,6 @@ export interface components {
             message: string;
             remediation?: string | null;
             state: components["schemas"]["SetupState"];
-        };
-        StreamParams: {
-            /**
-             * Format: uint32
-             * @default null
-             */
-            days: number | null;
-            /**
-             * @description Also search chats agents started as subagents; they are left out otherwise.
-             * @default false
-             */
-            include_subagents: boolean;
-            /**
-             * Format: uint
-             * @description At most 20 while typing (`live`), 100 otherwise; 10 when omitted.
-             * @default null
-             */
-            limit: number | null;
-            /**
-             * @description Searching while the reader types: fast word search and short time limits.
-             * @default false
-             */
-            live: boolean;
-            /**
-             * @description Comma-separated recorded working directories.
-             * @default
-             */
-            project: string;
-            /**
-             * @description Comma-separated provider names, such as `claude-code,codex`.
-             * @default
-             */
-            provider: string;
-            /** @default  */
-            q: string;
-            /**
-             * @description Whose history: `local` (this machine), `all` (the default) or `node:<machine>`.
-             * @default
-             */
-            scope: string;
-            /**
-             * @description Skip search by meaning, as a reader still typing a short query does.
-             * @default false
-             */
-            words_only: boolean;
         };
         Summary: {
             /** Format: uint */
@@ -3954,8 +3617,6 @@ export interface components {
             /** Format: uint */
             unverified: number;
         };
-        /** @enum {string} */
-        Supervisor: "systemd_user" | "launch_agent" | "scheduled_task";
         Table: {
             columns: components["schemas"]["Column"][];
             description: string;
@@ -4221,20 +3882,6 @@ export interface components {
             source_id: string;
             turn_id?: string | null;
         };
-        /** @description The merged ranking so far, and every source's state. */
-        Update: {
-            /** @description No source is still searching. */
-            done: boolean;
-            /** @description This machine's ID: a row without `node_id` is this machine's. */
-            local_node: string;
-            query: string;
-            /**
-             * @description Chat rows in merged order, as `mash search` returns them, each with
-             *     `matched_by`: the sources that found it.
-             */
-            results: unknown[];
-            sources: components["schemas"]["SourceStatus"][];
-        };
         View: {
             id: string;
             shared?: string | null;
@@ -4247,8 +3894,6 @@ export interface components {
             context: number | null;
             id: string;
             node?: string | null;
-            /** @default false */
-            shared: boolean;
         };
         /**
          * @description Where a view's messages sit in their chat, so a short window is not
@@ -4277,13 +3922,6 @@ export interface components {
              */
             omitted_before?: number;
         };
-        Viewing: {
-            /**
-             * @description Machines with a configured dashboard, by machine ID. Whether one
-             *     answers is known only when it is asked.
-             */
-            machines: string[];
-        };
         ViewsConfiguration: {
             /**
              * @default {
@@ -4307,13 +3945,6 @@ export interface components {
              *     }
              */
             query: components["schemas"]["Query"];
-        };
-        ViewsManifest: {
-            build: components["schemas"]["Build"];
-            model_generation: string;
-            /** Format: uint32 */
-            schema_version: number;
-            silver: components["schemas"]["Certificate"];
         };
         WordColor: {
             color: string;
@@ -4469,8 +4100,6 @@ export interface operations {
                 message: string;
                 /** @description The node the chat page was read with. */
                 node?: string;
-                /** @description Whether the chat page was read from the shared index. */
-                shared?: boolean;
             };
             header?: never;
             path?: never;
@@ -4504,7 +4133,6 @@ export interface operations {
                 limit?: number;
                 node?: string;
                 offset?: number;
-                shared?: boolean;
             };
             header?: never;
             path?: never;
@@ -4747,9 +4375,7 @@ export interface operations {
     };
     getApiInsightsChats: {
         parameters: {
-            query?: {
-                scope?: components["schemas"]["Scope3"];
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -4895,9 +4521,7 @@ export interface operations {
     };
     postApiInsightsReports: {
         parameters: {
-            query?: {
-                scope?: components["schemas"]["Scope3"];
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -4996,7 +4620,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Status2"];
+                    "application/json": components["schemas"]["Status3"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */
@@ -5171,14 +4795,11 @@ export interface operations {
         parameters: {
             query?: {
                 chat?: string;
-                cursor_node?: string;
-                cursor_offset?: number;
                 kind?: components["schemas"]["Kind"];
                 node?: string;
                 offset?: number;
                 q?: string;
                 review?: components["schemas"]["Review"];
-                shared?: boolean;
                 state?: components["schemas"]["Lifecycle"];
             };
             header?: never;
@@ -5214,6 +4835,8 @@ export interface operations {
                 include_subagents?: boolean;
                 /** @description Search intent override. Omission uses the machine's configured default. */
                 intent?: components["schemas"]["Intent"];
+                /** @description Maximum results for this page. Omission uses ten. */
+                limit?: number;
                 /** @description Comma-separated machine (node) IDs. */
                 machine?: string;
                 offset?: number;
@@ -5250,32 +4873,22 @@ export interface operations {
             };
         };
     };
-    getApiSearchLive: {
+    getApiServer: {
         parameters: {
-            query?: {
-                days?: number;
-                /** @description Also search chats agents started as subagents; they are left out otherwise. */
-                include_subagents?: boolean;
-                /** @description At most 20; 8 when omitted. */
-                limit?: number;
-                /** @description Comma-separated recorded working directories. */
-                project?: string;
-                /** @description Comma-separated provider names, such as `claude-code,codex`. */
-                provider?: string;
-                q?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description The Mash server as this machine sees it. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SearchResponse"];
+                    "application/json": components["schemas"]["ServerView"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */
@@ -5289,39 +4902,204 @@ export interface operations {
             };
         };
     };
-    getApiSearchStream: {
+    getApiServerAdmin: {
         parameters: {
-            query?: {
-                days?: number;
-                /** @description Also search chats agents started as subagents; they are left out otherwise. */
-                include_subagents?: boolean;
-                /** @description At most 20 while typing (`live`), 100 otherwise; 10 when omitted. */
-                limit?: number;
-                /** @description Searching while the reader types: fast word search and short time limits. */
-                live?: boolean;
-                /** @description Comma-separated recorded working directories. */
-                project?: string;
-                /** @description Comma-separated provider names, such as `claude-code,codex`. */
-                provider?: string;
-                q?: string;
-                /** @description Whose history: `local` (this machine), `all` (the default) or `node:<machine>`. */
-                scope?: string;
-                /** @description Skip search by meaning, as a reader still typing a short query does. */
-                words_only?: boolean;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The merged ranking so far, and every source's state. */
+            /**
+             * @description Every machine in every group, the actions recorded, and the admin keys,
+             *     for an admin.
+             */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/x-ndjson": components["schemas"]["Update"];
+                    "application/json": components["schemas"]["SharedServerOverview"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiServerAdminChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description An admin's request about one machine. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeAnswer"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiServerAdminKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyState"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiServerJoin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinInput"];
+            };
+        };
+        responses: {
+            /** @description What a join string would do, or did. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinAnswerView"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description What a failed request answers with, whatever the route. */
@@ -5933,246 +5711,6 @@ export interface operations {
             };
         };
     };
-    getApiSharedAdmin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /**
-             * @description Every machine in every group, the actions recorded, and the admin keys,
-             *     for an admin.
-             */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedServerOverview"];
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    postApiSharedAdminChange: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description An admin's request about one machine. */
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangeInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangeAnswer"];
-                };
-            };
-            /** @description Failed to parse the request body as JSON */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Expected request with `Content-Type: application/json` */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Failed to deserialize the JSON body into the target type */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    postApiSharedAdminKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KeyInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KeyState"];
-                };
-            };
-            /** @description Failed to parse the request body as JSON */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Expected request with `Content-Type: application/json` */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Failed to deserialize the JSON body into the target type */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    postApiSharedJoin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["JoinInput"];
-            };
-        };
-        responses: {
-            /** @description What a join string would do, or did. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JoinAnswerView"];
-                };
-            };
-            /** @description Failed to parse the request body as JSON */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Expected request with `Content-Type: application/json` */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Failed to deserialize the JSON body into the target type */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    getApiSharedServer: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The shared server as this machine sees it. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServerView"];
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
     getApiStatus: {
         parameters: {
             query?: never;
@@ -6207,7 +5745,6 @@ export interface operations {
                 context?: number;
                 id: string;
                 node?: string;
-                shared?: boolean;
             };
             header?: never;
             path?: never;
@@ -6225,34 +5762,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewResponse"];
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    getApiViewing: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Viewing"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

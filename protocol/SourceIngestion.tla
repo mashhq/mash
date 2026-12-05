@@ -1,7 +1,7 @@
 --------------------------- MODULE SourceIngestion ---------------------------
 EXTENDS Naturals, FiniteSets
 
-\* Proposed PostgreSQL direct-ingestion contract. One source job with immutable
+\* PostgreSQL direct-ingestion contract. One source job with immutable
 \* commands Begin, Append, Append, Commit. StartScan/FinishScan and competing
 \* sources are outside this bounded model. See README for implementation gaps.
 CONSTANTS EarlyCheckpoint, SplitReceipt, EarlyVisible, EarlyPrune, ChangedRetry

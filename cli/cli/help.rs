@@ -36,7 +36,7 @@ pub(super) fn help_paths(arguments: &[OsString]) -> Paths {
 }
 
 /// What `--version-info` prints, wherever the flag appears: the release and
-/// the silver schemas it opens.
+/// the PostgreSQL history schema its matching service manages.
 pub(super) fn version_info(arguments: &[OsString]) -> Option<Response> {
     arguments
         .iter()
@@ -45,8 +45,7 @@ pub(super) fn version_info(arguments: &[OsString]) -> Option<Response> {
         .then_some(Response::Version {
             version: env!("CARGO_PKG_VERSION"),
             build: mash_app::build_revision(),
-            silver_schema: crate::storage::schema::SCHEMA_VERSION,
-            silver_schema_min: crate::storage::schema::MIN_SCHEMA_VERSION,
+            postgres_schema: mash_app::postgres_schema_version(),
             record_citations: ["message_id", "session_id"],
             session_citations: ["claude-code", "codex", "copilot"],
         })

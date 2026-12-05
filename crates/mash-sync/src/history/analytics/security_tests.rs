@@ -179,3 +179,32 @@ async fn postgres_analytics_rejects_owner_login_and_missing_reader_configuration
     let store = HistoryStore::open(&url).await.unwrap();
     assert!(store.analytics_session("group", &[], 1000).await.is_err());
 }
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
+async fn postgres_analytics_concurrent_sessions_keep_independent_authorization() {
+    let (store, identity) = fixture().await;
+    let (other, other_identity) = fixture().await;
+    let nodes = [identity.node_id.clone()];
+    let (mut first, mut second) = tokio::try_join!(
+        store.analytics_session(&identity.group_id, &nodes, 10_000),
+        store.analytics_session(&other_identity.group_id, &nodes, 10_000),
+    )
+    .unwrap();
+    for (session, group) in [
+        (&mut first, &identity.group_id),
+        (&mut second, &other_identity.group_id),
+    ] {
+        let visible: Vec<String> =
+            sqlx::query_scalar("SELECT group_id FROM mash_analytics_v1.chats")
+                .fetch_all(session.connection())
+                .await
+                .unwrap();
+        assert_eq!(visible, vec![group.clone()]);
+    }
+    first.finish().await.unwrap();
+    assert_eq!(count(second.connection()).await, 1);
+    second.finish().await.unwrap();
+    store.retire(&identity).await.unwrap();
+    other.retire(&other_identity).await.unwrap();
+}

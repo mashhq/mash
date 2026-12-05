@@ -31,17 +31,15 @@ mod routes;
 #[cfg(test)]
 use routes::document;
 use routes::router;
-pub mod setup;
 
 use mash_app::shared::server::{Identity, configuration, store};
 use mash_app::shared::{self, protocol};
 use mash_app::{
-    blocking, chat_catalog, config, observability, records, remote, silver_query, storage,
-    write_json,
+    blocking, chat_catalog, config, observability, records, silver_query, storage, write_json,
 };
 #[cfg(test)]
 use mash_app::{core, openapi, search_filter, search_results, semantic, views};
-use mash_model::{AppError, platform, progress, redaction};
+use mash_model::{AppError, progress, redaction};
 #[cfg(test)]
 use mash_model::{message_context, provider, role, tools};
 use store::Store;
@@ -352,7 +350,6 @@ async fn chat_page(
     }
     Ok(Json(window))
 }
-pub(crate) use machines::node_name;
 pub use machines::{add_admin, add_node, retire, revoke_admin};
 
 mod serve;

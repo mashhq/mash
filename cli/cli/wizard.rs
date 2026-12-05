@@ -2,7 +2,7 @@
 mod prompts;
 
 use super::{AppError, Cli, Operation, Response, core};
-use crate::config::{self, QdrantConfig};
+use crate::config;
 use crate::core::InitRequest;
 use std::time::Duration;
 
@@ -16,7 +16,7 @@ pub(super) async fn run(cli: Cli) -> Result<Response, AppError> {
         return Err(AppError::internal("wizard requires init"));
     };
     eprintln!(
-        "Mash setup\nMash is open source and runs on your computer. Esc or Ctrl-C cancels before changes."
+        "Mash setup\nConnect this computer to your self-hosted Mash service. Esc or Ctrl-C cancels before changes."
     );
     let mut customize = false;
     loop {
@@ -49,28 +49,20 @@ pub(super) async fn run(cli: Cli) -> Result<Response, AppError> {
 }
 
 async fn services_ready(draft: &Draft) -> bool {
-    let observed = crate::views::qdrant::reachability(&draft.qdrant).await;
-    let mut ready = observed.state == crate::views::qdrant::Reachability::Reachable;
-    if !ready {
+    let Some(server) = &draft.shared else {
+        eprintln!("Connect to a Mash service before indexing your chats.");
+        return false;
+    };
+    eprintln!("Checking the Mash service connection...");
+    let checked =
+        tokio::time::timeout(Duration::from_secs(8), crate::shared::freshness(server)).await;
+    let ready = matches!(checked, Ok(Ok(_)));
+    if ready {
+        eprintln!("Connected to Mash.");
+    } else {
         eprintln!(
-            "The local search service (Qdrant) is unavailable. {}\nYou can save settings now and run `mash init` again once it is running.",
-            observed.message.unwrap_or_default()
+            "Could not connect. Check the service address, group, machine ID and token environment variable. You can save settings and connect later."
         );
-    }
-    if let Some(shared) = &draft.shared {
-        eprintln!("Checking shared-server authentication (no history uploaded)...");
-        let checked =
-            tokio::time::timeout(Duration::from_secs(8), crate::shared::freshness(shared)).await;
-        if matches!(checked, Ok(Ok(_))) {
-            eprintln!(
-                "Shared-server authentication succeeded. Clients and server must use matching Mash releases."
-            );
-        } else {
-            ready = false;
-            eprintln!(
-                "Could not verify the shared connection. Check the server URL, group, machine ID and token environment variable. You can save configuration without indexing."
-            );
-        }
     }
     ready
 }
@@ -82,7 +74,6 @@ enum Decision {
 
 struct Draft {
     init: InitRequest,
-    qdrant: QdrantConfig,
     shared: Option<config::SharedConfig>,
     summary: String,
     quick: bool,

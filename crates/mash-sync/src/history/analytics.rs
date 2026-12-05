@@ -1,4 +1,6 @@
 //! Service-side analytical SQL over scoped canonical logical views.
+#[cfg(test)]
+mod continuity_tests;
 mod dataset;
 pub mod declarative;
 mod execution;
