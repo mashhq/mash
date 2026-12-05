@@ -13,7 +13,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response as HttpResponse},
 };
-use mash_app::core::{self, insights};
+use mash_app::core::insights;
 use std::sync::Arc;
 use types::{Kind, Request, Response, Source};
 
@@ -42,14 +42,11 @@ fn error(failure: AppError) -> HttpResponse {
     (StatusCode::BAD_REQUEST, Json(failure)).into_response()
 }
 
-async fn run(state: &Dash, mut request: Request) -> Result<Response, AppError> {
+async fn run(state: &Dash, request: Request) -> Result<Response, AppError> {
     validate(&request)?;
     let _permit = state.questions.try_acquire().map_err(|_| {
         AppError::configuration("The model is busy. Wait for the current question to finish.")
     })?;
-    if state.shared_only {
-        request.scope = insights::Scope::Shared;
-    }
     let path = state.paths.config.clone();
     let (configuration, assistant, token) = tokio::task::spawn_blocking(move || {
         let configuration = config::load(path.as_deref())?;
@@ -67,24 +64,46 @@ async fn run(state: &Dash, mut request: Request) -> Result<Response, AppError> {
     })
     .await
     .map_err(|_| AppError::internal("load analytical assistant configuration"))??;
-    let database = state
-        .paths
-        .db
-        .clone()
-        .unwrap_or_else(core::default_database_path);
-    let snapshot = insights::source(&configuration, &database, request.scope).await?;
-    let selected = if request.kind == Kind::Sql {
-        selection::Selection {
-            messages: Vec::new(),
-            matched: 0,
-            truncated: false,
-        }
+    let nodes = (!request.filters.nodes.is_empty()).then(|| request.filters.nodes.clone());
+    let (selected, source_revision, sources) = if request.kind == Kind::Sql {
+        (
+            selection::Selection {
+                messages: Vec::new(),
+                matched: 0,
+                truncated: false,
+            },
+            insights::revision(&configuration, nodes.clone()).await?,
+            Vec::new(),
+        )
     } else {
-        selection::select(&snapshot, &request.filters)
+        let filters = &request.filters;
+        let data = insights::source(
+            &configuration,
+            nodes.clone(),
+            Some(mash_app::analytics::Selection {
+                text: mash_app::analytics::Text::Dialogue,
+                start: filters.from,
+                end: filters.to,
+                projects: (!filters.projects.is_empty()).then(|| filters.projects.clone()),
+                agents: (!filters.agents.is_empty()).then(|| filters.agents.clone()),
+                ..Default::default()
+            }),
+        )
+        .await?;
+        let selected = selection::select(&data, filters);
+        let sources = data
+            .sources
+            .into_iter()
+            .map(|source| Source {
+                id: source.id,
+                node: source.node,
+            })
+            .collect();
+        (selected, data.source_revision, sources)
     };
     let schema = if request.kind == Kind::Sql {
         let insights::Response::Schema(schema) =
-            insights::run(&configuration, &database, insights::Request::Schema).await?
+            insights::run(&configuration, insights::Request::Schema).await?
         else {
             return Err(AppError::internal("read analytical schema"));
         };
@@ -110,11 +129,7 @@ async fn run(state: &Dash, mut request: Request) -> Result<Response, AppError> {
         .await?
     };
     selection::validate(&mut interpretation, request.kind, &selected)?;
-    if insights::source(&configuration, &database, request.scope)
-        .await?
-        .snapshot_id
-        != snapshot.snapshot_id
-    {
+    if insights::revision(&configuration, nodes).await? != source_revision {
         return Err(AppError::new(
             9,
             crate::ErrorKind::SourceChanged,
@@ -125,15 +140,8 @@ async fn run(state: &Dash, mut request: Request) -> Result<Response, AppError> {
     Ok(Response {
         kind: request.kind,
         model: assistant.model,
-        snapshot_id: snapshot.snapshot_id,
-        sources: snapshot
-            .sources
-            .into_iter()
-            .map(|source| Source {
-                id: source.id,
-                node: source.node,
-            })
-            .collect(),
+        source_revision,
+        sources,
         analyzed_messages: selected.messages.len(),
         matched_messages: selected.matched,
         truncated: selected.truncated,

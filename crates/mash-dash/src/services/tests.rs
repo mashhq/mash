@@ -51,8 +51,7 @@ pub(super) async fn app_signed(
         hosts: super::super::allowed_hosts(address),
         loopback: true,
         access: super::super::access::Access::new(access),
-        shared_only: false,
-        live: super::super::live::Live::new(None, None),
+        live: super::super::live::Live::new(None),
         questions: Arc::new(tokio::sync::Semaphore::new(2)),
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
         services: Services {
@@ -370,12 +369,11 @@ async fn services_http_requires_auth_rejects_cross_origin_and_reports_schema() {
         .await
         .unwrap();
     assert_eq!(machine.id, "test-node");
-    let database = machine.services.iter().find(|s| s.id == "sqlite").unwrap();
-    assert_eq!(database.state, model::State::Failed);
-    assert_eq!(database.actions, []);
-    assert_eq!(
-        database.compatibility.as_ref().unwrap().database_schema,
-        Some(999)
+    assert!(
+        machine
+            .services
+            .iter()
+            .all(|service| service.id != "sqlite")
     );
     let db = rusqlite::Connection::open(root.path().join("silver.sqlite3")).unwrap();
     assert_eq!(

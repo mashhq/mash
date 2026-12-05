@@ -11,9 +11,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use mash_app::config;
 use mash_app::core::installation::Agent;
 use mash_app::core::{self, InitPlan, InitRequest, Operation, Request};
-use mash_app::{config, semantic, views};
 use mash_model::AppError;
 use mash_model::provider::Provider;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt};
@@ -30,8 +30,7 @@ struct Setup {
     /// Whether this dashboard accepts setup, as for settings.
     editable: bool,
     integrations: Vec<Integration>,
-    qdrant: Qdrant,
-    models_installed: bool,
+    server: Option<config::ServerConnection>,
     index: IndexRun,
 }
 
@@ -44,16 +43,6 @@ struct Integration {
     installed: bool,
     /// Whether the configuration records Mash as connected to it.
     connected: bool,
-}
-
-#[derive(serde::Serialize, schemars::JsonSchema)]
-#[schemars(rename = "FirstRunQdrant")]
-struct Qdrant {
-    url: String,
-    state: views::qdrant::Reachability,
-    reachable: bool,
-    /// Why Mash could not use the configured search service.
-    message: Option<String>,
 }
 
 /// The `mash index` this dashboard started after setup, if any.
@@ -152,21 +141,13 @@ fn editable(state: &Dash) -> bool {
 
 async fn describe(state: &Dash) -> Result<Setup, AppError> {
     let paths = state.paths.clone();
-    let (file, current, models_installed) = tokio::task::spawn_blocking(move || {
+    let (file, current) = tokio::task::spawn_blocking(move || {
         let path = super::settings::configuration_path(&paths)?;
-        let models = paths
-            .models_dir
-            .clone()
-            .unwrap_or_else(core::default_models_path);
-        Ok::<_, AppError>((
-            config::setup::view(&path)?,
-            config::setup::current(&path)?,
-            semantic::Models::new(models).is_installed(),
-        ))
+        Ok::<_, AppError>((config::setup::view(&path)?, config::setup::current(&path)?))
     })
     .await
     .unwrap_or_else(|_| Err(AppError::internal("read setup")))?;
-    let observed = views::qdrant::reachability(&current.qdrant).await;
+    let server = super::server::connection(&current).await;
     let integrations = Agent::ALL
         .into_iter()
         .map(|agent| Integration {
@@ -179,13 +160,7 @@ async fn describe(state: &Dash) -> Result<Setup, AppError> {
         file,
         editable: editable(state),
         integrations,
-        qdrant: Qdrant {
-            url: observed.url,
-            state: observed.state,
-            reachable: observed.state == views::qdrant::Reachability::Reachable,
-            message: observed.message,
-        },
-        models_installed,
+        server,
         index: index_state(),
     })
 }
@@ -268,32 +243,35 @@ async fn run(state: &Dash, choice: Choice) -> Result<Done, AppError> {
 }
 
 /// Starts `mash index` from this executable, unless one started here is
-/// still running or Qdrant does not answer.
+/// still running or the configured service does not answer.
 async fn start_index(state: &Dash) {
     if matches!(index_state(), IndexRun::Running) {
         return;
     }
     let paths = state.paths.clone();
-    let qdrant = tokio::task::spawn_blocking(move || {
+    let current = tokio::task::spawn_blocking(move || {
         config::setup::current(&super::settings::configuration_path(&paths)?)
-            .map(|current| current.qdrant)
     })
     .await
     .unwrap_or_else(|_| Err(AppError::internal("read setup")));
-    let observed = match qdrant {
-        Ok(qdrant) => views::qdrant::reachability(&qdrant).await,
+    let connection = match current {
+        Ok(current) => super::server::connection(&current).await,
         Err(error) => {
             return set_index(IndexRun::Skipped {
                 reason: error.error.message,
             });
         }
     };
-    if observed.state != views::qdrant::Reachability::Reachable {
+    if connection
+        .as_ref()
+        .is_none_or(|server| server.state != config::ConnectionState::Ready)
+    {
         return set_index(IndexRun::Skipped {
-            reason: observed.message.unwrap_or_else(|| {
-                "the local Qdrant service did not answer; start it, then run `mash index`"
-                    .to_owned()
-            }),
+            reason: connection
+                .and_then(|server| server.message)
+                .unwrap_or_else(|| {
+                    "connect this machine to a Mash server before uploading history".to_owned()
+                }),
         });
     }
     let Ok(executable) = std::env::current_exe() else {

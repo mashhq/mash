@@ -110,10 +110,9 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
         hosts: crate::allowed_hosts(address),
         loopback: true,
         access: crate::access::Access::new(None),
-        shared_only: false,
         model_work: Arc::new(tokio::sync::Semaphore::new(0)),
         services: crate::services::Services::load(None).unwrap(),
-        live: crate::live::Live::new(None, None),
+        live: crate::live::Live::new(None),
         questions: Arc::new(tokio::sync::Semaphore::new(2)),
     };
     Fixture {
@@ -150,7 +149,6 @@ fn model_reply(body: &Value) -> Value {
 
 fn request() -> Request {
     Request {
-        scope: core::insights::Scope::Local,
         kind: Kind::RepeatedInstructions,
         question: "What did I repeat?".into(),
         filters: Filters::default(),

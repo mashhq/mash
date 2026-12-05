@@ -98,10 +98,9 @@ async fn serve(
         hosts: crate::allowed_hosts(address),
         loopback: true,
         access: crate::access::Access::new(token),
-        shared_only: false,
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
         services: crate::services::Services::load(None).unwrap(),
-        live: crate::live::Live::new(None, None),
+        live: crate::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -273,41 +272,4 @@ async fn attachments_need_the_same_sign_in_as_the_chat() {
         .unwrap();
     assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
     server.abort();
-}
-
-#[test]
-fn a_peer_answer_keeps_only_headers_this_dashboard_would_send() {
-    let mut from = reqwest::header::HeaderMap::new();
-    from.insert("content-type", "text/html".parse().unwrap());
-    from.insert("content-disposition", "inline".parse().unwrap());
-    from.insert("cache-control", "public, max-age=99".parse().unwrap());
-    from.insert("etag", "\"not a digest\"".parse().unwrap());
-    let page = super::relay(&from, b"<script>".to_vec());
-    assert_eq!(page.headers()["content-type"], "text/html");
-    assert_eq!(page.headers()["content-disposition"], "attachment");
-    assert_eq!(page.headers()["cache-control"], "private, no-cache");
-    assert!(page.headers().get("etag").is_none());
-
-    let tag = format!("\"{}\"", digest(PNG));
-    from.insert("content-type", "image/png".parse().unwrap());
-    from.insert("cache-control", super::KEPT.parse().unwrap());
-    from.insert("etag", tag.parse().unwrap());
-    let image = super::relay(&from, PNG.to_vec());
-    assert_eq!(image.headers()["content-disposition"], "inline");
-    assert_eq!(image.headers()["cache-control"], super::KEPT);
-    assert_eq!(image.headers()["etag"], tag.as_str());
-
-    // A peer that served the picture as a download keeps it one, under the
-    // name the peer gave it, sanitised again here.
-    let named = "attachment; filename=\"r_sum_.png\"; filename*=UTF-8''r%C3%A9sum%C3%A9.png";
-    from.insert("content-disposition", named.parse().unwrap());
-    let saved = super::relay(&from, PNG.to_vec());
-    assert_eq!(saved.headers()["content-disposition"], named);
-    // A malformed name gives none rather than a wrong one.
-    from.insert(
-        "content-disposition",
-        "attachment; filename*=UTF-8''bad%G1".parse().unwrap(),
-    );
-    let unnamed = super::relay(&from, PNG.to_vec());
-    assert_eq!(unnamed.headers()["content-disposition"], "attachment");
 }

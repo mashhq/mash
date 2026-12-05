@@ -280,7 +280,6 @@ pub(super) fn tools() -> Vec<Tool> {
             &json!({
                 "chat_id": {"type": "string"},
                 "node": {"type": "string", "description": "The machine the chat is on, when it is not this one."},
-                "shared": {"type": "boolean", "description": "True when the chat is read from the shared index."},
                 "offset": {"type": "integer", "description": "The position to start from; 0 is the beginning."},
                 "from_end": {"type": "boolean", "description": "True to read the end of the chat: how it ended, the latest messages."},
                 "on": {"type": "string", "description": format!("Start at the first message of this day. {day}")},
@@ -382,8 +381,6 @@ struct ReadChat {
     chat_id: String,
     #[serde(default)]
     node: Option<String>,
-    #[serde(default)]
-    shared: bool,
     #[serde(default)]
     offset: u32,
     #[serde(default)]
@@ -804,7 +801,6 @@ async fn page(
             offset,
             limit,
             node: input.node.clone().filter(|node| !node.is_empty()),
-            shared: input.shared || state.shared_only,
         },
     };
     match core::execute(request).await {
@@ -1110,39 +1106,36 @@ fn searchable(record: &Value, body: &Value) -> String {
 
 /// How Mash itself is doing on this machine, read and never repaired.
 async fn status(state: &Dash, reader: &Reader) -> Result<String, String> {
-    // Other machines are a detail: without a shared index, ask again plainly.
-    let report = match console(state, "status", json!({"shared": true})).await {
-        Ok(report) => report,
-        Err(_) => console(state, "status", json!({})).await?,
-    };
+    let report = console(state, "status", json!({})).await?;
     let mut shown = String::new();
-    // Readiness is what the report says, or what its parts add up to.
-    let part = |name: &str| text(&report["local_artifacts"], name) == "ready";
-    let ready = report["ready"]
-        .as_bool()
-        .unwrap_or_else(|| part("metadata") && part("lexical"));
-    let by_meaning = text(&report, "realized_mode") == "hybrid";
     let _ = writeln!(
         shown,
-        "Search: {}",
-        match (ready, by_meaning) {
-            (true, true) => "ready, by words and by meaning",
-            (true, false) => "ready, by words only",
-            (false, _) => "not ready",
-        }
+        "Search readiness: {}",
+        report["ready"].as_bool().is_some_and(|ready| ready)
     );
+    let server = &report["server"];
     let _ = writeln!(
         shown,
-        "Indexed here: {} chats, {} messages",
-        report["chats"].as_u64().unwrap_or(0),
-        report["messages"].as_u64().unwrap_or(0)
+        "Mash server: {} ({})",
+        text(server, "url"),
+        text(server, "state")
     );
-    if let Ok(newest) = console(state, "list_chats", json!({"limit": 1, "local": true})).await
+    if let Some(message) = given(Some(text(server, "message").to_owned())) {
+        let _ = writeln!(shown, "Connection problem: {}", line(&message, 300));
+    }
+    let uploads = &report["uploads"];
+    if let Some(pending) = uploads["pending_sources"].as_u64() {
+        let _ = writeln!(shown, "Queued history uploads: {pending}");
+    }
+    if let Some(message) = given(Some(text(&report, "upload_error").to_owned())) {
+        let _ = writeln!(shown, "Upload status unavailable: {}", line(&message, 300));
+    }
+    if let Ok(newest) = console(state, "list_chats", json!({"limit": 1})).await
         && let Some(chat) = rows(&newest, "chats").first()
     {
         let _ = writeln!(
             shown,
-            "Newest indexed activity here: {} ({})",
+            "Newest indexed activity: {} ({})",
             reader.moment(&chat["updated_at"]),
             quoted_title(text(chat, "title"))
         );
@@ -1176,7 +1169,7 @@ async fn status(state: &Dash, reader: &Reader) -> Result<String, String> {
             let _ = writeln!(shown, "  To fix: {}", line(&action, 240));
         }
     }
-    for node in rows(&report["shared_index"], "nodes") {
+    for node in rows(&report["history"], "nodes") {
         let synced = reader.recorded(text(&node, "last_synced_at"));
         let _ = writeln!(
             shown,
@@ -1184,27 +1177,6 @@ async fn status(state: &Dash, reader: &Reader) -> Result<String, String> {
             text(&node, "node_id"),
             node["chats"].as_u64().unwrap_or(0)
         );
-    }
-    let nodes = rows(&report["shared_index"], "nodes");
-    match text(&report["shared"], "state") {
-        "" => {}
-        state if nodes.is_empty() => {
-            let _ = writeln!(
-                shown,
-                "Shared index: {state}. Other machines' sync times are not available right now; `mash status --shared` shows them."
-            );
-        }
-        state => {
-            let _ = writeln!(shown, "Shared index: {state}");
-        }
-    }
-    if let Some(action) = given(Some(
-        text(&report["runtime"], "recommended_action").to_owned(),
-    )) {
-        let _ = writeln!(shown, "This Mash process: {}", line(&action, 240));
-    }
-    if let Some(action) = given(Some(text(&report, "recommended_action").to_owned())) {
-        let _ = writeln!(shown, "Suggested next step: {}", line(&action, 300));
     }
     shown.push_str("You cannot repair anything. Name the command for the reader: `mash index` indexes new history now.\n");
     Ok(shown)

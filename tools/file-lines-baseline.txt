@@ -9,9 +9,8 @@
 618 app/core/search.rs
 784 app/remote.rs
 532 cli/cli.rs
-823 crates/mash-dash/src/assistant.rs
-1304 crates/mash-dash/src/assistant/lookups.rs
-640 crates/mash-dash/src/lib.rs
+821 crates/mash-dash/src/assistant.rs
+1276 crates/mash-dash/src/assistant/lookups.rs
 538 crates/mash-fleet/src/inventory.rs
 522 crates/mash-mcp/src/guidance.rs
 823 crates/mash-mcp/src/lib.rs
