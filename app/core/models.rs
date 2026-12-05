@@ -152,6 +152,7 @@ pub enum Operation {
     AnalyticsSource {
         shared: bool,
         selection: Option<crate::analytics::Selection>,
+        scope: Option<crate::analytics::SnapshotScope>,
     },
     Analytics(super::insights::Request),
     /// A typed, declarative query over the stable views.

@@ -14,20 +14,7 @@ pub(in crate::core::insights) async fn run(
     scope: insights::Scope,
     request: Action,
 ) -> Result<Reports, AppError> {
-    if let Action::Save { definition, .. } = &request {
-        if definition.scope != scope {
-            return Err(AppError::usage(
-                "report definition scope must match the selected source",
-            ));
-        }
-        definition.analysis_presentation.validate()?;
-        if let Some(chart) = &definition.chart {
-            chart.validate()?;
-        }
-        if let Some(options) = &definition.analysis {
-            analysis::validate(options)?;
-        }
-    }
+    validate(&request, scope)?;
     let executable = &configuration.analytics.executable;
     let directory = super::directory(database).join(scope.name());
     let inspected: Reports = if matches!(&request, Action::Get { .. } | Action::Refresh { .. }) {
@@ -59,12 +46,19 @@ pub(in crate::core::insights) async fn run(
         .as_ref()
         .map(analysis::selection)
         .transpose()?;
+    let query_selection = inspected
+        .reports
+        .first()
+        .and_then(|report| report.definition.selection.clone());
     let snapshot = if executes {
         match selected.clone() {
             Some(selection) => {
                 Some(analysis::source(configuration, database, scope, selection).await?)
             }
-            None => Some(insights::source(configuration, database, scope).await?),
+            None => Some(
+                insights::source_scoped(configuration, database, scope, query_selection.clone())
+                    .await?,
+            ),
         }
     } else {
         None
@@ -104,8 +98,44 @@ pub(in crate::core::insights) async fn run(
             Some(selection) => {
                 analysis::current(configuration, database, scope, selection, &expected).await?;
             }
-            None => insights::current(configuration, database, scope, &expected).await?,
+            None => {
+                insights::current_scoped(
+                    configuration,
+                    database,
+                    scope,
+                    query_selection,
+                    &expected,
+                )
+                .await?;
+            }
         }
     }
     Ok(result)
+}
+
+fn validate(request: &Action, scope: insights::Scope) -> Result<(), AppError> {
+    let Action::Save { definition, .. } = request else {
+        return Ok(());
+    };
+    if definition.scope != scope {
+        return Err(AppError::usage(
+            "report definition scope must match the selected source",
+        ));
+    }
+    definition.analysis_presentation.validate()?;
+    if let Some(selection) = &definition.selection {
+        selection.validate()?;
+        if definition.analysis.is_some() {
+            return Err(AppError::usage(
+                "SQL source selection requires a SQL report",
+            ));
+        }
+    }
+    if let Some(chart) = &definition.chart {
+        chart.validate()?;
+    }
+    if let Some(options) = &definition.analysis {
+        analysis::validate(options)?;
+    }
+    Ok(())
 }

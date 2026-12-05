@@ -137,7 +137,8 @@ async fn execute(
         Request::Query(query) => {
             validate(&query)?;
             let scope = query.scope;
-            let snapshot = source(configuration, database, scope).await?;
+            let selection = query.selection.clone();
+            let snapshot = source_scoped(configuration, database, scope, selection.clone()).await?;
             let snapshot_id = snapshot.snapshot_id.clone();
             let timeout = query.limits.timeout_ms;
             let result = runtime::invoke(
@@ -147,7 +148,7 @@ async fn execute(
                 timeout,
             )
             .await?;
-            current(configuration, database, scope, &snapshot_id).await?;
+            current_scoped(configuration, database, scope, selection, &snapshot_id).await?;
             Ok(Response::Query(Box::new(result)))
         }
         Request::Report { scope, request } => {
@@ -172,7 +173,26 @@ pub async fn source(
     database: &Path,
     scope: Scope,
 ) -> Result<crate::analytics::Snapshot, AppError> {
+    source_scoped(configuration, database, scope, None).await
+}
+
+pub async fn source_scoped(
+    configuration: &ResolvedConfig,
+    database: &Path,
+    scope: Scope,
+    selection: Option<crate::analytics::SnapshotScope>,
+) -> Result<crate::analytics::Snapshot, AppError> {
+    if let Some(selection) = &selection {
+        selection.validate()?;
+    }
     if scope == Scope::Shared {
+        if let Some(selection) = selection {
+            return crate::shared::client::analytics::source_scoped(
+                super::required_shared(configuration)?,
+                &selection,
+            )
+            .await;
+        }
         return crate::shared::client::analytics::source(super::required_shared(configuration)?)
             .await;
     }
@@ -182,16 +202,35 @@ pub async fn source(
         .as_ref()
         .map_or_else(|| "local".to_owned(), |shared| shared.node_id.clone());
     let policy = configuration.redaction.output();
-    crate::blocking(move || crate::analytics::snapshot(&database, &node, policy)).await
+    crate::blocking(move || match selection {
+        Some(selection) => crate::analytics::snapshot_scoped(&database, &node, policy, &selection),
+        None => crate::analytics::snapshot(&database, &node, policy),
+    })
+    .await
 }
 
+#[cfg(test)]
 async fn current(
     configuration: &ResolvedConfig,
     database: &Path,
     scope: Scope,
     expected: &str,
 ) -> Result<(), AppError> {
-    if source(configuration, database, scope).await?.snapshot_id != expected {
+    current_scoped(configuration, database, scope, None, expected).await
+}
+
+async fn current_scoped(
+    configuration: &ResolvedConfig,
+    database: &Path,
+    scope: Scope,
+    selection: Option<crate::analytics::SnapshotScope>,
+    expected: &str,
+) -> Result<(), AppError> {
+    if source_scoped(configuration, database, scope, selection)
+        .await?
+        .snapshot_id
+        != expected
+    {
         return Err(AppError::new(
             9,
             crate::ErrorKind::SourceChanged,
@@ -203,6 +242,9 @@ async fn current(
 }
 
 fn validate(query: &Query) -> Result<(), AppError> {
+    if let Some(selection) = &query.selection {
+        selection.validate()?;
+    }
     if let Some(chart) = &query.chart {
         chart.validate()?;
     }

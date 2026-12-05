@@ -12,6 +12,11 @@ pub struct Snapshot {
     pub turns: Vec<Turn>,
     pub memories: Vec<Memory>,
     pub evidence: Vec<Evidence>,
+    /// Scoped memories require selected evidence; evidence is restricted to this scope.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<super::SnapshotScope>,
+    #[serde(default, skip_serializing_if = "super::scope::is_zero")]
+    pub excluded_undated_messages: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

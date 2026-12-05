@@ -10,7 +10,7 @@ pub(super) async fn source(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
 ) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
-    read(app, identity, None).await
+    read(app, identity, None, None).await
 }
 
 pub(super) async fn selected(
@@ -19,13 +19,23 @@ pub(super) async fn selected(
     Json(selection): Json<mash_app::analytics::Selection>,
 ) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
     selection.validate()?;
-    read(app, identity, Some(selection)).await
+    read(app, identity, Some(selection), None).await
+}
+
+pub(super) async fn scoped(
+    State(app): State<App>,
+    Extension(identity): Extension<Identity>,
+    Json(scope): Json<mash_app::analytics::SnapshotScope>,
+) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
+    scope.validate()?;
+    read(app, identity, None, Some(scope)).await
 }
 
 async fn read(
     app: App,
     identity: Identity,
     selection: Option<mash_app::analytics::Selection>,
+    scope: Option<mash_app::analytics::SnapshotScope>,
 ) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
     let _permit = CAPACITY
         .acquire()
@@ -39,9 +49,10 @@ async fn read(
         .filter(|node| node.group_id == identity.group_id)
         .cloned()
         .collect();
-    let snapshot = match selection {
-        Some(selection) => app.store.analytics_selected(nodes, selection).await?,
-        None => app.store.analytics(nodes).await?,
+    let snapshot = match (selection, scope) {
+        (_, Some(scope)) => app.store.analytics_scoped(nodes, scope).await?,
+        (Some(selection), _) => app.store.analytics_selected(nodes, selection).await?,
+        (None, None) => app.store.analytics(nodes).await?,
     };
     Ok(Json(snapshot))
 }

@@ -39,6 +39,10 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
             get(super::analytics::source).post(super::analytics::selected),
         )
         .api_route("/v1/fingerprints", get(fingerprints))
+        .api_route(
+            "/v1/analytics/source/scoped",
+            post(super::analytics::scoped),
+        )
         .api_route("/v1/attachments", post(attachments::list))
         .api_route("/v1/attachment", post(attachments::get))
         .api_route("/v1/sync", get(sync::upgrade))

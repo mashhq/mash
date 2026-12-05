@@ -101,6 +101,36 @@ async fn analytics_selected_sources_bind_filters_and_preserve_group_authorizatio
     let outside: Value = outside.json().await.unwrap();
     assert_eq!(outside["messages"], json!([]));
     assert_eq!(outside["sources"].as_array().unwrap().len(), 1);
+    let scoped_request =
+        json!({"chats":[{"source_id":source_id,"chat_id":"chat"}], "start":101, "end":103});
+    let scoped = service
+        .request("analytics/source/scoped", FIRST)
+        .json(&scoped_request)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(scoped.status(), StatusCode::OK);
+    let scoped: Value = scoped.json().await.unwrap();
+    assert_eq!(scoped["chats"].as_array().unwrap().len(), 1);
+    assert_eq!(scoped["messages"].as_array().unwrap().len(), 2);
+    assert!(
+        scoped["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|message| message["role"] == "tool")
+    );
+    assert_eq!(scoped["scope"]["start"], 101);
+    let outside = service
+        .request("analytics/source/scoped", OTHER)
+        .json(&scoped_request)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(outside.status(), StatusCode::OK);
+    let outside: Value = outside.json().await.unwrap();
+    assert_eq!(outside["messages"], json!([]));
+    assert_eq!(outside["chats"], json!([]));
     for invalid in [
         json!({"text":"tool"}),
         json!({"sql":"DROP TABLE chats"}),

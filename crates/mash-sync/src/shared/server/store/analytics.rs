@@ -25,7 +25,7 @@ impl Store {
         &self,
         identities: Vec<Identity>,
     ) -> Result<mash_storage::analytics::Snapshot, AppError> {
-        self.analytics_filtered(identities, None).await
+        self.analytics_filtered(identities, None, None).await
     }
 
     pub async fn analytics_selected(
@@ -34,13 +34,24 @@ impl Store {
         selection: mash_storage::analytics::Selection,
     ) -> Result<mash_storage::analytics::Snapshot, AppError> {
         selection.validate()?;
-        self.analytics_filtered(identities, Some(selection)).await
+        self.analytics_filtered(identities, Some(selection), None)
+            .await
+    }
+
+    pub async fn analytics_scoped(
+        &self,
+        identities: Vec<Identity>,
+        scope: mash_storage::analytics::SnapshotScope,
+    ) -> Result<mash_storage::analytics::Snapshot, AppError> {
+        scope.validate()?;
+        self.analytics_filtered(identities, None, Some(scope)).await
     }
 
     async fn analytics_filtered(
         &self,
         mut identities: Vec<Identity>,
         selection: Option<mash_storage::analytics::Selection>,
+        scope: Option<mash_storage::analytics::SnapshotScope>,
     ) -> Result<mash_storage::analytics::Snapshot, AppError> {
         identities.sort_by(|left, right| left.node_id.cmp(&right.node_id));
         identities.dedup_by(|left, right| left.node_id == right.node_id);
@@ -54,9 +65,10 @@ impl Store {
                         "shared analytics source exceeded its complete-snapshot time limit",
                     ));
                 }
-                let snapshot = match &selection {
-                    Some(selection) => silver.analytics_selected(identity, selection)?,
-                    None => silver.analytics(identity)?,
+                let snapshot = match (&selection, &scope) {
+                    (_, Some(scope)) => silver.analytics_scoped(identity, scope)?,
+                    (Some(selection), _) => silver.analytics_selected(identity, selection)?,
+                    (None, None) => silver.analytics(identity)?,
                 };
                 merged = mash_storage::analytics::Snapshot::merge(vec![merged, snapshot])?;
             }
