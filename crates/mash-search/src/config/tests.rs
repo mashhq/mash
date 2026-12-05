@@ -340,7 +340,10 @@ fn server_configuration_rejects_retired_storage_modes() {
     retired.insert("shared".into(), toml::Value::Table(server));
     assert!(parse_document(toml::to_string(&retired).unwrap().as_bytes()).is_err());
     let mut retired = document;
-    retired["server"]["unshared"] = toml::Value::Array(vec![toml::Value::String("codex".into())]);
+    retired["server"].as_table_mut().unwrap().insert(
+        "unshared".into(),
+        toml::Value::Array(vec![toml::Value::String("codex".into())]),
+    );
     assert!(parse_document(toml::to_string(&retired).unwrap().as_bytes()).is_err());
 }
 
