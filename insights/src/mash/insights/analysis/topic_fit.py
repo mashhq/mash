@@ -241,5 +241,8 @@ def topics(
         unclassified=unclassified,
         focus_excluded=excluded,
         preparation_changes=prepared.preparation_changes,
+        acknowledgement_excluded=[
+            member(unit) for unit in original.acknowledgement_excluded
+        ],
     )
     return result.with_presentation()
