@@ -51,8 +51,7 @@ fn mcp(tool: &str, text: &str) -> Result<(), String> {
         }
         "list_chats" => {
             let input = arguments::<ListChats>(text)?;
-            core::validate_chat_request(&input.input, input.local, input.shared)
-                .map_err(|error| error.error.message)
+            input.input.validate().map_err(|error| error.error.message)
         }
         "view" => arguments::<View>(text).map(|_| ()),
         "list_records" => arguments::<crate::records::List>(text).map(|_| ()),
