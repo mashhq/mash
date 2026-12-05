@@ -12,7 +12,7 @@ Init == /\ revision = 0
         /\ text = TRUE
 
 \* Both clients read revision zero; their later writes must compare inside
-\* the committing SQLite transaction, not when preparing their requests.
+\* the committing PostgreSQL transaction, under the machine row lock.
 Prepare(op) == /\ op \notin staged
                /\ staged' = staged \cup {op}
                /\ UNCHANGED <<revision, receipts, executions, forgotten, text>>

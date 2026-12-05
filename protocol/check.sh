@@ -48,21 +48,15 @@ for dependency in java timeout sha256sum; do
 done
 verify_jar || { echo "Missing or incorrect TLC $version jar: $jar" >&2; exit 2; }
 
-models=(AnalyticalReports FleetJobs ServiceControl Publication BackfillOrdering BackfillReceipts BackfillTarget CoverageMerge SharedViews NativeSilver RetryViews LocalUpgrade LocalWriter LocalGold RuntimeUpgrade MutationAdmission SyncTransfer ProgressiveBackfill PublishFairness CommitCertify SystemdCutover LegacyActivation SilverMigration Records SharedRecords RecallBackfill RecordExtraction)
-models+=(AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport SourceViewReadiness)
-models+=(RejectedSourceDelivery)
-self_test=false
+models=(AnalyticalReports FleetJobs ServiceControl CoverageMerge ServiceViews RuntimeUpgrade MutationAdmission CommitCertify ServiceActivation Records RecordExtraction AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport SourceViewReadiness RejectedSourceDelivery)
+positive=true
 if [[ ${1:-} == --self-test ]]; then
     [[ $# == 1 ]] || { echo 'Unexpected self-test argument' >&2; exit 2; }
-    models=()
-    self_test=true
-elif [[ $# == 0 ]]; then
-    self_test=true
-else
+    positive=false
+elif [[ $# != 0 ]]; then
     for model in "$@"; do
-        case "$model" in
-            AnalyticsAuthorization|IngestionForgetting|SourceCoverage|SourceIngestion|ArchiveImport|SourceViewReadiness|RejectedSourceDelivery) ;;
-            AnalyticalReports|FleetJobs|ServiceControl|Publication|BackfillOrdering|BackfillReceipts|BackfillTarget|CoverageMerge|SharedViews|NativeSilver|RetryViews|LocalUpgrade|LocalWriter|LocalGold|RuntimeUpgrade|MutationAdmission|SyncTransfer|ProgressiveBackfill|PublishFairness|CommitCertify|SystemdCutover|LegacyActivation|SilverMigration|Records|SharedRecords|RecallBackfill|RecordExtraction) ;;
+        case " ${models[*]} " in
+            *" $model "*) ;;
             *) echo "Unknown model: $model" >&2; exit 2 ;;
         esac
     done
@@ -106,105 +100,87 @@ check() {
 }
 
 for model in "${models[@]}"; do
-    check "$model" "$model"
-    if [[ $model == RejectedSourceDelivery ]]; then
-        check RejectedSourceDelivery RejectedSourceDeliverySplit AtomicRejection
-        check RejectedSourceDelivery RejectedSourceDeliveryCheckpoint CheckpointOnlyApplied
-        check RejectedSourceDelivery RejectedSourceDeliveryReplay ImmutableOutcome
+    if $positive; then
+        check "$model" "$model"
+        if [[ $model == MutationAdmission ]]; then
+            check MutationAdmission MutationAdmissionTwoSlots
+        fi
     fi
-    if [[ $model == SourceViewReadiness ]]; then
-        check SourceViewReadiness SourceViewReadinessNoReadGuard CurrentRequiresEligibleSource
-        check SourceViewReadiness SourceViewReadinessNoWriteGuard CertificationReadsEligibleSource
-    fi
-    if [[ $model == ArchiveImport ]]; then
-        check ArchiveImport ArchiveImportMissingGuard UploadPreserved
-        check ArchiveImport ArchiveImportSplitReceipt AtomicReceipt
-        check ArchiveImport ArchiveImportChangedDigest ImmutableOperation
-    fi
-    if [[ $model == AnalyticsAuthorization ]]; then
-        check AnalyticsAuthorization AnalyticsAuthorizationNoBackend NoScopeLeak
-        check AnalyticsAuthorization AnalyticsAuthorizationNoTransaction NoScopeLeak
-        check AnalyticsAuthorization AnalyticsAuthorizationNoDeadline NoScopeLeak
-        check AnalyticsAuthorization AnalyticsAuthorizationBroadCleanup InstalledContextPresent
-        check AnalyticsAuthorization AnalyticsAuthorizationEarlySnapshot ReadyCanRead
-    fi
-    if [[ $model == IngestionForgetting ]]; then
-        check IngestionForgetting IngestionForgettingLateChunks ForgottenStaysErased
-        check IngestionForgetting IngestionForgettingRetainedStaging ForgottenStaysErased
-        check IngestionForgetting IngestionForgettingLostStamp AcknowledgedStampRetained
-    fi
-    if [[ $model == SourceCoverage ]]; then
-        check SourceCoverage SourceCoverageLatestScan CompleteHasNoUnresolved
-        check SourceCoverage SourceCoverageRetainedVersions CompleteHasCurrentSources
-    fi
-    if [[ $model == AnalyticalReports ]]; then
-        check AnalyticalReports AnalyticalReportsNoGuard RevisionChecked
-    fi
-    if [[ $model == FleetJobs ]]; then
-        check FleetJobs FleetJobsMissingReceipt LaunchRecorded
-    fi
-    if [[ $model == ServiceControl ]]; then
-        check ServiceControl ServiceControlMissingReceipt AtMostOnce
-    fi
-    if [[ $model == MutationAdmission ]]; then
-        check MutationAdmission MutationAdmissionTwoSlots
-    fi
-    if [[ $model == SourceIngestion ]]; then
-        check SourceIngestion SourceIngestionEarlyCheckpoint CheckpointHasReceipt
-        check SourceIngestion SourceIngestionSplitReceipt AtomicReceipts
-        check SourceIngestion SourceIngestionEarlyVisible CanonicalAtCommit
-        check SourceIngestion SourceIngestionEarlyPrune RetainUnacknowledged
-        check SourceIngestion SourceIngestionChangedRetry ImmutableCommands
-    fi
+    case "$model" in
+        RejectedSourceDelivery)
+            check RejectedSourceDelivery RejectedSourceDeliverySplit AtomicRejection
+            check RejectedSourceDelivery RejectedSourceDeliveryCheckpoint CheckpointOnlyApplied
+            check RejectedSourceDelivery RejectedSourceDeliveryReplay ImmutableOutcome
+            ;;
+        SourceViewReadiness)
+            check SourceViewReadiness SourceViewReadinessNoReadGuard CurrentRequiresEligibleSource
+            check SourceViewReadiness SourceViewReadinessNoWriteGuard CertificationReadsEligibleSource
+            ;;
+        ArchiveImport)
+            check ArchiveImport ArchiveImportMissingGuard UploadPreserved
+            check ArchiveImport ArchiveImportSplitReceipt AtomicReceipt
+            check ArchiveImport ArchiveImportChangedDigest ImmutableOperation
+            ;;
+        AnalyticsAuthorization)
+            check AnalyticsAuthorization AnalyticsAuthorizationNoBackend NoScopeLeak
+            check AnalyticsAuthorization AnalyticsAuthorizationNoTransaction NoScopeLeak
+            check AnalyticsAuthorization AnalyticsAuthorizationNoDeadline NoScopeLeak
+            check AnalyticsAuthorization AnalyticsAuthorizationBroadCleanup InstalledContextPresent
+            check AnalyticsAuthorization AnalyticsAuthorizationEarlySnapshot ReadyCanRead
+            ;;
+        IngestionForgetting)
+            check IngestionForgetting IngestionForgettingLateChunks ForgottenStaysErased
+            check IngestionForgetting IngestionForgettingRetainedStaging ForgottenStaysErased
+            check IngestionForgetting IngestionForgettingLostStamp AcknowledgedStampRetained
+            ;;
+        SourceCoverage)
+            check SourceCoverage SourceCoverageLatestScan CompleteHasNoUnresolved
+            check SourceCoverage SourceCoverageRetainedVersions CompleteHasCurrentSources
+            ;;
+        AnalyticalReports)
+            check AnalyticalReports AnalyticalReportsNoGuard RevisionChecked
+            ;;
+        FleetJobs)
+            check FleetJobs FleetJobsMissingReceipt LaunchRecorded
+            ;;
+        ServiceControl)
+            check ServiceControl ServiceControlMissingReceipt AtMostOnce
+            ;;
+        MutationAdmission)
+            check MutationAdmission MutationAdmissionReleaseWorker WorkOwnsCapacity
+            check MutationAdmission MutationAdmissionUnfair FairOrder
+            ;;
+        SourceIngestion)
+            check SourceIngestion SourceIngestionEarlyCheckpoint CheckpointHasReceipt
+            check SourceIngestion SourceIngestionSplitReceipt AtomicReceipts
+            check SourceIngestion SourceIngestionEarlyVisible CanonicalAtCommit
+            check SourceIngestion SourceIngestionEarlyPrune RetainUnacknowledged
+            check SourceIngestion SourceIngestionChangedRetry ImmutableCommands
+            ;;
+        ServiceActivation)
+            check ServiceActivation ServiceActivationRollback NoOldBinaryAfterChange
+            ;;
+        RecordExtraction)
+            check RecordExtraction RecordExtractionEarlyCheckpoint CheckpointHasRecords
+            check RecordExtraction RecordExtractionStaleSource ReviewedVersionCommitted
+            ;;
+        Records)
+            check Records RecordsSplitReceipt CompleteReceipt
+            check Records RecordsNoRevisionGuard SingleSuccessor
+            ;;
+        ServiceViews)
+            check ServiceViews ServiceViewsReplayClearFirst NeverFalselyCurrent
+            check ServiceViews ServiceViewsLostDeletion NeverFalselyCurrent
+            ;;
+        RuntimeUpgrade)
+            check RuntimeUpgrade RuntimeUpgradeNoGuard AdmissionChecked
+            ;;
+        CoverageMerge)
+            check CoverageMerge CoverageMergeStaleBug CompletedHasCoverage
+            check CoverageMerge CoverageMergeInvalidationBug CompletedHasCoverage
+            ;;
+        CommitCertify)
+            check CommitCertify CommitCertifyBug NoStaleContent
+            ;;
+    esac
 done
-if $self_test; then
-    check BackfillTarget BackfillTargetMissingPreparation CompletedIsAcknowledged
-    check LegacyActivation LegacyActivationRollback NoOldBinaryAfterChange
-    check RecordExtraction RecordExtractionEarlyCheckpoint CheckpointHasRecords
-    check RecordExtraction RecordExtractionStaleSource ReviewedVersionCommitted
-    check Records RecordsSplitReceipt CompleteReceipt
-    check Records RecordsNoRevisionGuard SingleSuccessor
-    check SharedRecords SharedRecordsLostPrior ForgottenStaysErased
-    check RecallBackfill RecallBackfillEarlyAck AcknowledgedIncludesRecords
-    check RecallBackfill RecallBackfillEarlyPrune PrunedIncludesRecords
-    check SilverMigration SilverMigrationNoAdmission WriterExcluded
-    check SystemdCutover SystemdCutoverRollback NoLostAcknowledgements
-    check SystemdCutover SystemdCutoverReceipts ReceiptsMatchHistory
-    check Publication PublicationAckLatest AcknowledgedIsCommitted
-    check NativeSilver NativeSilverNoTombstones NoResurrection
-    # Restore the historical replay-ordering bug (mash-8qaj).
-    check SharedViews SharedViewsReplayClearFirst NeverFalselyCurrent
-    check RetryViews RetryViewsChangedPayload CertifiedMatchesSilver
-    check RetryViews RetryViewsLostDeletion CertifiedMatchesSilver
-    check LocalUpgrade LocalUpgradeRetireFirst RetireRequiresValidation
-    check LocalUpgrade LocalUpgradeDatabaseFirst DatabaseHasAttachments
-    check RuntimeUpgrade RuntimeUpgradeNoGuard AdmissionChecked
-    check MutationAdmission MutationAdmissionReleaseWorker WorkOwnsCapacity
-    check MutationAdmission MutationAdmissionUnfair FairOrder
-    check LocalWriter LocalWriterCancelledWorker WorkOwnsLock
-    check LocalWriter LocalWriterEarlyRelease WorkOwnsLock
-    check LocalGold LocalGoldClearFirst CurrentMatchesSilver
-    check LocalGold LocalGoldEarlyCertify CurrentMatchesSilver
-    check LocalGold LocalGoldDenseWithoutVectors DenseHasVectors
-    # Concurrency regressions found by running four baseline lanes for one node.
-    check BackfillOrdering BackfillOrderingSequential
-    check BackfillOrdering BackfillOrderingRebaseBug OrderedRevisions
-    check BackfillOrdering BackfillOrderingScopeBug UniqueBackfillIdentity
-    check BackfillReceipts BackfillReceiptsMixedBug ServerProgressIsReceipt
-    check BackfillReceipts BackfillReceiptsOrderBug ServerProgressIsReceipt
-    check CoverageMerge CoverageMergeStaleBug CompletedHasCoverage
-    check CoverageMerge CoverageMergeInvalidationBug CompletedHasCoverage
-    # Proposed synchronization contracts, not deliberate mutations of Rust code.
-    check SyncTransfer SyncTransferEarlyCheckpoint CheckpointIsDurable
-    check SyncTransfer SyncTransferSplitReceipt CommitHasReceipt
-    check SyncTransfer SyncTransferEarlyAck PublishedIsReady
-    check SyncTransfer SyncTransferExpireCommitted CommittedCannotExpire
-    check SyncTransfer SyncTransferChangedRetry TransferIdentity
-    check SyncTransfer SyncTransferSplitClose CheckpointIsDurable
-    check ProgressiveBackfill ProgressiveBackfillStaleWrite NewestCommittedWins
-    check ProgressiveBackfill ProgressiveBackfillResurrection NoResurrection
-    check ProgressiveBackfill ProgressiveBackfillEarlyFinish CompleteHasCoverage
-    check ProgressiveBackfill ProgressiveBackfillSparseAck JournalRetainsGaps
-    check PublishFairness PublishFairnessBug NoOvertake
-    check CommitCertify CommitCertifyBug NoStaleContent
-fi

@@ -1,9 +1,9 @@
 ------------------------------ MODULE CommitCertify -----------------------------
-\* Certification runs after the silver commit and outside the admission permit,
-\* so a slow certification for an older revision can finish after a newer one.
+\* Certification follows the PostgreSQL commit. Concurrent captured projection
+\* metadata can reach the per-machine views write lock in either order.
 \*
-\* Guard = TRUE drops a certification whose input is older than the last one
-\* written, which is what Store::certify does with NodeViews.input.
+\* Guard = TRUE preserves the newer input marker. Store::certify also merges
+\* matching per-chat evidence, modeled separately by CoverageMerge.
 \* StampFromInput = TRUE stamps only the revision the views were built from; the
 \* shipped code does this. FALSE is the historical shape that stamped whatever
 \* head certification happened to read, so a slow certification claimed a newer
