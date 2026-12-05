@@ -1,4 +1,4 @@
-, mash_source_messages AS (
+, mash_source_messages AS NOT MATERIALIZED (
     SELECT source_id,id,chat_id,turn_id,ordinal,role,
            CASE WHEN $2->'selection'->>'text' IS NULL THEN content
                 ELSE coalesce(dialogue_text,content) END AS content,
@@ -13,7 +13,7 @@
            OR (created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL))
       AND ($2->'selection'->>'end' IS NULL OR created_at_ms<($2->'selection'->>'end')::bigint
            OR (created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL))
-), mash_source_evidence AS (
+), mash_source_evidence AS NOT MATERIALIZED (
     SELECT e.* FROM mash_query_data_evidence e JOIN mash_source_messages m
       ON (m.source_id,m.chat_id,m.id)=(e.source_id,e.chat_id,e.message_id)
 )

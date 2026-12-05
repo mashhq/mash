@@ -148,7 +148,7 @@ pub(super) async fn write_message(
         .bind(analytical(&policy.text(&message.content))).bind(analytical(&policy.projection(&message.projection)))
         .bind(Json(analytical_json(&display_tools)?)).bind(Json(analytical_json(&display_attachments)?))
         .bind(blake3::hash(message.content.as_bytes()).to_hex().to_string())
-        .bind(message.content.contains('\0') || message.projection.contains('\0') || contains_nul(&message.tools)? || contains_nul(&message.attachments)?)
+        .bind(contains_nul(chat)? || message.content.contains('\0') || message.projection.contains('\0') || contains_nul(&message.tools)? || contains_nul(&message.attachments)?)
         .execute(&mut *connection).await.map_err(database)?;
     Ok(())
 }

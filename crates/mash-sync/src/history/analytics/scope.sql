@@ -1,12 +1,14 @@
-WITH mash_query_nodes AS (
+WITH mash_query_nodes AS MATERIALIZED (
     SELECT * FROM mash_analytics_v1.sources
     WHERE group_id=$1 AND node_id IN (SELECT jsonb_array_elements_text($2->'nodes'))
       AND ($2->'selection'->'sources' IS NULL OR $2->'selection'->'sources'='null'::jsonb
            OR instance IN (SELECT jsonb_array_elements_text($2->'selection'->'sources')))
-), mash_query_candidate_chats AS (
+), mash_query_candidate_chats AS NOT MATERIALIZED (
     SELECT c.* FROM mash_analytics_v1.chats c
-    JOIN mash_query_nodes n USING(group_id,node_id)
-    WHERE ($2->'selection'->'projects' IS NULL OR $2->'selection'->'projects'='null'::jsonb
+    WHERE c.group_id=$1
+      AND ($2->'selection'->'sources' IS NULL OR $2->'selection'->'sources'='null'::jsonb
+           OR c.source_id IN (SELECT jsonb_array_elements_text($2->'selection'->'sources')))
+      AND ($2->'selection'->'projects' IS NULL OR $2->'selection'->'projects'='null'::jsonb
            OR c.project IN (SELECT jsonb_array_elements_text($2->'selection'->'projects')))
       AND ($2->'selection'->'agents' IS NULL OR $2->'selection'->'agents'='null'::jsonb
            OR c.agent IN (SELECT jsonb_array_elements_text($2->'selection'->'agents')))
@@ -17,49 +19,56 @@ WITH mash_query_nodes AS (
       AND ($2->'selection'->'turns' IS NULL OR $2->'selection'->'turns'='null'::jsonb
            OR EXISTS (SELECT 1 FROM jsonb_array_elements($2->'selection'->'turns') ref
                       WHERE ref->>'source_id'=c.source_id AND ref->>'chat_id'=c.id))
-), mash_query_candidate_messages AS (
+), mash_query_candidate_messages AS NOT MATERIALIZED (
     SELECT m.* FROM mash_analytics_v1.messages m
-    JOIN mash_query_candidate_chats c
-      ON (c.group_id,c.node_id,c.id)=(m.group_id,m.node_id,m.chat_id)
-    WHERE ($2->'selection'->'turns' IS NULL OR $2->'selection'->'turns'='null'::jsonb
+    WHERE m.group_id=$1 AND EXISTS (SELECT 1 FROM mash_query_candidate_chats c
+                  WHERE (c.group_id,c.node_id,c.id)=(m.group_id,m.node_id,m.chat_id))
+      AND ($2->'selection'->'turns' IS NULL OR $2->'selection'->'turns'='null'::jsonb
            OR EXISTS (SELECT 1 FROM jsonb_array_elements($2->'selection'->'turns') ref
                       WHERE ref->>'source_id'=m.source_id AND ref->>'chat_id'=m.chat_id
                         AND ref->>'turn_id'=m.turn_id))
-), mash_query_data_messages AS (
-    SELECT source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,
-           created_at,model_id,requested_model_id
-    FROM mash_query_candidate_messages
+), mash_query_selected_messages AS NOT MATERIALIZED (
+    SELECT * FROM mash_query_candidate_messages
     WHERE ($2->'selection'->>'start' IS NULL OR created_at_ms>=($2->'selection'->>'start')::bigint)
       AND ($2->'selection'->>'end' IS NULL OR created_at_ms<($2->'selection'->>'end')::bigint)
-), mash_query_data_chats AS (
+), mash_query_data_messages AS NOT MATERIALIZED (
+    SELECT source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id
+    FROM mash_query_selected_messages
+), mash_query_data_chats AS NOT MATERIALIZED (
     SELECT c.source_id,c.id,c.agent,c.title,c.project,c.repository,c.started_at,c.updated_at,c.is_subagent
     FROM mash_query_candidate_chats c
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
-           OR EXISTS (SELECT 1 FROM mash_query_data_messages m
-                      WHERE (m.source_id,m.chat_id)=(c.source_id,c.id)))
-), mash_query_data_turns AS (
+           OR EXISTS (SELECT 1 FROM mash_analytics_v1.messages m
+                      WHERE (m.group_id,m.node_id,m.chat_id)=(c.group_id,c.node_id,c.id)
+                        AND ($2->'selection'->>'start' IS NULL OR m.created_at_ms>=($2->'selection'->>'start')::bigint)
+                        AND ($2->'selection'->>'end' IS NULL OR m.created_at_ms<($2->'selection'->>'end')::bigint)
+                        AND ($2->'selection'->'turns' IS NULL OR $2->'selection'->'turns'='null'::jsonb
+                             OR EXISTS (SELECT 1 FROM jsonb_array_elements($2->'selection'->'turns') ref
+                                        WHERE ref->>'source_id'=m.source_id AND ref->>'chat_id'=m.chat_id
+                                          AND ref->>'turn_id'=m.turn_id))))
+), mash_query_data_turns AS NOT MATERIALIZED (
     SELECT t.source_id,t.id,t.chat_id,t.revision,t.boundary,t.closed,t.created_at,t.updated_at
     FROM mash_analytics_v1.turns t JOIN mash_query_data_chats c
       ON (c.source_id,c.id)=(t.source_id,t.chat_id)
     WHERE t.group_id=$1 AND ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
            OR EXISTS (SELECT 1 FROM mash_query_data_messages m
                       WHERE (m.source_id,m.turn_id)=(t.source_id,t.id)))
-), mash_query_evidence AS (
+), mash_query_evidence AS NOT MATERIALIZED (
     SELECT e.source_id,e.record_id,e.revision,e.chat_id,e.message_id,e.quote
     FROM mash_analytics_v1.evidence e JOIN mash_query_nodes n USING(group_id,node_id)
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
            OR EXISTS (SELECT 1 FROM mash_query_data_messages m
                       WHERE (m.source_id,m.chat_id,m.id)=(e.source_id,e.chat_id,e.message_id)))
-), mash_query_data_memories AS (
+), mash_query_data_memories AS NOT MATERIALIZED (
     SELECT r.source_id,r.id,r.kind,r.scope,r.revision,r.body,r.recorded_at
     FROM mash_analytics_v1.memories r JOIN mash_query_nodes n USING(group_id,node_id)
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
            OR EXISTS (SELECT 1 FROM mash_query_evidence e
                       WHERE (e.source_id,e.record_id,e.revision)=(r.source_id,r.id,r.revision)))
-), mash_query_data_evidence AS (
+), mash_query_data_evidence AS NOT MATERIALIZED (
     SELECT e.* FROM mash_query_evidence e JOIN mash_query_data_memories r
       ON (e.source_id,e.record_id,e.revision)=(r.source_id,r.id,r.revision)
-), mash_query_data_sources AS (
+), mash_query_data_sources AS NOT MATERIALIZED (
     SELECT instance AS id,node_id AS node,revision,record_revision::text,1::bigint AS schema_version,
            CASE head->'source_silver'->>'completeness'
              WHEN 'complete' THEN 'complete'

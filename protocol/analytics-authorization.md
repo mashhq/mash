@@ -17,14 +17,18 @@ be delayed indefinitely, and process interruption can omit it entirely.
 The implementation lives in
 `crates/mash-sync/src/history/analytics/security.rs`. The protected context and
 scoped views are installed by
-`crates/mash-sync/migrations/11_analytics_authorization.sql`.
+`crates/mash-sync/migrations/11_analytics_authorization.sql`. Migration 16 makes
+the authorization function stable within each SQL statement and compares the
+deadline with that statement's start time. Prepared statements recheck it on
+every execution. This lets PostgreSQL prune unused text columns and inline the
+read-only analytical CTEs.
 
 | Model action | Application or PostgreSQL boundary |
 | --- | --- |
 | `Begin` | `analytics_session` acquires a restricted reader connection, reads its PID before the transaction and issues `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY`. |
 | `Install` | The owner connection commits `analytics_context` using the reader's PID, `backend_start`, `xact_start`, authenticated scope, request nonce and deadline. This is a separate transaction. |
 | `Prepare` | The first reader query captures the repeatable-read snapshot after the context commit. The implementation sets transaction-local execution settings at this point. |
-| `Read` | `authorized_scope()` matches the current backend and transaction identities and checks the deadline. The security-barrier views expose only rows in the resulting scope. |
+| `Read` | At SQL statement admission, `authorized_scope()` matches the current backend and transaction identities and checks the statement start against the deadline. The security-barrier views expose only rows in the resulting scope. |
 | `RawTransaction` | A hypothetical SQL-guard bypass begins another transaction on the same connection. It receives no authorization for that transaction. |
 | `Rollback` | `AnalyticsSession::finish` awaits the reader's rollback. |
 | `Finish` | The owner deletes the exact request nonce before the connection returns to the reader pool. |
@@ -39,7 +43,12 @@ database. Later owner deletion can therefore coexist with an already-admitted
 reader. The deadline and transaction checks apply to that snapshot's row.
 Closing a cancelled connection means its results cannot be returned through the
 cancelled future or reassigned through the pool. Physical socket closure and
-server query termination can complete asynchronously.
+server query termination can complete asynchronously. A statement admitted
+before expiry may finish after expiry. PostgreSQL's statement timeout bounds
+that execution, and the application's request timeout bounds the complete
+multi-statement operation. A later statement receives an empty authorized
+scope after expiry. Deleting the owner context does not revoke a context
+already visible in the reader's repeatable-read snapshot.
 
 ## Checked properties
 
@@ -76,6 +85,9 @@ credential masking, SQLx protocol behavior, TLS, physical database durability
 and planner behavior require their own tests. Cleanup can remain pending
 indefinitely. Availability checks end at the request deadline. Larger machine
 selections, pool sizes and timestamp domains require additional model bounds.
+`Read` models statement admission atomically. Execution duration and timeout
+cancellation are exercised by database tests rather than represented as extra
+TLA+ phases. The existing model and its deliberate mutations remain unchanged.
 
 The SQL guard remains required. A shared restricted database login can inspect
 its own role's sessions through PostgreSQL system catalogs. The application
