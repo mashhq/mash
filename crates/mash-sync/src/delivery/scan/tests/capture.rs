@@ -55,6 +55,7 @@ impl Fixture {
                     sequence: upload.sequence,
                     digest: upload.digest,
                     history_revision: 10,
+                    outcome: mash_silver::ingestion::Outcome::Applied,
                 })
                 .unwrap();
             commands.push(upload.command);

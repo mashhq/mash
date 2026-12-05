@@ -6,11 +6,11 @@ mod reconcile;
 mod stream;
 
 #[derive(FromRow)]
-struct Attempt {
-    scan_id: String,
-    provider: String,
-    source_key: String,
-    stamp: Json<Stamp>,
+pub(super) struct Attempt {
+    pub(super) scan_id: String,
+    pub(super) provider: String,
+    pub(super) source_key: String,
+    pub(super) stamp: Json<Stamp>,
     metadata: Option<Json<Chat>>,
     messages: i64,
 }

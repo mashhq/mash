@@ -15,6 +15,7 @@ pub(super) mod head;
 mod privacy_tests;
 #[cfg(test)]
 mod reconciliation_tests;
+mod rejection;
 mod scans;
 #[cfg(test)]
 mod search_tests;
@@ -63,7 +64,7 @@ async fn accept(
     if sequence.checked_add(1) != Some(next) {
         return Err(AppError::usage("ingestion command is out of sequence"));
     }
-    let changed = commands::apply(connection, identity, &upload.command).await?;
+    let (changed, outcome) = rejection::apply(connection, identity, &upload.command).await?;
     let revision = revision
         .checked_add(i64::from(changed))
         .ok_or_else(|| AppError::usage("history revision exhausted"))?;
@@ -73,8 +74,16 @@ async fn accept(
         digest: upload.digest.clone(),
         history_revision: u64::try_from(revision)
             .map_err(|_| AppError::database_data("negative history revision"))?,
+        outcome,
     };
-    head::update(connection, identity, upload, revision, changed).await?;
+    if matches!(
+        receipt.outcome,
+        mash_silver::ingestion::Outcome::Rejected { .. }
+    ) {
+        head::commit(connection, identity, revision, false).await?;
+    } else {
+        head::update(connection, identity, upload, revision, changed).await?;
+    }
     sqlx::query("UPDATE mash.machines SET ingestion_instance=$3,ingestion_sequence=$4,revision=$5 WHERE group_id=$1 AND node_id=$2")
         .bind(&identity.group_id).bind(&identity.node_id).bind(&upload.instance).bind(next).bind(revision)
         .execute(&mut *connection).await.map_err(database)?;

@@ -59,6 +59,38 @@ early queue pruning and conflicting retries. The focused command
 and all five expected counterexamples. The negative configurations deliberately
 change the model's contract. They complement the Rust boundary regressions.
 
+`RejectedSourceDelivery` covers a conflicting source commit followed by a
+repaired source. `Apply` maps to the outer transaction in
+`history/ingestion.rs` and its savepoint in `history/ingestion/rejection.rs`.
+Reconciliation failure rolls back the savepoint. The outer transaction retains
+the previous canonical contribution, marks the source rejected, removes its
+staging and commits the delivery sequence with an immutable rejection receipt.
+`Replay` returns that receipt after an interrupted response. `Acknowledge` maps
+to the atomic state write in `delivery.rs`; it advances delivery while preserving
+the last successful source checkpoint. `Prune` removes acknowledged command
+files afterward. The client reports the rejection after acknowledgement, so a
+subsequent indexing attempt can read the repaired source.
+
+The model checks atomic rejection, receipt identity, canonical preservation and
+checkpoint ordering. Weak fairness after failures stop establishes completion
+of the repaired source. Three deliberate mutations split rejection from receipt
+persistence, checkpoint a rejected source, or change its replayed outcome. The
+corresponding counterexamples establish that each guard is exercised. The model
+uses two sealed source commits and abstracts parsing, staging chunks and source
+content. It assumes one admitted client and durable file writes. Ordinary
+transport failures retain the queued command until an authenticated matching
+receipt arrives.
+
+The PostgreSQL regression
+`postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects_conflict`
+checks transaction rollback, reopened receipt replay, changed-digest rejection,
+retained history, staging cleanup and repaired-source coverage. The queue test
+`delivery_rejected_source_receipt_survives_crash_without_advancing_source_checkpoint`
+interrupts between acknowledgement persistence and command pruning. The transport
+test `ingestion_transport_acknowledges_durable_rejection_after_lost_response`
+checks identical replay after an ambiguous response and durable acknowledgement
+before surfacing the rejection.
+
 `IngestionForgetting` covers a source already being uploaded when its chat is
 forgotten. `Begin`, `Append` and `Commit` map to the per-machine transactions in
 `history/ingestion/sources.rs` and `history/ingestion/commit.rs`. `Forget` maps to

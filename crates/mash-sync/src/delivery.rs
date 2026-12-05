@@ -9,7 +9,7 @@ use std::{
 };
 
 use mash_model::{AppError, file_lock::FileLock, platform::durable};
-use mash_silver::ingestion::{Command, Receipt, Source, Stamp, Upload};
+use mash_silver::ingestion::{Command, Outcome, Receipt, Source, Stamp, Upload};
 use serde::{Deserialize, Serialize};
 
 mod status;
@@ -50,6 +50,7 @@ struct State {
     acknowledged: u64,
     history_revision: u64,
     last_digest: String,
+    last_outcome: Outcome,
     checkpoints: BTreeMap<String, Stamp>,
 }
 
@@ -92,6 +93,7 @@ impl Queue {
                     acknowledged: 0,
                     history_revision: 0,
                     last_digest: String::new(),
+                    last_outcome: Outcome::Applied,
                     checkpoints: BTreeMap::new(),
                 };
                 write(&path, &state)?;
@@ -288,6 +290,7 @@ impl Queue {
             && receipt.instance == self.state.instance
             && receipt.digest == self.state.last_digest
             && receipt.history_revision == self.state.history_revision
+            && receipt.outcome == self.state.last_outcome
         {
             self.jobs()?;
             return Ok(());
@@ -311,9 +314,11 @@ impl Queue {
             acknowledged: receipt.sequence,
             history_revision: receipt.history_revision,
             last_digest: receipt.digest.clone(),
+            last_outcome: receipt.outcome.clone(),
             checkpoints: self.state.checkpoints.clone(),
         };
         if receipt.sequence == job.last
+            && receipt.outcome == Outcome::Applied
             && let Some(checkpoint) = &job.checkpoint
         {
             next.checkpoints

@@ -19,10 +19,11 @@ async fn fixture(node: &str) -> (HistoryStore, Identity) {
 
 async fn apply(store: &HistoryStore, identity: &Identity, sequence: &mut u64, command: Command) {
     *sequence += 1;
-    store
+    let receipt = store
         .ingest(identity, &upload(*sequence, command))
         .await
         .unwrap();
+    assert_eq!(receipt.outcome, mash_silver::ingestion::Outcome::Applied);
 }
 
 #[tokio::test]
@@ -227,20 +228,100 @@ async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects
             messages: 2,
         },
     );
-    assert!(store.ingest(&identity, &command).await.is_err());
+    // Interrupt after accepting the rejection but before the encompassing
+    // transaction commits. Reopening must still expose the previous state.
+    let before = store.head(&identity).await.unwrap().unwrap();
+    let mut transaction = store.write(&identity).await.unwrap();
+    let interrupted = super::accept(&mut transaction, &identity, &command)
+        .await
+        .unwrap();
+    assert!(matches!(
+        interrupted.outcome,
+        mash_silver::ingestion::Outcome::Rejected { .. }
+    ));
+    transaction.rollback().await.unwrap();
+    assert_eq!(
+        store.head(&identity).await.unwrap().unwrap().revision,
+        before.revision
+    );
+    let receipt = store.ingest(&identity, &command).await.unwrap();
+    assert!(matches!(
+        receipt.outcome,
+        mash_silver::ingestion::Outcome::Rejected { .. }
+    ));
+    assert_eq!(
+        receipt.history_revision,
+        u64::try_from(before.revision).unwrap()
+    );
+    sequence += 1;
+    let reopened = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+        .await
+        .unwrap();
+    assert_eq!(reopened.ingest(&identity, &command).await.unwrap(), receipt);
+    let changed = upload(
+        sequence,
+        Command::CommitSource {
+            attempt: "conflict".into(),
+            messages: 1,
+        },
+    );
+    assert!(reopened.ingest(&identity, &changed).await.is_err());
     assert_eq!(
         store.chat_messages(&identity, "chat").await.unwrap()[1].content,
         "current reading"
     );
+    let staged: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM mash.ingestion_attempts WHERE group_id=$1")
+            .bind(&identity.group_id)
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+    assert_eq!(staged, 0);
+    assert_eq!(
+        store
+            .head(&identity)
+            .await
+            .unwrap()
+            .unwrap()
+            .source_silver
+            .unwrap()
+            .rejected_sources,
+        1
+    );
+    stage_claude(
+        &store,
+        &identity,
+        &mut sequence,
+        "repaired",
+        'c',
+        "current reading",
+    )
+    .await;
     apply(
         &store,
         &identity,
         &mut sequence,
-        Command::AbortSource {
-            attempt: "conflict".into(),
+        Command::CommitSource {
+            attempt: "repaired".into(),
+            messages: 2,
         },
     )
     .await;
+    assert_eq!(
+        store
+            .head(&identity)
+            .await
+            .unwrap()
+            .unwrap()
+            .source_silver
+            .unwrap()
+            .rejected_sources,
+        0
+    );
+    assert_eq!(
+        store.chat_messages(&identity, "chat").await.unwrap()[1].content,
+        "current reading"
+    );
     sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
         .bind(&identity.group_id)
         .execute(&store.pool)

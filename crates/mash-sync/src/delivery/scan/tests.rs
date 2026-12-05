@@ -15,6 +15,7 @@ async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() 
                     sequence: upload.sequence,
                     digest: upload.digest,
                     history_revision: upload.sequence,
+                    outcome: mash_silver::ingestion::Outcome::Applied,
                 })
             },
         ),
