@@ -12,6 +12,8 @@ mod concurrency_tests;
 mod coverage_tests;
 pub(super) mod head;
 #[cfg(test)]
+mod nul_tests;
+#[cfg(test)]
 mod privacy_tests;
 #[cfg(test)]
 mod reconciliation_tests;

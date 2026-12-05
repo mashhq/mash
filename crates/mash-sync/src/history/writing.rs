@@ -1,3 +1,4 @@
+use super::value::{JsonText, analytical, analytical_json, contains_nul};
 use super::{Head, HistoryStore, database, token};
 use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::{AppError, shared::server::Identity};
@@ -104,13 +105,15 @@ pub(super) async fn begin_chat(
         .await
         .map_err(database)?;
     let policy = crate::redaction::Policy::ON;
-    sqlx::query("INSERT INTO mash.chats(group_id,node_id,id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,display_title,display_project,display_repository) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)")
+    sqlx::query("INSERT INTO mash.chats(group_id,node_id,id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,display_title,display_project,display_repository,analytical_nul,parent_chat_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(&chat.id).bind(chat.provider.as_str())
-        .bind(&chat.title).bind(&chat.project).bind(&chat.repository).bind(chat.created_at).bind(chat.updated_at)
-        .bind(chat.enrichment.as_ref().map(Json)).bind(chat.subagent.as_ref().map(Json))
-        .bind(chat.title.as_deref().map(|text| policy.text(text)))
-        .bind(chat.project.as_deref().map(|text| policy.text(text)))
-        .bind(chat.repository.as_deref().map(|text| policy.text(text)))
+        .bind(chat.title.as_deref().map(str::as_bytes)).bind(chat.project.as_deref().map(str::as_bytes)).bind(chat.repository.as_deref().map(str::as_bytes)).bind(chat.created_at).bind(chat.updated_at)
+        .bind(chat.enrichment.as_ref().map(JsonText)).bind(chat.subagent.as_ref().map(JsonText))
+        .bind(chat.title.as_deref().map(|text| analytical(&policy.text(text))))
+        .bind(chat.project.as_deref().map(|text| analytical(&policy.text(text))))
+        .bind(chat.repository.as_deref().map(|text| analytical(&policy.text(text))))
+        .bind(contains_nul(chat)?)
+        .bind(chat.subagent.as_ref().and_then(|subagent| subagent.parent_chat_id.as_deref()))
         .execute(&mut *connection).await.map_err(database)?;
     let mut search_chat = chat.clone();
     search_chat.subagent = None;
@@ -137,14 +140,15 @@ pub(super) async fn write_message(
     policy.tools(&mut display_tools);
     let mut display_attachments = message.attachments.clone();
     policy.attachments(&mut display_attachments);
-    sqlx::query("INSERT INTO mash.messages(group_id,node_id,id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,display_content,display_projection,display_tools,display_attachments,content_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)")
+    sqlx::query("INSERT INTO mash.messages(group_id,node_id,id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,display_content,display_projection,display_tools,display_attachments,content_fingerprint,analytical_nul) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(&message.id).bind(&chat.id)
         .bind(message.ordinal).bind(message.role.as_str()).bind(message.context.parent())
-        .bind(&message.content).bind(&message.projection).bind(message.created_at)
-        .bind(Json(&message.tools)).bind(Json(&message.attachments))
-        .bind(policy.text(&message.content)).bind(policy.projection(&message.projection))
-        .bind(Json(display_tools)).bind(Json(display_attachments))
+        .bind(message.content.as_bytes()).bind(message.projection.as_bytes()).bind(message.created_at)
+        .bind(JsonText(&message.tools)).bind(JsonText(&message.attachments))
+        .bind(analytical(&policy.text(&message.content))).bind(analytical(&policy.projection(&message.projection)))
+        .bind(Json(analytical_json(&display_tools)?)).bind(Json(analytical_json(&display_attachments)?))
         .bind(blake3::hash(message.content.as_bytes()).to_hex().to_string())
+        .bind(message.content.contains('\0') || message.projection.contains('\0') || contains_nul(&message.tools)? || contains_nul(&message.attachments)?)
         .execute(&mut *connection).await.map_err(database)?;
     Ok(())
 }

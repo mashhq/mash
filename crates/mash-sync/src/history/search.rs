@@ -8,6 +8,7 @@ struct SearchRow {
     chat_id: String,
     ordinal: i64,
     role: String,
+    #[sqlx(try_from = "super::value::Utf8")]
     projection: String,
     created_at: Option<i64>,
     context_parent: Option<String>,
@@ -21,7 +22,7 @@ impl HistoryStore {
         message: &str,
         digest: &str,
     ) -> Result<Option<Vec<u8>>, AppError> {
-        sqlx::query_scalar("SELECT a.content FROM mash.attachments a WHERE a.group_id=$1 AND a.node_id=$2 AND a.digest=$4 AND EXISTS(SELECT 1 FROM mash.messages m CROSS JOIN LATERAL jsonb_array_elements(m.attachments) item WHERE m.group_id=a.group_id AND m.node_id=a.node_id AND m.id=$3 AND item->>'digest'=a.digest AND item->>'availability'='retained')")
+        sqlx::query_scalar("SELECT a.content FROM mash.attachments a WHERE a.group_id=$1 AND a.node_id=$2 AND a.digest=$4 AND EXISTS(SELECT 1 FROM mash.messages m CROSS JOIN LATERAL jsonb_array_elements(m.display_attachments) item WHERE m.group_id=a.group_id AND m.node_id=a.node_id AND m.id=$3 AND item->>'digest'=a.digest AND item->>'availability'='retained')")
             .bind(&identity.group_id).bind(&identity.node_id).bind(message).bind(digest)
             .fetch_optional(&self.pool).await.map_err(database)
     }

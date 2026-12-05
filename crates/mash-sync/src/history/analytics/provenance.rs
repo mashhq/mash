@@ -69,3 +69,27 @@ pub(super) async fn revision(
         sources,
     })
 }
+
+pub(super) async fn warnings(
+    connection: &mut PgConnection,
+    group: &str,
+    context: &serde_json::Value,
+) -> Result<Vec<String>, AppError> {
+    let sql = format!(
+        "{SCOPE} SELECT EXISTS(SELECT 1 FROM mash_query_candidate_messages WHERE analytical_nul
+         AND ($2->'selection'->>'text' IS NULL OR ((role='user' OR ($2->'selection'->>'text'='dialogue' AND role='assistant')) AND coalesce(dialogue_text,content)<>''))
+         AND ($2->'selection'->>'start' IS NULL OR created_at_ms>=($2->'selection'->>'start')::bigint OR (created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL))
+         AND ($2->'selection'->>'end' IS NULL OR created_at_ms<($2->'selection'->>'end')::bigint OR (created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL)))"
+    );
+    let has_nul: bool = sqlx::query_scalar(AssertSqlSafe(sql))
+        .bind(group)
+        .bind(Json(context))
+        .fetch_one(connection)
+        .await
+        .map_err(database)?;
+    Ok(if has_nul {
+        vec!["Selected history contains NUL characters. Analytical text displays them as ␀ (U+2400). Canonical transcript and archive values preserve the original bytes.".into()]
+    } else {
+        Vec::new()
+    })
+}

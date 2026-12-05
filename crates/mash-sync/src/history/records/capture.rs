@@ -8,7 +8,9 @@ use records::{
 #[derive(sqlx::FromRow)]
 struct Candidate {
     id: String,
+    #[sqlx(try_from = "crate::history::value::OptionalUtf8")]
     repository: Option<String>,
+    #[sqlx(try_from = "crate::history::value::OptionalUtf8")]
     project: Option<String>,
     fingerprint: String,
 }

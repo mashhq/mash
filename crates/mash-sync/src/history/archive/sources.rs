@@ -2,8 +2,9 @@ use super::{
     format::{Frame, Writer},
     invalid,
 };
+use crate::history::value::JsonText;
 use crate::{AppError, history::database, shared::server::Identity};
-use sqlx::{AssertSqlSafe, PgConnection, types::Json};
+use sqlx::{AssertSqlSafe, PgConnection};
 
 pub(super) async fn export(
     connection: &mut PgConnection,
@@ -11,8 +12,8 @@ pub(super) async fn export(
     writer: &mut Writer,
 ) -> Result<(), AppError> {
     for sql in [
-        "SELECT jsonb_build_object('type','source','source',jsonb_build_object('provider',provider,'key',source_key),'metadata',metadata,'stamp',stamp) FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 ORDER BY provider,source_key",
-        "SELECT jsonb_build_object('type','source_message','source',jsonb_build_object('provider',provider,'key',source_key),'ordinal',ordinal,'message',message) FROM mash.source_messages WHERE group_id=$1 AND node_id=$2 ORDER BY provider,source_key,ordinal",
+        "SELECT json_build_object('type','source','source',json_build_object('provider',provider,'key',source_key),'metadata',metadata,'stamp',stamp) FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 ORDER BY provider,source_key",
+        "SELECT json_build_object('type','source_message','source',json_build_object('provider',provider,'key',source_key),'ordinal',ordinal,'message',message) FROM mash.source_messages WHERE group_id=$1 AND node_id=$2 ORDER BY provider,source_key,ordinal",
         "SELECT jsonb_build_object('type','lineage','source',jsonb_build_object('provider',provider,'key',source_key),'message_id',message_id,'parent_id',parent_id) FROM mash.source_lineage WHERE group_id=$1 AND node_id=$2 ORDER BY provider,source_key,message_id",
         "SELECT jsonb_build_object('type','scan','provider',provider,'interpretation_version',interpretation_version,'authoritative',authoritative,'cutoff_modified_ns',cutoff_modified_ns,'complete',complete) FROM (SELECT DISTINCT ON(provider) * FROM mash.ingestion_scans WHERE group_id=$1 AND node_id=$2 ORDER BY provider,start_sequence DESC) s",
         "SELECT jsonb_build_object('type','rejection','source',jsonb_build_object('provider',provider,'key',source_key),'modified_ns',modified_ns) FROM mash.source_rejections WHERE group_id=$1 AND node_id=$2 ORDER BY provider,source_key",
@@ -38,11 +39,29 @@ pub(super) async fn import(
     // Each fixed projection reads only this typed frame. The authenticated
     // machine scope is bound independently and never accepted from the file.
     let sql = match frame {
-        Frame::Source { .. } => {
-            "INSERT INTO mash.source_contributions(group_id,node_id,provider,source_key,chat_id,metadata,stamp,modified_ns,interpretation_version) SELECT $1,$2,$3#>>'{source,provider}',$3#>>'{source,key}',$3#>>'{metadata,id}',nullif($3->'metadata','null'::jsonb),$3->'stamp',($3#>>'{stamp,modified_ns}')::bigint,($3#>>'{stamp,interpretation_version}')::integer"
+        Frame::Source {
+            source,
+            metadata,
+            stamp,
+        } => {
+            sqlx::query("INSERT INTO mash.source_contributions(group_id,node_id,provider,source_key,chat_id,metadata,stamp,modified_ns,interpretation_version) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
+                .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&source.key)
+                .bind(metadata.as_ref().map(|chat| &chat.id)).bind(metadata.as_ref().map(JsonText))
+                .bind(sqlx::types::Json(stamp)).bind(stamp.modified_ns).bind(i64::from(stamp.interpretation_version))
+                .execute(connection).await.map_err(database)?;
+            return Ok(());
         }
-        Frame::SourceMessage { .. } => {
-            "INSERT INTO mash.source_messages(group_id,node_id,provider,source_key,ordinal,message_id,message) SELECT $1,$2,$3#>>'{source,provider}',$3#>>'{source,key}',($3->>'ordinal')::bigint,$3#>>'{message,id}',$3->'message'"
+        Frame::SourceMessage {
+            source,
+            ordinal,
+            message,
+        } => {
+            sqlx::query("INSERT INTO mash.source_messages(group_id,node_id,provider,source_key,ordinal,message_id,message,attachment_digests) VALUES($1,$2,$3,$4,$5,$6,$7,$8)")
+                .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&source.key)
+                .bind(ordinal).bind(&message.id).bind(JsonText(message))
+                .bind(crate::history::value::attachment_digests(message))
+                .execute(connection).await.map_err(database)?;
+            return Ok(());
         }
         Frame::Lineage { .. } => {
             "INSERT INTO mash.source_lineage(group_id,node_id,provider,source_key,message_id,parent_id) SELECT $1,$2,$3#>>'{source,provider}',$3#>>'{source,key}',$3->>'message_id',$3->>'parent_id'"
@@ -58,7 +77,7 @@ pub(super) async fn import(
     sqlx::query(AssertSqlSafe(sql))
         .bind(&identity.group_id)
         .bind(&identity.node_id)
-        .bind(Json(frame))
+        .bind(JsonText(frame))
         .execute(connection)
         .await
         .map_err(database)?;

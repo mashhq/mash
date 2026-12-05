@@ -72,7 +72,7 @@ impl HistoryStore {
             rows: Vec::new(),
             truncated: false,
             provenance,
-            warnings: Vec::new(),
+            warnings: provenance::warnings(transaction, group, context).await?,
         };
         let mut bytes = serde_json::to_vec(&result)
             .map_err(|_| AppError::internal("analytical result could not be encoded"))?

@@ -57,9 +57,9 @@ pub(super) async fn source(
         .execute(&mut *connection).await.map_err(database)?;
     sqlx::query("INSERT INTO mash.source_contributions(group_id,node_id,provider,source_key,chat_id,metadata,stamp,modified_ns,interpretation_version) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(&staged.provider).bind(&source.key).bind(&metadata.id)
-        .bind(&metadata).bind(&staged.stamp).bind(staged.stamp.modified_ns).bind(i64::from(staged.stamp.interpretation_version))
+        .bind(crate::history::value::JsonText(&metadata.0)).bind(&staged.stamp).bind(staged.stamp.modified_ns).bind(i64::from(staged.stamp.interpretation_version))
         .execute(&mut *connection).await.map_err(database)?;
-    sqlx::query("INSERT INTO mash.source_messages(group_id,node_id,provider,source_key,ordinal,message_id,message) SELECT group_id,node_id,$4,$5,ordinal,message_id,message FROM mash.ingestion_messages WHERE group_id=$1 AND node_id=$2 AND attempt_id=$3")
+    sqlx::query("INSERT INTO mash.source_messages(group_id,node_id,provider,source_key,ordinal,message_id,message,attachment_digests) SELECT group_id,node_id,$4,$5,ordinal,message_id,message,attachment_digests FROM mash.ingestion_messages WHERE group_id=$1 AND node_id=$2 AND attempt_id=$3")
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(&staged.provider).bind(&source.key)
         .execute(&mut *connection).await.map_err(database)?;
     sqlx::query("INSERT INTO mash.source_lineage(group_id,node_id,provider,source_key,message_id,parent_id) SELECT group_id,node_id,$4,$5,message_id,parent_id FROM mash.ingestion_lineage WHERE group_id=$1 AND node_id=$2 AND attempt_id=$3")

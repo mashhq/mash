@@ -63,10 +63,15 @@ database integration tests verify schema agreement. Builds must remain possible
 without access to a developer's private database.
 
 Use native PostgreSQL types for queryable facts, including timestamps, booleans,
-counts, durations and structured metadata. Store message text in PostgreSQL text
-columns using its native storage compression. The one-off migration tool decodes
-the legacy packed-text format. Analytical counts and timing queries
-must avoid loading text columns.
+counts, durations and structured metadata. Store canonical UTF-8 message and chat
+text as `bytea`, with PostgreSQL's native storage compression. Real histories
+contain NUL characters, which PostgreSQL `text` rejects. Opaque canonical tool
+payloads and staged source records use `json`, which preserves escaped NUL.
+Typed reads and portable archives preserve the original strings exactly.
+Maintain masked analytical text alongside these values, representing NUL as
+`␀` (U+2400) and reporting that representation in result warnings. Analytical
+counts and timing queries avoid loading large text values. The one-off migration
+tool decodes the legacy packed-text format.
 
 Scope identities and foreign keys by authenticated group and source machine.
 Preserve stable chat/message IDs, branch ancestry and source provenance through
