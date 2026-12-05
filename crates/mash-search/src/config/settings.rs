@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::IndexDestination;
 use super::document::{Edit, edit, parse_document, with_assistant};
 use crate::AppError;
 use crate::provider::{Provider, ProviderRoots};
@@ -20,11 +19,7 @@ pub struct View {
     revision: String,
     agents: BTreeMap<Provider, Agent>,
     since_days: Option<u32>,
-    destination: IndexDestination,
-    /// Whether a shared server is configured, so history can go to it.
-    shared: bool,
-    /// Agents this machine keeps off the shared server.
-    unshared: Vec<Provider>,
+    server: Option<super::ServerConnection>,
     memory_capture: bool,
     hide_credentials: crate::redaction::Settings,
     /// The dashboard assistant, when the file configures a service for it.
@@ -54,13 +49,8 @@ pub struct Change {
     revision: String,
     agents: BTreeMap<Provider, bool>,
     since_days: Option<u32>,
-    destination: IndexDestination,
     memory_capture: bool,
     hide_credentials: crate::redaction::Settings,
-    /// Agents kept off the shared server. Left out, the list stays as it is;
-    /// a change makes the next publication replace everything sent before.
-    #[serde(default)]
-    unshared: Option<Vec<Provider>>,
     /// Left out, the assistant's settings stay as they are.
     #[serde(default)]
     assistant: Option<Assistant>,
@@ -104,12 +94,7 @@ fn describe(path: &Path, text: &str, detected: &ProviderRoots) -> Result<View, A
         revision: revision(text),
         agents,
         since_days: document.since_days,
-        destination: document.destination,
-        shared: document.shared.is_some(),
-        unshared: document
-            .shared
-            .as_ref()
-            .map_or_else(Default::default, |shared| shared.unshared.clone()),
+        server: document.shared.as_ref().map(super::ServerConnection::from),
         memory_capture: document.records.enabled,
         hide_credentials: document.redaction,
         assistant: document.assistant.map(|assistant| Assistant {
@@ -245,10 +230,8 @@ fn revise(text: &str, change: &Change, detected: &ProviderRoots) -> Result<Strin
         &Edit {
             providers: &providers,
             since_days: change.since_days,
-            destination: change.destination,
             memory_capture: change.memory_capture,
             redaction: change.hide_credentials,
-            unshared: change.unshared.as_deref(),
             assistant: change
                 .assistant
                 .as_ref()
