@@ -1,0 +1,171 @@
+//! Disposable real-router fixtures for client transport and canonical-history tests.
+use super::{App, Identity, admission, configuration, presence, roster, router, shared, store};
+use mash_silver::ingestion::{Command, Receipt, Stamp, Upload};
+use std::{path::Path, sync::Arc};
+
+pub struct Service {
+    pub url: String,
+    pub identity: Identity,
+    pub store: store::Store,
+    task: tokio::task::JoinHandle<()>,
+    sequence: tokio::sync::Mutex<u64>,
+}
+
+impl Service {
+    /// Requires disposable PostgreSQL and Qdrant endpoints in `MASH_TEST_*` variables.
+    pub async fn start(directory: &Path) -> Self {
+        let group = format!("mcp-{}", directory.file_name().unwrap().to_string_lossy());
+        let configuration: configuration::Configuration = toml::from_str(&format!(
+            "version=1\ndatabase_url_env='MASH_TEST_POSTGRES_URL'\n\
+             analytics_database_url_env='MASH_TEST_ANALYTICS_POSTGRES_URL'\n\
+             qdrant_url_env='MASH_TEST_QDRANT_URL'\n\
+             qdrant_grpc_url_env='MASH_TEST_QDRANT_GRPC_URL'\n\
+             data_dir={data:?}\n[views.build]\nrepresentations='lexical-only'\n\
+             [[nodes]]\ngroup_id={group:?}\nnode_id='machine'\ntoken_env='PATH'\n",
+            data = directory.join("service").to_str().unwrap(),
+        ))
+        .unwrap();
+        let members = configuration::members(&configuration);
+        let store = store::initialize(&configuration, &members, false, false, false)
+            .await
+            .unwrap();
+        Self::with_store(
+            store,
+            configuration::identities(&configuration).unwrap(),
+            members[0].clone(),
+        )
+        .await
+    }
+
+    pub async fn with_store(
+        store: store::Store,
+        identities: std::collections::HashMap<blake3::Hash, Identity>,
+        identity: Identity,
+    ) -> Self {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let app = App {
+            activity: shared::activity::Registry::default(),
+            mutation_capacity: 4,
+            store: store.clone(),
+            nodes: roster::Nodes::fixed(identities),
+            live: None,
+            joins: Arc::new(tokio::sync::Semaphore::new(4)),
+            uploads: Arc::new(tokio::sync::Semaphore::new(4)),
+            waiters: Arc::new(tokio::sync::Semaphore::new(admission::MAX_WAITERS)),
+            presence: presence::Presence::default(),
+        };
+        let task = tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
+        Self {
+            url,
+            identity,
+            store,
+            task,
+            sequence: tokio::sync::Mutex::new(0),
+        }
+    }
+
+    pub fn configuration(&self) -> String {
+        format!(
+            "version=1\nproviders={{}}\n[server]\napi_url={:?}\ngroup_id={:?}\nnode_id={:?}\ntoken_env='PATH'\n",
+            self.url, self.identity.group_id, self.identity.node_id,
+        )
+    }
+
+    /// Seed through the current ingestion wire contract, with normal view publication.
+    pub async fn seed(&self, chat: &mash_silver::Chat) {
+        let mut sequence = self.sequence.lock().await;
+        let scan = format!("scan-{sequence}");
+        let attempt = format!("attempt-{sequence}");
+        let version = mash_silver::certificate::INTERPRETATION_VERSION;
+        let source = mash_silver::ingestion::Source::from_native(chat.provider, &chat.source);
+        let mut commands = vec![
+            Command::StartScan {
+                scan: scan.clone(),
+                provider: chat.provider,
+                interpretation_version: version,
+                authoritative: false,
+                cutoff_modified_ns: None,
+            },
+            Command::BeginSource {
+                scan: scan.clone(),
+                attempt: attempt.clone(),
+                source,
+                stamp: Stamp {
+                    size_bytes: 1,
+                    modified_ns: 1,
+                    fingerprint: "fixture".into(),
+                    interpretation_version: version,
+                },
+                chat: Box::new(mash_silver::ingestion::Chat::from_parsed(chat).unwrap()),
+            },
+        ];
+        if let Some(lineage) = &chat.claude_lineage {
+            commands.push(Command::AppendLineage {
+                attempt: attempt.clone(),
+                parents: lineage.clone(),
+            });
+        }
+        let messages: Vec<_> = chat
+            .messages
+            .rows()
+            .unwrap()
+            .map(|message| message.unwrap().into_owned())
+            .collect();
+        for (index, chunk) in messages.chunks(1024).enumerate() {
+            commands.push(Command::AppendMessages {
+                attempt: attempt.clone(),
+                offset: (index * 1024) as u64,
+                messages: chunk.to_vec(),
+            });
+        }
+        commands.push(Command::CommitSource {
+            attempt,
+            messages: messages.len() as u64,
+        });
+        commands.push(Command::FinishScan {
+            scan,
+            complete: true,
+        });
+        for command in commands {
+            *sequence += 1;
+            let upload = Upload::new("fixture-client".into(), *sequence, command).unwrap();
+            let response = reqwest::Client::new()
+                .post(format!("{}/v1/ingestion", self.url))
+                .bearer_auth(std::env::var("PATH").unwrap())
+                .json(&upload)
+                .send()
+                .await
+                .unwrap();
+            let status = response.status();
+            let body = response.text().await.unwrap();
+            assert!(status.is_success(), "{status}: {body}");
+            let receipt: Receipt = serde_json::from_str(&body).unwrap();
+            assert_eq!(receipt.sequence, upload.sequence);
+            assert_eq!(receipt.digest, upload.digest);
+        }
+    }
+
+    pub async fn cleanup(&self) {
+        let url = std::env::var("MASH_TEST_QDRANT_URL").unwrap();
+        for metadata in [true, false] {
+            let collection = mash_app::views::qdrant::collection(&self.identity.group_id, metadata);
+            let response = reqwest::Client::new()
+                .delete(format!("{url}/collections/{collection}"))
+                .send()
+                .await
+                .unwrap();
+            assert!(
+                response.status().is_success()
+                    || response.status() == reqwest::StatusCode::NOT_FOUND
+            );
+        }
+    }
+}
+
+impl Drop for Service {
+    fn drop(&mut self) {
+        self.store.events().stop();
+        self.task.abort();
+    }
+}
