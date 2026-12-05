@@ -24,7 +24,7 @@ impl Shape {
             (Self::Step, 19) => Some(Self::User),
             (Self::Step, 20) => Some(Self::Assistant),
             (Self::Assistant, 7)
-            | (Self::StepMetadata, 1 | 20)
+            | (Self::StepMetadata, 1 | 4 | 8 | 13 | 20 | 24 | 32)
             | (Self::Metadata, 1 | 2 | 8)
             | (Self::Scope, 11) => Some(Self::Leaf),
             (Self::User, 3) => Some(Self::Item),

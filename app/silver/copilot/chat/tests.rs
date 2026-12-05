@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 mod appended;
 mod legacy;
+mod metadata;
 mod parts;
 
 struct Fixture {

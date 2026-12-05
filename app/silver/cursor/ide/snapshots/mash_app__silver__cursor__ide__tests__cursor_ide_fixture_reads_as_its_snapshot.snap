@@ -74,6 +74,9 @@ expression: "mash_silver::snapshot::snapshot(&parsed(&path))"
       "tools": {
         "tool_calls": [
           {
+            "execution": {
+              "status": "completed"
+            },
             "input": {
               "questions": [],
               "title": "Choose mutation metadata"

@@ -6,7 +6,7 @@ use crate::{
     message_context::MessageContext,
     provider::Provider,
     role::Role,
-    tools::Activity,
+    tools::{Activity, Execution},
     {NormalizedMessage, parsers},
 };
 
@@ -196,7 +196,7 @@ pub fn normalize(
     let created_at = timestamp(origin.and_then(|m| m.created_at.as_ref()))?;
     let position = index.to_string();
     let mut messages = Vec::new();
-    for part in parts {
+    for mut part in parts {
         if part.content.trim().is_empty() {
             continue;
         }
@@ -218,6 +218,33 @@ pub fn normalize(
         ];
         if let Some(suffix) = &part.suffix {
             identity.push(suffix);
+        }
+        if part.role == Role::Assistant {
+            part.tools.model = super::metadata::model(origin);
+        }
+        if let Some(metadata) = origin.filter(|_| !part.tools.tool_results.is_empty()) {
+            let status = match proto::Status::try_from(step.status) {
+                _ if part
+                    .tools
+                    .tool_results
+                    .iter()
+                    .any(|result| result.is_error == Some(true)) =>
+                {
+                    Some("error".to_owned())
+                }
+                Ok(proto::Status::Done) => Some("completed".to_owned()),
+                Ok(proto::Status::Error) => Some("error".to_owned()),
+                _ => None,
+            };
+            let execution = Execution::boundaries(
+                status,
+                timestamp(metadata.started_at.as_ref())?,
+                timestamp(metadata.completed_at.as_ref())?,
+            )
+            .present();
+            for result in &mut part.tools.tool_results {
+                result.execution.clone_from(&execution);
+            }
         }
         messages.push(NormalizedMessage {
             attachments: Vec::new(),

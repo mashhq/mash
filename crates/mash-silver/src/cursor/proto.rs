@@ -82,10 +82,20 @@ pub struct Step {
 pub enum StepKind {
     #[prost(message, tag = "1")]
     Assistant(Assistant),
-    #[prost(bytes, tag = "2")]
-    Tool(Vec<u8>),
+    #[prost(message, tag = "2")]
+    Tool(ToolExecution),
     #[prost(bytes, tag = "3")]
     Thinking(Vec<u8>),
+}
+
+#[derive(Clone, PartialEq, Message)]
+pub struct ToolExecution {
+    #[prost(string, tag = "57")]
+    pub call_id: String,
+    #[prost(uint64, optional, tag = "59")]
+    pub started_at: Option<u64>,
+    #[prost(uint64, optional, tag = "60")]
+    pub completed_at: Option<u64>,
 }
 
 #[derive(Clone, PartialEq, Message)]

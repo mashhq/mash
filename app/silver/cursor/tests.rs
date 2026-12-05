@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 
 mod failures;
+mod metadata;
 mod retrieval;
 
 #[derive(Deserialize)]

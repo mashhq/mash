@@ -7,6 +7,7 @@ use serde::de::DeserializeOwned;
 use std::{collections::HashSet, fs::File, io::Read, path::Path};
 
 pub mod discovery;
+mod metadata;
 mod models;
 mod replay;
 pub fn sources(input: Vec<HistorySource>) -> Result<Vec<HistorySource>, AppError> {
@@ -227,11 +228,17 @@ impl Reply {
                     content.push('\n');
                     content.push_str(&tool.narration);
                 }
+                let mut activity =
+                    crate::tools::Activity::call(name, tool.call_id.as_deref(), None);
+                activity.tool_calls[0].execution.clone_from(&tool.execution);
                 self.context(format!("tool:{key}"), Role::Assistant, content)
-                    .tools = crate::tools::Activity::call(name, tool.call_id.as_deref(), None);
+                    .tools = activity;
                 if let Some((content, is_error)) = tool.result {
+                    let mut activity =
+                        crate::tools::Activity::result(tool.call_id.as_deref(), is_error);
+                    activity.tool_results[0].execution = tool.execution;
                     self.context(format!("result:{key}"), Role::Tool, content)
-                        .tools = crate::tools::Activity::result(tool.call_id.as_deref(), is_error);
+                        .tools = activity;
                 }
             }
             models::Piece::Context(text) => {
@@ -261,6 +268,8 @@ fn normalize(
             && !request.is_hidden
             && request.agent.as_ref().is_none_or(models::Agent::copilot);
         let completed_at = request.completed_at();
+        let model = metadata::attribution(&request);
+        let requested = crate::tools::ModelAttribution::requested(request.model_id.as_deref());
         // A prompt VS Code wrote itself is context, not something the person asked.
         let typed = !request.prompt_hidden && !request.is_system_initiated;
         let user = request.message.text();
@@ -305,12 +314,19 @@ fn normalize(
             reply.part(index, part);
         }
         reply.flush();
-        for row in reply.rows {
+        for mut row in reply.rows {
             if row.content.trim().is_empty() {
                 continue;
             }
             let mut identity = vec!["copilot-chat", id, &request.request_id, row.origin];
             identity.extend(row.suffix.as_deref());
+            row.tools.model = if row.role == Role::Assistant {
+                model.clone()
+            } else if row.role == Role::User {
+                requested.clone()
+            } else {
+                None
+            };
             messages.push(NormalizedMessage {
                 attachments: Vec::new(),
                 id: super::super::parsers::stable_id("message", &identity),

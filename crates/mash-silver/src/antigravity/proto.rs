@@ -110,6 +110,16 @@ pub enum Source {
 pub struct StepMetadata {
     #[prost(message, optional, tag = "1")]
     pub created_at: Option<Timestamp>,
+    #[prost(message, optional, tag = "32")]
+    pub started_at: Option<Timestamp>,
+    #[prost(message, optional, tag = "8")]
+    pub completed_at: Option<Timestamp>,
+    #[prost(int32, tag = "11")]
+    pub generator_model: i32,
+    #[prost(message, optional, tag = "13")]
+    pub requested_model: Option<ModelOrAlias>,
+    #[prost(message, optional, tag = "24")]
+    pub model_info: Option<ModelInfo>,
     #[prost(enumeration = "Source", tag = "3")]
     pub source: i32,
     /// The call a tool step answers.
@@ -117,6 +127,25 @@ pub struct StepMetadata {
     pub tool_call: Option<ToolCall>,
     #[prost(message, optional, tag = "20")]
     pub origin: Option<Origin>,
+}
+#[derive(Clone, Message)]
+pub struct ModelOrAlias {
+    #[prost(oneof = "ModelChoice", tags = "1, 2")]
+    pub choice: Option<ModelChoice>,
+}
+#[derive(Clone, PartialEq, prost::Oneof)]
+pub enum ModelChoice {
+    #[prost(int32, tag = "1")]
+    Model(i32),
+    #[prost(int32, tag = "2")]
+    Alias(i32),
+}
+#[derive(Clone, Message)]
+pub struct ModelInfo {
+    #[prost(string, tag = "8")]
+    pub model_name: String,
+    #[prost(string, tag = "12")]
+    pub chat_model_name: String,
 }
 #[derive(Clone, Message)]
 pub struct Origin {

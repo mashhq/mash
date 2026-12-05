@@ -99,6 +99,8 @@ fn set_request(
                 | "response"
                 | "timestamp"
                 | "responseTimestamp"
+                | "modelId"
+                | "result"
                 | "hiddenFromTranscript"
                 | "requestHiddenFromTranscript"
                 | "isHidden"
@@ -117,6 +119,8 @@ fn set_request(
         "timestamp" => request.timestamp = decode(value)?,
         "responseTimestamp" => request.response_timestamp = decode(value)?,
         "modelState" => request.model_state = decode(value)?,
+        "modelId" => request.model_id = decode(value)?,
+        "result" => request.result = decode(value)?,
         "isHidden" => request.is_hidden = if delete { false } else { required(value)? },
         "hiddenFromTranscript" => {
             request.hidden_from_transcript = if delete { false } else { required(value)? }
