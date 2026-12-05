@@ -1,39 +1,21 @@
-use super::*;
+use super::service::Fixture;
+use mash_model::provider::Provider;
 
-#[test]
-fn qdrant_view_returns_structured_tool_calls_and_results() {
-    let root = tempfile::tempdir().unwrap();
-    let provider = root.path().join("provider");
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn service_view_returns_structured_tool_calls_and_results() {
+    let fixture = Fixture::new().await;
+    let provider = fixture.path().join("provider");
     std::fs::create_dir(&provider).unwrap();
     std::fs::write(
         provider.join("tools.jsonl"),
         include_str!("../../fixtures/claude-native-tools-2.1.296.jsonl"),
     )
     .unwrap();
-    let config = root.path().join("node.toml");
-    std::fs::write(&config, format!("version=1\n[providers.claude-code]\nroots=[{}]\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n",
-        toml::Value::String(provider.to_str().unwrap().into()))).unwrap();
-    configure_qdrant(&config);
-    let database = root.path().join("index.sqlite3");
-    let models = root.path().join("no-models");
-    let args = [
-        "--config",
-        config.to_str().unwrap(),
-        "--models-dir",
-        models.to_str().unwrap(),
-        "--db",
-        database.to_str().unwrap(),
-    ];
-    run_json(&[args.as_slice(), &["index"]].concat());
-    let found = run_json(
-        &[
-            args.as_slice(),
-            &["search", "Checking both", "--local", "--unit", "messages"],
-        ]
-        .concat(),
-    );
+    fixture.provider(Provider::ClaudeCode, &provider);
+    fixture.json(&["index"]);
+    let found = fixture.json(&["search", "Checking both", "--unit", "messages"]);
     let id = found["results"][0]["id"].as_str().unwrap().to_owned();
-    let view = run_json(&[args.as_slice(), &["view", &id, "--context", "2"]].concat());
+    let view = fixture.json(&["view", &id, "--context", "2"]);
     let messages = view["messages"].as_array().unwrap();
     let activity = messages
         .iter()
@@ -59,5 +41,5 @@ fn qdrant_view_returns_structured_tool_calls_and_results() {
             .iter()
             .any(|message| message.get("tools").is_none())
     );
-    cleanup_local_gold(&database, "local");
+    fixture.cleanup().await;
 }

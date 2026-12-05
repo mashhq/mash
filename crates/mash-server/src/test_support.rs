@@ -14,15 +14,26 @@ pub struct Service {
 impl Service {
     /// Requires disposable PostgreSQL and Qdrant endpoints in `MASH_TEST_*` variables.
     pub async fn start(directory: &Path) -> Self {
-        Self::configured(directory, None).await
+        Self::configured(directory, None, mash_model::redaction::Policy::ON).await
     }
 
     /// Run dense ingestion against models installed explicitly by the test operator.
     pub async fn start_with_models(directory: &Path, models: &Path) -> Self {
-        Self::configured(directory, Some(models)).await
+        Self::configured(directory, Some(models), mash_model::redaction::Policy::ON).await
     }
 
-    async fn configured(directory: &Path, models: Option<&Path>) -> Self {
+    pub async fn start_with_response_redaction(
+        directory: &Path,
+        policy: mash_model::redaction::Policy,
+    ) -> Self {
+        Self::configured(directory, None, policy).await
+    }
+
+    async fn configured(
+        directory: &Path,
+        models: Option<&Path>,
+        policy: mash_model::redaction::Policy,
+    ) -> Self {
         let group = format!("mcp-{}", directory.file_name().unwrap().to_string_lossy());
         let representations = if models.is_some() {
             "lexical-and-dense"
@@ -34,15 +45,18 @@ impl Service {
              analytics_database_url_env='MASH_TEST_ANALYTICS_POSTGRES_URL'\n\
              qdrant_url_env='MASH_TEST_QDRANT_URL'\n\
              qdrant_grpc_url_env='MASH_TEST_QDRANT_GRPC_URL'\n\
-             data_dir={data:?}\n[views.build]\nrepresentations={representations:?}\n\
+             data_dir={data:?}\n[redaction]\nresponses={responses}\n\
+             [views.build]\nrepresentations={representations:?}\n\
              [[nodes]]\ngroup_id={group:?}\nnode_id='machine'\ntoken_env='PATH'\n",
             data = directory.join("service").to_str().unwrap(),
+            responses = policy.enabled(),
         ))
         .unwrap();
         let members = configuration::members(&configuration);
         let mut store = store::initialize(&configuration, &members, false, false, false)
             .await
-            .unwrap();
+            .unwrap()
+            .with_response_redaction(policy);
         if let Some(models) = models {
             store = store.with_models(models.to_owned());
         }

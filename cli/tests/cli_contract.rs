@@ -23,6 +23,7 @@ mod readiness;
 mod real_models;
 mod redaction;
 mod retrieval;
+mod service;
 mod shared_server;
 mod streaming;
 mod tools;
