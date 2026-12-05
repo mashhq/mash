@@ -43,8 +43,10 @@ def test_native_regions_bound_every_actual_point(snapshot, count, groups):
     svg = chart.to_svg()
     positions = point_positions(svg)
     assert len(positions) == count
-    assert 'aria-label="Grouped chats"' in svg
-    assert 'aria-label="Ungrouped chats"' in svg
+    assert 'aria-label="Grouped items"' in svg
+    assert 'aria-label="Ungrouped items"' in svg
+    if count:
+        assert 'aria-label="Item 0, ' in svg
     assert all(
         math.isfinite(x) and math.isfinite(y) and 0 <= x <= 720 and 0 <= y <= 540
         for x, y in positions.values()
@@ -59,7 +61,9 @@ def test_ungrouped_and_identical_points_remain_visible(snapshot):
     result = region_table(snapshot, 2000, 1)
     result.rows = [[0.0, 0.0, None] for _ in result.rows]
     chart = Chart(result, result.visualization)
-    positions = point_positions(chart.to_svg())
+    svg = chart.to_svg()
+    positions = point_positions(svg)
+    assert 'aria-label="Item 0, Ungrouped"' in svg
     assert len(positions) == 2000
     assert len(set(positions.values())) == 2000
     assert all(0 <= x <= 720 and 0 <= y <= 540 for x, y in positions.values())
