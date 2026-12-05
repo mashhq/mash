@@ -4,7 +4,7 @@ use sqlx::{PgConnection, types::Json};
 
 mod changes;
 mod evidence;
-mod mutation;
+pub(super) mod mutation;
 mod reading;
 mod relations;
 mod revisions;

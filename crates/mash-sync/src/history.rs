@@ -6,6 +6,7 @@ use sqlx::{ConnectOptions, PgPool, Postgres, Transaction};
 use std::{str::FromStr, time::Duration};
 
 mod catalog;
+mod forget;
 mod ingestion;
 mod reading;
 mod records;

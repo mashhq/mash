@@ -24,7 +24,7 @@ impl Store {
         Ok(receipt)
     }
 
-    async fn refresh_search(&self, identity: &Identity) -> Result<(), AppError> {
+    pub(super) async fn refresh_search(&self, identity: &Identity) -> Result<(), AppError> {
         #[cfg(any(test, feature = "test-support"))]
         if self.views_interruption {
             return Err(AppError::internal("injected views certification failure"));

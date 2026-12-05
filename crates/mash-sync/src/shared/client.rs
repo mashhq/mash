@@ -1,6 +1,6 @@
 //! Authenticated pooled HTTP transport and typed read endpoints.
 use super::{Freshness, protocol};
-use crate::{AppError, config::SharedConfig, storage::Message};
+use crate::{AppError, config::SharedConfig};
 use serde::Serialize;
 use std::{sync::LazyLock, time::Duration};
 use tokio::sync::{Semaphore, SemaphorePermit};
