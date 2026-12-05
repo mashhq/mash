@@ -186,3 +186,6 @@ pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
         first_record_issue: None,
     })
 }
+
+#[cfg(test)]
+mod tests;

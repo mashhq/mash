@@ -41,26 +41,20 @@ pub(crate) mod antigravity {
 #[cfg(test)]
 mod codex_store {
     use crate::provider::Provider;
+    use mash_silver::HistorySource;
     pub(crate) use mash_silver::codex_store::*;
-    use mash_silver::{HistorySource, sqlite_source};
-    use rusqlite::Connection;
-    use std::{
-        collections::BTreeSet,
-        path::{Path, PathBuf},
-    };
+    use std::path::Path;
     mod tests;
 }
 #[cfg(test)]
 mod copilot {
-    use crate::{message_context::MessageContext, provider::Provider, role::Role};
+    use crate::provider::Provider;
     use mash_silver::SourceIdentity;
     pub(crate) use mash_silver::copilot::*;
-    use std::{fs::File, path::Path};
+    use std::path::Path;
     mod tests;
     pub(crate) mod chat {
-        use crate::{AppError, provider::Provider, role::Role};
-        pub(crate) use mash_silver::copilot::chat::*;
-        use mash_silver::{Chat, HistorySource};
+        use crate::provider::Provider;
         use std::path::Path;
         mod tests;
     }
@@ -69,17 +63,11 @@ mod copilot {
 pub(crate) mod cursor {
     use crate::provider::Provider;
     pub(crate) use mash_silver::cursor::*;
-    use mash_silver::{Chat, NormalizedMessage};
-    use std::path::Path;
     mod tests;
     pub(crate) mod ide {
         use crate::provider::Provider;
-        use base64::{Engine, engine::general_purpose::STANDARD};
-        use mash_silver::Chat;
         use mash_silver::cursor::ide::models::Root;
-        use mash_silver::cursor::ide::store::Store;
         pub(crate) use mash_silver::cursor::ide::*;
-        use prost::Message;
         use std::path::Path;
         pub(crate) mod tests;
     }
@@ -88,9 +76,7 @@ pub(crate) mod cursor {
 mod opencode {
     use crate::provider::Provider;
     pub(crate) use mash_silver::opencode::*;
-    use mash_silver::sqlite_source;
     use rusqlite::Connection;
-    use std::path::Path;
     mod tests;
 }
 #[cfg(test)]

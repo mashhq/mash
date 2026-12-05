@@ -163,6 +163,12 @@ describe("concerns", () => {
   it("takes everything as news", () => {
     expect(concerns({ node: null, chats: [], all: true, records: true }, "z", "laptop")).toBe(true);
   });
+  it("keeps a node-wide change scoped to that machine even with no chat IDs", () => {
+    const change: Change = { node: "laptop", chats: [], all: true, records: false };
+    expect(concerns(change, "a", "laptop")).toBe(true);
+    expect(concerns(change, "b", "laptop")).toBe(true);
+    expect(concerns(change, "a", "desk")).toBe(false);
+  });
 });
 
 describe("throttle", () => {

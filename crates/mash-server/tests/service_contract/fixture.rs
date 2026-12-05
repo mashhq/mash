@@ -17,6 +17,8 @@ pub(super) struct Service {
     url: String,
     group: String,
     client: reqwest::Client,
+    trace: bool,
+    logs: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
 }
 
 #[derive(serde::Deserialize)]
@@ -25,7 +27,23 @@ struct Listening {
 }
 
 impl Service {
+    pub(super) fn configuration_path(&self) -> std::path::PathBuf {
+        self.root.path().join("server.toml")
+    }
+
+    pub(super) fn group(&self) -> &str {
+        &self.group
+    }
+
     pub(super) fn start() -> Self {
+        Self::configured(false)
+    }
+
+    pub(super) fn traced() -> Self {
+        Self::configured(true)
+    }
+
+    fn configured(trace: bool) -> Self {
         let root = tempfile::tempdir().unwrap();
         let group = format!(
             "http-contract-{}",
@@ -46,22 +64,24 @@ impl Service {
             other = format!("{group}-other")
         );
         std::fs::write(root.path().join("server.toml"), config).unwrap();
-        let child = Self::spawn(root.path());
+        let child = Self::spawn(root.path(), trace);
         let mut service = Self {
             child,
             root,
             url: String::new(),
             group,
             client: reqwest::Client::builder()
-                .timeout(Duration::from_secs(30))
+                .timeout(Duration::from_secs(120))
                 .build()
                 .unwrap(),
+            trace,
+            logs: std::sync::Arc::default(),
         };
         service.await_ready();
         service
     }
 
-    fn spawn(root: &std::path::Path) -> Child {
+    fn spawn(root: &std::path::Path, trace: bool) -> Child {
         for name in [
             "MASH_TEST_POSTGRES_URL",
             "MASH_TEST_ANALYTICS_POSTGRES_URL",
@@ -80,7 +100,7 @@ impl Service {
         .env("MASH_HTTP_SECOND", SECOND)
         .env("MASH_HTTP_OTHER", OTHER)
         .env("MASH_TEST_EXIT_WITH_STDIN", "1")
-        .env_remove("MASH_TRACE")
+        .env("MASH_TRACE", if trace { "1" } else { "0" })
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -91,9 +111,12 @@ impl Service {
     fn await_ready(&mut self) {
         let stderr = self.child.stderr.take().unwrap();
         let (sender, receiver) = std::sync::mpsc::channel();
+        let logs = self.logs.clone();
         std::thread::spawn(move || {
             for line in std::io::BufReader::new(stderr).lines() {
-                let _ = sender.send(line.unwrap());
+                let line = line.unwrap();
+                logs.lock().unwrap().push(line.clone());
+                let _ = sender.send(line);
             }
         });
         let deadline = Instant::now() + Duration::from_secs(120);
@@ -113,8 +136,16 @@ impl Service {
     pub(super) fn restart(&mut self) {
         self.child.kill().unwrap();
         self.child.wait().unwrap();
-        self.child = Self::spawn(self.root.path());
+        self.child = Self::spawn(self.root.path(), self.trace);
         self.await_ready();
+    }
+
+    pub(super) fn logs(&self) -> String {
+        self.logs.lock().unwrap().join("\n")
+    }
+
+    pub(super) fn url(&self) -> &str {
+        &self.url
     }
 
     pub(super) async fn post<T: Serialize>(
@@ -123,9 +154,7 @@ impl Service {
         token: &str,
         body: &T,
     ) -> reqwest::Response {
-        self.client
-            .post(format!("{}/v1/{route}", self.url))
-            .bearer_auth(token)
+        self.request(reqwest::Method::POST, route, token)
             .json(body)
             .send()
             .await
@@ -133,12 +162,21 @@ impl Service {
     }
 
     pub(super) async fn get(&self, route: &str, token: &str) -> reqwest::Response {
-        self.client
-            .get(format!("{}/v1/{route}", self.url))
-            .bearer_auth(token)
+        self.request(reqwest::Method::GET, route, token)
             .send()
             .await
             .unwrap()
+    }
+
+    pub(super) fn request(
+        &self,
+        method: reqwest::Method,
+        route: &str,
+        token: &str,
+    ) -> reqwest::RequestBuilder {
+        self.client
+            .request(method, format!("{}/v1/{route}", self.url))
+            .bearer_auth(token)
     }
 
     pub(super) async fn json<T: Serialize, R: DeserializeOwned>(

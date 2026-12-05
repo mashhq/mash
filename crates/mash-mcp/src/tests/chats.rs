@@ -7,8 +7,10 @@ use super::*;
     reason = "keep the MCP index/discovery/search journey and owned-backend cleanup together"
 )]
 async fn real_models_thread_discovery_and_scoped_messages() {
-    let models = std::env::var_os("MASH_TEST_MODELS_DIR").unwrap();
+    let models = std::path::PathBuf::from(std::env::var_os("MASH_TEST_MODELS_DIR").unwrap());
     let directory = tempfile::tempdir().unwrap();
+    let backend =
+        mash_server::test_support::Service::start_with_models(directory.path(), &models).await;
     let root = directory.path().join("claude");
     std::fs::create_dir(&root).unwrap();
     for id in ["selected", "excluded"] {
@@ -18,19 +20,18 @@ async fn real_models_thread_discovery_and_scoped_messages() {
     std::fs::write(
         &config,
         format!(
-            "version = 1\n[providers.claude-code]\nroots = ['{}']\n[views.query]\nunit = 'messages'\nlimit = 1\n",
+            "{}\n[providers.claude-code]\nroots = ['{}']\n[views.query]\nunit = 'messages'\nlimit = 1\n",
+            backend.configuration().replace("providers={}\n", ""),
             root.display()
         ),
     )
     .unwrap();
-    let qdrant_url = crate::views::local::test_support::configure(&config);
-    let configuration = crate::config::load(Some(&config)).unwrap();
     let server = Mash {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(directory.path().join("index.sqlite3")),
-            models_dir: Some(models.into()),
+            db: None,
+            models_dir: Some(models),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),
         model_work: Arc::new(tokio::sync::Semaphore::new(1)),
@@ -47,7 +48,7 @@ async fn real_models_thread_discovery_and_scoped_messages() {
     let listed = client
         .call_tool(
             CallToolRequestParams::new("list_chats").with_arguments(
-                json!({"local":true,"provider":["claude-code"],"sort":"title"})
+                json!({"provider":["claude-code"],"sort":"title"})
                     .as_object()
                     .unwrap()
                     .clone(),
@@ -63,14 +64,17 @@ async fn real_models_thread_discovery_and_scoped_messages() {
         .iter()
         .find(|thread| thread["chat_id"] == "selected")
         .unwrap();
-    let database = directory.path().join("index.sqlite3");
-    let before = std::fs::read(&database).unwrap();
+    let before = backend
+        .store
+        .head_revision(&backend.identity)
+        .await
+        .unwrap();
     // Search must use existing views even when bronze no longer exists.
     std::fs::remove_dir_all(&root).unwrap();
     let defaults = client
         .call_tool(
             CallToolRequestParams::new("search").with_arguments(
-                json!({"query":"authentication", "local":true})
+                json!({"query":"authentication"})
                     .as_object()
                     .unwrap()
                     .clone(),
@@ -85,7 +89,7 @@ async fn real_models_thread_discovery_and_scoped_messages() {
     let overridden = client
         .call_tool(
             CallToolRequestParams::new("search").with_arguments(
-                json!({"query":"authentication", "local":true,"unit":"chats", "limit":2})
+                json!({"query":"authentication","unit":"chats", "limit":2})
                     .as_object()
                     .unwrap()
                     .clone(),
@@ -95,7 +99,7 @@ async fn real_models_thread_discovery_and_scoped_messages() {
         .unwrap();
     assert_ne!(overridden.is_error, Some(true), "{overridden:?}");
     assert_eq!(overridden.structured_content.unwrap()["unit"], "chats");
-    let found = client.call_tool(CallToolRequestParams::new("search").with_arguments(json!({"query":"authentication", "local":true,"unit":"messages","provider":[selected["provider"]],"chat":[selected["chat_id"]]}).as_object().unwrap().clone())).await.unwrap();
+    let found = client.call_tool(CallToolRequestParams::new("search").with_arguments(json!({"query":"authentication","unit":"messages","provider":[selected["provider"]],"chat":[selected["chat_id"]]}).as_object().unwrap().clone())).await.unwrap();
     assert_ne!(found.is_error, Some(true), "{found:?}");
     let found = found.structured_content.unwrap();
     let results = found["results"].as_array().unwrap();
@@ -105,13 +109,17 @@ async fn real_models_thread_discovery_and_scoped_messages() {
             .iter()
             .all(|message| message["chat_id"] == "selected")
     );
-    assert_eq!(std::fs::read(&database).unwrap(), before);
+    assert_eq!(
+        backend
+            .store
+            .head_revision(&backend.identity)
+            .await
+            .unwrap(),
+        before
+    );
     client.cancel().await.unwrap();
     server.cancel().await.unwrap();
-    let local = crate::views::local::Local::open(&database, &configuration)
-        .await
-        .unwrap();
-    crate::views::local::test_support::cleanup(&local, &qdrant_url).await;
+    backend.cleanup().await;
 }
 
 #[tokio::test]

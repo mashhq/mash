@@ -8,6 +8,33 @@ fn event(kind: &str, body: &str) -> String {
 }
 
 #[test]
+fn real_parser_preserves_history_across_large_lifecycle_envelopes() {
+    use std::io::Write;
+
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("codex.jsonl");
+    let message = r#"{"timestamp":"2026-09-30T00:00:00Z","type":"response_item","payload":{"type":"message","id":"user-1","role":"user","content":[{"type":"input_text","text":"cbioportal canonical history"}]}}"#;
+    std::fs::write(&path, format!("{message}\n")).unwrap();
+    let mut file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+    std::io::Seek::seek(&mut file, std::io::SeekFrom::End(0)).unwrap();
+    let large = event("FileChange", &"x".repeat(crate::MAX_RECORD_BYTES + 1));
+    writeln!(file, "{large}").unwrap();
+    let valid_length = file.metadata().unwrap().len();
+    let parsed = crate::parsers::parse_codex(&path).unwrap().chat.unwrap();
+    assert_eq!(parsed.messages.len(), 1);
+    assert_eq!(
+        parsed.messages.inline()[0].content,
+        "cbioportal canonical history"
+    );
+    file.write_all(&large.as_bytes()[..large.len() - 1])
+        .unwrap();
+    assert!(crate::parsers::parse_codex(&path).is_err());
+    file.set_len(valid_length).unwrap();
+    let recovered = crate::parsers::parse_codex(&path).unwrap().chat.unwrap();
+    assert_eq!(recovered.messages.inline(), parsed.messages.inline());
+}
+
+#[test]
 fn oversized_compaction_replay_preserves_canonical_messages_and_line_numbers() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("replay.jsonl");

@@ -7,6 +7,8 @@ pub struct Service {
     pub url: String,
     pub identity: Identity,
     pub store: store::Store,
+    pub mutations: Arc<tokio::sync::Semaphore>,
+    pub waiters: Arc<tokio::sync::Semaphore>,
     task: tokio::task::JoinHandle<()>,
     sequence: tokio::sync::Mutex<u64>,
 }
@@ -14,15 +16,26 @@ pub struct Service {
 impl Service {
     /// Requires disposable PostgreSQL and Qdrant endpoints in `MASH_TEST_*` variables.
     pub async fn start(directory: &Path) -> Self {
-        Self::configured(directory, None).await
+        Self::configured(directory, None, mash_model::redaction::Policy::ON).await
     }
 
     /// Run dense ingestion against models installed explicitly by the test operator.
     pub async fn start_with_models(directory: &Path, models: &Path) -> Self {
-        Self::configured(directory, Some(models)).await
+        Self::configured(directory, Some(models), mash_model::redaction::Policy::ON).await
     }
 
-    async fn configured(directory: &Path, models: Option<&Path>) -> Self {
+    pub async fn start_with_response_redaction(
+        directory: &Path,
+        policy: mash_model::redaction::Policy,
+    ) -> Self {
+        Self::configured(directory, None, policy).await
+    }
+
+    async fn configured(
+        directory: &Path,
+        models: Option<&Path>,
+        policy: mash_model::redaction::Policy,
+    ) -> Self {
         let group = format!("mcp-{}", directory.file_name().unwrap().to_string_lossy());
         let representations = if models.is_some() {
             "lexical-and-dense"
@@ -34,15 +47,18 @@ impl Service {
              analytics_database_url_env='MASH_TEST_ANALYTICS_POSTGRES_URL'\n\
              qdrant_url_env='MASH_TEST_QDRANT_URL'\n\
              qdrant_grpc_url_env='MASH_TEST_QDRANT_GRPC_URL'\n\
-             data_dir={data:?}\n[views.build]\nrepresentations={representations:?}\n\
+             data_dir={data:?}\n[redaction]\nresponses={responses}\n\
+             [views.build]\nrepresentations={representations:?}\n\
              [[nodes]]\ngroup_id={group:?}\nnode_id='machine'\ntoken_env='PATH'\n",
             data = directory.join("service").to_str().unwrap(),
+            responses = policy.enabled(),
         ))
         .unwrap();
         let members = configuration::members(&configuration);
         let mut store = store::initialize(&configuration, &members, false, false, false)
             .await
-            .unwrap();
+            .unwrap()
+            .with_response_redaction(policy);
         if let Some(models) = models {
             store = store.with_models(models.to_owned());
         }
@@ -61,6 +77,8 @@ impl Service {
     ) -> Self {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
+        let mutations = Arc::new(tokio::sync::Semaphore::new(4));
+        let waiters = Arc::new(tokio::sync::Semaphore::new(admission::MAX_WAITERS));
         let app = App {
             activity: shared::activity::Registry::default(),
             mutation_capacity: 4,
@@ -68,8 +86,8 @@ impl Service {
             nodes: roster::Nodes::fixed(identities),
             live: None,
             joins: Arc::new(tokio::sync::Semaphore::new(4)),
-            uploads: Arc::new(tokio::sync::Semaphore::new(4)),
-            waiters: Arc::new(tokio::sync::Semaphore::new(admission::MAX_WAITERS)),
+            uploads: mutations.clone(),
+            waiters: waiters.clone(),
             presence: presence::Presence::default(),
         };
         let task = tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
@@ -77,6 +95,8 @@ impl Service {
             url,
             identity,
             store,
+            mutations,
+            waiters,
             task,
             sequence: tokio::sync::Mutex::new(0),
         }

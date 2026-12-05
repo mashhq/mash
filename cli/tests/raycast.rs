@@ -96,11 +96,9 @@ fn arguments(command: &Value, fill: &[(&str, &str)]) -> Vec<String> {
         .collect()
 }
 
-fn mash(base: &[String], arguments: &[String]) -> std::process::Output {
-    Command::cargo_bin("mash")
-        .unwrap()
-        .args(base)
-        .args(arguments)
+fn mash(fixture: &super::service::Fixture, arguments: &[String]) -> std::process::Output {
+    fixture
+        .command(&arguments.iter().map(String::as_str).collect::<Vec<_>>())
         .env("MASH_CLIENT", "raycast")
         .output()
         .unwrap()
@@ -109,11 +107,10 @@ fn mash(base: &[String], arguments: &[String]) -> std::process::Output {
 /// Save one memory through the MCP server, the only way to make one, so
 /// `mash memory` has a row to check. It cites the message `cited`, which
 /// says "invoice exports".
-fn remember(base: &[String], cited: &str) {
+fn remember(fixture: &super::service::Fixture, cited: &str) {
     use std::io::{BufRead, Write};
-    let mut server = std::process::Command::new(assert_cmd::cargo::cargo_bin("mash"))
-        .args(base)
-        .arg("mcp")
+    let mut server = fixture
+        .process(&["mcp"])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
@@ -146,22 +143,16 @@ fn remember(base: &[String], cited: &str) {
     server.wait().unwrap();
 }
 
-#[test]
-fn mash_answers_every_command_the_raycast_extension_runs_with_the_fields_it_reads() {
-    let (directory, base) = streaming::indexed();
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mash_answers_every_command_the_raycast_extension_runs_with_the_fields_it_reads() {
+    let fixture = streaming::indexed().await;
     let contract = contract();
-    let found = run_json(
-        &[&base[..], &["search".into(), "invoice exports".into()]]
-            .concat()
-            .iter()
-            .map(String::as_str)
-            .collect::<Vec<_>>(),
-    );
+    let found = fixture.json(&["search", "invoice exports"]);
     let mut message_id = found["results"][0]["matches"][0]["message_id"]
         .as_str()
         .unwrap()
         .to_owned();
-    remember(&base, &message_id);
+    remember(&fixture, &message_id);
     for command in contract["commands"].as_array().unwrap() {
         let name = command["name"].as_str().unwrap();
         let fill = [
@@ -170,11 +161,11 @@ fn mash_answers_every_command_the_raycast_extension_runs_with_the_fields_it_read
             ("node", "another-machine"),
             ("cursor", "another-machine:0"),
         ];
-        let output = mash(&base, &arguments(command, &fill));
+        let output = mash(&fixture, &arguments(command, &fill));
         let printed = String::from_utf8(output.stdout.clone()).unwrap();
-        if command["needs"] == "shared" {
-            // This index has joined no shared one. Mash must still accept the
-            // arguments and say why it cannot answer, in the error's shape.
+        if command["needs"] == "shared" && !output.status.success() {
+            // The requested machine is outside this service's membership.
+            // Keep the released error shape for unavailable machine lookups.
             let error: Value = serde_json::from_slice(&output.stderr)
                 .or_else(|_| serde_json::from_str(&printed))
                 .unwrap_or_else(|_| panic!("{name}: {output:?}"));
@@ -216,7 +207,8 @@ fn mash_answers_every_command_the_raycast_extension_runs_with_the_fields_it_read
         }
     }
     // The extension's calls are told apart in the usage log by its name.
-    let usage = rusqlite::Connection::open(directory.path().join("usage.sqlite3")).unwrap();
+    let usage_path = fixture.json(&["usage", "on"]);
+    let usage = rusqlite::Connection::open(usage_path["path"].as_str().unwrap()).unwrap();
     let named: i64 = usage
         .query_row(
             "SELECT COUNT(*) FROM calls WHERE surface = 'cli' AND client = ?1",
@@ -226,7 +218,7 @@ fn mash_answers_every_command_the_raycast_extension_runs_with_the_fields_it_read
         .unwrap();
     let commands = contract["commands"].as_array().unwrap().len();
     assert_eq!(usize::try_from(named).unwrap(), commands);
-    cleanup_local_gold(&directory.path().join("index.sqlite3"), "local");
+    fixture.cleanup().await;
 }
 
 #[test]

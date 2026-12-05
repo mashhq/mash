@@ -1,6 +1,7 @@
 use super::*;
-use crate::observability::http::{HEADER, TraceId};
+use mash_app::observability::http::{HEADER, TraceId};
 use serde::Deserialize;
+use std::collections::HashSet;
 use tracing::instrument::WithSubscriber;
 
 #[derive(Deserialize)]
@@ -22,58 +23,18 @@ struct TraceSpan {
     outcome: Option<String>,
 }
 
-fn traced_router(dispatcher: tracing::Dispatch) -> Router {
-    let app = App {
-        activity: crate::shared::activity::Registry::default(),
-        mutation_capacity: 1,
-        attachments_dir: None,
-        catalog: std::sync::Arc::new(std::sync::Mutex::new(
-            super::super::sync::open_catalog(&std::env::temp_dir().join(format!(
-                "mash-sync-test-{}-{:?}",
-                std::process::id(),
-                std::thread::current().id()
-            )))
-            .unwrap(),
-        )),
-        store: Store::unavailable(),
-        nodes: crate::roster::Nodes::fixed(HashMap::from([(
-            blake3::hash(FIRST.as_bytes()),
-            Identity {
-                group_id: "group-canary".into(),
-                node_id: "node-canary".into(),
-                generation: "test".into(),
-                dimensions: 2,
-            },
-        )])),
-        live: None,
-        joins: Arc::new(tokio::sync::Semaphore::new(crate::join::CONCURRENT)),
-        uploads: Arc::new(tokio::sync::Semaphore::new(1)),
-        presence: super::super::presence::Presence::default(),
-        waiters: Arc::new(tokio::sync::Semaphore::new(
-            super::super::admission::MAX_WAITERS,
-        )),
-    };
-    router(app).layer(middleware::from_fn(move |request: Request, next: Next| {
-        next.run(request).with_subscriber(dispatcher.clone())
-    }))
-}
-
-// Real authenticated routing and real client transport, without requiring a database.
+// Actual client transport and authenticated production routing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires current server binary and disposable PostgreSQL/Qdrant"]
 async fn concurrent_http_calls_correlate_failures_and_bound_untrusted_metadata() {
-    let (bytes, dispatcher) = crate::observability::test_support::capture();
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!(
-        "http://{}/missing?query-canary",
-        listener.local_addr().unwrap()
-    );
-    let app = traced_router(dispatcher.clone());
-    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let (bytes, dispatcher) = mash_app::observability::test_support::capture();
+    let service = Service::traced();
+    let url = format!("{}/v1/missing?query-canary", service.url());
     let client = reqwest::Client::new();
     let call = |token| {
-        crate::shared::client::response::<crate::storage::Counts>(
+        mash_app::shared::client::response::<serde_json::Value>(
             client.get(&url).bearer_auth(token),
-            crate::shared::client::Endpoint::Freshness,
+            mash_app::shared::client::Endpoint::Freshness,
         )
         .with_subscriber(dispatcher.clone())
     };
@@ -83,9 +44,9 @@ async fn concurrent_http_calls_correlate_failures_and_bound_untrusted_metadata()
 
     // Disabled client tracing sends no ID: the tracing server creates its own.
     assert!(
-        crate::shared::client::response::<crate::storage::Counts>(
+        mash_app::shared::client::response::<serde_json::Value>(
             client.get(&url).bearer_auth(FIRST),
-            crate::shared::client::Endpoint::Freshness,
+            mash_app::shared::client::Endpoint::Freshness,
         )
         .with_subscriber(tracing::subscriber::NoSubscriber::default())
         .await
@@ -121,10 +82,26 @@ async fn concurrent_http_calls_correlate_failures_and_bound_untrusted_metadata()
             .status(),
         StatusCode::NOT_FOUND
     );
-    server.abort();
+    // stderr is drained on a dedicated thread, so wait for all completed spans.
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+    while service
+        .logs()
+        .lines()
+        .filter(|line| line.contains("http_request") && line.contains("close"))
+        .count()
+        < 7
+    {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "missing server traces"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
 
     let output = String::from_utf8(bytes.lock().unwrap().clone()).unwrap();
+    let output = format!("{output}\n{}", service.logs());
     assert_correlated_traces(&output, &duplicate);
+    service.cleanup().await;
 }
 
 fn assert_correlated_traces(output: &str, duplicate: &str) {
@@ -141,7 +118,7 @@ fn assert_correlated_traces(output: &str, duplicate: &str) {
     }
     let spans: Vec<TraceSpan> = output
         .lines()
-        .map(|line| serde_json::from_str::<TraceEvent>(line).unwrap())
+        .filter_map(|line| serde_json::from_str::<TraceEvent>(line).ok())
         .filter(|event| event.fields.message == "close")
         .filter_map(|event| event.span)
         .collect();

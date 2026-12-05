@@ -41,6 +41,8 @@ pub mod snapshot;
 pub mod source;
 pub mod sqlite_source;
 pub mod subagent;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
 pub mod tool_activity;
 pub mod turns;
 
