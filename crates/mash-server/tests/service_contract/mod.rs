@@ -14,6 +14,7 @@ mod fixture;
 mod ingestion;
 mod memory;
 mod native;
+mod restart;
 mod startup;
 mod subagents;
 
