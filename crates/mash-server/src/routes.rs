@@ -9,7 +9,9 @@ use axum::Router;
 /// Every route, and the `OpenAPI` document `aide` derives from the handlers'
 /// own request and answer types.
 pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
-    use aide::axum::routing::{get, post};
+    use aide::axum::routing::{get, post, post_with};
+    use axum::Json;
+    use mash_app::{records, shared::protocol};
     let mut document = aide::openapi::OpenApi {
         info: aide::openapi::Info {
             title: "mash-server".into(),
@@ -29,6 +31,28 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route("/v1/chats", post(list_chats))
         .api_route("/v1/records", post(list_records))
         .api_route("/v1/record", post(get_record))
+        .api_route(
+            "/v1/records/mutate",
+            post_with(super::memory::mutate, |operation| {
+                operation.input::<Json<records::Mutation>>()
+            }),
+        )
+        .api_route("/v1/records/capture", post(super::memory::capture))
+        .api_route("/v1/records/matches", post(super::memory::matches))
+        .api_route("/v1/records/extraction", post(super::memory::extraction))
+        .api_route(
+            "/v1/records/extract",
+            post_with(super::memory::extract, |operation| {
+                operation.input::<Json<records::extraction::Request>>()
+            }),
+        )
+        .api_route("/v1/records/recall", post(super::memory::recall))
+        .api_route(
+            "/v1/forget",
+            post_with(super::mutations::forget, |operation| {
+                operation.input::<Json<protocol::Forget>>()
+            }),
+        )
         .api_route("/v1/catalog", get(catalog))
         .api_route("/v1/chat", post(chat_page))
         .api_route("/v1/view", post(view))

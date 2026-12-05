@@ -52,7 +52,8 @@ pub(super) async fn read(
                 }
                 .await;
                 let result = match result {
-                    Ok(mut messages) => {
+                    Ok(window) => {
+                        let mut messages = window.messages;
                         for message in &mut messages {
                             message.mask_text(|text| store.responses().text(text));
                             store.responses().attachments(&mut message.attachments);

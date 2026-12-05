@@ -24,6 +24,7 @@ pub(super) async fn known(
         )
         .await?;
     let mut records = rows
+        .messages
         .into_iter()
         .find(|m| m.id == input.message_id)
         .ok_or_else(|| {

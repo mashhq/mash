@@ -4,6 +4,7 @@ use axum::{
     Json,
     extract::{Extension, Request, State},
 };
+use futures_util::FutureExt;
 use mash_app::shared::activity::{Kind, Phase, Unit};
 use mash_app::silver::ingestion::{MAX_COMMAND_BYTES, Receipt, Upload};
 use mash_model::AppError;
@@ -27,7 +28,7 @@ pub(super) async fn receive(
             ));
         }
         let body = tokio::time::timeout(
-            std::time::Duration::from_secs(1800),
+            std::time::Duration::from_mins(30),
             axum::body::to_bytes(request.into_body(), MAX_COMMAND_BYTES + 4096),
         )
         .await
@@ -48,7 +49,7 @@ pub(super) async fn receive(
             ));
         }
         progress.phase(Phase::ApplyingSilver, Unit::Records);
-        app.store.ingest(&identity, &upload).await
+        app.store.ingest(&identity, &upload).boxed().await
     })
     .await?;
     Ok(Json(receipt))
