@@ -111,3 +111,46 @@ async fn postgres_history_transactions_scope_and_derive_turns() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_history_safe_columns_preserve_model_attribution() {
+    let store = HistoryStore::open(
+        &std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL"),
+    )
+    .await
+    .unwrap();
+    let identity = Identity {
+        group_id: crate::shared::silver_store::token().unwrap(),
+        node_id: "machine".into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    store.admit(&identity).await.unwrap();
+    let mut message = message("answer", 0, Role::Assistant);
+    message.content = "Use this token: ghp_K9nR2xW7bT4qM8vC6zA3sF5uH1jL0dE9pQ2r".into();
+    message.projection.clone_from(&message.content);
+    message.tools.model = crate::tools::ModelAttribution::observed(Some("example-model"));
+    let mut transaction = store.write(&identity).await.unwrap();
+    replace_chat(&mut transaction, &identity, &chat(), &[message.clone()])
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    let (content, display, model): (String, String, String) = sqlx::query_as("SELECT content,display_content,display_tools->'model'->>'observed' FROM mash.messages WHERE group_id=$1 AND node_id=$2")
+        .bind(&identity.group_id).bind(&identity.node_id).fetch_one(&store.pool).await.unwrap();
+    assert_eq!(content, message.content);
+    assert_eq!(display, crate::redaction::Policy::ON.text(&message.content));
+    assert!(!display.contains("ghp_K9nR2xW7bT4qM8vC6zA3sF5uH1jL0dE9pQ2r"));
+    assert_eq!(model, "example-model");
+    assert_eq!(
+        store.chat_messages(&identity, "chat").await.unwrap()[0]
+            .tools
+            .model,
+        message.tools.model
+    );
+    sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+}

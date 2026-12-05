@@ -94,10 +94,14 @@ pub async fn replace_chat(
         .execute(&mut *connection)
         .await
         .map_err(database)?;
-    sqlx::query("INSERT INTO mash.chats(group_id,node_id,id,provider,title,project,repository,created_at,updated_at,enrichment,subagent) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
+    let policy = crate::redaction::Policy::ON;
+    sqlx::query("INSERT INTO mash.chats(group_id,node_id,id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,display_title,display_project,display_repository) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(&chat.id).bind(chat.provider.as_str())
         .bind(&chat.title).bind(&chat.project).bind(&chat.repository).bind(chat.created_at).bind(chat.updated_at)
         .bind(chat.enrichment.as_ref().map(Json)).bind(chat.subagent.as_ref().map(Json))
+        .bind(chat.title.as_deref().map(|text| policy.text(text)))
+        .bind(chat.project.as_deref().map(|text| policy.text(text)))
+        .bind(chat.repository.as_deref().map(|text| policy.text(text)))
         .execute(&mut *connection).await.map_err(database)?;
     let mut search_chat = chat.clone();
     search_chat.subagent = None;
@@ -112,11 +116,18 @@ pub async fn replace_chat(
         if message.ordinal < 0 || !message.context.valid(&message.id) {
             return Err(AppError::usage("invalid message identity or ordinal"));
         }
-        sqlx::query("INSERT INTO mash.messages(group_id,node_id,id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)")
+        let mut display_tools = message.tools.clone();
+        policy.tools(&mut display_tools);
+        let mut display_attachments = message.attachments.clone();
+        policy.attachments(&mut display_attachments);
+        sqlx::query("INSERT INTO mash.messages(group_id,node_id,id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,display_content,display_projection,display_tools,display_attachments,content_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&message.id).bind(&chat.id)
             .bind(message.ordinal).bind(message.role.as_str()).bind(message.context.parent())
             .bind(&message.content).bind(&message.projection).bind(message.created_at)
             .bind(Json(&message.tools)).bind(Json(&message.attachments))
+            .bind(policy.text(&message.content)).bind(policy.projection(&message.projection))
+            .bind(Json(display_tools)).bind(Json(display_attachments))
+            .bind(blake3::hash(message.content.as_bytes()).to_hex().to_string())
             .execute(&mut *connection).await.map_err(database)?;
         fingerprint.push(message)?;
     }
