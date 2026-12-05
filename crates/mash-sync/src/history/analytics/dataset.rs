@@ -7,6 +7,8 @@ pub struct Dataset {
     pub format_version: u32,
     pub source_revision: String,
     pub sources: Vec<Source>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
     pub chats: Vec<Chat>,
     pub messages: Vec<Message>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
