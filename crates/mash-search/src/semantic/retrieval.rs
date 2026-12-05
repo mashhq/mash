@@ -3,62 +3,12 @@ use super::models::Backend;
 use crate::AppError;
 use crate::observability::retrieval::{Guard, Stage};
 use crate::search_results::{HitKey, hit_key};
-use crate::storage::{SearchHit, Storage};
-use crate::views::config::{Fusion, Options};
+use crate::storage::SearchHit;
+use crate::views::config::Fusion;
 use std::collections::HashMap;
 
 pub(super) struct QuantizedVector {
     pub(super) values: Vec<u8>,
-}
-
-/// Fuse candidates and gather reranking context; inference happens in
-/// `search_ranking::finish`, where a remote worker can be awaited.
-pub fn finish_hybrid(
-    storage: &Storage,
-    query: &str,
-    options: Options,
-    lexical: Vec<SearchHit>,
-    semantic_hits: Vec<SearchHit>,
-) -> Result<crate::search_ranking::Ranked, AppError> {
-    use crate::search_ranking::Ranked;
-    let Options {
-        unit,
-        fusion,
-        ranking,
-        ..
-    } = options;
-    if semantic_hits.is_empty() {
-        let mut lexical = lexical;
-        crate::search_ranking::favour_recent(&mut lexical, fusion);
-        return Ok(Ranked::Finished(crate::search_results::diversify(
-            lexical, unit,
-        )));
-    }
-    let fused = crate::search_results::diversify(fuse(lexical, semantic_hits, unit, fusion), unit);
-    if ranking == crate::views::config::Ranking::Fusion {
-        return Ok(Ranked::Finished(crate::search_ranking::finish_fusion(
-            fused, fusion,
-        )));
-    }
-    let selection = crate::search_ranking::select(fused, unit);
-    let documents =
-        tracing::info_span!("rerank_context", hits = selection.count).in_scope(|| {
-            selection.hits[..selection.count]
-                .iter()
-                .map(|hit| {
-                    let context = storage.view_content(
-                        &hit.id,
-                        2,
-                        crate::storage::MessageContent::SearchProjection,
-                    )?;
-                    Ok(crate::search_results::contextual_document(
-                        hit, query, &context,
-                    ))
-                })
-                .collect::<Result<Vec<_>, AppError>>()
-        })?;
-    crate::search_ranking::Pending::new(query, selection, &documents, unit, fusion)
-        .map(Ranked::Rerank)
 }
 
 pub const SHARED_EMBEDDING_GENERATION: &str = "all-MiniLM-L6-v2:384:i8-cosine:v1";

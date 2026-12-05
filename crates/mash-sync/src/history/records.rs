@@ -6,6 +6,8 @@ mod capture;
 mod changes;
 #[cfg(test)]
 mod concurrency_tests;
+#[cfg(test)]
+mod continuity_tests;
 mod evidence;
 mod extraction;
 #[cfg(test)]

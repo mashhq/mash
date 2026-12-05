@@ -96,3 +96,99 @@ impl From<MessageRecord> for SearchMessage {
         }
     }
 }
+
+impl ChatRecord {
+    /// Masks credentials in the descriptive fields; enrichment derived from a
+    /// masked field is dropped with it.
+    pub fn redact(&mut self, policy: crate::redaction::Policy) {
+        if !policy.enabled() {
+            return;
+        }
+        let mut changed = false;
+        for value in [&mut self.title, &mut self.project, &mut self.repository]
+            .into_iter()
+            .flatten()
+        {
+            let safe = crate::redaction::text(value);
+            changed |= safe != *value;
+            *value = safe;
+        }
+        if changed {
+            self.enrichment = None;
+        }
+        // A label is the agent's task description, which can quote a person;
+        // no enrichment derives from it.
+        if let Some(label) = self
+            .subagent
+            .as_mut()
+            .and_then(|marker| marker.label.as_mut())
+        {
+            *label = crate::redaction::text(label);
+        }
+    }
+
+    /// A canonical subagent marker requires
+    /// a parent other than the chat itself, and bounded descriptive text.
+    pub fn validate_subagent(&self) -> Result<(), crate::AppError> {
+        let Some(marker) = &self.subagent else {
+            return Ok(());
+        };
+        if let Some(parent) = &marker.parent_chat_id {
+            crate::shared::validation::valid_id(parent)?;
+            if *parent == self.id {
+                return Err(crate::AppError::usage("a chat cannot be its own parent"));
+            }
+        }
+        let texts = [&marker.label, &marker.role, &marker.spawn_call_id];
+        if texts.into_iter().flatten().any(|text| text.len() > 4096) {
+            return Err(crate::AppError::usage("subagent marker text is too long"));
+        }
+        Ok(())
+    }
+
+    pub fn validate_enrichment(&self) -> Result<(), crate::AppError> {
+        if let Some(evidence) = &self.enrichment {
+            if !evidence.is_current()
+                || !evidence.matches_metadata_values(
+                    self.title.as_deref(),
+                    self.project.as_deref(),
+                    self.repository.as_deref(),
+                    self.created_at,
+                    self.updated_at,
+                )
+            {
+                return Err(crate::AppError::usage(
+                    "unsupported or invalid silver enrichment evidence",
+                ));
+            }
+            for origin in [&evidence.title, &evidence.project, &evidence.repository] {
+                if let Some(crate::silver::enrichment::Origin::FirstVisibleUserMessage {
+                    message_id,
+                    ..
+                }) = origin
+                {
+                    crate::shared::validation::valid_id(message_id)?;
+                }
+            }
+            if let Some(times) = &evidence.timestamps {
+                for origin in [&times.created_at, &times.updated_at] {
+                    if let Some(crate::silver::enrichment::TimestampOrigin::MessageBoundary {
+                        message_id,
+                        ..
+                    }) = origin
+                    {
+                        crate::shared::validation::valid_id(message_id)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tombstone {
+    pub provider: Provider,
+    pub chat_id: String,
+}

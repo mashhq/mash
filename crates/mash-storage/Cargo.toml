@@ -2,7 +2,7 @@
 name = "mash-storage"
 version.workspace = true
 edition = "2024"
-description = "Mash's silver SQLite index, memory records and the search result types every layer above shares"
+description = "Mash's canonical history, memory and search contracts"
 license = "MIT OR Apache-2.0"
 publish = false
 
@@ -17,16 +17,9 @@ mash-model = { path = "../mash-model" }
 mash-silver = { path = "../mash-silver" }
 aho-corasick = "1.1.5"
 rmcp = { version = "3.4.0", default-features = false, features = ["client", "server", "macros", "transport-io", "transport-child-process"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "sync", "fs", "net", "io-util", "process"] }
-tracing = "0.1"
-tempfile = "3.27.0"
 blake3 = "1.8.5"
 jiff = { version = "1.0.1", default-features = false, features = ["std"] }
 clap = { version = "4.6.1", features = ["derive"] }
-rusqlite = { version = "0.41.0", features = ["bundled", "modern_sqlite", "blob", "functions", "hooks"] }
-rusqlite_migration = "2.7.0"
-prost = "0.14.4"
-zstd = "0.13.3"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }
 schemars = "1.2"
@@ -35,7 +28,6 @@ schemars = "1.2"
 mash-model = { path = "../mash-model", features = ["test-support"] }
 mash-silver = { path = "../mash-silver", features = ["test-support"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
-base64 = "0.22.1"
 
 [lints.rust]
 unsafe_code = "forbid"

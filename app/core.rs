@@ -255,7 +255,7 @@ async fn dispatch(
                 .map(Response::RecallRecords)
         }
         Operation::RecordMutation(request) => {
-            if !request.change.session_quotes().is_empty() {
+            if request.change.has_session_citations() {
                 indexing::run(configuration, IndexRequest::default()).await?;
             }
             crate::shared::client::records::mutate(required_shared(configuration)?, &request)

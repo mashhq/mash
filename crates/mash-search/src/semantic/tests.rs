@@ -1,4 +1,5 @@
 use super::coreml::coreml_sequence_bucket;
+mod replicas;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 use super::coreml::{CoreMlEmbeddingPool, load_coreml_embedding};
 use super::embeddings::EmbeddingGroup;
