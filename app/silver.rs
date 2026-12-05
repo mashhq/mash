@@ -32,7 +32,7 @@ mod tests;
 // that mirrors its adapter so `super::*` still names the code under test.
 #[cfg(test)]
 pub(crate) mod antigravity {
-    use crate::{provider::Provider, role::Role};
+    use crate::provider::Provider;
     pub(crate) use mash_silver::antigravity::*;
     use mash_silver::{Chat, SourceIdentity};
     use std::path::Path;

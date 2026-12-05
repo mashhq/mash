@@ -103,7 +103,7 @@ fn native_dialogue_keeps_identities_and_separates_scope_and_reasoning() {
         parsed.messages.inline()[0].id,
         parsed.messages.inline()[1].id
     );
-    let reasoning = |m: &&mash_silver::NormalizedMessage| m.content.starts_with("[Thinking] ");
+    let reasoning = |m: &&crate::NormalizedMessage| m.content.starts_with("[Thinking] ");
     assert_eq!(parsed.messages.inline().iter().filter(reasoning).count(), 3);
     for message in parsed.messages.inline() {
         let searchable = message.dialogue_text.as_deref().unwrap();

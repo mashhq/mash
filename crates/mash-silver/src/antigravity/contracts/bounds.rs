@@ -12,7 +12,7 @@ fn schema_identity_and_duplicate_wire_fields_fail_explicitly() {
     assert!(rejected.chat.is_none());
     assert_eq!(
         rejected.first_record_issue.unwrap().category,
-        crate::silver::diagnostics::Category::UnsupportedFormat
+        crate::diagnostics::Category::UnsupportedFormat
     );
     writer.pragma_update(None, "user_version", 0).unwrap();
     let mut changed = identity.clone();
