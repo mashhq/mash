@@ -4,6 +4,8 @@ use sqlx::{PgConnection, types::Json};
 
 mod capture;
 mod changes;
+#[cfg(test)]
+mod concurrency_tests;
 mod evidence;
 mod extraction;
 #[cfg(test)]
