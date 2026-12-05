@@ -251,7 +251,6 @@ pub fn render(
         }
         Response::QdrantInstall(value) => json(&mut out, "Qdrant install", value)?,
         Response::QdrantUninstall(value) => json(&mut out, "Qdrant uninstall", value)?,
-        Response::QdrantPrune(value) => json(&mut out, "Qdrant prune", value)?,
         Response::Uninstall(value) => json(&mut out, "Uninstall", value)?,
         Response::ExportSilver(value) => operations::exported(&mut out, value)?,
         Response::ImportSilver(value) => operations::imported(&mut out, value)?,

@@ -84,10 +84,8 @@ pub(crate) enum Component {
     HookTrust,
     Mcp,
     Probe,
-    Index,
     Runtime,
-    /// The local Qdrant search service that indexing and ranked search use.
-    Qdrant,
+    Server,
 }
 
 #[derive(Debug, Serialize)]
@@ -286,7 +284,7 @@ impl Report {
                 .findings
                 .iter()
                 .find(|finding| {
-                    finding.component == Component::Qdrant && finding.state.needs_attention()
+                    finding.component == Component::Server && finding.state.needs_attention()
                 })
                 .and_then(|finding| finding.remediation.clone())
         }) {
@@ -557,19 +555,6 @@ pub(super) fn summary(recorded: &[Agent]) -> Summary {
 }
 
 pub fn help_notice(paths: &super::Paths) -> Option<&'static str> {
-    if resources::index_finding(
-        &paths
-            .db
-            .clone()
-            .unwrap_or_else(super::default_database_path),
-    )
-    .state
-    .needs_attention()
-    {
-        return Some(
-            "Installation warning: the local index is incompatible or unreadable, or an upgrade is unfinished. Run `mash status --installation` for recovery details before indexing or replacing files.",
-        );
-    }
     if resources::setup_needs_attention(paths) {
         return Some(
             "Installation warning: Mash configuration or configured provider roots need attention. Run `mash status --installation` for setup details.",
@@ -585,19 +570,18 @@ pub(super) async fn inspect(
     probe: Option<String>,
     paths: super::Paths,
 ) -> Result<Report, crate::AppError> {
-    let (mut report, qdrant) = crate::blocking(move || {
+    let (mut report, server) = crate::blocking(move || {
         let config = crate::config::load(paths.config.as_deref()).ok();
         let recorded = config
             .as_ref()
             .map_or(&[][..], |config| config.connected_agents.as_slice());
         let mut report = collect(Environment::discover().as_ref(), &agents, recorded);
         report.resources = Some(resources::inspect(&paths));
-        Ok((report, config.map(|config| config.qdrant)))
+        Ok((report, config.and_then(|config| config.shared)))
     })
     .await?;
-    if let (Some(config), Some(resources)) = (qdrant, &mut report.resources) {
-        let observed = crate::views::qdrant::reachability(&config).await;
-        resources.add_qdrant(&observed);
+    if let (Some(config), Some(resources)) = (server, &mut report.resources) {
+        resources.service(crate::shared::freshness(&config).await);
     }
     report.update_summary();
     if let Some(contract) = &probe {
