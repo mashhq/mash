@@ -311,9 +311,11 @@ request and saved definition retain every effective control.
 | `exclude_subagents` | Uses the canonical provider marker |
 | `exclude_repeated_paragraphs` | Removes whitespace-normalized paragraphs of at least 80 characters found in three distinct selected chats, before sampling |
 | `exclude_runtime_notices` | Removes complete standalone `side-sessions-event` notices from analytical text, preserving quoted, fenced and incomplete examples |
+| `acknowledgement_mode` | `keep` by default, `exclude` removes standalone acknowledgements, `context` borrows the preceding selected substantive turn for turn analysis |
 | `exclude_terms`, `exclude_paths` | Transform analysis input while preserving canonical sources |
 | `label_exclude_terms`, `label_exclude_paths` | Filter extracted terms without changing fitting or memberships |
-| `qualification` | `TopicQualification(min_chats=1, min_days=0, min_projects=0, min_weight=0)` |
+| `keyword_diversity` | Lexical keyword diversity from `0` to `1`, default `0`. Higher values favor terms with different tokens while retaining their measured weights |
+| `qualification` | `TopicQualification(min_units=1, min_chats=1, min_days=0, min_projects=0, min_weight=0)` |
 | `focus` | Optional `SemanticFocus(description=..., min_similarity=...)` |
 | `categories` | List of `AnalysisCategory(id=..., name=..., description=..., examples=...)` |
 | `category_threshold` | Minimum category cosine similarity, default `0.35` |
@@ -339,11 +341,29 @@ Unmatched members appear in `unclassified`.
 
 Qualification counts distinct `(source_id, chat_id)` pairs, UTC days and known
 project strings among members with positive scores at least `min_weight`.
+`min_units` counts individual chats or turns, so turn analysis can require several
+supporting turns within one conversation.
 For categories the effective threshold is the greater of `min_weight` and
 `category_threshold`. Each topic reports its counts, status and failure reasons
 in `qualification`. All topics and original scores remain available, including
 excluded topics. Surviving mixture weights are never renormalized.
 `members(topic_id, qualifying_only=False)` also exposes weaker associations.
+
+`other_summary()` reports disjoint modelled counts for qualified, below-support
+and unassigned units, alongside separate upstream filtering and focus exclusions.
+`other_members(reason="all", limit=20)` pages the modelled Other units. Choose
+`reason="acknowledgement_excluded"` or `reason="focus_excluded"` for those source
+references. The summary identifies missing coverage in historical results.
+
+`merge(topic_ids, label="Reviewed theme")` returns a derived result with new run
+identity, requalified support, regenerated charts and recorded merge provenance.
+Mixture weights are summed, assignments are united and supplied-category scores
+use their maximum. Merged word weights aggregate the stored terms, weighted by
+topic support. Their `term_basis` is `merged_stored_terms`. Historical results
+need complete project evidence when a merge must meet `min_projects`.
+Saved report definitions refit their original analysis options on refresh.
+Reapply reviewed merges to each refreshed result using its current topic IDs.
+See [curating topics in Python](../docs/themes.md#curate-topics-in-python) for examples.
 
 For NMF and LDA themes, `representative_units` selects up to three eligible
 examples by cosine similarity between each document's vocabulary vector and

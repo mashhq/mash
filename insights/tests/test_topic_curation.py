@@ -147,6 +147,31 @@ def test_merge_terms_retain_missing_vocabulary_mass_and_report_basis(result):
     assert partial.topics[0].terms == [TopicTerm(term="b", weight=0.25)]
 
 
+def test_merge_applies_keyword_diversity_without_changing_weights(result):
+    result.topics[0].terms = [
+        TopicTerm(term="database", weight=0.4),
+        TopicTerm(term="database migration", weight=0.3),
+    ]
+    result.topics[1].terms = [TopicTerm(term="authentication", weight=0.2)]
+    ordinary = result.merge(["a", "b"], label="Combined")
+    result.provenance.request.controls.keyword_diversity = 0.6
+    diverse = result.merge(["a", "b"], label="Combined")
+    assert ordinary.topics[0].keywords == [
+        "database",
+        "database migration",
+        "authentication",
+    ]
+    assert diverse.topics[0].keywords == [
+        "database",
+        "authentication",
+        "database migration",
+    ]
+    assert {term.term: term.weight for term in ordinary.topics[0].terms} == {
+        term.term: term.weight for term in diverse.topics[0].terms
+    }
+    assert diverse.topic_weights == ordinary.topic_weights
+
+
 def test_multiple_merges_record_lineage_and_derive_run_bound_cursors(result):
     first = result.merge(["a", "b"], label="First")
     second = first.merge([first.topics[0].id, "c"], label="Everything")
@@ -308,6 +333,7 @@ def test_legacy_projects_are_explicit_and_required_project_support_refuses_merge
         del member["project_known"]
     legacy = TopicResult.model_validate(payload)
     merged = legacy.merge(["a", "b"], label="Legacy")
+    assert merged.topics[0].qualification is not None
     assert merged.topics[0].qualification.projects == 0
     assert not merged.topics[0].qualification.projects_complete
     assert any("lower bound" in warning for warning in merged.warnings)
