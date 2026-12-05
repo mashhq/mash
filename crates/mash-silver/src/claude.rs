@@ -6,6 +6,9 @@ use super::messages::{Builder, Messages};
 use crate::AppError;
 use crate::message_context::MessageContext;
 
+#[cfg(test)]
+mod tests;
+
 pub type Lineage = BTreeMap<String, Option<String>>;
 
 /// Whether `candidate` leaves less of `content` searchable than `kept`. No
@@ -58,8 +61,34 @@ fn merge_copy(
     ) {
         projections.insert(message.id.clone(), message.dialogue_text);
     }
-    if previous.tools.is_empty() && !message.tools.is_empty() {
-        tools.insert(message.id, message.tools);
+    let kept = tools.get(&message.id).unwrap_or(&previous.tools);
+    let mut merged = kept.clone();
+    if merged.tool_calls.is_empty() {
+        merged.tool_calls = message.tools.tool_calls;
+    }
+    if merged.tool_results.is_empty() {
+        merged.tool_results = message.tools.tool_results;
+    }
+    if let Some(model) = message.tools.model {
+        let kept_model = merged.model.get_or_insert_default();
+        for (field, kept, incoming) in [
+            ("observed", &mut kept_model.observed, model.observed),
+            ("requested", &mut kept_model.requested, model.requested),
+        ] {
+            if kept.is_some() && incoming.is_some() && *kept != incoming {
+                return Err(AppError::configuration(format!(
+                    "Claude native message identity has conflicting {field} model \
+                     (message {} differs between session files)",
+                    message.id
+                )));
+            }
+            if kept.is_none() {
+                *kept = incoming;
+            }
+        }
+    }
+    if merged != *kept {
+        tools.insert(message.id, merged);
     }
     Ok(())
 }
