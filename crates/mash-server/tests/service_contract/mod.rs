@@ -1,7 +1,11 @@
 mod analytics;
+mod catalog;
+mod context;
+mod events;
 mod fixture;
 mod ingestion;
 mod memory;
+mod native;
 
 use fixture::{FIRST, OTHER, SECOND, Service};
 use mash_app::shared::protocol;

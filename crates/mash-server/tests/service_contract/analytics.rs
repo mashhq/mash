@@ -85,3 +85,44 @@ async fn http_analytics_uses_canonical_history_and_enforces_group_scope() {
     );
     service.cleanup().await;
 }
+
+#[tokio::test]
+#[ignore = "requires current server binary and disposable PostgreSQL/Qdrant"]
+async fn http_typed_counts_preserve_machine_scope_and_reject_sql_fields() {
+    let service = Service::start();
+    ingestion::seed(&service).await;
+    let request = serde_json::json!({
+        "node": "first",
+        "request": {"target":"messages", "group_by":"provider"}
+    });
+    let result: serde_json::Value = service.json("query", SECOND, &request).await;
+    assert_eq!(result["columns"], serde_json::json!(["group_key", "count"]));
+    assert_eq!(
+        result["rows"],
+        serde_json::json!([{"group_key":"codex", "count":3}])
+    );
+    assert_eq!(result["truncated"], false);
+    let other: serde_json::Value = service.json("query", OTHER, &request).await;
+    assert_eq!(other["rows"], serde_json::json!([]));
+    let unavailable = serde_json::json!({"node":"second", "request":{"target":"messages"}});
+    assert_eq!(
+        service.post("query", OTHER, &unavailable).await.status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        service
+            .post("query", "invalid-token", &request)
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let invalid = serde_json::json!({
+        "node": "first",
+        "request": {"target":"messages", "sql":"SELECT 1"}
+    });
+    assert_eq!(
+        service.post("query", FIRST, &invalid).await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    service.cleanup().await;
+}

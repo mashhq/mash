@@ -132,6 +132,15 @@ impl Service {
             .unwrap()
     }
 
+    pub(super) async fn get(&self, route: &str, token: &str) -> reqwest::Response {
+        self.client
+            .get(format!("{}/v1/{route}", self.url))
+            .bearer_auth(token)
+            .send()
+            .await
+            .unwrap()
+    }
+
     pub(super) async fn json<T: Serialize, R: DeserializeOwned>(
         &self,
         route: &str,
