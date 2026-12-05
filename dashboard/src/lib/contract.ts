@@ -830,6 +830,7 @@ export interface components {
          *     One provider message can carry several of each.
          */
         Activity: {
+            model?: components["schemas"]["ModelAttribution"] | null;
             tool_calls?: components["schemas"]["ToolCall"][];
             tool_results?: components["schemas"]["ToolResult"][];
         };
@@ -1289,6 +1290,10 @@ export interface components {
             chat_id: string;
             source_id: string;
         };
+        ChatRef2: {
+            chat_id: string;
+            source_id: string;
+        };
         ChatSubagent: {
             /** Format: uint32 */
             depth?: number | null;
@@ -1628,6 +1633,7 @@ export interface components {
             refresh: components["schemas"]["Refresh"];
             /** @default local */
             scope: components["schemas"]["Scope3"];
+            selection?: components["schemas"]["SnapshotScope"] | null;
             show_legend: boolean;
             sql?: string | null;
             time_zone: string;
@@ -1705,6 +1711,11 @@ export interface components {
             label: string;
             signature: string;
         };
+        /**
+         * @description How the duration was measured. Neither option uses message chronology.
+         * @enum {string}
+         */
+        DurationSource: "provider" | "execution_boundaries";
         /** @enum {string} */
         EmbeddingText: "dialogue" | "title-and-dialogue";
         /** Format: uint32 */
@@ -1770,6 +1781,23 @@ export interface components {
             type: "failed";
         };
         EvidenceUse: ("context" | "report") | "endorsement";
+        /**
+         * @description The provider's execution fields for this invocation. Millisecond precision
+         *     is retained independently of the message's display timestamp.
+         */
+        Execution: {
+            /** Format: int64 */
+            completed_at_ms?: number | null;
+            /** Format: uint64 */
+            duration_ms?: number | null;
+            duration_source?: components["schemas"]["DurationSource"] | null;
+            /** Format: int64 */
+            started_at_ms?: number | null;
+            /** @description Native status vocabulary, retained verbatim for forward compatibility. */
+            status?: components["schemas"]["ExecutionStatus"] | null;
+        };
+        /** @description Known lifecycle states with unrecognized provider states retained verbatim. */
+        ExecutionStatus: string;
         /** @description What a failed request answers with, whatever the route. */
         Failure: {
             error: components["schemas"]["ErrorBody"];
@@ -2460,6 +2488,14 @@ export interface components {
             /** @description Text is retained as a redacted UTF-8 view, never the original secret-bearing bytes. */
             redacted: boolean;
         };
+        /**
+         * @description A response's reported model and the model requested for its enclosing turn.
+         *     Providers may route a request to another model. Missing identities stay absent.
+         */
+        ModelAttribution: {
+            observed?: string | null;
+            requested?: string | null;
+        };
         /** @enum {string} */
         ModelAvailability: "not-required" | "available" | "unavailable";
         /** @description The models the configured service offers, by the names it knows them by. */
@@ -2791,6 +2827,8 @@ export interface components {
             device: string;
             embedding_model?: string | null;
             embedding_recipe?: string | null;
+            /** Format: uint64 */
+            excluded_undated_messages?: number;
             executed_at: string;
             input_fingerprint: string;
             operation: components["schemas"]["Operation"];
@@ -2808,6 +2846,7 @@ export interface components {
             recipe: string;
             request: components["schemas"]["Options"];
             run_id: string;
+            scope?: components["schemas"]["SnapshotScope"] | null;
             snapshot_id: string;
             software: {
                 [key: string]: string;
@@ -2939,13 +2978,17 @@ export interface components {
                 [key: string]: components["schemas"]["Scalar"];
             };
             scope?: components["schemas"]["Scope3"];
+            selection?: components["schemas"]["SnapshotScope"] | null;
             sql: string;
         };
         QueryProvenance: {
+            /** Format: uint64 */
+            excluded_undated_messages?: number;
             executed_at: string;
             parameters: {
                 [key: string]: components["schemas"]["Scalar"];
             };
+            scope?: components["schemas"]["SnapshotScope"] | null;
             snapshot_id: string;
             sources: components["schemas"]["Source2"][];
             sql: string;
@@ -3116,6 +3159,8 @@ export interface components {
         };
         Result: {
             coverage: components["schemas"]["Coverage2"];
+            /** Format: uint64 */
+            excluded_undated_messages?: number;
             /** @constant */
             kind: "preview";
             /**
@@ -3131,6 +3176,7 @@ export interface components {
              *     }
              */
             preparation_changes: components["schemas"]["PreparationChanges"];
+            scope?: components["schemas"]["SnapshotScope"] | null;
             snapshot_id: string;
             sources: components["schemas"]["Source2"][];
             text: components["schemas"]["Text"];
@@ -3139,6 +3185,8 @@ export interface components {
             /** @default [] */
             acknowledgement_excluded: components["schemas"]["PreparedUnit"][];
             coverage: components["schemas"]["Coverage2"];
+            /** Format: uint64 */
+            excluded_undated_messages?: number;
             /** @default [] */
             guidance: components["schemas"]["Guidance"][];
             /** @constant */
@@ -3156,6 +3204,7 @@ export interface components {
              *     }
              */
             preparation_changes: components["schemas"]["PreparationChanges"];
+            scope?: components["schemas"]["SnapshotScope"] | null;
             snapshot_id: string;
             sources: components["schemas"]["Source2"][];
             text: components["schemas"]["Text"];
@@ -3696,6 +3745,32 @@ export interface components {
             schema_version: number;
             silver: components["schemas"]["IdentityState"];
         };
+        SnapshotScope: {
+            /** @default null */
+            agents: components["schemas"]["Provider"][] | null;
+            /** @default null */
+            chats: components["schemas"]["ChatRef2"][] | null;
+            /**
+             * Format: int64
+             * @description Exclusive UTC epoch milliseconds.
+             * @default null
+             */
+            end: number | null;
+            /** @default false */
+            exclude_subagents: boolean;
+            /** @default null */
+            projects: string[] | null;
+            /** @default null */
+            sources: string[] | null;
+            /**
+             * Format: int64
+             * @description Inclusive UTC epoch milliseconds. Undated messages are excluded when bounded.
+             * @default null
+             */
+            start: number | null;
+            /** @default null */
+            turns: components["schemas"]["TurnRef2"][] | null;
+        };
         SnapshotWork: {
             /** Format: uint64 */
             embedding_milliseconds: number;
@@ -4043,6 +4118,7 @@ export interface components {
         ToolCall: {
             /** @description Links results to this call within the chat. */
             call_id?: string | null;
+            execution?: components["schemas"]["Execution"] | null;
             /**
              * @description The provider's arguments, verbatim; a JSON string when the provider
              *     records encoded or free-form arguments.
@@ -4054,6 +4130,7 @@ export interface components {
         /** @description One reported tool result. Its output stays in the entry's content. */
         ToolResult: {
             call_id?: string | null;
+            execution?: components["schemas"]["Execution"] | null;
             /** @description Present only where the provider records an error flag. */
             is_error?: boolean | null;
         };
@@ -4116,6 +4193,11 @@ export interface components {
             role: components["schemas"]["Speaker"];
         };
         TurnRef: {
+            chat_id: string;
+            source_id: string;
+            turn_id: string;
+        };
+        TurnRef2: {
             chat_id: string;
             source_id: string;
             turn_id: string;
