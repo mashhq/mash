@@ -2,61 +2,9 @@
 use super::{ConfigurationStatus, Deserialize, PathBuf, Response, Serialize, semantic, shared};
 #[derive(Debug, Serialize)]
 pub struct IndexResponse {
-    pub(in crate::core) views: Option<crate::views::manifest::Manifest>,
-    pub(in crate::core) rebuild_local_views: bool,
-    pub(in crate::core) silver: crate::silver::certificate::Certificate,
-    pub(in crate::core) indexed_chats: u64,
-    pub(in crate::core) indexed_messages: u64,
-    pub(in crate::core) searchable_messages: u64,
-    pub(in crate::core) scanned_files: u64,
-    pub(in crate::core) malformed_records: u64,
-    pub(in crate::core) record_diagnostics: crate::silver::diagnostics::Diagnostics,
-    pub(in crate::core) changed_messages: u64,
-    pub(in crate::core) removed_messages: u64,
-    pub(in crate::core) unchanged_sources: u64,
-    pub(in crate::core) checkpoint_skipped_sources: u64,
-    pub(in crate::core) tombstoned_sources: u64,
-    pub(in crate::core) purged_chats: u64,
-    pub(in crate::core) committed_batches: u64,
-    pub(in crate::core) discovered_bytes: u64,
-    pub(in crate::core) processed_bytes: u64,
-    pub(in crate::core) full: bool,
-    pub(in crate::core) embeddings: u64,
-    pub(in crate::core) model_inferences: u64,
-    pub(in crate::core) reused_embeddings: u64,
-    /// How many of `model_inferences` the remote worker computed; the local
-    /// model computed the rest.
-    pub(in crate::core) remote_inferences: u64,
-    pub(in crate::core) realized_mode: SearchMode,
-    /// Why semantic search is not current after this pass: embedding failed, so
-    /// the affected messages are searchable by word only until a later pass.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) embedding_error: Option<String>,
-    /// With `[embeddings] accelerated`: the engine that embedded this pass, and
-    /// why it was the CPU when the GPU could not be used.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) embedding_engine: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) embedding_fallback: Option<String>,
-    pub(in crate::core) model_load_milliseconds: u64,
-    pub(in crate::core) storage_setup_milliseconds: u64,
-    pub(in crate::core) ingestion_milliseconds: u64,
-    pub(in crate::core) search_refresh_milliseconds: u64,
-    pub(in crate::core) embedding_milliseconds: u64,
-    /// Time spent waiting on the remote worker, including its start.
-    pub(in crate::core) remote_milliseconds: u64,
+    #[serde(flatten)]
+    pub(in crate::core) summary: mash_sync::delivery::scan::Summary,
     pub(in crate::core) total_milliseconds: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) shared: Option<shared::Publication>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(in crate::core) backfill: Option<BackfillSummary>,
-}
-
-/// What a `--backfill` publication produced.
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct BackfillSummary {
-    pub(crate) id: String,
-    pub(crate) revision: i64,
 }
 
 impl Response {
@@ -96,17 +44,8 @@ impl Response {
 }
 
 impl IndexResponse {
-    /// A retry can help only incomplete silver (a rejected or unfinished
-    /// source), messages left without embeddings, or a pending publication.
-    /// Records skipped from a source whose rest was applied are permanent
-    /// damage, reported but never retried.
     pub(in crate::core) fn needs_retry(&self) -> bool {
-        !self.silver.is_complete()
-            || self.embedding_error.is_some()
-            || self
-                .shared
-                .as_ref()
-                .is_some_and(shared::Publication::is_pending)
+        self.summary.incomplete_scans > 0
     }
 }
 

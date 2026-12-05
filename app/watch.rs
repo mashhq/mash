@@ -154,33 +154,18 @@ pub enum Role {
 /// advisory lock beside the database for as long as it watches. The operating
 /// system releases it when the holder exits or crashes.
 fn lock_path(request: &Request) -> Result<PathBuf, AppError> {
-    let database = request
-        .paths
-        .db
-        .clone()
-        .unwrap_or_else(crate::core::default_database_path);
-    let database = if database.is_relative() {
-        std::env::current_dir()
-            .map_err(|_| AppError::internal("resolve watch database path"))?
-            .join(database)
-    } else {
-        database
-    };
-    let name = database
-        .file_name()
-        .ok_or_else(|| AppError::configuration("database path has no file name"))?
-        .to_os_string();
-    let canonical = std::fs::canonicalize(&database).or_else(|_| {
-        let parent = database.parent().unwrap_or(Path::new("/"));
-        std::fs::create_dir_all(parent)
-            .and_then(|()| std::fs::canonicalize(parent))
-            .map(|parent| parent.join(&name))
-    });
-    let mut lock = canonical
-        .map_err(|_| AppError::configuration("cannot resolve the watched database directory"))?
+    let configuration = crate::config::load(request.paths.config.as_deref())?;
+    let directory = configuration
+        .path
+        .parent()
+        .ok_or_else(|| AppError::configuration("configuration path has no parent directory"))?
+        .join("ingestion");
+    crate::platform::durable::directory(&directory).map_err(AppError::io)?;
+    let mut path = std::fs::canonicalize(directory)
+        .map_err(AppError::io)?
         .into_os_string();
-    lock.push(".watch-lock");
-    Ok(lock.into())
+    path.push(".watch-lock");
+    Ok(path.into())
 }
 
 fn try_lead(path: &Path) -> Result<Option<FileLock>, AppError> {

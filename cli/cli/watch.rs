@@ -59,16 +59,7 @@ pub(super) async fn run(cli: Cli, debounce: u64) -> Result<Response, AppError> {
         );
     };
     let admission = lease.clone();
-    // Watch collects state continuously; publish out of band so a slow
-    // server never blocks the next indexing pass.
-    let mut watch_request = request.clone();
-    if let crate::core::Request {
-        operation: crate::core::Operation::Index(index),
-        ..
-    } = &mut watch_request
-    {
-        index.defer_publication = true;
-    }
+    let watch_request = request.clone();
     let result = crate::watch::run(watch_request.clone(), debounce, shutdown, role, move || {
         let request = watch_request.clone();
         let lease = admission.clone();
