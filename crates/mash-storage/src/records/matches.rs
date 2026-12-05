@@ -2,14 +2,14 @@ use super::{Body, Review, Scope};
 use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Request {
     pub scope: Scope,
     pub body: Body,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Match {
     pub id: String,
     pub revision: i64,
@@ -22,7 +22,7 @@ pub struct Match {
     pub overlap_percent: u32,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Response {
     pub suggestions: Vec<Match>,
     pub scan_limited: bool,
