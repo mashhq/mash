@@ -2,8 +2,9 @@
 
 PostgreSQL is the implemented service foundation. A bounded `pg_duckdb` evaluation
 found compatibility failures and slower execution for its tested month aggregate.
-The next checkpoint measures simpler native PostgreSQL queries through the
-existing protected views. Production cutover follows performance, correctness
+Native query simplification has improved machine aggregates through the existing
+protected views. Duration and text queries remain under investigation. Production
+cutover follows performance, correctness
 and operational acceptance. The user's December 5 requirement makes
 database-managed multi-table transactions mandatory.
 
@@ -74,11 +75,11 @@ timestamp representations. These results prevent transparent integration into
 Mash's accepted PostgreSQL SQL contract. Ordinary forced execution can still fall
 back to PostgreSQL. [Planner implementation](https://github.com/duckdb/pg_duckdb/blob/v1.2.2/src/pgduckdb_hooks.cpp), [arithmetic issue](https://github.com/duckdb/pg_duckdb/issues/1098)
 
-Keep native PostgreSQL execution for the current implementation. Compare the
-existing agent-by-machine query with a simpler parameterized join on the real
-schema-17 rehearsal database, retaining the existing restricted reader and
-authorization views. Measure provenance, warnings and query execution separately.
-Verify exact results before extending a successful change to the full catalogue.
+Keep native PostgreSQL execution for the current implementation. Compare query
+formulations on the real schema-17 rehearsal database, retaining the existing
+restricted reader and authorization views. Measure provenance, warnings and
+query execution separately. Verify exact results before extending a successful
+change to the full catalogue.
 The 51 ms fixture result establishes performance only for its measured selective
 aggregate.
 
@@ -87,15 +88,32 @@ authorization views, source provenance, undated counts and warnings. Exposing
 the existing message machine identifier as `messages.node` and removing the
 redundant sources join reduced the scalar agent-by-machine request from
 2.22–2.57 seconds to 369–423 ms across two repetitions. Results and supporting
-metadata matched exactly. These measurements cover the complete SQL transaction;
-normal SDK/API timing and broader workloads remain acceptance work.
+metadata matched exactly. These measurements cover the complete SQL transaction.
 
-Append `node` to the version-1 logical chats and messages columns. Use that field
-in built-in queries and working-session analysis while preserving source-qualified
-identity joins. Keep the sources join for memory queries whose evidence may lack
-a joined chat. Preserve existing dialogue predicates and saved SQL. This change
-uses the contract's existing additive-column policy and requires no storage or
-authorization migration.
+The implementation appends `node` to the version-1 logical chats and messages
+columns. Built-in queries and working-session analysis use that field while
+preserving source-qualified identity joins. Memory queries whose evidence may
+lack a joined chat retain the sources join. Existing dialogue predicates and
+saved SQL are preserved. This change uses the contract's additive-column policy
+and requires no storage or authorization migration.
+
+A subsequent SDK checkpoint ran all nine catalogue queries over week, month and
+full-history scopes twice, through the real HTTP service. All 54 requests matched
+the preceding schema-17 answers, column types, source revisions, scope, coverage,
+undated counts and warnings. Agent-by-machine requests improved as follows.
+
+| Scope | Previous SDK range | SDK range with direct machine columns |
+| --- | --- | --- |
+| Month | 2.34–2.43 seconds | 454–505 ms |
+| Full history | 11.18–13.98 seconds | 563–687 ms |
+
+The working-session SDK method returned 109 week-scoped rows in 608 ms and matched
+its previous source-join formulation. Two repetitions provide a checkpoint, with
+tail latency and concurrent load requiring further measurement. Month tool-duration
+queries still took 2.11–2.26 seconds and literal-text queries 8.08–8.10 seconds.
+Full-history turn duration took 18.48–18.53 seconds, tool duration 7.89–11.29 seconds,
+and literal-text queries 13.59–30.76 seconds. Current execution plans will determine
+the next optimization, preserving each query's result and selection semantics.
 
 ### 1. Query execution and authorization
 
@@ -164,10 +182,10 @@ boundary and preserved source inventory.
 
 The current PostgreSQL rehearsal has migrated approximately 1.619 million
 messages across four machines, with independent canonical archive parity after
-the compact-metadata migration. The limited two-repetition SDK checkpoint still
+the compact-metadata migration. The preceding two-repetition SDK checkpoint
 showed month-query outliers around 2–9 seconds and full-history outliers up to
-34 seconds. Those observations motivate the extension evaluation. They establish
-the baseline workload and carry no extension speed claim.
+34 seconds. The newer machine-column checkpoint above records the implemented
+improvement and remaining slow queries.
 
 ## Architecture
 
