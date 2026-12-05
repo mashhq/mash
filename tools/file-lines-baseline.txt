@@ -4,14 +4,13 @@
 611 app/core/installation.rs
 553 app/core/installation/clients.rs
 701 app/core/qdrant.rs
-618 app/core/search.rs
 784 app/remote.rs
-532 cli/cli.rs
+509 cli/cli.rs
 821 crates/mash-dash/src/assistant.rs
 1276 crates/mash-dash/src/assistant/lookups.rs
 538 crates/mash-fleet/src/inventory.rs
 522 crates/mash-mcp/src/guidance.rs
-816 crates/mash-mcp/src/lib.rs
+793 crates/mash-mcp/src/lib.rs
 501 crates/mash-search/src/views/materialize.rs
 1136 crates/mash-search/src/views/qdrant/api.rs
 604 crates/mash-search/src/views/qdrant/views.rs

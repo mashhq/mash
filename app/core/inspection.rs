@@ -110,12 +110,3 @@ pub(super) async fn chat_attachment(
         .attachments(std::slice::from_mut(&mut file.attachment));
     Ok(file)
 }
-
-pub(super) async fn qdrant_unavailable(
-    _configuration: &ResolvedConfig,
-    _database: &std::path::Path,
-    error: AppError,
-    _next_step: &str,
-) -> AppError {
-    error
-}

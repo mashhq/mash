@@ -3,6 +3,7 @@ use super::{Admission, Duration, Semaphore};
 pub enum Endpoint {
     Freshness,
     Search,
+    SearchTyping,
     Fingerprints,
     Chats,
     Records,
@@ -44,6 +45,7 @@ impl Endpoint {
         match self {
             Self::Freshness => "freshness",
             Self::Search => "search",
+            Self::SearchTyping => "search/typing",
             Self::Fingerprints => "fingerprints",
             Self::Chats => "chats",
             Self::Records => "records",
@@ -84,7 +86,7 @@ impl Endpoint {
         } else if matches!(self, Self::Query) {
             // The server runs a bounded query; leave room for its 30s budget.
             Duration::from_secs(35)
-        } else if matches!(self, Self::Search | Self::Freshness) {
+        } else if matches!(self, Self::Search | Self::SearchTyping | Self::Freshness) {
             // Exact vector retrieval over a full node can take nearly two
             // seconds before network transit and typed response decoding.
             // Freshness counts each node's silver through its indexes.
