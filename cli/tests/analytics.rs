@@ -1,109 +1,187 @@
 use super::*;
+use mash_model::{
+    message_context::MessageContext, provider::Provider, role::Role, tools::Activity,
+};
+use mash_server::test_support::Service;
+use mash_silver::{Chat, NormalizedMessage, SourceIdentity};
+use serde_json::json;
 
-#[test]
-fn analytics_plan_cli_loads_only_requested_tables_and_rejects_unknown_tables() {
+async fn fixture() -> (tempfile::TempDir, Service) {
     let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join("silver.sqlite3");
-    let config = directory.path().join("config.toml");
-    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
-    let storage = mash_app::storage::Storage::open(&database).unwrap();
-    storage.connection.execute_batch("INSERT INTO chats(id,provider,title) VALUES('chat','codex','Example');
-        INSERT INTO messages(id,chat_id,ordinal,role,content_packed) VALUES('message','chat',0,'user','hello');").unwrap();
-    let args = [
-        "--config",
-        config.to_str().unwrap(),
-        "--db",
-        database.to_str().unwrap(),
-        "query",
-        "--analytics-plan",
-    ];
-    let output = Command::cargo_bin("mash")
-        .unwrap()
-        .args(args)
-        .write_stdin(r#"{"tables":["chats"],"selection":null}"#)
-        .assert()
-        .success()
-        .get_output()
-        .stdout
-        .clone();
-    let result: serde_json::Value = serde_json::from_slice(&output).unwrap();
-    assert_eq!(result["chats"].as_array().unwrap().len(), 1);
-    assert_eq!(result["messages"], serde_json::json!([]));
-    assert_eq!(
-        result["loaded_tables"],
-        serde_json::json!(["sources", "chats"])
-    );
-    Command::cargo_bin("mash")
-        .unwrap()
-        .args(args)
-        .write_stdin(r#"{"tables":["provider_files"]}"#)
-        .assert()
-        .failure();
-    Command::cargo_bin("mash")
-        .unwrap()
-        .args(args)
-        .arg("--analytics-source")
-        .write_stdin(r#"{"tables":["chats"]}"#)
-        .assert()
-        .failure();
+    let service = Service::start(directory.path()).await;
+    std::fs::write(directory.path().join("node.toml"), service.configuration()).unwrap();
+    let messages = [
+        ("user-message", Role::User, "hello", Some(100)),
+        ("tool-message", Role::Tool, "output", Some(101)),
+        ("assistant-message", Role::Assistant, "reply", None),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(
+        |(ordinal, (id, role, content, created_at))| NormalizedMessage {
+            id: id.into(),
+            ordinal: i64::try_from(ordinal).unwrap(),
+            context: MessageContext::Linear,
+            dialogue_text: (role == Role::Tool).then(String::new),
+            role,
+            content: content.into(),
+            created_at,
+            attachments: Vec::new(),
+            tools: Activity::default(),
+        },
+    )
+    .collect::<Vec<_>>();
+    service
+        .seed(&Chat {
+            id: "chat".into(),
+            provider: Provider::Codex,
+            source: SourceIdentity::file("analytics-fixture"),
+            claude_lineage: None,
+            origin: mash_silver::subagent::Origin::default(),
+            title_origin: None,
+            timestamp_origins: None,
+            project: None,
+            repository: None,
+            title: Some("Example".into()),
+            created_at: Some(100),
+            updated_at: Some(101),
+            messages: messages.into(),
+        })
+        .await;
+    (directory, service)
 }
 
-#[test]
-fn analytics_selected_cli_reads_dialogue_and_preserves_chat_identity() {
-    let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join("silver.sqlite3");
-    let config = directory.path().join("config.toml");
-    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
-    let storage = mash_app::storage::Storage::open(&database).unwrap();
-    storage.connection.execute_batch("INSERT INTO chats(id,provider,title) VALUES('chat','codex','Example');
-        INSERT INTO messages(id,chat_id,ordinal,role,content_packed) VALUES
-        ('user-message','chat',0,'user','hello'),('assistant-message','chat',1,'assistant','reply');").unwrap();
-    let output = Command::cargo_bin("mash")
-        .unwrap()
+fn command(directory: &Path) -> Command {
+    let mut command = Command::cargo_bin("mash").unwrap();
+    command
+        .arg("--config")
+        .arg(directory.join("node.toml"))
+        .arg("--models-dir")
+        .arg(directory.join("absent-models"));
+    command
+}
+
+fn insights(directory: &Path, request: &Value) -> Value {
+    let output = command(directory)
+        .args(["query", "--insights-request"])
+        .write_stdin(serde_json::to_string(request).unwrap())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn analytics_cli_queries_postgres_with_bounded_read_only_results() {
+    let (directory, service) = fixture().await;
+    let result = insights(
+        directory.path(),
+        &json!({
+            "operation":"query",
+            "sql":"SELECT count(*) AS prompts FROM messages WHERE role=$role",
+            "parameters":{"role":"user"}
+        }),
+    );
+    assert_eq!(result["rows"], json!([[1]]));
+    assert_eq!(result["truncated"], false);
+    assert_ne!(
+        result["provenance"]["source_revision"].as_str().unwrap(),
+        ""
+    );
+    let limited = command(directory.path())
         .args([
-            "--config",
-            config.to_str().unwrap(),
-            "--db",
-            database.to_str().unwrap(),
             "query",
-            "--analytics-selection",
+            "--sql",
+            "SELECT id FROM messages ORDER BY id",
+            "--limit",
+            "1",
         ])
-        .write_stdin(r#"{"text":"user"}"#)
-        .assert()
-        .success()
-        .get_output()
-        .stdout
-        .clone();
-    let result: serde_json::Value = serde_json::from_slice(&output).unwrap();
+        .output()
+        .unwrap();
+    assert!(limited.status.success());
+    let limited: Value = serde_json::from_slice(&limited.stdout).unwrap();
+    assert_eq!(limited["rows"].as_array().unwrap().len(), 1);
+    assert_eq!(limited["truncated"], true);
+    for sql in ["DELETE FROM messages", "SELECT * FROM mash.messages"] {
+        let rejected = command(directory.path())
+            .args(["query", "--sql", sql])
+            .output()
+            .unwrap();
+        assert!(!rejected.status.success());
+    }
+    let rejected = command(directory.path())
+        .args([
+            "query",
+            "--sql",
+            "SELECT count(*) FROM messages",
+            "--node",
+            "other",
+        ])
+        .output()
+        .unwrap();
+    assert!(!rejected.status.success());
+    let after = insights(
+        directory.path(),
+        &json!({
+            "operation":"query", "sql":"SELECT count(*) FROM messages"
+        }),
+    );
+    assert_eq!(after["rows"], json!([[3]]));
+    assert!(!directory.path().join("absent-models").exists());
+    service.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn analytics_selected_cli_reads_dialogue_and_preserves_chat_identity() {
+    let (directory, service) = fixture().await;
+    let result = insights(
+        directory.path(),
+        &json!({
+            "operation":"source", "selection":{"text":"user"}
+        }),
+    );
     assert_eq!(result["chats"][0]["id"], "chat");
     assert_eq!(result["messages"].as_array().unwrap().len(), 1);
     assert_eq!(result["messages"][0]["id"], "user-message");
+    assert_eq!(result["messages"][0]["content"], "hello");
     assert_eq!(
         result["messages"][0]["source_id"],
         result["sources"][0]["id"]
     );
+    let selected = insights(
+        directory.path(),
+        &json!({
+            "operation":"source", "selection":{"start":101,"end":102}
+        }),
+    );
+    assert_eq!(selected["messages"].as_array().unwrap().len(), 1);
+    assert_eq!(selected["messages"][0]["id"], "tool-message");
+    assert_eq!(selected["messages"][0]["role"], "tool");
+    assert_eq!(selected["scope"]["start"], 101);
+    assert_eq!(selected["excluded_undated_messages"], 1);
+    assert_eq!(selected["source_revision"], result["source_revision"]);
+    service.cleanup().await;
 }
 
 #[test]
 fn analytics_embeddings_cli_rejects_empty_input_before_models() {
     let directory = tempfile::tempdir().unwrap();
-    let config = directory.path().join("config.toml");
-    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
-    let output = Command::cargo_bin("mash")
-        .unwrap()
-        .args([
-            "--config",
-            config.to_str().unwrap(),
-            "query",
-            "--analytics-embeddings",
-        ])
-        .write_stdin(r#"{"texts":[],"device":"cpu"}"#)
-        .assert()
-        .failure()
-        .get_output()
-        .stderr
-        .clone();
-    let result: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    std::fs::write(
+        directory.path().join("node.toml"),
+        "version=1\nproviders={}\n",
+    )
+    .unwrap();
+    let output = command(directory.path())
+        .args(["query", "--insights-request"])
+        .write_stdin(r#"{"operation":"embeddings","texts":[],"device":"cpu"}"#)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let result: Value = serde_json::from_slice(&output.stderr).unwrap();
     assert_eq!(result["error"]["kind"], "usage");
     assert!(
         result["error"]["message"]
@@ -111,70 +189,52 @@ fn analytics_embeddings_cli_rejects_empty_input_before_models() {
             .unwrap()
             .contains("nonempty texts")
     );
+    assert!(!directory.path().join("absent-models").exists());
 }
 
-#[test]
-fn analytics_scope_cli_reads_all_roles_and_bounded_selection() {
-    let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join("silver.sqlite3");
-    let config = directory.path().join("config.toml");
-    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
-    let storage = mash_app::storage::Storage::open(&database).unwrap();
-    storage.connection.execute_batch("INSERT INTO chats(id,provider,title) VALUES('chat','codex','Example');
-        INSERT INTO messages(id,chat_id,ordinal,role,content_packed,created_at) VALUES
-        ('user-message','chat',0,'user','hello',100),('tool-message','chat',1,'tool','output',101);").unwrap();
-    let output = Command::cargo_bin("mash")
-        .unwrap()
-        .args([
-            "--config",
-            config.to_str().unwrap(),
-            "--db",
-            database.to_str().unwrap(),
-            "query",
-            "--analytics-scope",
-        ])
-        .write_stdin(r#"{"start":101,"end":102}"#)
-        .assert()
-        .success()
-        .get_output()
-        .stdout
-        .clone();
-    let result: serde_json::Value = serde_json::from_slice(&output).unwrap();
-    assert_eq!(result["messages"].as_array().unwrap().len(), 1);
-    assert_eq!(result["messages"][0]["role"], "tool");
-    assert_eq!(result["scope"]["start"], 101);
-}
-
-#[test]
-fn analytics_source_cli_reads_complete_silver_without_models() {
-    let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join("silver.sqlite3");
-    let config = directory.path().join("config.toml");
-    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
-    let storage = mash_app::storage::Storage::open(&database).unwrap();
-    storage.connection.execute_batch("INSERT INTO chats(id,provider,title) VALUES('chat','codex','Example');
-        INSERT INTO messages(id,chat_id,ordinal,role,content_packed) VALUES('message','chat',0,'user','hello');").unwrap();
-    let base = [
-        "--config",
-        config.to_str().unwrap(),
-        "--db",
-        database.to_str().unwrap(),
-    ];
-    let result = run_json(&[base.as_slice(), &["query", "--analytics-source"]].concat());
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn analytics_source_cli_reads_complete_service_history_without_models() {
+    let (directory, service) = fixture().await;
+    let result = insights(directory.path(), &json!({"operation":"source"}));
     assert_eq!(result["format_version"], 1);
     assert_eq!(result["chats"].as_array().unwrap().len(), 1);
+    assert_eq!(result["messages"].as_array().unwrap().len(), 3);
     assert_eq!(result["messages"][0]["content"], "hello");
+    let revision = insights(directory.path(), &json!({"operation":"revision"}));
+    assert_eq!(result["source_revision"], revision["source_revision"]);
     for conflicting in [
         vec!["--sql", "SELECT 1"],
         vec!["--limit", "1"],
         vec!["--request", "{}"],
+        vec!["--node", "machine"],
     ] {
-        Command::cargo_bin("mash")
-            .unwrap()
-            .args(base)
-            .args(["query", "--analytics-source"])
+        let output = command(directory.path())
+            .args(["query", "--insights-request"])
             .args(conflicting)
-            .assert()
-            .failure();
+            .write_stdin(r#"{"operation":"source"}"#)
+            .output()
+            .unwrap();
+        assert_eq!(error_kind(&output), "usage");
+    }
+    assert!(!directory.path().join("absent-models").exists());
+    service.cleanup().await;
+}
+
+#[test]
+fn analytics_cli_rejects_retired_snapshot_flags() {
+    for flag in [
+        "--analytics-plan",
+        "--analytics-source",
+        "--analytics-selection",
+        "--analytics-scope",
+        "--analytics-embeddings",
+    ] {
+        let output = Command::cargo_bin("mash")
+            .unwrap()
+            .args(["query", flag])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(error_kind(&output), "usage");
     }
 }

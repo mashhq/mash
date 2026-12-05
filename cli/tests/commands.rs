@@ -88,20 +88,13 @@ fn retired_worker_entry_points_are_usage_errors() {
 }
 
 #[test]
-fn built_in_views_flags_replace_gold_flags_without_aliases() {
-    for (binary, prefix, current, retired) in [
-        (
-            "mash",
-            vec!["index"],
-            "--rebuild-local-views",
-            "--rebuild-local-gold",
-        ),
-        ("mash-server", vec![], "--replay-views", "--replay-gold"),
-        ("mash-server", vec![], "--activate-views", "--activate-gold"),
+fn service_owns_view_rebuilds_and_retired_local_flags_are_rejected() {
+    for (current, retired) in [
+        ("--replay-views", "--replay-gold"),
+        ("--activate-views", "--activate-gold"),
     ] {
-        let output = Command::cargo_bin(binary)
+        let output = Command::cargo_bin("mash-server")
             .unwrap()
-            .args(&prefix)
             .arg("--help")
             .output()
             .unwrap();
@@ -109,15 +102,31 @@ fn built_in_views_flags_replace_gold_flags_without_aliases() {
         let help = std::str::from_utf8(&output.stdout).unwrap();
         assert!(help.contains(current), "{help}");
         assert!(!help.contains(retired), "{help}");
-        let output = Command::cargo_bin(binary)
+        let output = Command::cargo_bin("mash-server")
             .unwrap()
-            .args(&prefix)
             .arg(retired)
             .output()
             .unwrap();
         assert!(!output.status.success());
         let error: Value = serde_json::from_slice(&output.stderr).unwrap();
         assert_eq!(error["error"]["kind"], "usage");
+    }
+    let output = Command::cargo_bin("mash")
+        .unwrap()
+        .args(["index", "--help"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let help = std::str::from_utf8(&output.stdout).unwrap();
+    for retired in ["--rebuild-local-views", "--rebuild-local-gold"] {
+        assert!(!help.contains(retired), "{help}");
+        let output = Command::cargo_bin("mash")
+            .unwrap()
+            .args(["index", retired])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(super::error_kind(&output), "usage");
     }
 }
 
@@ -298,7 +307,7 @@ fn missing_and_invalid_cli_arguments_remain_json_usage_errors() {
 
 #[test]
 fn removed_commands_are_rejected() {
-    for command in ["export", "list", "sources"] {
+    for command in ["list", "sources"] {
         Command::cargo_bin("mash")
             .expect("mash binary")
             .arg(command)
