@@ -7,20 +7,21 @@ import pytest
 from pydantic import ValidationError
 from vl_convert import vl_convert
 
-from mash.insights import AnalyticsError, connect
+from mash.insights import AnalyticsError
 from mash.insights.__main__ import REQUEST, execute
 from mash.insights.models import ChartSpec, Column
 
 
-def observations(snapshot, values):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql("SELECT 1.0::DOUBLE AS minutes, 'codex' AS agent")
+def observations(result_fixture, values):
+    result = result_fixture(
+        [("minutes", "DOUBLE"), ("agent", "VARCHAR")], [[1.0, "codex"]]
+    )
     return result.model_copy(update={"rows": values})
 
 
-def test_histogram_edges_overflow_nulls_and_per_group_shares(snapshot):
+def test_histogram_edges_overflow_nulls_and_per_group_shares(result_fixture):
     result = observations(
-        snapshot,
+        result_fixture,
         [
             [-1, "codex"],
             [0, "codex"],
@@ -60,8 +61,8 @@ def test_histogram_edges_overflow_nulls_and_per_group_shares(snapshot):
     assert "<svg" in chart.to_svg()
 
 
-def test_histogram_constant_data_and_close_edges(snapshot):
-    result = observations(snapshot, [[1.0000001, "codex"], [1.0000001, "codex"]])
+def test_histogram_constant_data_and_close_edges(result_fixture):
+    result = observations(result_fixture, [[1.0000001, "codex"], [1.0000001, "codex"]])
     chart = result.chart(
         kind="histogram", x="minutes", bins=[1.0000000, 1.0000001, 1.0000002]
     )
@@ -72,15 +73,19 @@ def test_histogram_constant_data_and_close_edges(snapshot):
 
 
 @pytest.mark.parametrize("values", [[], [[None, "codex"]]])
-def test_histogram_empty_or_only_missing_fails_explicitly(snapshot, values):
+def test_histogram_empty_or_only_missing_fails_explicitly(result_fixture, values):
     with pytest.raises(AnalyticsError, match="at least one finite"):
-        observations(snapshot, values).chart(kind="histogram", x="minutes", bins=[0, 5])
+        observations(result_fixture, values).chart(
+            kind="histogram", x="minutes", bins=[0, 5]
+        )
 
 
 @pytest.mark.parametrize("value", [-1, 6, math.inf, math.nan, True])
-def test_histogram_never_silently_drops_invalid_or_outside_values(snapshot, value):
+def test_histogram_never_silently_drops_invalid_or_outside_values(
+    result_fixture, value
+):
     with pytest.raises(AnalyticsError) as error:
-        observations(snapshot, [[value, "codex"]]).chart(
+        observations(result_fixture, [[value, "codex"]]).chart(
             kind="histogram", x="minutes", bins=[0, 5]
         )
     assert error.value.code == "invalid_chart"
@@ -97,9 +102,9 @@ def test_histogram_never_silently_drops_invalid_or_outside_values(snapshot, valu
         {"bins": [0, 5], "orientation": "horizontal"},
     ],
 )
-def test_histogram_invalid_options(snapshot, options):
+def test_histogram_invalid_options(result_fixture, options):
     with pytest.raises(AnalyticsError):
-        observations(snapshot, [[1, "codex"]]).chart(
+        observations(result_fixture, [[1, "codex"]]).chart(
             kind="histogram", x="minutes", **options
         )
 
@@ -113,8 +118,10 @@ def test_histogram_protocol_bins_are_bounded_and_finite():
 
 
 @pytest.mark.parametrize("kind", ["pie", "donut"])
-def test_pie_weights_shares_tooltips_and_exports(snapshot, kind, tmp_path):
-    result = observations(snapshot, [[3, "codex"], [1, "claude-code"], [0, "cursor"]])
+def test_pie_weights_shares_tooltips_and_exports(result_fixture, kind, tmp_path):
+    result = observations(
+        result_fixture, [[3, "codex"], [1, "claude-code"], [0, "cursor"]]
+    )
     chart = result.chart(kind=kind, x="agent", y="minutes", title="Prompting by agent")
     spec = chart.to_dict()
     assert spec["mark"]["type"] == "arc"
@@ -142,14 +149,14 @@ def test_pie_weights_shares_tooltips_and_exports(snapshot, kind, tmp_path):
         [[1e308, "codex"], [1e308, "claude-code"]],
     ],
 )
-def test_pie_rejects_misleading_weights_or_categories(snapshot, rows):
+def test_pie_rejects_misleading_weights_or_categories(result_fixture, rows):
     with pytest.raises(AnalyticsError):
-        observations(snapshot, rows).chart(kind="pie", x="agent", y="minutes")
+        observations(result_fixture, rows).chart(kind="pie", x="agent", y="minutes")
 
 
-def test_horizontal_bar_preserves_rank_and_uses_y_offsets(snapshot):
+def test_horizontal_bar_preserves_rank_and_uses_y_offsets(result_fixture):
     result = observations(
-        snapshot, [[8, "Claude Code × MacBook"], [2, "Codex × Xenia"]]
+        result_fixture, [[8, "Claude Code × MacBook"], [2, "Codex × Xenia"]]
     )
     chart = result.chart(
         kind="bar",
@@ -177,13 +184,15 @@ def test_horizontal_bar_preserves_rank_and_uses_y_offsets(snapshot):
     assert "xOffset" not in grouped["encoding"]
 
 
-def test_temporal_heatmap_has_distinct_bands_on_both_axes(snapshot):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql("""
-            SELECT DATE '2026-11-01' + CAST(i AS INTEGER) AS day,
-                   DATE '2026-10-01' + CAST(j AS INTEGER) AS cohort, i + j AS n
-            FROM range(3) a(i) CROSS JOIN range(2) b(j)
-        """)
+def test_temporal_heatmap_has_distinct_bands_on_both_axes(result_fixture):
+    result = result_fixture(
+        [("day", "DATE"), ("cohort", "DATE"), ("n", "BIGINT")],
+        [
+            [f"2026-11-{day + 1:02}", f"2026-10-{cohort + 1:02}", day + cohort]
+            for day in range(3)
+            for cohort in range(2)
+        ],
+    )
     chart = result.chart(kind="heatmap", x="day", y="cohort", color="n")
     spec = chart.to_dict()
     compiled = vl_convert.vegalite_to_vega(spec)
@@ -204,20 +213,20 @@ def test_temporal_heatmap_has_distinct_bands_on_both_axes(snapshot):
     assert len({node.attrib.get("d") for node in cells}) == 6
 
 
-def test_truncated_distribution_discloses_partial_denominator(snapshot):
-    result = observations(snapshot, [[1, "codex"]])
+def test_truncated_distribution_discloses_partial_denominator(result_fixture):
+    result = observations(result_fixture, [[1, "codex"]])
     result.truncated = True
     spec = result.chart(kind="histogram", x="minutes", bins=[0, 5]).to_dict()
     assert spec["usermeta"]["mash.chart"]["truncated"] is True
     assert "truncated" in spec["title"]["subtitle"]
 
 
-def test_histogram_process_contract_publishes_counts_and_definition(snapshot):
+def test_histogram_process_contract_publishes_counts_and_definition(result_fixture):
+    result = result_fixture([("minutes", "BIGINT")], [[index] for index in range(4)])
     request = REQUEST.validate_python(
         {
-            "operation": "query",
-            "snapshot": snapshot.model_dump(),
-            "sql": "SELECT range AS minutes FROM range(4)",
+            "operation": "chart",
+            "result": result.model_dump(),
             "chart": {"type": "histogram", "x": "minutes", "bins": [0, 2, 4]},
         }
     )
@@ -232,8 +241,8 @@ def test_histogram_process_contract_publishes_counts_and_definition(snapshot):
     ]
 
 
-def test_distribution_group_counts_are_bounded(snapshot):
-    result = observations(snapshot, [[1, str(index)] for index in range(101)])
+def test_distribution_group_counts_are_bounded(result_fixture):
+    result = observations(result_fixture, [[1, str(index)] for index in range(101)])
     with pytest.raises(AnalyticsError, match="100 color groups"):
         result.chart(kind="histogram", x="minutes", color="agent", bins=[0, 5])
     with pytest.raises(AnalyticsError, match="100 categories"):
