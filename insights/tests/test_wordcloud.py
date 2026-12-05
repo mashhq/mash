@@ -227,6 +227,4 @@ def test_analysis_response_budget_includes_clouds(dataset, themes):
     dataset.messages[0].content = "apple orchard harvest fruit apple orchard"
     options.limits.max_response_bytes = 1024
     with pytest.raises(AnalyticsError, match="response budget"):
-        execute(
-            AnalysisRequest(operation="analysis", dataset=dataset, request=options)
-        )
+        execute(AnalysisRequest(operation="analysis", dataset=dataset, request=options))

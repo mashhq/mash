@@ -11,7 +11,7 @@ from pydantic import Field, field_validator, model_validator
 from ..analysis.controls import AnalysisPresentation
 from ..analysis.models import AnalysisOptions, EmbeddingBatch
 from ..analysis.results import ClusterResult, TopicResult
-from ..models import ChartSpec, Dataset, QueryRequest, QueryScope, Record, Scalar
+from ..models import ChartSpec, Dataset, Query, QueryScope, Record, Scalar
 from ..result import QueryResult
 
 ReportId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
@@ -85,7 +85,7 @@ class Definition(Record):
 
 
 class SavedReport(Record):
-    format_version: Literal[1] = 1
+    format_version: Literal[2] = 2
     id: ReportId
     revision: Annotated[int, Field(ge=1)]
     created_at: str
@@ -155,7 +155,7 @@ class ReportRequest(Record):
     embedding_batch: EmbeddingBatch | None = None
     resolved_analysis: AnalysisOptions | None = None
     resolved_revision: int | None = None
-    resolved_query: QueryRequest | None = None
+    resolved_query: Query | None = None
 
 
 class ReportInspectRequest(Record):
@@ -168,4 +168,4 @@ class ReportResponse(Record):
     deleted: ReportId | None = None
     resolved_analysis: AnalysisOptions | None = None
     resolved_revision: int | None = None
-    resolved_query: QueryRequest | None = None
+    resolved_query: Query | None = None

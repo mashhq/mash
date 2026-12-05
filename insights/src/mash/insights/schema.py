@@ -55,7 +55,7 @@ def describe_schema() -> Schema:
             elif field in INTEGERS:
                 sql_type = "BIGINT"
             elif field == "duration_ms":
-                sql_type = "UBIGINT"
+                sql_type = "NUMERIC"
             elif field in {"closed", "is_subagent"}:
                 sql_type = "BOOLEAN"
             columns.append(Column(name=field, type=sql_type))
