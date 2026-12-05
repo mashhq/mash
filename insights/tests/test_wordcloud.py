@@ -154,6 +154,25 @@ def test_packing_failure_is_disclosed_and_preserves_every_weighted_row(themes):
     assert "Cloud could not fit every term." in cloud.to_html()
 
 
+def test_compact_cloud_exports_keep_six_similarly_weighted_terms(themes):
+    result = themes.wordcloud(themes.topics[0].id).result
+    terms = ["tests", "reliability", "fixtures", "assertions", "coverage", "regression"]
+    result.rows = [
+        [term, (12 - index) ** 1.4 / 300, "topic-0"] for index, term in enumerate(terms)
+    ]
+    spec = result.chart(kind="wordcloud", x="term", y="weight").to_dict()
+    spec["width"] = 163
+    next(signal for signal in spec["signals"] if signal["name"] == "cloudHeight")[
+        "value"
+    ] = 108
+    root = ET.fromstring(render_chart(spec, grammar="vega", format="svg"))
+    words = next(node for node in root.iter() if "cloud_words" in node.get("class", ""))
+    assert [node.text for node in words] == terms
+    sizes = [float(node.attrib["font-size"].removesuffix("px")) for node in words]
+    assert sizes == sorted(sizes, reverse=True)
+    assert min(sizes) >= 10
+
+
 def test_old_result_can_use_other_views_and_requests_rerun_for_cloud(themes):
     payload = themes.model_dump(mode="json")
     payload["topics"][0].pop("terms")
