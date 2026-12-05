@@ -1,9 +1,21 @@
-//! Preserve only recognized, content-free query guidance from the shared API.
+//! Preserve only recognized, content-free service error guidance.
 use crate::{AppError, ErrorKind};
 
 const MAX_BYTES: usize = 16 * 1024;
 
-pub(super) async fn read(mut response: reqwest::Response) -> Option<AppError> {
+pub(super) async fn recognize(
+    response: &mut reqwest::Response,
+) -> Result<Option<AppError>, AppError> {
+    if response.status().is_success() || response.status() == reqwest::StatusCode::UNAUTHORIZED {
+        return Ok(None);
+    }
+    match read(response).await {
+        Some(error) if error.error.kind == ErrorKind::SchemaIncompatible => Err(error),
+        other => Ok(other),
+    }
+}
+
+async fn read(response: &mut reqwest::Response) -> Option<AppError> {
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.ok()? {
         if chunk.len() > MAX_BYTES - bytes.len() {
@@ -12,6 +24,14 @@ pub(super) async fn read(mut response: reqwest::Response) -> Option<AppError> {
         bytes.extend_from_slice(&chunk);
     }
     let error: AppError = serde_json::from_slice(&bytes).ok()?;
+    if error.error.kind == ErrorKind::SchemaIncompatible {
+        return Some(AppError::new(
+            5,
+            ErrorKind::SchemaIncompatible,
+            "Mash and the service use incompatible schemas. Upgrade Mash and the service, then reconnect Mash MCP.",
+            false,
+        ));
+    }
     if error.error.kind != ErrorKind::Usage {
         return None;
     }

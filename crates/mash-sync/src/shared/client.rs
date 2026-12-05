@@ -217,7 +217,7 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
         } else {
             None
         };
-        let response = request.send().await.map_err(|error| {
+        let mut response = request.send().await.map_err(|error| {
             if error.is_timeout() {
                 timed_out(server)
             } else {
@@ -227,6 +227,7 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
             }
         })?;
         tracing::Span::current().record("status", response.status().as_u16());
+        let recognized = query_error::recognize(&mut response).await?;
         let busy = retry && response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE;
         let changed = search && attempts == 0 && response.status() == reqwest::StatusCode::CONFLICT;
         if (busy || changed)
@@ -262,7 +263,7 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
             let query = matches!(endpoint, Endpoint::Query);
             if (search || query)
                 && status == reqwest::StatusCode::BAD_REQUEST
-                && let Some(error) = query_error::read(response).await
+                && let Some(error) = recognized
             {
                 return Err(error);
             }
