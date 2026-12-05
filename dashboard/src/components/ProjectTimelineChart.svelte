@@ -42,11 +42,21 @@ const showYears = $derived(
 let chartWidth = $state(900);
 const lanes = $derived(timelineLanes(timeline.phases, start, end, chartWidth - 166));
 const grouped = $derived(lanes.some((lane) => lane.bands.some((band) => band.phases.length > 1)));
+const palette = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
+  "var(--chart-7)",
+  "var(--chart-8)",
+];
 const colors = $derived(
   new Map(
     [...new Set(timeline.phases.map((phase) => phase.topic_id))].map((id, index) => [
       id,
-      `var(--chart-${(index % 8) + 1})`,
+      palette[index % palette.length],
     ]),
   ),
 );
@@ -153,7 +163,7 @@ async function pick(value: string): Promise<void> {
               <ToggleGroup.Item
                 value={aggregate ? `group:${phase.id}` : phase.id}
                 class={aggregate ? "phase-band phase-group" : "phase-band"}
-                style={`--phase-color:${colors.get(phase.topic_id)};${position(band.start, band.end)}`}
+                style={"--phase-color:" + colors.get(phase.topic_id) + ";" + position(band.start, band.end)}
                 aria-label={label} title={label}
               >
                 <span class="band-label">
