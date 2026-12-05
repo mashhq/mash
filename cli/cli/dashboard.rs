@@ -12,7 +12,6 @@ pub(super) fn dash(
             command:
                 Some(DashCommand::Remote {
                     port,
-                    shared_only,
                     public,
                     code,
                     qr,
@@ -21,11 +20,7 @@ pub(super) fn dash(
             ..
         } => runtime.block_on(crate::remote::run(
             paths,
-            crate::remote::Options {
-                port,
-                shared_only,
-                public,
-            },
+            crate::remote::Options { port, public },
             remote_action(code, qr, remove),
         )),
         Command::Dash {
@@ -33,7 +28,6 @@ pub(super) fn dash(
             listen,
             allow_host,
             access_token_env,
-            shared_only,
             services_config,
             fleet_config,
             fleet_node,
@@ -43,7 +37,6 @@ pub(super) fn dash(
                 listen,
                 hosts: allow_host,
                 access_token_env,
-                shared_only,
             },
             services_config,
             fleet_config,

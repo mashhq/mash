@@ -236,11 +236,13 @@ async fn dispatch(
     models: &Path,
 ) -> Result<Response, AppError> {
     match command {
-        Operation::RecordCapture(request) => {
-            crate::shared::client::records::capture(required_shared(configuration)?, &request)
-                .await
-                .map(Response::RecordCapture)
-        }
+        Operation::RecordCapture(request) => crate::shared::client::records::capture(
+            required_shared(configuration)?,
+            &configuration.records,
+            &request,
+        )
+        .await
+        .map(Response::RecordCapture),
         Operation::ExtractionCheckpoint(request) => {
             crate::shared::client::records::extraction(required_shared(configuration)?, &request)
                 .await
@@ -397,7 +399,7 @@ async fn dispatch(
         )
         .await
         .map(Response::Installation),
-        Operation::Forget { id } => maintenance::forget(database, models, configuration, id)
+        Operation::Forget { id } => maintenance::forget(configuration, id)
             .await
             .map(Response::Forget),
         Operation::ModelsInstall => maintenance::install_models(models, configuration)
@@ -426,13 +428,6 @@ fn required_shared(configuration: &ResolvedConfig) -> Result<&config::SharedConf
         .shared
         .as_ref()
         .ok_or_else(|| AppError::configuration("configure a Mash service in `[server]` with `group_id`, `node_id`, `api_url` and `token_env`"))
-}
-
-/// Both mode publishes exactly the local index.
-pub(crate) fn publication_config(configuration: &ResolvedConfig) -> Option<&config::SharedConfig> {
-    (configuration.destination == config::IndexDestination::Both)
-        .then_some(configuration.shared.as_ref())
-        .flatten()
 }
 
 pub fn default_database_path() -> PathBuf {

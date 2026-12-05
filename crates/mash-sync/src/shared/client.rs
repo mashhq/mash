@@ -360,7 +360,7 @@ pub async fn catalog(config: &SharedConfig) -> Result<Vec<crate::chat_catalog::C
 pub async fn chat_page(
     config: &SharedConfig,
     input: &protocol::ChatPage,
-) -> Result<Vec<Message>, AppError> {
+) -> Result<protocol::HistoryWindow, AppError> {
     post(config, Endpoint::ChatPage, input).await
 }
 pub async fn view(
@@ -368,7 +368,7 @@ pub async fn view(
     node: &str,
     id: &str,
     context: u32,
-) -> Result<Vec<Message>, AppError> {
+) -> Result<protocol::HistoryWindow, AppError> {
     post(
         config,
         Endpoint::View,
@@ -412,3 +412,10 @@ pub async fn query_with_token(
 
 #[cfg(test)]
 mod admission_tests;
+
+pub async fn forget(
+    config: &SharedConfig,
+    request: &protocol::Forget,
+) -> Result<protocol::ForgetResult, AppError> {
+    post(config, Endpoint::Forget, request).await
+}
