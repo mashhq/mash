@@ -1,0 +1,258 @@
+use super::*;
+use crate::{
+    history::HistoryStore,
+    shared::{
+        protocol::{ChatRecord, MessageRecord},
+        server::Identity,
+    },
+};
+use std::collections::BTreeMap;
+
+fn query(sql: &str) -> Query {
+    Query {
+        nodes: None,
+        selection: None,
+        sql: sql.into(),
+        parameters: BTreeMap::new(),
+        limits: Limits::default(),
+    }
+}
+
+async fn fixture() -> (HistoryStore, Identity) {
+    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+        .await
+        .unwrap();
+    let identity = Identity {
+        group_id: crate::shared::silver_store::token().unwrap(),
+        node_id: "analytics".into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    store.admit(&identity).await.unwrap();
+    let chat = ChatRecord {
+        id: "chat".into(),
+        provider: crate::provider::Provider::Opencode,
+        title: Some("Postgres analysis".into()),
+        project: Some("mash".into()),
+        repository: None,
+        created_at: Some(1000),
+        updated_at: Some(2000),
+        enrichment: None,
+        subagent: None,
+    };
+    let messages = [Some(1000), Some(2000), None]
+        .into_iter()
+        .enumerate()
+        .map(|(index, created_at)| MessageRecord {
+            id: format!("message-{index}"),
+            chat_id: "chat".into(),
+            ordinal: i64::try_from(index).unwrap(),
+            role: crate::role::Role::User,
+            content: format!("Question {index}"),
+            projection: format!("Question {index}"),
+            created_at,
+            context: crate::message_context::MessageContext::Linear,
+            attachments: Vec::new(),
+            tools: crate::tools::Activity::default(),
+            generation: None,
+            vector: None,
+        })
+        .collect::<Vec<_>>();
+    let mut transaction = store.write(&identity).await.unwrap();
+    crate::history::replace_chat(&mut transaction, &identity, &chat, &messages)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    (store, identity)
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_analytics_scopes_named_parameters_and_preserves_numbers() {
+    let (store, identity) = fixture().await;
+    let allowed = [identity.node_id.clone()];
+    let mut request = query(
+        "WITH totals AS (SELECT c.agent,count(*) AS prompts FROM messages m JOIN chats c ON c.source_id=m.source_id AND c.id=m.chat_id WHERE m.role=$role GROUP BY c.agent) SELECT * FROM totals",
+    );
+    request
+        .parameters
+        .insert("role".into(), Scalar::Text("user".into()));
+    let result = store.analyze(&identity, &allowed, &request).await.unwrap();
+    assert_eq!(
+        result.rows,
+        vec![vec![Scalar::Text("opencode".into()), Scalar::Integer(3)]]
+    );
+    assert_eq!(result.provenance.sources.len(), 1);
+    let initial_revision = result.provenance.source_revision;
+    request.selection = Some(mash_storage::analytics::SnapshotScope {
+        start: Some(1500),
+        ..Default::default()
+    });
+    let result = store.analyze(&identity, &allowed, &request).await.unwrap();
+    assert_eq!(result.rows[0][1], Scalar::Integer(1));
+    assert_eq!(result.provenance.excluded_undated_messages, 1);
+    assert_eq!(result.provenance.source_revision, initial_revision);
+    let other = Identity {
+        group_id: "different-group".into(),
+        ..identity.clone()
+    };
+    assert_eq!(
+        store
+            .analyze(&other, &allowed, &request)
+            .await
+            .unwrap()
+            .rows,
+        Vec::<Vec<Scalar>>::new()
+    );
+    request.nodes = Some(vec!["unauthorized".into()]);
+    assert!(store.analyze(&identity, &allowed, &request).await.is_err());
+    let mut request = query(
+        "SELECT $nothing IS NULL AS missing, $value::bigint AS exact, 0.1234567890123456789::numeric AS decimal",
+    );
+    request.parameters.insert("nothing".into(), Scalar::Null);
+    request
+        .parameters
+        .insert("value".into(), Scalar::Integer(i64::MAX));
+    assert_eq!(
+        store
+            .analyze(&identity, &allowed, &request)
+            .await
+            .unwrap()
+            .rows,
+        vec![vec![
+            Scalar::Boolean(true),
+            Scalar::Text(i64::MAX.to_string()),
+            Scalar::Text("0.1234567890123456789".into())
+        ]]
+    );
+    sqlx::query("UPDATE mash.machines SET record_revision=record_revision+1 WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+    assert_ne!(
+        store
+            .analyze(&identity, &allowed, &query("SELECT 1 AS value"))
+            .await
+            .unwrap()
+            .provenance
+            .source_revision,
+        initial_revision
+    );
+    store.retire(&identity).await.unwrap();
+    assert_eq!(
+        store
+            .analyze(&identity, &allowed, &query("SELECT * FROM messages"))
+            .await
+            .unwrap()
+            .rows,
+        Vec::<Vec<Scalar>>::new()
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_analytics_enforces_output_and_execution_boundaries() {
+    let (store, identity) = fixture().await;
+    let allowed = [identity.node_id.clone()];
+    let mut request = query("SELECT id,content FROM messages ORDER BY ordinal");
+    request.limits.max_rows = 1;
+    let result = store.analyze(&identity, &allowed, &request).await.unwrap();
+    assert!(result.truncated);
+    assert_eq!(result.rows.len(), 1);
+    let mut request = query(
+        "SELECT string_agg(a.content,'') AS content FROM messages a CROSS JOIN messages b CROSS JOIN messages c CROSS JOIN messages d CROSS JOIN messages e",
+    );
+    request.limits.max_bytes = 1800;
+    let result = store.analyze(&identity, &allowed, &request).await.unwrap();
+    assert!(result.truncated);
+    assert_eq!(result.rows, Vec::<Vec<Scalar>>::new());
+    assert!(serde_json::to_vec(&result).unwrap().len() <= 1800);
+    for sql in [
+        "SELECT * FROM mash.messages",
+        "SELECT pg_sleep(1)",
+        "SELECT 1 AS duplicate,2 AS duplicate",
+        "SELECT count(*) FROM messages FOR UPDATE",
+    ] {
+        assert!(
+            store
+                .analyze(&identity, &allowed, &query(sql))
+                .await
+                .is_err(),
+            "accepted {sql}"
+        );
+    }
+    let empty = store
+        .analyze(
+            &identity,
+            &allowed,
+            &query("SELECT id FROM messages WHERE false"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(empty.columns[0].name, "id");
+    assert_eq!(empty.rows, Vec::<Vec<Scalar>>::new());
+    let mut request = query(
+        "SELECT count(*) FROM messages a CROSS JOIN messages b CROSS JOIN messages c CROSS JOIN messages d CROSS JOIN messages e CROSS JOIN messages f CROSS JOIN messages g CROSS JOIN messages h CROSS JOIN messages i CROSS JOIN messages j CROSS JOIN messages k CROSS JOIN messages l CROSS JOIN messages m CROSS JOIN messages n CROSS JOIN messages o CROSS JOIN messages p",
+    );
+    request.limits.timeout_ms = 25;
+    assert!(store.analyze(&identity, &allowed, &request).await.is_err());
+    store.ping().await.unwrap();
+    store.retire(&identity).await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_analytics_typed_queries_and_tool_endpoint_scope() {
+    let (store, identity) = fixture().await;
+    let allowed = [identity.node_id.clone()];
+    for (request, count) in [
+        (
+            serde_json::json!({"target":"messages","filter":{"provider":"opencode","text":"QUESTION"},"group_by":"provider"}),
+            3,
+        ),
+        // Consecutive prompts before an answer belong to one canonical turn.
+        (serde_json::json!({"target":"turns","group_by":"chat"}), 1),
+    ] {
+        let typed = serde_json::from_value(request).unwrap();
+        let query = declarative::compile(&typed, std::time::Duration::from_secs(5)).unwrap();
+        let result = store.analyze(&identity, &allowed, &query).await.unwrap();
+        assert_eq!(result.rows[0][1], Scalar::Integer(count));
+    }
+    sqlx::query("INSERT INTO mash.tool_activity(group_id,node_id,id,chat_id,tool_name,call_message_id,result_message_id,pairing_status,duration_status,call_execution,result_execution) VALUES($1,$2,'tool','chat','shell','message-0','message-1','paired','measured',$3,$4)")
+        .bind(&identity.group_id).bind(&identity.node_id)
+        .bind(sqlx::types::Json(serde_json::json!({"duration_ms":100,"duration_source":"provider"})))
+        .bind(sqlx::types::Json(serde_json::json!({"duration_ms":200,"duration_source":"provider"})))
+        .execute(&store.pool).await.unwrap();
+    let mut request = query("SELECT duration_ms,pairing_status,tool_name FROM tool_calls");
+    for (start, end, duration, pairing, name) in [
+        (None, None, "200", "paired", Scalar::Text("shell".into())),
+        (
+            None,
+            Some(1500),
+            "100",
+            "call_only",
+            Scalar::Text("shell".into()),
+        ),
+        (Some(1500), None, "200", "result_only", Scalar::Null),
+    ] {
+        request.selection = Some(mash_storage::analytics::SnapshotScope {
+            start,
+            end,
+            ..Default::default()
+        });
+        assert_eq!(
+            store
+                .analyze(&identity, &allowed, &request)
+                .await
+                .unwrap()
+                .rows,
+            vec![vec![
+                Scalar::Text(duration.into()),
+                Scalar::Text(pairing.into()),
+                name
+            ]]
+        );
+    }
+    store.retire(&identity).await.unwrap();
+}
