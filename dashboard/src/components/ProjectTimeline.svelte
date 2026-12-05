@@ -2,16 +2,19 @@
 import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
 import CaretLeftIcon from "phosphor-svelte/lib/CaretLeftIcon";
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
+import { tick } from "svelte";
+import { MediaQuery } from "svelte/reactivity";
 import Icon from "$lib/components/Icon.svelte";
 import * as Select from "$lib/components/ui/select";
 import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
-import { phaseLabel, timelineDate, timelineRange } from "../lib/projectTimeline";
+import { timelineCrossesYears, timelineRange } from "../lib/projectTimeline";
 import type { ThemePresentation } from "../lib/themeControls";
 import { scopeLabel } from "../lib/themeScope";
 import type { ThemeOptions, ThemeResult } from "../lib/themes";
 import ProjectTimelineChart from "./ProjectTimelineChart.svelte";
 import ProjectTimelineDetails from "./ProjectTimelineDetails.svelte";
+import ProjectTimelineList from "./ProjectTimelineList.svelte";
 import ThemeDetails from "./ThemeDetails.svelte";
 
 let {
@@ -42,6 +45,9 @@ let zoom = $state("all");
 let offset = $state(0);
 let markers = $state(true);
 let details = $state(false);
+let browse = $state(false);
+let container = $state<HTMLElement>();
+const phone = new MediaQuery("(max-width: 760px)");
 const timeline = $derived(result.phases);
 const first = $derived(Date.parse(timeline?.coverage.start ?? "") || 0);
 const last = $derived(Date.parse(timeline?.coverage.end ?? "") || first + 86_400_000);
@@ -51,30 +57,6 @@ const end = $derived(start + width);
 const phase = $derived(timeline?.phases.find((phase) => phase.id === selected) ?? null);
 const marker = $derived(
   timeline?.markers.find((marker) => `marker:${marker.period}` === selected) ?? null,
-);
-const mobileItems = $derived(
-  [
-    ...(timeline?.phases ?? []).map((phase) => ({
-      id: phase.id,
-      start: phase.start,
-      end: phase.end,
-      label: phaseLabel(phase, presentation),
-      kind: "Phase",
-    })),
-    ...(markers ? (timeline?.markers ?? []) : []).map((marker) => ({
-      id: `marker:${marker.period}`,
-      start: marker.period,
-      end: marker.period,
-      label: `Focus shifted to ${result.summaries.find((topic) => topic.id === marker.to_topic_id)?.label ?? "another theme"}`,
-      kind: "Change in focus",
-    })),
-  ]
-    .filter(
-      (item) =>
-        (item.kind === "Phase" ? Date.parse(item.end) > start : Date.parse(item.start) >= start) &&
-        Date.parse(item.start) < end,
-    )
-    .sort((a, b) => a.start.localeCompare(b.start)),
 );
 $effect(() => {
   if (
@@ -109,9 +91,18 @@ function changeZoom(value: string): void {
 function select(value: string): void {
   if (value) selected = value;
 }
+async function zoomTo(value: string): Promise<void> {
+  const target = timeline?.phases.find((phase) => phase.id === value);
+  if (!target) return;
+  selected = value;
+  zoom = "fortnight";
+  offset = Math.max(0, Date.parse(target.start) - first);
+  await tick();
+  container?.querySelector<HTMLButtonElement>('.phase-band[data-state="on"]')?.focus();
+}
 </script>
 
-<section class="project-timeline">
+<section class="project-timeline" bind:this={container}>
   <header>
     <div>
       <h2>Project timeline</h2>
@@ -170,7 +161,7 @@ function select(value: string): void {
               class="btn icon sm" type="button" aria-label="Previous week" disabled={start <= first}
               onclick={() => offset = Math.max(0, start - first - 7 * 86_400_000)}
             ><Icon icon={CaretLeftIcon} size={16} /></button>
-            <span>{timelineRange(new Date(start).toISOString(), new Date(end).toISOString())}</span>
+            <span>{timelineRange(new Date(start).toISOString(), new Date(end).toISOString(), timelineCrossesYears(first, last))}</span>
             <button
               class="btn icon sm" type="button" aria-label="Next week" disabled={end >= last}
               onclick={() => offset = start - first + 7 * 86_400_000}
@@ -181,27 +172,24 @@ function select(value: string): void {
             <button class="btn sm" type="button" onclick={reset}>Reset</button>
           {/if}
         </div>
-        <ProjectTimelineChart {timeline} {presentation} {selected} {start} {end} {markers} onselect={select} />
-        <div class="mobile-story">
-          <p>Ordered by start date. Phases can overlap.</p>
-          {#each mobileItems as item (item.id)}
-            <ToggleGroup.Root type="single" value={selected} onValueChange={select} aria-label={item.label}>
-              <ToggleGroup.Item value={item.id} class="story-phase">
-                <small>{item.kind} · {item.start === item.end ? timelineDate(item.start) : timelineRange(item.start, item.end)}</small>
-                <strong>{item.label}</strong>
-              </ToggleGroup.Item>
-            </ToggleGroup.Root>
-            {#if selected === item.id}
-              <ProjectTimelineDetails {result} {phase} {marker} {presentation} {scope} {onpresentation} />
-            {/if}
-          {/each}
-        </div>
+        <ProjectTimelineChart {timeline} {presentation} {selected} {start} {end} {markers} onselect={select} onzoom={zoomTo} />
+        {#if !phone.current}
+          <button class="btn sm browse" type="button" aria-expanded={browse} onclick={() => browse = !browse}>
+            {browse ? "Hide chronological list" : "Browse phases and changes"}
+          </button>
+        {/if}
+        {#if phone.current || browse}
+          <ProjectTimelineList
+            {result} {presentation} {scope} {selected} {start} {end} {markers} {phase} {marker}
+            inlineDetails={phone.current} onselect={select} {onpresentation}
+          />
+        {/if}
       </div>
-      <aside>
+      {#if !phone.current}<aside>
         {#if phase || marker}
           <ProjectTimelineDetails {result} {phase} {marker} {presentation} {scope} {onpresentation} />
         {/if}
-      </aside>
+      </aside>{/if}
     </div>
   {/if}
   {#if timeline?.coverage.undated_units}
@@ -232,11 +220,10 @@ function select(value: string): void {
   .empty { padding: 54px 24px; border: var(--border-outline); border-radius: var(--radius-9); text-align: center; }
   .empty h3 { margin: 0; font-size: 18px; }
   .empty button { margin-top: 20px; }
-  .mobile-story { display: none; }
+  .browse { margin: 0 18px 14px; }
   .notice { margin: 0; }
   @media (max-width: 1250px) { .timeline-layout { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 760px) {
-    aside { display: none; }
     .project-timeline { gap: 12px; }
     header { gap: 10px; }
     h2 { font-size: 26px; }
@@ -246,15 +233,8 @@ function select(value: string): void {
     .toolbar { display: grid; grid-template-columns: auto auto; padding: 10px; gap: 8px; }
     .toolbar :global([data-slot="toggle-group-item"]) { padding-inline: 8px; font-size: 11px; }
     .navigation { gap: 3px; font-size: 11px; justify-content: end; }
+    .navigation span { max-width: 120px; text-align: center; }
     .navigation .btn { width: 24px; height: 28px; }
     .toolbar > .btn { justify-self: end; }
-    .mobile-story { display: grid; gap: 10px; padding: 10px; }
-    .mobile-story > p { margin: 0 0 4px; font-size: 12px; }
-    .mobile-story :global([data-slot="toggle-group"]) { display: block; padding: 0; background: none; }
-    .mobile-story :global([data-slot="toggle-group-indicator"]) { display: none; }
-    .mobile-story :global(.story-phase) { display: grid; width: 100%; text-align: left; gap: 6px; padding: 14px; border: var(--border-outline); background: var(--surface-raised); }
-    .mobile-story :global(.story-phase small) { font-size: 11px; color: var(--text-muted); }
-    .mobile-story :global(.story-phase strong) { font-size: 15px; }
-    .mobile-story :global(.story-phase[data-state="on"]) { border-color: var(--accent); }
   }
 </style>

@@ -5,6 +5,7 @@ import {
   type FocusChange,
   type ProjectPhase,
   phaseLabel,
+  timelineCrossesYears,
   timelineDate,
   timelineEvidenceTime,
   timelineRange,
@@ -31,6 +32,12 @@ let {
 let editing = $state(false);
 let label = $state("");
 let evidenceLimit = $state(30);
+const showYears = $derived(
+  timelineCrossesYears(
+    Date.parse(result.phases?.coverage.start ?? ""),
+    Date.parse(result.phases?.coverage.end ?? ""),
+  ),
+);
 const title = $derived(
   phase
     ? phaseLabel(phase, presentation)
@@ -89,7 +96,7 @@ function restoreLabel(): void {
   {:else}
     <h3>{title}</h3>
   {/if}
-  <p>{phase ? timelineRange(phase.start, phase.end) : marker ? timelineDate(marker.period) : ""} · UTC</p>
+  <p>{phase ? timelineRange(phase.start, phase.end, showYears) : marker ? timelineDate(marker.period, showYears) : ""} · UTC</p>
   <p>{members.length} supporting {result.unit === "turn" ? "turns" : "conversations"}</p>
   {#if phase}
     <h4>Why this phase appears</h4>
@@ -106,7 +113,7 @@ function restoreLabel(): void {
       {@const observed = timelineEvidenceTime(member.timestamps, phase, marker)}
       <a href={chatHref(member.ref.chat_id, source?.node ?? "", member.first_message_id ?? "", scope === "shared")}>
         <strong><span>{member.title || "Untitled conversation"}</span><Icon icon={ArrowSquareOutIcon} size={14} /></strong>
-        <small>{observed === null ? "Undated" : `Observed ${timelineDate(new Date(observed).toISOString())}`} · {source?.node ?? member.ref.source_id}</small>
+        <small>{observed === null ? "Undated" : `Observed ${timelineDate(new Date(observed).toISOString(), showYears)}`} · {source?.node ?? member.ref.source_id}</small>
         <span class="open-link">{member.ref.turn_id && member.first_message_id ? "Open turn beginning" : "Open conversation beginning"}</span>
       </a>
     {/each}

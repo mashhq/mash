@@ -2,6 +2,7 @@
 import { defineMeta } from "@storybook/addon-svelte-csf";
 import { defaultThemePresentation } from "../lib/themeControls";
 import { projectTimelineResult, required } from "../stories/fixtures";
+import { recurringTimeline } from "./ProjectTimeline.fixtures";
 import ProjectTimeline from "./ProjectTimeline.svelte";
 
 const timeline = required(projectTimelineResult.phases ?? undefined, "timeline");
@@ -36,6 +37,10 @@ const { Story } = defineMeta({
 });
 </script>
 <Story name="Recurring phases" />
+<Story name="Dense recurring phases" args={{ result: recurringTimeline(1000) }} />
+<Story name="Phase ceiling" args={{ result: recurringTimeline(10000) }} />
+<Story name="Sparse phases" args={{ result: recurringTimeline(60, { daysBetween: 30 }) }} />
+<Story name="Dense changes" args={{ result: recurringTimeline(1000, { focusChanges: true }) }} />
 <Story name="Phone" tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Refreshing" args={{ busy: true }} />
 <Story name="Older saved view" args={{ result: { ...projectTimelineResult, phases: null } }} />

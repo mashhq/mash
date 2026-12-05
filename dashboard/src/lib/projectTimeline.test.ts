@@ -58,6 +58,12 @@ describe("project timeline evidence", () => {
   it("shows exclusive end dates as inclusive calendar dates", () => {
     expect(timelineRange("2026-11-02", "2026-11-05")).toContain("4");
   });
+  it("includes years across year boundaries and when the wider timeline needs them", () => {
+    expect(timelineRange("2026-12-30", "2027-01-03")).toContain("2026");
+    expect(timelineRange("2026-12-30", "2027-01-03")).toContain("2027");
+    expect(timelineRange("2026-12-30", "2027-01-01")).not.toContain("2026");
+    expect(timelineRange("2036-12-11", "2036-12-13", true)).toContain("2036");
+  });
   it("dates evidence using an observation within the selected recurring phase", () => {
     const phase = timeline?.phases[0];
     if (!phase) throw new Error("Missing phase fixture");
