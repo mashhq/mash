@@ -123,7 +123,9 @@
       "ActivityKind": {
         "enum": [
           "publication",
-          "attachment"
+          "attachment",
+          "memory",
+          "forget"
         ],
         "type": "string"
       },
@@ -163,18 +165,6 @@
         ],
         "type": "object"
       },
-      "AnalyticsTable": {
-        "enum": [
-          "sources",
-          "chats",
-          "messages",
-          "turns",
-          "tool_calls",
-          "memories",
-          "evidence"
-        ],
-        "type": "string"
-      },
       "Artifacts": {
         "properties": {
           "dense": {
@@ -193,6 +183,14 @@
           "dense"
         ],
         "type": "object"
+      },
+      "AssertionRelation": {
+        "description": "Explicit interpretation by the caller; never inferred from similar wording.",
+        "enum": [
+          "supports",
+          "contradicts"
+        ],
+        "type": "string"
       },
       "AttachmentRequest": {
         "additionalProperties": false,
@@ -393,6 +391,48 @@
         ],
         "type": "object"
       },
+      "Capture": {
+        "additionalProperties": false,
+        "properties": {
+          "policy": {
+            "$ref": "#/components/schemas/Policy"
+          },
+          "request": {
+            "$ref": "#/components/schemas/Request2"
+          }
+        },
+        "required": [
+          "policy",
+          "request"
+        ],
+        "type": "object"
+      },
+      "Catalog": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/Chat2"
+            },
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sources",
+          "chats",
+          "truncated"
+        ],
+        "type": "object"
+      },
       "Certificate": {
         "additionalProperties": false,
         "properties": {
@@ -422,6 +462,163 @@
           "rejected_sources"
         ],
         "type": "object"
+      },
+      "Change": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "link",
+                "type": "string"
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Expected"
+              },
+              "relation": {
+                "$ref": "#/components/schemas/AssertionRelation"
+              },
+              "target": {
+                "$ref": "#/components/schemas/Expected"
+              }
+            },
+            "required": [
+              "action",
+              "expected",
+              "target",
+              "relation"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "create",
+                "type": "string"
+              },
+              "body": {
+                "$ref": "#/components/schemas/Body"
+              },
+              "evidence": {
+                "items": {
+                  "$ref": "#/components/schemas/Citation"
+                },
+                "type": "array"
+              },
+              "on_duplicate": {
+                "$ref": "#/components/schemas/DuplicatePolicy"
+              },
+              "scope": {
+                "$ref": "#/components/schemas/Scope"
+              }
+            },
+            "required": [
+              "action",
+              "scope",
+              "body",
+              "evidence"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "revise",
+                "type": "string"
+              },
+              "body": {
+                "$ref": "#/components/schemas/Body"
+              },
+              "evidence": {
+                "items": {
+                  "$ref": "#/components/schemas/Citation"
+                },
+                "type": "array"
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Expected"
+              }
+            },
+            "required": [
+              "action",
+              "expected",
+              "body",
+              "evidence"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "supersede",
+                "type": "string"
+              },
+              "body": {
+                "$ref": "#/components/schemas/Body"
+              },
+              "evidence": {
+                "items": {
+                  "$ref": "#/components/schemas/Citation"
+                },
+                "type": "array"
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Expected"
+              }
+            },
+            "required": [
+              "action",
+              "expected",
+              "body",
+              "evidence"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "confirm",
+                "type": "string"
+              },
+              "evidence": {
+                "items": {
+                  "$ref": "#/components/schemas/Citation"
+                },
+                "type": "array"
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Expected"
+              }
+            },
+            "required": [
+              "action",
+              "expected",
+              "evidence"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "forget",
+                "type": "string"
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Expected"
+              }
+            },
+            "required": [
+              "action",
+              "expected"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Chat": {
         "additionalProperties": false,
@@ -677,7 +874,7 @@
           },
           "exclude_self": {
             "default": false,
-            "description": "Exclude the caller's published copy, for combined local/shared discovery.",
+            "description": "Exclude the caller's machine from the results.",
             "type": "boolean"
           },
           "exclude_subagents": {
@@ -897,6 +1094,40 @@
         },
         "type": "object"
       },
+      "ChatWindow": {
+        "description": "Where a view's messages sit in their chat, so a short window is not\nmistaken for the whole conversation.",
+        "properties": {
+          "chat_id": {
+            "description": "The chat the viewed message belongs to.",
+            "type": "string"
+          },
+          "message_count": {
+            "description": "Every message the chat retains, including other branches.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "omitted_after": {
+            "description": "Messages later than the last returned message.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "omitted_before": {
+            "description": "Messages earlier than the first returned message.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chat_id",
+          "message_count",
+          "omitted_before",
+          "omitted_after"
+        ],
+        "type": "object"
+      },
       "CheckAnswer": {
         "description": "What the server says about a join secret, before anything is saved. The\ngroup's machines and the name's history are told only for a string that\ncan still be redeemed.",
         "properties": {
@@ -949,6 +1180,43 @@
         ],
         "type": "object"
       },
+      "Citation": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_fingerprint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message_id": {
+            "description": "A retained message ID. Leave empty when citing by `session_id`.",
+            "type": "string"
+          },
+          "purpose": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceUse"
+              }
+            ],
+            "default": "context"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "session_id": {
+            "description": "The citing agent's own session: its host session ID or chat ID. Mash\ncites the latest retained message in that chat containing the quote.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "quote"
+        ],
+        "type": "object"
+      },
       "CollectionSettings": {
         "additionalProperties": false,
         "properties": {
@@ -983,6 +1251,22 @@
           "build",
           "generation",
           "dimensions"
+        ],
+        "type": "object"
+      },
+      "Column": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type"
         ],
         "type": "object"
       },
@@ -1050,6 +1334,94 @@
         "required": [
           "node_id",
           "offset"
+        ],
+        "type": "object"
+      },
+      "Dataset": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/Chat2"
+            },
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array"
+          },
+          "excluded_undated_messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "format_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "memories": {
+            "items": {
+              "$ref": "#/components/schemas/Memory"
+            },
+            "type": "array"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Message2"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryScope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Scoped memories require selected evidence; evidence is restricted to this scope."
+          },
+          "source_revision": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/ToolCall2"
+            },
+            "type": "array"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "format_version",
+          "source_revision",
+          "sources",
+          "chats",
+          "messages",
+          "turns",
+          "memories",
+          "evidence"
         ],
         "type": "object"
       },
@@ -1199,6 +1571,35 @@
         ],
         "type": "object"
       },
+      "Draft": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array"
+          },
+          "on_duplicate": {
+            "$ref": "#/components/schemas/DuplicatePolicy"
+          }
+        },
+        "required": [
+          "body",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "DuplicatePolicy": {
+        "enum": [
+          "report",
+          "reuse"
+        ],
+        "type": "string"
+      },
       "DurationSource": {
         "description": "How the duration was measured. Neither option uses message chronology.",
         "enum": [
@@ -1329,6 +1730,23 @@
       "ExecutionStatus": {
         "description": "Known lifecycle states with unrecognized provider states retained verbatim.",
         "type": "string"
+      },
+      "Expected": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
+        ],
+        "type": "object"
       },
       "Filter": {
         "description": "Values within one field are alternatives. Compose fields with all, any, and not.",
@@ -1538,6 +1956,44 @@
         ],
         "type": "object"
       },
+      "Forget": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "ForgetResult": {
+        "properties": {
+          "forgotten": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "forgotten",
+          "revision"
+        ],
+        "type": "object"
+      },
       "Freshness": {
         "properties": {
           "activity": {
@@ -1650,6 +2106,94 @@
         ],
         "type": "string"
       },
+      "HistoryCoverageMember": {
+        "properties": {
+          "node_id": {
+            "type": "string"
+          },
+          "retained": {
+            "$ref": "#/components/schemas/Retained"
+          },
+          "source_silver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Certificate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "node_id",
+          "retained"
+        ],
+        "type": "object"
+      },
+      "HistoryCoverageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "default": null,
+            "description": "Inclusive Unix timestamp in seconds.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "before": {
+            "default": null,
+            "description": "Exclusive Unix timestamp in seconds.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "node": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "provider": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "HistoryWindow": {
+        "description": "Canonical transcript messages with their position in the complete chat.",
+        "properties": {
+          "chat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "type": "object"
+      },
       "IdentityState": {
         "additionalProperties": false,
         "properties": {
@@ -1674,6 +2218,38 @@
         ],
         "type": "object"
       },
+      "Import": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "type": "string"
+          },
+          "operation_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation_id",
+          "digest"
+        ],
+        "type": "object"
+      },
+      "Inspect": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        },
+        "required": [
+          "scope",
+          "chat_id"
+        ],
+        "type": "object"
+      },
       "Intent": {
         "oneOf": [
           {
@@ -1687,6 +2263,61 @@
             "type": "string"
           }
         ]
+      },
+      "Item": {
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "confirmations": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "conflicted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_confirmed_at": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "owner": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "score": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        },
+        "required": [
+          "id",
+          "owner",
+          "scope",
+          "revision",
+          "body",
+          "status",
+          "conflicted",
+          "confirmations",
+          "score"
+        ],
+        "type": "object"
       },
       "JoinAnswer": {
         "description": "A new join string, shown once.",
@@ -1776,6 +2407,30 @@
           "withdrawn"
         ],
         "type": "string"
+      },
+      "Limits": {
+        "additionalProperties": false,
+        "properties": {
+          "max_bytes": {
+            "default": 1000000,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_rows": {
+            "default": 1000,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "timeout_ms": {
+            "default": 10000,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
       },
       "Link": {
         "properties": {
@@ -1987,6 +2642,49 @@
         ],
         "type": "object"
       },
+      "Match": {
+        "properties": {
+          "current": {
+            "type": "boolean"
+          },
+          "evidence_current": {
+            "type": "boolean"
+          },
+          "exact": {
+            "description": "Equal interpretation fields; recording-agent attribution is excluded.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "overlap_percent": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "review": {
+            "$ref": "#/components/schemas/Review"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "statement": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "statement",
+          "exact",
+          "current",
+          "review",
+          "evidence_current",
+          "overlap_percent"
+        ],
+        "type": "object"
+      },
       "MatchEvidence": {
         "additionalProperties": false,
         "properties": {
@@ -2119,7 +2817,7 @@
             ]
           },
           "dialogue_text": {
-            "description": "Canonical dialogue override, including empty tool-only envelopes.\nSelected dialogue snapshots already project `content` and omit this.",
+            "description": "Canonical dialogue override, including empty tool-only envelopes.\nSelected dialogue datasets already project `content` and omit this.",
             "type": [
               "string",
               "null"
@@ -2262,6 +2960,28 @@
         },
         "type": "object"
       },
+      "Mutation": {
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Change"
+              }
+            ],
+            "description": "What to do; `action` decides which of the other fields apply."
+          },
+          "operation_id": {
+            "description": "A stable ID for this change, here at the top level beside `change`, so a retry is safe.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation_id",
+          "change"
+        ],
+        "type": "object"
+      },
       "NodeFingerprintSummary": {
         "properties": {
           "chats": {
@@ -2303,7 +3023,7 @@
             "type": "integer"
           },
           "instance": {
-            "description": "The local database that owns this node's publications.",
+            "description": "The durable upload identity that owns this machine's history.",
             "type": "string"
           },
           "last_synced_at": {
@@ -2471,6 +3191,41 @@
         ],
         "type": "string"
       },
+      "Outcome": {
+        "description": "A durable source rejection consumes its sequence without committing history.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "applied",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "status": {
+                "const": "rejected",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "message"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Page": {
         "properties": {
           "next_cursor": {
@@ -2529,6 +3284,25 @@
         ],
         "type": "string"
       },
+      "Policy": {
+        "additionalProperties": false,
+        "properties": {
+          "backfill_since": {
+            "default": null,
+            "description": "Fixed setup cutoff for explicit backfill; absent uses the 3-day default.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "enabled": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "PreferenceState": {
         "enum": [
           "active",
@@ -2536,6 +3310,56 @@
           "withdrawn"
         ],
         "type": "string"
+      },
+      "Provenance": {
+        "additionalProperties": false,
+        "properties": {
+          "excluded_undated_messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "executed_at": {
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Scalar"
+            },
+            "type": "object"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_revision": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array"
+          },
+          "sql": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_revision",
+          "sources",
+          "sql",
+          "parameters",
+          "executed_at",
+          "excluded_undated_messages"
+        ],
+        "type": "object"
       },
       "Provider": {
         "enum": [
@@ -2557,7 +3381,7 @@
             "type": "integer"
           },
           "instance": {
-            "description": "The local index that published it; only that index may publish more.",
+            "description": "The durable upload identity that owns this machine's history.",
             "type": "string"
           }
         },
@@ -2594,6 +3418,56 @@
           "instance",
           "chats",
           "messages"
+        ],
+        "type": "object"
+      },
+      "Query": {
+        "additionalProperties": false,
+        "properties": {
+          "limits": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              }
+            ],
+            "default": {
+              "max_bytes": 1000000,
+              "max_rows": 1000,
+              "timeout_ms": 10000
+            }
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "parameters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Scalar"
+            },
+            "default": {},
+            "type": "object"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sql": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sql"
         ],
         "type": "object"
       },
@@ -2660,7 +3534,7 @@
       },
       "QueryRequest": {
         "additionalProperties": false,
-        "description": "A typed, declarative query over canonical agent history. Every value is bound as a\nparameter and every identifier comes from an enum, so callers cannot name a\ntable, column or SQL fragment. This is the shape a remote shared-silver\nquery can accept without parsing arbitrary SQL.",
+        "description": "A typed, declarative query over canonical agent history. Every value is bound as a\nparameter and every identifier comes from an enum, so callers cannot name a\ntable, column or SQL fragment.",
         "properties": {
           "descending": {
             "default": false,
@@ -2718,31 +3592,82 @@
         ],
         "type": "object"
       },
-      "ReadPlan": {
+      "QueryScope": {
         "additionalProperties": false,
         "properties": {
-          "selection": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SnapshotScope"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "tables": {
+          "agents": {
+            "default": null,
             "items": {
-              "$ref": "#/components/schemas/AnalyticsTable"
+              "$ref": "#/components/schemas/Provider"
             },
-            "type": "array",
-            "uniqueItems": true
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "chats": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/ChatRef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "end": {
+            "default": null,
+            "description": "Exclusive UTC epoch milliseconds.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "exclude_subagents": {
+            "default": false,
+            "type": "boolean"
+          },
+          "projects": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sources": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "start": {
+            "default": null,
+            "description": "Inclusive UTC epoch milliseconds. Undated messages are excluded when bounded.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "turns": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/TurnRef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
-        "required": [
-          "tables"
-        ],
         "type": "object"
       },
       "ReadinessState": {
@@ -2753,6 +3678,106 @@
           "disabled"
         ],
         "type": "string"
+      },
+      "Receipt": {
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "related": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Expected"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reused": {
+            "default": false,
+            "type": "boolean"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "record_id",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "Receipt2": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "type": "string"
+          },
+          "history_revision": {
+            "description": "Unchanged by staging. Only committed canonical changes advance it.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "sequence": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "instance",
+          "sequence",
+          "digest",
+          "history_revision",
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "Receipt3": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "operation_id": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "operation_id",
+          "digest",
+          "instance",
+          "revision",
+          "chats",
+          "messages"
+        ],
+        "type": "object"
       },
       "Receiving": {
         "properties": {
@@ -2975,6 +4000,323 @@
         ],
         "type": "string"
       },
+      "Request2": {
+        "additionalProperties": false,
+        "properties": {
+          "backfill": {
+            "default": false,
+            "description": "Explicit setup/maintenance only. Ordinary conversations never scan history.",
+            "type": "boolean"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Continue a bounded scan; offsets are hints, not review checkpoints.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "session_id": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Request3": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        },
+        "required": [
+          "scope",
+          "body"
+        ],
+        "type": "object"
+      },
+      "Request4": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "operation_id": {
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/Draft"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "source_fingerprint": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation_id",
+          "scope",
+          "chat_id",
+          "source_fingerprint",
+          "records"
+        ],
+        "type": "object"
+      },
+      "Request5": {
+        "additionalProperties": false,
+        "properties": {
+          "byte_budget": {
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "file": {
+            "description": "Exact project-relative path; never a basename or a host path.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "include_personal": {
+            "default": false,
+            "type": "boolean"
+          },
+          "include_review": {
+            "default": false,
+            "type": "boolean"
+          },
+          "limit": {
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        },
+        "required": [
+          "scope"
+        ],
+        "type": "object"
+      },
+      "Response": {
+        "properties": {
+          "backfill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Task"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "At most one unreviewed historical chat per request."
+          },
+          "backfill_since": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Task"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "next_offset": {
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "scan_limited": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "scan_limited"
+        ],
+        "type": "object"
+      },
+      "Response2": {
+        "properties": {
+          "scan_limited": {
+            "type": "boolean"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Match"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "suggestions",
+          "scan_limited",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "Response3": {
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "type": "array"
+          },
+          "scan_limited": {
+            "description": "More records may exist outside the bounded candidate scan.",
+            "type": "boolean"
+          },
+          "scanned": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "Relevant results were omitted to respect the result or byte limit.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "records",
+          "scanned",
+          "scan_limited",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "Result": {
+        "additionalProperties": false,
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/Receipt"
+            },
+            "type": "array"
+          },
+          "source_fingerprint": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_fingerprint",
+          "records"
+        ],
+        "type": "object"
+      },
+      "ResultSet": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            },
+            "type": "array"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/Scalar"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "truncated",
+          "provenance",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "Retained": {
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "earliest_message_at": {
+            "description": "Observed message bounds in Unix milliseconds, not a completeness interval.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "latest_message_at": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chats",
+          "messages"
+        ],
+        "type": "object"
+      },
       "RetrievalUnit": {
         "enum": [
           "message",
@@ -3009,8 +4351,84 @@
         ],
         "type": "string"
       },
+      "Revision": {
+        "additionalProperties": false,
+        "properties": {
+          "source_revision": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "source_revision",
+          "sources"
+        ],
+        "type": "object"
+      },
+      "RevisionQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Role": {
         "type": "string"
+      },
+      "Scalar": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "format": "int64",
+            "type": "integer"
+          },
+          {
+            "format": "double",
+            "type": "number"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "Schema": {
+        "additionalProperties": false,
+        "properties": {
+          "format_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/Table"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "format_version",
+          "tables"
+        ],
+        "type": "object"
       },
       "Scope": {
         "oneOf": [
@@ -3361,6 +4779,10 @@
               "null"
             ]
           },
+          "exclude_subagents": {
+            "default": false,
+            "type": "boolean"
+          },
           "projects": {
             "default": null,
             "items": {
@@ -3391,12 +4813,16 @@
             ]
           },
           "text": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
               }
             ],
-            "default": "user"
+            "default": null,
+            "description": "Omit for complete canonical messages; Themes requests a dialogue projection."
           },
           "turns": {
             "default": null,
@@ -3754,177 +5180,6 @@
         ],
         "type": "object"
       },
-      "Snapshot": {
-        "additionalProperties": false,
-        "properties": {
-          "chats": {
-            "items": {
-              "$ref": "#/components/schemas/Chat2"
-            },
-            "type": "array"
-          },
-          "evidence": {
-            "items": {
-              "$ref": "#/components/schemas/Evidence"
-            },
-            "type": "array"
-          },
-          "excluded_undated_messages": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "format_version": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "loaded_tables": {
-            "description": "Omitted for legacy complete snapshots. Present even when a loaded table is empty.",
-            "items": {
-              "$ref": "#/components/schemas/AnalyticsTable"
-            },
-            "type": [
-              "array",
-              "null"
-            ],
-            "uniqueItems": true
-          },
-          "memories": {
-            "items": {
-              "$ref": "#/components/schemas/Memory"
-            },
-            "type": "array"
-          },
-          "messages": {
-            "items": {
-              "$ref": "#/components/schemas/Message2"
-            },
-            "type": "array"
-          },
-          "scope": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SnapshotScope"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Scoped memories require selected evidence; evidence is restricted to this scope."
-          },
-          "snapshot_id": {
-            "type": "string"
-          },
-          "sources": {
-            "items": {
-              "$ref": "#/components/schemas/Source"
-            },
-            "type": "array"
-          },
-          "tool_calls": {
-            "items": {
-              "$ref": "#/components/schemas/ToolCall2"
-            },
-            "type": "array"
-          },
-          "turns": {
-            "items": {
-              "$ref": "#/components/schemas/Turn"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "format_version",
-          "snapshot_id",
-          "sources",
-          "chats",
-          "messages",
-          "turns",
-          "memories",
-          "evidence"
-        ],
-        "type": "object"
-      },
-      "SnapshotScope": {
-        "additionalProperties": false,
-        "properties": {
-          "agents": {
-            "default": null,
-            "items": {
-              "$ref": "#/components/schemas/Provider"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "chats": {
-            "default": null,
-            "items": {
-              "$ref": "#/components/schemas/ChatRef"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "end": {
-            "default": null,
-            "description": "Exclusive UTC epoch milliseconds.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "exclude_subagents": {
-            "default": false,
-            "type": "boolean"
-          },
-          "projects": {
-            "default": null,
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "sources": {
-            "default": null,
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "start": {
-            "default": null,
-            "description": "Inclusive UTC epoch milliseconds. Undated messages are excluded when bounded.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "turns": {
-            "default": null,
-            "items": {
-              "$ref": "#/components/schemas/TurnRef"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "Sort": {
         "enum": [
           "updated_at",
@@ -3977,6 +5232,84 @@
         ],
         "type": "string"
       },
+      "SourceQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Selection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "State": {
+        "properties": {
+          "processed_fingerprint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_fingerprint": {
+            "type": "string"
+          },
+          "up_to_date": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_fingerprint",
+          "up_to_date"
+        ],
+        "type": "object"
+      },
+      "Status": {
+        "enum": [
+          "current",
+          "candidate",
+          "stale_evidence",
+          "inactive"
+        ],
+        "type": "string"
+      },
+      "Table": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            },
+            "type": "array"
+          },
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "columns"
+        ],
+        "type": "object"
+      },
       "Target": {
         "enum": [
           "messages",
@@ -3984,6 +5317,25 @@
           "turns"
         ],
         "type": "string"
+      },
+      "Task": {
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "source_fingerprint": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chat_id",
+          "scope",
+          "source_fingerprint"
+        ],
+        "type": "object"
       },
       "Text": {
         "enum": [
@@ -4412,7 +5764,7 @@
     }
   },
   "info": {
-    "description": "The shared index's API. Every request carries a node's bearer token. Generated from the server's routes; do not edit.",
+    "description": "The Mash service API. Every history request carries a machine's bearer token. Generated from the server's routes.",
     "title": "mash-server",
     "version": "1"
   },
@@ -4662,27 +6014,197 @@
         }
       }
     },
-    "/v1/analytics/source": {
+    "/v1/analytics/catalog": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/analytics/query": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Query"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultSet"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/analytics/revision": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Revision"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/analytics/schema": {
       "get": {
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Snapshot"
+                  "$ref": "#/components/schemas/Schema"
                 }
               }
             },
             "description": ""
           }
         }
-      },
+      }
+    },
+    "/v1/analytics/source": {
       "post": {
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Selection"
+                "$ref": "#/components/schemas/SourceQuery"
               }
             }
           },
@@ -4693,7 +6215,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Snapshot"
+                  "$ref": "#/components/schemas/Dataset"
                 }
               }
             },
@@ -4732,114 +6254,41 @@
         }
       }
     },
-    "/v1/analytics/source/planned": {
-      "post": {
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReadPlan"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Snapshot"
-                }
-              }
-            },
-            "description": ""
-          },
-          "400": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to parse the request body as JSON"
-          },
-          "415": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Expected request with `Content-Type: application/json`"
-          },
-          "422": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to deserialize the JSON body into the target type"
-          }
-        }
-      }
+    "/v1/archive": {
+      "get": {}
     },
-    "/v1/analytics/source/scoped": {
+    "/v1/archive/import": {
       "post": {
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SnapshotScope"
-              }
-            }
+        "parameters": [
+          {
+            "in": "query",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
           },
-          "required": true
-        },
+          {
+            "in": "query",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Snapshot"
+                  "$ref": "#/components/schemas/Receipt3"
                 }
               }
             },
             "description": ""
-          },
-          "400": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to parse the request body as JSON"
-          },
-          "415": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Expected request with `Content-Type: application/json`"
-          },
-          "422": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to deserialize the JSON body into the target type"
           }
         }
       }
@@ -4992,14 +6441,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Message"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/HistoryWindow"
                 }
               }
             },
-            "description": ""
+            "description": "Canonical transcript messages with their position in the complete chat."
           },
           "400": {
             "content": {
@@ -5137,6 +6583,65 @@
         }
       }
     },
+    "/v1/coverage": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryCoverageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryCoverageMember"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
     "/v1/events": {
       "get": {}
     },
@@ -5152,6 +6657,32 @@
               }
             },
             "description": "Duplicate-history report across the group, keyed by canonical chat\nfingerprint. Fingerprints are content hashes; no plaintext is exposed."
+          }
+        }
+      }
+    },
+    "/v1/forget": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Forget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForgetResult"
+                }
+              }
+            },
+            "description": ""
           }
         }
       }
@@ -5225,6 +6756,22 @@
               }
             },
             "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/ingestion": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt2"
+                }
+              }
+            },
+            "description": ""
           }
         }
       }
@@ -5507,7 +7054,339 @@
         }
       }
     },
+    "/v1/records/capture": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Capture"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/records/extract": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request4"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/v1/records/extraction": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Inspect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/State"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/records/matches": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request3"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response2"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/records/mutate": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Mutation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/v1/records/recall": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request5"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response3"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
     "/v1/search": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Candidates"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/search/typing": {
       "post": {
         "requestBody": {
           "content": {
@@ -5579,51 +7458,6 @@
         }
       }
     },
-    "/v1/sync": {
-      "get": {
-        "responses": {
-          "101": {
-            "description": "websocket upgrade",
-            "headers": {
-              "connection": {
-                "schema": {
-                  "const": "upgrade",
-                  "enum": [
-                    "upgrade"
-                  ],
-                  "example": "upgrade",
-                  "type": "string"
-                },
-                "style": "simple"
-              },
-              "sec-websocket-key": {
-                "schema": {
-                  "type": "string"
-                },
-                "style": "simple"
-              },
-              "sec-websocket-protocol": {
-                "schema": {
-                  "type": "string"
-                },
-                "style": "simple"
-              },
-              "upgrade": {
-                "schema": {
-                  "const": "websocket",
-                  "enum": [
-                    "websocket"
-                  ],
-                  "example": "websocket",
-                  "type": "string"
-                },
-                "style": "simple"
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/view": {
       "post": {
         "requestBody": {
@@ -5641,14 +7475,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Message"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/HistoryWindow"
                 }
               }
             },
-            "description": ""
+            "description": "Canonical transcript messages with their position in the complete chat."
           },
           "400": {
             "content": {
