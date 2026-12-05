@@ -26,40 +26,10 @@ impl Store {
                 continue;
             }
             let scope = silver_store::node_identity(&identity.group_id, &node);
-            chats.extend(
-                self.read(&scope, move |connection| node_catalog(connection, &node))
-                    .await?,
-            );
+            chats.extend(self.history.catalog(&scope).await?);
         }
         Ok(chats)
     }
-}
-
-fn node_catalog(connection: &rusqlite::Connection, node: &str) -> Result<Vec<Chat>, AppError> {
-    let threads = silver_store::read::list_chats(connection, node)?;
-    let mut subagents = crate::storage::subagents::catalog(connection)?;
-    let mut chats = Vec::with_capacity(threads.len());
-    for thread in threads {
-        let row = thread.chat;
-        chats.push(Chat {
-            subagents: subagents.started.get(&row.id).copied().unwrap_or_default(),
-            metadata: crate::search_results::ChatMetadata {
-                subagent: subagents.markers.remove(&row.id),
-                enrichment: row.enrichment,
-                title: row.title,
-                project: row.project,
-                repository: row.repository,
-                created_at: row.created_at,
-                updated_at: row.updated_at,
-                ..Default::default()
-            },
-            chat_id: row.id,
-            provider: row.provider,
-            node_id: thread.node_id,
-            first_message_id: thread.first_message_id,
-        });
-    }
-    Ok(chats)
 }
 
 /// Rows as clients older than published markers read them: they reject the
