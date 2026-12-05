@@ -14,15 +14,14 @@ from mash.insights.chart import Chart
 from mash.insights.models import ChartSpec
 
 
-def region_table(snapshot, count, groups):
-    with insights.connect(snapshot=snapshot) as session:
-        result = session.sql(
-            "SELECT range::DOUBLE AS horizontal, "
-            "sin(range)::DOUBLE AS vertical, "
-            "(range % $groups)::VARCHAR AS category FROM range($count)",
-            params={"groups": groups, "count": count},
-            limits=insights.Limits(max_rows=max(1, count)),
-        )
+def region_table(result_fixture, count, groups):
+    result = result_fixture(
+        [("horizontal", "DOUBLE"), ("vertical", "DOUBLE"), ("category", "VARCHAR")],
+        [
+            [float(index), math.sin(index), str(index % groups)]
+            for index in range(count)
+        ],
+    )
     result.visualization = ChartSpec(
         type="scatter", x="horizontal", y="vertical", color="category", layout="regions"
     )
@@ -32,8 +31,8 @@ def region_table(snapshot, count, groups):
 @pytest.mark.parametrize(
     "count,groups", [(0, 1), (1, 1), (2, 2), (2000, 50), (10000, 50)]
 )
-def test_native_regions_bound_every_actual_point(snapshot, count, groups):
-    result = region_table(snapshot, count, groups)
+def test_native_regions_bound_every_actual_point(result_fixture, count, groups):
+    result = region_table(result_fixture, count, groups)
     chart = result.chart(kind="scatter", x="horizontal", y="vertical", color="category")
     spec = chart.to_dict()
     assert spec["usermeta"]["mash.x"] == "horizontal"
@@ -57,8 +56,8 @@ def test_native_regions_bound_every_actual_point(snapshot, count, groups):
     ]
 
 
-def test_ungrouped_and_identical_points_remain_visible(snapshot):
-    result = region_table(snapshot, 2000, 1)
+def test_ungrouped_and_identical_points_remain_visible(result_fixture):
+    result = region_table(result_fixture, 2000, 1)
     result.rows = [[0.0, 0.0, None] for _ in result.rows]
     chart = Chart(result, result.visualization)
     svg = chart.to_svg()
@@ -72,8 +71,8 @@ def test_ungrouped_and_identical_points_remain_visible(snapshot):
     assert len(set(positions.values())) == 2000
 
 
-def test_groups_are_separated_and_same_source_ids_survive(snapshot):
-    result = region_table(snapshot, 52, 6)
+def test_groups_are_separated_and_same_source_ids_survive(result_fixture):
+    result = region_table(result_fixture, 52, 6)
     svg = Chart(result, result.visualization).to_svg()
     positions = point_positions(svg)
     boxes = []
@@ -106,15 +105,15 @@ def test_groups_are_separated_and_same_source_ids_survive(snapshot):
     assert len(list(marks[0])) == 52
 
 
-def test_region_limits_and_explicit_facet_compatibility(snapshot):
-    result = region_table(snapshot, 52, 52)
+def test_region_limits_and_explicit_facet_compatibility(result_fixture):
+    result = region_table(result_fixture, 52, 52)
     with pytest.raises(insights.AnalyticsError, match="51 groups"):
         Chart(result, result.visualization)
     result.rows = [[float(index), 0.0, index] for index in range(50)]
     result.rows.extend([[0.0, 0.0, True], [0.0, 0.0, 1.0]])
     with pytest.raises(insights.AnalyticsError, match="51 groups"):
         Chart(result, result.visualization)
-    result = region_table(snapshot, 2, 2)
+    result = region_table(result_fixture, 2, 2)
     with pytest.raises(insights.AnalyticsError, match="no facet"):
         result.chart(
             kind="scatter",
@@ -143,12 +142,14 @@ def test_region_limits_and_explicit_facet_compatibility(snapshot):
         )
 
 
-def test_region_template_is_packaged_and_exports_share_grammar(snapshot, tmp_path):
+def test_region_template_is_packaged_and_exports_share_grammar(
+    result_fixture, tmp_path
+):
     template = orjson.loads(
         files("mash.insights").joinpath("cluster_regions.json").read_bytes()
     )
     assert template["usermeta"]["mash.layout"] == "cluster-regions-v1"
-    result = region_table(snapshot, 10, 2)
+    result = region_table(result_fixture, 10, 2)
     result.attach_chart()
     assert result.vega_lite is None and result.vega is not None
     chart = Chart(result, result.visualization)

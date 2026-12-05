@@ -40,7 +40,7 @@ import ThemeResultView from "./ThemeResult.svelte";
 import ThemeScope from "./ThemeScope.svelte";
 import ThemeSettings from "./ThemeSettings.svelte";
 
-let { scope, timeline = false }: { scope: "local" | "shared"; timeline?: boolean } = $props();
+let { timeline = false }: { timeline?: boolean } = $props();
 const client = useQueryClient();
 let options = $state(defaultThemeOptions());
 let initialized = false;
@@ -92,23 +92,20 @@ const preparationEnabled = $derived(
 );
 const preview = createQuery(() => ({
   ...stableRead,
-  queryKey: ["insights", "theme-preview", scope, options],
-  queryFn: ({ signal }: { signal: AbortSignal }) => previewThemes(scope, options, signal),
+  queryKey: ["insights", "theme-preview", options],
+  queryFn: ({ signal }: { signal: AbortSignal }) => previewThemes(options, signal),
 }));
 const analysis = createQuery(() => ({
   ...stableRead,
-  queryKey: ["insights", "themes", scope, submitted, sequence],
+  queryKey: ["insights", "themes", submitted, sequence],
   enabled: submitted !== null,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    submitted
-      ? runThemes(scope, submitted, signal)
-      : Promise.reject(new Error("Choose an analysis.")),
+    submitted ? runThemes(submitted, signal) : Promise.reject(new Error("Choose an analysis.")),
 }));
 const saved = createQuery(() => ({
   ...stableRead,
-  queryKey: ["insights", "theme-reports", scope],
-  queryFn: ({ signal }: { signal: AbortSignal }) =>
-    themeReportAction(scope, { action: "list" }, signal),
+  queryKey: ["insights", "theme-reports"],
+  queryFn: ({ signal }: { signal: AbortSignal }) => themeReportAction({ action: "list" }, signal),
 }));
 const savedViews = $derived(
   (saved.data ?? []).filter((report) => !timeline || report.definition.analysis.timeline),
@@ -140,7 +137,7 @@ $effect(() =>
 );
 onDestroy(() => {
   generation += 1;
-  void client.cancelQueries({ queryKey: ["insights", "themes", scope] });
+  void client.cancelQueries({ queryKey: ["insights", "themes"] });
 });
 function run(next: ThemeOptions): void {
   generation += 1;
@@ -153,7 +150,7 @@ function run(next: ThemeOptions): void {
 }
 function changeScope(next: ThemeOptions): void {
   generation += 1;
-  void client.cancelQueries({ queryKey: ["insights", "themes", scope] });
+  void client.cancelQueries({ queryKey: ["insights", "themes"] });
   options = scopeDefaults(next);
   displayed = null;
   previous = null;
@@ -243,7 +240,6 @@ async function reportAction(
   failure = "";
   try {
     let response = await themeReportAction(
-      scope,
       action === "get"
         ? { action, id: report.id }
         : { action, id: report.id, expected_revision: report.revision },
@@ -253,7 +249,6 @@ async function reportAction(
     const opened = response[0];
     if (action === "get" && opened && !opened.result) {
       response = await themeReportAction(
-        scope,
         { action: "refresh", id: opened.id, expected_revision: opened.revision },
         AbortSignal.timeout(120_000),
       );
@@ -290,13 +285,11 @@ async function save(): Promise<void> {
   failure = "";
   try {
     await themeReportAction(
-      scope,
       {
         action: "save",
         definition: {
           name: saveName,
           collection: timeline ? "Project timelines" : "Themes",
-          scope,
           analysis: displayed.provenance.request,
           analysis_presentation: presentation,
           sql: null,
@@ -328,8 +321,8 @@ async function save(): Promise<void> {
   {#if failure}<p class="notice" role="alert">{failure}</p>{/if}
   <QueryError title="Could not analyse this selection" query={analysis} />
   {#if analysis.isFetching}<div class="running" role="status"><strong>{submitted?.action === "topics" ? "Finding recurring themes…" : "Finding related chats…"}</strong><p>Reading the selected dialogue on this machine.</p><button class="btn" type="button" onclick={() => { void client.cancelQueries({ queryKey: ["insights", "themes"] }); notice = "Analysis cancelled."; }}>Cancel</button></div>{/if}
-  {#if displayed && (timeline || displayed.provenance.request.timeline)}<ProjectTimeline result={displayed} {presentation} onpresentation={(next) => presentation = next} onsettings={() => { settingsSection = ""; settingsOpen = true; }} {scope} busy={analysis.isFetching || busy} onback={newView} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = "My project timeline"; saving = true; }} />
-  {:else if displayed}<ThemeResultView result={displayed} {previous} {presentation} onpresentation={(next) => presentation = next} onsettings={() => { settingsSection = ""; settingsOpen = true; }} {scope} busy={analysis.isFetching || busy} onback={newView} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = displayed?.kind === "topics" ? "My recurring themes" : "Related chats"; saving = true; }} onanalyse={reanalyse} />
+  {#if displayed && (timeline || displayed.provenance.request.timeline)}<ProjectTimeline result={displayed} {presentation} onpresentation={(next) => presentation = next} onsettings={() => { settingsSection = ""; settingsOpen = true; }} busy={analysis.isFetching || busy} onback={newView} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = "My project timeline"; saving = true; }} />
+  {:else if displayed}<ThemeResultView result={displayed} {previous} {presentation} onpresentation={(next) => presentation = next} onsettings={() => { settingsSection = ""; settingsOpen = true; }} busy={analysis.isFetching || busy} onback={newView} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = displayed?.kind === "topics" ? "My recurring themes" : "Related chats"; saving = true; }} onanalyse={reanalyse} />
   {:else}
     <header><h2>{timeline ? "Project timeline" : "Themes"}</h2><p>{timeline ? "Follow how your project’s focus changed, with the conversations behind each phase." : "See what you keep coming back to, and find the conversations that belong together."}</p></header>
     <button class="scope btn" type="button" onclick={() => { oneChat = false; scopeOpen = true; }}><Icon icon={CalendarBlankIcon} size={16} /><span>{scopeLabel(options)}</span>{#if preview.data}<small>{preview.data.coverage.selected_units.toLocaleString()} {options.unit}s</small>{/if}<Icon icon={CaretDownIcon} size={14} /></button>
@@ -345,7 +338,7 @@ async function save(): Promise<void> {
   {/if}
 </section>
 
-{#if scopeOpen}<ThemeScope {options} {scope} sources={preview.data?.sources ?? displayed?.provenance.sources ?? []} {oneChat} onclose={() => scopeOpen = false} onchange={changeScope} />{/if}
+{#if scopeOpen}<ThemeScope {options} sources={preview.data?.sources ?? displayed?.provenance.sources ?? []} {oneChat} onclose={() => scopeOpen = false} onchange={changeScope} />{/if}
 {#if settingsOpen}<ThemeSettings {options} {presentation} initialSection={settingsSection} onapply={applySettings} onclose={() => settingsOpen = false} />{/if}
 <Dialog.Root bind:open={saving}><Dialog.Content class="w-[min(480px,96vw)] p-6" aria-describedby={undefined}><div class="saved-title"><Dialog.Title>Save this view</Dialog.Title><Dialog.Close class="btn icon" aria-label="Close save view"><Icon icon={XIcon} size={16} /></Dialog.Close></div><form onsubmit={(event) => { event.preventDefault(); void save(); }}><label>Name<input bind:value={saveName} required maxlength="160" /></label><label>Date range<Select.Root type="single" bind:value={savePeriod}><Select.Trigger aria-label="Saved date range">{savePeriod === "rolling" ? "Rolling window" : "Keep this selection"}</Select.Trigger><Select.Content><Select.Item value="fixed" label="Keep this selection" /><Select.Item value="rolling" label="Rolling window" /></Select.Content></Select.Root></label>{#if savePeriod === "rolling"}<label>Last days<input type="number" min="1" max="36500" bind:value={days} required /></label>{/if}<p>Saved views keep your selection and settings. Refresh runs them against the current history.</p>{#if failure}<p role="alert">{failure}</p>{/if}<button class="btn p" type="submit" disabled={busy}>{busy ? "Saving…" : "Save view"}</button></form></Dialog.Content></Dialog.Root>
 <Dialog.Root open={deleting !== null} onOpenChange={(open) => { if (!open) deleting = null; }}><Dialog.Content class="w-[min(460px,96vw)] p-6" aria-describedby={undefined}><Dialog.Title>Delete “{deleting?.definition.name}”?</Dialog.Title><p>This removes the saved selection and settings.</p><div class="saved-actions"><Dialog.Close class="btn">Cancel</Dialog.Close><button class="btn p" type="button" disabled={busy} onclick={() => { if (deleting) void reportAction("delete", deleting); }}>Delete view</button></div></Dialog.Content></Dialog.Root>

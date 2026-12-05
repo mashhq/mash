@@ -12,10 +12,9 @@ async fn analytics_post_routes_reach_handlers_behind_origin_and_sign_in_checks()
         hosts: super::allowed_hosts(address),
         loopback: false,
         access: super::Access::new(Some(TOKEN)),
-        shared_only: false,
         model_work: Arc::new(tokio::sync::Semaphore::new(0)),
         services: crate::services::Services::load(None).unwrap(),
-        live: crate::live::Live::new(None, None),
+        live: crate::live::Live::new(None),
         questions: Arc::new(tokio::sync::Semaphore::new(2)),
     });
     let server =

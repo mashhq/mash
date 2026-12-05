@@ -3,12 +3,12 @@ use super::{
     types::{Evidence, Filters, Group, Interpretation, Kind, Measurement, Request},
     validate,
 };
-use mash_app::analytics::Snapshot;
+use mash_app::analytics::Dataset;
 use serde_json::json;
 
-fn snapshot() -> Snapshot {
+fn dataset() -> Dataset {
     serde_json::from_value(json!({
-        "format_version":1,"snapshot_id":"fixture",
+        "format_version":1,"source_revision":"fixture",
         "sources":[{"id":"laptop","node":"home","revision":1,"record_revision":"r1","schema_version":70,"coverage":"complete"}],
         "chats":[{"source_id":"laptop","id":"chat","agent":"codex","title":null,"project":"mash","repository":null,"started_at":1,"updated_at":3}],
         "messages":[
@@ -46,13 +46,13 @@ fn interpretation() -> Interpretation {
 
 #[test]
 fn interpretation_selects_only_dialogue_inside_filters() {
-    let snapshot = snapshot();
-    let selected = selection::select(&snapshot, &Filters::default());
+    let dataset = dataset();
+    let selected = selection::select(&dataset, &Filters::default());
     assert_eq!(selected.matched, 2);
     assert_eq!(selected.messages.len(), 2);
     assert!(!selected.truncated);
     let selected = selection::select(
-        &snapshot,
+        &dataset,
         &Filters {
             from: Some(2),
             to: Some(3),
@@ -70,16 +70,16 @@ fn interpretation_selects_only_dialogue_inside_filters() {
             ..Filters::default()
         },
     ] {
-        assert!(selection::select(&snapshot, &filters).messages.is_empty());
+        assert!(selection::select(&dataset, &filters).messages.is_empty());
     }
 }
 
 #[test]
 fn interpretation_caps_unicode_and_total_content_truthfully() {
-    let mut snapshot = snapshot();
-    snapshot.messages[0].content = "日本語".repeat(4000);
-    let base = snapshot.messages[0].clone();
-    snapshot.messages = (0..100)
+    let mut dataset = dataset();
+    dataset.messages[0].content = "日本語".repeat(4000);
+    let base = dataset.messages[0].clone();
+    dataset.messages = (0..100)
         .map(|index| {
             let mut message = base.clone();
             message.id = format!("message-{index}");
@@ -88,7 +88,7 @@ fn interpretation_caps_unicode_and_total_content_truthfully() {
             message
         })
         .collect();
-    let selected = selection::select(&snapshot, &Filters::default());
+    let selected = selection::select(&dataset, &Filters::default());
     assert_eq!(selected.matched, 100);
     assert!(selected.truncated);
     assert!(selected.messages.len() <= selection::MAX_MESSAGES);
@@ -105,7 +105,7 @@ fn interpretation_caps_unicode_and_total_content_truthfully() {
 
 #[test]
 fn interpretation_rejects_fabricated_or_cross_source_evidence() {
-    let selected = selection::select(&snapshot(), &Filters::default());
+    let selected = selection::select(&dataset(), &Filters::default());
     selection::validate(&mut interpretation(), Kind::RepeatedInstructions, &selected).unwrap();
     let mut wrong = interpretation();
     wrong.groups[0].evidence[0].source_id = "other".into();
@@ -120,7 +120,7 @@ fn interpretation_rejects_fabricated_or_cross_source_evidence() {
 
 #[test]
 fn interpretation_requires_repeated_evidence_and_copied_measurements() {
-    let selected = selection::select(&snapshot(), &Filters::default());
+    let selected = selection::select(&dataset(), &Filters::default());
     let mut response = interpretation();
     response.groups[0].evidence.truncate(1);
     assert!(selection::validate(&mut response, Kind::RepeatedInstructions, &selected).is_err());
@@ -137,17 +137,16 @@ fn interpretation_requires_repeated_evidence_and_copied_measurements() {
 
 #[test]
 fn interpretation_masks_selected_dialogue_even_when_source_is_unmasked() {
-    let mut snapshot = snapshot();
+    let mut dataset = dataset();
     let secret = concat!("ghp_", "K9nR2xW7bT4qM8vC6zA3sF5uH1jL0dE9pQ2r");
-    snapshot.messages[0].content = format!("Use this token: {secret}");
-    let selected = selection::select(&snapshot, &Filters::default());
+    dataset.messages[0].content = format!("Use this token: {secret}");
+    let selected = selection::select(&dataset, &Filters::default());
     assert!(!selected.messages[0].content.contains(secret));
 }
 
 #[test]
 fn interpretation_requires_consent_and_bounded_input() {
     let mut request = Request {
-        scope: mash_app::core::insights::Scope::Local,
         kind: Kind::Experiments,
         question: "Compare results".into(),
         filters: Filters::default(),

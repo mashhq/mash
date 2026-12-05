@@ -21,6 +21,7 @@ mod chats;
 mod contexts;
 mod events;
 mod group_status;
+mod ingestion;
 mod join;
 mod machines;
 mod presence;
@@ -30,7 +31,6 @@ mod routes;
 use routes::document;
 use routes::router;
 pub mod setup;
-mod sync;
 
 use mash_app::shared::server::{Identity, configuration, store};
 use mash_app::shared::{self, protocol};
@@ -40,7 +40,7 @@ use mash_app::{
 };
 #[cfg(test)]
 use mash_app::{core, openapi, search_filter, search_results, semantic, views};
-use mash_model::{AppError, attachments as files, platform, progress, redaction};
+use mash_model::{AppError, platform, progress, redaction};
 #[cfg(test)]
 use mash_model::{message_context, provider, role, tools};
 use store::Store;
@@ -55,8 +55,6 @@ use mash_silver as silver;
 struct App {
     activity: shared::activity::Registry,
     mutation_capacity: usize,
-    attachments_dir: Option<std::path::PathBuf>,
-    catalog: sync::CatalogHandle,
     store: Store,
     /// The tokens accepted now; reread while the server runs.
     nodes: roster::Nodes,
@@ -179,12 +177,11 @@ async fn authorize_inner(app: App, mut request: Request, next: Next) -> Response
         }
     }
     request.extensions_mut().insert(identity.clone());
-    // A WebSocket owns its own durable operation lifetime; the HTTP bulk
-    // deadline must not terminate a resumable synchronization connection.
-    if request.uri().path() == "/v1/sync" {
-        return next.run(request).await;
-    }
-    let timeout = Duration::from_secs(600);
+    let timeout = if request.uri().path() == "/v1/ingestion" {
+        Duration::from_mins(30)
+    } else {
+        Duration::from_secs(600)
+    };
     tokio::time::timeout(timeout, next.run(request))
         .await
         .unwrap_or_else(|_| {
@@ -262,26 +259,6 @@ async fn freshness(
         &id.group_id,
         &freshness,
     ));
-    let group = id.group_id.clone();
-    let node = id.node_id.clone();
-    // The server's one catalog connection: a second one opened per request
-    // would contend with the transfers this reports on.
-    freshness.baseline = sync::catalog(
-        &app.catalog,
-        move |catalog| -> Result<Option<crate::shared::BaselineCoverage>, AppError> {
-            Ok(catalog.latest_backfill(&group, &node)?.map(|backfill| {
-                crate::shared::BaselineCoverage {
-                    id: backfill.backfill_id,
-                    state: backfill.state,
-                    covered: backfill.covered,
-                    total: backfill.total_chats,
-                }
-            }))
-        },
-    )
-    .await
-    .ok()
-    .flatten();
     Ok(Json(freshness))
 }
 
@@ -304,6 +281,8 @@ fn unpublished_nodes(
         .into_iter()
         .collect()
 }
+mod memory;
+mod mutations;
 mod search;
 
 async fn list_records(
@@ -332,26 +311,26 @@ async fn view(
     State(app): State<App>,
     Extension(id): Extension<Identity>,
     input: Result<Json<protocol::View>, JsonRejection>,
-) -> Result<Json<Vec<crate::storage::Message>>, ApiError> {
+) -> Result<Json<protocol::HistoryWindow>, ApiError> {
     let input = json(input)?;
     if input.context > 1000 || input.id.is_empty() || input.id.len() > 4096 {
         return Err(AppError::usage("invalid view request").into());
     }
-    let mut messages = app.store.view(&id, input).await?;
+    let mut window = app.store.view(&id, input).await?;
     let redaction = app.store.responses();
-    for message in &mut messages {
+    for message in &mut window.messages {
         message.mask_text(|text| redaction.text(text));
         redaction.attachments(&mut message.attachments);
         redaction.tools(&mut message.tools);
     }
-    Ok(Json(messages))
+    Ok(Json(window))
 }
 
 async fn chat_page(
     State(app): State<App>,
     Extension(id): Extension<Identity>,
     input: Result<Json<protocol::ChatPage>, JsonRejection>,
-) -> Result<Json<Vec<crate::storage::Message>>, ApiError> {
+) -> Result<Json<protocol::HistoryWindow>, ApiError> {
     let input = json(input)?;
     if input.limit == 0
         || input.limit > 500
@@ -360,17 +339,17 @@ async fn chat_page(
     {
         return Err(AppError::usage("invalid chat page request").into());
     }
-    let mut messages = app.store.chat_page(&id, input).await?;
+    let mut window = app.store.chat_page(&id, input).await?;
     let redaction = app.store.responses();
-    for message in &mut messages {
+    for message in &mut window.messages {
         message.mask_text(|text| redaction.text(text));
         redaction.attachments(&mut message.attachments);
         redaction.tools(&mut message.tools);
     }
-    Ok(Json(messages))
+    Ok(Json(window))
 }
+pub(crate) use machines::node_name;
 pub use machines::{add_admin, add_node, retire, revoke_admin};
-pub(crate) use machines::{node_name, retire_node};
 
 mod serve;
 pub use serve::{Activation, run};

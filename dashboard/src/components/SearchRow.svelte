@@ -1,7 +1,5 @@
 <script lang="ts">
 import { createQuery } from "@tanstack/svelte-query";
-import SparkleIcon from "phosphor-svelte/lib/SparkleIcon";
-import Icon from "$lib/components/Icon.svelte";
 import { whenLabel } from "../lib/browse";
 import { chatMenu } from "../lib/chatMenu";
 import { contextMenu } from "../lib/contextMenu.svelte";
@@ -26,7 +24,6 @@ let {
   snippet = "",
   decisions = 0,
   parentTitle,
-  byMeaning = false,
   selected = false,
   onselect,
 }: {
@@ -36,8 +33,6 @@ let {
   snippet?: string;
   decisions?: number;
   parentTitle?: string | undefined;
-  /** Found by meaning rather than by its words. */
-  byMeaning?: boolean;
   selected?: boolean;
   /** The reader moved to this row, with the pointer or the keyboard. */
   onselect?: () => void;
@@ -46,7 +41,7 @@ const now = Date.now();
 // A right-click offers the chat's own menu (lib/chatMenu.ts).
 const catalogue = createQuery(() => catalogOptions);
 function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
-  const local = onThisMachine(chat, catalogue.data?.localNode, catalogue.data?.sharedOnly ?? false);
+  const local = onThisMachine(chat, catalogue.data?.localNode);
   contextMenu.show(event, chatMenu(chat, href, local));
 }
 </script>
@@ -55,7 +50,6 @@ function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
   <span class="sr-t">
     <AgentMark agent={chat.agent} size="sm" />
     <b><Highlight text={plainTitle(chat.title)} {query} /></b>
-    {#if byMeaning}<span class="pill info"><Icon icon={SparkleIcon} size={11} />by meaning</span>{/if}
     <SubagentPill {chat} {parentTitle} />
     {#if decisions}<span class="pill decision"><DecisionCount count={decisions} /></span>{/if}
     <span class="sr-when {recency(chat.updatedMs, now)}">{whenLabel(chat.updatedMs, now)}</span>

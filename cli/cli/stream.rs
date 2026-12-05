@@ -58,7 +58,7 @@ pub(super) async fn run(mut cli: Cli) -> Result<Response, AppError> {
             label: "Mash service",
             state: "done",
             count,
-            elapsed_ms: crate::progress::milliseconds(started),
+            elapsed_ms: mash_model::progress::milliseconds(started),
         }],
         done: true,
     };

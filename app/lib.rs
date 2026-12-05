@@ -65,8 +65,6 @@ pub mod shared {
     pub use mash_sync::shared::*;
     #[cfg(test)]
     mod diagnostics_core_tests;
-    #[cfg(test)]
-    mod exact_core_tests;
 }
 /// The local log of every tool and command call; see `usage`.
 pub mod usage;

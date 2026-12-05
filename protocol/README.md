@@ -13,6 +13,38 @@ mapping, assumptions and expected counterexamples are documented in
 
 ## Run
 
+`SourceIngestion` specifies the proposed direct-ingestion contract for the
+PostgreSQL migration. Its input is one already sealed durable source job with
+four immutable commands, BeginSource, two AppendMessages and CommitSource.
+It models each command's durable client enqueue, network transmission, atomic
+server transaction and receipt, client checkpoint persistence and queue removal.
+Delivery sequence advances for every command. Canonical history and its revision
+change only at CommitSource. A lost response permits receipt replay while keeping
+the source contribution intact. A process interruption preserves committed
+database state and durable client files. A transaction interrupted before commit
+has no durable effect.
+
+The contract currently maps to the command and receipt types in
+`crates/mash-silver/src/ingestion.rs`. The PostgreSQL transactional staging and
+client queue are under implementation. Their transaction, filesystem and lock
+boundaries must be verified against this model before claiming runtime coverage.
+The model assumes exclusive admission of one client instance and sequence,
+immutable sealed job contents, and successful file/directory persistence before
+enqueue or checkpoint completion. It does not establish those assumptions,
+power-loss durability, scan reconciliation, tombstone handling, attachments,
+multi-source ancestry, multiple writers or Qdrant certification. Those require
+separate implementation checks and the corresponding existing protocol models.
+
+The positive configuration checks canonical visibility only at source commit,
+receipt atomicity, payload identity, checkpoint ordering and retention until
+acknowledgement. Under weak fairness of delivery operations, it also checks
+completion after failures stop. Five negative configurations independently
+exercise premature checkpoints, split receipts, early canonical visibility,
+early queue pruning and conflicting retries. The focused command
+`agent-test bash protocol/check.sh SourceIngestion` checks the positive case
+and all five expected counterexamples. These cases are proposed-contract
+mutations. Matching Rust fault-injection regressions remain required.
+
 `AnalyticalReports` covers the private report-definition files in
 `insights/src/mash/insights/reports/store.py`. `Acquire` maps to the cross-process
 file lock, `Check` to the revision check, and `Commit` to atomic replacement,

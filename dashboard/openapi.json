@@ -477,18 +477,6 @@
         },
         "type": "object"
       },
-      "AnalyticsTable": {
-        "enum": [
-          "sources",
-          "chats",
-          "messages",
-          "turns",
-          "tool_calls",
-          "memories",
-          "evidence"
-        ],
-        "type": "string"
-      },
       "Answer": {
         "description": "A tool's answer as an agent receives it: the structured reply and the text\nbeside it. `failed` covers tool errors and rejected arguments alike.",
         "properties": {
@@ -694,11 +682,6 @@
               "string",
               "null"
             ]
-          },
-          "shared": {
-            "default": false,
-            "description": "Whether the chat page was read from the shared index.",
-            "type": "boolean"
           }
         },
         "required": [
@@ -1048,7 +1031,7 @@
             "type": "array"
           },
           "node": {
-            "description": "The machine whose published history changed; none for this machine's own index.",
+            "description": "The source machine; none when all machines need refreshing.",
             "type": [
               "string",
               "null"
@@ -1059,7 +1042,7 @@
             "type": "boolean"
           },
           "revision": {
-            "description": "That history's silver revision after the change.",
+            "description": "The source revision after the change.",
             "format": "int64",
             "type": "integer"
           }
@@ -1111,9 +1094,6 @@
             "default": null,
             "description": "Left out, the assistant's settings stay as they are."
           },
-          "destination": {
-            "$ref": "#/components/schemas/IndexDestination"
-          },
           "hide_credentials": {
             "$ref": "#/components/schemas/RedactionSettings"
           },
@@ -1130,23 +1110,11 @@
               "integer",
               "null"
             ]
-          },
-          "unshared": {
-            "default": null,
-            "description": "Agents kept off the shared server. Left out, the list stays as it is;\na change makes the next publication replace everything sent before.",
-            "items": {
-              "$ref": "#/components/schemas/Provider"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
           }
         },
         "required": [
           "revision",
           "agents",
-          "destination",
           "memory_capture",
           "hide_credentials"
         ],
@@ -1815,6 +1783,7 @@
         "type": "object"
       },
       "ChatParams": {
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -1839,10 +1808,6 @@
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
-          },
-          "shared": {
-            "default": false,
-            "type": "boolean"
           }
         },
         "required": [
@@ -2160,13 +2125,6 @@
           "blocked": {
             "type": "string"
           },
-          "database_schema": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
           "next_step": {
             "type": "string"
           },
@@ -2178,13 +2136,6 @@
           },
           "state": {
             "$ref": "#/components/schemas/ServiceState"
-          },
-          "supported_schema": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
           }
         },
         "required": [
@@ -2206,27 +2157,18 @@
         "type": "string"
       },
       "Component": {
-        "oneOf": [
-          {
-            "enum": [
-              "configuration",
-              "plugin",
-              "skill",
-              "hooks",
-              "hook_trust",
-              "mcp",
-              "probe",
-              "index",
-              "runtime"
-            ],
-            "type": "string"
-          },
-          {
-            "const": "qdrant",
-            "description": "The local Qdrant search service that indexing and ranked search use.",
-            "type": "string"
-          }
-        ]
+        "enum": [
+          "configuration",
+          "plugin",
+          "skill",
+          "hooks",
+          "hook_trust",
+          "mcp",
+          "probe",
+          "runtime",
+          "server"
+        ],
+        "type": "string"
       },
       "ConfigurationStatus": {
         "properties": {
@@ -2284,7 +2226,7 @@
           "reranking": {
             "$ref": "#/components/schemas/Reranking"
           },
-          "shared": {
+          "server": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/SharedConfig"
@@ -2329,6 +2271,14 @@
           "confirmed_at"
         ],
         "type": "object"
+      },
+      "ConnectionState": {
+        "enum": [
+          "unchecked",
+          "ready",
+          "unavailable"
+        ],
+        "type": "string"
       },
       "ConsoleCall": {
         "properties": {
@@ -2704,22 +2654,8 @@
             },
             "type": "array"
           },
-          "joined": {
-            "description": "This machine is configured to publish to and read a shared index, so\nother machines' published chats can be listed beside its own.",
-            "type": "boolean"
-          },
           "local_node": {
             "type": "string"
-          },
-          "shared_error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "shared_only": {
-            "description": "This dashboard has no index of its own and reads only the shared one,\nso nothing in it is \"this machine's\" except what the machine published.",
-            "type": "boolean"
           },
           "truncated": {
             "type": "boolean"
@@ -2728,9 +2664,7 @@
         "required": [
           "chats",
           "local_node",
-          "truncated",
-          "shared_only",
-          "joined"
+          "truncated"
         ],
         "type": "object"
       },
@@ -2830,6 +2764,16 @@
           "name": {
             "type": "string"
           },
+          "nodes": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "parameters": {
             "additionalProperties": {
               "$ref": "#/components/schemas/Scalar"
@@ -2850,18 +2794,10 @@
           "refresh": {
             "$ref": "#/components/schemas/Refresh"
           },
-          "scope": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Scope3"
-              }
-            ],
-            "default": "local"
-          },
           "selection": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SnapshotScope"
+                "$ref": "#/components/schemas/QueryScope"
               },
               {
                 "type": "null"
@@ -3494,49 +3430,6 @@
         ],
         "type": "string"
       },
-      "FingerprintReport": {
-        "description": "Duplicate-history report across the group, keyed by canonical chat\nfingerprint. Fingerprints are content hashes; no plaintext is exposed.",
-        "properties": {
-          "duplicate_vector_bytes": {
-            "description": "Approximate duplicated vector storage in Qdrant (f32 per message at the\ngroup's embedding width). Text and index overhead are excluded.",
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "duplicated_chats": {
-            "description": "Chat identifiers that appear with the same fingerprint in more\nthan one node.",
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "nodes": {
-            "items": {
-              "$ref": "#/components/schemas/NodeFingerprintSummary"
-            },
-            "type": "array"
-          },
-          "redundant_copies": {
-            "description": "Extra copies beyond the first, per duplicated chat.",
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "redundant_messages": {
-            "description": "Messages carried by those redundant copies.",
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "duplicated_chats",
-          "redundant_copies",
-          "redundant_messages",
-          "duplicate_vector_bytes",
-          "nodes"
-        ],
-        "type": "object"
-      },
       "FirstRun": {
         "description": "What the setup page shows: the file's choices, what this machine has, and\nthe first index when this dashboard started one.",
         "properties": {
@@ -3582,22 +3475,22 @@
             },
             "type": "array"
           },
-          "models_installed": {
-            "type": "boolean"
-          },
           "path": {
             "type": "string"
-          },
-          "qdrant": {
-            "$ref": "#/components/schemas/FirstRunQdrant"
           },
           "revision": {
             "description": "Names the file's contents, and is empty while there is no file. A\nchoice states the contents it was made against.",
             "type": "string"
           },
-          "shared": {
-            "description": "Whether the file publishes to a shared server, which setup keeps.",
-            "type": "boolean"
+          "server": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServerConnection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "since_days": {
             "format": "uint32",
@@ -3613,11 +3506,8 @@
           "revision",
           "configured",
           "histories",
-          "shared",
           "editable",
           "integrations",
-          "qdrant",
-          "models_installed",
           "index"
         ],
         "type": "object"
@@ -3764,32 +3654,6 @@
         ],
         "type": "object"
       },
-      "FirstRunQdrant": {
-        "properties": {
-          "message": {
-            "description": "Why Mash could not use the configured search service.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "reachable": {
-            "type": "boolean"
-          },
-          "state": {
-            "$ref": "#/components/schemas/Reachability"
-          },
-          "url": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "url",
-          "state",
-          "reachable"
-        ],
-        "type": "object"
-      },
       "FirstRunRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3854,7 +3718,6 @@
           "preflight",
           "deploy",
           "sync",
-          "local-views",
           "replay-views",
           "watch-start",
           "watch-stop",
@@ -4159,25 +4022,8 @@
         ],
         "type": "object"
       },
-      "Index": {
-        "enum": [
-          "local",
-          "shared"
-        ],
-        "type": "string"
-      },
-      "IndexDestination": {
-        "enum": [
-          "local",
-          "both"
-        ],
-        "type": "string"
-      },
       "IndexStatus": {
         "properties": {
-          "destination": {
-            "$ref": "#/components/schemas/IndexDestination"
-          },
           "since_days": {
             "format": "uint32",
             "minimum": 0,
@@ -4187,9 +4033,6 @@
             ]
           }
         },
-        "required": [
-          "destination"
-        ],
         "type": "object"
       },
       "InitAgent": {
@@ -4597,14 +4440,6 @@
           },
           "question": {
             "type": "string"
-          },
-          "scope": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Scope3"
-              }
-            ],
-            "default": "local"
           }
         },
         "required": [
@@ -4638,7 +4473,7 @@
           "model": {
             "type": "string"
           },
-          "snapshot_id": {
+          "source_revision": {
             "type": "string"
           },
           "sources": {
@@ -4660,7 +4495,7 @@
         "required": [
           "kind",
           "model",
-          "snapshot_id",
+          "source_revision",
           "sources",
           "analyzed_messages",
           "matched_messages",
@@ -4928,37 +4763,6 @@
         ],
         "type": "string"
       },
-      "LexicalManifest": {
-        "additionalProperties": false,
-        "properties": {
-          "representation_version": {
-            "description": "Qdrant lexical payloads and their ranked text index, with literal verification.",
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "schema_version": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "searchable_messages": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "silver": {
-            "$ref": "#/components/schemas/Certificate"
-          }
-        },
-        "required": [
-          "schema_version",
-          "representation_version",
-          "silver",
-          "searchable_messages"
-        ],
-        "type": "object"
-      },
       "Lifecycle": {
         "enum": [
           "proposed",
@@ -4973,7 +4777,7 @@
         "enum": [
           "source-freshness-not-checked",
           "historical-scan-scope-unrecorded",
-          "shared-provider-scan-state-unreported"
+          "provider-scan-state-unreported"
         ],
         "type": "string"
       },
@@ -5048,49 +4852,6 @@
           "target_id",
           "relation"
         ],
-        "type": "object"
-      },
-      "LiveParams": {
-        "properties": {
-          "days": {
-            "default": null,
-            "format": "uint32",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "include_subagents": {
-            "default": false,
-            "description": "Also search chats agents started as subagents; they are left out otherwise.",
-            "type": "boolean"
-          },
-          "limit": {
-            "default": null,
-            "description": "At most 20; 8 when omitted.",
-            "format": "uint",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "project": {
-            "default": "",
-            "description": "Comma-separated recorded working directories.",
-            "type": "string"
-          },
-          "provider": {
-            "default": "",
-            "description": "Comma-separated provider names, such as `claude-code,codex`.",
-            "type": "string"
-          },
-          "q": {
-            "default": "",
-            "type": "string"
-          }
-        },
         "type": "object"
       },
       "Log": {
@@ -5188,48 +4949,6 @@
         },
         "required": [
           "machines"
-        ],
-        "type": "object"
-      },
-      "Managed": {
-        "description": "A Qdrant installed by `mash qdrant install`, as `mash status` reports it.",
-        "properties": {
-          "binary": {
-            "type": "string"
-          },
-          "definition": {
-            "type": "string"
-          },
-          "logs": {
-            "description": "Where Qdrant's own output goes: a file, or the command that shows it.",
-            "type": "string"
-          },
-          "service": {
-            "description": "The systemd unit, launchd label or scheduled task name.",
-            "type": "string"
-          },
-          "state": {
-            "$ref": "#/components/schemas/ServiceState2"
-          },
-          "storage": {
-            "type": "string"
-          },
-          "supervisor": {
-            "$ref": "#/components/schemas/Supervisor"
-          },
-          "version": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "version",
-          "state",
-          "supervisor",
-          "service",
-          "definition",
-          "binary",
-          "storage",
-          "logs"
         ],
         "type": "object"
       },
@@ -5366,9 +5085,6 @@
       },
       "Member": {
         "properties": {
-          "index": {
-            "$ref": "#/components/schemas/Index"
-          },
           "node_id": {
             "type": "string"
           },
@@ -5405,8 +5121,7 @@
           }
         },
         "required": [
-          "node_id",
-          "index"
+          "node_id"
         ],
         "type": "object"
       },
@@ -5639,14 +5354,6 @@
         },
         "type": "object"
       },
-      "ModelAvailability": {
-        "enum": [
-          "not-required",
-          "available",
-          "unavailable"
-        ],
-        "type": "string"
-      },
       "Models": {
         "description": "The models the configured service offers, by the names it knows them by.",
         "properties": {
@@ -5659,29 +5366,6 @@
         },
         "required": [
           "models"
-        ],
-        "type": "object"
-      },
-      "NodeFingerprintSummary": {
-        "properties": {
-          "chats": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "duplicated": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "node_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "node_id",
-          "chats",
-          "duplicated"
         ],
         "type": "object"
       },
@@ -5810,10 +5494,6 @@
               "string",
               "null"
             ]
-          },
-          "shared": {
-            "default": false,
-            "type": "boolean"
           },
           "title": {
             "default": null,
@@ -5969,6 +5649,7 @@
               "agents": null,
               "chats": null,
               "end": null,
+              "exclude_subagents": false,
               "projects": null,
               "sources": null,
               "start": null,
@@ -6672,21 +6353,21 @@
           "scope": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SnapshotScope"
+                "$ref": "#/components/schemas/QueryScope"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "snapshot_id": {
-            "type": "string"
-          },
           "software": {
             "additionalProperties": {
               "type": "string"
             },
             "type": "object"
+          },
+          "source_revision": {
+            "type": "string"
           },
           "sources": {
             "items": {
@@ -6704,7 +6385,7 @@
         },
         "required": [
           "operation",
-          "snapshot_id",
+          "source_revision",
           "sources",
           "executed_at",
           "run_id",
@@ -6721,12 +6402,62 @@
       "Provenance2": {
         "anyOf": [
           {
-            "$ref": "#/components/schemas/QueryProvenance"
+            "$ref": "#/components/schemas/Provenance3"
           },
           {
             "$ref": "#/components/schemas/Provenance"
           }
         ]
+      },
+      "Provenance3": {
+        "additionalProperties": false,
+        "properties": {
+          "excluded_undated_messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "executed_at": {
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Scalar"
+            },
+            "type": "object"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_revision": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source2"
+            },
+            "type": "array"
+          },
+          "sql": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_revision",
+          "sources",
+          "sql",
+          "parameters",
+          "executed_at",
+          "excluded_undated_messages"
+        ],
+        "type": "object"
       },
       "Provider": {
         "enum": [
@@ -6752,40 +6483,6 @@
           "roots"
         ],
         "type": "object"
-      },
-      "Publication": {
-        "properties": {
-          "error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "preparation": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SnapshotWork"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "state": {
-            "$ref": "#/components/schemas/PublicationState"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "type": "object"
-      },
-      "PublicationState": {
-        "enum": [
-          "pending",
-          "published"
-        ],
-        "type": "string"
       },
       "Published": {
         "description": "What one machine has published to this server.",
@@ -6990,16 +6687,17 @@
       "Query2": {
         "additionalProperties": false,
         "properties": {
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "request": {
             "$ref": "#/components/schemas/Options"
-          },
-          "scope": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Scope3"
-              }
-            ],
-            "writeOnly": true
           }
         },
         "required": [
@@ -7032,6 +6730,15 @@
               "timeout_ms": 10000
             }
           },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "parameters": {
             "additionalProperties": {
               "$ref": "#/components/schemas/Scalar"
@@ -7039,18 +6746,10 @@
             "default": {},
             "type": "object"
           },
-          "scope": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Scope3"
-              }
-            ],
-            "writeOnly": true
-          },
           "selection": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SnapshotScope"
+                "$ref": "#/components/schemas/QueryScope"
               },
               {
                 "type": "null"
@@ -7066,53 +6765,82 @@
         ],
         "type": "object"
       },
-      "QueryProvenance": {
+      "QueryScope": {
         "additionalProperties": false,
         "properties": {
-          "excluded_undated_messages": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "executed_at": {
-            "type": "string"
-          },
-          "parameters": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/Scalar"
+          "agents": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/Provider"
             },
-            "type": "object"
-          },
-          "scope": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SnapshotScope"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "array",
+              "null"
             ]
           },
-          "snapshot_id": {
-            "type": "string"
+          "chats": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/ChatRef2"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "end": {
+            "default": null,
+            "description": "Exclusive UTC epoch milliseconds.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "exclude_subagents": {
+            "default": false,
+            "type": "boolean"
+          },
+          "projects": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "sources": {
+            "default": null,
             "items": {
-              "$ref": "#/components/schemas/Source2"
+              "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
-          "sql": {
-            "type": "string"
+          "start": {
+            "default": null,
+            "description": "Inclusive UTC epoch milliseconds. Undated messages are excluded when bounded.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "turns": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/TurnRef2"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
-        "required": [
-          "snapshot_id",
-          "sources",
-          "sql",
-          "parameters",
-          "executed_at"
-        ],
         "type": "object"
       },
       "Ranking": {
@@ -7122,53 +6850,6 @@
           "fusion"
         ],
         "type": "string"
-      },
-      "Reachability": {
-        "description": "Whether the configured Qdrant process answers. This is liveness only:\ncollection schemas and search readiness are reported separately.",
-        "oneOf": [
-          {
-            "const": "reachable",
-            "description": "A supported Qdrant answered at the configured HTTP URL.",
-            "type": "string"
-          },
-          {
-            "const": "unreachable",
-            "description": "Nothing answered: the service is stopped, missing or on another port.",
-            "type": "string"
-          },
-          {
-            "const": "rejected",
-            "description": "Something answered but refused the request, or is not a supported\nQdrant (an API key mismatch or an old version, for example).",
-            "type": "string"
-          }
-        ]
-      },
-      "ReadPlan": {
-        "additionalProperties": false,
-        "properties": {
-          "selection": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SnapshotScope"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "tables": {
-            "items": {
-              "$ref": "#/components/schemas/AnalyticsTable"
-            },
-            "type": "array",
-            "uniqueItems": true
-          }
-        },
-        "required": [
-          "tables"
-        ],
-        "type": "object"
       },
       "ReadinessState": {
         "enum": [
@@ -7296,7 +6977,7 @@
             "type": "array"
           },
           "scope": {
-            "$ref": "#/components/schemas/Scope2"
+            "$ref": "#/components/schemas/Scope"
           }
         },
         "required": [
@@ -7397,19 +7078,6 @@
               "null"
             ]
           },
-          "cursor_node": {
-            "default": null,
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "cursor_offset": {
-            "default": 0,
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
           "kind": {
             "anyOf": [
               {
@@ -7451,10 +7119,6 @@
               }
             ],
             "default": null
-          },
-          "shared": {
-            "default": false,
-            "type": "boolean"
           },
           "state": {
             "anyOf": [
@@ -7557,19 +7221,6 @@
           }
         ]
       },
-      "ReportScope": {
-        "properties": {
-          "scope": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Scope3"
-              }
-            ],
-            "default": "local"
-          }
-        },
-        "type": "object"
-      },
       "Reports": {
         "additionalProperties": false,
         "properties": {
@@ -7595,10 +7246,10 @@
               }
             ]
           },
-          "resolved_plan": {
+          "resolved_query": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ReadPlan"
+                "$ref": "#/components/schemas/Query3"
               },
               {
                 "type": "null"
@@ -7768,14 +7419,14 @@
               "scope": {
                 "anyOf": [
                   {
-                    "$ref": "#/components/schemas/SnapshotScope"
+                    "$ref": "#/components/schemas/QueryScope"
                   },
                   {
                     "type": "null"
                   }
                 ]
               },
-              "snapshot_id": {
+              "source_revision": {
                 "type": "string"
               },
               "sources": {
@@ -7793,7 +7444,7 @@
             },
             "required": [
               "kind",
-              "snapshot_id",
+              "source_revision",
               "unit",
               "text",
               "coverage",
@@ -7850,14 +7501,14 @@
               "scope": {
                 "anyOf": [
                   {
-                    "$ref": "#/components/schemas/SnapshotScope"
+                    "$ref": "#/components/schemas/QueryScope"
                   },
                   {
                     "type": "null"
                   }
                 ]
               },
-              "snapshot_id": {
+              "source_revision": {
                 "type": "string"
               },
               "sources": {
@@ -7881,7 +7532,7 @@
             },
             "required": [
               "kind",
-              "snapshot_id",
+              "source_revision",
               "unit",
               "text",
               "coverage",
@@ -8396,7 +8047,7 @@
         ],
         "type": "object"
       },
-      "Scope2": {
+      "Scope": {
         "oneOf": [
           {
             "additionalProperties": false,
@@ -8463,13 +8114,6 @@
             "type": "object"
           }
         ]
-      },
-      "Scope3": {
-        "enum": [
-          "local",
-          "shared"
-        ],
-        "type": "string"
       },
       "ScoreAggregation": {
         "enum": [
@@ -8684,6 +8328,16 @@
             "default": null,
             "description": "Search intent override. Omission uses the machine's configured default."
           },
+          "limit": {
+            "default": null,
+            "description": "Maximum results for this page. Omission uses ten.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "machine": {
             "default": "",
             "description": "Comma-separated machine (node) IDs.",
@@ -8801,26 +8455,6 @@
         ],
         "type": "object"
       },
-      "SearchSource": {
-        "description": "One kind of source. The order here is the order sources are folded in.",
-        "oneOf": [
-          {
-            "const": "words",
-            "description": "This machine's index, by words.",
-            "type": "string"
-          },
-          {
-            "const": "meaning",
-            "description": "This machine's index, by meaning (dense retrieval and reranking).",
-            "type": "string"
-          },
-          {
-            "const": "machines",
-            "description": "The shared index: other machines' published chats.",
-            "type": "string"
-          }
-        ]
-      },
       "SearchUnit": {
         "enum": [
           "chats",
@@ -8871,6 +8505,10 @@
               "null"
             ]
           },
+          "exclude_subagents": {
+            "default": false,
+            "type": "boolean"
+          },
           "projects": {
             "items": {
               "type": "string"
@@ -8907,8 +8545,37 @@
         },
         "type": "object"
       },
+      "ServerConnection": {
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "node": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ConnectionState"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "node",
+          "group",
+          "state"
+        ],
+        "type": "object"
+      },
       "ServerTarget": {
-        "description": "A target that is a shared server rather than a machine.",
+        "description": "A Mash server target managed on one machine.",
         "properties": {
           "id": {
             "type": "string"
@@ -8928,7 +8595,7 @@
         "type": "object"
       },
       "ServerView": {
-        "description": "The shared server as this machine sees it.",
+        "description": "The Mash server as this machine sees it.",
         "properties": {
           "admin_key": {
             "description": "An admin key is saved on this machine.",
@@ -8962,7 +8629,7 @@
             "description": "Why the status could not be read: the server did not answer, or no\nlonger accepts this machine's credential."
           },
           "server": {
-            "description": "This machine's shared settings, when it joined one.",
+            "description": "This machine's server settings, when it joined one.",
             "type": [
               "string",
               "null"
@@ -9099,8 +8766,7 @@
           "watcher",
           "mcp",
           "server",
-          "dashboard",
-          "sqlite"
+          "dashboard"
         ],
         "type": "string"
       },
@@ -9156,68 +8822,6 @@
         ],
         "type": "string"
       },
-      "ServiceState2": {
-        "description": "What the supervisor reports about the installed service.",
-        "oneOf": [
-          {
-            "enum": [
-              "running",
-              "starting",
-              "stopped"
-            ],
-            "type": "string"
-          },
-          {
-            "const": "not_installed",
-            "description": "The supervisor has no such service.",
-            "type": "string"
-          },
-          {
-            "const": "failed",
-            "description": "The supervisor gave up after it exited with an error.",
-            "type": "string"
-          },
-          {
-            "const": "unknown",
-            "description": "The supervisor could not be asked.",
-            "type": "string"
-          }
-        ]
-      },
-      "ServiceStatus": {
-        "description": "The configured local Qdrant service, as one bounded request observed it.",
-        "properties": {
-          "installed": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Managed"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The Qdrant `mash qdrant install` set up on this machine, if any."
-          },
-          "message": {
-            "description": "Why it is not reachable, and how to start it.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "state": {
-            "$ref": "#/components/schemas/Reachability"
-          },
-          "url": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "url",
-          "state"
-        ],
-        "type": "object"
-      },
       "Settings": {
         "description": "The settings, with whether this dashboard accepts changes to them.",
         "properties": {
@@ -9256,9 +8860,6 @@
             ],
             "description": "The dashboard assistant, when the file configures a service for it."
           },
-          "destination": {
-            "$ref": "#/components/schemas/IndexDestination"
-          },
           "editable": {
             "type": "boolean"
           },
@@ -9275,9 +8876,15 @@
             "description": "Names the file's contents. A change states the contents it was made\nagainst, so an edit made elsewhere in between is not overwritten.",
             "type": "string"
           },
-          "shared": {
-            "description": "Whether a shared server is configured, so history can go to it.",
-            "type": "boolean"
+          "server": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServerConnection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "since_days": {
             "format": "uint32",
@@ -9286,22 +8893,12 @@
               "integer",
               "null"
             ]
-          },
-          "unshared": {
-            "description": "Agents this machine keeps off the shared server.",
-            "items": {
-              "$ref": "#/components/schemas/Provider"
-            },
-            "type": "array"
           }
         },
         "required": [
           "path",
           "revision",
           "agents",
-          "destination",
-          "shared",
-          "unshared",
           "memory_capture",
           "hide_credentials",
           "editable"
@@ -9367,13 +8964,6 @@
           },
           "token_env": {
             "type": "string"
-          },
-          "unshared": {
-            "description": "Agents whose chats this machine keeps to itself. It still indexes and\nsearches them; publication leaves them, and the memories that cite\nthem, out entirely. Changing the list republishes everything.",
-            "items": {
-              "$ref": "#/components/schemas/Provider"
-            },
-            "type": "array"
           }
         },
         "required": [
@@ -9669,127 +9259,6 @@
         ],
         "type": "object"
       },
-      "SnapshotScope": {
-        "additionalProperties": false,
-        "properties": {
-          "agents": {
-            "default": null,
-            "items": {
-              "$ref": "#/components/schemas/Provider"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "chats": {
-            "default": null,
-            "items": {
-              "$ref": "#/components/schemas/ChatRef2"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "end": {
-            "default": null,
-            "description": "Exclusive UTC epoch milliseconds.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "exclude_subagents": {
-            "default": false,
-            "type": "boolean"
-          },
-          "projects": {
-            "default": null,
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "sources": {
-            "default": null,
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "start": {
-            "default": null,
-            "description": "Inclusive UTC epoch milliseconds. Undated messages are excluded when bounded.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "turns": {
-            "default": null,
-            "items": {
-              "$ref": "#/components/schemas/TurnRef2"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
-      "SnapshotWork": {
-        "properties": {
-          "embedding_milliseconds": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "forwarded_embeddings": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "model_inferences": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "model_load_milliseconds": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "preparation_milliseconds": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "upload_bytes": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "forwarded_embeddings",
-          "model_inferences",
-          "model_load_milliseconds",
-          "embedding_milliseconds",
-          "preparation_milliseconds",
-          "upload_bytes"
-        ],
-        "type": "object"
-      },
       "Sort": {
         "description": "The order of results that qualify as evidence.",
         "oneOf": [
@@ -9856,105 +9325,6 @@
         ],
         "type": "string"
       },
-      "SourceStatus": {
-        "description": "Where one source has got to.",
-        "oneOf": [
-          {
-            "properties": {
-              "state": {
-                "const": "searching",
-                "type": "string"
-              }
-            },
-            "required": [
-              "state"
-            ],
-            "type": "object"
-          },
-          {
-            "properties": {
-              "count": {
-                "format": "uint",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "elapsed_ms": {
-                "format": "uint64",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "state": {
-                "const": "done",
-                "type": "string"
-              }
-            },
-            "required": [
-              "state",
-              "count",
-              "elapsed_ms"
-            ],
-            "type": "object"
-          },
-          {
-            "description": "Failed or did not answer in time; `timed_out` tells the two apart.",
-            "properties": {
-              "elapsed_ms": {
-                "format": "uint64",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "message": {
-                "type": "string"
-              },
-              "state": {
-                "const": "failed",
-                "type": "string"
-              },
-              "timed_out": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "state",
-              "message",
-              "elapsed_ms",
-              "timed_out"
-            ],
-            "type": "object"
-          },
-          {
-            "description": "Not asked: out of scope, or not set up on this machine.",
-            "properties": {
-              "reason": {
-                "type": "string"
-              },
-              "state": {
-                "const": "skipped",
-                "type": "string"
-              }
-            },
-            "required": [
-              "state",
-              "reason"
-            ],
-            "type": "object"
-          }
-        ],
-        "properties": {
-          "label": {
-            "description": "Who the source is, in words: \"laptop\", \"by meaning\", \"your other machines\", \"xenia\".",
-            "type": "string"
-          },
-          "source": {
-            "$ref": "#/components/schemas/SearchSource"
-          }
-        },
-        "required": [
-          "source",
-          "label"
-        ],
-        "type": "object"
-      },
       "Speaker": {
         "enum": [
           "user",
@@ -9997,36 +9367,54 @@
         "type": "object"
       },
       "Status2": {
+        "properties": {
+          "acknowledged": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "history_revision": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pending_commands": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pending_sources": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending_commands",
+          "pending_sources",
+          "acknowledged",
+          "history_revision"
+        ],
+        "type": "object"
+      },
+      "Status3": {
         "additionalProperties": false,
         "properties": {
           "available": {
             "type": "boolean"
           },
-          "default_scope": {
-            "$ref": "#/components/schemas/Scope3"
-          },
           "message": {
             "type": "string"
-          },
-          "shared_available": {
-            "type": "boolean"
           }
         },
         "required": [
           "available",
-          "message",
-          "default_scope",
-          "shared_available"
+          "message"
         ],
         "type": "object"
       },
       "StatusResponse": {
         "properties": {
-          "chats": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
           "configuration": {
             "$ref": "#/components/schemas/ConfigurationStatus"
           },
@@ -10040,110 +9428,7 @@
               }
             ]
           },
-          "database_path": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "duplicates": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FingerprintReport"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Duplicate-history report, only when `--shared` asked for it."
-          },
-          "embeddings": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "installation": {
-            "$ref": "#/components/schemas/Summary"
-          },
-          "lexical": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LexicalManifest"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "local_artifacts": {
-            "$ref": "#/components/schemas/Artifacts"
-          },
-          "local_qdrant": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ServiceStatus"
-              }
-            ],
-            "description": "Whether the configured local Qdrant answers, apart from schema\ncompatibility (`local_views_error`) and search readiness (`ready`)."
-          },
-          "local_views_error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "messages": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "models_installed": {
-            "type": "boolean"
-          },
-          "query_models": {
-            "$ref": "#/components/schemas/ModelAvailability"
-          },
-          "ready": {
-            "type": "boolean"
-          },
-          "realized_mode": {
-            "$ref": "#/components/schemas/SearchMode"
-          },
-          "recommended_action": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecommendedAction"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "searchable_messages": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "semantic_support": {
-            "type": "boolean"
-          },
-          "shared": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Publication"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "shared_error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "shared_index": {
+          "history": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Freshness"
@@ -10153,25 +9438,32 @@
               }
             ]
           },
-          "silver": {
+          "installation": {
+            "$ref": "#/components/schemas/Summary"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "server": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Certificate"
+                "$ref": "#/components/schemas/ServerConnection"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "stored_embeddings": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
+          "upload_error": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "views": {
+          "uploads": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ViewsManifest"
+                "$ref": "#/components/schemas/Status2"
               },
               {
                 "type": "null"
@@ -10186,24 +9478,12 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "The watcher service installed for this user, when there is one."
+            ]
           }
         },
         "required": [
           "installation",
-          "local_artifacts",
           "ready",
-          "local_qdrant",
-          "chats",
-          "messages",
-          "searchable_messages",
-          "embeddings",
-          "stored_embeddings",
-          "models_installed",
-          "query_models",
-          "semantic_support",
-          "realized_mode",
           "configuration"
         ],
         "type": "object"
@@ -10231,64 +9511,6 @@
           "state",
           "message"
         ],
-        "type": "object"
-      },
-      "StreamParams": {
-        "properties": {
-          "days": {
-            "default": null,
-            "format": "uint32",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "include_subagents": {
-            "default": false,
-            "description": "Also search chats agents started as subagents; they are left out otherwise.",
-            "type": "boolean"
-          },
-          "limit": {
-            "default": null,
-            "description": "At most 20 while typing (`live`), 100 otherwise; 10 when omitted.",
-            "format": "uint",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "live": {
-            "default": false,
-            "description": "Searching while the reader types: fast word search and short time limits.",
-            "type": "boolean"
-          },
-          "project": {
-            "default": "",
-            "description": "Comma-separated recorded working directories.",
-            "type": "string"
-          },
-          "provider": {
-            "default": "",
-            "description": "Comma-separated provider names, such as `claude-code,codex`.",
-            "type": "string"
-          },
-          "q": {
-            "default": "",
-            "type": "string"
-          },
-          "scope": {
-            "default": "",
-            "description": "Whose history: `local` (this machine), `all` (the default) or `node:<machine>`.",
-            "type": "string"
-          },
-          "words_only": {
-            "default": false,
-            "description": "Skip search by meaning, as a reader still typing a short query does.",
-            "type": "boolean"
-          }
-        },
         "type": "object"
       },
       "Summary": {
@@ -10335,14 +9557,6 @@
           "clients"
         ],
         "type": "object"
-      },
-      "Supervisor": {
-        "enum": [
-          "systemd_user",
-          "launch_agent",
-          "scheduled_task"
-        ],
-        "type": "string"
       },
       "Table": {
         "additionalProperties": false,
@@ -11168,41 +10382,6 @@
         ],
         "type": "object"
       },
-      "Update": {
-        "description": "The merged ranking so far, and every source's state.",
-        "properties": {
-          "done": {
-            "description": "No source is still searching.",
-            "type": "boolean"
-          },
-          "local_node": {
-            "description": "This machine's ID: a row without `node_id` is this machine's.",
-            "type": "string"
-          },
-          "query": {
-            "type": "string"
-          },
-          "results": {
-            "description": "Chat rows in merged order, as `mash search` returns them, each with\n`matched_by`: the sources that found it.",
-            "items": true,
-            "type": "array"
-          },
-          "sources": {
-            "items": {
-              "$ref": "#/components/schemas/SourceStatus"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "query",
-          "local_node",
-          "results",
-          "sources",
-          "done"
-        ],
-        "type": "object"
-      },
       "View": {
         "additionalProperties": false,
         "properties": {
@@ -11241,10 +10420,6 @@
               "string",
               "null"
             ]
-          },
-          "shared": {
-            "default": false,
-            "type": "boolean"
           }
         },
         "required": [
@@ -11300,21 +10475,6 @@
         ],
         "type": "object"
       },
-      "Viewing": {
-        "properties": {
-          "machines": {
-            "description": "Machines with a configured dashboard, by machine ID. Whether one\nanswers is known only when it is asked.",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "machines"
-        ],
-        "type": "object"
-      },
       "ViewsConfiguration": {
         "additionalProperties": false,
         "properties": {
@@ -11349,32 +10509,6 @@
             }
           }
         },
-        "type": "object"
-      },
-      "ViewsManifest": {
-        "additionalProperties": false,
-        "properties": {
-          "build": {
-            "$ref": "#/components/schemas/Build"
-          },
-          "model_generation": {
-            "type": "string"
-          },
-          "schema_version": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "silver": {
-            "$ref": "#/components/schemas/Certificate"
-          }
-        },
-        "required": [
-          "schema_version",
-          "build",
-          "model_generation",
-          "silver"
-        ],
         "type": "object"
       },
       "WordColor": {
@@ -11591,17 +10725,6 @@
               "type": "string"
             },
             "style": "form"
-          },
-          {
-            "description": "Whether the chat page was read from the shared index.",
-            "in": "query",
-            "name": "shared",
-            "schema": {
-              "default": false,
-              "description": "Whether the chat page was read from the shared index.",
-              "type": "boolean"
-            },
-            "style": "form"
           }
         ],
         "responses": {
@@ -11669,15 +10792,6 @@
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
-            },
-            "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "shared",
-            "schema": {
-              "default": false,
-              "type": "boolean"
             },
             "style": "form"
           }
@@ -11939,17 +11053,6 @@
     "/api/insights/chats": {
       "get": {
         "operationId": "getApiInsightsChats",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "scope",
-            "schema": {
-              "$ref": "#/components/schemas/Scope3",
-              "default": "local"
-            },
-            "style": "form"
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -12114,17 +11217,6 @@
     "/api/insights/reports": {
       "post": {
         "operationId": "postApiInsightsReports",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "scope",
-            "schema": {
-              "$ref": "#/components/schemas/Scope3",
-              "default": "local"
-            },
-            "style": "form"
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -12226,7 +11318,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Status2"
+                  "$ref": "#/components/schemas/Status3"
                 }
               }
             },
@@ -12483,26 +11575,6 @@
           },
           {
             "in": "query",
-            "name": "cursor_node",
-            "schema": {
-              "default": null,
-              "type": "string"
-            },
-            "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "cursor_offset",
-            "schema": {
-              "default": 0,
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "style": "form"
-          },
-          {
-            "in": "query",
             "name": "kind",
             "schema": {
               "$ref": "#/components/schemas/Kind",
@@ -12545,15 +11617,6 @@
             "schema": {
               "$ref": "#/components/schemas/Review",
               "default": null
-            },
-            "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "shared",
-            "schema": {
-              "default": false,
-              "type": "boolean"
             },
             "style": "form"
           },
@@ -12626,6 +11689,19 @@
               "$ref": "#/components/schemas/Intent",
               "default": null,
               "description": "Search intent override. Omission uses the machine's configured default."
+            },
+            "style": "form"
+          },
+          {
+            "description": "Maximum results for this page. Omission uses ten.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": null,
+              "description": "Maximum results for this page. Omission uses ten.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
             },
             "style": "form"
           },
@@ -12719,88 +11795,117 @@
         "summary": "Chats that match a question."
       }
     },
-    "/api/search/live": {
+    "/api/server": {
       "get": {
-        "operationId": "getApiSearchLive",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "days",
-            "schema": {
-              "default": null,
-              "format": "uint32",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "style": "form"
-          },
-          {
-            "description": "Also search chats agents started as subagents; they are left out otherwise.",
-            "in": "query",
-            "name": "include_subagents",
-            "schema": {
-              "default": false,
-              "description": "Also search chats agents started as subagents; they are left out otherwise.",
-              "type": "boolean"
-            },
-            "style": "form"
-          },
-          {
-            "description": "At most 20; 8 when omitted.",
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "default": null,
-              "description": "At most 20; 8 when omitted.",
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "style": "form"
-          },
-          {
-            "description": "Comma-separated recorded working directories.",
-            "in": "query",
-            "name": "project",
-            "schema": {
-              "default": "",
-              "description": "Comma-separated recorded working directories.",
-              "type": "string"
-            },
-            "style": "form"
-          },
-          {
-            "description": "Comma-separated provider names, such as `claude-code,codex`.",
-            "in": "query",
-            "name": "provider",
-            "schema": {
-              "default": "",
-              "description": "Comma-separated provider names, such as `claude-code,codex`.",
-              "type": "string"
-            },
-            "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "q",
-            "schema": {
-              "default": "",
-              "type": "string"
-            },
-            "style": "form"
-          }
-        ],
+        "operationId": "getApiServer",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchResponse"
+                  "$ref": "#/components/schemas/ServerView"
+                }
+              }
+            },
+            "description": "The Mash server as this machine sees it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "The Mash server this machine publishes to, as it reports this machine's group."
+      }
+    },
+    "/api/server/admin": {
+      "get": {
+        "operationId": "getApiServerAdmin",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedServerOverview"
+                }
+              }
+            },
+            "description": "Every machine in every group, the actions recorded, and the admin keys,\nfor an admin."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Every machine of the Mash server, read with the admin key saved here."
+      }
+    },
+    "/api/server/admin/change": {
+      "post": {
+        "operationId": "postApiServerAdminChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeInput"
+              }
+            }
+          },
+          "description": "An admin's request about one machine.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeAnswer"
                 }
               }
             },
             "description": ""
           },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
           "default": {
             "content": {
               "application/json": {
@@ -12812,123 +11917,62 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "A few chats on this machine whose words match what the reader is typing."
+        "summary": "Add, replace, remove or delete one machine with the admin key saved here."
       }
     },
-    "/api/search/stream": {
-      "get": {
-        "operationId": "getApiSearchStream",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "days",
-            "schema": {
-              "default": null,
-              "format": "uint32",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "style": "form"
+    "/api/server/admin/key": {
+      "post": {
+        "operationId": "postApiServerAdminKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyInput"
+              }
+            }
           },
-          {
-            "description": "Also search chats agents started as subagents; they are left out otherwise.",
-            "in": "query",
-            "name": "include_subagents",
-            "schema": {
-              "default": false,
-              "description": "Also search chats agents started as subagents; they are left out otherwise.",
-              "type": "boolean"
-            },
-            "style": "form"
-          },
-          {
-            "description": "At most 20 while typing (`live`), 100 otherwise; 10 when omitted.",
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "default": null,
-              "description": "At most 20 while typing (`live`), 100 otherwise; 10 when omitted.",
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "style": "form"
-          },
-          {
-            "description": "Searching while the reader types: fast word search and short time limits.",
-            "in": "query",
-            "name": "live",
-            "schema": {
-              "default": false,
-              "description": "Searching while the reader types: fast word search and short time limits.",
-              "type": "boolean"
-            },
-            "style": "form"
-          },
-          {
-            "description": "Comma-separated recorded working directories.",
-            "in": "query",
-            "name": "project",
-            "schema": {
-              "default": "",
-              "description": "Comma-separated recorded working directories.",
-              "type": "string"
-            },
-            "style": "form"
-          },
-          {
-            "description": "Comma-separated provider names, such as `claude-code,codex`.",
-            "in": "query",
-            "name": "provider",
-            "schema": {
-              "default": "",
-              "description": "Comma-separated provider names, such as `claude-code,codex`.",
-              "type": "string"
-            },
-            "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "q",
-            "schema": {
-              "default": "",
-              "type": "string"
-            },
-            "style": "form"
-          },
-          {
-            "description": "Whose history: `local` (this machine), `all` (the default) or `node:<machine>`.",
-            "in": "query",
-            "name": "scope",
-            "schema": {
-              "default": "",
-              "description": "Whose history: `local` (this machine), `all` (the default) or `node:<machine>`.",
-              "type": "string"
-            },
-            "style": "form"
-          },
-          {
-            "description": "Skip search by meaning, as a reader still typing a short query does.",
-            "in": "query",
-            "name": "words_only",
-            "schema": {
-              "default": false,
-              "description": "Skip search by meaning, as a reader still typing a short query does.",
-              "type": "boolean"
-            },
-            "style": "form"
-          }
-        ],
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
-              "application/x-ndjson": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Update"
+                  "$ref": "#/components/schemas/KeyState"
                 }
               }
             },
-            "description": "The merged ranking so far, and every source's state."
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
           },
           "default": {
             "content": {
@@ -12941,7 +11985,75 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "A search of every source in the viewing scope, as lines of JSON: the merged ranking so far and each source's state, after each source answers."
+        "summary": "Save an admin key on this machine after the server accepts it, or forget it."
+      }
+    },
+    "/api/server/join": {
+      "post": {
+        "operationId": "postApiServerJoin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinAnswerView"
+                }
+              }
+            },
+            "description": "What a join string would do, or did."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Check a join string without saving anything, or join with it."
       }
     },
     "/api/services": {
@@ -13607,267 +12719,6 @@
         "summary": "Save the configuration, connect agents and start the first index."
       }
     },
-    "/api/shared/admin": {
-      "get": {
-        "operationId": "getApiSharedAdmin",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SharedServerOverview"
-                }
-              }
-            },
-            "description": "Every machine in every group, the actions recorded, and the admin keys,\nfor an admin."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            },
-            "description": "What a failed request answers with, whatever the route."
-          }
-        },
-        "summary": "Every machine of the shared server, read with the admin key saved here."
-      }
-    },
-    "/api/shared/admin/change": {
-      "post": {
-        "operationId": "postApiSharedAdminChange",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChangeInput"
-              }
-            }
-          },
-          "description": "An admin's request about one machine.",
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangeAnswer"
-                }
-              }
-            },
-            "description": ""
-          },
-          "400": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to parse the request body as JSON"
-          },
-          "415": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Expected request with `Content-Type: application/json`"
-          },
-          "422": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to deserialize the JSON body into the target type"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            },
-            "description": "What a failed request answers with, whatever the route."
-          }
-        },
-        "summary": "Add, replace, remove or delete one machine with the admin key saved here."
-      }
-    },
-    "/api/shared/admin/key": {
-      "post": {
-        "operationId": "postApiSharedAdminKey",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/KeyInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KeyState"
-                }
-              }
-            },
-            "description": ""
-          },
-          "400": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to parse the request body as JSON"
-          },
-          "415": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Expected request with `Content-Type: application/json`"
-          },
-          "422": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to deserialize the JSON body into the target type"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            },
-            "description": "What a failed request answers with, whatever the route."
-          }
-        },
-        "summary": "Save an admin key on this machine after the server accepts it, or forget it."
-      }
-    },
-    "/api/shared/join": {
-      "post": {
-        "operationId": "postApiSharedJoin",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/JoinInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JoinAnswerView"
-                }
-              }
-            },
-            "description": "What a join string would do, or did."
-          },
-          "400": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to parse the request body as JSON"
-          },
-          "415": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Expected request with `Content-Type: application/json`"
-          },
-          "422": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to deserialize the JSON body into the target type"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            },
-            "description": "What a failed request answers with, whatever the route."
-          }
-        },
-        "summary": "Check a join string without saving anything, or join with it."
-      }
-    },
-    "/api/shared/server": {
-      "get": {
-        "operationId": "getApiSharedServer",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServerView"
-                }
-              }
-            },
-            "description": "The shared server as this machine sees it."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            },
-            "description": "What a failed request answers with, whatever the route."
-          }
-        },
-        "summary": "The shared server this machine publishes to, as it reports this machine's group."
-      }
-    },
     "/api/status": {
       "get": {
         "operationId": "getApiStatus",
@@ -13893,7 +12744,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Local readiness and the resolved configuration."
+        "summary": "Server readiness, pending uploads and resolved configuration."
       }
     },
     "/api/view": {
@@ -13927,15 +12778,6 @@
               "type": "string"
             },
             "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "shared",
-            "schema": {
-              "default": false,
-              "type": "boolean"
-            },
-            "style": "form"
           }
         ],
         "responses": {
@@ -13961,34 +12803,6 @@
           }
         },
         "summary": "The messages around one message."
-      }
-    },
-    "/api/viewing": {
-      "get": {
-        "operationId": "getApiViewing",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Viewing"
-                }
-              }
-            },
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            },
-            "description": "What a failed request answers with, whatever the route."
-          }
-        },
-        "summary": "The other machines whose own dashboards this one can read live."
       }
     }
   }

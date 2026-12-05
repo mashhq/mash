@@ -1,6 +1,5 @@
 //! `mash qdrant …`: install, remove and tidy the local Qdrant search service.
 use clap::Subcommand;
-use std::path::PathBuf;
 
 #[derive(Debug, Clone, Subcommand)]
 pub(super) enum QdrantCommand {
@@ -23,25 +22,5 @@ pub(super) enum QdrantCommand {
         /// Also delete Qdrant's data (Mash's search views; `mash index` rebuilds them from the index).
         #[arg(long)]
         delete_storage: bool,
-    },
-    /// List Mash's search collections in Qdrant that no index uses; with --yes, remove them.
-    #[command(long_about = concat!(
-        "List Mash's search collections in Qdrant that no index uses; with --yes, remove them.\n\n",
-        "Every index and shared server marks its collections with an owner. Collections whose ",
-        "owner database no longer exists are leftovers, and --yes removes them. Collections this ",
-        "index or an --index uses, a shared server keeps, or whose owner sits in a folder that ",
-        "cannot be read are kept. Collections from older Mash have no owner and are kept unless ",
-        "you name them with --include-unknown. Without --yes, nothing is deleted.",
-    ))]
-    Prune {
-        /// Another index whose collections are in use; repeat for each.
-        #[arg(long = "index", value_name = "PATH")]
-        indexes: Vec<PathBuf>,
-        /// Also remove this group that has no owner: its hash or a collection name.
-        #[arg(long = "include-unknown", value_name = "GROUP")]
-        unknown: Vec<String>,
-        /// Remove the groups the listing marks; without it, nothing is deleted.
-        #[arg(long)]
-        yes: bool,
     },
 }

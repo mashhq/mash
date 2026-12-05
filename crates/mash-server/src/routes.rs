@@ -2,20 +2,21 @@
 use super::chats::{catalog, list_chats};
 use super::{
     App, admin, attachments, chat_page, contexts, events, fingerprints, freshness, get_record,
-    group_status, join, list_records, presence, query, search, sync, view,
+    group_status, ingestion, join, list_records, presence, query, search, view,
 };
 use axum::Router;
 
 /// Every route, and the `OpenAPI` document `aide` derives from the handlers'
-/// own request and answer types. The synchronization route upgrades to a
-/// WebSocket; its frames are outside what the document describes.
+/// own request and answer types.
 pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
-    use aide::axum::routing::{get, post};
+    use aide::axum::routing::{get, post, post_with};
+    use axum::Json;
+    use mash_app::{records, shared::protocol};
     let mut document = aide::openapi::OpenApi {
         info: aide::openapi::Info {
             title: "mash-server".into(),
             description: Some(
-                "The shared index's API. Every request carries a node's bearer token. Generated from the server's routes; do not edit."
+                "The Mash service API. Every history request carries a machine's bearer token. Generated from the server's routes."
                     .into(),
             ),
             version: "1".into(),
@@ -30,6 +31,28 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route("/v1/chats", post(list_chats))
         .api_route("/v1/records", post(list_records))
         .api_route("/v1/record", post(get_record))
+        .api_route(
+            "/v1/records/mutate",
+            post_with(super::memory::mutate, |operation| {
+                operation.input::<Json<records::Mutation>>()
+            }),
+        )
+        .api_route("/v1/records/capture", post(super::memory::capture))
+        .api_route("/v1/records/matches", post(super::memory::matches))
+        .api_route("/v1/records/extraction", post(super::memory::extraction))
+        .api_route(
+            "/v1/records/extract",
+            post_with(super::memory::extract, |operation| {
+                operation.input::<Json<records::extraction::Request>>()
+            }),
+        )
+        .api_route("/v1/records/recall", post(super::memory::recall))
+        .api_route(
+            "/v1/forget",
+            post_with(super::mutations::forget, |operation| {
+                operation.input::<Json<protocol::Forget>>()
+            }),
+        )
         .api_route("/v1/catalog", get(catalog))
         .api_route("/v1/chat", post(chat_page))
         .api_route("/v1/view", post(view))
@@ -43,7 +66,7 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route("/v1/fingerprints", get(fingerprints))
         .api_route("/v1/attachments", post(attachments::list))
         .api_route("/v1/attachment", post(attachments::get))
-        .api_route("/v1/sync", get(sync::upgrade))
+        .api_route("/v1/ingestion", post(ingestion::receive))
         .api_route("/v1/events", get(events::listen))
         .api_route("/v1/join/check", post(join::check))
         .api_route("/v1/join", post(join::redeem))

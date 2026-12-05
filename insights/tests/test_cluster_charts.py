@@ -121,9 +121,10 @@ def point_positions(svg):
     return positions
 
 
-def test_generic_facet_column_and_panel_bounds(snapshot):
-    with insights.connect(snapshot=snapshot) as session:
-        result = session.sql("SELECT range AS x, range AS y FROM range(52)")
+def test_generic_facet_column_and_panel_bounds(result_fixture):
+    result = result_fixture(
+        [("x", "BIGINT"), ("y", "BIGINT")], [[i, i] for i in range(52)]
+    )
     with pytest.raises(insights.AnalyticsError, match="51 panels"):
         result.chart(kind="scatter", x="x", y="y", facet="x")
     with pytest.raises(insights.AnalyticsError, match="scatter"):
@@ -160,7 +161,9 @@ def test_map_colors_keep_group_identity_with_duplicate_labels(corpus):
     assert color["scale"]["domain"] == [group.id for group in result.clusters]
 
 
-def test_fresh_sdk_map_default_preserves_explicit_legacy_controls(corpus, monkeypatch):
+def test_fresh_sdk_map_default_preserves_explicit_legacy_controls(
+    corpus, monkeypatch, analysis_session
+):
     expected = grouped(corpus)
     captured = []
 
@@ -168,7 +171,7 @@ def test_fresh_sdk_map_default_preserves_explicit_legacy_controls(corpus, monkey
         captured.append(options)
         return expected
 
-    with insights.connect(snapshot=corpus) as session:
+    with analysis_session(dataset=corpus) as session:
         monkeypatch.setattr(session, "_analyse", analyse)
         session.clusters()
         session.clusters(group_count=3)

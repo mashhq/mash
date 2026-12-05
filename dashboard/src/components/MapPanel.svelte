@@ -19,14 +19,15 @@ let {
   place,
   controls,
   report = { kind: "none" },
-  publication = null,
+  uploads = null,
+  uploadError = null,
 }: {
   map: MachineMap;
   place: Place;
   controls: Snippet<[Service]>;
   report?: ServerReport;
-  /** This machine's own publication state; only for the machine running this dashboard. */
-  publication?: Status["publication"];
+  uploads?: Status["uploads"];
+  uploadError?: string | null;
 } = $props();
 
 const Glyph = $derived(placeIcon[place.id]);
@@ -35,14 +36,11 @@ const stops = $derived(dependents(map, place.id));
 const about: Record<Place["id"], string> = {
   histories:
     "The chat files your agents write. Mash reads them and leaves them unchanged; agent setup below shows which agents it reads.",
-  indexing: "Reads new chats from your agents' history files and writes them to the SQLite index.",
-  sqlite: "Mash's copy of your chats on this machine. It is a file, not a process.",
-  search: "The Qdrant search index on this machine, built from the SQLite copy of your chats.",
+  indexing: "Reads agent history and durably queues it for upload to your Mash server.",
+  search: "The search index built by your Mash server from its history database.",
   mcp: "Agents connected to Mash over MCP. Each session is the agent's own Mash process.",
   dashboard: "A Mash dashboard on this machine.",
-  server:
-    "The shared server this machine publishes to. Its status is its own report of this machine's group.",
-  serverSearch: "The search index the shared server builds from what every machine published.",
+  server: "The Mash server that owns the history database and search index for your machines.",
 };
 </script>
 
@@ -60,7 +58,7 @@ const about: Record<Place["id"], string> = {
     <div class="card tight cream">
       <strong>What this stops</strong>
       <ul>{#each stops as stopped (stopped.id)}<li>{stopped.label}: searching</li>{/each}</ul>
-      <p class="meta">Chats already indexed stay in the SQLite index.</p>
+      <p class="meta">Chats already indexed stay in the History database.</p>
     </div>
   {/if}
   {#each place.services as service (service.id)}
@@ -76,14 +74,10 @@ const about: Record<Place["id"], string> = {
       <a class="a" href={servicesHref(machine, service.id)}><Icon icon={ArrowSquareOutIcon} size={13} />Full details</a>
     </section>
   {/each}
-  {#if place.id === "server" && publication}
-    <!-- Recorded by the watcher when the server refuses it, so a refusal shows
-         here even though publishing happens in another process. -->
-    {#if publication.problem}
-      <p class="card tight warn" role="status"><strong>This machine's new chats aren't reaching the server.</strong> {publication.problem}</p>
-    {:else}
-      <p class="meta" role="status">This machine's history: {publication.published ? "published and current" : "publishing"}.</p>
-    {/if}
+  {#if place.id === "server" && uploadError}
+    <p class="card tight warn" role="alert">Upload status is unavailable. {uploadError}</p>
+  {:else if place.id === "server" && uploads}
+    <p class="meta" role="status">{uploads.pending_commands.toLocaleString()} pending uploads · {uploads.acknowledged.toLocaleString()} acknowledged</p>
   {/if}
   {#if place.id === "server"}
     {#if report.kind === "reported"}
@@ -93,8 +87,8 @@ const about: Record<Place["id"], string> = {
         <dt>Server build</dt><dd class="mono">{report.build.slice(0, 12)}</dd>
       </dl>
       {#if report.restartNeeded}<p class="card tight warn" role="status">The server needs a restart before it accepts machines of this group.</p>{/if}
-      <section class="mp-s" aria-label="Machines publishing here">
-        <strong>Publishing here</strong>
+      <section class="mp-s" aria-label="Machines uploading here">
+        <strong>Uploading here</strong>
         <ul class="mp-m">
           {#each report.machines as entry (entry.id)}
             <li>
@@ -106,15 +100,15 @@ const about: Record<Place["id"], string> = {
       </section>
     {:else if report.kind === "unreachable"}
       <p class="card tight warn" role="status">{report.message}</p>
-      <p class="meta">Not reported: its machines and when each last published.</p>
+      <p class="meta">Not reported: its machines and when each last uploaded.</p>
     {:else}
-      <p class="meta">Not reported here: the server's address, its machines and when each last published.</p>
+      <p class="meta">Not reported here: the server's address, its machines and when each last uploaded.</p>
     {/if}
   {/if}
-  {#if place.id === "serverSearch" && place.unreported}
+  {#if place.id === "search" && place.unreported}
     <p class="meta">Not reported: this server doesn't include its search index's state in its status. Updating it adds this.</p>
-  {:else if place.id === "serverSearch" && place.state === "degraded"}
-    <p class="meta">Until the server catches up with what these machines published, searches can miss their newest chats or leave them out.</p>
+  {:else if place.id === "search" && place.state === "degraded"}
+    <p class="meta">Until the server catches up with what these machines uploaded, searches can miss their newest chats or leave them out.</p>
   {/if}
   {#if place.id === "histories"}<a class="a" href="#/agents">Agents</a>{/if}
 </aside>

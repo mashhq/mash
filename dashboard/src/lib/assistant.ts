@@ -20,7 +20,6 @@ export interface Turn {
 export interface OpenChat {
   readonly id: string;
   readonly node?: string;
-  readonly shared?: boolean;
   readonly title?: string;
 }
 type Reason = "unreachable" | "refused" | "limited" | "failed";
@@ -153,7 +152,7 @@ function target(kind: string, rest: string): string {
   switch (kind) {
     case "chat":
       // A chat link may name the message to open at.
-      return chatHref(name, node, params.get("message") ?? "", node !== "");
+      return chatHref(name, node, params.get("message") ?? "");
     case "project":
       return projectHref(name);
     case "agent":

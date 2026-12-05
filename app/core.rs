@@ -16,9 +16,10 @@ mod models;
 mod operation;
 pub mod output;
 pub(crate) mod qdrant;
-pub mod qdrant_prune;
 mod query;
 pub mod search;
+#[cfg(test)]
+mod service_tests;
 pub mod setup;
 mod traced;
 pub mod uninstall;
@@ -141,6 +142,7 @@ async fn execute_operation(
     }
     let path = request.paths.config;
     let configuration = crate::blocking(move || config::load(path.as_deref())).await?;
+    traced::context(&configuration);
     let database = request.paths.db.unwrap_or_else(default_database_path);
     let models = request.paths.models_dir.unwrap_or_else(default_models_path);
     search::preflight(&configuration, &request.operation).await?;
@@ -413,7 +415,6 @@ async fn dispatch(
             let removed = qdrant::uninstall(&host, delete_storage).await;
             removed.map(Response::QdrantUninstall)
         }
-        Operation::QdrantPrune(r) => qdrant_prune::respond(r, database, configuration).await,
         Operation::Init(_) => Err(AppError::internal("init runs before configuration loads")),
         Operation::Uninstall(_) => Err(AppError::internal(
             "uninstall runs before configuration loads",

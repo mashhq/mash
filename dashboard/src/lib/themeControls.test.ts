@@ -46,8 +46,8 @@ describe("Themes controls", () => {
       "automatic group count",
     );
     const result = parseThemeResult(themeFixture({ ...semantic, selection: {} }, now));
-    expect(themePython(result, false)).toContain('cluster_algorithm="semantic"');
-    expect(themePython(result, false)).toContain('projection="umap"');
+    expect(themePython(result)).toContain('cluster_algorithm="semantic"');
+    expect(themePython(result)).toContain('projection="umap"');
   });
   it("loads old requests and presentation with compatible defaults", () => {
     expect(parseThemeControls(undefined)).toEqual(defaultThemeControls());
@@ -84,9 +84,9 @@ describe("Themes controls", () => {
       qualification: { min_units: 1, min_chats: 3, min_days: 2, min_projects: 1, min_weight: 0.2 },
     };
     expect(parseThemeOptions({ ...options, controls }).controls).toEqual(controls);
-    expect(
-      themePython(parseThemeResult(themeFixture({ ...options, controls }, now)), false),
-    ).toContain("exclude_runtime_notices=True");
+    expect(themePython(parseThemeResult(themeFixture({ ...options, controls }, now)))).toContain(
+      "exclude_runtime_notices=True",
+    );
   });
   it.each([
     { topic_algorithm: "unknown" },
@@ -169,7 +169,7 @@ describe("Themes evidence and presentation", () => {
     const result = parseThemeResult(themeFixture({ ...options, controls }, now));
     expect(result.score_kind).toBe("cosine_similarity");
     expect(result.summaries[0]?.value).toBe(result.coverage.analysed_units);
-    const python = themePython(result, false, defaultThemePresentation());
+    const python = themePython(result, defaultThemePresentation());
     expect(python).toContain("insights.AnalysisControls(");
     expect(python).toContain('categories=[{"id": "search"');
     expect(python).toContain('y="matched_units"');

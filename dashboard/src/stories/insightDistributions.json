@@ -13,7 +13,7 @@
     "rows": [["codex", 60], ["claude-code", 40]],
     "truncated": false,
     "provenance": {
-      "snapshot_id": "synthetic-distributions",
+      "source_revision": "synthetic-distributions",
       "sources": [],
       "sql": "SELECT demo_chart_values",
       "parameters": {},
@@ -158,7 +158,7 @@
       "title": "Prompting by agent",
       "usermeta": {
         "mash.insights": {
-          "snapshot_id": "synthetic-distributions",
+          "source_revision": "synthetic-distributions",
           "sources": [],
           "sql": "SELECT demo_chart_values",
           "parameters": {},
@@ -205,7 +205,7 @@
     "rows": [["codex", 60], ["claude-code", 40]],
     "truncated": false,
     "provenance": {
-      "snapshot_id": "synthetic-distributions",
+      "source_revision": "synthetic-distributions",
       "sources": [],
       "sql": "SELECT demo_chart_values",
       "parameters": {},
@@ -350,7 +350,7 @@
       "title": "Prompting by agent",
       "usermeta": {
         "mash.insights": {
-          "snapshot_id": "synthetic-distributions",
+          "source_revision": "synthetic-distributions",
           "sources": [],
           "sql": "SELECT demo_chart_values",
           "parameters": {},
@@ -404,7 +404,7 @@
     ],
     "truncated": false,
     "provenance": {
-      "snapshot_id": "synthetic-distributions",
+      "source_revision": "synthetic-distributions",
       "sources": [],
       "sql": "SELECT demo_chart_values",
       "parameters": {},
@@ -649,7 +649,7 @@
       "title": "Recorded chat spans",
       "usermeta": {
         "mash.insights": {
-          "snapshot_id": "synthetic-distributions",
+          "source_revision": "synthetic-distributions",
           "sources": [],
           "sql": "SELECT demo_chart_values",
           "parameters": {},
@@ -696,7 +696,7 @@
     "rows": [["Codex × Laptop", 60], ["Claude Code × Workstation", 40]],
     "truncated": false,
     "provenance": {
-      "snapshot_id": "synthetic-distributions",
+      "source_revision": "synthetic-distributions",
       "sources": [],
       "sql": "SELECT demo_chart_values",
       "parameters": {},
@@ -834,7 +834,7 @@
       "title": "Prompting by agent and machine",
       "usermeta": {
         "mash.insights": {
-          "snapshot_id": "synthetic-distributions",
+          "source_revision": "synthetic-distributions",
           "sources": [],
           "sql": "SELECT demo_chart_values",
           "parameters": {},

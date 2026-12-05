@@ -11,7 +11,6 @@ const { Story } = defineMeta({
     result: projectTimelineResult,
     phase: projectTimelineResult.phases?.phases[0] ?? null,
     presentation: defaultThemePresentation(),
-    scope: "local",
     onpresentation: () => {},
   },
 });

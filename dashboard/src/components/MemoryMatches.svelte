@@ -20,7 +20,7 @@ const found = createQuery(() => ({
   ...stableRead,
   queryKey: ["search-memory", query, scopeText(scoped.scope)],
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    scopedRecordPage(params.toString(), scoped.scope, scoped.reach, signal),
+    scopedRecordPage(params.toString(), scoped.scope, signal),
 }));
 const records = $derived(found.data?.page.records ?? []);
 </script>

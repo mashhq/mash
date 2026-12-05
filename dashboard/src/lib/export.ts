@@ -27,7 +27,7 @@ export async function collectChat(
   signal: AbortSignal,
   progress: (count: number) => void,
   readPage: ReadPage = (id, node, offset, signal, limit) =>
-    transcript(id, node, offset, signal, false, limit),
+    transcript(id, node, offset, signal, limit),
 ): Promise<readonly Message[]> {
   const messages: Message[] = [];
   const seen = new Set<string>();

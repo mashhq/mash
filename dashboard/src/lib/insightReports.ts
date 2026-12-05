@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/svelte-query";
-import { parseSnapshotScope, type SnapshotScope } from "./insightScope";
+import { type HistorySelection, parseHistorySelection } from "./insightScope";
 import {
   type ChartSpec,
   type InsightResult,
@@ -18,8 +18,8 @@ type ReportPeriod =
   | { readonly mode: "fixed"; readonly start: string; readonly end: string }
   | { readonly mode: "rolling"; readonly days: number };
 interface ReportDefinition {
-  readonly scope: "local" | "shared";
-  readonly selection?: SnapshotScope | null;
+  readonly nodes?: readonly string[];
+  readonly selection?: HistorySelection | null;
   readonly name: string;
   readonly collection: string;
   readonly sql: string;
@@ -116,10 +116,10 @@ export function parseReport(value: unknown): SavedReport {
     needs_refresh: flag(row.needs_refresh),
     result: row.result === null ? null : parseResult(row.result),
     definition: {
-      scope: definition.scope === "shared" ? "shared" : "local",
+      ...(definition.nodes == null ? {} : { nodes: list(definition.nodes).map(text) }),
       ...(definition.selection === undefined
         ? {}
-        : { selection: parseSnapshotScope(definition.selection) }),
+        : { selection: parseHistorySelection(definition.selection) }),
       name: text(definition.name),
       collection: text(definition.collection),
       sql: text(definition.sql),
@@ -135,9 +135,8 @@ export function parseReport(value: unknown): SavedReport {
 export async function reportAction(
   action: ReportAction,
   signal: AbortSignal,
-  scope: "local" | "shared" = "local",
 ): Promise<readonly SavedReport[]> {
-  const value = object(await insightRequest(`reports?scope=${scope}`, signal, action));
+  const value = object(await insightRequest("reports", signal, action));
   return list(value.reports)
     .filter((value) => object(object(value).definition).analysis == null)
     .map(parseReport);

@@ -42,7 +42,7 @@ async function fixture(page: Page, vegaSix = false): Promise<void> {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/insights/status")
       return route.fulfill({
-        json: { available: true, message: "Ready", default_scope: "local", shared_available: true },
+        json: { available: true, message: "Ready" },
       });
     if (path === "/api/assistant")
       return route.fulfill({ json: { enabled: true, model: "fixture-model" } });
@@ -51,7 +51,7 @@ async function fixture(page: Page, vegaSix = false): Promise<void> {
         json: {
           kind: "experiments",
           model: "fixture-model",
-          snapshot_id: "fixture-1",
+          source_revision: "fixture-1",
           analyzed_messages: 1,
           matched_messages: 1,
           truncated: false,
@@ -148,7 +148,7 @@ async function fixture(page: Page, vegaSix = false): Promise<void> {
           provenance: {
             sql: request.sql,
             parameters: request.parameters,
-            snapshot_id: "fixture-1",
+            source_revision: "fixture-1",
             sources: [source],
             executed_at: "2026-11-20T12:00:00Z",
           },
@@ -184,25 +184,21 @@ async function fixture(page: Page, vegaSix = false): Promise<void> {
   });
 }
 
-test("offers Mash Insights setup when the optional runtime is unavailable", async ({ page }) => {
+test("offers server connection recovery when Insights is unavailable", async ({ page }) => {
   await fixture(page);
   await page.route("**/api/insights/status", (route) =>
     route.fulfill({
       json: {
         available: false,
         message: "Mash Insights is unavailable.",
-        default_scope: "local",
-        shared_available: false,
       },
     }),
   );
   await page.goto("/#/insights");
-  await expect(page.getByRole("heading", { name: "Set up Mash Insights" })).toBeVisible();
-  await expect(page.getByText("just analytics-install", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Read the Insights setup guide" })).toHaveAttribute(
-    "href",
-    "https://getmash.io/insights/",
-  );
+  await expect(page.getByRole("heading", { name: "Insights is unavailable" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Check your Mash server connection" }),
+  ).toHaveAttribute("href", "#/settings");
   await expect(page.getByText(/Mashlytics|Powered by/i)).toHaveCount(0);
 });
 
@@ -488,7 +484,7 @@ test("saved reports preserve refresh and legend settings and compare calendar da
       provenance: {
         sql: definition.sql,
         parameters: { from: "2026-03-30T00:00:00+02:00", to: "2026-03-31T00:00:00+02:00" },
-        snapshot_id: "fixture-1",
+        source_revision: "fixture-1",
         sources: [source],
         executed_at: "2026-03-31T12:00:00Z",
       },

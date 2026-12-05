@@ -9,6 +9,8 @@ use std::time::Instant;
 pub enum Kind {
     Publication,
     Attachment,
+    Memory,
+    Forget,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, schemars::JsonSchema)]

@@ -103,48 +103,48 @@ describe("the quick search panel", () => {
     const base = {
       ready: true,
       chats: 0,
-      nextStep: null,
+      server: { state: "ready" },
+      uploads: null,
+      uploadError: null,
       watching: false,
       configuration: { loaded: true },
     } as unknown as Status;
     const at = (change: object) => quickEmpty({ ...base, ...change } as Status);
     expect(quickEmpty(undefined)).toEqual({ text: "No chats yet." });
-    expect(at({ ready: false, nextStep: "init", configuration: { loaded: false } }).action).toEqual(
-      {
-        label: "Open Mash to set up",
-        route: "#/setup",
-      },
-    );
-    expect(at({ ready: false, nextStep: "index", watching: true }).action).toBeUndefined();
-    expect(at({ ready: false, nextStep: "index" }).action?.route).toBe("#/settings");
-    expect(at({}).action).toEqual({ label: "Connect an agent", route: "#/setup" });
+    expect(at({ ready: false, configuration: { loaded: false } }).action).toEqual({
+      label: "Open Mash to set up",
+      route: "#/setup",
+    });
+    expect(at({ ready: false, watching: true }).action).toBeUndefined();
+    expect(at({ server: { state: "unavailable" } }).action?.route).toBe("#/settings");
+    expect(at({}).action).toEqual({ label: "Choose histories to upload", route: "#/setup" });
   });
 
-  it("says search is up to date only when status names nothing left to do", () => {
+  it("separates service readiness, uploads and search freshness", () => {
     const base = {
       ready: true,
       chats: 1073,
-      nextStep: null,
+      server: { state: "ready" },
+      uploads: null,
+      uploadError: null,
       watching: false,
       configuration: { loaded: true },
     } as unknown as Status;
     const at = (change: object) => quickStatus({ ...base, ...change } as Status, false);
-    expect(at({})).toEqual({ tone: "ready", label: "Up to date · 1,073 chats" });
-    expect(at({ chats: 1 }).label).toBe("Up to date · 1 chat");
-    expect(at({ nextStep: "models install" })).toEqual({
+    expect(at({})).toEqual({ tone: "ready", label: "Ready · 1,073 chats" });
+    expect(at({ chats: 1 }).label).toBe("Ready · 1 chat");
+    expect(at({ uploads: { pending_sources: 2 } })).toEqual({
       tone: "busy",
-      label: "Word search only · 1,073 chats",
+      label: "Uploading history…",
     });
-    expect(at({ ready: false, nextStep: "index", watching: true })).toEqual({
-      tone: "busy",
-      label: "Indexing…",
-    });
-    expect(at({ ready: false, nextStep: "index" }).label).toBe("Not indexed yet");
-    expect(at({ ready: false, nextStep: "start-qdrant" })).toEqual({
+    expect(at({ ready: false })).toEqual({ tone: "busy", label: "Search catching up…" });
+    expect(at({ server: { state: "unavailable" } })).toEqual({
       tone: "problem",
-      label: "Search unavailable",
+      label: "Server unavailable",
     });
-    expect(at({ ready: false, nextStep: "init", configuration: { loaded: false } })).toEqual({
+    expect(at({ uploadError: "Queue is busy" }).label).toBe("Upload status unavailable");
+    expect(at({ chats: null }).label).toBe("Checking history…");
+    expect(at({ ready: false, configuration: { loaded: false } })).toEqual({
       tone: "busy",
       label: "Not set up",
     });

@@ -2,7 +2,7 @@
 //! to stop.
 use super::{
     App, AppError, Listening, admission, configuration, join, presence, roster, router, shared,
-    store, sync,
+    store,
 };
 use futures_util::{FutureExt, future::BoxFuture};
 use std::path::Path;
@@ -48,7 +48,8 @@ async fn serve(
         activation.memory,
     )
     .await?
-    .with_response_redaction(crate::redaction::Policy::new(config.redaction.responses));
+    .with_response_redaction(crate::redaction::Policy::new(config.redaction.responses))
+    .with_models(models.to_path_buf());
     if replay {
         for identity in &members {
             let replayed = store.replay(identity, models).await?;
@@ -62,14 +63,10 @@ async fn serve(
         .local_addr()
         .map_err(|_| AppError::internal("get HTTP listener address"))?;
     crate::write_json(&mut std::io::stderr(), &Listening { listening: address })?;
-    let transfer_dir = config.silver_dir()?.join("sync");
-    let catalog = std::sync::Arc::new(std::sync::Mutex::new(sync::open_catalog(&transfer_dir)?));
     let live = roster::Live::new(path.to_path_buf(), address.to_string());
     let app = App {
         activity: shared::activity::Registry::default(),
         mutation_capacity: config.max_concurrent_uploads,
-        attachments_dir: config.attachments_dir,
-        catalog,
         store,
         nodes: roster::Nodes::fixed(identities),
         live: Some(live.clone()),
@@ -84,26 +81,6 @@ async fn serve(
         tracing::warn!(message = %error.error.message, "could not apply the added-machines file");
     }
     let watch = roster::spawn_watch(app.clone(), live);
-    // Resume durable transfers before accepting requests. A failure is logged
-    // rather than fatal: the endpoint still serves and a client can resume.
-    match sync::recover(&app).await {
-        Ok(0) => {}
-        Ok(resumed) => {
-            crate::write_json(
-                &mut std::io::stderr(),
-                &serde_json::json!({"sync_recovered_operations": resumed}),
-            )?;
-        }
-        Err(error) => {
-            tracing::warn!(
-                kind = ?error.error.kind,
-                message = %error.error.message,
-                "durable synchronization recovery failed"
-            );
-        }
-    }
-    let expiry = sync::spawn_periodic_expiry(app.clone());
-    let apply_retry = sync::spawn_apply_recovery(app.clone());
     let stopping = app.store.clone();
     let served = axum::serve(listener, router(app))
         .with_graceful_shutdown(async move {
@@ -116,8 +93,6 @@ async fn serve(
         })
         .await
         .map_err(|_| AppError::internal("HTTP server failed"));
-    expiry.abort();
-    apply_retry.abort();
     watch.abort();
     served
 }

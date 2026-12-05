@@ -81,7 +81,7 @@ def provenance(
 ) -> AnalysisProvenance:
     return AnalysisProvenance(
         operation="topics" if options.action == "topics" else "clusters",
-        snapshot_id=prepared.snapshot_id,
+        source_revision=prepared.source_revision,
         sources=prepared.sources,
         scope=prepared.scope,
         excluded_undated_messages=prepared.excluded_undated_messages,

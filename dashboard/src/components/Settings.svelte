@@ -9,26 +9,23 @@ import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { agents as agentInfo } from "../lib/agents";
 import { assistantModelsOptions, assistantOptions } from "../lib/assistant";
-import { mashCommand } from "../lib/command";
 import { router } from "../lib/route.svelte";
 import {
   type Draft,
-  destinations,
   differences,
   draftOf,
   problem,
   saveSettings,
   settingsOptions,
 } from "../lib/settings";
-import { inDesktopApp } from "../lib/shareLink";
 import { statusOptions } from "../lib/status";
 import type { Agent } from "../lib/types";
 import AgentMark from "./AgentMark.svelte";
 import AssistantKeyForm from "./AssistantKeyForm.svelte";
 import QueryError from "./QueryError.svelte";
+import ServerConnection from "./ServerConnection.svelte";
 import SettingsNav from "./SettingsNav.svelte";
 import SettingsSaveBar from "./SettingsSaveBar.svelte";
-import SharedServer from "./SharedServer.svelte";
 import Skeleton from "./Skeleton.svelte";
 import ToneIcon from "./ToneIcon.svelte";
 import Wrapped from "./Wrapped.svelte";
@@ -38,8 +35,6 @@ import Wrapped from "./Wrapped.svelte";
 // saves, and history locations are never typed here: the machine
 // finds them itself.
 const queryClient = useQueryClient();
-// Inside the desktop app the setup page, not a terminal, is the way to set up.
-const desktop = inDesktopApp();
 const status = createQuery(() => statusOptions);
 const assistant = createQuery(() => assistantOptions);
 const settings = createQuery(() => settingsOptions);
@@ -56,11 +51,6 @@ async function copyConfigPath(): Promise<void> {
     copied = false;
   }
 }
-const modelLabels = {
-  "not-required": "not needed for word search",
-  available: "available",
-  unavailable: "unavailable",
-};
 // The service is asked for its models only where one could be chosen.
 const models = createQuery(() => ({
   ...assistantModelsOptions,
@@ -102,7 +92,7 @@ const sections = [
   { id: "indexing", label: "Indexing" },
   { id: "search", label: "Search" },
   { id: "privacy", label: "Privacy" },
-  { id: "assistant", label: "Models and Mashy" },
+  { id: "assistant", label: "Mashy" },
   { id: "sync", label: "Machines and sync" },
   { id: "storage", label: "Storage" },
 ] as const;
@@ -157,7 +147,7 @@ async function save(): Promise<void> {
   </div>
   {#if status.data}
     <span class="pill" class:ok={status.data.ready} class:warn={!status.data.ready}>
-      {#if status.data.ready}<Icon icon={CheckIcon} size={13} />Local search ready{:else}<Icon icon={WarningIcon} size={13} state="strong" />Local search needs attention{/if}
+      {#if status.data.ready}<Icon icon={CheckIcon} size={13} />Search ready{:else}<Icon icon={WarningIcon} size={13} state="strong" />Search needs attention{/if}
     </span>
   {/if}
 </div>
@@ -176,16 +166,10 @@ async function save(): Promise<void> {
 {#if settings.error}<p class="meta warn st" role="alert"><ToneIcon tone="warn" size={13} /><span>Settings can't be changed right now: {settings.error.message}</span></p>{/if}
 {#if status.data && config}
   {#if !config.loaded}
-    <p class="card tight warn"><ToneIcon tone="warn" size={15} /><span>Mash has no configuration file yet. <a class="a" href="#/setup">Set up Mash here</a>{#if status.data.searchService === "reachable" && !desktop} or run <code class="i">mash init</code> in a terminal{/if}.</span></p>
+    <p class="card tight warn"><ToneIcon tone="warn" size={15} /><span>Mash has no configuration file yet. <a class="a" href="#/setup">Set up Mash here</a>.</span></p>
   {/if}
-  {#if status.data.searchService === "unreachable"}
-    <p class="card tight warn"><ToneIcon tone="warn" size={15} /><span>Mash could not reach the local search service at <code class="i">{config.searchStore}</code>. <a class="a" href="https://getmash.io/troubleshooting/#qdrant-connection-failed" target="_blank" rel="noreferrer">Start or repair the search service</a>.</span></p>
-  {:else if status.data.searchService === "rejected"}
-    <p class="card tight warn"><ToneIcon tone="warn" size={15} /><span>The search service at <code class="i">{config.searchStore}</code> responded, but Mash could not use it. <a class="a" href="https://getmash.io/troubleshooting/#qdrant-connection-failed" target="_blank" rel="noreferrer">Check the search service</a>.</span></p>
-  {:else if status.data.nextStep === "index"}
-    <p class="card tight warn"><ToneIcon tone="warn" size={15} /><span>Run <code class="i">{mashCommand("index")}</code> in a terminal on this machine to update local search.</span></p>
-  {:else if status.data.nextStep === "models install"}
-    <p class="card tight warn"><ToneIcon tone="warn" size={15} /><span>Search by meaning needs local models. Run <code class="i">{mashCommand("models install")}</code> on this machine. <a class="a" href="https://getmash.io/indexing/#enable-semantic-search" target="_blank" rel="noreferrer">Finish setting up search by meaning</a>.</span></p>
+  {#if status.data.server?.state === "unavailable"}
+    <p class="card tight warn" role="alert"><ToneIcon tone="warn" size={15} /><span>{status.data.server.message ?? "Your Mash server is unavailable."}</span></p>
   {/if}
 
   <section class="sec" id="set-agents">
@@ -242,21 +226,6 @@ async function save(): Promise<void> {
             </span>
           </span>
         </div>
-        <div class="set-row stack" class:changed={touched.has("destination")}>
-          {@render title("Index into", "Where this machine writes its index.")}
-          <span class="set-c">
-            {#if file.shared}
-              <ToggleGroup.Root type="single" aria-label="Index into" bind:value={() => draft?.destination ?? "both", (destination) => { if (!draft || (destination !== "both" && destination !== "local")) return; saved = 0; draft.destination = destination; }}>
-                <ToggleGroup.Item value="both">this machine and the shared server</ToggleGroup.Item>
-                <ToggleGroup.Item value="local">this machine only</ToggleGroup.Item>
-              </ToggleGroup.Root>
-              {@render changedPill("destination")}
-              {#if draft.destination === "local" && file.destination === "both"}<span class="set-h">History already on the shared server stays there.</span>{/if}
-            {:else}
-              <span class="meta">this machine only · no shared server is configured</span>
-            {/if}
-          </span>
-        </div>
         <div class="set-row" class:changed={touched.has("memory")}>
           {@render title("Memory capture", "Agents save decisions and preferences as you state them.")}
           <span class="set-c">{@render changedPill("memory")}{@render toggle("Memory capture", draft.memoryCapture, () => { if (draft) draft.memoryCapture = !draft.memoryCapture; })}</span>
@@ -265,19 +234,19 @@ async function save(): Promise<void> {
     {:else}
       <dl class="card set-list">
         {@render value("History range", config.sinceDays === null ? "all history" : `the last ${config.sinceDays} days`, "How far back Mash reads.")}
-        {@render value("Index into", config.destination === "both" ? destinations.both : destinations.local, "Where this machine writes its index.")}
         {@render value("Memory capture", config.recordsEnabled ? "on" : "off", "Agents save decisions and preferences as you state them.")}
       </dl>
     {/if}
   </section>
 
   <section class="sec" id="set-search">
-    {@render heading("Search", "Set in the configuration file")}
+    {@render heading("Search", "Maintained by your Mash server")}
     <dl class="card set-list">
-      {@render value("Search mode", status.data.mode, "What a search runs: words, meaning, or both.")}
-      {@render value("Embeddings", config.embeddings, "Where search by meaning computes its vectors.")}
-      {@render value("Vector search", config.vectorSearch.toUpperCase())}
-      {@render value("Ranking", config.ranking, "How word and meaning results are combined.")}
+      {#each status.data.machines as machine (machine.id)}
+        {@render value(machine.id, machine.wordsReady ? "Word search ready" : "Search catching up", `History revision ${machine.revision.toLocaleString()} · ${machine.chats.toLocaleString()} chats`)}
+      {:else}
+        {@render value("Search", status.data.server?.state === "ready" ? "Waiting for the first history upload" : "Server unavailable")}
+      {/each}
     </dl>
   </section>
 
@@ -290,14 +259,14 @@ async function save(): Promise<void> {
           <span class="set-c">{@render changedPill("results")}{@render toggle("Hide credentials in results", draft.hideInResults, () => { if (draft) draft.hideInResults = !draft.hideInResults; })}</span>
         </div>
         <div class="set-row" class:changed={touched.has("publishing")}>
-          {@render title("Hide credentials when publishing", "Mask them in the copy this machine sends to a shared server.")}
+          {@render title("Hide credentials before upload", "Mask them before history is sent to your Mash server.")}
           <span class="set-c">
             {@render changedPill("publishing")}
-            {@render toggle("Hide credentials when publishing", draft.hideWhenPublishing, () => { if (draft) draft.hideWhenPublishing = !draft.hideWhenPublishing; })}
+            {@render toggle("Hide credentials before upload", draft.hideWhenPublishing, () => { if (draft) draft.hideWhenPublishing = !draft.hideWhenPublishing; })}
           </span>
           {#if draft.hideWhenPublishing !== file.hideWhenPublishing}
             <span class="set-h">
-              The next publication replaces this machine's shared copy of its history.
+              The next upload applies this setting to this machine's indexed history.
               {#if !draft.hideWhenPublishing}That copy can include credentials found in chats.{/if}
             </span>
           {/if}
@@ -307,7 +276,7 @@ async function save(): Promise<void> {
     {:else}
       <dl class="card set-list">
         {@render value("Hide credentials in results", config.redactOutput ? "on" : "off")}
-        {@render value("Hide credentials when publishing", config.redactPublication ? "on" : "off")}
+        {@render value("Hide credentials before upload", config.redactPublication ? "on" : "off")}
         <p class="meta set-foot">Credentials are never shown here. The configuration names the environment variables that hold them.</p>
       </dl>
     {/if}
@@ -315,11 +284,10 @@ async function save(): Promise<void> {
 
   <section class="sec" id="set-assistant">
     <div class="hd set-hd">
-      <h2 class="h2">Models and Mashy</h2>
+      <h2 class="h2">Mashy</h2>
       <a class="a" href="https://getmash.io/configuration/#the-dashboard-assistant" target="_blank" rel="noreferrer" style:font-size="12.5px">Set up Mashy</a>
     </div>
     <div class="card set-list">
-      <dl class="set-dl">{@render value("Search by meaning", modelLabels[status.data.queryModels], "Local models that rank results by what you meant.")}</dl>
       {#if file?.assistant && draft?.assistant && file.editable}
         <div class="set-row" class:changed={touched.has("mashy")}>
           {@render title("Mashy", "Answers questions from your history, and sends the model the chat text it reads.")}
@@ -365,27 +333,27 @@ async function save(): Promise<void> {
   <section class="sec" id="set-sync">
     {@render heading("Machines and sync")}
     <dl class="card set-list">
-      {#if config.shared}
-        {@render value("This machine", config.shared.node, "Shown as the machine name in shared results.")}
-        {@render value("Shared server", config.shared.url, `Publishes to the ${config.shared.group} group.`)}
-      {:else}
-        {@render value("Shared server", "not connected", "History stays on each machine.")}
-      {/if}
       {@render value("Watching for new chats", status.data.watching ? "running" : "not running", "Indexes chats as your agents write them.")}
+      {#if status.data.uploads}
+        {@render value("Pending uploads", status.data.uploads.pending_commands.toLocaleString())}
+        {@render value("Acknowledged uploads", status.data.uploads.acknowledged.toLocaleString())}
+        {@render value("Acknowledged history revision", status.data.uploads.history_revision.toLocaleString())}
+      {:else}
+        {@render value("Uploads", status.data.uploadError ? "Status unavailable" : "No uploads recorded")}
+      {/if}
+      {#if status.data.uploadError}<p class="meta warn" role="alert">{status.data.uploadError}</p>{/if}
     </dl>
-    <SharedServer joinable />
+    <ServerConnection joinable />
   </section>
 
   <section class="sec" id="set-storage">
     {@render heading("Storage")}
     <dl class="card set-list">
-      {@render value("Database", status.data.databasePath ?? "not created yet")}
-      {@render value("Chats", status.data.chats.toLocaleString())}
-      {@render value("Messages stored", status.data.messages.toLocaleString())}
-      {@render value("Messages eligible for search", status.data.searchableMessages.toLocaleString(), "Dialogue only; tool calls stay out of search.")}
-      {@render value("Search store", config.searchStore)}
+      {@render value("History database", "PostgreSQL", "Managed by your Mash server.")}
+      {@render value("Chats", status.data.chats?.toLocaleString() ?? "Unavailable")}
+      {@render value("Messages stored", status.data.messages?.toLocaleString() ?? "Unavailable")}
     </dl>
-    <p class="meta">To change the search engine or storage settings, edit the configuration file. <a class="a" href="https://getmash.io/configuration/" target="_blank" rel="noreferrer">Configuration guide</a></p>
+    <p class="meta">Search and storage are configured on the Mash server. <a class="a" href="https://getmash.io/configuration/" target="_blank" rel="noreferrer">Configuration guide</a></p>
   </section>
 {/if}
 

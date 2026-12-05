@@ -1,22 +1,30 @@
 //! Silver: canonical provider-independent history, native interpretation and reconciliation.
 //!
 //! The chat model and the native adapters live in `mash-silver`; this module
-//! adds what needs the index: the indexing pipeline, local reads and archives.
+//! reexports those types for the application. The remaining SQLite pipeline
+//! is test-only while its historical parser fixtures move to their owning crate.
+#[cfg(test)]
 use crate::provider::Provider;
+#[cfg(test)]
 use std::collections::BTreeSet;
+#[cfg(test)]
 use std::path::{Path, PathBuf};
+#[cfg(test)]
 use std::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(test)]
 use std::sync::mpsc::{RecvTimeoutError, sync_channel};
+#[cfg(test)]
 use std::time::{Duration, Instant, SystemTime};
 
+#[cfg(test)]
 use mash_silver::discovery::{
     Discovery, cutoff_modified_ns, discover_history_files, verify_authoritative_discovery,
 };
+pub use mash_silver::ingestion;
 pub(crate) use mash_silver::*;
 
 #[cfg(test)]
 mod benchmarks;
-pub mod local;
 #[cfg(test)]
 mod tests;
 
@@ -24,7 +32,7 @@ mod tests;
 // that mirrors its adapter so `super::*` still names the code under test.
 #[cfg(test)]
 pub(crate) mod antigravity {
-    use crate::{provider::Provider, role::Role};
+    use crate::provider::Provider;
     pub(crate) use mash_silver::antigravity::*;
     use mash_silver::{Chat, SourceIdentity};
     use std::path::Path;
@@ -92,13 +100,18 @@ mod records {
     }
 }
 
+#[cfg(test)]
 use crate::AppError;
+#[cfg(test)]
 use crate::storage::Storage;
 
+#[cfg(test)]
 const CHECKPOINT_FILES: u64 = 32;
+#[cfg(test)]
 const CHECKPOINT_BYTES: u64 = 128 * 1024 * 1024;
 
 #[derive(Clone, Copy)]
+#[cfg(test)]
 struct ProviderScan<'a> {
     provider: Provider,
     roots: &'a [PathBuf],
@@ -107,12 +120,14 @@ struct ProviderScan<'a> {
     authoritative: bool,
 }
 
+#[cfg(test)]
 struct SourceFile {
     history: HistorySource,
     stamp: SourceStamp,
     estimated_bytes: u64,
 }
 
+#[cfg(test)]
 struct ParsedSource<'a> {
     source: SourceFile,
     parsed: Result<ParsedFile, AppError>,
@@ -120,6 +135,7 @@ struct ParsedSource<'a> {
     _reservation: Option<admission::Reservation<'a>>,
 }
 
+#[cfg(test)]
 struct IndexProgress {
     started: Instant,
     last_event: Instant,
@@ -128,6 +144,7 @@ struct IndexProgress {
     parser_admission: Option<crate::progress::ParserAdmission>,
 }
 
+#[cfg(test)]
 pub(crate) fn index(
     storage: &mut Storage,
     options: &IndexOptions,
@@ -135,6 +152,7 @@ pub(crate) fn index(
     index_at(storage, options, SystemTime::now())
 }
 
+#[cfg(test)]
 fn index_at(
     storage: &mut Storage,
     options: &IndexOptions,
@@ -200,6 +218,7 @@ fn index_at(
 }
 
 #[tracing::instrument(name = "ingest_provider", skip_all, fields(provider = scan.provider.as_str(), authoritative = scan.authoritative))]
+#[cfg(test)]
 fn index_provider(
     storage: &mut Storage,
     scan: ProviderScan<'_>,
@@ -220,6 +239,7 @@ fn index_provider(
     }
 }
 
+#[cfg(test)]
 fn index_provider_inner(
     storage: &mut Storage,
     scan: ProviderScan<'_>,
@@ -241,6 +261,7 @@ fn index_provider_inner(
     clippy::too_many_lines,
     reason = "keep parser admission, producer/consumer and transaction boundaries in one scope"
 )]
+#[cfg(test)]
 fn index_provider_pipeline(
     storage: &mut Storage,
     scan: ProviderScan<'_>,
@@ -402,6 +423,7 @@ fn index_provider_pipeline(
     first_error.map_or(Ok(()), Err)
 }
 
+#[cfg(test)]
 fn reconcile_complete_sources(
     storage: &mut Storage,
     complete: bool,
@@ -416,6 +438,7 @@ fn reconcile_complete_sources(
     storage.purge_missing_sources(provider, observed_keys, roots, cutoff_modified_ns)
 }
 
+#[cfg(test)]
 fn record_first_error(complete: &mut bool, first_error: &mut Option<AppError>, error: AppError) {
     *complete = false;
     if first_error.is_none() {
@@ -424,6 +447,7 @@ fn record_first_error(complete: &mut bool, first_error: &mut Option<AppError>, e
 }
 
 #[tracing::instrument(name = "checkpoint_ingestion", skip_all, fields(files = *batch_files, bytes = *batch_bytes))]
+#[cfg(test)]
 fn checkpoint_provider_batch(
     storage: &mut Storage,
     summary: &mut IndexSummary,
@@ -440,6 +464,7 @@ fn checkpoint_provider_batch(
 }
 
 #[tracing::instrument(name = "prepare_sources", skip_all, fields(provider = provider.as_str(), pending_sources = tracing::field::Empty))]
+#[cfg(test)]
 fn prepare_sources(
     storage: &Storage,
     provider: Provider,
@@ -494,6 +519,7 @@ fn prepare_sources(
     Ok((pending, observed_paths, complete))
 }
 
+#[cfg(test)]
 fn configured_source_error(path: &Path, error: &AppError) -> AppError {
     if error.error.kind == crate::ErrorKind::SourceChanged {
         let mut changed = AppError::source_changed();
@@ -508,6 +534,7 @@ fn configured_source_error(path: &Path, error: &AppError) -> AppError {
 }
 
 #[tracing::instrument(name = "apply_source", skip_all, fields(provider = provider.as_str()))]
+#[cfg(test)]
 fn apply_parsed_source(
     storage: &mut Storage,
     provider: Provider,
@@ -583,6 +610,7 @@ fn apply_parsed_source(
     Ok(true)
 }
 
+#[cfg(test)]
 impl IndexProgress {
     fn new() -> Self {
         let now = Instant::now();
@@ -636,11 +664,13 @@ impl IndexProgress {
     }
 }
 
+#[cfg(test)]
 fn parser_worker_count(source_count: usize) -> usize {
     let available = std::thread::available_parallelism().map_or(1, usize::from);
     source_count.min(available.saturating_sub(1).max(1)).min(8)
 }
 
+#[cfg(test)]
 fn apply_chat(
     storage: &mut Storage,
     chat: &Chat,

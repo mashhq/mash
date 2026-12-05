@@ -14,6 +14,7 @@ documentation website and its search. User guides live in [docs](../README.md).
 - [Configuration details](configuration.md) and [redaction](privacy.md)
 - [Upgrade operations](upgrades.md)
 - [Database migration policy and design](database-migrations.md)
+- [PostgreSQL service architecture and migration](postgres-service.md)
 - [Documentation website](documentation-site.md)
 - [Desktop app](desktop-app.md)
 - [Contract with the Raycast extension](raycast-contract.md)

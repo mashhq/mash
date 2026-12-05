@@ -153,6 +153,15 @@ worktree-previews:
 test crate='mash-app' *nextest_args:
     {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo test-clif --locked -p "$1" "${@:2}"
 
+# The dashboard's formatting, dependencies, types, unit tests and production build
+[group('test')]
+dashboard-check:
+    pnpm --dir dashboard lint
+    pnpm --dir dashboard knip
+    {{ DEV_RUN }} pnpm --dir dashboard check
+    {{ DEV_RUN }} pnpm --dir dashboard test
+    {{ DEV_RUN }} pnpm --dir dashboard build
+
 # The dashboard's unit tests that import what changed since origin/main
 [group('test')]
 [positional-arguments]
@@ -245,8 +254,9 @@ lint-raycast:
 
 # Clippy over the whole workspace with warnings as errors
 [group('quality')]
-clippy:
-    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=0 cargo clippy --all-targets -- -D warnings
+[positional-arguments]
+clippy *args='--all-targets':
+    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=0 cargo clippy "$@" -- -D warnings
 
 # Rewrite formatting: rustfmt for the workspace and the desktop app, Biome in dashboard/
 [group('quality')]
@@ -396,6 +406,17 @@ check +targets:
 [positional-arguments]
 fleet operation +targets:
     cd "$(bash tools/worktree.sh deploy-tree)" && bash tools/fleet.sh "$@"
+
+# Validate the local PostgreSQL, Qdrant and Mash Compose configuration
+[group('deploy')]
+compose-check:
+    uv run --no-project python deployment/compose/test_compose.py
+
+# Boot and restart a disposable Compose stack using an explicitly built Linux binary
+[group('deploy')]
+[positional-arguments]
+compose-smoke binary:
+    {{ DEV_RUN }} bash deployment/compose/smoke.sh "$1"
 
 # ---- release ----------------------------------------------------------------
 

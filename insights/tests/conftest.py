@@ -1,11 +1,21 @@
 import pytest
 
-from mash.insights import Snapshot
-from mash.insights.models import Chat, Evidence, Memory, Message, Source, Turn
+from mash.insights import Dataset
+from mash.insights.models import (
+    Chat,
+    Column,
+    Evidence,
+    Memory,
+    Message,
+    Provenance,
+    Source,
+    Turn,
+)
+from mash.insights.result import QueryResult
 
 
 @pytest.fixture
-def snapshot():
+def dataset():
     sources = [
         Source(
             id=name,
@@ -17,8 +27,8 @@ def snapshot():
         )
         for name in ("laptop", "server")
     ]
-    return Snapshot(
-        snapshot_id="fixture-v1",
+    return Dataset(
+        source_revision="fixture-v1",
         sources=sources,
         chats=[
             Chat(
@@ -73,3 +83,75 @@ def snapshot():
             )
         ],
     )
+
+
+@pytest.fixture
+def result_fixture(dataset):
+    def build(columns, rows, *, sql="SELECT fixture", parameters=None):
+        return QueryResult(
+            columns=[Column(name=name, type=kind) for name, kind in columns],
+            rows=rows,
+            truncated=False,
+            provenance=Provenance(
+                source_revision="fixture-v1",
+                sources=dataset.sources,
+                sql=sql,
+                parameters=parameters or {},
+                executed_at="2025-01-01T00:00:00+00:00",
+            ),
+        )
+
+    return build
+
+
+@pytest.fixture
+def analysis_session():
+    """Exercise SDK numerical methods against an in-process service test double."""
+    import time
+    from contextlib import contextmanager
+    from unittest.mock import patch
+
+    from mash.insights import connect
+    from mash.insights.analysis import runtime
+    from mash.insights.analysis.models import AnalysisRequest, PreparedAnalysis
+    from mash.insights.service import AnalysisQuery
+
+    @contextmanager
+    def open_session(dataset, **configuration):
+        def respond(payload, response, **bounds):
+            assert isinstance(payload, AnalysisQuery)
+            options = payload.request
+            deadline = time.monotonic() + options.limits.timeout_ms / 1000
+            request = AnalysisRequest(
+                operation="analysis", dataset=dataset, request=options
+            )
+            if options.needs_embeddings():
+                prepared = runtime.run(
+                    request.model_copy(
+                        update={
+                            "request": options.model_copy(
+                                update={"action": "prepare", "timeline": None}
+                            )
+                        }
+                    ),
+                    deadline=deadline,
+                    cancel_event=bounds.get("cancel_event"),
+                )
+                assert isinstance(prepared, PreparedAnalysis)
+                request.embedding_batch = runtime.embed(
+                    prepared,
+                    executable="mash",
+                    config=None,
+                    device=options.embeddings.device,
+                    deadline=deadline,
+                    cancel_event=bounds.get("cancel_event"),
+                )
+            return runtime.run(
+                request, deadline=deadline, cancel_event=bounds.get("cancel_event")
+            )
+
+        with patch("mash.insights.source.request", side_effect=respond):
+            with connect(**configuration) as session:
+                yield session
+
+    return open_session

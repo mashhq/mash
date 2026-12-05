@@ -61,8 +61,6 @@ export const insightReads = {
   "/api/insights/status": (): Answer<"/api/insights/status"> => ({
     available: true,
     message: "Mash Insights is ready.",
-    default_scope: "local",
-    shared_available: true,
   }),
   "/api/insights/schema": () => insightSchemaFixture,
 };
@@ -148,7 +146,7 @@ export function insightFixture(
     ],
     visualization: null,
     provenance: {
-      snapshot_id: "demo-silver-1",
+      source_revision: "demo-silver-1",
       sources: [...new Set(chats.map((chat) => chat.machine))].map((node) => ({
         ...source,
         id: `demo-${node}`,

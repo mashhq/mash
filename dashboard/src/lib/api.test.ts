@@ -41,7 +41,6 @@ describe("dashboard API boundary", () => {
     const catalog = parseCatalog({
       local_node: "local",
       truncated: true,
-      shared_error: "unreachable",
       chats: [
         { ...row, node_id: "local" },
         { ...row, node_id: "remote" },
@@ -51,7 +50,7 @@ describe("dashboard API boundary", () => {
     expect(catalog.chats[0]?.title).toBe(row.title);
     expect(catalog.chats[0]?.updatedMs).toBe(row.updated_at);
     expect(catalog.chats[0]?.messageCount).toBeUndefined();
-    expect(catalog.warnings).toHaveLength(2);
+    expect(catalog.warnings).toHaveLength(1);
   });
   it("shows local scan warnings and advice on an empty search", () => {
     const warning = "Could not verify a complete local scan for codex.";

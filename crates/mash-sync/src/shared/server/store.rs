@@ -344,10 +344,13 @@ impl Store {
         &self,
         identity: &Identity,
         input: protocol::ChatPage,
-    ) -> Result<Vec<crate::storage::Message>, AppError> {
+    ) -> Result<protocol::HistoryWindow, AppError> {
         crate::shared::validation::valid_id(&input.node_id)?;
         if !self.nodes(&identity.group_id).contains(&input.node_id) {
-            return Ok(Vec::new());
+            return Ok(protocol::HistoryWindow {
+                chat: None,
+                messages: Vec::new(),
+            });
         }
         let node = history::node_identity(&identity.group_id, &input.node_id);
         self.history
@@ -364,11 +367,14 @@ impl Store {
         &self,
         identity: &Identity,
         input: protocol::View,
-    ) -> Result<Vec<crate::storage::Message>, AppError> {
+    ) -> Result<protocol::HistoryWindow, AppError> {
         crate::shared::validation::valid_id(&input.node_id)?;
-        // Node IDs from requests address files; only configured nodes exist.
+        // History access stays inside the caller's configured machine group.
         if !self.nodes(&identity.group_id).contains(&input.node_id) {
-            return Ok(Vec::new());
+            return Ok(protocol::HistoryWindow {
+                chat: None,
+                messages: Vec::new(),
+            });
         }
         let node = history::node_identity(&identity.group_id, &input.node_id);
         let projection = matches!(

@@ -81,7 +81,7 @@ const now = Date.now();
 // A chat opened earlier in this browser session reopens where it was left, as in ChatRow.
 function rowHref(chat: ChatSummary): string {
   const at = reading.positions.find((item) => item.id === chat.id && item.node === chat.machine);
-  return chatHref(chat.id, chat.machine, at?.message ?? "", at?.shared ?? false);
+  return chatHref(chat.id, chat.machine, at?.message ?? "");
 }
 </script>
 

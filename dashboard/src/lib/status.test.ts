@@ -6,26 +6,38 @@ const parseStatus = (body: unknown) => wire.parseStatus(trimmed(body));
 
 const body = {
   ready: true,
-  chats: 3,
-  messages: 40,
-  searchable_messages: 12,
-  models_installed: true,
-  query_models: "available",
-  local_qdrant: { state: "reachable", url: "http://127.0.0.1:6333" },
-  realized_mode: "hybrid",
-  database_path: "/data/mash.sqlite3",
-  recommended_action: null,
+  server: {
+    url: "http://api:8788",
+    node: "xenia",
+    group: "personal",
+    state: "ready",
+    message: null,
+  },
+  history: {
+    nodes: [
+      {
+        node_id: "xenia",
+        revision: 12,
+        chats: 3,
+        messages: 40,
+        lexical_current: true,
+        views_current: true,
+      },
+    ],
+  },
+  uploads: { pending_commands: 2, pending_sources: 1, acknowledged: 8, history_revision: 12 },
+  upload_error: null,
   configuration: {
     path: "/config/mash/config.toml",
     loaded: true,
     providers: { codex: { roots: ["/h/.codex/sessions"] }, "future-agent": { roots: ["/x"] } },
-    index: { since_days: 90, destination: "both" },
+    index: { since_days: 90 },
     embeddings: { backend: "remote", token_env: "MASH_EMBEDDING_TOKEN" },
     qdrant: { url: "http://127.0.0.1:6333", vector_search: { algorithm: "hnsw" } },
     views: { query: { ranking: "contextual-rerank" } },
     records: { enabled: true },
     redaction: { output: true, publication: false },
-    shared: { group_id: "personal", node_id: "xenia", api_url: "http://api:8788", token_env: "T" },
+    server: { group_id: "personal", node_id: "xenia", api_url: "http://api:8788", token_env: "T" },
   },
 };
 
@@ -35,17 +47,22 @@ describe("status", () => {
     expect(status.configuration.providers).toEqual([
       { agent: "codex", roots: ["/h/.codex/sessions"] },
     ]);
-    expect(status.configuration.shared).toEqual({
+    expect(status.server).toMatchObject({
       group: "personal",
       node: "xenia",
       url: "http://api:8788",
     });
     expect(JSON.stringify(status)).not.toContain("TOKEN");
     expect(status.configuration.sinceDays).toBe(90);
-    expect(status.nextStep).toBeNull();
+    expect(status.chats).toBe(3);
+    expect(status.messages).toBe(40);
+    expect(status.uploads?.pending_commands).toBe(2);
   });
-  it("accepts a machine with no shared index", () => {
-    const local = parseStatus({ ...body, configuration: { ...body.configuration, shared: null } });
-    expect(local.configuration.shared).toBeNull();
+  it("keeps unknown server counts distinct from an empty history", () => {
+    const unavailable = parseStatus({ ...body, ready: false, server: null, history: null });
+    expect(unavailable.server).toBeNull();
+    expect(unavailable.chats).toBeNull();
+    const empty = parseStatus({ ...body, history: { nodes: [] } });
+    expect(empty.chats).toBe(0);
   });
 });

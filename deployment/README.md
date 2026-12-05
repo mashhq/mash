@@ -181,7 +181,6 @@ bash tools/fleet.sh preflight shared-api xenia
 bash tools/fleet.sh deploy shared-api xenia
 bash tools/fleet.sh check shared-api xenia
 bash tools/fleet.sh sync xenia
-bash tools/fleet.sh local-views xenia
 bash tools/fleet.sh replay-views shared-api
 ```
 

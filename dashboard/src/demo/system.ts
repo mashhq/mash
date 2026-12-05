@@ -20,33 +20,44 @@ function perAgent<T>(entry: (paths: string[]) => T): Record<Rooted, T> {
   };
 }
 export function status(): Answer<"/api/status"> {
-  const local = chats.filter((chat) => chat.machine === localMachine);
-  const count = local.reduce((sum, chat) => sum + chat.messages.length, 0);
   return {
     ready: true,
-    local_qdrant: { url: "http://127.0.0.1:6333", state: "reachable" },
-    chats: local.length,
-    messages: count,
-    searchable_messages: count,
-    models_installed: true,
-    realized_mode: "hybrid",
-    database_path: "/home/sam/.mash/mash.sqlite",
-    recommended_action: null,
-    embeddings: count,
-    stored_embeddings: count,
-    query_models: "available",
-    semantic_support: true,
+    server: {
+      url: "https://mash.harbor.example",
+      node: localMachine,
+      group: "harbor",
+      state: "ready",
+      message: null,
+    },
+    history: {
+      group_id: "harbor",
+      nodes: [...new Set(chats.map((chat) => chat.machine))].map((machine) => {
+        const source = chats.filter((chat) => chat.machine === machine);
+        return {
+          node_id: machine,
+          instance: "demo",
+          revision: 12,
+          chats: source.length,
+          messages: source.reduce((sum, chat) => sum + chat.messages.length, 0),
+          lexical_current: true,
+          views_current: true,
+          last_synced_at: null,
+          last_updated_at: null,
+        };
+      }),
+    },
+    uploads: { pending_commands: 0, pending_sources: 0, acknowledged: 12, history_revision: 12 },
+    upload_error: null,
+    coverage: null,
+    watcher: { definition: "/home/sam/.config/systemd/user/mash-watch.service", running: true },
     installation: { attention: 0, unverified: 0, unconfigured: 0, clients: [] },
-    local_artifacts: { metadata: "ready", lexical: "ready", dense: "ready" },
-    lexical: null,
-    views: null,
     configuration: {
       path: "/home/sam/.mash/config.toml",
       loaded: true,
       providers: perAgent((paths) => ({ roots: paths })),
       attachments: { share_files: false, allowed_roots: [] },
       analytics: { executable: "mash-insights" },
-      index: { since_days: 90, destination: "both" },
+      index: { since_days: 90 },
       embeddings: { backend: "local" },
       reranking: { backend: "local" },
       qdrant: {
@@ -69,7 +80,7 @@ export function status(): Answer<"/api/status"> {
       },
       records: { enabled: true, backfill_since: null },
       redaction: { output: true, publication: true },
-      shared: {
+      server: {
         group_id: "harbor",
         node_id: localMachine,
         api_url: "https://mash.harbor.example",
@@ -85,9 +96,13 @@ export function settings(): Answer<"/api/services/settings"> {
     editable: false,
     agents: perAgent((paths) => ({ indexed: true, roots: paths })),
     since_days: 90,
-    destination: "both",
-    shared: true,
-    unshared: [],
+    server: {
+      url: "https://mash.harbor.example",
+      node: localMachine,
+      group: "harbor",
+      state: "unchecked",
+      message: null,
+    },
     memory_capture: true,
     hide_credentials: { output: true, publication: true },
   };
@@ -101,23 +116,66 @@ export function firstRun(): Answer<"/api/services/setup"> {
     editable: false,
     histories: perAgent((paths) => ({ indexed: true, roots: paths })),
     since_days: 90,
-    shared: true,
     integrations: [
       { agent: "claude-code", installed: true, connected: true },
       { agent: "codex", installed: true, connected: true },
     ],
-    qdrant: { url: "http://127.0.0.1:6333", state: "reachable", reachable: true, message: null },
-    models_installed: true,
+    server: {
+      url: "https://mash.harbor.example",
+      node: localMachine,
+      group: "harbor",
+      state: "ready",
+      message: null,
+    },
     index: { state: "idle" },
   };
 }
+export function server(now: number): Answer<"/api/server"> {
+  const seconds = Math.floor(now / 1000);
+  return {
+    server: "https://mash.harbor.example",
+    group_id: "harbor",
+    node_id: localMachine,
+    admin_key: false,
+    may_change: false,
+    status: {
+      build: "demo-service",
+      group_id: "harbor",
+      now: seconds,
+      started_at: seconds - 86_400,
+      restart_needed: false,
+      machines: [...new Set(chats.map((chat) => chat.machine))].map((node) => {
+        const history = chats.filter((chat) => chat.machine === node);
+        return {
+          group_id: "harbor",
+          node_id: node,
+          state: "configured" as const,
+          delete_waiting: false,
+          last_seen_at: seconds - 60,
+          published: {
+            instance: "demo",
+            chats: history.length,
+            messages: history.reduce((total, chat) => total + chat.messages.length, 0),
+            last_synced_at: new Date(now - 60_000).toISOString(),
+          },
+          search: {
+            metadata: "ready" as const,
+            lexical: "ready" as const,
+            dense: "ready" as const,
+          },
+        };
+      }),
+    },
+  };
+}
+
 export function machine(now: number): Answer<"/api/services/local"> {
   const checked = Math.round(now / 1000);
-  // A typical install: a watcher indexing, local search, and one agent connected.
+  // A client uploads history and queries its Mash server.
   const process = (
     id: string,
     name: string,
-    kind: "watcher" | "qdrant" | "mcp",
+    kind: "watcher" | "server" | "mcp",
     summary: string,
   ) => ({
     id,
@@ -142,23 +200,8 @@ export function machine(now: number): Answer<"/api/services/local"> {
     warnings: [],
     services: [
       process("watcher-leadership", "Index watcher", "watcher", "Running · watching this index"),
-      process("qdrant", "Local search", "qdrant", "Running · ready"),
+      process("server", "Mash server", "server", "Connected"),
       process("runtime-1", "Mash MCP", "mcp", "Connected"),
-      {
-        id: "sqlite",
-        name: "SQLite index",
-        kind: "sqlite",
-        state: "healthy",
-        summary: "Readable · compatible",
-        checked_at: checked,
-        pid: null,
-        actions: [],
-        control_note: "SQLite is a file, not a process. Checks do not change or migrate it.",
-        control_revision: null,
-        diagnostics: [{ label: "Read check", value: "Opened read-only." }],
-        compatibility: null,
-        logs_available: false,
-      },
     ],
   };
 }
@@ -173,7 +216,6 @@ const fleetActions = [
   "preflight",
   "deploy",
   "sync",
-  "local-views",
   "watch-start",
   "watch-stop",
   "watch-status",

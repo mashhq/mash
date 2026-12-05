@@ -156,6 +156,8 @@ enum Command {
     },
     /// Search indexed chats or messages.
     Search {
+        /// Words or a question to find in saved chats.
+        query: String,
         /// Retrieval intent: exact-mention (every word in any order, or a "quoted"
         /// phrase; no models) or related-discussion (by meaning, needs models);
         /// defaults to views.query.intent, which is exact-mention unless configured.
@@ -191,11 +193,10 @@ enum Command {
         diagnostics: bool,
         #[command(flatten)]
         filters: Box<SearchArguments>,
-        /// Query only the shared index (including this node).
-        #[arg(long)]
+        /// Kept for installed clients. Searches always use the Mash service.
+        #[arg(long, hide = true)]
         shared: bool,
-        /// Query only this machine's index (local SQLite and local Qdrant),
-        /// without contacting the shared service.
+        /// Select this machine's history in the Mash service.
         #[arg(long, conflicts_with = "shared")]
         local: bool,
         /// Search as the reader types: this machine only, by words (each also
@@ -211,8 +212,7 @@ enum Command {
             ]
         )]
         live: bool,
-        /// Ask every source in --scope at once and print one line of JSON per
-        /// update: the merged ranking so far and each source's state.
+        /// Print a completed service search as a JSON-lines update.
         #[arg(long, conflicts_with_all = ["shared", "local", "offset", "diagnostics"])]
         stream: bool,
         /// With --stream: local (this machine), all, or node:<machine>.
@@ -644,10 +644,9 @@ mod tests {
         .unwrap()
         .into_request()
         .unwrap();
-        let Operation::Status { shared, coverage } = request.operation else {
+        let Operation::Status { coverage } = request.operation else {
             panic!("status")
         };
-        assert!(shared);
         let scope = coverage.unwrap();
         assert_eq!(scope.provider, [Provider::Codex]);
         assert_eq!(scope.node, ["peer"]);
@@ -748,8 +747,13 @@ mod tests {
 
     #[test]
     fn cli_translates_dates_and_boolean_filters_into_typed_core_requests() {
+        let directory = tempfile::tempdir().unwrap();
+        let configuration = directory.path().join("node.toml");
+        std::fs::write(&configuration, "version=1\nproviders={}\n[server]\napi_url='http://127.0.0.1:8787'\ngroup_id='personal'\nnode_id='desktop'\ntoken_env='MASH_TEST_NODE_TOKEN'\n").unwrap();
         let request = Cli::try_parse_from([
             "mash",
+            "--config",
+            configuration.to_str().unwrap(),
             "search",
             "--local",
             "--after",
@@ -764,19 +768,11 @@ mod tests {
         .unwrap()
         .into_request()
         .unwrap();
-        let Operation::Search {
-            query,
-            filters,
-            local,
-            shared,
-            ..
-        } = request.operation
-        else {
+        let Operation::Search { query, filters, .. } = request.operation else {
             panic!("expected search request");
         };
         assert_eq!(query, "--models-dir=untrusted");
-        assert!(local);
-        assert!(!shared);
+        assert_eq!(filters.node, ["desktop"]);
         assert_eq!(filters.after, Some(1_767_225_600));
         assert_eq!(filters.provider, [Provider::Codex]);
         assert!(matches!(

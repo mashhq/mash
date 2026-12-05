@@ -4,14 +4,12 @@ import altair as alt
 import pytest
 from vl_convert import vl_convert
 
-from mash.insights import Limits, connect
 
-
-def test_typed_chart_is_valid_current_grammar_with_literal_fields(snapshot):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql(
-            "SELECT 'Codex' AS \"agent.name[0]\", 4 AS \"n:Q\", 'codex' AS series"
-        )
+def test_typed_chart_is_valid_current_grammar_with_literal_fields(result_fixture):
+    result = result_fixture(
+        [("agent.name[0]", "VARCHAR"), ("n:Q", "INTEGER"), ("series", "VARCHAR")],
+        [["Codex", 4, "codex"]],
+    )
     specification = result.chart(
         kind="bar", x="agent.name[0]", y="n:Q", color="series"
     ).to_dict()
@@ -34,13 +32,12 @@ def test_typed_chart_is_valid_current_grammar_with_literal_fields(snapshot):
 
 @pytest.mark.parametrize("transformer", ["json", "csv", "vegafusion"])
 def test_global_altair_plugins_cannot_replace_inline_data_or_theme(
-    snapshot, transformer
+    result_fixture, transformer
 ):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql(
-            "SELECT range AS x, range + 1 AS y FROM range(6001)",
-            limits=Limits(max_rows=6001),
-        )
+    result = result_fixture(
+        [("x", "BIGINT"), ("y", "BIGINT")],
+        [[index, index + 1] for index in range(6001)],
+    )
     chart = result.chart(kind="line", x="x", y="y")
     expected = chart.to_dict()
     # File-writing transformers and VegaFusion are deliberately never invoked.
@@ -57,9 +54,10 @@ def test_global_altair_plugins_cannot_replace_inline_data_or_theme(
     assert actual["data"]["values"][-1]["__mash_row"] == 6000
 
 
-def test_nominal_color_domain_remains_explicit(snapshot):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql("SELECT 1 AS x, 2 AS y, 'Codex' AS agent")
+def test_nominal_color_domain_remains_explicit(result_fixture):
+    result = result_fixture(
+        [("x", "INTEGER"), ("y", "INTEGER"), ("agent", "VARCHAR")], [[1, 2, "Codex"]]
+    )
     specification = result.chart(
         kind="scatter",
         x="x",

@@ -192,6 +192,10 @@ async fn response_admitted<T: serde::de::DeserializeOwned + Send + 'static>(
     .await
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "keeps bounded retries and endpoint-specific HTTP error handling together"
+)]
 async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
     mut request: reqwest::RequestBuilder,
     endpoint: Endpoint,
@@ -258,6 +262,11 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
             let status = response.status();
             if status == reqwest::StatusCode::UNAUTHORIZED {
                 return Err(revocation::unauthorized(response).await);
+            }
+            if status == reqwest::StatusCode::NOT_FOUND
+                && matches!(endpoint, Endpoint::Attachment | Endpoint::Attachments)
+            {
+                return Err(AppError::not_found("retained attachment is unavailable"));
             }
             let query = matches!(endpoint, Endpoint::Query);
             if (search || query)

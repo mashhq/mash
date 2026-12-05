@@ -157,7 +157,6 @@ pub async fn evaluate(paths: &Paths, shared: bool) -> Vec<String> {
             let Response::Search(response) = crate::core::execute(Request {
                 paths: paths.clone(),
                 operation: Operation::Search {
-                    shared_vector_search: None,
                     fusion: crate::views::config::FusionOverrides::default(),
                     ranking: None,
                     diagnostics: false,
@@ -167,8 +166,6 @@ pub async fn evaluate(paths: &Paths, shared: bool) -> Vec<String> {
                     offset: 0,
                     unit: Some(unit),
                     filters: Box::new(query.filters.clone()),
-                    shared,
-                    local: !shared,
                 },
             })
             .await

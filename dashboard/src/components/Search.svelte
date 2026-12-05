@@ -1,7 +1,6 @@
 <script lang="ts">
 import { createQuery } from "@tanstack/svelte-query";
 import CaretDoubleLeftIcon from "phosphor-svelte/lib/CaretDoubleLeftIcon";
-import CaretDownIcon from "phosphor-svelte/lib/CaretDownIcon";
 import CaretLeftIcon from "phosphor-svelte/lib/CaretLeftIcon";
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import ChatsIcon from "phosphor-svelte/lib/ChatsIcon";
@@ -16,12 +15,10 @@ import { agents as agentInfo } from "../lib/agents";
 import { browse, isAgent, search } from "../lib/api";
 import { asset } from "../lib/asset";
 import { groupChats, projectLabel } from "../lib/browse";
-import { statusLine } from "../lib/federated";
-import { FederatedSearch, takeAfresh } from "../lib/federatedSearch.svelte";
 import { searchQueryKey, stableRead } from "../lib/queries";
 import { decisionOptions, decisionsByChat } from "../lib/records";
 import { chatHref, router } from "../lib/route.svelte";
-import { inScope, scopeText } from "../lib/scope.svelte";
+import { scopeText } from "../lib/scope.svelte";
 import { createScoped } from "../lib/scoped.svelte";
 import { type Applied, appliedHref, filtersOf, parseApplied } from "../lib/search";
 import { withoutCopies } from "../lib/sshCopies";
@@ -80,64 +77,6 @@ const options = $derived({
   })),
 });
 
-// A search of the default kind, by relevance and without a machine named,
-// asks every source in the viewing scope at once and shows one list as they
-// answer (lib/federated.ts). Other searches run as one request, as before.
-const streamed = $derived(
-  !!applied.query &&
-    applied.offset === 0 &&
-    applied.intent === "default" &&
-    applied.rank === "relevance" &&
-    !applied.machines.length &&
-    !!catalogue.data &&
-    !(catalogue.data.live && catalogue.data.scope.kind === "node"),
-);
-const federated = new FederatedSearch();
-// Pressing Enter on an unchanged search asks again (see TopBar).
-let again = $state(0);
-let lastAgain = 0;
-$effect(() => {
-  const asked = () => again++;
-  addEventListener("mash:search-again", asked);
-  return () => removeEventListener("mash:search-again", asked);
-});
-$effect(() => {
-  void params;
-  void scopeKey;
-  // Asked again, it starts afresh rather than keeping the rows it showed.
-  const fresh = again !== untrack(() => lastAgain) || takeAfresh(params);
-  if (fresh) {
-    lastAgain = again;
-    untrack(() => federated.stop());
-  }
-  const data = untrack(() => catalogue.data);
-  if (!untrack(() => streamed) || !data) return void untrack(() => federated.stop());
-  const question = {
-    query: applied.query,
-    scope: data.scope,
-    live: false,
-    limit: pageSize,
-    agents: applied.agents,
-    projects: applied.projects,
-    days: applied.days,
-    includeSubagents: applied.subagentHits === "included",
-  };
-  // Back to a search already answered shows it again without asking.
-  untrack(() => {
-    if (fresh || !federated.reuse(question, data.reach.localNode))
-      federated.start(question, data.reach.localNode);
-  });
-});
-const streamedHits = $derived.by(() => {
-  const data = catalogue.data;
-  const inside = data
-    ? federated.hits.filter((hit) => inScope(hit.chat, data.scope, data.reach.localNode))
-    : federated.hits;
-  // Mash leaves subagent chats out of the search itself, unless asked,
-  // other machines' ones too: each machine publishes its chats' markers.
-  return withoutCopies(inside, data?.all ?? []);
-});
-const status = $derived(statusLine(federated.sources, federated.hits.length, federated.done));
 const result = createQuery(() => ({
   ...stableRead,
   // A list of chats without a question follows the chat list as it updates;
@@ -146,24 +85,13 @@ const result = createQuery(() => ({
     ? [...searchQueryKey(params), scopeKey]
     : ["chat-list", params, catalogue.dataUpdatedAt, scopeKey],
   placeholderData: (previous, query) => (query?.queryKey[1] === params ? previous : undefined),
-  enabled: catalogue.data !== undefined && !streamed,
+  enabled: catalogue.data !== undefined,
   queryFn: async ({ signal }: { signal: AbortSignal }) => {
     const data = catalogue.data;
     if (!data) throw new Error("The chat list is not loaded yet.");
     if (applied.query) {
-      // A machine read live is searched on its own dashboard; otherwise the
-      // scope narrows the search to the machines it covers.
-      const peer = data.live && data.scope.kind === "node" ? data.scope.node : undefined;
-      // This machine's own scope narrows only when other machines are there.
-      const others = data.reach.joined || data.reach.sharedOnly;
-      const covered =
-        data.scope.kind === "local" && others
-          ? [data.localNode]
-          : data.scope.kind === "node"
-            ? [data.scope.node]
-            : [];
-      const machines = applied.machines.length ? applied.machines : covered;
-      const page = await search({ ...applied, machines }, data.localNode, signal, peer);
+      const machines = data.scope.kind === "node" ? [data.scope.node] : applied.machines;
+      const page = await search({ ...applied, machines }, data.localNode, signal);
       // A session copied over SSH is shown once, from the machine it ran on.
       // Mash itself leaves subagent chats out, unless asked, before it cuts
       // the page, so a page stays full.
@@ -190,22 +118,7 @@ const result = createQuery(() => ({
     };
   },
 }));
-// What the page shows, from whichever path ran.
-const view = $derived(
-  streamed
-    ? federated.sources.length || federated.error
-      ? {
-          hits: streamedHits,
-          warnings: federated.error ? [federated.error] : [],
-          first: 0,
-          nextOffset: null,
-          total: null,
-          intent: undefined,
-          folded: 0,
-        }
-      : undefined
-    : result.data,
-);
+const view = $derived(result.data);
 const hits = $derived(view?.hits ?? []);
 // Chats that produced decisions say how many; the memory page reads the same list.
 const decisions = createQuery(() => decisionOptions);
@@ -289,7 +202,7 @@ function step(event: KeyboardEvent): void {
     {#if view && hits.length}
       <div class="sx-count">
         {#if applied.query}
-          <p class="meta" role="status">{streamed && status.text ? status.text : rangeLabel}{#if streamed && status.retry}{" · "}<button class="a" type="button" onclick={() => federated.retry()}>Retry</button>{/if}</p>
+          <p class="meta" role="status">{rangeLabel}</p>
           <span class="meta">{applied.rank === "recent" ? "Newest first" : "Sorted by best match"}</span>
         {:else}
           <p class="meta" role="status">{rangeLabel}{foldedLabel}</p>
@@ -301,8 +214,8 @@ function step(event: KeyboardEvent): void {
 
   <div class="sx-b">
   <QueryError title="Couldn’t load chats" query={catalogue} />
-  {#if !streamed}<QueryError title="Couldn’t load results" query={result} />{/if}
-  {#if (streamed ? !view && !federated.done : result.isPending || catalogue.isPending) && !result.error && !catalogue.error}
+  <QueryError title="Couldn’t load results" query={result} />
+  {#if (result.isPending || catalogue.isPending) && !result.error && !catalogue.error}
     <div class="card" role="status">
       <p style:display="flex" style:align-items="center" style:gap="10px" style:font="600 13px var(--type-mono)"><Icon icon={TerminalIcon} size={16} />{applied.query ? "Searching…" : "Loading chats…"}</p>
       <div class="skel" style:width="62%"></div><div class="skel" style:width="86%"></div><div class="skel" style:width="54%"></div>
@@ -347,7 +260,7 @@ function step(event: KeyboardEvent): void {
       <section id="reslist" aria-label={applied.query ? "Chats" : undefined}>
         {#if applied.query}<h2 class="sx-label">Chats</h2>{/if}
         <!-- Moving to a result keeps the list where it is while more arrive. -->
-        <div class="sx-rows" class:results={!!applied.query} role="presentation" onmouseenter={() => federated.interact()} onfocusin={() => federated.interact()} onkeydown={step}>
+        <div class="sx-rows" class:results={!!applied.query} role="presentation" onkeydown={step}>
           {#each hits as hit, index (JSON.stringify([hit.chat.machine, hit.chat.id, hit.messageId]))}
             <SearchRow
               chat={hit.chat}
@@ -356,17 +269,13 @@ function step(event: KeyboardEvent): void {
               snippet={applied.query ? hit.before : ""}
               decisions={decided.get(hit.chat.id) ?? 0}
               parentTitle={parentTitle(hit.chat)}
-              byMeaning={"byMeaning" in hit && !!hit.byMeaning}
               selected={split && index === selected}
               onselect={() => (selected = index)}
             />
           {/each}
         </div>
-        {#if streamed && federated.done && hits.length && federated.hits.length % pageSize === 0}
-          <!-- More continues the same merged ranking; results already shown stay put. -->
-          <div class="acts" style:margin-top="14px"><button class="btn sm" type="button" onclick={() => federated.more(pageSize)}><Icon icon={CaretDownIcon} size={14} />Show more results</button></div>
-        {:else if view.first > 0 || view.nextOffset !== null}
-          <nav class="hd sx-pages" aria-label="Pages">
+        {#if view.first > 0 || view.nextOffset !== null}
+          <nav class="hd mt-3.5 mx-2" aria-label="Pages">
             <span class="meta">{rangeLabel}</span>
             <span class="acts">
               {#if view.first > 0}<a class="btn sm" rel="prev" href={page(Math.max(0, view.first - pageSize))}><Icon icon={CaretLeftIcon} size={14} />Previous</a>{:else}<button class="btn sm" type="button" disabled><Icon icon={CaretLeftIcon} size={14} />Previous</button>{/if}
@@ -455,9 +364,6 @@ function step(event: KeyboardEvent): void {
   }
   :global(.sx-label a) {
     color: inherit;
-  }
-  .sx-pages {
-    margin: 14px 8px 0;
   }
   .sx-p {
     flex: 1 1 340px;

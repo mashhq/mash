@@ -91,9 +91,9 @@ describe("connect", () => {
   it("passes on valid changes and ignores malformed ones", () => {
     const stop = connect();
     streams[0]?.open();
-    streams[0]?.send('{"node":null,"revision":1,"chats":["a"],"all":false,"records":false}');
+    streams[0]?.send('{"node":"desk","revision":1,"chats":["a"],"all":false,"records":false}');
     streams[0]?.send("<script>");
-    expect(changes).toEqual([{ node: null, chats: ["a"], all: false, records: false }]);
+    expect(changes).toEqual([{ node: "desk", chats: ["a"], all: false, records: false }]);
     stop();
     expect(streams[0]?.closed).toBe(true);
   });
@@ -148,22 +148,20 @@ it("waits 1s, doubling, at most 30s", () => {
 });
 
 describe("concerns", () => {
-  const local: Change = { node: null, chats: ["a"], all: false, records: false };
+  const local: Change = { node: "desk", chats: ["a"], all: false, records: false };
   const remote: Change = { node: "laptop", chats: ["a"], all: false, records: false };
   it("matches a chat with the index it is read from", () => {
-    expect(concerns(local, "a", "desk", true)).toBe(true);
-    expect(concerns(local, "b", "desk", true)).toBe(false);
-    expect(concerns(remote, "a", "laptop", false)).toBe(true);
+    expect(concerns(local, "a", "desk")).toBe(true);
+    expect(concerns(local, "b", "desk")).toBe(false);
+    expect(concerns(remote, "a", "laptop")).toBe(true);
   });
   it("keeps the same chat ID on another machine apart", () => {
-    expect(concerns(local, "a", "laptop", false)).toBe(false);
-    expect(concerns(remote, "a", "desk", true)).toBe(false);
-    expect(concerns(remote, "a", "server", false)).toBe(false);
+    expect(concerns(local, "a", "laptop")).toBe(false);
+    expect(concerns(remote, "a", "desk")).toBe(false);
+    expect(concerns(remote, "a", "server")).toBe(false);
   });
   it("takes everything as news", () => {
-    expect(
-      concerns({ node: null, chats: [], all: true, records: true }, "z", "laptop", false),
-    ).toBe(true);
+    expect(concerns({ node: null, chats: [], all: true, records: true }, "z", "laptop")).toBe(true);
   });
 });
 

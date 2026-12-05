@@ -15,9 +15,7 @@ let { unavailable }: { unavailable: boolean } = $props();
 const client = useQueryClient();
 const catalogue = createQuery(() => catalogOptions);
 const status = createQuery(() => statusOptions);
-const machine = $derived(
-  catalogue.data && !catalogue.data.sharedOnly ? catalogue.data.localNode : "",
-);
+const machine = $derived(catalogue.data?.localNode ?? "");
 // Only what the status says: a watcher running for this machine's index.
 const watching = $derived(status.data?.watching);
 // The state reads at a glance: a green check while watching, a dashed ring

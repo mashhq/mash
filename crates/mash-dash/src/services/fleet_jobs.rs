@@ -13,7 +13,7 @@ struct AvailableAction {
     targets: Vec<String>,
 }
 
-/// A target that is a shared server rather than a machine.
+/// A Mash server target managed on one machine.
 #[derive(Serialize, schemars::JsonSchema)]
 struct ServerTarget {
     id: String,

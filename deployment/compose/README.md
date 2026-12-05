@@ -1,0 +1,113 @@
+# Run Mash with Docker Compose
+
+This stack runs the Mash server, PostgreSQL 17 and Qdrant on one computer.
+Mash stores history in PostgreSQL and builds its search index in Qdrant.
+The starter configuration enables word search. You can connect the dashboard,
+CLI and agents to the same server.
+
+## Prepare the server
+
+Install Docker with Compose. Place a Linux `mash-server` binary matching the
+Docker host's architecture at `deployment/compose/bin/mash-server`.
+For a source build on Linux, run these commands from the repository root.
+
+```bash
+cargo build --locked --release --bin mash-server
+mkdir -p deployment/compose/bin
+cp target/release/mash-server deployment/compose/bin/mash-server
+cd deployment/compose
+cp .env.example .env
+chmod 600 .env
+```
+
+If your build uses `CARGO_TARGET_DIR`, copy the binary from that directory's
+`release` folder instead. This Compose directory builds a local container image
+from that binary.
+
+Run `openssl rand -hex 32` four times and put the results in `.env`, one each
+for `MASH_POSTGRES_PASSWORD`, `MASH_ANALYTICS_POSTGRES_PASSWORD`,
+`MASH_QDRANT_KEY` and `MASH_NODE_TOKEN`.
+Keep the PostgreSQL passwords hexadecimal so they work in the connection URLs.
+The initial machine is named `desktop` in the `personal` group.
+
+PostgreSQL creates a separate `mash_analytics_reader` login when it initializes
+the history volume. Mash grants that login access to the authorized analytical
+views during its schema setup. Keep its password distinct from the main
+database password. Changing either password in `.env` for an existing volume
+also requires updating that PostgreSQL login's password.
+
+## Start Mash
+
+```bash
+docker compose up --build --wait
+```
+
+When all three services are healthy, Mash is available at
+`http://127.0.0.1:8787`. Subsequent starts use the same command.
+The stack uses up to 6 GiB across its three containers, with two CPU cores
+available to each container. Adjust the limits in `compose.yaml` for your host.
+
+Add this connection to the machine's Mash configuration, keeping its existing
+agent selections. Set `MASH_NODE_TOKEN` in the environment where you run Mash
+to the value you generated in `.env`.
+
+```toml
+[server]
+api_url = "http://127.0.0.1:8787"
+group_id = "personal"
+node_id = "desktop"
+token_env = "MASH_NODE_TOKEN"
+```
+
+Run `mash index`, then `mash dash` to browse your history. The dashboard's
+machine filter shows history from every connected machine or one selected
+machine. Models are installed separately through `mash models install` when
+you enable semantic search.
+
+## Connect another computer
+
+Set `MASH_BIND_ADDRESS` in `.env` to the host's private network address and
+restart the stack. Give each machine its own node identity and bearer token
+in `server.toml`, using the corresponding environment variable in the Compose
+`mash` service. Keep the existing `desktop` identity for the health check, or
+update its group and node headers when renaming that identity.
+Point each client's `[server].api_url` at the private address.
+
+PostgreSQL and Qdrant are attached to the internal `storage` network. Only
+Mash's HTTP port is published. PostgreSQL uses `sslmode=disable` explicitly
+inside that network. An external PostgreSQL connection should use
+`sslmode=verify-full` with a trusted server certificate.
+
+## Data and maintenance
+
+Three named disk volumes retain PostgreSQL history, Qdrant search data and
+Mash's service state. `docker compose down` stops and removes the containers
+while preserving those volumes. `docker compose down --volumes` deletes them
+and their history.
+
+Edit `server.toml` here, then restart Mash with `docker compose restart mash`.
+Startup copies that configuration into the service-state volume, beside the
+enrollment and status files. Added machines and service state survive restarts.
+
+Use `docker compose ps` for health and `docker compose logs mash` for errors.
+For upgrades, back up PostgreSQL and the Mash state volume, replace the binary
+with the intended Linux build, then run `docker compose up --build --wait`.
+Keep database major-version upgrades as a separate, planned operation.
+
+## Validate this setup
+
+```bash
+uv run --no-project python deployment/compose/test_compose.py
+```
+
+Run the validation command from the repository root. It uses disposable test
+credentials to check the resolved Compose model and configuration without
+starting services.
+
+For disposable startup and restart acceptance with a built server, run
+`bash deployment/compose/smoke.sh /absolute/path/to/mash-server`.
+It uses a unique Compose project and random credentials, checks authentication
+and the analytical schema, runs an analytical query before and after restart,
+then removes its containers and volumes.
+Set `MASH_COMPOSE_ARTIFACTS` to choose where its logs and temporary build files
+are kept. On Xenia, run this script through `agent-test`.

@@ -1,58 +1,51 @@
-"""Public Python session API."""
+"""Public Python session API backed by the configured Mash service."""
 
 import threading
-import time
 from pathlib import Path
 from types import TracebackType
 from typing import Literal, Self
 
 from pydantic import TypeAdapter
 
-from .analysis import runtime
+from . import source
 from .analysis.controls import AnalysisControls, TimelineOptions
 from .analysis.models import (
     AnalysisLimits,
     AnalysisOptions,
     AnalysisPreview,
-    AnalysisRequest,
     AnalysisScope,
     LocalEmbeddings,
-    PreparedAnalysis,
 )
 from .analysis.project_timeline import Interval, ProjectTimeline
-from .analysis.results import ClusterResult, TopicResult
-from .engine import Engine
+from .analysis.results import RESULT, ClusterResult, TopicResult
+from .analysis.scope import intersect
 from .errors import AnalyticsError
 from .models import (
-    ALL_TABLES,
+    Dataset,
     Limits,
-    ReadPlan,
+    QueryRequest,
     Scalar,
-    Snapshot,
-    TableName,
+    SchemaRequest,
     validate_parameters,
 )
-from .planning import plan_query
 from .result import QueryResult
-from .schema import Table, describe_schema
-from .selection import canonical_scope, select_snapshot
+from .schema import Schema, Table
+from .selection import canonical_scope
+from .service import AnalysisQuery, Revision, RevisionRequest, SourceRequest
 from .sessions import session_query
-from .source import read_snapshot
 
 PARAMETERS = TypeAdapter(dict[str, Scalar])
 
 
 class Session:
-    """An immutable source snapshot with serialized read-only query execution."""
+    """Bounded service queries with source revisions attached to every result."""
 
     def __init__(
         self,
-        snapshot: Snapshot | None = None,
         *,
         executable: str = "mash",
         config: str | Path | None = None,
-        database: str | Path | None = None,
-        shared: bool = False,
+        nodes: list[str] | None = None,
         scope: AnalysisScope | None = None,
         exclude_subagents: bool = False,
     ):
@@ -63,18 +56,12 @@ class Session:
             if scope is not None or exclude_subagents
             else None
         )
-        if snapshot is not None and self._scope is not None:
-            snapshot = select_snapshot(snapshot, self._scope)
-        self._snapshot = snapshot.model_copy(deep=True) if snapshot else None
-        self._explicit_snapshot = snapshot is not None
-        self._engine = Engine(snapshot) if snapshot else None
         self._executable, self._config = executable, config
-        self._database, self._shared = database, shared
-        self._sources = self._snapshot.sources if self._snapshot else None
-        self._source_lock = threading.RLock()
+        self._nodes = list(nodes) if nodes is not None else None
         self._closed = False
 
     def __enter__(self) -> Self:
+        self._check_open()
         return self
 
     def __exit__(
@@ -86,16 +73,22 @@ class Session:
         self.close()
 
     def close(self) -> None:
-        with self._source_lock:
-            self._closed = True
-            if self._engine is not None:
-                self._engine.close()
+        self._closed = True
+
+    def _schema(self) -> Schema:
+        self._check_open()
+        return source.request(
+            SchemaRequest(operation="schema"),
+            TypeAdapter(Schema),
+            executable=self._executable,
+            config=self._config,
+        )
 
     def tables(self) -> list[str]:
-        return [table.name for table in describe_schema().tables]
+        return [table.name for table in self._schema().tables]
 
     def describe(self, table: str) -> Table:
-        for definition in describe_schema().tables:
+        for definition in self._schema().tables:
             if definition.name == table:
                 return definition
         raise AnalyticsError("unknown_table", f"Unknown analytical view {table!r}.")
@@ -108,62 +101,47 @@ class Session:
         limits: Limits | None = None,
         cancel_event: threading.Event | None = None,
     ) -> QueryResult:
+        self._check_open()
+        bounds = limits or Limits()
         parameters = validate_parameters(
             PARAMETERS.validate_python(params or {}, strict=True)
         )
-        with self._source_lock:
-            self._check_open()
-            plan = plan_query(
-                sql,
-                parameters,
+        return source.request(
+            QueryRequest(
+                operation="query",
+                nodes=self._nodes,
                 selection=self._scope,
-                limits=limits,
-                cancel_event=cancel_event,
-            )
-            snapshot = self._load_snapshot(cancel_event, tables=frozenset(plan.tables))
-            if self._engine is None or (
-                not set(plan.tables) <= self._engine.snapshot.available_tables()
-            ):
-                replacement = Engine(snapshot, cancel_event=cancel_event)
-                if self._engine is not None:
-                    self._engine.close()
-                self._engine = replacement
-            self._pin_sources(snapshot)
-            self._snapshot = snapshot
-            return self._engine.query(sql, parameters, limits or Limits(), cancel_event)
+                sql=sql,
+                parameters=parameters,
+                limits=bounds,
+            ),
+            TypeAdapter(QueryResult),
+            executable=self._executable,
+            config=self._config,
+            timeout_ms=bounds.timeout_ms,
+            max_bytes=bounds.max_bytes,
+            cancel_event=cancel_event,
+        )
 
-    def _load_snapshot(
-        self,
-        cancel_event: threading.Event | None,
-        deadline: float | None = None,
-        *,
-        tables: frozenset[TableName] = ALL_TABLES,
-    ) -> Snapshot:
-        with self._source_lock:
-            self._check_open()
-            if (
-                self._snapshot is None
-                or not tables <= self._snapshot.available_tables()
-            ):
-                if self._explicit_snapshot:
-                    raise AnalyticsError(
-                        "unloaded_table", "The supplied snapshot lacks required tables."
-                    )
-                required = tables | (
-                    self._snapshot.available_tables() if self._snapshot else frozenset()
-                )
-                snapshot = read_snapshot(
-                    self._executable,
-                    self._config,
-                    database=self._database,
-                    shared=self._shared,
-                    plan=ReadPlan(tables=sorted(required), selection=self._scope),
-                    deadline=deadline,
-                    cancel_event=cancel_event,
-                )
-                self._pin_sources(snapshot, commit=False)
-                return snapshot
-            return self._snapshot
+    def revision(self) -> Revision:
+        """Read current source revisions without transferring history."""
+        self._check_open()
+        return source.request(
+            RevisionRequest(nodes=self._nodes),
+            TypeAdapter(Revision),
+            executable=self._executable,
+            config=self._config,
+        )
+
+    def dataset(self) -> Dataset:
+        """Read bounded canonical records for custom numerical analysis."""
+        self._check_open()
+        return source.request(
+            SourceRequest(nodes=self._nodes, selection=self._scope),
+            TypeAdapter(Dataset),
+            executable=self._executable,
+            config=self._config,
+        )
 
     def activity_sessions(
         self,
@@ -179,10 +157,15 @@ class Session:
         """
         sql, parameters = session_query(idle_minutes)
         result = self.sql(sql, parameters, limits=limits, cancel_event=cancel_event)
-        unknown = self.sql(
+        missing = self.sql(
             "SELECT count(*) AS missing FROM messages WHERE created_at IS NULL",
             cancel_event=cancel_event,
-        ).rows[0][0]
+        )
+        if missing.provenance.source_revision != result.provenance.source_revision:
+            raise AnalyticsError(
+                "source_changed", "History changed while computing session coverage."
+            )
+        unknown = missing.rows[0][0]
         result.warnings.append(
             "Session durations span recorded events in the selected history; "
             "single-event sessions have zero duration."
@@ -195,70 +178,24 @@ class Session:
         if self._closed:
             raise AnalyticsError("session_closed", "This analytical session is closed.")
 
-    def _pin_sources(self, snapshot: Snapshot, *, commit: bool = True) -> None:
-        with self._source_lock:
-            self._check_open()
-            if self._sources is not None and sorted(
-                self._sources, key=lambda source: source.id
-            ) != sorted(snapshot.sources, key=lambda source: source.id):
-                raise AnalyticsError(
-                    "source_changed",
-                    "History changed during this session. "
-                    "Reconnect to analyse its current version.",
-                )
-            if commit:
-                self._sources = [
-                    source.model_copy(deep=True) for source in snapshot.sources
-                ]
-
     def _analyse(
         self, options: AnalysisOptions, cancel_event: threading.Event | None = None
     ):
         self._check_open()
-        deadline = time.monotonic() + options.limits.timeout_ms / 1000
-        snapshot = self._snapshot
-        if self._scope is not None or (
-            snapshot is not None and snapshot.available_tables() != ALL_TABLES
-        ):
-            snapshot = self._load_snapshot(cancel_event, deadline)
-            self._pin_sources(snapshot)
-            self._snapshot = snapshot
-        if snapshot is None:
-            snapshot = read_snapshot(
-                self._executable,
-                self._config,
-                database=self._database,
-                shared=self._shared,
-                analysis=options,
-                deadline=deadline,
-                cancel_event=cancel_event,
-            )
-            self._pin_sources(snapshot)
-        request = AnalysisRequest(
-            operation="analysis", snapshot=snapshot, request=options
-        )
-        if options.needs_embeddings():
-            prepared = runtime.run(
-                request.model_copy(
-                    update={
-                        "request": options.model_copy(
-                            update={"action": "prepare", "timeline": None}
-                        )
-                    }
+        return source.request(
+            AnalysisQuery(
+                nodes=self._nodes,
+                request=options.model_copy(
+                    update={"selection": intersect(self._scope, options.selection)}
                 ),
-                deadline=deadline,
-                cancel_event=cancel_event,
-            )
-            assert isinstance(prepared, PreparedAnalysis)
-            request.embedding_batch = runtime.embed(
-                prepared,
-                executable=self._executable,
-                config=self._config,
-                device=options.embeddings.device,
-                deadline=deadline,
-                cancel_event=cancel_event,
-            )
-        return runtime.run(request, deadline=deadline, cancel_event=cancel_event)
+            ),
+            RESULT,
+            executable=self._executable,
+            config=self._config,
+            timeout_ms=options.limits.timeout_ms,
+            max_bytes=options.limits.max_response_bytes,
+            cancel_event=cancel_event,
+        )
 
     def preview_analysis(
         self,
@@ -401,31 +338,23 @@ class Session:
 
 def connect(
     *,
-    snapshot: Snapshot | None = None,
     executable: str = "mash",
     config: str | Path | None = None,
-    database: str | Path | None = None,
-    shared: bool = False,
+    nodes: list[str] | None = None,
     scope: AnalysisScope | None = None,
     exclude_subagents: bool = False,
 ) -> Session:
-    """Connect to canonical silver, or use an explicit typed snapshot.
+    """Connect to Mash's configured service, on loopback or another machine.
 
-    The first operation pins source revisions. Analytical reads request selected
-    dialogue; later selections and SQL reads must match those revisions or fail
-    with source_changed. Reconnect for fresh history. Supplied snapshots remain
-    fixed. SQL loads the required logical tables on demand. Additional tables
-    require matching source revisions, and analysis requires a complete snapshot.
-    All later operations remain within that scope. Its dates select message times
-    in [start, end); retained chats and turns preserve their original time bounds.
-    Python never reads SQLite files or agent-provider histories.
+    SQL executes on the service's PostgreSQL database. Each operation reads
+    current history and includes its source revision and coverage. Scope dates
+    select message times in [start, end). Numerical algorithms receive only
+    their bounded selection of canonical records. Credentials remain in Mash.
     """
     return Session(
-        snapshot,
         executable=executable,
         config=config,
-        database=database,
-        shared=shared,
+        nodes=nodes,
         scope=scope,
         exclude_subagents=exclude_subagents,
     )

@@ -9,7 +9,7 @@ pub struct Inspect {
     pub chat_id: String,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct State {
     pub source_fingerprint: String,
     pub processed_fingerprint: Option<String>,
@@ -35,7 +35,7 @@ pub struct Request {
     pub records: Vec<Draft>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Result {
     pub source_fingerprint: String,

@@ -53,7 +53,7 @@ test("an open chat follows new messages at the bottom and offers them elsewhere"
     await streams.shift()?.fulfill({ contentType: "text/event-stream", body: text });
   };
   const change = (chats: readonly string[]): string =>
-    `event: change\ndata: ${JSON.stringify({ node: null, revision: count, chats, all: false, records: false })}\n\n`;
+    `event: change\ndata: ${JSON.stringify({ node: "local", revision: count, chats, all: false, records: false })}\n\n`;
 
   // The outline repeats each prompt, so look at the transcript itself.
   const shown = (index: number) => page.locator(`#message-m${index}`);

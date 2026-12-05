@@ -90,7 +90,7 @@ describe("word-cloud presentation", () => {
     expect(colored.charts[id]?.provenance?.presentation).toEqual(presentation);
     expect(words(colored.charts[id]?.vega ?? null)[0]?.__mash_color).toBe("#ABC123");
     expect(words(colored.charts[id]?.vega ?? null)[1]?.__mash_color).toBeUndefined();
-    expect(themePython(result, false, presentation)).toContain(
+    expect(themePython(result, presentation)).toContain(
       '"word_colors": [{"term": "tests", "color": "#ABC123"}]',
     );
   });

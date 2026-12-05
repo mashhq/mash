@@ -6,12 +6,6 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Scalar = str | int | float | bool | None
-TableName = Literal[
-    "sources", "chats", "messages", "turns", "tool_calls", "memories", "evidence"
-]
-ALL_TABLES: frozenset[TableName] = frozenset(
-    {"sources", "chats", "messages", "turns", "tool_calls", "memories", "evidence"}
-)
 
 
 def validate_parameters(values: dict[str, Scalar]) -> dict[str, Scalar]:
@@ -36,7 +30,7 @@ class TurnRef(ChatRef):
     turn_id: str
 
 
-class SnapshotScope(Record):
+class QueryScope(Record):
     """Canonical selection with inclusive start/exclusive end in epoch milliseconds."""
 
     chats: list[ChatRef] | None = None
@@ -165,9 +159,9 @@ class Evidence(Record):
     quote: str
 
 
-class Snapshot(Record):
+class Dataset(Record):
     format_version: Literal[1] = 1
-    snapshot_id: str
+    source_revision: str
     sources: list[Source]
     chats: list[Chat] = Field(default_factory=list)
     messages: list[Message] = Field(default_factory=list)
@@ -175,24 +169,8 @@ class Snapshot(Record):
     turns: list[Turn] = Field(default_factory=list)
     memories: list[Memory] = Field(default_factory=list)
     evidence: list[Evidence] = Field(default_factory=list)
-    scope: SnapshotScope | None = None
+    scope: QueryScope | None = None
     excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
-    loaded_tables: list[TableName] | None = None
-
-    def available_tables(self) -> frozenset[TableName]:
-        return (
-            ALL_TABLES if self.loaded_tables is None else frozenset(self.loaded_tables)
-        )
-
-
-class ReadPlan(Record):
-    tables: list[TableName]
-    selection: SnapshotScope | None = None
-
-    @field_validator("tables")
-    @classmethod
-    def canonical_tables(cls, tables: list[TableName]) -> list[TableName]:
-        return sorted(set(tables) | {"sources"})
 
 
 class Limits(Record):
@@ -238,50 +216,35 @@ class Column(Record):
 
 
 class Provenance(Record):
-    snapshot_id: str
+    source_revision: str
     sources: list[Source]
     sql: str
     parameters: dict[str, Scalar]
     executed_at: str
-    scope: SnapshotScope | None = None
+    scope: QueryScope | None = None
     excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
 
 
-class QueryRequest(Record):
-    operation: Literal["query"]
-    snapshot: Snapshot
+class Query(Record):
+    nodes: list[str] | None = None
     sql: Annotated[str, Field(min_length=1, max_length=100_000)]
     parameters: dict[str, Scalar] = Field(default_factory=dict)
     limits: Limits = Field(default_factory=Limits)
     chart: ChartSpec | None = None
-    selection: SnapshotScope | None = None
+    selection: QueryScope | None = None
 
     @field_validator("parameters")
     @classmethod
     def bounded_parameters(cls, value: dict[str, Scalar]) -> dict[str, Scalar]:
         return validate_parameters(value)
+
+
+class QueryRequest(Query):
+    operation: Literal["query"]
 
 
 class SchemaRequest(Record):
     operation: Literal["schema"]
-
-
-class PlanRequest(Record):
-    operation: Literal["plan"]
-    sql: Annotated[str, Field(min_length=1, max_length=100_000)]
-    parameters: dict[str, Scalar] = Field(default_factory=dict)
-    selection: SnapshotScope | None = None
-    limits: Limits = Field(default_factory=Limits)
-
-    @field_validator("parameters")
-    @classmethod
-    def bounded_parameters(cls, value: dict[str, Scalar]) -> dict[str, Scalar]:
-        return validate_parameters(value)
-
-
-Request = Annotated[
-    QueryRequest | SchemaRequest | PlanRequest, Field(discriminator="operation")
-]
 
 
 class Error(Record):

@@ -210,7 +210,7 @@ pub struct Mutation {
     pub change: Change,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Receipt {
     pub record_id: String,
     pub revision: i64,

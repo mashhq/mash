@@ -112,7 +112,6 @@ fn example<T: Serialize>(tool: &'static str, input: T) -> Result<Example, serde_
 fn search(query: &str, intent: Intent) -> Search {
     Search {
         detail: crate::core::output::Detail::Compact,
-        shared_vector: None,
         query: query.into(),
         intent: Some(intent),
         limit: Some(5),
@@ -122,8 +121,6 @@ fn search(query: &str, intent: Intent) -> Search {
         ranking: None,
         diagnostics: false,
         filters: crate::search_filter::Selection::default(),
-        shared: false,
-        local: false,
     }
 }
 
@@ -141,10 +138,8 @@ pub(super) fn examples() -> Result<Vec<Example>, serde_json::Error> {
         limit: 5,
         ..Default::default()
     };
-    let mut local = search("Qdrant upgrade", Intent::ExactMention);
-    local.local = true;
-    let mut shared = search("why we chose Qdrant", Intent::RelatedDiscussion);
-    shared.shared = true;
+    let mut machine = search("Qdrant upgrade", Intent::ExactMention);
+    machine.filters.node = vec!["MACHINE_ID".into()];
     // The same search, continued from a returned next_offset.
     let mut next_page = search("why we chose Qdrant", Intent::RelatedDiscussion);
     next_page.offset = Some(5);
@@ -243,15 +238,12 @@ pub(super) fn examples() -> Result<Vec<Example>, serde_json::Error> {
         )?,
         example("search", next_page)?,
         example("search", drill)?,
-        example("search", local)?,
-        example("search", shared)?,
+        example("search", machine)?,
         example(
             "list_chats",
             ListChats {
                 detail: crate::core::output::Detail::Compact,
                 input: named,
-                local: false,
-                shared: false,
                 diagnostics: false,
             },
         )?,
@@ -263,8 +255,6 @@ pub(super) fn examples() -> Result<Vec<Example>, serde_json::Error> {
                     limit: 5,
                     ..Default::default()
                 },
-                local: false,
-                shared: false,
                 diagnostics: false,
             },
         )?,
@@ -289,7 +279,6 @@ pub(super) fn examples() -> Result<Vec<Example>, serde_json::Error> {
             Status {
                 coverage: None,
                 detail: crate::core::output::Detail::Extended,
-                shared: true,
             },
         )?,
         example(

@@ -124,8 +124,7 @@ fn valid_digest(digest: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-/// Persist already-decoded attachment bytes. Binary `/v1/sync` uploads use
-/// this path directly; HTTP JSON uploads decode base64 first.
+/// Persist already-decoded attachment bytes in the durable client spool.
 pub fn write_bytes(root: &Path, metadata: &Metadata, bytes: &[u8]) -> Result<(), AppError> {
     validate_metadata(std::slice::from_ref(metadata))?;
     if metadata.availability != Availability::Retained {
@@ -352,7 +351,18 @@ pub fn read(root: &Path, metadata: &Metadata) -> Result<String, AppError> {
         .take((MAX_BYTES + 1) as u64)
         .read_to_end(&mut bytes)
         .map_err(AppError::io)?;
-    if bytes.len() > MAX_BYTES
+    encode_retained(metadata, bytes)
+}
+
+/// Verify stored bytes against their message metadata before returning them.
+/// This boundary is shared by the client spool and the PostgreSQL service.
+pub fn encode_retained(metadata: &Metadata, mut bytes: Vec<u8>) -> Result<String, AppError> {
+    let digest = metadata
+        .digest
+        .as_deref()
+        .ok_or_else(|| AppError::database_data("retained attachment has no digest"))?;
+    if metadata.availability != Availability::Retained
+        || bytes.len() > MAX_BYTES
         || metadata.bytes != Some(bytes.len() as u64)
         || blake3::hash(&bytes).to_hex().as_str() != digest
     {
