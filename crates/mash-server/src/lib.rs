@@ -10,8 +10,6 @@ use axum::extract::{Extension, Request, State, rejection::JsonRejection};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-#[cfg(test)]
-use axum::{Router, middleware};
 
 mod admin;
 mod admission;
@@ -33,23 +31,17 @@ mod routes;
 use routes::document;
 use routes::router;
 
+#[cfg(test)]
+use mash_app::openapi;
 use mash_app::shared::server::{Identity, configuration, store};
 use mash_app::shared::{self, protocol};
 use mash_app::{
     blocking, chat_catalog, config, observability, records, silver_query, storage, write_json,
 };
-#[cfg(test)]
-use mash_app::{core, openapi, search_filter, search_results, semantic, views};
 use mash_model::{AppError, progress, redaction};
-#[cfg(test)]
-use mash_model::{message_context, provider, role, tools};
 use store::Store;
 
 use mash_model::ErrorKind;
-#[cfg(test)]
-use mash_model::test_support;
-#[cfg(test)]
-use mash_silver as silver;
 
 #[derive(Clone)]
 struct App {
