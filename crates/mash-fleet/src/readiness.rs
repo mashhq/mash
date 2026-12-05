@@ -61,94 +61,97 @@ pub fn help(result: &CallToolResult, expected: &Stamp) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(Deserialize)]
+pub struct Status {
+    ready: bool,
+    server: Option<Server>,
+    history: Option<Freshness>,
+    uploads: Option<Uploads>,
+    upload_error: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Server {
+    node: String,
+    state: Connection,
+    message: Option<String>,
+}
+
 #[derive(Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
-pub enum Models {
-    Available,
-    NotRequired,
+enum Connection {
+    Unchecked,
+    Ready,
     Unavailable,
 }
 
 #[derive(Deserialize)]
-pub struct Status {
-    pub ready: bool,
-    pub query_models: Models,
-    shared_error: Option<String>,
-    configuration: Configuration,
-    shared_index: Option<Freshness>,
-    shared: Option<Publication>,
-    /// The shared copy trails the local index while a publisher works through
-    /// recent changes; set when that is why publication is still pending.
-    #[serde(skip)]
-    catching_up: bool,
-}
-
-/// A node that published this recently has a publisher at work: a watcher
-/// publishes after every pass that changed something, so on a busy machine
-/// its publication is pending for a minute at a time without being stale.
-const CATCHING_UP: i64 = 10 * 60;
-
-#[derive(Deserialize)]
-struct Configuration {
-    shared: Option<Node>,
-}
-#[derive(Deserialize)]
-struct Node {
-    node_id: String,
-}
-#[derive(Deserialize)]
 struct Freshness {
     nodes: Vec<Member>,
+    group_views: Option<Views>,
 }
+
 #[derive(Deserialize)]
 struct Member {
     node_id: String,
     lexical_current: bool,
     views_current: bool,
-    #[serde(default)]
-    last_synced_at: Option<String>,
 }
 
 #[derive(Deserialize)]
-struct Publication {
-    state: PublicationState,
-    #[serde(default)]
-    error: Option<String>,
+struct Views {
+    build: Build,
 }
-#[derive(Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-enum PublicationState {
-    Pending,
-    Published,
+
+#[derive(Deserialize)]
+struct Build {
+    #[serde(default)]
+    representations: Representations,
+}
+
+#[derive(Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+enum Representations {
+    #[default]
+    LexicalAndDense,
+    LexicalOnly,
+}
+
+#[derive(Deserialize)]
+struct Uploads {
+    pending_commands: u64,
+    pending_sources: u64,
 }
 
 impl Status {
+    pub fn semantic(&self) -> bool {
+        self.history
+            .as_ref()
+            .and_then(|history| history.group_views.as_ref())
+            .is_some_and(|views| views.build.representations == Representations::LexicalAndDense)
+    }
+
     /// What a passed check established about the release named by `stamp`.
     #[must_use]
-    pub fn summary(&self, stamp: &Stamp, shared: bool) -> String {
+    pub fn summary(&self, stamp: &Stamp) -> String {
         let build = stamp
             .build_revision
             .get(..12)
             .unwrap_or(&stamp.build_revision);
-        let mut summary = format!("Build {build} installed; local search ready");
-        if shared {
-            summary.push_str(if self.catching_up {
-                "; shared copy is catching up with recent changes"
-            } else {
-                "; shared publication current"
-            });
-        }
-        if self.query_models == Models::Unavailable {
-            summary.push_str("; query models not installed, so search is by words only");
-        }
-        summary
+        let search = if self.semantic() {
+            "word and semantic"
+        } else {
+            "word"
+        };
+        format!("Build {build} installed; service history current; {search} search ready")
     }
 }
 
 #[derive(Deserialize)]
 struct Refresh {
     ready: bool,
-    query_models: Models,
+    uploads: Option<Uploads>,
+    upload_error: Option<String>,
     watcher: Option<Watcher>,
 }
 #[derive(Deserialize)]
@@ -156,64 +159,55 @@ struct Watcher {
     running: bool,
 }
 
-/// Whether a node that is not ready has a watcher at work on it: its search
-/// is then behind its history only until that watcher's next refresh. A node
-/// without a running watcher, or without its models, will not become ready
-/// by waiting.
+/// A running watcher can complete pending ingestion before the next check.
 #[must_use]
 pub fn refreshing(result: &CallToolResult) -> bool {
     decode::<Refresh>(result).is_ok_and(|status| {
-        !status.ready
-            && status.query_models != Models::Unavailable
+        (!status.ready
+            || status
+                .uploads
+                .is_some_and(|queue| queue.pending_commands > 0 || queue.pending_sources > 0))
+            && status.upload_error.is_none()
             && status.watcher.is_some_and(|watcher| watcher.running)
     })
 }
 
-pub fn status(result: &CallToolResult, shared: bool) -> Result<Status, String> {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_err(|_| "controller clock predates the Unix epoch")?;
-    status_at(
-        result,
-        shared,
-        i64::try_from(now.as_secs()).unwrap_or(i64::MAX),
-    )
-}
-
-fn status_at(result: &CallToolResult, shared: bool, now: i64) -> Result<Status, String> {
-    let mut status: Status = decode(result)?;
-    if !status.ready || status.query_models == Models::Unavailable {
-        return Err("installed node is not query-ready; inspect status and refresh or install models explicitly".into());
+pub fn status(result: &CallToolResult) -> Result<Status, String> {
+    let status: Status = decode(result)?;
+    let server = status
+        .server
+        .as_ref()
+        .ok_or("configure this machine's Mash service")?;
+    if !status.ready || server.state != Connection::Ready || server.message.is_some() {
+        return Err(
+            "history service is not ready; inspect status and restore its connection".into(),
+        );
     }
-    if shared {
-        let node = status
-            .configuration
-            .shared
+    let history = status
+        .history
+        .as_ref()
+        .ok_or("service history status is missing")?;
+    if history.group_views.is_none() {
+        return Err("service search recipe is missing".into());
+    }
+    if !history
+        .nodes
+        .iter()
+        .any(|member| member.node_id == server.node)
+        || history
+            .nodes
+            .iter()
+            .any(|member| !member.lexical_current || (status.semantic() && !member.views_current))
+    {
+        return Err("service search views are missing or stale; refresh explicitly before declaring them ready".into());
+    }
+    if status.upload_error.is_some()
+        || status
+            .uploads
             .as_ref()
-            .ok_or("shared deployment check needs a configured publishing node")?;
-        let member = status.shared_index.as_ref().and_then(|index| {
-            index
-                .nodes
-                .iter()
-                .find(|member| member.node_id == node.node_id)
-        });
-        let current = member.is_some_and(|member| {
-            member.lexical_current
-                && (status.query_models != Models::Available || member.views_current)
-        });
-        let published_recently = member
-            .and_then(|member| member.last_synced_at.as_deref())
-            .and_then(|at| at.parse::<jiff::Timestamp>().ok())
-            .is_some_and(|at| (0..=CATCHING_UP).contains(&(now - at.as_second())));
-        let publication = status.shared.as_ref();
-        let published = publication.is_some_and(|p| p.state == PublicationState::Published);
-        let catching_up = publication.is_some_and(|p| {
-            p.state == PublicationState::Pending && p.error.is_none() && published_recently
-        });
-        if status.shared_error.is_some() || !current || !(published || catching_up) {
-            return Err("this node's shared publication is missing or stale; refresh explicitly before declaring it ready".into());
-        }
-        status.catching_up = !published;
+            .is_some_and(|queue| queue.pending_commands > 0 || queue.pending_sources > 0)
+    {
+        return Err("this machine has pending history uploads; complete ingestion before declaring it ready".into());
     }
     Ok(status)
 }
@@ -224,10 +218,10 @@ struct SearchResult {
     shared: bool,
 }
 
-pub fn search(result: &CallToolResult, shared: bool) -> Result<(), String> {
+pub fn search(result: &CallToolResult) -> Result<(), String> {
     let result: SearchResult = decode(result)?;
-    if result.shared_error.is_some() || (shared && !result.shared) {
-        return Err("read-only smoke search could not verify the shared index".into());
+    if result.shared_error.is_some() || !result.shared {
+        return Err("read-only smoke search could not verify the history service".into());
     }
     Ok(())
 }
@@ -251,7 +245,16 @@ mod tests {
     use serde_json::json;
 
     fn fixture() -> serde_json::Value {
-        json!({"ready":true,"query_models":"available","configuration":{"shared":{"node_id":"one"}},"shared":{"state":"published"},"shared_index":{"nodes":[{"node_id":"one","lexical_current":true,"views_current":true}]},"runtime":{"build_revision":"revision","contract_fingerprint":"current","contract_matches":true}})
+        json!({
+            "ready": true,
+            "server": {"node": "one", "state": "ready", "message": null},
+            "history": {
+                "group_views": {"build": {"representations": "lexical-and-dense"}},
+                "nodes": [{"node_id": "one", "lexical_current": true, "views_current": true}]
+            },
+            "uploads": {"pending_commands": 0, "pending_sources": 0},
+            "runtime": {"build_revision": "revision", "contract_fingerprint": "current", "contract_matches": true}
+        })
     }
 
     #[test]
@@ -262,107 +265,85 @@ mod tests {
             build_revision: "revision".into(),
         };
         assert!(help(&CallToolResult::structured(fixture.clone()), &expected).is_ok());
-        assert!(
-            help(
-                &CallToolResult::structured(fixture.clone()),
-                &Stamp {
-                    contract_fingerprint: "old".into(),
-                    build_revision: "revision".into()
-                }
-            )
-            .is_err()
+        for stamp in [
+            Stamp {
+                contract_fingerprint: "old".into(),
+                build_revision: "revision".into(),
+            },
+            Stamp {
+                contract_fingerprint: "current".into(),
+                build_revision: "old".into(),
+            },
+        ] {
+            assert!(help(&CallToolResult::structured(fixture.clone()), &stamp).is_err());
+        }
+        let current = status(&CallToolResult::structured(fixture.clone())).unwrap();
+        assert!(current.semantic());
+        assert_eq!(
+            current.summary(&expected),
+            "Build revision installed; service history current; word and semantic search ready"
         );
-        assert!(
-            help(
-                &CallToolResult::structured(fixture.clone()),
-                &Stamp {
-                    contract_fingerprint: "current".into(),
-                    build_revision: "old".into()
-                }
-            )
-            .is_err()
-        );
-        assert!(status(&CallToolResult::structured(fixture.clone()), true).is_ok());
-        for (field, value) in [
-            ("ready", json!(false)),
-            ("query_models", json!("unavailable")),
-            ("shared_error", json!("offline")),
+        for (pointer, value) in [
+            ("/ready", json!(false)),
+            ("/server", serde_json::Value::Null),
+            ("/server/state", json!("unavailable")),
+            ("/server/message", json!("offline")),
+            ("/server/node", json!("absent")),
+            ("/history", serde_json::Value::Null),
+            ("/history/group_views", serde_json::Value::Null),
+            ("/history/nodes/0/lexical_current", json!(false)),
+            ("/history/nodes/0/views_current", json!(false)),
+            ("/uploads/pending_commands", json!(1)),
+            ("/uploads/pending_sources", json!(1)),
         ] {
             let mut changed = fixture.clone();
-            changed[field] = value;
-            assert!(status(&CallToolResult::structured(changed), true).is_err());
+            *changed.pointer_mut(pointer).unwrap() = value;
+            assert!(
+                status(&CallToolResult::structured(changed)).is_err(),
+                "{pointer}"
+            );
         }
         let mut changed = fixture.clone();
-        changed["shared_index"]["nodes"][0]["views_current"] = json!(false);
-        assert!(status(&CallToolResult::structured(changed), true).is_err());
-        // Pending publication is stale unless the node published moments ago
-        // and nothing went wrong: then a publisher is working through changes.
-        let at = |seconds: i64| {
-            "2026-11-11T16:00:00.5Z"
-                .parse::<jiff::Timestamp>()
-                .unwrap()
-                .as_second()
-                + seconds
-        };
-        let mut pending = fixture.clone();
-        pending["shared"] = json!({"state":"pending"});
-        let check = |value: &serde_json::Value, now| {
-            status_at(&CallToolResult::structured(value.clone()), true, now)
-        };
-        assert!(check(&pending, at(30)).is_err());
-        pending["shared_index"]["nodes"][0]["last_synced_at"] = json!("2026-11-11T16:00:00.5Z");
-        let stamp = Stamp {
-            contract_fingerprint: "current".into(),
-            build_revision: "0123456789abcdef".into(),
-        };
+        changed["upload_error"] = json!("invalid upload queue");
+        assert!(status(&CallToolResult::structured(changed)).is_err());
+        let mut lexical = fixture;
+        lexical["history"]["group_views"]["build"]["representations"] = json!("lexical-only");
+        lexical["history"]["nodes"][0]["views_current"] = json!(false);
+        let current = status(&CallToolResult::structured(lexical)).unwrap();
+        assert!(!current.semantic());
         assert_eq!(
-            check(&pending, at(30)).unwrap().summary(&stamp, true),
-            "Build 0123456789ab installed; local search ready; shared copy is catching up with recent changes"
-        );
-        assert!(check(&pending, at(CATCHING_UP + 1)).is_err());
-        assert!(check(&pending, at(-5)).is_err());
-        let mut failed = pending.clone();
-        failed["shared"]["error"] = json!("attachment upload failed");
-        assert!(check(&failed, at(30)).is_err());
-        let mut inconsistent = pending.clone();
-        inconsistent["shared_index"]["nodes"][0]["lexical_current"] = json!(false);
-        assert!(check(&inconsistent, at(30)).is_err());
-        assert_eq!(
-            check(&fixture, at(30)).unwrap().summary(&stamp, true),
-            "Build 0123456789ab installed; local search ready; shared publication current"
-        );
-        let mut changed = fixture.clone();
-        changed["runtime"]["build_revision"] = json!("old");
-        assert!(help(&CallToolResult::structured(changed), &expected).is_err());
-        assert!(
-            search(
-                &CallToolResult::structured(json!({"shared":false,"shared_error":"offline"})),
-                true
-            )
-            .is_err()
+            current.summary(&expected),
+            "Build revision installed; service history current; word search ready"
         );
     }
 
     #[test]
+    fn smoke_search_requires_the_service_result() {
+        assert!(search(&CallToolResult::structured(json!({"shared":true}))).is_ok());
+        for value in [
+            json!({"shared":false}),
+            json!({"shared":true,"shared_error":"offline"}),
+            json!({}),
+        ] {
+            assert!(search(&CallToolResult::structured(value)).is_err());
+        }
+    }
+
+    #[test]
     fn only_a_node_with_a_running_watcher_is_worth_waiting_for() {
-        let status = |ready: bool, models: &str, watcher: serde_json::Value| {
-            CallToolResult::structured(
-                json!({"ready": ready, "query_models": models, "watcher": watcher}),
-            )
+        let response = |ready: bool, watcher: serde_json::Value| {
+            CallToolResult::structured(json!({"ready": ready, "watcher": watcher}))
         };
         let running = json!({"definition": "unit", "running": true});
-        assert!(refreshing(&status(false, "available", running.clone())));
-        assert!(!refreshing(&status(true, "available", running.clone())));
-        assert!(!refreshing(&status(false, "unavailable", running)));
-        assert!(!refreshing(&status(
-            false,
-            "available",
-            json!({"definition": "unit", "running": false})
-        )));
-        assert!(!refreshing(&status(
-            false,
-            "available",
-            serde_json::Value::Null
-        )));
+        assert!(refreshing(&response(false, running.clone())));
+        assert!(!refreshing(&response(true, running)));
+        assert!(!refreshing(&response(false, json!({"running": false}))));
+        assert!(!refreshing(&response(false, serde_json::Value::Null)));
+        let mut pending = fixture();
+        pending["uploads"]["pending_commands"] = json!(1);
+        pending["watcher"] = json!({"running": true});
+        assert!(refreshing(&CallToolResult::structured(pending.clone())));
+        pending["upload_error"] = json!("invalid upload queue");
+        assert!(!refreshing(&CallToolResult::structured(pending)));
     }
 }

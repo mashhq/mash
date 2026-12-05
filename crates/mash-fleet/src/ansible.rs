@@ -41,7 +41,6 @@ struct Host<'a> {
     ansible_python_interpreter: Option<&'a Path>,
     mash_platform: Platform,
     mash_requires: &'a [String],
-    mash_shared: bool,
     #[serde(skip_serializing_if = "<[String]>::is_empty")]
     mash_preflight: &'a [String],
     mash_deploy_preflight: &'a [Vec<String>],
@@ -88,7 +87,6 @@ impl<'a> From<&'a Machine> for Host<'a> {
             ansible_python_interpreter: python,
             mash_platform: machine.platform,
             mash_requires: &machine.deployment.requires,
-            mash_shared: machine.deployment.shared,
             mash_preflight: &machine.deployment.connection_check,
             mash_deploy_preflight: &machine.deployment.preflight,
             mash_install: &machine.deployment.install,
@@ -117,7 +115,6 @@ impl<'a> Host<'a> {
     fn server(machine: &'a Machine, deployment: &'a ServerDeployment) -> Self {
         Self {
             mash_requires: &[],
-            mash_shared: false,
             mash_deploy_preflight: &deployment.preflight,
             mash_install: &deployment.install,
             mash_verify: &deployment.verify,

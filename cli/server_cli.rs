@@ -1,4 +1,4 @@
-//! Process arguments for the shared server; no local indexing or MCP commands.
+//! Process arguments for the canonical history service.
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -13,29 +13,17 @@ use crate::{AppError, server};
 #[command(
     name = "mash-server",
     version,
-    about = "Mash shared-index HTTP server",
+    about = "Mash history and search HTTP service",
     after_help = crate::cli::VERSION_INFO_HELP
 )]
 struct Arguments {
     /// Server configuration in TOML format.
-    #[arg(long, value_name = "PATH", required_unless_present_any = ["setup", "reranking_worker"])]
-    server_config: Option<PathBuf>,
-    /// Set this machine up as the home of a shared index: write a first
-    /// configuration under ~/.mash/server, keep the server running as a user
-    /// service and give it an HTTPS address inside your tailnet. Needs
-    /// --add-node for the first machine, a running Qdrant and Tailscale.
     #[arg(
         long,
-        conflicts_with_all = ["server_config", "api_url", "retire_node", "replay_views", "activate_views", "activate_query", "activate_memory"]
+        value_name = "PATH",
+        required_unless_present = "reranking_worker"
     )]
-    setup: bool,
-    /// With --setup: stop the server and take its address down. Its
-    /// configuration, nodes and history are kept.
-    #[arg(long, requires = "setup", conflicts_with = "add_node")]
-    remove: bool,
-    /// Port for the server on this machine and in its tailnet address.
-    #[arg(long, default_value_t = 8787, requires = "setup")]
-    port: u16,
+    server_config: Option<PathBuf>,
     /// Experimental. Serve search reranking for this machine at this address, for example
     /// 127.0.0.1:8000, instead of the shared index. Uses Core ML on Apple
     /// Silicon and the CPU elsewhere, and takes its token from
@@ -46,7 +34,7 @@ struct Arguments {
     #[arg(
         long,
         value_name = "ADDRESS",
-        conflicts_with_all = ["server_config", "setup", "api_url", "add_node", "retire_node", "replay_views", "activate_views", "activate_query", "activate_memory"]
+        conflicts_with_all = ["server_config", "api_url", "add_node", "retire_node", "add_admin", "revoke_admin", "replay_views", "activate_views", "activate_query", "activate_memory"]
     )]
     reranking_worker: Option<std::net::SocketAddr>,
     /// Semantic model asset directory; models are never downloaded here.
@@ -64,9 +52,8 @@ struct Arguments {
     /// Rebuild all shared views from shared silver before serving.
     #[arg(long)]
     replay_views: bool,
-    /// Delete everything one node published, then exit without serving. Use it
-    /// when a machine's local index was rebuilt and it can no longer publish
-    /// under its name, or to remove a machine for good. Stop the service first.
+    /// Delete a machine's stored history, then exit without serving.
+    /// Stop the service before retiring the machine.
     #[arg(
         long,
         value_name = "GROUP/NODE",
@@ -111,8 +98,7 @@ pub(super) enum Information {
     },
     Version {
         version: &'static str,
-        silver_schema: i64,
-        silver_schema_min: i64,
+        postgres_schema: i64,
     },
 }
 
@@ -129,8 +115,7 @@ where
     {
         return Ok(Some(Information::Version {
             version: env!("CARGO_PKG_VERSION"),
-            silver_schema: crate::storage::schema::SCHEMA_VERSION,
-            silver_schema_min: crate::storage::schema::MIN_SCHEMA_VERSION,
+            postgres_schema: mash_app::postgres_schema_version(),
         }));
     }
     let args = match Arguments::try_parse_from(args) {
@@ -159,18 +144,6 @@ where
         runtime.block_on(crate::semantic::remote_reranker::worker::serve(
             listen, models,
         ))?;
-        return Ok(None);
-    }
-    if args.setup && args.remove {
-        runtime.block_on(server::setup::remove(args.port))?;
-        return Ok(None);
-    }
-    if args.setup {
-        let node = args
-            .add_node
-            .as_deref()
-            .ok_or_else(|| AppError::usage("--setup needs --add-node GROUP/NODE"))?;
-        runtime.block_on(server::setup::run(node, args.port))?;
         return Ok(None);
     }
     let server_config = args

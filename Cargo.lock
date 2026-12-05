@@ -2374,7 +2374,6 @@ version = "0.2.0"
 dependencies = [
  "blake3",
  "clap",
- "jiff 1.0.1",
  "rmcp",
  "schemars 1.2.2",
  "serde",

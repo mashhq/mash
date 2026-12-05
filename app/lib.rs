@@ -7,6 +7,7 @@ pub use mash_model::{message_context, provider, role, tools};
 pub mod silver;
 pub use mash_storage::silver_query;
 pub use mash_sync::history::analytics;
+pub use mash_sync::history::schema_version as postgres_schema_version;
 
 // View materialization, retrieval models, policies and query-oriented views.
 pub use mash_storage::chat_catalog;

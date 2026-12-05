@@ -23,8 +23,6 @@ pub(crate) struct Arguments {
     progress: PathBuf,
     #[arg(long, value_enum)]
     mode: Mode,
-    #[arg(long)]
-    shared: bool,
     /// Reparse every source after an interpretation upgrade, including old history.
     #[arg(long)]
     all_history: bool,
@@ -48,7 +46,6 @@ struct Help<'a> {
 }
 #[derive(Serialize)]
 struct Status {
-    shared: bool,
     detail: Detail,
 }
 #[derive(Serialize)]
@@ -78,8 +75,6 @@ struct Search {
     unit: Unit,
     limit: usize,
     chat: [&'static str; 1],
-    shared: bool,
-    local: bool,
 }
 
 fn request(name: &'static str, input: &impl Serialize) -> Result<CallToolRequestParams, String> {
@@ -226,7 +221,6 @@ async fn run(
         };
         record(report, result).await?;
     }
-    let shared = arguments.shared;
     // A machine being written to is briefly behind its own history between
     // a pass that stored new messages and its watcher's search refresh. That
     // is not a failed installation, so while a watcher is running ask again
@@ -238,13 +232,12 @@ async fn run(
             .call_tool(request(
                 "status",
                 &Status {
-                    shared,
                     detail: Detail::Extended,
                 },
             )?)
             .await
             .map_err(|_| "Mash readiness request failed")?;
-        let status = readiness::status(&result, shared);
+        let status = readiness::status(&result);
         if status.is_ok() || !readiness::refreshing(&result) || waits == READINESS_WAITS {
             break (result, status);
         }
@@ -254,7 +247,7 @@ async fn run(
     record(report, result).await?;
     let status = status?;
     let mut intents = vec![Intent::ExactMention];
-    if status.query_models == readiness::Models::Available {
+    if status.semantic() {
         intents.push(Intent::RelatedDiscussion);
     }
     for intent in intents {
@@ -264,18 +257,16 @@ async fn run(
             unit: Unit::Messages,
             limit: 1,
             chat: ["mash-deployment-smoke-no-such-chat"],
-            shared,
-            local: !shared,
         };
         let result = service
             .call_tool(request("search", &input)?)
             .await
             .map_err(|_| "Mash smoke search request failed")?;
-        let check = readiness::search(&result, shared);
+        let check = readiness::search(&result);
         record(report, result).await?;
         check?;
     }
-    Ok(status.summary(expected, shared))
+    Ok(status.summary(expected))
 }
 
 fn write_report(path: &std::path::Path, report: &Report) -> Result<(), String> {
@@ -446,87 +437,114 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires MASH_TEST_CLI_BINARY with the current build and contract"]
+    #[ignore = "requires current MASH_TEST_CLI_BINARY and disposable MASH_TEST_FLEET service credentials"]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "end-to-end check, ingestion and doctor sequence shares one disposable service"
+    )]
     async fn probe_checks_without_ingestion_and_refreshes_only_when_requested() {
         let binary = std::env::var_os("MASH_TEST_CLI_BINARY").expect("built Mash CLI binary");
-        let qdrant =
-            std::env::var("MASH_TEST_QDRANT_URL").expect("disposable Qdrant HTTP endpoint");
-        let qdrant_grpc =
-            std::env::var("MASH_TEST_QDRANT_GRPC_URL").expect("disposable Qdrant gRPC endpoint");
+        let api = std::env::var("MASH_TEST_FLEET_URL").expect("disposable Mash service");
+        let group = std::env::var("MASH_TEST_FLEET_GROUP").expect("disposable group");
+        let node = std::env::var("MASH_TEST_FLEET_NODE").expect("dedicated empty node");
+        assert!(std::env::var_os("MASH_TEST_FLEET_TOKEN").is_some());
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path();
         let sources = root.join("history");
         std::fs::create_dir(&sources).unwrap();
         let config = root.join("node.toml");
-        let database = root.join("silver.sqlite3");
-        std::fs::write(&config, format!(
-            "version=1\n[providers.claude-code]\nroots=[{}]\n[qdrant]\nurl={}\ngrpc_url={}\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n",
-            serde_json::to_string(&sources).unwrap(),
-            serde_json::to_string(&qdrant).unwrap(),
-            serde_json::to_string(&qdrant_grpc).unwrap()
-        )).unwrap();
+        std::fs::write(
+            &config,
+            toml::to_string(&toml::toml! {
+                version = 1
+                [providers.claude-code]
+                roots = [(sources.to_str().unwrap())]
+                [server]
+                api_url = api
+                group_id = group
+                node_id = node
+                token_env = "MASH_TEST_FLEET_TOKEN"
+            })
+            .unwrap(),
+        )
+        .unwrap();
+        let chats = || {
+            let result = std::process::Command::new(&binary)
+                .args(["--config", config.to_str().unwrap(), "list-chats"])
+                .output()
+                .unwrap();
+            assert!(
+                result.status.success(),
+                "{}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+            let value: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+            value["chats"].as_array().unwrap().len()
+        };
         let mut arguments = Arguments {
             repository: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."),
             output: root.join("report.json"),
             progress: root.join("progress.json"),
             mode: Mode::Check,
-            shared: false,
             all_history: false,
             command: vec![
-                binary,
+                binary.clone(),
                 "mcp".into(),
                 "--config".into(),
-                config.into_os_string(),
-                "--db".into(),
-                database.clone().into_os_string(),
+                config.clone().into_os_string(),
                 "--models-dir".into(),
                 root.join("missing-models").into_os_string(),
             ],
         };
         let report = || Arc::new(Mutex::new(Report::default()));
-        assert!(check(&arguments, report()).await.is_err());
-        assert!(!database.exists());
-        for (file, text) in [
-            ("one", "first deployment fixture"),
-            ("two", "later fixture"),
-        ] {
+        assert_eq!(chats(), 0, "use a dedicated empty service group");
+        let _ = check(&arguments, report()).await;
+        assert_eq!(chats(), 0);
+        for (index, text) in ["first deployment fixture", "later fixture"]
+            .into_iter()
+            .enumerate()
+        {
+            let id = format!("fleet-{index}");
             std::fs::write(
-                sources.join(format!("{file}.jsonl")),
+                sources.join(format!("{id}.jsonl")),
                 serde_json::to_vec(&serde_json::json!({
-                    "type":"user", "sessionId":file, "uuid":file,
+                    "type":"user", "sessionId":id, "uuid":id,
                     "message":{"role":"user","content":text}
                 }))
                 .unwrap(),
             )
             .unwrap();
-            if database.exists() {
-                let before = std::fs::read(&database).unwrap();
+            if index > 0 {
+                let queue = root.join("ingestion/state.json");
+                let before = std::fs::read(&queue).unwrap();
                 arguments.mode = Mode::Check;
                 check(&arguments, report()).await.unwrap();
-                assert_eq!(std::fs::read(&database).unwrap(), before);
+                assert_eq!(std::fs::read(&queue).unwrap(), before);
             }
+            assert_eq!(chats(), index);
             arguments.mode = Mode::Sync;
             let refreshed = report();
             check(&arguments, refreshed.clone()).await.unwrap();
             assert!(refreshed.lock().await.results.iter().any(|result| {
-                result
-                    .structured_content
-                    .as_ref()
-                    .is_some_and(|value| value["messages"] == if file == "one" { 1 } else { 2 })
+                result.structured_content.as_ref().is_some_and(|value| {
+                    value["uploaded_sources"] == 1 && value["incomplete_scans"] == 0
+                })
             }));
+            assert_eq!(chats(), index + 1);
         }
-        // An examination reads only, and reports what the machine found.
-        let before = std::fs::read(&database).unwrap();
+        let queue = root.join("ingestion/state.json");
+        let before = std::fs::read(&queue).unwrap();
         arguments.mode = Mode::Doctor;
         let examined = report();
         let summary = check(&arguments, examined.clone()).await.unwrap();
         assert!(summary.starts_with("No problems"), "{summary}");
-        assert_eq!(std::fs::read(&database).unwrap(), before);
+        assert_eq!(std::fs::read(&queue).unwrap(), before);
+        assert_eq!(chats(), 2);
         let findings = examined.lock().await.findings.clone();
         assert!(
             findings
                 .iter()
-                .any(|f| f.check == "history" && f.state == report::Health::Ok)
+                .any(|f| f.check == "server" && f.state == report::Health::Ok)
         );
         assert!(findings.iter().all(|f| f.state != report::Health::Problem));
         assert!(!root.join("missing-models").exists());

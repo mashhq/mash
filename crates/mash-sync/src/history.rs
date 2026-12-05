@@ -27,6 +27,15 @@ mod tests;
 
 static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
+/// PostgreSQL schema installed by this build's embedded migrations.
+pub fn schema_version() -> i64 {
+    MIGRATIONS
+        .iter()
+        .map(|migration| migration.version)
+        .max()
+        .unwrap_or_default()
+}
+
 fn connection_options(url: &str) -> Result<PgConnectOptions, AppError> {
     let parsed = reqwest::Url::parse(url)
         .map_err(|_| AppError::configuration("invalid PostgreSQL connection URL"))?;

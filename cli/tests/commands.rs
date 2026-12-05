@@ -20,6 +20,9 @@ fn standalone_server_has_separate_arguments_and_side_effect_free_information() {
             assert!(help.contains("--server-config"));
             assert!(!help.contains("--db"));
             assert!(!help.contains("--config "));
+            assert!(!help.contains("--setup"));
+            assert!(!help.contains("--remove"));
+            assert!(!help.contains("--port"));
             assert!(help.contains("--version-info"));
         } else if flag != "--version-info" {
             assert_eq!(
@@ -29,13 +32,12 @@ fn standalone_server_has_separate_arguments_and_side_effect_free_information() {
         } else {
             let response: Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(response["version"], env!("CARGO_PKG_VERSION"));
-            assert!(response["silver_schema"].as_i64().unwrap() > 0);
-            let minimum = response["silver_schema_min"].as_i64().unwrap();
-            assert!(minimum > 0 && minimum <= response["silver_schema"].as_i64().unwrap());
+            assert!(response["postgres_schema"].as_i64().unwrap() > 0);
             assert_eq!(
-                response["silver_schema_min"],
-                run_json(&["--version-info"])["silver_schema_min"]
+                response["postgres_schema"],
+                run_json(&["--version-info"])["postgres_schema"]
             );
+            assert_eq!(response.as_object().unwrap().len(), 2);
         }
     }
     for args in [
@@ -44,6 +46,9 @@ fn standalone_server_has_separate_arguments_and_side_effect_free_information() {
         vec!["mcp"],
         vec!["dash"],
         vec!["--db", "somewhere"],
+        vec!["--setup", "--add-node", "personal/laptop"],
+        vec!["--remove"],
+        vec!["--port", "8787"],
     ] {
         let output = Command::cargo_bin("mash-server")
             .unwrap()
@@ -227,9 +232,7 @@ fn informational_flags_succeed_without_initializing_application_resources() {
         } else if arguments.contains(&"--version-info") {
             let response: Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(response["version"], env!("CARGO_PKG_VERSION"));
-            assert!(response["silver_schema"].as_i64().is_some_and(|v| v > 0));
-            let minimum = response["silver_schema_min"].as_i64().unwrap();
-            assert!(minimum > 0 && minimum <= response["silver_schema"].as_i64().unwrap());
+            assert!(response["postgres_schema"].as_i64().is_some_and(|v| v > 0));
             assert_eq!(
                 response["record_citations"],
                 serde_json::json!(["message_id", "session_id"])
@@ -242,7 +245,7 @@ fn informational_flags_succeed_without_initializing_application_resources() {
             // of one version apart.
             let build = response["build"].as_str().unwrap();
             assert!(build.len() == 40 && build.bytes().all(|b| b.is_ascii_hexdigit()));
-            assert_eq!(response.as_object().unwrap().len(), 6);
+            assert_eq!(response.as_object().unwrap().len(), 5);
         } else {
             // Plain text a person can read, not a JSON string with escapes.
             let help = std::str::from_utf8(&output.stdout).unwrap();
