@@ -11,12 +11,46 @@ test.beforeEach(async ({ page }) => {
       import { recurringTimeline } from '/src/components/ProjectTimeline.fixtures.ts';
       import { defaultThemePresentation } from '/src/lib/themeControls.ts';
       const noop = () => {};
+      const result = location.hash === '#dense-fortnight'
+        ? recurringTimeline(350, {topicCount: 50, topicsPerPeriod: 50})
+        : recurringTimeline(10000, {focusChanges: location.hash === '#markers'});
       mount(ProjectTimeline, { target: document.getElementById('timeline'), props: {
-        result: recurringTimeline(10000, {focusChanges: location.hash === '#markers'}), presentation: defaultThemePresentation(), scope: 'local', busy: false,
+        result, presentation: defaultThemePresentation(), scope: 'local', busy: false,
         onpresentation: noop, onchange: noop, onsettings: noop, onrefresh: noop, onsave: noop, onback: noop
       }});
     </script></body></html>`,
     }),
+  );
+});
+
+test("summaries that remain grouped after zoom focus their chronological phase", async ({
+  page,
+}) => {
+  await page.goto("/timeline-regression#dense-fortnight");
+  const group = page.locator(".phase-group").first();
+  await expect(group).toHaveAccessibleName(/2 separate phases · explore first phase/);
+  await group.focus();
+  await page.keyboard.press("Space");
+  const list = page.locator(".phase-list");
+  await expect(list).toBeVisible();
+  await expect(page.locator(".phase-band")).toHaveCount(200);
+  await expect(list.locator('.story-phase[data-value="recurring-0"]')).toBeFocused();
+  await expect(page.locator("aside").getByRole("link").first()).toHaveAttribute(
+    "href",
+    /recurring-message-0/,
+  );
+  await list.getByRole("button", { name: "Next entries" }).click();
+  await group.focus();
+  await page.keyboard.press("Enter");
+  await expect(list.locator('.story-phase[data-value="recurring-0"]')).toBeFocused();
+  await list.getByRole("button", { name: "Next entries" }).click();
+  await group.click();
+  await expect(list.locator('.story-phase[data-value="recurring-0"]')).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect(page.locator("aside").getByRole("link").first()).toHaveAttribute(
+    "href",
+    /recurring-message-1/,
   );
 });
 
