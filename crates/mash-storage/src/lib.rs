@@ -17,7 +17,6 @@ pub mod silver {
     pub mod archive;
 }
 
-pub mod analytics;
 pub mod chat_catalog;
 pub mod export;
 pub mod records;
