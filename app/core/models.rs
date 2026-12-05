@@ -128,8 +128,6 @@ pub enum Operation {
     },
     ImportSilver {
         directory: PathBuf,
-        database: PathBuf,
-        keep_identity: bool,
     },
     ListAttachments {
         message_id: String,
@@ -179,8 +177,8 @@ pub enum Response {
     QdrantInstall(super::qdrant::InstallResponse),
     QdrantUninstall(super::qdrant::UninstallResponse),
     Uninstall(super::uninstall::Response),
-    ExportSilver(crate::export::Exported),
-    ImportSilver(crate::export::Imported),
+    ExportSilver(super::archive::Exported),
+    ImportSilver(super::archive::Imported),
     ListAttachments(crate::attachments::Listing),
     GetAttachment(crate::attachments::Retrieved),
 }

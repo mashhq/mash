@@ -16,6 +16,7 @@ use axum::{Router, middleware};
 mod admin;
 mod admission;
 mod analytics;
+mod archive;
 mod attachments;
 mod chats;
 mod contexts;
@@ -177,7 +178,10 @@ async fn authorize_inner(app: App, mut request: Request, next: Next) -> Response
         }
     }
     request.extensions_mut().insert(identity.clone());
-    let timeout = if request.uri().path() == "/v1/ingestion" {
+    let timeout = if matches!(
+        request.uri().path(),
+        "/v1/ingestion" | "/v1/archive" | "/v1/archive/import"
+    ) {
         Duration::from_mins(30)
     } else {
         Duration::from_secs(600)

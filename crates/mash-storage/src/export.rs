@@ -80,12 +80,14 @@ pub fn write(
     directory: &Path,
     source_node: Option<String>,
 ) -> Result<Exported, AppError> {
-    let mut output = OutputDirectory::create(directory)?;
+    let output = OutputDirectory::create(directory).map_err(AppError::io)?;
     let snapshot = directory.join(DATABASE);
     let captured = storage::export::write(database, &snapshot)?;
     let files = captured.files;
     let blobs = directory.join("attachments");
-    let _blob_dir = OutputDirectory::create(&blobs)?.keep();
+    let _blob_dir = OutputDirectory::create(&blobs)
+        .map_err(AppError::io)?
+        .keep();
     copy_attachments(&attachments::directory(database), &blobs, &files)?;
     sync_directory(&blobs)?;
     let silver = captured.silver;
@@ -106,7 +108,7 @@ pub fn write(
     crate::platform::sync_file(&snapshot).map_err(AppError::io)?;
     write_new(&directory.join(MANIFEST), &json)?;
     sync_directory(directory)?;
-    output.complete = true;
+    drop(output.keep());
     Ok(Exported {
         directory: directory.to_path_buf(),
         format_version: FORMAT_VERSION,
@@ -158,7 +160,7 @@ pub fn load(directory: &Path, database: &Path, keep_identity: bool) -> Result<Im
     }
     let silver = history.silver_certificate()?;
     drop(history);
-    let mut blob_output = OutputDirectory::create(&blobs)?;
+    let blob_output = OutputDirectory::create(&blobs).map_err(AppError::io)?;
     copy_attachments(&directory.join("attachments"), &blobs, &files)?;
     sync_directory(&blobs)?;
     let mut file = tempfile::NamedTempFile::new_in(parent).map_err(AppError::io)?;
@@ -171,7 +173,7 @@ pub fn load(directory: &Path, database: &Path, keep_identity: bool) -> Result<Im
     // Database installation is last, atomic and never overwrites an existing DB.
     file.persist_noclobber(database)
         .map_err(|e| AppError::io(e.error))?;
-    blob_output.complete = true;
+    drop(blob_output.keep());
     sync_directory(parent)?;
     let recommended_action = if silver.is_complete() {
         NextStep::RebuildLocalViews
@@ -323,36 +325,7 @@ fn sync_directory(path: &Path) -> Result<(), AppError> {
     crate::platform::sync_directory(path).map_err(AppError::io)
 }
 
-struct OutputDirectory {
-    path: PathBuf,
-    complete: bool,
-}
-
-impl OutputDirectory {
-    fn create(path: &Path) -> Result<Self, AppError> {
-        fs::create_dir_all(parent(path)).map_err(AppError::io)?;
-        let mut builder = fs::DirBuilder::new();
-        crate::platform::private_directory(&mut builder);
-        builder.create(path).map_err(AppError::io)?;
-        Ok(Self {
-            path: path.to_path_buf(),
-            complete: false,
-        })
-    }
-
-    fn keep(mut self) -> Self {
-        self.complete = true;
-        self
-    }
-}
-
-impl Drop for OutputDirectory {
-    fn drop(&mut self) {
-        if !self.complete {
-            let _ = fs::remove_dir_all(&self.path);
-        }
-    }
-}
+use crate::platform::durable::OutputDirectory;
 
 /// An RFC 3339 time in UTC, spelled as exports always have: `+00:00`, with
 /// the nanoseconds when there are any.

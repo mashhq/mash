@@ -140,6 +140,30 @@ fn delivery_queue_rejects_another_target_concurrent_writer_and_mismatched_checkp
     assert!(Queue::open(dir.path(), "other-target").is_err());
 }
 
+#[test]
+fn delivery_import_guard_preserves_pending_and_acknowledged_work() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut queue = Queue::open(dir.path(), "target").unwrap();
+    queue.require_pristine().unwrap();
+    queue.enqueue([Ok(command("first"))], None).unwrap();
+    let first = queue.front().unwrap().unwrap();
+    assert!(queue.require_pristine().is_err());
+    assert_eq!(queue.front().unwrap().unwrap().digest, first.digest);
+    queue
+        .acknowledge(&Receipt {
+            instance: first.instance,
+            sequence: first.sequence,
+            digest: first.digest,
+            history_revision: 1,
+        })
+        .unwrap();
+    assert!(queue.front().unwrap().is_none());
+    assert!(queue.require_pristine().is_err());
+    drop(queue);
+    let reopened = Queue::open(dir.path(), "target").unwrap();
+    assert!(reopened.require_pristine().is_err());
+}
+
 proptest::proptest! {
     #![proptest_config(proptest::test_runner::Config::with_cases(16))]
     #[test]

@@ -50,3 +50,150 @@ verify_jar || { echo "Missing or incorrect TLC $version jar: $jar" >&2; exit 2; 
 
 models=(AnalyticalReports FleetJobs ServiceControl Publication BackfillOrdering BackfillReceipts BackfillTarget CoverageMerge SharedViews NativeSilver RetryViews LocalUpgrade LocalWriter LocalGold RuntimeUpgrade MutationAdmission SyncTransfer ProgressiveBackfill PublishFairness CommitCertify SystemdCutover LegacyActivation SilverMigration Records SharedRecords RecallBackfill RecordExtraction)
 models+=(AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport)
+self_test=false
+if [[ ${1:-} == --self-test ]]; then
+    [[ $# == 1 ]] || { echo 'Unexpected self-test argument' >&2; exit 2; }
+    models=()
+    self_test=true
+elif [[ $# == 0 ]]; then
+    self_test=true
+else
+    for model in "$@"; do
+        case "$model" in
+            AnalyticsAuthorization|IngestionForgetting|SourceCoverage|SourceIngestion|ArchiveImport) ;;
+            AnalyticalReports|FleetJobs|ServiceControl|Publication|BackfillOrdering|BackfillReceipts|BackfillTarget|CoverageMerge|SharedViews|NativeSilver|RetryViews|LocalUpgrade|LocalWriter|LocalGold|RuntimeUpgrade|MutationAdmission|SyncTransfer|ProgressiveBackfill|PublishFairness|CommitCertify|SystemdCutover|LegacyActivation|SilverMigration|Records|SharedRecords|RecallBackfill|RecordExtraction) ;;
+            *) echo "Unknown model: $model" >&2; exit 2 ;;
+        esac
+    done
+    models=("$@")
+fi
+
+mkdir -p "$artifacts/runs"
+run_dir=$(mktemp -d "$artifacts/runs/check.XXXXXX")
+echo "TLC logs and counterexamples: $run_dir"
+
+check() {
+    local model=$1 config=$2 expected=${3:-} status=0
+    local work="$run_dir/$config"
+    mkdir -p "$work/tmp"
+    cp -- "$protocol_dir/$model.tla" "$protocol_dir/$config.cfg" "$work/"
+    (
+        cd -- "$work"
+        timeout --kill-after=10s 120s java -Xmx1g -XX:+UseParallelGC \
+            -Djava.io.tmpdir="$work/tmp" \
+            -cp "$jar" tlc2.TLC -workers 1 -seed 1 -fp 0 \
+            -metadir "$work/states" \
+            -config "$config.cfg" "$model.tla"
+    ) >"$work/output.log" 2>&1 || status=$?
+    if [[ -z $expected ]]; then
+        if [[ $status != 0 ]] || ! grep -Fq 'Model checking completed. No error has been found.' "$work/output.log"; then
+            cat "$work/output.log" >&2
+            echo "FAIL $config (exit $status)" >&2
+            return 1
+        fi
+        echo "PASS $config"
+        grep -E '^[0-9]+ states generated|depth of the complete state graph' "$work/output.log"
+    else
+        # A parse error, timeout, deadlock or unrelated invariant is NOT success.
+        if [[ $status != 12 ]] || ! grep -Eq "Invariant $expected is violated(\\.| by the initial state:)" "$work/output.log"; then
+            cat "$work/output.log" >&2
+            echo "FAIL $config: expected invariant $expected (exit $status)" >&2
+            return 1
+        fi
+        echo "EXPECTED COUNTEREXAMPLE $config: $expected"
+    fi
+}
+
+for model in "${models[@]}"; do
+    check "$model" "$model"
+    if [[ $model == ArchiveImport ]]; then
+        check ArchiveImport ArchiveImportMissingGuard UploadPreserved
+        check ArchiveImport ArchiveImportSplitReceipt AtomicReceipt
+        check ArchiveImport ArchiveImportChangedDigest ImmutableOperation
+    fi
+    if [[ $model == AnalyticsAuthorization ]]; then
+        check AnalyticsAuthorization AnalyticsAuthorizationNoBackend NoScopeLeak
+        check AnalyticsAuthorization AnalyticsAuthorizationNoTransaction NoScopeLeak
+        check AnalyticsAuthorization AnalyticsAuthorizationNoDeadline NoScopeLeak
+        check AnalyticsAuthorization AnalyticsAuthorizationBroadCleanup InstalledContextPresent
+        check AnalyticsAuthorization AnalyticsAuthorizationEarlySnapshot ReadyCanRead
+    fi
+    if [[ $model == IngestionForgetting ]]; then
+        check IngestionForgetting IngestionForgettingLateChunks ForgottenStaysErased
+        check IngestionForgetting IngestionForgettingRetainedStaging ForgottenStaysErased
+    fi
+    if [[ $model == SourceCoverage ]]; then
+        check SourceCoverage SourceCoverageLatestScan CompleteHasNoUnresolved
+        check SourceCoverage SourceCoverageRetainedVersions CompleteHasCurrentSources
+    fi
+    if [[ $model == AnalyticalReports ]]; then
+        check AnalyticalReports AnalyticalReportsNoGuard RevisionChecked
+    fi
+    if [[ $model == FleetJobs ]]; then
+        check FleetJobs FleetJobsMissingReceipt LaunchRecorded
+    fi
+    if [[ $model == ServiceControl ]]; then
+        check ServiceControl ServiceControlMissingReceipt AtMostOnce
+    fi
+    if [[ $model == MutationAdmission ]]; then
+        check MutationAdmission MutationAdmissionTwoSlots
+    fi
+    if [[ $model == SourceIngestion ]]; then
+        check SourceIngestion SourceIngestionEarlyCheckpoint CheckpointHasReceipt
+        check SourceIngestion SourceIngestionSplitReceipt AtomicReceipts
+        check SourceIngestion SourceIngestionEarlyVisible CanonicalAtCommit
+        check SourceIngestion SourceIngestionEarlyPrune RetainUnacknowledged
+        check SourceIngestion SourceIngestionChangedRetry ImmutableCommands
+    fi
+done
+if $self_test; then
+    check BackfillTarget BackfillTargetMissingPreparation CompletedIsAcknowledged
+    check LegacyActivation LegacyActivationRollback NoOldBinaryAfterChange
+    check RecordExtraction RecordExtractionEarlyCheckpoint CheckpointHasRecords
+    check RecordExtraction RecordExtractionStaleSource ReviewedVersionCommitted
+    check Records RecordsSplitReceipt CompleteReceipt
+    check Records RecordsNoRevisionGuard SingleSuccessor
+    check SharedRecords SharedRecordsLostPrior ForgottenStaysErased
+    check RecallBackfill RecallBackfillEarlyAck AcknowledgedIncludesRecords
+    check RecallBackfill RecallBackfillEarlyPrune PrunedIncludesRecords
+    check SilverMigration SilverMigrationNoAdmission WriterExcluded
+    check SystemdCutover SystemdCutoverRollback NoLostAcknowledgements
+    check SystemdCutover SystemdCutoverReceipts ReceiptsMatchHistory
+    check Publication PublicationAckLatest AcknowledgedIsCommitted
+    check NativeSilver NativeSilverNoTombstones NoResurrection
+    # Restore the historical replay-ordering bug (mash-8qaj).
+    check SharedViews SharedViewsReplayClearFirst NeverFalselyCurrent
+    check RetryViews RetryViewsChangedPayload CertifiedMatchesSilver
+    check RetryViews RetryViewsLostDeletion CertifiedMatchesSilver
+    check LocalUpgrade LocalUpgradeRetireFirst RetireRequiresValidation
+    check LocalUpgrade LocalUpgradeDatabaseFirst DatabaseHasAttachments
+    check RuntimeUpgrade RuntimeUpgradeNoGuard AdmissionChecked
+    check MutationAdmission MutationAdmissionReleaseWorker WorkOwnsCapacity
+    check MutationAdmission MutationAdmissionUnfair FairOrder
+    check LocalWriter LocalWriterCancelledWorker WorkOwnsLock
+    check LocalWriter LocalWriterEarlyRelease WorkOwnsLock
+    check LocalGold LocalGoldClearFirst CurrentMatchesSilver
+    check LocalGold LocalGoldEarlyCertify CurrentMatchesSilver
+    check LocalGold LocalGoldDenseWithoutVectors DenseHasVectors
+    # Concurrency regressions found by running four baseline lanes for one node.
+    check BackfillOrdering BackfillOrderingSequential
+    check BackfillOrdering BackfillOrderingRebaseBug OrderedRevisions
+    check BackfillOrdering BackfillOrderingScopeBug UniqueBackfillIdentity
+    check BackfillReceipts BackfillReceiptsMixedBug ServerProgressIsReceipt
+    check BackfillReceipts BackfillReceiptsOrderBug ServerProgressIsReceipt
+    check CoverageMerge CoverageMergeStaleBug CompletedHasCoverage
+    check CoverageMerge CoverageMergeInvalidationBug CompletedHasCoverage
+    # Proposed synchronization contracts, not deliberate mutations of Rust code.
+    check SyncTransfer SyncTransferEarlyCheckpoint CheckpointIsDurable
+    check SyncTransfer SyncTransferSplitReceipt CommitHasReceipt
+    check SyncTransfer SyncTransferEarlyAck PublishedIsReady
+    check SyncTransfer SyncTransferExpireCommitted CommittedCannotExpire
+    check SyncTransfer SyncTransferChangedRetry TransferIdentity
+    check SyncTransfer SyncTransferSplitClose CheckpointIsDurable
+    check ProgressiveBackfill ProgressiveBackfillStaleWrite NewestCommittedWins
+    check ProgressiveBackfill ProgressiveBackfillResurrection NoResurrection
+    check ProgressiveBackfill ProgressiveBackfillEarlyFinish CompleteHasCoverage
+    check ProgressiveBackfill ProgressiveBackfillSparseAck JournalRetainsGaps
+    check PublishFairness PublishFairnessBug NoOvertake
+    check CommitCertify CommitCertifyBug NoStaleContent
+fi

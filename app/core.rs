@@ -4,6 +4,7 @@ use crate::config::{self, ResolvedConfig};
 use futures_util::{FutureExt, future::BoxFuture};
 use std::path::{Path, PathBuf};
 
+pub mod archive;
 mod chats;
 pub mod coverage;
 pub mod doctor;
@@ -278,21 +279,10 @@ async fn dispatch(
         query @ (Operation::Analytics(_) | Operation::Query { .. }) => {
             query::run(query, configuration, models).await
         }
-        Operation::ExportSilver { directory } => {
-            let database = database.to_path_buf();
-            let source_node = configuration
-                .shared
-                .as_ref()
-                .map(|shared| shared.node_id.clone());
-            crate::blocking(move || crate::export::write(&database, &directory, source_node))
-                .await
-                .map(Response::ExportSilver)
-        }
-        Operation::ImportSilver {
-            directory,
-            database,
-            keep_identity,
-        } => crate::blocking(move || crate::export::load(&directory, &database, keep_identity))
+        Operation::ExportSilver { directory } => archive::export(configuration, directory)
+            .await
+            .map(Response::ExportSilver),
+        Operation::ImportSilver { directory } => archive::import(configuration, directory)
             .await
             .map(Response::ImportSilver),
         Operation::ListAttachments { message_id, shared } => {

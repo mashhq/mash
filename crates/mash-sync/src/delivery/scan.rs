@@ -32,17 +32,7 @@ pub async fn run(
     options: IndexOptions,
     policy: Policy,
 ) -> Result<Summary, AppError> {
-    let target = blake3::hash(
-        format!(
-            "{}\n{}\n{}",
-            config.api_url.trim_end_matches('/'),
-            config.group_id,
-            config.node_id
-        )
-        .as_bytes(),
-    )
-    .to_hex()
-    .to_string();
+    let target = super::target(config);
     let directory = directory.to_owned();
     let mut queue = crate::blocking(move || Queue::open(&directory, &target)).await?;
     queue = drain(config, queue).await?;

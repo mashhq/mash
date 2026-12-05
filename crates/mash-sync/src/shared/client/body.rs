@@ -26,7 +26,7 @@ pub(super) async fn read<T: DeserializeOwned + Send + 'static>(
     endpoint: Endpoint,
     permit: SemaphorePermit<'static>,
 ) -> Result<T, AppError> {
-    if matches!(endpoint, Endpoint::Ingestion) {
+    if matches!(endpoint, Endpoint::Ingestion | Endpoint::ArchiveImport) {
         return receipt(response, permit).await;
     }
     let preview_limit = if matches!(endpoint, Endpoint::Search) {
