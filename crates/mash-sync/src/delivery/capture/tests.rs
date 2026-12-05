@@ -1,0 +1,139 @@
+use super::*;
+use std::fmt::Write as _;
+
+fn chat() -> Chat {
+    let file = tempfile::NamedTempFile::new().unwrap();
+    let mut records = String::new();
+    for ordinal in 0..300 {
+        writeln!(records,
+            "{{\"type\":\"user\",\"sessionId\":\"session\",\"uuid\":\"message-{ordinal}\",\"message\":{{\"role\":\"user\",\"content\":\"hello <private>hidden</private>\"}}}}"
+        ).unwrap();
+    }
+    std::fs::write(file.path(), records).unwrap();
+    mash_silver::parsers::parse_claude(file.path())
+        .unwrap()
+        .chat
+        .unwrap()
+}
+
+#[test]
+fn delivery_capture_chunks_messages_masks_private_text_and_checkpoints_final_receipt() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut queue = Queue::open(directory.path(), "target").unwrap();
+    let chat = chat();
+    let source = Source::from_native(chat.provider, &chat.source);
+    let stamp = Stamp {
+        size_bytes: 100,
+        modified_ns: 10,
+        fingerprint: String::new(),
+        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+    };
+    enqueue(
+        &mut queue,
+        "scan".into(),
+        "attempt".into(),
+        chat,
+        stamp.clone(),
+        attachments::Configuration::default(),
+        redaction::Policy::new(false),
+    )
+    .unwrap();
+    let mut total = 0;
+    let mut chunks = 0;
+    while let Some(upload) = queue.front().unwrap() {
+        assert!(!queue.checkpoint_matches(&source, &stamp));
+        match &upload.command {
+            Command::AppendMessages {
+                offset, messages, ..
+            } => {
+                assert_eq!(*offset, total);
+                assert!(messages.len() <= CHUNK_MESSAGES);
+                for message in messages {
+                    assert!(!message.content.contains("hidden"));
+                }
+                total += messages.len() as u64;
+                chunks += 1;
+            }
+            Command::CommitSource { messages, .. } => assert_eq!(*messages, 300),
+            _ => {}
+        }
+        queue
+            .acknowledge(&ingestion::Receipt {
+                instance: upload.instance,
+                sequence: upload.sequence,
+                digest: upload.digest,
+                history_revision: 10,
+            })
+            .unwrap();
+    }
+    assert_eq!(total, 300);
+    assert_eq!(chunks, 3);
+    assert!(queue.checkpoint_matches(&source, &stamp));
+}
+
+#[test]
+fn delivery_capture_converts_attachments_and_respects_upload_opt_in() {
+    use base64::Engine;
+    for share_files in [false, true] {
+        let directory = tempfile::tempdir().unwrap();
+        let mut queue = Queue::open(directory.path(), "target").unwrap();
+        let mut chat = chat();
+        chat.messages.inline_mut().truncate(1);
+        chat.messages.inline_mut()[0]
+            .attachments
+            .push(attachments::Source::Base64 {
+                name: "file.txt".into(),
+                media_type: "text/plain".into(),
+                data: base64::engine::general_purpose::STANDARD.encode(b"file content"),
+            });
+        let stamp = Stamp {
+            size_bytes: 100,
+            modified_ns: 10,
+            fingerprint: String::new(),
+            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        };
+        enqueue(
+            &mut queue,
+            "scan".into(),
+            "attempt".into(),
+            chat,
+            stamp,
+            attachments::Configuration {
+                share_files,
+                ..Default::default()
+            },
+            redaction::Policy::ON,
+        )
+        .unwrap();
+        let mut blobs = 0;
+        while let Some(upload) = queue.front().unwrap() {
+            match &upload.command {
+                Command::AppendAttachment { .. } => blobs += 1,
+                Command::AppendMessages { messages, .. } => {
+                    let attachments::Source::Retained { metadata } = &messages[0].attachments[0]
+                    else {
+                        panic!("native reference escaped");
+                    };
+                    assert_eq!(
+                        metadata.availability,
+                        if share_files {
+                            attachments::Availability::Retained
+                        } else {
+                            attachments::Availability::NotUploaded
+                        }
+                    );
+                }
+                _ => {}
+            }
+            queue
+                .acknowledge(&ingestion::Receipt {
+                    instance: upload.instance,
+                    sequence: upload.sequence,
+                    digest: upload.digest,
+                    history_revision: 10,
+                })
+                .unwrap();
+        }
+        assert_eq!(blobs, usize::from(share_files));
+    }
+}
