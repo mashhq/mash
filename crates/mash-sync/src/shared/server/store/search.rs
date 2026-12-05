@@ -99,7 +99,6 @@ impl Store {
         identity: &Identity,
         candidates: &mut protocol::Candidates,
     ) -> Result<(), AppError> {
-        use crate::storage::{chat_facts, turns};
         let mut wanted = BTreeMap::<String, BTreeSet<_>>::new();
         for hit in candidates.lexical.iter().chain(&candidates.semantic) {
             if let Some(node) = &hit.node_id {
@@ -112,22 +111,21 @@ impl Store {
         }
         let found = fan_out(wanted, |(node, messages)| async move {
             let scope = silver_store::node_identity(&identity.group_id, &node);
-            let rows = self
-                .read(&scope, move |connection| {
-                    let mut chats = BTreeMap::new();
-                    messages
-                        .into_iter()
-                        .map(|(id, provider, chat)| {
-                            let turn = turns::message_turn(connection, provider, &chat, &id)?;
-                            if !chats.contains_key(&chat) {
-                                let facts = chat_facts::read(connection, provider, &chat)?;
-                                chats.insert(chat.clone(), facts);
-                            }
-                            Ok((id, (turn, chats.get(&chat).cloned().flatten())))
-                        })
-                        .collect::<Result<BTreeMap<_, _>, AppError>>()
-                })
-                .await?;
+            let mut rows = BTreeMap::new();
+            let mut chats = BTreeMap::new();
+            for (id, provider, chat) in messages {
+                let turn = self.history.message_turn(&scope, &chat, &id).await?;
+                if !chats.contains_key(&chat) {
+                    let facts = self.history.chat_metadata(&scope, &chat).await?;
+                    if facts.as_ref().is_some_and(|row| row.provider != provider) {
+                        return Err(AppError::database_data(
+                            "search provider disagrees with history",
+                        ));
+                    }
+                    chats.insert(chat.clone(), facts.map(|row| row.metadata));
+                }
+                rows.insert(id, (turn, chats.get(&chat).cloned().flatten()));
+            }
             Ok::<_, AppError>((node, rows))
         })
         .await?
@@ -149,7 +147,7 @@ impl Store {
                     .unwrap_or_default();
                 hit.turn_id = turn;
                 if let Some(facts) = facts {
-                    facts.apply(hit);
+                    hit.metadata = facts;
                 }
             }
         }

@@ -133,6 +133,161 @@ async fn postgres_history_transactions_scope_and_derive_turns() {
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_history_safe_columns_preserve_model_attribution() {
+    let store = HistoryStore::open(
+        &std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL"),
+    )
+    .await
+    .unwrap();
+    let identity = Identity {
+        group_id: crate::shared::silver_store::token().unwrap(),
+        node_id: "machine".into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    store.admit(&identity).await.unwrap();
+    let mut message = message("answer", 0, Role::Assistant);
+    message.content = "Use this token: ghp_K9nR2xW7bT4qM8vC6zA3sF5uH1jL0dE9pQ2r".into();
+    message.projection.clone_from(&message.content);
+    message.tools.model = crate::tools::ModelAttribution::observed(Some("example-model"));
+    let mut transaction = store.write(&identity).await.unwrap();
+    replace_chat(&mut transaction, &identity, &chat(), &[message.clone()])
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    let (content, display, model): (String, String, String) = sqlx::query_as("SELECT content,display_content,display_tools->'model'->>'observed' FROM mash.messages WHERE group_id=$1 AND node_id=$2")
+        .bind(&identity.group_id).bind(&identity.node_id).fetch_one(&store.pool).await.unwrap();
+    assert_eq!(content, message.content);
+    assert_eq!(display, crate::redaction::Policy::ON.text(&message.content));
+    assert!(!display.contains("ghp_K9nR2xW7bT4qM8vC6zA3sF5uH1jL0dE9pQ2r"));
+    assert_eq!(model, "example-model");
+    assert_eq!(
+        store.chat_messages(&identity, "chat").await.unwrap()[0]
+            .tools
+            .model,
+        message.tools.model
+    );
+    sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one retained evidence fixture exercises content, role, quote and scope independently"
+)]
+async fn postgres_record_evidence_tracks_canonical_content_quote_and_role() {
+    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+        .await
+        .unwrap();
+    let identity = Identity {
+        group_id: crate::shared::silver_store::token().unwrap(),
+        node_id: "memory".into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    store.admit(&identity).await.unwrap();
+    let original = message("prompt", 0, Role::User);
+    let mut transaction = store.write(&identity).await.unwrap();
+    replace_chat(
+        &mut transaction,
+        &identity,
+        &chat(),
+        std::slice::from_ref(&original),
+    )
+    .await
+    .unwrap();
+    let body = crate::records::Body {
+        statement: "Remember the prompt".into(),
+        rationale: String::new(),
+        review: crate::records::Review::Established,
+        details: crate::records::Details::Note {
+            state: crate::records::NoteState::Active,
+        },
+        effective_at: None,
+        recorded_by: "test".into(),
+    };
+    sqlx::query("INSERT INTO mash.records(group_id,node_id,id,owner,kind,scope,revision) SELECT group_id,node_id,'record',record_owner,'note',$3,1 FROM mash.machines WHERE group_id=$1 AND node_id=$2")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(crate::records::encode(&crate::records::Scope::Personal).unwrap()).execute(&mut *transaction).await.unwrap();
+    sqlx::query("INSERT INTO mash.record_revisions(group_id,node_id,record_id,revision,body,recorded_at) VALUES($1,$2,'record',1,$3,1000)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(sqlx::types::Json(body)).execute(&mut *transaction).await.unwrap();
+    sqlx::query("INSERT INTO mash.record_evidence(group_id,node_id,record_id,revision,position,chat_id,message_id,fingerprint,quote,purpose,source_role) VALUES($1,$2,'record',1,0,'chat','prompt',$3,'prompt','endorsement','user')")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(blake3::hash(original.content.as_bytes()).to_hex().to_string()).execute(&mut *transaction).await.unwrap();
+    transaction.commit().await.unwrap();
+    let request = crate::records::Get {
+        id: "record".into(),
+        ..Default::default()
+    };
+    assert!(
+        store
+            .get_record(&identity, &request)
+            .await
+            .unwrap()
+            .revisions[0]
+            .evidence_current
+    );
+    let list = store
+        .list_records(&identity, &crate::records::List::default())
+        .await
+        .unwrap();
+    assert_eq!(list.records.len(), 1);
+    assert_eq!(list.records[0].node_id.as_deref(), Some("memory"));
+    let other = Identity {
+        group_id: "other-group".into(),
+        ..identity.clone()
+    };
+    assert!(store.get_record(&other, &request).await.is_err());
+    let mut role_changed = original.clone();
+    role_changed.role = Role::Assistant;
+    let mut content_changed = original.clone();
+    content_changed.content = "changed content".into();
+    for (record, current) in [
+        (original.clone(), true),
+        (role_changed, false),
+        (content_changed, false),
+        (original, true),
+    ] {
+        let mut transaction = store.write(&identity).await.unwrap();
+        replace_chat(&mut transaction, &identity, &chat(), &[record])
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!(
+            store
+                .get_record(&identity, &request)
+                .await
+                .unwrap()
+                .revisions[0]
+                .evidence_current,
+            current
+        );
+    }
+    sqlx::query("UPDATE mash.record_evidence SET quote='missing quote' WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+    assert!(
+        !store
+            .get_record(&identity, &request)
+            .await
+            .unwrap()
+            .revisions[0]
+            .evidence_current
+    );
+    sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_history_tool_activity_preserves_branches_and_exact_durations() {
     let url = std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL");
     let store = HistoryStore::open(&url).await.unwrap();
@@ -217,49 +372,6 @@ async fn postgres_history_tool_activity_preserves_branches_and_exact_durations()
             .await
             .unwrap();
     assert_eq!(retained, 0);
-    sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
-        .bind(&identity.group_id)
-        .execute(&store.pool)
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
-async fn postgres_history_safe_columns_preserve_model_attribution() {
-    let store = HistoryStore::open(
-        &std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL"),
-    )
-    .await
-    .unwrap();
-    let identity = Identity {
-        group_id: crate::shared::silver_store::token().unwrap(),
-        node_id: "machine".into(),
-        generation: String::new(),
-        dimensions: 384,
-    };
-    store.admit(&identity).await.unwrap();
-    let mut message = message("answer", 0, Role::Assistant);
-    message.content = "Use this token: ghp_K9nR2xW7bT4qM8vC6zA3sF5uH1jL0dE9pQ2r".into();
-    message.projection.clone_from(&message.content);
-    message.tools.model = crate::tools::ModelAttribution::observed(Some("example-model"));
-    let mut transaction = store.write(&identity).await.unwrap();
-    replace_chat(&mut transaction, &identity, &chat(), &[message.clone()])
-        .await
-        .unwrap();
-    transaction.commit().await.unwrap();
-    let (content, display, model): (String, String, String) = sqlx::query_as("SELECT content,display_content,display_tools->'model'->>'observed' FROM mash.messages WHERE group_id=$1 AND node_id=$2")
-        .bind(&identity.group_id).bind(&identity.node_id).fetch_one(&store.pool).await.unwrap();
-    assert_eq!(content, message.content);
-    assert_eq!(display, crate::redaction::Policy::ON.text(&message.content));
-    assert!(!display.contains("ghp_K9nR2xW7bT4qM8vC6zA3sF5uH1jL0dE9pQ2r"));
-    assert_eq!(model, "example-model");
-    assert_eq!(
-        store.chat_messages(&identity, "chat").await.unwrap()[0]
-            .tools
-            .model,
-        message.tools.model
-    );
     sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
         .bind(&identity.group_id)
         .execute(&store.pool)

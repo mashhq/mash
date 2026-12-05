@@ -8,7 +8,9 @@ use std::{str::FromStr, time::Duration};
 mod catalog;
 mod ingestion;
 mod reading;
+mod records;
 mod rows;
+mod search;
 mod tool_activity;
 mod transcript;
 mod turns;
@@ -48,6 +50,20 @@ pub(super) fn database(error: sqlx::Error) -> AppError {
 }
 
 impl HistoryStore {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn unavailable() -> Self {
+        Self {
+            pool: PgPoolOptions::new()
+                .acquire_timeout(Duration::from_millis(100))
+                .connect_lazy_with(
+                    PgConnectOptions::new()
+                        .host("127.0.0.1")
+                        .port(1)
+                        .disable_statement_logging(),
+                ),
+        }
+    }
+
     /// Explicit startup migration. Health checks and ordinary reads use `ping`.
     pub async fn open(url: &str) -> Result<Self, AppError> {
         let options = PgConnectOptions::from_str(url)

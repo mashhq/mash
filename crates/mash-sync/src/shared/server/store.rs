@@ -1,16 +1,17 @@
-//! Shared service storage: SQLite silver is the system of record; Qdrant views are derived.
+//! PostgreSQL owns history. Qdrant holds its replayable search index.
 use super::Identity;
 use super::configuration::{Configuration, env_name, required_endpoint};
 use crate::AppError;
-use crate::shared::silver_store::{self, Head, SilverStore};
+use crate::history::HistoryStore;
+use crate::shared::silver_store::{self, Head};
 use crate::shared::{Freshness, NodeFreshness, protocol};
 use crate::storage::Counts;
 use crate::views::qdrant::{self as qdrant_index, NodeViews};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-mod analytics;
 mod catalog;
+mod fingerprints;
 mod readiness;
 mod records;
 mod replay;
@@ -23,6 +24,7 @@ pub use {replay::ReplayFault, retire::RetireFault};
 mod membership;
 mod ownership;
 pub use membership::Published;
+mod ingestion;
 mod sync;
 
 /// Serializes publications per node while other nodes proceed.
@@ -41,7 +43,10 @@ where
 
 #[derive(Clone)]
 pub struct Store {
-    silver: SilverStore,
+    history: HistoryStore,
+    members: Arc<std::sync::Mutex<HashSet<(String, String)>>>,
+    owner: Option<Arc<mash_model::file_lock::FileLock>>,
+    models: Option<std::path::PathBuf>,
     views: qdrant_index::Store,
     max_upload_bytes: u64,
     embeddings: crate::config::Embeddings,
@@ -91,9 +96,12 @@ pub async fn initialize(
                 .map_err(|_| AppError::configuration(format!("set {name} to the Qdrant API key")))
         })
         .transpose()?;
-    let root = config.silver_dir()?;
-    let configured = members.to_vec();
-    let silver = crate::blocking(move || SilverStore::open(&root, &configured)).await?;
+    let root = config.data_dir()?;
+    let owner = crate::blocking(move || ownership::claim(&root)).await?;
+    let history = HistoryStore::open(&config.database_url()?).await?;
+    for identity in members {
+        history.admit(identity).await?;
+    }
     let views = qdrant_index::Store::connect(
         (&url, &grpc_url),
         key.as_deref(),
@@ -125,8 +133,9 @@ pub async fn initialize(
             group_store.select_query(identity, activate_query).await?;
         }
     }
-    Ok(Store::new(silver, views, config.max_upload_bytes()?)
-        .with_embeddings(config.embeddings.clone()))
+    let mut store = Store::new(history, views, config.max_upload_bytes()?, members);
+    store.owner = Some(Arc::new(owner));
+    Ok(store.with_embeddings(config.embeddings.clone()))
 }
 
 /// Bound on one Qdrant response; documents are read a page at a time.
@@ -152,9 +161,22 @@ impl Store {
             .store(false, std::sync::atomic::Ordering::Relaxed);
     }
 
-    pub fn new(silver: SilverStore, views: qdrant_index::Store, max_upload_bytes: u64) -> Self {
+    pub fn new(
+        history: HistoryStore,
+        views: qdrant_index::Store,
+        max_upload_bytes: u64,
+        members: &[Identity],
+    ) -> Self {
         Self {
-            silver,
+            history,
+            members: Arc::new(std::sync::Mutex::new(
+                members
+                    .iter()
+                    .map(|id| (id.group_id.clone(), id.node_id.clone()))
+                    .collect(),
+            )),
+            owner: None,
+            models: None,
             views,
             max_upload_bytes,
             embeddings: crate::config::Embeddings::default(),
@@ -198,9 +220,10 @@ impl Store {
     #[cfg(any(test, feature = "test-support"))]
     pub fn unavailable() -> Self {
         Self::new(
-            SilverStore::unavailable(),
+            HistoryStore::unavailable(),
             qdrant_index::Store::unavailable(),
             64 * 1024 * 1024,
+            &[],
         )
     }
 
@@ -254,25 +277,21 @@ impl Store {
         Ok(lock.lock_owned().await)
     }
 
-    /// Read one node's silver on a blocking worker.
-    async fn read<T: Send + 'static>(
-        &self,
-        identity: &Identity,
-        work: impl FnOnce(&rusqlite::Connection) -> Result<T, AppError> + Send + 'static,
-    ) -> Result<T, AppError> {
-        let silver = self.silver.clone();
-        let identity = identity.clone();
-        crate::blocking(move || work(&silver.connect(&identity)?)).await
+    pub fn history(&self) -> &HistoryStore {
+        &self.history
+    }
+
+    pub fn with_models(mut self, models: std::path::PathBuf) -> Self {
+        self.models = Some(models);
+        self
     }
 
     async fn heads(&self, group: &str) -> Result<BTreeMap<String, Head>, AppError> {
-        let silver = self.silver.clone();
-        let group = group.to_owned();
-        crate::blocking(move || silver.heads(&group)).await
+        self.history.heads(group).await
     }
 
     async fn head(&self, identity: &Identity) -> Result<Option<Head>, AppError> {
-        self.read(identity, silver_store::head).await
+        self.history.head(identity).await
     }
 
     /// Stage views without certifying them. Used by tests that reconstruct a
@@ -283,7 +302,7 @@ impl Store {
     }
 
     pub async fn status(&self, identity: &Identity) -> Result<Counts, AppError> {
-        let mut counts = self.read(identity, silver_store::counts).await?;
+        let mut counts = self.history.counts(identity).await?;
         counts.embeddings = self
             .views
             .node_views(identity)
@@ -305,129 +324,11 @@ impl Store {
             .filter(|views| views.compatible(&self.views, identity)))
     }
 
-    /// Fingerprint and message count per chat, for duplicate accounting.
-    async fn fingerprinted_chats(
-        &self,
-        identity: &Identity,
-    ) -> Result<std::collections::BTreeMap<String, (String, u64)>, AppError> {
-        self.read(identity, |connection| {
-            let mut counts = std::collections::BTreeMap::new();
-            let mut statement = connection
-                .prepare(
-                    "SELECT chat_id, COUNT(*) FROM messages
-                     GROUP BY chat_id",
-                )
-                .map_err(AppError::database)?;
-            let rows = statement
-                .query_map([], |row| {
-                    Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-                })
-                .map_err(AppError::database)?;
-            for row in rows {
-                let (id, count) = row.map_err(AppError::database)?;
-                counts.insert(id, u64::try_from(count).unwrap_or(u64::MAX));
-            }
-            drop(statement);
-            let fingerprints = silver_store::fingerprints(connection)?;
-            Ok(fingerprints
-                .into_iter()
-                .map(|(id, fingerprint)| {
-                    let messages = counts.get(&id).copied().unwrap_or(0);
-                    (id, (fingerprint, messages))
-                })
-                .collect())
-        })
-        .await
-    }
-
-    /// Count chats another node already holds with the same content.
-    pub async fn fingerprint_report(
-        &self,
-        group: &str,
-        dimensions: usize,
-    ) -> Result<crate::shared::FingerprintReport, AppError> {
-        let nodes = self.nodes(group);
-        let mut copies: std::collections::HashMap<(String, String), (u64, u64)> =
-            std::collections::HashMap::new();
-        let mut per_node = Vec::new();
-        for node in &nodes {
-            let identity = silver_store::node_identity(group, node);
-            let fingerprints = self.fingerprinted_chats(&identity).await?;
-            for (id, (fingerprint, messages)) in &fingerprints {
-                let copy = copies
-                    .entry((id.clone(), fingerprint.clone()))
-                    .or_insert((0, *messages));
-                copy.0 += 1;
-            }
-            per_node.push((node.clone(), fingerprints));
-        }
-        let mut summaries = Vec::new();
-        for (node, fingerprints) in per_node {
-            let duplicated = fingerprints
-                .iter()
-                .filter(|(id, (fingerprint, _))| {
-                    copies
-                        .get(&((*id).clone(), (*fingerprint).clone()))
-                        .is_some_and(|(count, _)| *count > 1)
-                })
-                .count();
-            summaries.push(crate::shared::NodeFingerprintSummary {
-                node_id: node,
-                chats: u64::try_from(fingerprints.len()).unwrap_or(u64::MAX),
-                duplicated: u64::try_from(duplicated).unwrap_or(u64::MAX),
-            });
-        }
-        let mut duplicated_chats = 0u64;
-        let mut redundant_copies = 0u64;
-        let mut redundant_messages = 0u64;
-        for (count, messages) in copies.values().filter(|(count, _)| *count > 1) {
-            duplicated_chats += 1;
-            let extra = count - 1;
-            redundant_copies += extra;
-            redundant_messages += extra.saturating_mul(*messages);
-        }
-        let dimensions = u64::try_from(dimensions).unwrap_or(0);
-        Ok(crate::shared::FingerprintReport {
-            duplicated_chats,
-            redundant_copies,
-            redundant_messages,
-            duplicate_vector_bytes: redundant_messages
-                .saturating_mul(dimensions)
-                .saturating_mul(4),
-            nodes: summaries,
-        })
-    }
-
-    /// Receipt recorded on the silver head for the last `/v1/sync` operation.
-    #[cfg(any(test, feature = "test-support"))]
-    pub async fn sync_receipt(
-        &self,
-        identity: &Identity,
-    ) -> Result<Option<(String, String, String)>, AppError> {
-        self.read(identity, |connection| {
-            Ok(silver_store::head(connection)?.and_then(|head| {
-                let operation = head.operation_id?;
-                Some((
-                    operation,
-                    head.manifest_digest.unwrap_or_default(),
-                    head.receipt_digest.unwrap_or_default(),
-                ))
-            }))
-        })
-        .await
-    }
-
     /// One node's publication state, for tests.
     #[cfg(any(test, feature = "test-support"))]
     pub async fn state(&self, identity: &Identity) -> Result<protocol::NodeState, AppError> {
-        let (head, tombstones) = self
-            .read(identity, |connection| {
-                Ok((
-                    silver_store::head(connection)?,
-                    silver_store::tombstones(connection)?,
-                ))
-            })
-            .await?;
+        let head = self.history.head(identity).await?;
+        let tombstones = self.history.tombstones(identity).await?;
         // A process with superseded views settings must not steer node publication.
         self.views.views_configuration(identity).await?;
         Ok(protocol::NodeState {
@@ -452,7 +353,7 @@ impl Store {
                 node_id: node_id.clone(),
                 ..identity.clone()
             };
-            let mut counts = self.read(&node, silver_store::counts).await?;
+            let mut counts = self.history.counts(&node).await?;
             let views = self.views.node_views(&node).await?;
             let silver = head.silver_revision.as_ref();
             let readiness::Readiness {
@@ -510,18 +411,13 @@ impl Store {
         input: protocol::ChatPage,
     ) -> Result<Vec<crate::storage::Message>, AppError> {
         crate::shared::validation::valid_id(&input.node_id)?;
-        if !self
-            .silver
-            .nodes(&identity.group_id)
-            .contains(&input.node_id)
-        {
+        if !self.nodes(&identity.group_id).contains(&input.node_id) {
             return Ok(Vec::new());
         }
         let node = silver_store::node_identity(&identity.group_id, &input.node_id);
-        self.read(&node, move |connection| {
-            silver_store::read::chat_page(connection, &input)
-        })
-        .await
+        self.history
+            .page(&node, &input.chat_id, input.offset, input.limit)
+            .await
     }
 
     /// Fail before streaming when shared silver is unreachable.
@@ -536,11 +432,7 @@ impl Store {
     ) -> Result<Vec<crate::storage::Message>, AppError> {
         crate::shared::validation::valid_id(&input.node_id)?;
         // Node IDs from requests address files; only configured nodes exist.
-        if !self
-            .silver
-            .nodes(&identity.group_id)
-            .contains(&input.node_id)
-        {
+        if !self.nodes(&identity.group_id).contains(&input.node_id) {
             return Ok(Vec::new());
         }
         let node = silver_store::node_identity(&identity.group_id, &input.node_id);
@@ -548,15 +440,9 @@ impl Store {
             input.content,
             crate::storage::MessageContent::SearchProjection
         );
-        self.read(&node, move |connection| {
-            Ok(
-                silver_store::read::view(connection, &input.id, input.context)?
-                    .into_iter()
-                    .map(|record| silver_store::read::message(record, projection))
-                    .collect(),
-            )
-        })
-        .await
+        self.history
+            .view(&node, &input.id, input.context, projection)
+            .await
     }
 }
 

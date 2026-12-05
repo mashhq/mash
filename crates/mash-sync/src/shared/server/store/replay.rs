@@ -1,7 +1,6 @@
 //! Reconstruct shared views from shared silver alone, e.g. after losing Qdrant data.
 use super::{Identity, Store};
 use crate::AppError;
-use crate::shared::silver_store;
 use crate::views::bulk::{BulkPolicy, BulkViews};
 use crate::views::documents::{ChatRecord, SearchMessage};
 use crate::views::qdrant::{NodeViews, ProjectionEvidence};
@@ -72,23 +71,19 @@ pub struct Replayed {
 
 impl Store {
     /// Read one materialization window of chats and their search inputs.
-    async fn read_chat_window(
+    pub(super) async fn read_chat_window(
         &self,
         identity: &Identity,
         ids: &[String],
     ) -> Result<Vec<(ChatRecord, Vec<SearchMessage>)>, AppError> {
         let mut chats = Vec::with_capacity(ids.len());
         for id in ids {
-            let chat = id.clone();
-            let (chat, messages) = self
-                .read(identity, move |connection| {
-                    Ok((
-                        silver_store::chat(connection, &chat)?
-                            .ok_or_else(|| AppError::internal("silver chat disappeared"))?,
-                        crate::storage::search_input::chat_messages(connection, &chat)?,
-                    ))
-                })
-                .await?;
+            let chat = self
+                .history
+                .chat(identity, id)
+                .await?
+                .ok_or_else(|| AppError::internal("history chat disappeared"))?;
+            let messages = self.history.search_messages(identity, id).await?;
             chats.push((chat, messages));
         }
         Ok(chats)
@@ -109,11 +104,7 @@ impl Store {
                 || async {
                     let mut timings = Timings::default();
                     let phase = Instant::now();
-                    let fingerprints = self
-                        .read(identity, |connection| {
-                            silver_store::fingerprints(connection)
-                        })
-                        .await?;
+                    let fingerprints = self.history.fingerprints(identity).await?;
                     timings.fingerprints_ms = millis(phase);
                     // Metadata and documents live in separate collections. Persist
                     // stale certification before destructive writes so interruption
