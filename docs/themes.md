@@ -199,6 +199,71 @@ examples = themes.members(themes.topics[0].id, limit=20)
 themes.wordcloud(themes.topics[0].id).save("theme.svg")
 ```
 
+### Curate topics in Python
+
+Use explicit cleanup and support settings when conversational filler dominates
+a result. This example analyses individual turns in the selected conversation.
+Replace the source and chat IDs with the IDs from your history.
+
+```python
+scope = insights.AnalysisScope(chats=(
+    insights.ChatRef(source_id="YOUR_SOURCE_ID", chat_id="YOUR_CHAT_ID"),
+))
+with insights.connect() as mash:
+    themes = mash.topics(
+        unit="turn", scope=scope, topic_count=6, seed=42,
+        controls=insights.AnalysisControls(
+            acknowledgement_mode="exclude",
+            keyword_diversity=0.6,
+            qualification=insights.TopicQualification(
+                min_units=3, min_weight=0.2,
+            ),
+        ),
+    )
+
+print(themes.other_summary())
+print(themes.other_members(reason="acknowledgement_excluded", limit=20))
+for theme in themes.topics:
+    print(theme.id, theme.label, theme.qualification)
+    print(themes.members(theme.id, limit=3))
+```
+
+Acknowledgement handling defaults to `keep`. The opt-in `exclude` mode removes
+whole messages containing only a small English allowlist such as “yes”, “okay”,
+“thanks” or repeated “ok”. It preserves longer requests such as “yes, use Rust”,
+quoted examples and code. Counts and source references remain available.
+
+For turn analysis, `acknowledgement_mode="context"` keeps a standalone
+acknowledgement and adds up to 4,000 trailing characters from the preceding
+selected substantive turn in the same source and chat. The selected text mode,
+date range and cleanup also apply to that context. `context_refs` identifies
+the borrowed turn. A turn with no available context keeps its selected text,
+and `preparation_changes.context_unavailable_units` counts it. Sampling follows
+context preparation, so a referenced context turn can fall outside the sample.
+
+Keyword diversity balances measured term weight against overlap with already
+selected words. A value of `0.6` favors a wider vocabulary. Word sizes retain
+the measured associations. The default `0` preserves weight ranking.
+
+The support threshold applies separately to each theme. `min_units=3` requires
+three supporting turns in this example. “Other” distinguishes units associated
+only with below-support themes from units that meet no theme's threshold.
+Upstream exclusions have their own counts. Review those counts alongside charts.
+
+After reviewing the supporting turns, merge related topics using their IDs.
+
+```python
+reviewed_ids = ["topic-1", "topic-3"]  # Replace with the topics you reviewed.
+curated = themes.merge(reviewed_ids, label="Installation and onboarding")
+print(curated.provenance.topic_merges)
+```
+
+The returned result records its parent run and recomputes support from combined
+memberships. Merged clouds use support-weighted averages of the terms retained
+in the source result. The original result remains available for comparison.
+The full SDK contract describes aggregation for each modelling method.
+[SDK reference](../insights/README.md#typed-analysis-controls)
+
 ### Use BERTopic from Python
 
 Add the optional extra to the Python project where you run the SDK. Mash's local

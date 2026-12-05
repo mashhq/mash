@@ -9,9 +9,11 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+import numpy as np
 import orjson
 
 from ..errors import AnalyticsError
+from .fit_common import ranked_terms
 from .models import Topic, TopicMerge, TopicTerm
 from .qualification import qualify, signature
 from .result_common import presentation_for
@@ -77,10 +79,16 @@ def aggregate_terms(result: TopicResult, selected: list[Topic]) -> list[TopicTer
     if not support_total:
         return []
     ranked = sorted(totals.items(), key=lambda entry: (-entry[1], entry[0]))
+    words = np.array([term for term, _ in ranked], dtype=str)
+    weights = np.array([weight for _, weight in ranked], dtype=np.float64)
+    order = ranked_terms(
+        weights, words, [], result.provenance.request.controls, limit=25
+    )
     return [
-        TopicTerm(term=term, weight=min(1.0, weight / support_total))
-        for term, weight in ranked[:25]
-        if weight > 0
+        TopicTerm(
+            term=str(words[index]), weight=min(1.0, weights[index] / support_total)
+        )
+        for index in order
     ]
 
 
