@@ -1,5 +1,5 @@
 <script lang="ts">
-import { tick } from "svelte";
+import { tick, untrack } from "svelte";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import {
   type FocusChange,
@@ -22,6 +22,7 @@ let {
   end,
   markers,
   inlineDetails = false,
+  focusRequest = 0,
   phase,
   marker,
   onselect,
@@ -35,6 +36,7 @@ let {
   end: number;
   markers: boolean;
   inlineDetails?: boolean;
+  focusRequest?: number;
   phase: ProjectPhase | null;
   marker: FocusChange | null;
   onselect: (id: string) => void;
@@ -70,6 +72,9 @@ $effect(() => {
   const index = items.findIndex((item) => item.id === selected);
   page = Math.max(0, Math.floor(index / pageSize));
 });
+$effect(() => {
+  if (focusRequest > 0) untrack(() => void focusSelected());
+});
 function label(item: (typeof items)[number]): string {
   return item.phase
     ? phaseLabel(item.phase, presentation)
@@ -80,7 +85,7 @@ function changePage(event: Event): void {
   if (!(input instanceof HTMLInputElement) || !Number.isInteger(input.valueAsNumber)) return;
   page = Math.max(0, Math.min(pageCount - 1, input.valueAsNumber - 1));
 }
-export async function focusSelected(): Promise<void> {
+async function focusSelected(): Promise<void> {
   const index = items.findIndex((item) => item.id === selected);
   page = Math.max(0, Math.floor(index / pageSize));
   await tick();
