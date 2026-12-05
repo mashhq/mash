@@ -146,7 +146,7 @@ describe("native Vega word clouds", () => {
     if (!spec) throw new Error("Missing fixture chart");
     vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: (name: string) => name }));
     const chart = themedSpec(spec, host, 320, 240, false, 2);
-    expect(chart.data).toBe(spec.data);
+    expect(chart.data).toEqual(spec.data);
     expect(chart).toHaveProperty("marks", spec.marks);
     expect(chart).toHaveProperty("width", 320);
     expect(chart).toHaveProperty("height", 240);

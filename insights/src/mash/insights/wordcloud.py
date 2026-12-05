@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from importlib.resources import files
 from typing import TYPE_CHECKING
 
 import orjson
@@ -14,15 +15,6 @@ from .models import ChartSpec
 if TYPE_CHECKING:
     from .result import QueryResult
 
-LAYOUT_FIELDS = [
-    "__mash_x",
-    "__mash_y",
-    "__mash_font",
-    "__mash_size",
-    "__mash_style",
-    "__mash_weight",
-    "__mash_angle",
-]
 COLORS = [
     "#f0be3c",
     "#85b8cc",
@@ -37,9 +29,7 @@ COLORS = [
 
 def validate_wordcloud(result: QueryResult, specification: ChartSpec) -> None:
     names = [column.name for column in result.columns]
-    if len(result.rows) > 25 or any(
-        name in [*LAYOUT_FIELDS, "__mash_color"] for name in names
-    ):
+    if len(result.rows) > 25 or any(name.startswith("__mash_") for name in names):
         raise AnalyticsError(
             "invalid_chart",
             "Word clouds accept at most 25 rows "
@@ -66,6 +56,12 @@ def validate_wordcloud(result: QueryResult, specification: ChartSpec) -> None:
 
 
 def wordcloud_spec(result: QueryResult, specification: ChartSpec) -> dict:
+    """Share adaptive sizing and explicit packing failure with browser charts.
+
+    The grammar sizes the entire cloud against its longest label and total text
+    area. Vega can still omit words during collision packing, so an incomplete
+    cloud becomes a disclosed weight-ordered alternative with every input row.
+    """
     names = [column.name for column in result.columns]
     values = [
         {**dict(zip(names, row, strict=True)), "__mash_row": index}
@@ -80,113 +76,42 @@ def wordcloud_spec(result: QueryResult, specification: ChartSpec) -> dict:
                 color = COLORS[index % len(COLORS)]
             if color is not None:
                 value["__mash_color"] = color
-    # Vega field references interpret punctuation as paths unless escaped.
-    fields = {
-        name: name.replace("\\", "\\\\")
-        .replace(".", "\\.")
-        .replace("[", "\\[")
-        .replace("]", "\\]")
-        for name in names
-    }
-    text_field, weight_field = fields[specification.x], fields[specification.y]
-    color_expression = orjson.dumps(COLORS[0]).decode()
-    scales = []
+    output = orjson.loads(files(__package__).joinpath("wordcloud.json").read_bytes())
+    output["data"][0]["values"] = values
+    for signal in output["signals"]:
+        if signal["name"] == "cloudTextField":
+            signal["value"] = specification.x
+        elif signal["name"] == "cloudWeightField":
+            signal["value"] = specification.y
+    output["usermeta"].update(
+        {
+            "mash.x": specification.x,
+            "mash.y": specification.y,
+            "mash.insights": result.provenance.model_dump(mode="json"),
+        }
+    )
+    output["config"]["range"] = {"category": COLORS}
     if specification.color is not None:
-        scales.append(
+        # Field references interpret punctuation as paths unless escaped.
+        field = specification.color
+        for character in ("\\", ".", "[", "]"):
+            field = field.replace(character, "\\" + character)
+        output["scales"].append(
             {
                 "name": "theme",
                 "type": "ordinal",
                 "domain": specification.color_domain
-                or {"data": "words", "field": fields[specification.color]},
+                or {"data": "words", "field": field},
                 "range": "category",
             }
         )
-        color_expression = (
+        color = (
             "scale('theme', datum[" + orjson.dumps(specification.color).decode() + "])"
         )
-    output = {
-        "$schema": "https://vega.github.io/schema/vega/v5.json",
-        "width": 640,
-        "height": 360,
-        "padding": 20,
-        "background": "#141311",
-        "description": "Words sized by their measured association within this theme.",
-        "signals": [
-            {"name": "cloudFont", "value": "sans-serif"},
-            {"name": "cloudColor", "value": None},
-        ],
-        "data": [
-            {
-                "name": "words",
-                "values": values,
-                "transform": [
-                    {
-                        "type": "wordcloud",
-                        "size": [{"signal": "width"}, {"signal": "height"}],
-                        "text": {"field": text_field},
-                        "font": {"signal": "cloudFont"},
-                        "fontWeight": 500,
-                        "fontSize": {"field": weight_field},
-                        "fontSizeRange": [
-                            12,
-                            {"signal": "min(64, max(20, min(width / 9, height / 5)))"},
-                        ],
-                        "rotate": 0,
-                        "padding": 3,
-                        "as": LAYOUT_FIELDS,
-                    }
-                ],
-            }
-        ],
-        "scales": scales,
-        "marks": [
-            {
-                "type": "text",
-                "from": {"data": "words"},
-                "encode": {
-                    "update": {
-                        "x": {"field": "__mash_x"},
-                        "y": {"field": "__mash_y"},
-                        "text": {"field": text_field},
-                        "font": {"field": "__mash_font"},
-                        "fontSize": {"field": "__mash_size"},
-                        "fontWeight": {"field": "__mash_weight"},
-                        "angle": {"field": "__mash_angle"},
-                        "align": {"value": "center"},
-                        "baseline": {"value": "alphabetic"},
-                        "fill": {
-                            "signal": "datum.__mash_color || cloudColor || "
-                            + color_expression
-                        },
-                        "opacity": {
-                            "signal": "datum.__mash_row < 3 ? 1 : "
-                            "datum.__mash_row < 10 ? 0.8 : 0.6"
-                        },
-                        "tooltip": {
-                            "signal": "{"
-                            + "'Term': datum["
-                            + orjson.dumps(specification.x).decode()
-                            + "], "
-                            + "'Association': datum["
-                            + orjson.dumps(specification.y).decode()
-                            + "]}"
-                        },
-                    }
-                },
-            }
-        ],
-        "config": {
-            "range": {"category": COLORS},
-            "title": {
-                "color": "#f3efe6",
-                "font": "sans-serif",
-                "fontSize": 20,
-                "anchor": "start",
-                "offset": 24,
-            },
-        },
-        "usermeta": {"mash.insights": result.provenance.model_dump(mode="json")},
-    }
+        for mark in output["marks"][:2]:
+            mark["encode"]["update"]["fill"]["signal"] = (
+                "datum.__mash_color || cloudColor || " + color
+            )
     if specification.title is not None:
         output["title"] = specification.title
     return output

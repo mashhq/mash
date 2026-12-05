@@ -158,6 +158,7 @@
     "themes.spec.ts": ["insights"],
     "transfer.spec.ts": ["overview", "export"],
     "update-banner.spec.ts": ["overview", "settings"],
-    "viewing.spec.ts": ["overview", "search", "records"]
+    "viewing.spec.ts": ["overview", "search", "records"],
+    "wordcloud.spec.ts": ["insights"]
   }
 }

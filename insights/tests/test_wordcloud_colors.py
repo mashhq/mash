@@ -120,7 +120,10 @@ def test_exact_case_matching_and_generic_color_columns(themes, snapshot):
         query = session.sql("SELECT 'apple' AS term, 2 AS weight, 'fruit' AS category")
     generic = query.chart(kind="wordcloud", x="term", y="weight", color="category")
     specification = generic.to_dict()
-    assert specification["scales"][0]["domain"] == {
+    theme_scale = next(
+        scale for scale in specification["scales"] if scale["name"] == "theme"
+    )
+    assert theme_scale["domain"] == {
         "data": "words",
         "field": "category",
     }
@@ -128,6 +131,23 @@ def test_exact_case_matching_and_generic_color_columns(themes, snapshot):
     query.columns[2].name = "__mash_color"
     with pytest.raises(insights.AnalyticsError, match="presentation fields"):
         query.chart(kind="wordcloud", x="term", y="weight")
+
+
+@pytest.mark.parametrize("field", ["category.name[0]", r"category\name"])
+def test_literal_color_fields_survive_native_rendering(themes, field):
+    from mash.insights.models import Column
+
+    result = themes.wordcloud(themes.topics[0].id).result
+    result.columns[2] = Column(name=field, type="VARCHAR")
+    result.rows = [["apple", 2.0, "fruit"], ["database", 1.0, "software"]]
+    cloud = result.chart(kind="wordcloud", x="term", y="weight", color=field)
+    svg = ET.fromstring(cloud.to_svg())
+    words = {
+        element.text: element.attrib.get("fill")
+        for element in svg.iter()
+        if element.text in {"apple", "database"}
+    }
+    assert words == {"apple": COLORS[0], "database": COLORS[1]}
 
 
 def test_saved_refresh_retains_color_presentation(themes, snapshot, tmp_path):
