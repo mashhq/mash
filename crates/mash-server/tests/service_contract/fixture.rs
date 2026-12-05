@@ -11,6 +11,26 @@ pub(super) const FIRST: &str = "fixture-first-machine-token-32-characters";
 pub(super) const SECOND: &str = "fixture-second-machine-token-32-characters";
 pub(super) const OTHER: &str = "fixture-other-group-token-32-characters";
 
+#[derive(Clone)]
+pub(super) struct Endpoints {
+    pub postgres: String,
+    pub reader: String,
+    pub qdrant: String,
+    pub grpc: String,
+}
+
+impl Endpoints {
+    fn environment() -> Self {
+        Self {
+            postgres: std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL"),
+            reader: std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL")
+                .expect("disposable reader URL"),
+            qdrant: std::env::var("MASH_TEST_QDRANT_URL").expect("disposable Qdrant URL"),
+            grpc: std::env::var("MASH_TEST_QDRANT_GRPC_URL").expect("disposable Qdrant gRPC URL"),
+        }
+    }
+}
+
 pub(super) struct Service {
     child: Child,
     root: tempfile::TempDir,
@@ -18,6 +38,7 @@ pub(super) struct Service {
     group: String,
     client: reqwest::Client,
     trace: bool,
+    endpoints: Endpoints,
     logs: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
 }
 
@@ -36,14 +57,18 @@ impl Service {
     }
 
     pub(super) fn start() -> Self {
-        Self::configured(false)
+        Self::configured(false, Endpoints::environment())
     }
 
     pub(super) fn traced() -> Self {
-        Self::configured(true)
+        Self::configured(true, Endpoints::environment())
     }
 
-    fn configured(trace: bool) -> Self {
+    pub(super) fn isolated(endpoints: Endpoints) -> Self {
+        Self::configured(false, endpoints)
+    }
+
+    fn configured(trace: bool, endpoints: Endpoints) -> Self {
         let root = tempfile::tempdir().unwrap();
         let group = format!(
             "http-contract-{}",
@@ -64,7 +89,7 @@ impl Service {
             other = format!("{group}-other")
         );
         std::fs::write(root.path().join("server.toml"), config).unwrap();
-        let child = Self::spawn(root.path(), trace);
+        let child = Self::spawn(root.path(), trace, &endpoints, false);
         let mut service = Self {
             child,
             root,
@@ -75,37 +100,38 @@ impl Service {
                 .build()
                 .unwrap(),
             trace,
+            endpoints,
             logs: std::sync::Arc::default(),
         };
         service.await_ready();
         service
     }
 
-    fn spawn(root: &std::path::Path, trace: bool) -> Child {
-        for name in [
-            "MASH_TEST_POSTGRES_URL",
-            "MASH_TEST_ANALYTICS_POSTGRES_URL",
-            "MASH_TEST_QDRANT_URL",
-            "MASH_TEST_QDRANT_GRPC_URL",
-        ] {
-            assert!(std::env::var_os(name).is_some(), "set {name}");
-        }
-        std::process::Command::new(
+    fn spawn(root: &std::path::Path, trace: bool, endpoints: &Endpoints, replay: bool) -> Child {
+        let mut command = std::process::Command::new(
             std::env::var_os("MASH_TEST_SERVER_BINARY")
                 .expect("set MASH_TEST_SERVER_BINARY to the current mash-server binary"),
-        )
-        .arg("--server-config")
-        .arg(root.join("server.toml"))
-        .env("MASH_HTTP_FIRST", FIRST)
-        .env("MASH_HTTP_SECOND", SECOND)
-        .env("MASH_HTTP_OTHER", OTHER)
-        .env("MASH_TEST_EXIT_WITH_STDIN", "1")
-        .env("MASH_TRACE", if trace { "1" } else { "0" })
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap()
+        );
+        if replay {
+            command.arg("--replay-views");
+        }
+        command
+            .arg("--server-config")
+            .arg(root.join("server.toml"))
+            .env("MASH_HTTP_FIRST", FIRST)
+            .env("MASH_HTTP_SECOND", SECOND)
+            .env("MASH_HTTP_OTHER", OTHER)
+            .env("MASH_TEST_POSTGRES_URL", &endpoints.postgres)
+            .env("MASH_TEST_ANALYTICS_POSTGRES_URL", &endpoints.reader)
+            .env("MASH_TEST_QDRANT_URL", &endpoints.qdrant)
+            .env("MASH_TEST_QDRANT_GRPC_URL", &endpoints.grpc)
+            .env("MASH_TEST_EXIT_WITH_STDIN", "1")
+            .env("MASH_TRACE", if trace { "1" } else { "0" })
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap()
     }
 
     fn await_ready(&mut self) {
@@ -134,9 +160,18 @@ impl Service {
     }
 
     pub(super) fn restart(&mut self) {
+        self.stop();
+        self.resume(self.endpoints.clone(), false);
+    }
+
+    pub(super) fn stop(&mut self) {
         self.child.kill().unwrap();
         self.child.wait().unwrap();
-        self.child = Self::spawn(self.root.path(), self.trace);
+    }
+
+    pub(super) fn resume(&mut self, endpoints: Endpoints, replay: bool) {
+        self.endpoints = endpoints;
+        self.child = Self::spawn(self.root.path(), self.trace, &self.endpoints, replay);
         self.await_ready();
     }
 
@@ -213,7 +248,7 @@ impl Service {
     }
 
     pub(super) async fn cleanup(&self) {
-        let url = std::env::var("MASH_TEST_QDRANT_URL").unwrap();
+        let url = &self.endpoints.qdrant;
         for group in [&self.group, &format!("{}-other", self.group)] {
             for suffix in ["state", "messages"] {
                 let response = self
