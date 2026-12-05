@@ -2,10 +2,8 @@
 //! and retire what one published. Each exits without serving.
 use std::path::Path;
 
-use mash_app::shared::server::{Identity, configuration, enrollment, store};
+use mash_app::shared::server::{configuration, enrollment, store};
 use mash_model::AppError;
-
-use super::{attachments, sync};
 
 /// Delete everything one configured node published, then exit without
 /// serving. The node's machine can publish afresh afterwards, from any local
@@ -24,41 +22,8 @@ pub async fn retire(path: &Path, node: &str) -> Result<(), AppError> {
             AppError::usage("--retire-node names no configured node; use GROUP/NODE from [[nodes]]")
         })?;
     let store = store::initialize(&config, &members, false, false, false).await?;
-    let catalog = std::sync::Arc::new(std::sync::Mutex::new(sync::open_catalog(
-        &config.silver_dir()?.join("sync"),
-    )?));
-    let retired = retire_node(
-        &store,
-        &catalog,
-        config.attachments_dir.as_deref(),
-        identity,
-    )
-    .await?;
-    crate::write_json(&mut std::io::stdout(), &retired)
-}
-
-/// Delete one node's history, search data, transfer receipts and
-/// attachments. Receipts and attachments go with the history they
-/// describe: a receipt left behind could acknowledge an upload that no
-/// longer exists.
-pub(crate) async fn retire_node(
-    store: &store::Store,
-    catalog: &sync::CatalogHandle,
-    attachments_dir: Option<&Path>,
-    identity: &Identity,
-) -> Result<store::Retired, AppError> {
     let retired = store.retire(identity).await?;
-    let (group, name) = (identity.group_id.clone(), identity.node_id.clone());
-    sync::catalog(catalog, move |catalog| catalog.retire(&group, &name)).await?;
-    if let Some(root) = attachments_dir {
-        let directory = attachments::node_directory(root, &identity.group_id, &identity.node_id);
-        match tokio::fs::remove_dir_all(&directory).await {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(AppError::io(error)),
-        }
-    }
-    Ok(retired)
+    crate::write_json(&mut std::io::stdout(), &retired)
 }
 
 /// Add a node to this server and print the join string for its machine.

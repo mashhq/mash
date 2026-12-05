@@ -21,6 +21,7 @@ mod chats;
 mod contexts;
 mod events;
 mod group_status;
+mod ingestion;
 mod join;
 mod machines;
 mod presence;
@@ -30,7 +31,6 @@ mod routes;
 use routes::document;
 use routes::router;
 pub mod setup;
-mod sync;
 
 use mash_app::shared::server::{Identity, configuration, store};
 use mash_app::shared::{self, protocol};
@@ -55,8 +55,6 @@ use mash_silver as silver;
 struct App {
     activity: shared::activity::Registry,
     mutation_capacity: usize,
-    attachments_dir: Option<std::path::PathBuf>,
-    catalog: sync::CatalogHandle,
     store: Store,
     /// The tokens accepted now; reread while the server runs.
     nodes: roster::Nodes,
@@ -179,12 +177,11 @@ async fn authorize_inner(app: App, mut request: Request, next: Next) -> Response
         }
     }
     request.extensions_mut().insert(identity.clone());
-    // A WebSocket owns its own durable operation lifetime; the HTTP bulk
-    // deadline must not terminate a resumable synchronization connection.
-    if request.uri().path() == "/v1/sync" {
-        return next.run(request).await;
-    }
-    let timeout = Duration::from_secs(600);
+    let timeout = if request.uri().path() == "/v1/ingestion" {
+        Duration::from_secs(1800)
+    } else {
+        Duration::from_secs(600)
+    };
     tokio::time::timeout(timeout, next.run(request))
         .await
         .unwrap_or_else(|_| {
@@ -262,26 +259,6 @@ async fn freshness(
         &id.group_id,
         &freshness,
     ));
-    let group = id.group_id.clone();
-    let node = id.node_id.clone();
-    // The server's one catalog connection: a second one opened per request
-    // would contend with the transfers this reports on.
-    freshness.baseline = sync::catalog(
-        &app.catalog,
-        move |catalog| -> Result<Option<crate::shared::BaselineCoverage>, AppError> {
-            Ok(catalog.latest_backfill(&group, &node)?.map(|backfill| {
-                crate::shared::BaselineCoverage {
-                    id: backfill.backfill_id,
-                    state: backfill.state,
-                    covered: backfill.covered,
-                    total: backfill.total_chats,
-                }
-            }))
-        },
-    )
-    .await
-    .ok()
-    .flatten();
     Ok(Json(freshness))
 }
 
@@ -377,8 +354,8 @@ async fn chat_page(
     }
     Ok(Json(messages))
 }
+pub(crate) use machines::node_name;
 pub use machines::{add_admin, add_node, retire, revoke_admin};
-pub(crate) use machines::{node_name, retire_node};
 
 mod serve;
 pub use serve::{Activation, run};

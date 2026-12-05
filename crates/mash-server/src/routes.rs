@@ -2,20 +2,19 @@
 use super::chats::{catalog, list_chats};
 use super::{
     App, admin, attachments, chat_page, contexts, events, fingerprints, freshness, get_record,
-    group_status, join, list_records, presence, query, search, sync, view,
+    group_status, ingestion, join, list_records, presence, query, search, view,
 };
 use axum::Router;
 
 /// Every route, and the `OpenAPI` document `aide` derives from the handlers'
-/// own request and answer types. The synchronization route upgrades to a
-/// WebSocket; its frames are outside what the document describes.
+/// own request and answer types.
 pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
     use aide::axum::routing::{get, post};
     let mut document = aide::openapi::OpenApi {
         info: aide::openapi::Info {
             title: "mash-server".into(),
             description: Some(
-                "The shared index's API. Every request carries a node's bearer token. Generated from the server's routes; do not edit."
+                "The Mash service API. Every history request carries a machine's bearer token. Generated from the server's routes."
                     .into(),
             ),
             version: "1".into(),
@@ -49,7 +48,7 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         )
         .api_route("/v1/attachments", post(attachments::list))
         .api_route("/v1/attachment", post(attachments::get))
-        .api_route("/v1/sync", get(sync::upgrade))
+        .api_route("/v1/ingestion", post(ingestion::receive))
         .api_route("/v1/events", get(events::listen))
         .api_route("/v1/join/check", post(join::check))
         .api_route("/v1/join", post(join::redeem))
