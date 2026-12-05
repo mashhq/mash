@@ -209,6 +209,14 @@ visual package='all' *args:
 visual-update package='all' *args:
     bash tools/visual.sh "$1" --update "${@:2}"
 
+# Hook checks; MASH_RECALL_TEST_BINARY enables the real-service regression
+[group('test')]
+hook-tests:
+    cd plugins/mash/hooks && uv tool run --from ruff==0.15.20 ruff check .
+    cd plugins/mash/hooks && uv tool run --from ruff==0.15.20 ruff format --check .
+    cd plugins/mash/hooks && uv tool run --from ty==0.0.38 ty check .
+    cd plugins/mash/hooks && {{ DEV_RUN }} env TMPDIR="{{ DEV_TMPDIR }}" uv run --no-project python -m unittest discover -s tests
+
 # The tests of the scripts in tools/, or only those named (justfile, worktree, pre-push, ...)
 [group('test')]
 [positional-arguments]

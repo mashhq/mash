@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,10 @@ from pathlib import Path
 from typing import Any
 
 HOOKS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOOKS.parents[2] / ".github" / "scripts"))
+
+from smoke_service import command, environment, running  # noqa: E402
+
 ORIGIN = "https://example.test/repo.git"
 # A stand-in `mash search` returning $FAKE_MASH's chats and logging arguments.
 FAKE = """
@@ -147,7 +152,7 @@ class FileContext(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("MASH_RECALL_TEST_BINARY"), "needs a built mash")
 class RealMash(unittest.TestCase):
-    """The hook's search against a real Mash and a disposable lexical index."""
+    """The hook's search against real Mash processes and disposable services."""
 
     def test_finds_an_earlier_chat_that_names_the_file(self) -> None:
         directory = tempfile.TemporaryDirectory()
@@ -181,34 +186,50 @@ class RealMash(unittest.TestCase):
         (sessions / "earlier.jsonl").write_text(
             "".join(json.dumps(row) + "\n" for row in rows)
         )
-        (root / "config.toml").write_text(
-            "version = 1\n[providers.claude-code]\n"
-            f"roots = [{json.dumps(str(root / 'claude'))}]\n"
-            "[views.build]\nrepresentations = 'lexical-only'\n"
-            "[views.query]\nintent = 'exact-mention'\n"
-        )
-        real = os.environ["MASH_RECALL_TEST_BINARY"]
-        options = f"--config {root}/config.toml --db {root}/mash.sqlite3"
-        options += f" --models-dir {root}/no-models"
-        mash = root / "mash"
-        mash.write_text(f'#!/bin/sh\nexec {real} {options} "$@"\n')
-        mash.chmod(0o755)
-        subprocess.run([str(mash), "index"], capture_output=True, check=True)
-        env = {**os.environ, "MASH_BIN": str(mash)}
-        env["MASH_RECALL_STATE_DIR"] = str(root / "state")
-        payload: dict[str, Any] = {
-            "session_id": "now",
-            "tool_name": "Read",
-            "cwd": str(repo),
-        }
-        payload["tool_input"] = {"file_path": str(target)}
-        command = [sys.executable, str(HOOKS / "file_context.py")]
-        stdin = json.dumps(payload).encode()
-        result = subprocess.run(command, input=stdin, capture_output=True, env=env)
-        text = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("mention app/storage/silver.sql", text)
-        self.assertIn("I changed [silver.sql](app/storage/silver.sql:12).", text)
-        self.assertNotIn("lunch", text)
+        real = Path(os.environ["MASH_RECALL_TEST_BINARY"])
+        with running(real, root) as service:
+            (root / "config.toml").write_text(
+                "version = 1\n[providers.claude-code]\n"
+                f"roots = [{json.dumps(str(root / 'claude'))}]\n"
+                "[views.query]\nintent = 'exact-mention'\n"
+                + service.client_configuration()
+            )
+            indexed = command(real, root, "index")
+            self.assertEqual(indexed["uploaded_sources"], 1)
+            self.assertEqual(indexed["rejected_sources"], 0)
+            mash = root / "mash"
+            arguments = [
+                str(real),
+                "--config",
+                str(root / "config.toml"),
+                "--models-dir",
+                str(root / "models"),
+            ]
+            mash.write_text(f'#!/bin/sh\nexec {shlex.join(arguments)} "$@"\n')
+            mash.chmod(0o755)
+            env = {**environment(), "MASH_BIN": str(mash)}
+            env["MASH_RECALL_STATE_DIR"] = str(root / "state")
+            payload: dict[str, Any] = {
+                "session_id": "now",
+                "tool_name": "Read",
+                "cwd": str(repo),
+                "tool_input": {"file_path": str(target)},
+            }
+            result = subprocess.run(
+                [sys.executable, str(HOOKS / "file_context.py")],
+                input=json.dumps(payload).encode(),
+                capture_output=True,
+                env=env,
+                timeout=15,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr.decode())
+            self.assertTrue(result.stdout, result.stderr.decode())
+            context = json.loads(result.stdout)["hookSpecificOutput"]
+            self.assertEqual(context["hookEventName"], "PreToolUse")
+            text = context["additionalContext"]
+            self.assertIn("mention app/storage/silver.sql", text)
+            self.assertIn("I changed [silver.sql](app/storage/silver.sql:12).", text)
+            self.assertNotIn("lunch", text)
 
 
 if __name__ == "__main__":
