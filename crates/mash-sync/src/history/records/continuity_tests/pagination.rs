@@ -140,8 +140,8 @@ async fn listing_bytes(store: &HistoryStore, identity: &Identity) {
     .execute(&mut *transaction)
     .await
     .unwrap();
-    sqlx::query("INSERT INTO mash.record_revisions(group_id,node_id,record_id,revision,body,display_body,recorded_at)
-        SELECT group_id,node_id,'copy-'||n,revision,body,display_body,recorded_at
+    sqlx::query("INSERT INTO mash.record_revisions(group_id,node_id,record_id,revision,body,display_body,recorded_at,statement_lower,analytical_nul)
+        SELECT group_id,node_id,'copy-'||n,revision,body,display_body,recorded_at,statement_lower,analytical_nul
         FROM mash.record_revisions CROSS JOIN generate_series(0,14) n WHERE group_id=$1 AND node_id=$2 AND revision=10")
         .bind(&identity.group_id).bind(&identity.node_id).execute(&mut *transaction).await.unwrap();
     sqlx::query("INSERT INTO mash.record_evidence(group_id,node_id,record_id,revision,position,chat_id,message_id,fingerprint,quote,display_quote,purpose,source_role)

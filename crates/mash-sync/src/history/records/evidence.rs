@@ -59,7 +59,7 @@ pub(super) async fn verify(
     let mut human = false;
     let mut sources = Vec::new();
     for citation in citations {
-        records::bounded(&citation.quote, 8192, "quote")?;
+        records::bounded_text(&citation.quote, 8192, "quote")?;
         if crate::redaction::private(&citation.quote) != citation.quote {
             return Err(AppError::usage("private spans cannot support records"));
         }

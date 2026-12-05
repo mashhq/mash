@@ -45,6 +45,106 @@ fn post(service: &RouterService, route: &str) -> reqwest::RequestBuilder {
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL/Qdrant"]
+async fn http_memory_preserves_nul_text_in_scope_body_evidence_and_receipts() {
+    use mash_app::records;
+    let directory = tempfile::tempdir().unwrap();
+    let service = RouterService::start(directory.path()).await;
+    let quote = "Please preserve café\0東京 exactly.";
+    let repository = "repository\0東京";
+    let mut history = chat(vec![message("prompt", Role::User, quote.into())]);
+    history.repository = Some(repository.into());
+    service.seed(&history).await;
+    let body = records::Body {
+        statement: "Preserve café\0東京".into(),
+        rationale: "An explicit\0request".into(),
+        review: records::Review::Established,
+        details: records::Details::Preference {
+            state: records::PreferenceState::Active,
+            conditions: vec!["Every\0session".into()],
+        },
+        effective_at: None,
+        recorded_by: "memory\0test".into(),
+    };
+    let scope = records::Scope::Repository {
+        identity: repository.into(),
+    };
+    let mutation = records::Mutation {
+        operation_id: "remember-nul".into(),
+        change: records::Change::Create {
+            scope: scope.clone(),
+            body: body.clone(),
+            evidence: vec![records::Citation {
+                message_id: "prompt".into(),
+                session_id: None,
+                quote: quote.into(),
+                purpose: records::EvidenceUse::Endorsement,
+                expected_fingerprint: Some(blake3::hash(quote.as_bytes()).to_hex().to_string()),
+            }],
+            on_duplicate: records::DuplicatePolicy::Report,
+        },
+    };
+    let receipt: records::Receipt = post(&service, "records/mutate")
+        .json(&mutation)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let retry: records::Receipt = post(&service, "records/mutate")
+        .json(&mutation)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(&receipt).unwrap(),
+        serde_json::to_value(retry).unwrap()
+    );
+    let record: records::Record = post(&service, "record")
+        .json(&records::Get {
+            id: receipt.record_id.clone(),
+            ..Default::default()
+        })
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(record.scope, scope);
+    assert_eq!(record.revisions[0].body, body);
+    assert_eq!(record.revisions[0].evidence[0].quote, quote);
+    assert!(record.revisions[0].evidence_current);
+    let page: records::Page = post(&service, "records")
+        .json(&records::List {
+            scope: Some(scope),
+            query: Some("CAFÉ\0東京".into()),
+            ..Default::default()
+        })
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(page.records.len(), 1);
+    assert_eq!(page.records[0].id, receipt.record_id);
+    service.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL/Qdrant"]
 async fn http_large_tool_content_is_retained_and_public_reads_mask_credentials() {
     const TOKEN: &str = "xapp-1-A1B2C3D4E5-1234567890123-abcdef0123456789abcdef0123456789";
     let directory = tempfile::tempdir().unwrap();
