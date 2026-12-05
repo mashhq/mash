@@ -26,18 +26,16 @@ while [[ $# -gt 0 ]]; do
         *) shift ;;
     esac
 done
-if [[ "$mode" == local-views && -e "$TEST_ANSIBLE_UPGRADE" ]]; then exit 1; fi
-if [[ -e "$TEST_ANSIBLE_UPGRADE" && "$mode" == sync ]]; then
-    [[ "$all_history" == true ]]
+if [[ "$all_history" == true ]]; then
+    [[ "$mode" == sync ]]
+    printf 'sync-full\n' >> "$TEST_ANSIBLE_ACTIONS"
 else
-    [[ "$all_history" == false ]]
+    printf '%s\n' "$mode" >> "$TEST_ANSIBLE_ACTIONS"
 fi
-printf '%s\n' "$mode" >> "$TEST_ANSIBLE_ACTIONS"
 printf '%s\n' '{"state":"succeeded","results":[]}' > "$output"
 PROBE
 chmod 755 "$scratch/probe"
 export TEST_ANSIBLE_ACTIONS="$scratch/actions"
-export TEST_ANSIBLE_UPGRADE="$scratch/upgrade"
 cat > "$scratch/inventory.yml" <<INVENTORY
 all:
   vars:
@@ -64,7 +62,7 @@ all:
           mash_requires: [api]
           mash_deploy_preflight: [[sh, -c, 'test ! -e $scratch/deny-install']]
           mash_install:
-            - [sh, -c, 'if test -e $scratch/fail-upgrade; then exit 1; fi; echo one-install >> $scratch/actions; if test -e $scratch/upgrade; then echo "local index upgraded;"; fi; if test -e $scratch/migrate; then echo "local index needs an in-place upgrade;"; fi']
+            - [sh, -c, 'if test -e $scratch/fail-first-install; then exit 1; fi; echo one-install >> $scratch/actions']
             - [sh, -c, 'echo one-binary-install >> $scratch/actions']
           mash_mcp: [unused]
         offline:
@@ -79,7 +77,8 @@ run_playbook() {
     mkdir -p "$job/env"
     chmod 700 "$job" "$job/env"
     jq -n --arg operation "$operation" --arg repository "$repository" --arg job "$job" --argjson nodes "$selection" \
-        '{mash_operation:$operation,mash_repository:$repository,mash_job_directory:$job,mash_selected_nodes:$nodes}' > "$job/env/extravars"
+        --argjson all_history "${5:-false}" \
+        '{mash_operation:$operation,mash_repository:$repository,mash_job_directory:$job,mash_selected_nodes:$nodes,mash_refresh_all_history:$all_history}' > "$job/env/extravars"
     uv run --project "$repository/deployment" --locked --no-sync ansible-runner run "$job" \
         --project-dir "$repository" --inventory "$scratch/inventory.yml" --playbook "$playbook" --ident job --json > "$job/runner.log" 2>&1
 }
@@ -143,30 +142,25 @@ fi
 [[ $(grep -c '^one-install$' "$scratch/actions") == "$before" ]]
 rm -f "$scratch/fail-after-api-install" "$scratch/fail-api"
 binary_installs=$(grep -c '^one-binary-install$' "$scratch/actions")
-touch "$scratch/fail-upgrade"
-if run_playbook deploy '["one","api"]' deployment/playbooks/deploy.yml failed-upgrade; then
-    echo 'Failed upgrade was accepted.' >&2; exit 1
+touch "$scratch/fail-first-install"
+if run_playbook deploy '["one","api"]' deployment/playbooks/deploy.yml failed-install; then
+    echo 'Failed installation step was accepted.' >&2; exit 1
 fi
 [[ $(grep -c '^one-binary-install$' "$scratch/actions") == "$binary_installs" ]]
 [[ $(grep -c '^one-install$' "$scratch/actions") == "$before" ]]
-grep -qF 'Installation step 1 failed for one' "$scratch/deploy-failed-upgrade/runner.log"
-rm "$scratch/fail-upgrade"
-touch "$scratch/upgrade"
-run_playbook deploy '["one","api"]' deployment/playbooks/deploy.yml upgraded
-[[ $(grep -c '^sync$' "$scratch/actions") == 1 ]]
-if grep -q '^local-views$' "$scratch/actions"; then echo 'Upgrade replayed views before refreshing interpretation.' >&2; exit 1; fi
-rm "$scratch/upgrade"
-# A schema the release upgrades in place gets one incremental pass, not a refresh of all history.
-touch "$scratch/migrate"
-run_playbook deploy '["one","api"]' deployment/playbooks/deploy.yml migrated
-[[ $(grep -c '^sync$' "$scratch/actions") == 2 ]]
-rm "$scratch/migrate"
-run_playbook deploy '["one","api"]' deployment/playbooks/deploy.yml unchanged-schema
-[[ $(grep -c '^sync$' "$scratch/actions") == 2 ]]
+grep -qF 'Installation step 1 failed for one' "$scratch/deploy-failed-install/runner.log"
+rm "$scratch/fail-first-install"
+# Even a configured full-history refresh requires an explicit sync operation.
+run_playbook deploy '["one","api"]' deployment/playbooks/deploy.yml repeated true
+if grep -q '^sync' "$scratch/actions"; then echo 'Repeated deployment ingested history.' >&2; exit 1; fi
 run_playbook sync '["one"]' deployment/playbooks/refresh.yml explicit
-[[ $(grep -c '^sync$' "$scratch/actions") == 3 ]]
-run_playbook local-views '["one"]' deployment/playbooks/refresh.yml offline
-[[ $(grep -c '^local-views$' "$scratch/actions") == 1 ]]
+[[ $(grep -c '^sync$' "$scratch/actions") == 1 ]]
+run_playbook sync '["one"]' deployment/playbooks/refresh.yml full true
+[[ $(grep -c '^sync-full$' "$scratch/actions") == 1 ]]
+if run_playbook local-views '["one"]' deployment/playbooks/refresh.yml retired; then
+    echo 'Retired local-views operation was accepted.' >&2; exit 1
+fi
+if grep -q '^local-views$' "$scratch/actions"; then echo 'Retired operation reached the probe.' >&2; exit 1; fi
 if run_playbook sync '["api"]' deployment/playbooks/refresh.yml invalid; then echo 'API refresh was accepted.' >&2; exit 1; fi
 replay_builds=$(grep -c '^build$' "$scratch/actions")
 run_playbook replay-views '["api"]' deployment/playbooks/replay-views.yml successful

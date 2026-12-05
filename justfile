@@ -317,7 +317,7 @@ file-lines *args:
 analytics-install:
     uv tool install --force ./insights
 
-# Check the complete Mash Insights Python package, including real DuckDB queries
+# Check the complete Mash Insights Python SDK and analytical response handling
 [group('test')]
 analytics-check:
     uv sync --project insights --frozen --all-extras
@@ -408,7 +408,7 @@ deploy-release version +targets:
 check +targets:
     cd "$(bash tools/worktree.sh deploy-tree)" && bash tools/fleet.sh check "$@"
 
-# Another fleet operation from the deploy tree: doctor, sync, local-views, watch-status, ...
+# Another fleet operation from the deploy tree: doctor, sync, replay-views, watch-status, ...
 [group('deploy')]
 [positional-arguments]
 fleet operation +targets:

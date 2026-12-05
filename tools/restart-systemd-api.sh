@@ -1,22 +1,20 @@
 #!/usr/bin/env bash
-# Systemd owns the API process. Keep shared silver and transfer receipts together.
+# Systemd owns the API process. PostgreSQL owns canonical history and receipts.
 set -euo pipefail
 umask 077
 usage() {
-    echo 'usage: restart-systemd-api.sh preflight|install|check UNIT ARTIFACT DESTINATION CONFIG ENV POINTER API_URL TOKEN_ENV LOG_ROOT SILVER_DIR [--retire-incompatible-silver] [--next-environment PATH] [--previous-binary PATH --next-unit PATH]' >&2
+    echo 'usage: restart-systemd-api.sh preflight|install|check UNIT ARTIFACT DESTINATION CONFIG ENV POINTER API_URL TOKEN_ENV LOG_ROOT [--next-environment PATH] [--previous-binary PATH --next-unit PATH]' >&2
     exit 2
 }
-[[ $# -ge 11 ]] || usage
+[[ $# -ge 10 ]] || usage
 action=$1 unit=$2 artifact=$3 destination=$4 config=$5 environment=$6
-pointer=$7 base=$8 token_name=$9 root=${10} silver=${11}
-retire=false
+pointer=$7 base=$8 token_name=$9 root=${10}
 next_environment=''
 previous_binary=$destination
 next_unit=''
-shift 11
+shift 10
 while [[ $# -gt 0 ]]; do
     case $1 in
-        --retire-incompatible-silver) retire=true; shift ;;
         --next-environment) [[ $# -ge 2 && -r $2 ]] || usage; next_environment=$2; shift 2 ;;
         --previous-binary) [[ $# -ge 2 && $2 == /* && -x $2 ]] || usage; previous_binary=$2; shift 2 ;;
         --next-unit) [[ $# -ge 2 && $2 == /* && -r $2 ]] || usage; next_unit=$2; shift 2 ;;
@@ -24,7 +22,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 [[ $action == preflight || $action == install || $action == check ]] || usage
-[[ $unit == *.service && $unit != */* && $destination == /* && $silver == /* && $root == /* ]]
+[[ $unit == *.service && $unit != */* && $destination == /* && $root == /* ]]
 source "$(dirname "$0")/dev-api-common.sh"
 load_api_environment "$environment" "$token_name"
 exec {rollout_lock}>"$pointer.deploy.lock"
@@ -72,40 +70,11 @@ check_service() {
 check_service
 [[ $action != check ]] || exit 0
 [[ ( ! -e $destination || -w $destination ) && -w $(dirname "$destination") && -w $pointer && -w $(dirname "$pointer") ]]
-silver_schema_range "$(dirname "$0")/../crates/mash-storage/src/storage/schema.rs"
 if [[ $action == install ]]; then
     [[ -x $artifact ]]
-    source_schema=$schema source_schema_min=$schema_min
-    silver_binary_range "$artifact"
-    [[ $schema == "$source_schema" && $schema_min == "$source_schema_min" ]] || {
-        echo 'Candidate schema range does not match preflight source.' >&2; exit 1;
-    }
-fi
-incompatible=false
-shopt -s nullglob
-for directory in "$silver" "$silver"/*; do
-    [[ ! -d $directory || ( -r $directory && -x $directory ) ]] || exit 1
-done
-for file in "$silver"/*/*.sqlite3; do
-    [[ $file != "$silver/sync/catalog.sqlite3" ]] || continue
-    version=$(silver_version "$file")
-    silver_schema_supported "$version" || incompatible=true
-done
-if $incompatible && ! $retire; then
-    echo 'Shared silver is incompatible; explicitly plan full shared-state retirement and node republishing.' >&2
-    exit 1
-fi
-if $incompatible; then
-    [[ -d $silver && ! -L $silver && -w $(dirname "$silver") ]]
-    case "$(realpath "$root")/" in "$(realpath "$silver")/"*)
-        echo 'Retained backups must be outside shared silver.' >&2; exit 1 ;;
-    esac
-    [[ $(stat -c %d "$silver") == "$(stat -c %d "$root")" ]] || {
-        echo 'Shared state and retained backup must be on the same filesystem.' >&2; exit 1;
-    }
 fi
 [[ $action != preflight ]] || {
-    printf 'Systemd preflight passed; shared-state retirement required: %s\n' "$incompatible"
+    printf 'Systemd process and authenticated readiness checks passed.\n'
     exit 0
 }
 # Repeat runtime verification before stopping anything.
@@ -113,7 +82,7 @@ check_service
 digest=$(sha256sum "$artifact")
 config_digest=$(sha256sum "$config")
 environment_digest=$(sha256sum "${next_environment:-$environment}")
-if ! $incompatible && $unit_unchanged && [[ $active_binary == "$destination" ]] && jq -e --arg binary "${digest%% *}" --arg config "${config_digest%% *}" \
+if $unit_unchanged && [[ $active_binary == "$destination" ]] && jq -e --arg binary "${digest%% *}" --arg config "${config_digest%% *}" \
     --arg environment "${environment_digest%% *}" \
     '.binary_sha256 == $binary and .config_sha256 == $config and .environment_sha256 == $environment' "$pointer" >/dev/null; then
     echo '{"deployed":false,"unchanged":true}'
@@ -134,10 +103,6 @@ finish() {
     trap - EXIT
     if [[ $result != 0 && $activation == false && $stopped == true ]]; then
         # No candidate has been started, so it cannot have acknowledged writes.
-        if [[ -d $scratch/shared-state ]]; then
-            [[ ! -e $silver ]] || rmdir "$silver"
-            mv "$scratch/shared-state" "$silver"
-        fi
         bash "$(dirname "$0")/install-dev-binary.sh" "$scratch/previous-mash" "$restore_binary"
         active_binary=$restore_binary
         if [[ -n $unit_path ]]; then
@@ -165,12 +130,6 @@ systemctl --user stop "$unit"
 [[ $(systemctl --user show "$unit" --property MainPID --value) == 0 ]]
 stopped=true
 printf 'stopped\n' > "$scratch/phase"
-if $incompatible; then
-    # One directory rename retains every node, WAL, receipt, spool piece and lock.
-    # The old process is stopped; no server can acknowledge more writes there.
-    mv "$silver" "$scratch/shared-state"
-    mkdir -m 700 "$silver"
-fi
 bash "$(dirname "$0")/install-dev-binary.sh" "$artifact" "$destination"
 active_binary=$destination
 if [[ -n $unit_path ]]; then
@@ -197,17 +156,17 @@ for ((attempt=0; attempt<60; attempt++)); do
 done
 [[ $ready == true ]]
 publication_identity "$scratch/freshness.json" > "$scratch/after.json"
-if ! $incompatible; then cmp "$scratch/before.json" "$scratch/after.json"; fi
+cmp "$scratch/before.json" "$scratch/after.json"
 digest=$(sha256sum "$destination")
 config_digest=$(sha256sum "$config")
 environment_digest=$(sha256sum "$environment")
 revision=$(git -C "$(dirname "$0")/.." rev-parse HEAD)
 jq -n --arg source_commit "$revision" --arg binary_sha256 "${digest%% *}" \
     --arg config_sha256 "${config_digest%% *}" --arg environment_sha256 "${environment_digest%% *}" \
-    --arg service "$unit" --argjson pid "$pid" --argjson republish "$incompatible" \
+    --arg service "$unit" --argjson pid "$pid" \
     --arg backup "$scratch" \
-    '{source_commit:$source_commit,binary_sha256:$binary_sha256,config_sha256:$config_sha256,environment_sha256:$environment_sha256,service:$service,pid:$pid,deployed:true,republish_required:$republish,backup:$backup}' > "$pointer.incoming.$$"
+    '{source_commit:$source_commit,binary_sha256:$binary_sha256,config_sha256:$config_sha256,environment_sha256:$environment_sha256,service:$service,pid:$pid,deployed:true,backup:$backup}' > "$pointer.incoming.$$"
 mv "$pointer.incoming.$$" "$pointer"
 printf 'complete\n' > "$scratch/phase"
 rm "$marker"
-jq '{source_commit,service,deployed,republish_required,backup}' "$pointer"
+jq '{source_commit,service,deployed,backup}' "$pointer"

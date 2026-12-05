@@ -24,16 +24,15 @@ all:
       hosts:
         shared-api:
           mash_platform: linux
+          # Prepare this Compose project and its private .env before deployment.
           mash_deploy_preflight:
-            - [bash, tools/check-dev-api.sh, --deployment, /private/server.env, /private/release.json, http://api:8788, MASH_NODE_TOKEN, /private/api-logs]
-            # Use the exact silver_dir from server.toml; this ordinary rollout preserves it.
-            - [bash, tools/check-shared-silver.sh, crates/mash-storage/src/storage/schema.rs, /private/shared-silver]
-            # This installer owns a PID, so a supervised API must use a different rollout.
-            - [sh, -c, 'test "$(systemctl --user show mash-shared.service --property ActiveState --value)" = inactive']
+            - [docker, compose, --project-directory, /absolute/mash/deployment/compose, config, --quiet]
           mash_install:
-            - [bash, tools/restart-dev-api.sh, /absolute/artifacts/mash-server, /private/server.toml, /private/server.env, /private/release.json, http://api:8788, MASH_NODE_TOKEN, /private/api-logs]
+            - [bash, tools/install-dev-binary.sh, /persistent/target/release/mash-server, /absolute/mash/deployment/compose/bin/mash-server]
+            - [docker, compose, --project-directory, /absolute/mash/deployment/compose, up, --detach, --build, --wait]
           mash_verify:
-            - [bash, tools/check-dev-api.sh, /private/server.env, /private/release.json, http://api:8788, MASH_NODE_TOKEN, /private/api-logs]
+            # The launcher loads the enrolled controller's token environment.
+            - [/absolute/credential-loading-launcher, --config, /private/controller.toml, status]
     mash_history:
       hosts:
         xenia:
@@ -45,8 +44,7 @@ all:
           mash_watch_launcher: /absolute/installed/mash-node-watch
           mash_deploy_preflight: [[test, -w, /absolute/installed]]
           mash_install:
-            - [bash, tools/upgrade-local-index.sh, /absolute/installed/mash, /absolute/artifacts/mash, /absolute/data/mash.sqlite3, /private/index-backups]
-            - [bash, tools/install-dev-binary.sh, /absolute/artifacts/mash, /absolute/installed/mash]
+            - [bash, tools/install-dev-binary.sh, /persistent/target/release/mash, /absolute/installed/mash]
           mash_mcp: [/absolute/credential-loading-launcher, mcp]
           # Restart supervised jobs still running the replaced binary; list the rest.
           mash_processes:
@@ -62,9 +60,7 @@ all:
           mash_requires: [shared-api]
           mash_preflight: [ssh, -o, ControlPath=none, -o, BatchMode=yes, -o, ConnectTimeout=10, -o, ServerAliveInterval=15, -o, ServerAliveCountMax=2, dev-macbook, 'true']
           mash_deploy_preflight: [[ssh, -o, ControlPath=none, -o, BatchMode=yes, -o, ConnectTimeout=10, dev-macbook, 'test -w /Users/operator/.local/bin']]
-          mash_node_configs: [/Users/operator/.mash/config.toml]
           mash_install:
-            - [bash, tools/upgrade-remote-index.sh, dev-macbook, /absolute/artifacts/mash-darwin-arm64, /Users/operator/.local/bin/mash]
             - [bash, tools/install-dev-remote.sh, dev-macbook, /absolute/artifacts/mash-darwin-arm64, /Users/operator/.local/bin/mash]
           mash_mcp: [ssh, -o, ControlPath=none, -o, BatchMode=yes, -o, ConnectTimeout=10, dev-macbook, /Users/operator/.local/bin/mash-node-mcp]
           mash_processes:
