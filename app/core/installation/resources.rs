@@ -29,11 +29,16 @@ struct Root {
 impl Report {
     pub(super) fn service(&mut self, result: Result<crate::shared::Freshness, crate::AppError>) {
         let (state, message, remediation) = match result {
-            Ok(history) if history.nodes.iter().all(|node| node.lexical_current) => (
-                State::Present,
-                "Mash service is reachable and search is current.".into(),
-                None,
-            ),
+            Ok(history)
+                if !history.nodes.is_empty()
+                    && history.nodes.iter().all(|node| node.lexical_current) =>
+            {
+                (
+                    State::Present,
+                    "Mash service is reachable and search is current.".into(),
+                    None,
+                )
+            }
             Ok(_) => (
                 State::Unverified,
                 "Mash service is reachable; search is catching up with history.".into(),
