@@ -79,8 +79,23 @@ existing agent-by-machine query with a simpler parameterized join on the real
 schema-17 rehearsal database, retaining the existing restricted reader and
 authorization views. Measure provenance, warnings and query execution separately.
 Verify exact results before extending a successful change to the full catalogue.
-The 51 ms fixture result motivates this investigation and establishes performance
-only for its measured selective aggregate.
+The 51 ms fixture result establishes performance only for its measured selective
+aggregate.
+
+The subsequent real-history comparison retained Mash's complete scope SQL,
+authorization views, source provenance, undated counts and warnings. Exposing
+the existing message machine identifier as `messages.node` and removing the
+redundant sources join reduced the scalar agent-by-machine request from
+2.22–2.57 seconds to 369–423 ms across two repetitions. Results and supporting
+metadata matched exactly. These measurements cover the complete SQL transaction;
+normal SDK/API timing and broader workloads remain acceptance work.
+
+Append `node` to the version-1 logical chats and messages columns. Use that field
+in built-in queries and working-session analysis while preserving source-qualified
+identity joins. Keep the sources join for memory queries whose evidence may lack
+a joined chat. Preserve existing dialogue predicates and saved SQL. This change
+uses the contract's existing additive-column policy and requires no storage or
+authorization migration.
 
 ### 1. Query execution and authorization
 

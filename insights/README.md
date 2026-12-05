@@ -61,6 +61,11 @@ identities using **both `source_id` and the relevant ID**. Timestamp columns are
 UTC `TIMESTAMP WITH TIME ZONE`; missing timestamps remain SQL nulls. Counts
 describe indexed history and carry each source's coverage status.
 
+`chats.node` and `messages.node` identify the machine that supplied each row.
+Use them directly for machine filters and grouping. `source_id` continues to
+qualify chat, message and turn identities, and `sources` supplies revision and
+coverage details.
+
 The logical contract is independent of silver's physical schema. Additive
 columns can appear in version 1. Removing columns or changing their meaning or
 type requires a new contract version.

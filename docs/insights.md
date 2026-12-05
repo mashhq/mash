@@ -146,6 +146,11 @@ views. They cover sources, chats, messages, turns, tool calls, memories and evid
 Joins use both `source_id` and the row's ID to keep machines distinct. Timestamp
 columns include their time zone. Missing timestamps remain null.
 
+Use `chats.node` or `messages.node` to group or filter by machine. For example,
+`SELECT node, count(*) FROM chats GROUP BY node` counts conversations on each
+machine. Continue joining chat and message identities with `source_id` and the
+relevant ID.
+
 Each operation reads current service history and returns its source identities,
 revisions and coverage. Use `insights.connect(nodes=["laptop", "workstation"])`
 to select machines, or omit `nodes` for the group. `mash.revision()` reads
