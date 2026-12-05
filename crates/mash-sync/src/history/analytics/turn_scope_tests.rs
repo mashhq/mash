@@ -71,11 +71,13 @@ async fn postgres_analytics_turn_membership_preserves_metadata_dates_and_empty_s
     sqlx::query("UPDATE mash.messages SET turn_id='empty-turn' WHERE group_id=$1 AND node_id=$2 AND id='message-0'")
         .bind(&identity.group_id).bind(&identity.node_id)
         .execute(&mut *transaction).await.unwrap();
-    assert!(
-        sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
-            .execute(&mut *transaction)
-            .await
-            .is_err()
+    let error = sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
+        .execute(&mut *transaction)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.as_database_error().unwrap().code().as_deref(),
+        Some("23503")
     );
     transaction.rollback().await.unwrap();
 
