@@ -2,6 +2,7 @@ mod analytics;
 mod catalog;
 mod context;
 mod events;
+mod exact;
 mod fixture;
 mod ingestion;
 mod memory;
