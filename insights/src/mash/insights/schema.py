@@ -59,5 +59,14 @@ def describe_schema() -> Schema:
             elif field in {"closed", "is_subagent"}:
                 sql_type = "BOOLEAN"
             columns.append(Column(name=field, type=sql_type))
+        if name == "messages":
+            columns.extend(
+                [
+                    Column(name="dialogue_characters", type="BIGINT"),
+                    Column(name="has_dialogue", type="BOOLEAN"),
+                ]
+            )
+        if name in {"chats", "messages"}:
+            columns.append(Column(name="node", type="TEXT"))
         tables.append(Table(name=name, description=description, columns=columns))
     return Schema(tables=tables)

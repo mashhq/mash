@@ -42,10 +42,9 @@ def session_query(idle_minutes: float) -> tuple[str, dict[str, Scalar]]:
             FROM numbered
             GROUP BY source_id, chat_id, session_number
         )
-        SELECT s.*, c.agent, c.project, n.node AS machine
+        SELECT s.*, c.agent, c.project, c.node AS machine
         FROM sessions s
         JOIN chats c ON c.source_id = s.source_id AND c.id = s.chat_id
-        JOIN sources n ON n.id = s.source_id
         ORDER BY s.source_id, s.chat_id, s.session_number
     """,
         {"idle_minutes": idle},

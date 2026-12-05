@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from mash.insights import AnalysisScope, AnalyticsError, Limits, connect
-from mash.insights.models import QueryRequest
+from mash.insights.models import Chat, Message, QueryRequest
 from mash.insights.schema import describe_schema
 from mash.insights.service import Revision
 
@@ -100,6 +100,35 @@ def test_schema_and_revision_do_not_fetch_records(monkeypatch, dataset):
     assert calls == ["schema", "schema", "revision"]
 
 
+@pytest.mark.parametrize(
+    ("name", "model", "extra_fields"),
+    [
+        ("chats", Chat, [("node", "TEXT")]),
+        (
+            "messages",
+            Message,
+            [
+                ("dialogue_characters", "BIGINT"),
+                ("has_dialogue", "BOOLEAN"),
+                ("node", "TEXT"),
+            ],
+        ),
+    ],
+)
+def test_logical_schema_appends_derived_columns_in_backend_order(
+    name, model, extra_fields
+):
+    table = next(table for table in describe_schema().tables if table.name == name)
+    assert [column.name for column in table.columns] == [
+        *model.model_fields,
+        *(name for name, _ in extra_fields),
+    ]
+    assert [
+        (column.name, column.type) for column in table.columns[-len(extra_fields) :]
+    ] == extra_fields
+    assert all(name not in model.model_fields for name, _ in extra_fields)
+
+
 def test_closed_session_rejects_all_service_operations():
     session = connect(executable="must-not-run")
     session.close()
@@ -156,6 +185,9 @@ def test_activity_sessions_uses_postgresql_and_consistent_coverage(
         calls.append(query)
         if len(calls) == 1:
             assert "extract(epoch FROM" in query["sql"]
+            assert "c.node AS machine" in query["sql"]
+            assert "c.source_id = s.source_id AND c.id = s.chat_id" in query["sql"]
+            assert "JOIN sources" not in query["sql"]
             assert query["parameters"] == {"idle_minutes": 30.0}
             return (
                 result_fixture([("elapsed_minutes", "NUMERIC")], [["1.5"]])
