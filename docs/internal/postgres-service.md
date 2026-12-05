@@ -163,6 +163,13 @@ of query text, use read-only transactions and bounded execution, row and byte
 limits. Restrict query capabilities and database privileges so analytical SQL
 cannot mutate history, invoke unsafe functions or reach other groups.
 
+Authorize each SQL statement against its protected transaction context and
+deadline. PostgreSQL's statement timeout and the service's complete request
+timeout bound work admitted before expiry. Keep this authorization stable within
+a statement so metadata aggregates can prune text columns and inline scoped
+CTEs. Maintain indexed warning flags and undated-message predicates alongside
+canonical writes, including inherited chat metadata warnings.
+
 Maintain output-safe analytical text with canonical writes using the existing
 credential masker. Analytical expressions operate on these safe fields so text
 transforms and aggregates preserve the output privacy boundary. Preserve raw

@@ -6,6 +6,8 @@ pub mod declarative;
 mod execution;
 mod output;
 mod parameters;
+#[cfg(test)]
+mod planning_tests;
 mod provenance;
 mod schema;
 mod security;

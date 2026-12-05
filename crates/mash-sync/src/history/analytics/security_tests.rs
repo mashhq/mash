@@ -132,6 +132,8 @@ async fn postgres_analytics_authorization_expires_at_transaction_and_cancellatio
         .analytics_session(&identity.group_id, &allowed, 100)
         .await
         .unwrap();
+    // The same SQLx prepared statement must recheck authorization each time.
+    assert_eq!(count(session.connection()).await, 1);
     tokio::time::sleep(std::time::Duration::from_millis(150)).await;
     assert_eq!(count(session.connection()).await, 0);
     session.finish().await.unwrap();
@@ -167,6 +169,34 @@ async fn postgres_analytics_authorization_expires_at_transaction_and_cancellatio
         .await
         .unwrap();
     assert_eq!(count(session.connection()).await, 0);
+    session.finish().await.unwrap();
+    store.retire(&identity).await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
+async fn postgres_analytics_statement_admitted_before_expiry_remains_time_bounded() {
+    let (store, identity) = fixture().await;
+    let mut session = store
+        .analytics_session(
+            &identity.group_id,
+            std::slice::from_ref(&identity.node_id),
+            200,
+        )
+        .await
+        .unwrap();
+    assert_eq!(count(session.connection()).await, 1);
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let started = std::time::Instant::now();
+    let error = sqlx::query("SELECT pg_sleep(2) FROM mash_analytics_v1.chats")
+        .execute(session.connection())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.as_database_error().unwrap().code().as_deref(),
+        Some("57014")
+    );
+    assert!(started.elapsed() < std::time::Duration::from_secs(1));
     session.finish().await.unwrap();
     store.retire(&identity).await.unwrap();
 }
