@@ -278,7 +278,7 @@ impl Report {
         {
             return Some(format!("{}: {action}", agent.as_str()));
         }
-        // Without Qdrant nothing searches, whatever the agents' state.
+        // Service availability applies to every connected agent.
         if let Some(remedy) = self.resources.as_ref().and_then(|resources| {
             resources
                 .findings

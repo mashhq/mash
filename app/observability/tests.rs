@@ -95,7 +95,6 @@ async fn failed_core_request_does_not_record_query_filters_paths_or_error_text()
             models_dir: None,
         },
         operation: crate::core::Operation::Search {
-            shared_vector_search: None,
             fusion: crate::views::config::FusionOverrides::default(),
             ranking: None,
             diagnostics: false,
@@ -105,8 +104,6 @@ async fn failed_core_request_does_not_record_query_filters_paths_or_error_text()
             offset: 0,
             unit: Some(crate::search_results::SearchUnit::Chats),
             filters: Box::default(),
-            local: true,
-            shared: true,
         },
     };
     assert!(
@@ -119,7 +116,7 @@ async fn failed_core_request_does_not_record_query_filters_paths_or_error_text()
     assert!(!output.contains("query-canary"));
     assert!(!output.contains("path-canary"));
     assert!(!output.contains("mutually exclusive"));
-    assert!(output.contains("Usage"), "{output}");
+    assert!(output.contains("Configuration"), "{output}");
     assert!(output.contains("request_id"));
 }
 
