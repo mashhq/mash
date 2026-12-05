@@ -144,7 +144,6 @@ pub struct Deployment {
     pub preflight: Commands,
     pub install: Commands,
     pub mcp: Vec<String>,
-    pub node_configs: Vec<PathBuf>,
     pub build_root: Option<PathBuf>,
     pub refresh_all_history: bool,
 }
@@ -380,15 +379,6 @@ impl Inventory {
                 return Err("fleet machines require unique identifiers".into());
             }
             validate_machine_inputs(machine)?;
-            // A deploy rewrites these files on the machine with modules that
-            // need a POSIX system there; every other step is run from here.
-            if machine.platform == Platform::Windows && !machine.deployment.node_configs.is_empty()
-            {
-                return Err(
-                    "fleet cannot edit node configuration files on a Windows machine; leave node_configs empty"
-                        .into(),
-                );
-            }
             if machine.managed_services().len() > 16 || machine.databases.len() > 64 {
                 return Err("fleet service or database limit exceeded".into());
             }
@@ -563,6 +553,13 @@ allow_control = true
     }
 
     #[test]
+    fn deployment_rejects_retired_configuration_edit_paths() {
+        let error =
+            toml::from_str::<Deployment>("node_configs = ['/private/config.toml']").unwrap_err();
+        assert!(error.message().contains("unknown field `node_configs`"));
+    }
+
+    #[test]
     fn inventory_binds_confirmations_to_commands_and_control_permissions() {
         let mut inventory = fixture();
         inventory.validate().unwrap();
@@ -660,23 +657,7 @@ allow_control = true
         );
         let ansible = String::from_utf8(crate::ansible::encode(&inventory).unwrap()).unwrap();
         assert!(ansible.contains("ares"));
-
-        // Its configuration files cannot be edited from the controller.
-        inventory
-            .machines
-            .last_mut()
-            .unwrap()
-            .deployment
-            .node_configs = vec![r"C:\Users\me\config.toml".into()];
-        assert!(inventory.validate().is_err());
-        inventory
-            .machines
-            .last_mut()
-            .unwrap()
-            .deployment
-            .node_configs
-            .clear();
-        inventory.validate().unwrap();
+        assert!(!ansible.contains("mash_node_configs"));
 
         // Its watcher is a scheduled task the fleet installs from a
         // drive-letter launcher, and the dashboard lists it as a service.

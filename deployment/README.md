@@ -145,8 +145,7 @@ install = [[
 which must already be pushed, builds the dashboard and both binaries, and
 leaves them staged. `install-dev-windows.sh` stops the named scheduled tasks,
 because Windows will not replace a running program, swaps the binaries in,
-keeping the previous ones beside them, and starts the tasks again. Leave
-`node_configs` empty for a Windows machine.
+keeping the previous ones beside them, and starts the tasks again.
 
 A Windows watcher is the scheduled task `mash-index-watch`. Give the machine a
 watcher whose launcher is a script or program on it:
