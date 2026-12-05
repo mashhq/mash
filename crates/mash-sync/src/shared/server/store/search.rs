@@ -16,6 +16,27 @@ struct Searchable {
 }
 
 impl Store {
+    pub async fn search_typing(
+        &self,
+        identity: &Identity,
+        input: protocol::Search,
+    ) -> Result<protocol::Candidates, AppError> {
+        qdrant_index::validate_search(&input, identity)?;
+        self.views.views_configuration(identity).await?;
+        let searchable = self.searchable_nodes(identity, &input, false).await?;
+        if !searchable.initialized && !input.exclude_self {
+            return Err(AppError::shared(
+                "search index has not been initialized; run mash index",
+            ));
+        }
+        let mut candidates = self
+            .views
+            .search_typing(identity, &input, &searchable.nodes)
+            .await?;
+        self.hydrate(identity, &mut candidates).await?;
+        Ok(candidates)
+    }
+
     /// Searchable nodes. Lexical documents survive recipe and model changes;
     /// related-discussion search fails closed while any searched node's dense
     /// views are incompatible, instead of silently omitting that node. A node

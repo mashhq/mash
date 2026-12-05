@@ -2,15 +2,19 @@ use super::*;
 use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::{message_context::MessageContext, provider::Provider, role::Role, tools::Activity};
 
-#[tokio::test]
-async fn history_configuration_rejects_plaintext_remote() {
-    let result = HistoryStore::open(
-        "postgresql://mash:never-print-this@example.invalid/mash?sslmode=disable",
+#[test]
+fn history_configuration_honors_explicit_transport_and_masks_errors() {
+    let remote = connection_options("postgresql://mash:secret@example.invalid/mash").unwrap();
+    assert!(matches!(remote.get_ssl_mode(), PgSslMode::VerifyFull));
+    let private =
+        connection_options("postgresql://mash:secret@postgres/mash?sslmode=disable").unwrap();
+    assert!(matches!(private.get_ssl_mode(), PgSslMode::Disable));
+    let local = connection_options("postgresql://mash:secret@127.0.0.1/mash").unwrap();
+    assert!(matches!(local.get_ssl_mode(), PgSslMode::Disable));
+    let error = connection_options(
+        "postgresql://mash:never-print-this@example.invalid/mash?sslmode=invalid",
     )
-    .await;
-    let Err(error) = result else {
-        panic!("remote plaintext database accepted");
-    };
+    .unwrap_err();
     assert_eq!(error.error.kind, ErrorKind::Configuration);
     assert!(
         !serde_json::to_string(&error)
@@ -19,7 +23,7 @@ async fn history_configuration_rejects_plaintext_remote() {
     );
 }
 
-fn chat() -> ChatRecord {
+pub(super) fn chat() -> ChatRecord {
     ChatRecord {
         id: "chat".into(),
         provider: Provider::Codex,
@@ -33,7 +37,7 @@ fn chat() -> ChatRecord {
     }
 }
 
-fn message(id: &str, ordinal: i64, role: Role) -> MessageRecord {
+pub(super) fn message(id: &str, ordinal: i64, role: Role) -> MessageRecord {
     MessageRecord {
         id: id.into(),
         chat_id: "chat".into(),

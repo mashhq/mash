@@ -57,11 +57,12 @@ pub(super) async fn chat(
         .collect::<Result<Vec<_>, _>>()?;
     validate_blobs(connection, identity, &messages).await?;
     crate::history::writing::replace_chat(connection, identity, &chat, &messages).await?;
-    sqlx::query("UPDATE mash.chats SET ssh_copy=$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")
+    sqlx::query("UPDATE mash.chats SET ssh_copy=$4,source_session=$5 WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
         .bind(id)
         .bind(metadata.ssh_copy)
+        .bind(&metadata.source_session)
         .execute(connection)
         .await
         .map_err(database)?;

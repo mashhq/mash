@@ -26,6 +26,7 @@ fn begin(scan: &str, attempt: &str) -> Command {
         },
         chat: Box::new(Chat {
             id: "chat".into(),
+            source_session: Some("native-session".into()),
             title: None,
             project: None,
             repository: None,
@@ -69,6 +70,101 @@ fn start(scan: &str) -> Command {
         authoritative: true,
         cutoff_modified_ns: None,
     }
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_ingestion_attachment_reads_require_current_message_and_machine() {
+    use base64::Engine as _;
+    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+        .await
+        .unwrap();
+    let identity = Identity {
+        group_id: crate::shared::silver_store::token().unwrap(),
+        node_id: "attachments".into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    store.admit(&identity).await.unwrap();
+    let data = b"retained text";
+    let digest = blake3::hash(data).to_hex().to_string();
+    let metadata = crate::attachments::Metadata {
+        id: digest.clone(),
+        name: "file.txt".into(),
+        media_type: "text/plain".into(),
+        availability: crate::attachments::Availability::Retained,
+        bytes: Some(data.len() as u64),
+        digest: Some(digest.clone()),
+        redacted: true,
+    };
+    let mut row = message("hello");
+    row.attachments.push(crate::attachments::Source::Retained {
+        metadata: metadata.clone(),
+    });
+    let commands = [
+        start("scan"),
+        begin("scan", "attempt"),
+        Command::AppendAttachment {
+            attempt: "attempt".into(),
+            metadata,
+            data: base64::engine::general_purpose::STANDARD.encode(data),
+        },
+        Command::AppendMessages {
+            attempt: "attempt".into(),
+            offset: 0,
+            messages: vec![row],
+        },
+        Command::CommitSource {
+            attempt: "attempt".into(),
+            messages: 1,
+        },
+    ];
+    for (index, command) in commands.into_iter().enumerate() {
+        store
+            .ingest(&identity, &upload(index as u64 + 1, command))
+            .await
+            .unwrap();
+    }
+    assert_eq!(
+        store
+            .attachment(&identity, "message", &digest)
+            .await
+            .unwrap()
+            .as_deref(),
+        Some(data.as_slice())
+    );
+    assert!(
+        store
+            .attachment(&identity, "unknown-message", &digest)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let other = Identity {
+        node_id: "other".into(),
+        ..identity.clone()
+    };
+    assert!(
+        store
+            .attachment(&other, "message", &digest)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let session: Option<String> = sqlx::query_scalar(
+        "SELECT source_session FROM mash.chats WHERE group_id=$1 AND node_id=$2",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .fetch_one(&store.pool)
+    .await
+    .unwrap();
+    assert_eq!(session.as_deref(), Some("native-session"));
+    sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]

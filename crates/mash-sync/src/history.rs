@@ -23,6 +23,32 @@ mod tests;
 
 static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
+fn connection_options(url: &str) -> Result<PgConnectOptions, AppError> {
+    let parsed = reqwest::Url::parse(url)
+        .map_err(|_| AppError::configuration("invalid PostgreSQL connection URL"))?;
+    let mut options = PgConnectOptions::from_str(url)
+        .map_err(|_| AppError::configuration("invalid PostgreSQL connection URL"))?;
+    if !parsed
+        .query_pairs()
+        .any(|(key, _)| key == "sslmode" || key == "ssl-mode")
+    {
+        let host = options.get_host();
+        let loopback = host == "localhost"
+            || host
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback())
+            || options.get_socket().is_some();
+        options = options.ssl_mode(if loopback {
+            PgSslMode::Disable
+        } else {
+            PgSslMode::VerifyFull
+        });
+    }
+    Ok(options
+        .application_name("mash-server")
+        .disable_statement_logging())
+}
+
 /// A bounded PostgreSQL connection pool. Credentials never cross the service API.
 #[derive(Clone)]
 pub struct HistoryStore {
@@ -66,22 +92,7 @@ impl HistoryStore {
 
     /// Explicit startup migration. Health checks and ordinary reads use `ping`.
     pub async fn open(url: &str) -> Result<Self, AppError> {
-        let options = PgConnectOptions::from_str(url)
-            .map_err(|_| AppError::configuration("invalid PostgreSQL connection URL"))?;
-        let host = options.get_host();
-        let loopback = host == "localhost"
-            || host
-                .parse::<std::net::IpAddr>()
-                .is_ok_and(|ip| ip.is_loopback())
-            || options.get_socket().is_some();
-        if !loopback && !matches!(options.get_ssl_mode(), PgSslMode::VerifyFull) {
-            return Err(AppError::configuration(
-                "remote PostgreSQL connections require sslmode=verify-full",
-            ));
-        }
-        let options = options
-            .application_name("mash-server")
-            .disable_statement_logging();
+        let options = connection_options(url)?;
         let pool = PgPoolOptions::new()
             .max_connections(12)
             .acquire_timeout(Duration::from_secs(10))
