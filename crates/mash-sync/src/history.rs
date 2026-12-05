@@ -1,0 +1,118 @@
+//! Canonical history owned by the Mash service.
+use crate::shared::server::Identity;
+use crate::{AppError, ErrorKind};
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
+use sqlx::{ConnectOptions, PgPool, Postgres, Transaction};
+use std::{str::FromStr, time::Duration};
+
+mod reading;
+mod rows;
+mod turns;
+mod writing;
+pub use writing::replace_chat;
+
+#[cfg(test)]
+mod tests;
+
+static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+
+/// A bounded PostgreSQL connection pool. Credentials never cross the service API.
+#[derive(Clone)]
+pub struct HistoryStore {
+    pool: PgPool,
+}
+
+/// Database failures omit server messages, SQL and row values because those can
+/// contain credentials or private history. SQLSTATE alone is safe to diagnose.
+pub(super) fn database(error: sqlx::Error) -> AppError {
+    let message = error
+        .as_database_error()
+        .and_then(sqlx::error::DatabaseError::code);
+    let retryable = matches!(
+        error,
+        sqlx::Error::Io(_) | sqlx::Error::PoolTimedOut | sqlx::Error::PoolClosed
+    ) || message
+        .as_deref()
+        .is_some_and(|code| code.starts_with("08") || code == "40001" || code == "40P01");
+    let detail = message.map_or_else(
+        || "history database request failed".to_owned(),
+        |code| format!("history database request failed (SQLSTATE {code})"),
+    );
+    drop(error);
+    AppError::new(5, ErrorKind::Database, detail, retryable)
+}
+
+impl HistoryStore {
+    /// Explicit startup migration. Health checks and ordinary reads use `ping`.
+    pub async fn open(url: &str) -> Result<Self, AppError> {
+        let options = PgConnectOptions::from_str(url)
+            .map_err(|_| AppError::configuration("invalid PostgreSQL connection URL"))?;
+        let host = options.get_host();
+        let loopback = host == "localhost"
+            || host
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback())
+            || options.get_socket().is_some();
+        if !loopback && !matches!(options.get_ssl_mode(), PgSslMode::VerifyFull) {
+            return Err(AppError::configuration(
+                "remote PostgreSQL connections require sslmode=verify-full",
+            ));
+        }
+        let options = options
+            .application_name("mash-server")
+            .disable_statement_logging();
+        let pool = PgPoolOptions::new()
+            .max_connections(12)
+            .acquire_timeout(Duration::from_secs(10))
+            .after_connect(|connection, _| {
+                Box::pin(async move {
+                    sqlx::query("SET statement_timeout = '30s'")
+                        .execute(&mut *connection)
+                        .await?;
+                    sqlx::query("SET idle_in_transaction_session_timeout = '30s'")
+                        .execute(&mut *connection)
+                        .await?;
+                    Ok(())
+                })
+            })
+            .connect_with(options)
+            .await
+            .map_err(database)?;
+        MIGRATIONS
+            .run(&pool)
+            .await
+            .map_err(|_| AppError::schema("history database migration failed"))?;
+        Ok(Self { pool })
+    }
+
+    pub async fn ping(&self) -> Result<(), AppError> {
+        sqlx::query("SELECT 1")
+            .execute(&self.pool)
+            .await
+            .map_err(database)?;
+        Ok(())
+    }
+
+    /// Start a transaction serialized against other writes to this machine.
+    /// The caller commits history and its receipt together.
+    pub(super) async fn write(
+        &self,
+        identity: &Identity,
+    ) -> Result<Transaction<'_, Postgres>, AppError> {
+        let mut transaction = self.pool.begin().await.map_err(database)?;
+        let exists = sqlx::query_scalar::<_, String>(
+            "SELECT node_id FROM mash.machines WHERE group_id=$1 AND node_id=$2 FOR UPDATE",
+        )
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(database)?;
+        if exists.is_none() {
+            return Err(AppError::configuration(
+                "machine is not admitted to this history database",
+            ));
+        }
+        Ok(transaction)
+    }
+}

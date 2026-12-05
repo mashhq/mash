@@ -1,0 +1,70 @@
+use crate::shared::protocol::{ChatRecord, MessageRecord};
+use crate::{AppError, attachments, message_context::MessageContext, role::Role, tools::Activity};
+use sqlx::{FromRow, types::Json};
+
+#[derive(FromRow)]
+pub(super) struct ChatRow {
+    pub id: String,
+    pub provider: String,
+    pub title: Option<String>,
+    pub project: Option<String>,
+    pub repository: Option<String>,
+    pub created_at: Option<i64>,
+    pub updated_at: Option<i64>,
+    pub enrichment: Option<Json<crate::silver::enrichment::Evidence>>,
+    pub subagent: Option<Json<crate::silver::subagent::Subagent>>,
+}
+
+impl TryFrom<ChatRow> for ChatRecord {
+    type Error = AppError;
+
+    fn try_from(row: ChatRow) -> Result<Self, AppError> {
+        Ok(Self {
+            id: row.id,
+            provider: row
+                .provider
+                .parse()
+                .map_err(|_| AppError::database_data("invalid history provider"))?,
+            title: row.title,
+            project: row.project,
+            repository: row.repository,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+            enrichment: row.enrichment.map(|value| value.0),
+            subagent: row.subagent.map(|value| value.0),
+        })
+    }
+}
+
+#[derive(FromRow)]
+pub(super) struct MessageRow {
+    pub id: String,
+    pub chat_id: String,
+    pub ordinal: i64,
+    pub role: String,
+    pub context_parent: Option<String>,
+    pub content: String,
+    pub projection: String,
+    pub created_at: Option<i64>,
+    pub tools: Json<Activity>,
+    pub attachments: Json<Vec<attachments::Metadata>>,
+}
+
+impl From<MessageRow> for MessageRecord {
+    fn from(row: MessageRow) -> Self {
+        Self {
+            id: row.id,
+            chat_id: row.chat_id,
+            ordinal: row.ordinal,
+            role: Role::from(row.role),
+            context: MessageContext::from_parent(row.context_parent),
+            content: row.content,
+            projection: row.projection,
+            created_at: row.created_at,
+            tools: row.tools.0,
+            attachments: row.attachments.0,
+            generation: None,
+            vector: None,
+        }
+    }
+}

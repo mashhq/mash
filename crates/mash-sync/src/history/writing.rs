@@ -1,0 +1,133 @@
+use super::{HistoryStore, database};
+use crate::shared::protocol::{ChatRecord, MessageRecord};
+use crate::{
+    AppError,
+    shared::{
+        server::Identity,
+        silver_store::{Head, token},
+    },
+};
+use sqlx::{PgConnection, types::Json};
+
+impl HistoryStore {
+    pub async fn admit(&self, identity: &Identity) -> Result<(), AppError> {
+        crate::shared::validation::valid_id(&identity.group_id)?;
+        crate::shared::validation::valid_id(&identity.node_id)?;
+        sqlx::query("INSERT INTO mash.machines(group_id,node_id,instance,record_owner) VALUES ($1,$2,$3,$4) ON CONFLICT(group_id,node_id) DO NOTHING")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(token()?).bind(token()?)
+            .execute(&self.pool).await.map_err(database)?;
+        Ok(())
+    }
+
+    pub async fn retire(&self, identity: &Identity) -> Result<(), AppError> {
+        let mut transaction = self.write(identity).await?;
+        sqlx::query("DELETE FROM mash.machines WHERE group_id=$1 AND node_id=$2")
+            .bind(&identity.group_id)
+            .bind(&identity.node_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(database)?;
+        sqlx::query(
+            "INSERT INTO mash.machines(group_id,node_id,instance,record_owner) VALUES($1,$2,$3,$4)",
+        )
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(token()?)
+        .bind(token()?)
+        .execute(&mut *transaction)
+        .await
+        .map_err(database)?;
+        transaction.commit().await.map_err(database)
+    }
+
+    pub async fn check_in(&self, identity: &Identity) -> Result<(), AppError> {
+        let mut transaction = self.write(identity).await?;
+        let head = sqlx::query_scalar::<_, Option<Json<Head>>>(
+            "SELECT head FROM mash.machines WHERE group_id=$1 AND node_id=$2",
+        )
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .fetch_one(&mut *transaction)
+        .await
+        .map_err(database)?;
+        if let Some(Json(mut head)) = head {
+            head.last_synced_at = Some(crate::shared::silver_store::now());
+            put_head(&mut transaction, identity, &head).await?;
+        }
+        transaction.commit().await.map_err(database)
+    }
+}
+
+pub(super) async fn put_head(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    head: &Head,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE mash.machines SET instance=$3,revision=$4,version=$5,head=$6 WHERE group_id=$1 AND node_id=$2")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(&head.instance)
+        .bind(head.revision).bind(&head.version).bind(Json(head))
+        .execute(connection).await.map_err(database)?;
+    Ok(())
+}
+
+/// Replace one chat inside the caller's machine-locked history transaction.
+/// The caller commits its operation receipt in that same transaction.
+pub async fn replace_chat(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &ChatRecord,
+    messages: &[MessageRecord],
+) -> Result<(), AppError> {
+    chat.validate_enrichment()?;
+    chat.validate_subagent()?;
+    crate::shared::validation::valid_id(&chat.id)?;
+    let forgotten: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.tombstones WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND chat_id=$4)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(chat.provider.as_str()).bind(&chat.id)
+        .fetch_one(&mut *connection).await.map_err(database)?;
+    if forgotten {
+        return Ok(());
+    }
+    sqlx::query("DELETE FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3")
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(&chat.id)
+        .execute(&mut *connection)
+        .await
+        .map_err(database)?;
+    sqlx::query("INSERT INTO mash.chats(group_id,node_id,id,provider,title,project,repository,created_at,updated_at,enrichment,subagent) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(&chat.id).bind(chat.provider.as_str())
+        .bind(&chat.title).bind(&chat.project).bind(&chat.repository).bind(chat.created_at).bind(chat.updated_at)
+        .bind(chat.enrichment.as_ref().map(Json)).bind(chat.subagent.as_ref().map(Json))
+        .execute(&mut *connection).await.map_err(database)?;
+    let mut search_chat = chat.clone();
+    search_chat.subagent = None;
+    let mut fingerprint = crate::shared::reuse::Fingerprint::new(&search_chat)?;
+    for message in messages {
+        if message.chat_id != chat.id {
+            return Err(AppError::usage("message belongs to a different chat"));
+        }
+        crate::shared::validation::valid_id(&message.id)?;
+        crate::attachments::validate_metadata(&message.attachments)?;
+        message.tools.validate()?;
+        if message.ordinal < 0 || !message.context.valid(&message.id) {
+            return Err(AppError::usage("invalid message identity or ordinal"));
+        }
+        sqlx::query("INSERT INTO mash.messages(group_id,node_id,id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(&message.id).bind(&chat.id)
+            .bind(message.ordinal).bind(message.role.as_str()).bind(message.context.parent())
+            .bind(&message.content).bind(&message.projection).bind(message.created_at)
+            .bind(Json(&message.tools)).bind(Json(&message.attachments))
+            .execute(&mut *connection).await.map_err(database)?;
+        fingerprint.push(message)?;
+    }
+    super::turns::derive(connection, identity, &chat.id).await?;
+    sqlx::query("UPDATE mash.chats SET fingerprint=$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(&chat.id)
+        .bind(fingerprint.finish())
+        .execute(connection)
+        .await
+        .map_err(database)?;
+    Ok(())
+}
