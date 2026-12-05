@@ -54,15 +54,7 @@ pub(super) async fn forget(
     .execute(&mut *connection)
     .await
     .map_err(database)?;
-    sqlx::query(
-        "DELETE FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
-    )
-    .bind(&identity.group_id)
-    .bind(&identity.node_id)
-    .bind(id)
-    .execute(&mut *connection)
-    .await
-    .map_err(database)?;
+    forget_contributions(connection, identity, id).await?;
     sqlx::query("DELETE FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
@@ -84,6 +76,26 @@ pub(super) async fn forget(
         forgotten: true,
         revision,
     })
+}
+
+async fn forget_contributions(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+) -> Result<(), AppError> {
+    // Deletion cascades erase content and ancestry before retaining only the
+    // acknowledged source stamp. An unchanged scan can still observe that stamp.
+    let sources: Vec<(String, String, sqlx::types::Json<mash_silver::ingestion::Stamp>)> = sqlx::query_as(
+        "DELETE FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 RETURNING provider,source_key,stamp",
+    ).bind(&identity.group_id).bind(&identity.node_id).bind(chat)
+        .fetch_all(&mut *connection).await.map_err(database)?;
+    for (provider, source, stamp) in sources {
+        sqlx::query("INSERT INTO mash.source_contributions(group_id,node_id,provider,source_key,stamp,modified_ns,interpretation_version) VALUES($1,$2,$3,$4,$5,$6,$7)")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(provider).bind(source)
+            .bind(&stamp).bind(stamp.modified_ns).bind(i64::from(stamp.interpretation_version))
+            .execute(&mut *connection).await.map_err(database)?;
+    }
+    Ok(())
 }
 
 async fn discard_attempts(
