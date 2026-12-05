@@ -37,6 +37,9 @@ pub(super) async fn preflight(
         resolve(query, intent, (**filters).clone(), &server.node_id)?;
         resolve_fusion(*fusion, intent, configuration.views.query.fusion)?;
         resolve_ranking(*ranking, intent, configuration.views.query.ranking)?;
+        if intent.semantic() {
+            shared::require_dense(server).await?;
+        }
     }
     Ok(())
 }
