@@ -1,8 +1,8 @@
 //! Typed analytical selections and results shared by dashboard and MCP.
 use super::super::{ResultSet, Scope, embeddings};
 use super::{
-    Controls, FocusExcluded, Guidance, PreparationChanges, Projection, ScoreKind,
-    TopicQualification,
+    Controls, FocusExcluded, Guidance, PreparationChanges, Projection, ScoreKind, TermBasis,
+    TopicMerge, TopicQualification,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -173,6 +173,8 @@ pub struct Coverage {
     pub focus_excluded_units: u64,
     #[serde(default)]
     pub unclassified_units: u64,
+    #[serde(default)]
+    pub acknowledgement_excluded_units: u64,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -187,6 +189,8 @@ pub struct PreparedUnit {
     pub first_message_id: Option<String>,
     #[serde(default)]
     pub project: Option<String>,
+    #[serde(default)]
+    pub context_refs: Vec<UnitRef>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -214,6 +218,8 @@ pub struct Provenance {
     pub precision: String,
     #[serde(default)]
     pub presentation: super::super::reports::AnalysisPresentation,
+    #[serde(default)]
+    pub topic_merges: Vec<TopicMerge>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -242,6 +248,12 @@ pub struct Member {
     pub ungrouped_reason: Option<UngroupedReason>,
     pub x: Option<f64>,
     pub y: Option<f64>,
+    #[serde(default)]
+    pub project: Option<String>,
+    #[serde(default)]
+    pub project_known: bool,
+    #[serde(default)]
+    pub context_refs: Vec<UnitRef>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -253,6 +265,8 @@ pub struct Topic {
     #[serde(default, deserialize_with = "topic_terms")]
     #[schemars(length(max = 25))]
     pub terms: Vec<TopicTerm>,
+    #[serde(default)]
+    pub term_basis: TermBasis,
     pub weighted_units: Option<f64>,
     #[serde(default)]
     pub matched_units: Option<u64>,
@@ -322,6 +336,8 @@ pub enum Result {
         sources: Vec<crate::analytics::Source>,
         units: Vec<PreparedUnit>,
         #[serde(default)]
+        acknowledgement_excluded: Vec<PreparedUnit>,
+        #[serde(default)]
         guidance: Vec<Guidance>,
         #[serde(default)]
         preparation_changes: PreparationChanges,
@@ -343,6 +359,8 @@ pub enum Result {
         #[serde(default)]
         unclassified: Vec<Member>,
         #[serde(default)]
+        acknowledgement_excluded: Vec<Member>,
+        #[serde(default)]
         focus_excluded: Vec<FocusExcluded>,
         #[serde(default)]
         preparation_changes: PreparationChanges,
@@ -361,6 +379,8 @@ pub enum Result {
         charts: BTreeMap<String, ResultSet>,
         #[serde(default)]
         projection: Projection,
+        #[serde(default)]
+        acknowledgement_excluded: Vec<Member>,
         #[serde(default)]
         focus_excluded: Vec<FocusExcluded>,
         #[serde(default)]

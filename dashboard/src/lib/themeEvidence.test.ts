@@ -77,6 +77,7 @@ describe("Theme supporting examples", () => {
             chats: 1,
             days: 1,
             projects: 1,
+            projects_complete: true,
             units: 1,
             threshold: 0.3,
             reasons: ["min_chats" as const],

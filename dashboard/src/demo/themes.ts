@@ -218,6 +218,7 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
           .map((chat) => chat.project),
       ).size;
       const reasons = [
+        supporting.length < controls.qualification.min_units ? "min_units" : null,
         chatCount < controls.qualification.min_chats ? "min_chats" : null,
         days < controls.qualification.min_days ? "min_days" : null,
         projects < controls.qualification.min_projects ? "min_projects" : null,

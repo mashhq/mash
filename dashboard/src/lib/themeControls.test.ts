@@ -81,7 +81,7 @@ describe("Themes controls", () => {
         },
       ],
       category_threshold: 0.4,
-      qualification: { min_chats: 3, min_days: 2, min_projects: 1, min_weight: 0.2 },
+      qualification: { min_units: 1, min_chats: 3, min_days: 2, min_projects: 1, min_weight: 0.2 },
     };
     expect(parseThemeOptions({ ...options, controls }).controls).toEqual(controls);
     expect(

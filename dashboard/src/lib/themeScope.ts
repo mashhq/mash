@@ -35,7 +35,8 @@ export function startingThemeQualification(
   const chatCount = refs
     ? new Set(refs.map((ref) => JSON.stringify([ref.source_id, ref.chat_id]))).size
     : null;
-  if (chatCount === 1) return { min_chats: 1, min_days: 0, min_projects: 0, min_weight: 0.2 };
+  if (chatCount === 1)
+    return { min_units: 1, min_chats: 1, min_days: 0, min_projects: 0, min_weight: 0.2 };
   const start = Date.parse(selection.start ?? "");
   const end = Date.parse(selection.end ?? "");
   const days =
@@ -43,6 +44,7 @@ export function startingThemeQualification(
       ? Math.max(1, Math.floor((end - 1) / 86_400_000) - Math.floor(start / 86_400_000) + 1)
       : 2;
   return {
+    min_units: 1,
     min_chats: Math.min(3, chatCount || 3),
     min_days: Math.min(2, days),
     min_projects: 1,

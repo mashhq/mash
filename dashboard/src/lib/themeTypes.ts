@@ -1,6 +1,6 @@
 import type { ChartSpec, Scalar } from "./insights";
 import type { ThemeControls, ThemePresentation } from "./themeControls";
-import type { PreparationChanges, ThemeQualification } from "./themeMetadata";
+import type { PreparationChanges, ThemeQualification, TopicMerge } from "./themeMetadata";
 import type { VegaChartSpec } from "./vegaChart";
 
 export interface UnitRef {
@@ -36,6 +36,7 @@ export interface ThemeOptions {
   readonly sample_size?: number | null;
 }
 export interface ThemeCoverage {
+  readonly acknowledgement_excluded_units: number;
   readonly subagent_excluded_units: number;
   readonly cleaned_empty_units: number;
   readonly focus_excluded_units: number;
@@ -70,6 +71,9 @@ export interface ThemePreview {
   readonly sources: readonly ThemeSource[];
 }
 export interface ThemeMember {
+  readonly project: string | null;
+  readonly project_known: boolean;
+  readonly context_refs: readonly UnitRef[];
   readonly first_message_id: string | null;
   readonly ref: UnitRef;
   readonly title: string;
@@ -80,6 +84,7 @@ export interface ThemeMember {
   readonly y: number | null;
 }
 export interface ThemeSummary {
+  readonly term_basis: "model" | "merged_stored_terms";
   readonly representative_units?: readonly UnitRef[];
   readonly signature: string | null;
   readonly qualification: ThemeQualification | null;
@@ -99,6 +104,7 @@ export interface ThemeChart {
   readonly warnings: readonly string[];
 }
 export interface ThemeProvenance {
+  readonly topic_merges: readonly TopicMerge[];
   readonly input_fingerprint: string | null;
   readonly precision: string;
   readonly presentation: ThemePresentation;
@@ -116,6 +122,7 @@ export interface ThemeProvenance {
   readonly device: string;
 }
 export interface ThemeResult {
+  readonly acknowledgement_excluded: readonly ThemeMember[];
   readonly projection: {
     readonly method: "pca" | "tsne" | "umap";
     readonly seed: number;

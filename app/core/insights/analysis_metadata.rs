@@ -11,6 +11,9 @@ pub struct PreparationChanges {
     pub repeated_paragraphs: u64,
     pub runtime_notices: u64,
     pub affected_units: u64,
+    pub acknowledgement_messages: u64,
+    pub contextualized_units: u64,
+    pub context_unavailable_units: u64,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -40,6 +43,7 @@ pub enum QualificationStatus {
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum QualificationReason {
+    MinUnits,
     MinChats,
     MinDays,
     MinProjects,
@@ -55,6 +59,46 @@ pub struct TopicQualification {
     pub units: u64,
     pub threshold: f64,
     pub reasons: Vec<QualificationReason>,
+    #[serde(default = "projects_complete")]
+    pub projects_complete: bool,
+}
+
+const fn projects_complete() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TopicMerge {
+    pub parent_run_id: String,
+    pub topic_ids: Vec<String>,
+    pub merged_topic_id: String,
+    pub label: String,
+    pub score_aggregation: ScoreAggregation,
+    #[serde(default)]
+    pub term_aggregation: TermAggregation,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ScoreAggregation {
+    Sum,
+    Maximum,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TermAggregation {
+    #[default]
+    SupportWeightedStoredTerms,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TermBasis {
+    #[default]
+    Model,
+    MergedStoredTerms,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

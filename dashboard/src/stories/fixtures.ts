@@ -66,7 +66,13 @@ export const themeExcludedResult = parseThemeResult(
       selection: {},
       controls: {
         ...defaultThemeControls(),
-        qualification: { min_chats: 10000, min_days: 0, min_projects: 0, min_weight: 0.2 },
+        qualification: {
+          min_units: 1,
+          min_chats: 10000,
+          min_days: 0,
+          min_projects: 0,
+          min_weight: 0.2,
+        },
       },
     },
     now,
