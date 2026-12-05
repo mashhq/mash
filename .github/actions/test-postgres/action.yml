@@ -1,0 +1,49 @@
+name: Disposable PostgreSQL
+description: Prepare the PostgreSQL writer and restricted analytics reader for acceptance tests
+runs:
+  using: composite
+  steps:
+    - name: Start PostgreSQL on Linux
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/mash-test-postgres"
+        docker run --detach --name mash-test-postgres \
+          --memory 1g --cpus 2 \
+          --publish 127.0.0.1:5432:5432 \
+          --env POSTGRES_PASSWORD=mash-test-only --env POSTGRES_DB=mash_test \
+          --volume "$RUNNER_TEMP/mash-test-postgres:/var/lib/postgresql/data" \
+          postgres:17-alpine
+        for attempt in {1..60}; do
+          if docker exec mash-test-postgres pg_isready -U postgres -d mash_test; then
+            break
+          fi
+          sleep 1
+        done
+        docker exec -i mash-test-postgres psql -v ON_ERROR_STOP=1 -U postgres -d mash_test <<'SQL'
+        CREATE ROLE mash_analytics_reader LOGIN PASSWORD 'mash-reader-test-only'
+          NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+        GRANT mash_analytics_reader TO postgres WITH INHERIT TRUE, SET FALSE;
+        SQL
+        echo 'MASH_TEST_POSTGRES_URL=postgresql://postgres:mash-test-only@127.0.0.1:5432/mash_test' >> "$GITHUB_ENV"
+        echo 'MASH_TEST_ANALYTICS_POSTGRES_URL=postgresql://mash_analytics_reader:mash-reader-test-only@127.0.0.1:5432/mash_test' >> "$GITHUB_ENV"
+    - name: Start PostgreSQL on Windows
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        # GitHub's Windows image provides PostgreSQL and PGBIN.
+        # https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md
+        $service = @(Get-Service 'postgresql-*')
+        if ($service.Count -ne 1) { throw 'Expected one runner PostgreSQL service' }
+        Set-Service $service[0].Name -StartupType Manual
+        Start-Service $service[0].Name
+        $env:PGPASSWORD = 'root'
+        & "$env:PGBIN/psql.exe" -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c "ALTER USER postgres PASSWORD 'mash-test-only'"
+        if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL runner initialization failed' }
+        $env:PGPASSWORD = 'mash-test-only'
+        & "$env:PGBIN/createdb.exe" -h 127.0.0.1 -U postgres mash_test
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot create disposable test database' }
+        & "$env:PGBIN/psql.exe" -h 127.0.0.1 -U postgres -d mash_test -v ON_ERROR_STOP=1 -c "CREATE ROLE mash_analytics_reader LOGIN PASSWORD 'mash-reader-test-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; GRANT mash_analytics_reader TO postgres WITH INHERIT TRUE, SET FALSE"
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot create restricted analytics reader' }
+        'MASH_TEST_POSTGRES_URL=postgresql://postgres:mash-test-only@127.0.0.1:5432/mash_test' >> $env:GITHUB_ENV
+        'MASH_TEST_ANALYTICS_POSTGRES_URL=postgresql://mash_analytics_reader:mash-reader-test-only@127.0.0.1:5432/mash_test' >> $env:GITHUB_ENV
