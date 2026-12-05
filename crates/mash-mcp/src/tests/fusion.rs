@@ -4,7 +4,7 @@ use super::*;
 async fn invalid_fusion_overrides_bypass_busy_model_work_and_leave_paths_untouched() {
     let root = tempfile::tempdir().unwrap();
     let config = root.path().join("node.toml");
-    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
+    std::fs::write(&config, "version=1\nproviders={}\n[server]\napi_url='http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='PATH'\n").unwrap();
     let database = root.path().join("missing.sqlite3");
     let models = root.path().join("missing-models");
     let server = Mash {
@@ -23,10 +23,9 @@ async fn invalid_fusion_overrides_bypass_busy_model_work_and_leave_paths_untouch
         ("related-discussion", json!({"semantic_weight":101})),
         ("exact-mention", json!({"semantic_weight":4})),
     ] {
-        let request: Search = serde_json::from_value(
-            json!({"query":"database", "local":true, "intent":intent, "fusion":fusion}),
-        )
-        .unwrap();
+        let request: Search =
+            serde_json::from_value(json!({"query":"database", "intent":intent, "fusion":fusion}))
+                .unwrap();
         let result = tokio::time::timeout(
             crate::test_support::HANG_GUARD,
             server.search(Parameters(request)),
@@ -55,7 +54,7 @@ async fn invalid_fusion_overrides_bypass_busy_model_work_and_leave_paths_untouch
     );
     std::fs::write(
         root.path().join("node.toml"),
-        "version=1\nproviders={}\n[views.query]\nintent='exact-mention'\n",
+        "version=1\nproviders={}\n[views.query]\nintent='exact-mention'\n[server]\napi_url='http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='PATH'\n",
     )
     .unwrap();
     let request: Search =
@@ -72,67 +71,33 @@ async fn invalid_fusion_overrides_bypass_busy_model_work_and_leave_paths_untouch
     assert!(!models.exists());
 }
 
-#[tokio::test]
-async fn vector_overrides_reject_invalid_or_irrelevant_requests_before_model_admission() {
-    let root = tempfile::tempdir().unwrap();
-    let config = root.path().join("node.toml");
-    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
-    let server = Mash {
-        runtime: None,
-        paths: Arc::new(Paths {
-            config: Some(config),
-            db: Some(root.path().join("absent.sqlite3")),
-            models_dir: Some(root.path().join("absent-models")),
-        }),
-        gate: Arc::new(tokio::sync::Mutex::new(())),
-        model_work: Arc::new(tokio::sync::Semaphore::new(0)),
-    };
-    for (intent, local, policy) in [
-        (
-            "related-discussion",
-            false,
-            json!({"algorithm":"hnsw","ef_runtime":0}),
-        ),
-        (
-            "related-discussion",
-            false,
-            json!({"algorithm":"hnsw","ef_runtime":4097}),
-        ),
-        ("related-discussion", true, json!({"algorithm":"hnsw"})),
-        ("exact-mention", false, json!({"algorithm":"exact"})),
-        ("related-discussion", false, json!({"algorithm":"exact"})),
+#[test]
+fn removed_vector_routing_options_are_rejected_by_the_mcp_schema() {
+    for argument in [
+        json!({"local":true}),
+        json!({"shared":true}),
+        json!({"shared_vector_search":{"algorithm":"exact"}}),
+        json!({"shared_vector_search":{"algorithm":"hnsw","ef_runtime":80}}),
     ] {
-        let request = serde_json::from_value(json!({"query":"database", "intent":intent, "local":local, "shared_vector_search":policy})).unwrap();
-        let result = tokio::time::timeout(
-            crate::test_support::HANG_GUARD,
-            server.search(Parameters(request)),
-        )
-        .await
-        .unwrap();
-        assert_eq!(result.is_error, Some(true));
-        assert_eq!(result.structured_content.unwrap()["error"]["kind"], "usage");
+        let mut request = json!({"query":"database","intent":"related-discussion"});
+        request
+            .as_object_mut()
+            .unwrap()
+            .extend(argument.as_object().unwrap().clone());
+        assert!(serde_json::from_value::<Search>(request).is_err());
     }
-    for policy in [
-        json!({"algorithm":"unknown"}),
-        json!({"algorithm":"exact","ef_runtime":80}),
-    ] {
-        assert!(
-            serde_json::from_value::<Search>(
-                json!({"query":"database","shared_vector_search":policy})
-            )
-            .is_err()
-        );
-    }
-    assert!(!root.path().join("absent.sqlite3").exists());
-    assert!(!root.path().join("absent-models").exists());
 }
 
 #[tokio::test]
-async fn vector_override_checks_shared_capabilities_before_busy_model_admission() {
+async fn semantic_search_checks_service_capabilities_before_busy_model_admission() {
     let root = tempfile::tempdir().unwrap();
     let transport = crate::test_support::vector::Service::with_dense(false).await;
     let config = root.path().join("node.toml");
-    std::fs::write(&config, transport.configuration()).unwrap();
+    std::fs::write(
+        &config,
+        transport.configuration().replace("[shared]", "[server]"),
+    )
+    .unwrap();
     let server = Mash {
         runtime: None,
         paths: Arc::new(Paths {
@@ -143,7 +108,8 @@ async fn vector_override_checks_shared_capabilities_before_busy_model_admission(
         gate: Arc::new(tokio::sync::Mutex::new(())),
         model_work: Arc::new(tokio::sync::Semaphore::new(0)),
     };
-    let request = serde_json::from_value(json!({"query":"database","shared":true,"intent":"related-discussion","shared_vector_search":{"algorithm":"hnsw"}})).unwrap();
+    let request =
+        serde_json::from_value(json!({"query":"database","intent":"related-discussion"})).unwrap();
     let result = tokio::time::timeout(
         crate::test_support::HANG_GUARD,
         server.search(Parameters(request)),
@@ -153,71 +119,6 @@ async fn vector_override_checks_shared_capabilities_before_busy_model_admission(
     assert_eq!(result.structured_content.unwrap()["error"]["kind"], "usage");
     assert!(!root.path().join("absent.sqlite3").exists());
     assert!(!root.path().join("absent-models").exists());
-}
-
-#[tokio::test]
-#[ignore = "requires explicitly installed MASH_TEST_MODELS_DIR"]
-async fn mcp_protocol_forwards_vector_overrides_and_restores_omission() {
-    let root = tempfile::tempdir().unwrap();
-    let config = root.path().join("node.toml");
-    let mut transport = crate::test_support::vector::Service::new().await;
-    std::fs::write(&config, "version=1\nproviders={}\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n").unwrap();
-    let server = Mash {
-        runtime: None,
-        paths: Arc::new(Paths {
-            config: Some(config.clone()),
-            db: Some(root.path().join("unused.sqlite3")),
-            models_dir: Some(std::env::var_os("MASH_TEST_MODELS_DIR").unwrap().into()),
-        }),
-        gate: Arc::new(tokio::sync::Mutex::new(())),
-        model_work: Arc::new(tokio::sync::Semaphore::new(1)),
-    };
-    // Query inference uses installed models; no local Qdrant is required.
-    let mut storage =
-        crate::storage::Storage::open_writer(&root.path().join("unused.sqlite3")).unwrap();
-    storage.commit_writer().unwrap();
-    drop(storage);
-    let before = std::fs::read(root.path().join("unused.sqlite3")).unwrap();
-    std::fs::write(&config, transport.configuration()).unwrap();
-    let (server_io, client_io) = tokio::io::duplex(64 * 1024);
-    let task = tokio::spawn(async move { server.serve(server_io).await.unwrap() });
-    let client = ().serve(client_io).await.unwrap();
-    let service = task.await.unwrap();
-    for policy in [
-        None,
-        Some(json!({"algorithm":"hnsw","ef_runtime":80})),
-        None,
-        Some(json!({"algorithm":"exact"})),
-        None,
-    ] {
-        let mut args = json!({"query":"database","shared":true,"intent":"related-discussion","ranking":"fusion","diagnostics":true});
-        if let Some(policy) = &policy {
-            args["shared_vector_search"] = policy.clone();
-        }
-        let response = client
-            .call_tool(
-                CallToolRequestParams::new("search")
-                    .with_arguments(args.as_object().unwrap().clone()),
-            )
-            .await
-            .unwrap();
-        assert_ne!(response.is_error, Some(true), "{response:?}");
-        assert_eq!(
-            transport.received().await.get("vector_search"),
-            policy.as_ref()
-        );
-        assert_eq!(
-            response.structured_content.unwrap()["diagnostics"].get("shared_vector_override"),
-            policy.as_ref()
-        );
-    }
-    assert_eq!(
-        std::fs::read(root.path().join("unused.sqlite3")).unwrap(),
-        before
-    );
-    assert!(!root.path().join("uninstalled-models").exists());
-    client.cancel().await.unwrap();
-    service.cancel().await.unwrap();
 }
 
 fn configuration(root: &std::path::Path, constant: u16, lexical: u16) -> String {

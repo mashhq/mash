@@ -45,14 +45,9 @@ fn assert_filter_schema(tools: &[rmcp::model::Tool]) {
 )]
 async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
     let dir = tempfile::tempdir().expect("temp");
+    let backend = mash_server::test_support::Service::start(dir.path()).await;
     let config = dir.path().join("config.toml");
-    std::fs::write(
-        &config,
-        r#""version" = 1
-"providers" = {}
-"#,
-    )
-    .expect("config");
+    std::fs::write(&config, backend.configuration()).expect("config");
     let server = Mash {
         runtime: None,
         paths: Arc::new(Paths {
@@ -76,7 +71,13 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         .find(|tool| tool.name == "query_analytics")
         .unwrap();
     assert!(analytics.input_schema["properties"].get("sql").is_some());
-    assert!(analytics.input_schema["properties"].get("scope").is_some());
+    assert!(analytics.input_schema["properties"].get("nodes").is_some());
+    assert!(
+        analytics.input_schema["properties"]
+            .get("selection")
+            .is_some()
+    );
+    assert!(analytics.input_schema["properties"].get("scope").is_none());
     let analysis = tools
         .iter()
         .find(|tool| tool.name == "analyze_history")
@@ -144,7 +145,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         "typed requests are discoverable"
     );
     assert!(properties.get("sql").is_some());
-    assert!(properties.get("shared").is_some());
+    assert!(properties.get("shared").is_none());
     assert!(properties.get("node").is_some());
     let write_guard = write_gate.lock().await;
     let model_permit = model_work.acquire().await.expect("model permit");
@@ -169,15 +170,13 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             .starts_with("Mash status")
     );
     let body = status.structured_content.as_ref().unwrap().clone();
-    assert_eq!(body["ready"], false);
-    assert_eq!(
-        body["local_artifacts"],
-        json!({"metadata":"missing","lexical":"missing","dense":"missing"})
-    );
+    assert_eq!(body["ready"], true);
+    assert_eq!(body["server"]["state"], "ready");
+    assert!(body.get("local_artifacts").is_none());
     assert_eq!(status.structured_content.as_ref(), Some(&body));
     assert_eq!(body["configuration"]["loaded"], true);
     let args = json!({
-        "query":"--models-dir=untrusted", "shared":false, "intent":"related-discussion",
+        "query":"--models-dir=untrusted", "intent":"related-discussion",
         "unit":"messages", "provider":["codex", "claude-code"],
         "chat":["thread-a", "thread-b"], "after":2, "before":3
     })
@@ -198,11 +197,11 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
     );
     let body = &value["structuredContent"];
     assert_eq!(
-        body["error"]["kind"], "model",
+        body["error"]["kind"], "usage",
         "query cannot inject CLI flags"
     );
-    // Valid installation metadata with unusable inference assets proves
-    // search checks the missing index before trying to load a model.
+    // A configured lexical service can answer before any histories are uploaded.
+    // Dummy model assets must never be loaded for this request.
     let models = dir.path().join("models");
     install_test_marker(&models);
     let missing = client
@@ -212,10 +211,10 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         )
         .await
         .unwrap();
-    assert_eq!(missing.is_error, Some(true));
+    assert_ne!(missing.is_error, Some(true), "{missing:?}");
     assert_eq!(
-        missing.structured_content.as_ref().unwrap()["error"]["recommended_action"],
-        "index"
+        missing.structured_content.as_ref().unwrap()["results"],
+        json!([])
     );
     assert!(!dir.path().join("missing.sqlite3").exists());
     let args = json!({"query":"q", "unexpected":true})
@@ -236,4 +235,5 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
     client.cancel().await.expect("client shutdown");
     server.waiting().await.expect("server shutdown");
     assert!(!dir.path().join("missing.sqlite3").exists());
+    backend.cleanup().await;
 }
