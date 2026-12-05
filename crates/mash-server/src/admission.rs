@@ -162,7 +162,7 @@ mod tests {
             publish_gate.await.unwrap();
             Ok(())
         }));
-        tokio::time::timeout(crate::test_support::HANG_GUARD, started)
+        tokio::time::timeout(mash_model::test_support::HANG_GUARD, started)
             .await
             .unwrap()
             .unwrap();
@@ -174,7 +174,7 @@ mod tests {
         let report = serde_json::to_value(activity.snapshot("group", 1, 0)).unwrap();
         assert_eq!(report["active"].as_array().unwrap().len(), 1);
         release_cpu.send(()).unwrap();
-        tokio::time::timeout(crate::test_support::HANG_GUARD, cpu_finished)
+        tokio::time::timeout(mash_model::test_support::HANG_GUARD, cpu_finished)
             .await
             .unwrap()
             .unwrap();
@@ -184,7 +184,7 @@ mod tests {
         );
         release_publish.send(()).unwrap();
         let permit = tokio::time::timeout(
-            crate::test_support::HANG_GUARD,
+            mash_model::test_support::HANG_GUARD,
             capacity.clone().acquire_owned(),
         )
         .await
