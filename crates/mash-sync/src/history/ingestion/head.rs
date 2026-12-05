@@ -20,6 +20,15 @@ pub(super) async fn update(
     {
         return Ok(());
     }
+    commit(connection, identity, revision, changed).await
+}
+
+pub(in crate::history) async fn commit(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    revision: i64,
+    changed: bool,
+) -> Result<(), AppError> {
     let (instance, previous): (String, Option<Json<Head>>) =
         sqlx::query_as("SELECT instance,head FROM mash.machines WHERE group_id=$1 AND node_id=$2")
             .bind(&identity.group_id)

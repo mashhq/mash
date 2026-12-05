@@ -216,6 +216,27 @@ async fn postgres_records_mutations_replay_scope_endorsement_and_forget() {
     .await
     .unwrap();
     assert_eq!(count, 0);
+    let removed = store.forget(&identity, "chat").await.unwrap();
+    assert!(removed.forgotten);
+    assert!(
+        store
+            .get_record(
+                &identity,
+                &Get {
+                    id: successor.record_id,
+                    ..Default::default()
+                }
+            )
+            .await
+            .is_err()
+    );
+    let count: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM mash.record_evidence WHERE group_id=$1")
+            .bind(&identity.group_id)
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+    assert_eq!(count, 0);
     sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
         .bind(&identity.group_id)
         .execute(&store.pool)

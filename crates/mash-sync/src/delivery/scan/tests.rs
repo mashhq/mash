@@ -26,7 +26,6 @@ async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() 
         api_url: format!("http://{address}"),
         token_env: "PATH".into(),
         publication_redaction: crate::redaction::Policy::ON,
-        unshared: Vec::new(),
     };
     let root = tempfile::tempdir().unwrap();
     let history = root.path().join("history");

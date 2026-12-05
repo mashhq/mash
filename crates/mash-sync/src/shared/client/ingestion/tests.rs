@@ -44,7 +44,6 @@ async fn ingestion_transport_keeps_unknown_outcome_and_replays_identical_command
         api_url: format!("http://{address}"),
         token_env: "PATH".into(),
         publication_redaction: crate::redaction::Policy::ON,
-        unshared: Vec::new(),
     };
     let dir = tempfile::tempdir().unwrap();
     let mut queue = Queue::open(dir.path(), "target").unwrap();

@@ -23,9 +23,12 @@ pub(super) async fn begin(
     {
         crate::redaction::private_text(text);
     }
-    sqlx::query("INSERT INTO mash.ingestion_attempts(group_id,node_id,id,scan_id,provider,source_key,stamp,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8)")
+    let forgotten: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.tombstones WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND chat_id=$4)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&chat.id)
+        .fetch_one(&mut *connection).await.map_err(database)?;
+    sqlx::query("INSERT INTO mash.ingestion_attempts(group_id,node_id,id,scan_id,provider,source_key,stamp,metadata,chat_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(scan).bind(source.provider.as_str()).bind(&source.key)
-        .bind(Json(stamp)).bind(Json(chat)).execute(connection).await.map_err(database)?;
+        .bind(Json(stamp)).bind((!forgotten).then_some(Json(&chat))).bind(&chat.id).execute(connection).await.map_err(database)?;
     Ok(())
 }
 
@@ -50,8 +53,12 @@ pub(super) async fn messages(
             "source chunk offset does not match staged messages",
         ));
     }
+    let discarded = discarded(connection, identity, attempt).await?;
     let mut bytes = 0;
     for (index, message) in messages.iter().enumerate() {
+        if discarded {
+            continue;
+        }
         let mut message = std::borrow::Cow::Borrowed(message);
         NormalizedMessage::mask_private(&mut message);
         message.tools.validate()?;
@@ -98,6 +105,9 @@ pub(super) async fn attachment(
     data: &str,
 ) -> Result<(), AppError> {
     use base64::Engine;
+    if discarded(connection, identity, attempt).await? {
+        return Ok(());
+    }
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data)
         .map_err(|_| AppError::usage("invalid attachment encoding"))?;
@@ -135,6 +145,9 @@ pub(super) async fn lineage(
     attempt: &str,
     parents: &mash_silver::claude::Lineage,
 ) -> Result<(), AppError> {
+    if discarded(connection, identity, attempt).await? {
+        return Ok(());
+    }
     let bytes =
         serde_json::to_vec(parents).map_err(|_| AppError::internal("encode source lineage"))?;
     budget(connection, identity, attempt, bytes.len() as u64).await?;
@@ -144,4 +157,14 @@ pub(super) async fn lineage(
             .execute(&mut *connection).await.map_err(database)?;
     }
     Ok(())
+}
+
+async fn discarded(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    attempt: &str,
+) -> Result<bool, AppError> {
+    sqlx::query_scalar("SELECT metadata IS NULL FROM mash.ingestion_attempts WHERE group_id=$1 AND node_id=$2 AND id=$3")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).fetch_optional(connection).await.map_err(database)?
+        .ok_or_else(|| AppError::usage("source attempt does not exist"))
 }

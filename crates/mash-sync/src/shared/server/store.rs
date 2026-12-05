@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 mod catalog;
 mod fingerprints;
+mod forget;
 mod readiness;
 mod records;
 mod replay;

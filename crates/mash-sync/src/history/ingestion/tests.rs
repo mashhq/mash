@@ -6,11 +6,11 @@ use mash_silver::{
     ingestion::{Chat, Command, Source, Stamp},
 };
 
-fn upload(sequence: u64, command: Command) -> Upload {
+pub(super) fn upload(sequence: u64, command: Command) -> Upload {
     Upload::new("installation".into(), sequence, command).unwrap()
 }
 
-fn begin(scan: &str, attempt: &str) -> Command {
+pub(super) fn begin(scan: &str, attempt: &str) -> Command {
     Command::BeginSource {
         scan: scan.into(),
         attempt: attempt.into(),
@@ -48,7 +48,7 @@ fn begin(scan: &str, attempt: &str) -> Command {
     }
 }
 
-fn message(text: &str) -> NormalizedMessage {
+pub(super) fn message(text: &str) -> NormalizedMessage {
     NormalizedMessage {
         id: "message".into(),
         ordinal: 0,
@@ -62,7 +62,7 @@ fn message(text: &str) -> NormalizedMessage {
     }
 }
 
-fn start(scan: &str) -> Command {
+pub(super) fn start(scan: &str) -> Command {
     Command::StartScan {
         scan: scan.into(),
         provider: Provider::Codex,

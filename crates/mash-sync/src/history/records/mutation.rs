@@ -35,7 +35,7 @@ impl HistoryStore {
     }
 }
 
-pub(super) async fn bump(
+pub(in crate::history) async fn bump(
     connection: &mut PgConnection,
     identity: &Identity,
 ) -> Result<(), AppError> {
@@ -132,7 +132,7 @@ pub(super) async fn insert_evidence(
     Ok(())
 }
 
-pub(super) async fn purge(
+pub(in crate::history) async fn purge(
     connection: &mut PgConnection,
     identity: &Identity,
     id: &str,
