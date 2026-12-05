@@ -7,6 +7,7 @@ use tokio::sync::{Semaphore, SemaphorePermit};
 pub mod analytics;
 mod body;
 mod contexts;
+pub mod ingestion;
 mod query_error;
 mod revocation;
 pub(super) use contexts::read as context_batch;
