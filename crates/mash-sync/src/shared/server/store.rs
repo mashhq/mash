@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 mod analytics;
+mod archive;
 mod catalog;
 mod fingerprints;
 mod forget;
