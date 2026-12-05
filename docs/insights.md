@@ -304,6 +304,24 @@ Each runtime retains its measurement source and supporting message ID.
 Previously indexed history may need reindexing to recover newly supported fields
 from the agent's original files. Availability depends on what that agent recorded.
 
+The supported agent formats provide different metadata.
+
+| History source | Model attribution | Tool runtime evidence |
+| --- | --- | --- |
+| Claude Code | Recorded response model | Unknown when execution measurements are absent |
+| Codex | Requested model from rollout context | Explicit app-server durations or execution timestamps |
+| OpenCode | Recorded response model | Explicit execution timestamps |
+| Copilot CLI | Recorded response model | Matched tool start and completion events |
+| Copilot IDE | Requested and resolved response models | Recorded terminal and subagent durations |
+| Cursor Agent | Unknown in the inspected native format | Explicit tool execution timestamps |
+| Cursor IDE | Requested model | Explicit tool execution timestamps |
+| Antigravity | Requested and generator models | Explicit tool-step execution timestamps |
+
+Missing fields remain null, including in older imported histories. Antigravity
+model identities can include a native namespaced enum value when a model name
+is unavailable. Your next index refresh reprocesses available source histories
+when their interpretation needs updating.
+
 ## Ask an agent
 
 With Insights installed and the [Mash plugin](plugin.md) connected, ask
