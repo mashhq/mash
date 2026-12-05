@@ -10,7 +10,7 @@
 1276 crates/mash-dash/src/assistant/lookups.rs
 538 crates/mash-fleet/src/inventory.rs
 522 crates/mash-mcp/src/guidance.rs
-793 crates/mash-mcp/src/lib.rs
+790 crates/mash-mcp/src/lib.rs
 501 crates/mash-search/src/views/materialize.rs
 1136 crates/mash-search/src/views/qdrant/api.rs
 604 crates/mash-search/src/views/qdrant/views.rs
