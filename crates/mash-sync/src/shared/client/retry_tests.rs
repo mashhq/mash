@@ -16,6 +16,39 @@ struct Reply {
 }
 
 #[tokio::test]
+async fn oversized_authorization_body_is_bounded_before_stream_completion() {
+    use futures_util::StreamExt;
+    let app = Router::new().route(
+        "/freshness",
+        any(|| async {
+            let first = futures_util::stream::once(async {
+                Ok::<_, std::io::Error>("private-credential-canary".repeat(4000))
+            });
+            let body = axum::body::Body::from_stream(first.chain(futures_util::stream::pending()));
+            (StatusCode::UNAUTHORIZED, body)
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/freshness", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let error = tokio::time::timeout(
+        Duration::from_secs(2),
+        response::<Reply>(reqwest::Client::new().get(url), Endpoint::Freshness),
+    )
+    .await
+    .expect("an oversized body is refused before waiting for its end")
+    .unwrap_err();
+    assert_eq!(error.error.kind, crate::ErrorKind::SharedIndex);
+    assert!(!error.error.retryable);
+    assert!(
+        !serde_json::to_string(&error)
+            .unwrap()
+            .contains("private-credential-canary")
+    );
+    server.abort();
+}
+
+#[tokio::test]
 async fn incompatible_service_schema_is_terminal_and_omits_remote_details() {
     for (status, oversized) in [
         (StatusCode::BAD_REQUEST, false),
