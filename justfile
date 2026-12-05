@@ -245,8 +245,9 @@ lint-raycast:
 
 # Clippy over the whole workspace with warnings as errors
 [group('quality')]
-clippy:
-    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=0 cargo clippy --all-targets -- -D warnings
+[positional-arguments]
+clippy *args='--all-targets':
+    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=0 cargo clippy "$@" -- -D warnings
 
 # Rewrite formatting: rustfmt for the workspace and the desktop app, Biome in dashboard/
 [group('quality')]

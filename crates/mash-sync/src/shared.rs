@@ -17,8 +17,6 @@ mod lexical_manifest;
 pub mod manage;
 mod output;
 pub mod protocol;
-#[cfg(test)]
-use crate::views::qdrant as qdrant_index;
 use crate::views::qdrant::Settings as GroupView;
 pub mod retrieval;
 pub(crate) mod reuse;
