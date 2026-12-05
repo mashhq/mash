@@ -3595,26 +3595,10 @@
           },
           {
             "properties": {
-              "chats": {
-                "format": "uint64",
-                "minimum": 0,
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              },
               "message": {
-                "description": "What went wrong, or why search by meaning is not current.",
+                "description": "What prevented the first index from completing.",
                 "type": [
                   "string",
-                  "null"
-                ]
-              },
-              "messages": {
-                "format": "uint64",
-                "minimum": 0,
-                "type": [
-                  "integer",
                   "null"
                 ]
               },
@@ -3624,6 +3608,22 @@
               "state": {
                 "const": "finished",
                 "type": "string"
+              },
+              "unchanged_sources": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "uploaded_sources": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             },
             "required": [

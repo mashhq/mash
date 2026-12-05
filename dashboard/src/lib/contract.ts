@@ -1782,15 +1782,15 @@ export interface components {
             /** @constant */
             state: "skipped";
         } | {
-            /** Format: uint64 */
-            chats?: number | null;
-            /** @description What went wrong, or why search by meaning is not current. */
+            /** @description What prevented the first index from completing. */
             message?: string | null;
-            /** Format: uint64 */
-            messages?: number | null;
             ok: boolean;
             /** @constant */
             state: "finished";
+            /** Format: uint64 */
+            unchanged_sources?: number | null;
+            /** Format: uint64 */
+            uploaded_sources?: number | null;
         };
         /** @description An agent Mash can connect itself to through the agent's own CLI. */
         FirstRunIntegration: {
