@@ -176,7 +176,6 @@ async fn execute_operation(
 #[cfg(any(test, feature = "test-support"))]
 pub fn validate_search_request(request: &Request) -> Result<(), AppError> {
     let Operation::Search {
-        shared_vector_search,
         query,
         intent,
         limit,
@@ -185,8 +184,6 @@ pub fn validate_search_request(request: &Request) -> Result<(), AppError> {
         fusion,
         ranking,
         filters,
-        shared,
-        local,
         ..
     } = &request.operation
     else {
@@ -195,12 +192,6 @@ pub fn validate_search_request(request: &Request) -> Result<(), AppError> {
     // The node affects the resolved scope, but not syntax validation. Actual
     // execution resolves again with the current configuration and time cutoff.
     crate::views::config::Query::default().resolve(*limit, *offset, *unit)?;
-    search::validate_vector(
-        *shared_vector_search,
-        intent.unwrap_or_default(),
-        *local,
-        true,
-    )?;
     search::resolve_fusion(
         *fusion,
         intent.unwrap_or_default(),
@@ -215,8 +206,6 @@ pub fn validate_search_request(request: &Request) -> Result<(), AppError> {
         query,
         intent.unwrap_or_default(),
         filters.as_ref().clone(),
-        *shared,
-        *local,
         "local",
     )
     .map(|_| ())
@@ -273,6 +262,9 @@ async fn dispatch(
                 .map(Response::RecallRecords)
         }
         Operation::RecordMutation(request) => {
+            if !request.change.session_quotes().is_empty() {
+                indexing::run(configuration, IndexRequest::default()).await?;
+            }
             crate::shared::client::records::mutate(required_shared(configuration)?, &request)
                 .await
                 .map(Response::RecordMutation)
@@ -343,7 +335,6 @@ async fn dispatch(
             .map(Response::Index),
         Operation::Search {
             query,
-            shared_vector_search,
             intent,
             limit,
             offset,
@@ -352,14 +343,10 @@ async fn dispatch(
             ranking,
             diagnostics,
             filters,
-            shared,
-            local,
         } => search::run(
             configuration,
-            database,
             models,
             search::Input {
-                shared_vector_search,
                 query,
                 intent,
                 limit,
@@ -369,8 +356,6 @@ async fn dispatch(
                 ranking,
                 diagnostics: diagnostics || traced::keeps_diagnostics(),
                 filters: *filters,
-                shared,
-                local,
             },
         )
         .await
@@ -379,7 +364,7 @@ async fn dispatch(
             query,
             limit,
             filters,
-        } => search::live(configuration, database, query, limit, *filters)
+        } => search::live(configuration, query, limit, *filters)
             .await
             .map(Response::Search),
         Operation::ChatContext { id, context, node } | Operation::View { id, context, node } => {
