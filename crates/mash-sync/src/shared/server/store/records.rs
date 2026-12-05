@@ -5,6 +5,58 @@ use crate::{
 };
 
 impl Store {
+    pub async fn record_capture(
+        &self,
+        identity: &Identity,
+        policy: crate::records::capture::Policy,
+        input: crate::records::capture::Request,
+    ) -> Result<crate::records::capture::Response, AppError> {
+        self.history.record_capture(identity, &policy, &input).await
+    }
+
+    pub async fn record_matches(
+        &self,
+        identity: &Identity,
+        input: crate::records::matches::Request,
+    ) -> Result<crate::records::matches::Response, AppError> {
+        self.history
+            .record_matches(identity, &input, self.responses)
+            .await
+    }
+
+    pub async fn extraction_checkpoint(
+        &self,
+        identity: &Identity,
+        input: crate::records::extraction::Inspect,
+    ) -> Result<crate::records::extraction::State, AppError> {
+        self.history.extraction_checkpoint(identity, &input).await
+    }
+
+    pub async fn extract_records(
+        &self,
+        identity: &Identity,
+        input: crate::records::extraction::Request,
+    ) -> Result<crate::records::extraction::Result, AppError> {
+        let result = self.history.extract_records(identity, &input).await?;
+        let revision = self
+            .history
+            .head(identity)
+            .await?
+            .map_or(0, |head| head.revision);
+        self.events.announce_all(identity, revision, true);
+        Ok(result)
+    }
+
+    pub async fn recall_records(
+        &self,
+        identity: &Identity,
+        input: crate::records::recall::Request,
+    ) -> Result<crate::records::recall::Response, AppError> {
+        self.history
+            .recall_records(identity, &input, self.responses)
+            .await
+    }
+
     pub async fn mutate_record(
         &self,
         identity: &Identity,
