@@ -1,4 +1,5 @@
 use super::scans;
+use crate::history::value::JsonText;
 use crate::{AppError, history::database, shared::server::Identity};
 use mash_silver::{
     NormalizedMessage,
@@ -28,7 +29,7 @@ pub(super) async fn begin(
         .fetch_one(&mut *connection).await.map_err(database)?;
     sqlx::query("INSERT INTO mash.ingestion_attempts(group_id,node_id,id,scan_id,provider,source_key,stamp,metadata,chat_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(scan).bind(source.provider.as_str()).bind(&source.key)
-        .bind(Json(stamp)).bind((!forgotten).then_some(Json(&chat))).bind(&chat.id).execute(connection).await.map_err(database)?;
+        .bind(Json(stamp)).bind((!forgotten).then_some(JsonText(&chat))).bind(&chat.id).execute(connection).await.map_err(database)?;
     Ok(())
 }
 
@@ -68,10 +69,10 @@ pub(super) async fn messages(
         let encoded = serde_json::to_vec(&message)
             .map_err(|_| AppError::internal("encode source message"))?;
         bytes += encoded.len() as u64;
-        sqlx::query("INSERT INTO mash.ingestion_messages(group_id,node_id,attempt_id,ordinal,message_id,message) VALUES($1,$2,$3,$4,$5,$6)")
+        sqlx::query("INSERT INTO mash.ingestion_messages(group_id,node_id,attempt_id,ordinal,message_id,message,attachment_digests) VALUES($1,$2,$3,$4,$5,$6,$7)")
             .bind(&identity.group_id).bind(&identity.node_id).bind(attempt)
             .bind(i64::try_from(offset + index as u64).map_err(|_| AppError::usage("source offset exhausted"))?)
-            .bind(&message.id).bind(Json(&message)).execute(&mut *connection).await.map_err(database)?;
+            .bind(&message.id).bind(JsonText(&message)).bind(crate::history::value::attachment_digests(&message)).execute(&mut *connection).await.map_err(database)?;
     }
     budget(connection, identity, attempt, bytes).await?;
     sqlx::query("UPDATE mash.ingestion_attempts SET messages=messages+$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")

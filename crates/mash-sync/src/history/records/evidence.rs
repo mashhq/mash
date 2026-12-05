@@ -4,9 +4,12 @@ use super::{AppError, Identity, PgConnection, database, records};
 struct Source {
     id: String,
     chat_id: String,
+    #[sqlx(try_from = "crate::history::value::Utf8")]
     content: String,
     role: String,
+    #[sqlx(try_from = "crate::history::value::OptionalUtf8")]
     repository: Option<String>,
+    #[sqlx(try_from = "crate::history::value::OptionalUtf8")]
     project: Option<String>,
 }
 
@@ -128,8 +131,8 @@ async fn resolve(
         .first()
         .ok_or_else(|| records::conflict("cited session has not been indexed"))?;
     let role = (citation.purpose == records::EvidenceUse::Endorsement).then_some("user");
-    sqlx::query_scalar("SELECT id FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND strpos(CASE WHEN $5::text IS NULL THEN content ELSE projection END,$4)>0 AND ($5::text IS NULL OR role=$5) ORDER BY ordinal DESC LIMIT 1")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(chat).bind(&citation.quote).bind(role)
+    sqlx::query_scalar("SELECT id FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND position($4 IN CASE WHEN $5::text IS NULL THEN content ELSE projection END)>0 AND ($5::text IS NULL OR role=$5) ORDER BY ordinal DESC LIMIT 1")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(chat).bind(citation.quote.as_bytes()).bind(role)
         .fetch_optional(connection).await.map_err(database)?
         .ok_or_else(||records::conflict("quote was not found in that session; copy the exact words from a message"))
 }

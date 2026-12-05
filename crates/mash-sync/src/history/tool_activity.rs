@@ -13,6 +13,7 @@ struct Message {
     turn_id: Option<String>,
     ordinal: i64,
     context_parent: Option<String>,
+    #[sqlx(try_from = "super::value::Utf8")]
     content: String,
     tools: Json<crate::tools::Activity>,
 }
@@ -70,7 +71,7 @@ async fn read(
             None
         };
         activity.validate()?;
-        activity.map_strings(|text| Policy::ON.text(text));
+        activity.map_strings(|text| super::value::analytical(&Policy::ON.text(text)));
         activity.model = None;
         for call in &mut activity.tool_calls {
             call.input = None;
