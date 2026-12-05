@@ -1,5 +1,51 @@
 use super::*;
 
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_archive_rejects_missing_memory_evidence_and_dangling_receipts_atomically() {
+    let (store, source, target, dir) = fixture().await;
+    populate(&store, &source).await;
+    let path = dir.path().join("source.ndjson");
+    store.export_archive(&source, &path).await.unwrap();
+    let original = tokio::fs::read_to_string(path).await.unwrap();
+    for remove_evidence in [true, false] {
+        let path = dir.path().join(format!("invalid-{remove_evidence}.ndjson"));
+        let mut writer =
+            super::super::format::Writer::new(tokio::fs::File::create(&path).await.unwrap());
+        for line in original.lines() {
+            let mut frame: super::super::format::Frame = serde_json::from_str(line).unwrap();
+            match &mut frame {
+                super::super::format::Frame::End { .. } => continue,
+                super::super::format::Frame::Memory {
+                    row: records::transfer::Row::Evidence { .. },
+                } if remove_evidence => continue,
+                super::super::format::Frame::Memory {
+                    row: records::transfer::Row::Operation { result, .. },
+                } if !remove_evidence => result.record_id = "missing-record".into(),
+                _ => {}
+            }
+            writer.write(&frame).await.unwrap();
+        }
+        let manifest = writer.finish().await.unwrap();
+        assert!(
+            store
+                .import_archive(
+                    &target,
+                    &protocol::Import {
+                        operation_id: "restore".into(),
+                        digest: manifest.digest
+                    },
+                    &path
+                )
+                .await
+                .is_err()
+        );
+        assert_eq!(store.counts(&target).await.unwrap().messages, 0);
+        assert!(store.head(&target).await.unwrap().is_none());
+    }
+    clean(&store, &target).await;
+}
+
 async fn mutate(
     store: &HistoryStore,
     identity: &Identity,

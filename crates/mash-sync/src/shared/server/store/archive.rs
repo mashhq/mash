@@ -23,8 +23,9 @@ impl Store {
         self.views.views_configuration(identity).await?;
         let before = self.head_revision(identity).await?;
         let receipt = self.history.import_archive(identity, request, path).await?;
-        if receipt.revision != before {
-            self.events.announce_all(identity, receipt.revision, true);
+        let revision = self.head_revision(identity).await?;
+        if revision != before {
+            self.events.announce_all(identity, revision, true);
         }
         if !self.views_current(identity).await? {
             self.refresh_search(identity).await?;
