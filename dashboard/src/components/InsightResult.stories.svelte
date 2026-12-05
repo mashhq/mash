@@ -1,6 +1,6 @@
 <script module lang="ts">
 import { defineMeta } from "@storybook/addon-svelte-csf";
-import { insightResult } from "../stories/fixtures";
+import { distributionResults, insightResult } from "../stories/fixtures";
 import InsightResult from "./InsightResult.svelte";
 
 const { Story } = defineMeta({
@@ -9,6 +9,9 @@ const { Story } = defineMeta({
   args: { result: insightResult },
 });
 </script>
+<Story name="Histogram result" args={{ result: distributionResults.histogram, onsave: () => {} }} />
+<Story name="Pie result" args={{ result: distributionResults.pie, onsave: () => {} }} />
+<Story name="Horizontal result" args={{ result: distributionResults.horizontal, onsave: () => {} }} />
 <Story name="Chart" />
 <Story name="Hidden legend" args={{ showLegend: false }} />
 <Story name="Table" args={{ result: { ...insightResult, visualization: null } }} />

@@ -1,0 +1,86 @@
+import { isAgent } from "./api";
+import { list, object, text } from "./insights";
+import type { Agent } from "./types";
+
+interface ChatRef {
+  readonly source_id: string;
+  readonly chat_id: string;
+}
+export interface SnapshotScope {
+  readonly chats?: readonly ChatRef[] | null;
+  readonly turns?: readonly (ChatRef & { readonly turn_id: string })[] | null;
+  readonly start?: number | null;
+  readonly end?: number | null;
+  readonly projects?: readonly string[] | null;
+  readonly agents?: readonly Agent[] | null;
+  readonly sources?: readonly string[] | null;
+  readonly exclude_subagents?: boolean;
+}
+
+function epoch(value: unknown): number | null {
+  if (value === null) return null;
+  if (typeof value !== "number" || !Number.isSafeInteger(value))
+    throw new Error("Mash returned an invalid snapshot timestamp.");
+  return value;
+}
+function reference(value: unknown): ChatRef {
+  const row = object(value);
+  return { source_id: text(row.source_id), chat_id: text(row.chat_id) };
+}
+function agent(value: unknown): Agent {
+  const name = text(value);
+  if (!isAgent(name)) throw new Error("Mash returned an unsupported snapshot agent.");
+  return name;
+}
+
+export function parseSnapshotScope(value: unknown): SnapshotScope | null {
+  if (value == null) return null;
+  const row = object(value);
+  const fields = [
+    "chats",
+    "turns",
+    "start",
+    "end",
+    "projects",
+    "agents",
+    "sources",
+    "exclude_subagents",
+  ];
+  if (Object.keys(row).some((key) => !fields.includes(key)))
+    throw new Error("This snapshot selection requires a newer dashboard.");
+  if (row.chats != null && row.turns != null)
+    throw new Error("Mash returned both chat and turn snapshot selections.");
+  if (row.exclude_subagents !== undefined && typeof row.exclude_subagents !== "boolean")
+    throw new Error("Mash returned an invalid subagent selection.");
+  const scope: SnapshotScope = {
+    ...(row.chats === undefined
+      ? {}
+      : { chats: row.chats === null ? null : list(row.chats).map(reference) }),
+    ...(row.turns === undefined
+      ? {}
+      : {
+          turns:
+            row.turns === null
+              ? null
+              : list(row.turns).map((value) => ({
+                  ...reference(value),
+                  turn_id: text(object(value).turn_id),
+                })),
+        }),
+    ...(row.start === undefined ? {} : { start: epoch(row.start) }),
+    ...(row.end === undefined ? {} : { end: epoch(row.end) }),
+    ...(row.projects === undefined
+      ? {}
+      : { projects: row.projects === null ? null : list(row.projects).map(text) }),
+    ...(row.agents === undefined
+      ? {}
+      : { agents: row.agents === null ? null : list(row.agents).map(agent) }),
+    ...(row.sources === undefined
+      ? {}
+      : { sources: row.sources === null ? null : list(row.sources).map(text) }),
+    ...(row.exclude_subagents === undefined ? {} : { exclude_subagents: row.exclude_subagents }),
+  };
+  if (scope.start != null && scope.end != null && scope.start >= scope.end)
+    throw new Error("Mash returned an invalid snapshot date range.");
+  return scope;
+}

@@ -1189,6 +1189,18 @@
       "Chart": {
         "additionalProperties": false,
         "properties": {
+          "bins": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 201,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "color": {
             "type": [
               "string",
@@ -1222,9 +1234,45 @@
               }
             ]
           },
+          "normalize": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChartNormalization"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "orientation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChartOrientation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overflow": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "title": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "tooltip": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": [
+              "array",
               "null"
             ]
           },
@@ -1242,14 +1290,30 @@
               "null"
             ]
           },
+          "x_title": {
+            "maxLength": 256,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "y": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "y_title": {
+            "maxLength": 256,
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "type",
-          "x",
-          "y"
+          "x"
         ],
         "type": "object"
       },
@@ -1262,13 +1326,29 @@
           "heatmap",
           "stacked_bar",
           "wordcloud",
-          "range_bar"
+          "range_bar",
+          "pie",
+          "donut",
+          "histogram"
         ],
         "type": "string"
       },
       "ChartLayout": {
         "enum": [
           "regions"
+        ],
+        "type": "string"
+      },
+      "ChartNormalization": {
+        "enum": [
+          "within_color"
+        ],
+        "type": "string"
+      },
+      "ChartOrientation": {
+        "enum": [
+          "vertical",
+          "horizontal"
         ],
         "type": "string"
       },

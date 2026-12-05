@@ -1,0 +1,849 @@
+{
+  "pie": {
+    "columns": [
+      {
+        "name": "agent",
+        "type": "VARCHAR"
+      },
+      {
+        "name": "messages",
+        "type": "BIGINT"
+      }
+    ],
+    "rows": [["codex", 60], ["claude-code", 40]],
+    "truncated": false,
+    "provenance": {
+      "snapshot_id": "synthetic-distributions",
+      "sources": [],
+      "sql": "SELECT demo_chart_values",
+      "parameters": {},
+      "executed_at": "2026-11-20T12:00:00Z"
+    },
+    "visualization": {
+      "type": "pie",
+      "x": "agent",
+      "y": "messages",
+      "x_end": null,
+      "color": null,
+      "color_domain": null,
+      "title": "Prompting by agent",
+      "facet": null,
+      "layout": null,
+      "orientation": "vertical",
+      "tooltip": null,
+      "bins": null,
+      "overflow": false,
+      "normalize": null,
+      "x_title": null,
+      "y_title": null
+    },
+    "vega_lite": {
+      "$schema": "https://vega.github.io/schema/vega-lite/v6.4.1.json",
+      "data": {
+        "values": [
+          {
+            "agent": "codex",
+            "messages": 60,
+            "__mash_share": 0.6,
+            "__mash_row": 0
+          },
+          {
+            "agent": "claude-code",
+            "messages": 40,
+            "__mash_share": 0.4,
+            "__mash_row": 1
+          }
+        ],
+        "name": "mash"
+      },
+      "mark": {
+        "type": "arc",
+        "innerRadius": 0,
+        "stroke": "#141311",
+        "strokeWidth": 2
+      },
+      "config": {
+        "axis": {
+          "domain": false,
+          "gridColor": "#38352e",
+          "labelColor": "#e2ddd2",
+          "labelExpr": "({\"claude-code\":\"Claude Code\",\"codex\":\"Codex\",\"opencode\":\"OpenCode\",\"copilot\":\"GitHub Copilot\",\"cursor\":\"Cursor\",\"antigravity\":\"Antigravity\"})[datum.label] || datum.label",
+          "labelFontSize": 12,
+          "tickColor": "#38352e",
+          "titleColor": "#f3efe6",
+          "titleFontSize": 13,
+          "titlePadding": 16
+        },
+        "background": "#141311",
+        "bar": {
+          "cornerRadiusEnd": 3
+        },
+        "font": "sans-serif",
+        "legend": {
+          "columns": 2,
+          "labelColor": "#e2ddd2",
+          "labelFontSize": 12,
+          "labelLimit": 280,
+          "orient": "bottom",
+          "titleColor": "#f3efe6"
+        },
+        "line": {
+          "strokeWidth": 2.5
+        },
+        "mark": {
+          "color": "#f0be3c"
+        },
+        "padding": 20,
+        "range": {
+          "category": [
+            "#f0be3c",
+            "#85b8cc",
+            "#bb9ad7",
+            "#83b398",
+            "#df9b7c",
+            "#cf9ab6",
+            "#c4c0af",
+            "#629da3"
+          ]
+        },
+        "title": {
+          "anchor": "start",
+          "color": "#f3efe6",
+          "fontSize": 20,
+          "offset": 24
+        },
+        "view": {
+          "stroke": null
+        }
+      },
+      "encoding": {
+        "color": {
+          "field": "agent",
+          "legend": {
+            "labelExpr": "({\"claude-code\":\"Claude Code\",\"codex\":\"Codex\",\"opencode\":\"OpenCode\",\"copilot\":\"GitHub Copilot\",\"cursor\":\"Cursor\",\"antigravity\":\"Antigravity\"})[datum.label] || datum.label"
+          },
+          "sort": null,
+          "title": "agent",
+          "type": "nominal"
+        },
+        "order": {
+          "field": "__mash_row",
+          "type": "quantitative"
+        },
+        "theta": {
+          "field": "messages",
+          "stack": true,
+          "type": "quantitative"
+        },
+        "tooltip": [
+          {
+            "field": "agent",
+            "title": "agent",
+            "type": "nominal"
+          },
+          {
+            "field": "messages",
+            "title": "messages",
+            "type": "quantitative"
+          },
+          {
+            "field": "__mash_share",
+            "format": ".1%",
+            "title": "Share",
+            "type": "quantitative"
+          }
+        ]
+      },
+      "height": 360,
+      "title": "Prompting by agent",
+      "usermeta": {
+        "mash.insights": {
+          "snapshot_id": "synthetic-distributions",
+          "sources": [],
+          "sql": "SELECT demo_chart_values",
+          "parameters": {},
+          "executed_at": "2026-11-20T12:00:00Z"
+        },
+        "mash.chart": {
+          "definition": {
+            "type": "pie",
+            "x": "agent",
+            "y": "messages",
+            "x_end": null,
+            "color": null,
+            "color_domain": null,
+            "title": "Prompting by agent",
+            "facet": null,
+            "layout": null,
+            "orientation": "vertical",
+            "tooltip": null,
+            "bins": null,
+            "overflow": false,
+            "normalize": null,
+            "x_title": null,
+            "y_title": null
+          },
+          "truncated": false
+        }
+      },
+      "width": 640
+    },
+    "vega": null,
+    "warnings": []
+  },
+  "donut": {
+    "columns": [
+      {
+        "name": "agent",
+        "type": "VARCHAR"
+      },
+      {
+        "name": "messages",
+        "type": "BIGINT"
+      }
+    ],
+    "rows": [["codex", 60], ["claude-code", 40]],
+    "truncated": false,
+    "provenance": {
+      "snapshot_id": "synthetic-distributions",
+      "sources": [],
+      "sql": "SELECT demo_chart_values",
+      "parameters": {},
+      "executed_at": "2026-11-20T12:00:00Z"
+    },
+    "visualization": {
+      "type": "donut",
+      "x": "agent",
+      "y": "messages",
+      "x_end": null,
+      "color": null,
+      "color_domain": null,
+      "title": "Prompting by agent",
+      "facet": null,
+      "layout": null,
+      "orientation": "vertical",
+      "tooltip": null,
+      "bins": null,
+      "overflow": false,
+      "normalize": null,
+      "x_title": null,
+      "y_title": null
+    },
+    "vega_lite": {
+      "$schema": "https://vega.github.io/schema/vega-lite/v6.4.1.json",
+      "data": {
+        "values": [
+          {
+            "agent": "codex",
+            "messages": 60,
+            "__mash_share": 0.6,
+            "__mash_row": 0
+          },
+          {
+            "agent": "claude-code",
+            "messages": 40,
+            "__mash_share": 0.4,
+            "__mash_row": 1
+          }
+        ],
+        "name": "mash"
+      },
+      "mark": {
+        "type": "arc",
+        "innerRadius": 85,
+        "stroke": "#141311",
+        "strokeWidth": 2
+      },
+      "config": {
+        "axis": {
+          "domain": false,
+          "gridColor": "#38352e",
+          "labelColor": "#e2ddd2",
+          "labelExpr": "({\"claude-code\":\"Claude Code\",\"codex\":\"Codex\",\"opencode\":\"OpenCode\",\"copilot\":\"GitHub Copilot\",\"cursor\":\"Cursor\",\"antigravity\":\"Antigravity\"})[datum.label] || datum.label",
+          "labelFontSize": 12,
+          "tickColor": "#38352e",
+          "titleColor": "#f3efe6",
+          "titleFontSize": 13,
+          "titlePadding": 16
+        },
+        "background": "#141311",
+        "bar": {
+          "cornerRadiusEnd": 3
+        },
+        "font": "sans-serif",
+        "legend": {
+          "columns": 2,
+          "labelColor": "#e2ddd2",
+          "labelFontSize": 12,
+          "labelLimit": 280,
+          "orient": "bottom",
+          "titleColor": "#f3efe6"
+        },
+        "line": {
+          "strokeWidth": 2.5
+        },
+        "mark": {
+          "color": "#f0be3c"
+        },
+        "padding": 20,
+        "range": {
+          "category": [
+            "#f0be3c",
+            "#85b8cc",
+            "#bb9ad7",
+            "#83b398",
+            "#df9b7c",
+            "#cf9ab6",
+            "#c4c0af",
+            "#629da3"
+          ]
+        },
+        "title": {
+          "anchor": "start",
+          "color": "#f3efe6",
+          "fontSize": 20,
+          "offset": 24
+        },
+        "view": {
+          "stroke": null
+        }
+      },
+      "encoding": {
+        "color": {
+          "field": "agent",
+          "legend": {
+            "labelExpr": "({\"claude-code\":\"Claude Code\",\"codex\":\"Codex\",\"opencode\":\"OpenCode\",\"copilot\":\"GitHub Copilot\",\"cursor\":\"Cursor\",\"antigravity\":\"Antigravity\"})[datum.label] || datum.label"
+          },
+          "sort": null,
+          "title": "agent",
+          "type": "nominal"
+        },
+        "order": {
+          "field": "__mash_row",
+          "type": "quantitative"
+        },
+        "theta": {
+          "field": "messages",
+          "stack": true,
+          "type": "quantitative"
+        },
+        "tooltip": [
+          {
+            "field": "agent",
+            "title": "agent",
+            "type": "nominal"
+          },
+          {
+            "field": "messages",
+            "title": "messages",
+            "type": "quantitative"
+          },
+          {
+            "field": "__mash_share",
+            "format": ".1%",
+            "title": "Share",
+            "type": "quantitative"
+          }
+        ]
+      },
+      "height": 360,
+      "title": "Prompting by agent",
+      "usermeta": {
+        "mash.insights": {
+          "snapshot_id": "synthetic-distributions",
+          "sources": [],
+          "sql": "SELECT demo_chart_values",
+          "parameters": {},
+          "executed_at": "2026-11-20T12:00:00Z"
+        },
+        "mash.chart": {
+          "definition": {
+            "type": "donut",
+            "x": "agent",
+            "y": "messages",
+            "x_end": null,
+            "color": null,
+            "color_domain": null,
+            "title": "Prompting by agent",
+            "facet": null,
+            "layout": null,
+            "orientation": "vertical",
+            "tooltip": null,
+            "bins": null,
+            "overflow": false,
+            "normalize": null,
+            "x_title": null,
+            "y_title": null
+          },
+          "truncated": false
+        }
+      },
+      "width": 640
+    },
+    "vega": null,
+    "warnings": []
+  },
+  "histogram": {
+    "columns": [
+      {
+        "name": "agent",
+        "type": "VARCHAR"
+      },
+      {
+        "name": "minutes",
+        "type": "DOUBLE"
+      }
+    ],
+    "rows": [
+      ["codex", 1],
+      ["codex", 5],
+      ["codex", 10],
+      ["claude-code", 2],
+      ["claude-code", 20],
+      ["claude-code", null]
+    ],
+    "truncated": false,
+    "provenance": {
+      "snapshot_id": "synthetic-distributions",
+      "sources": [],
+      "sql": "SELECT demo_chart_values",
+      "parameters": {},
+      "executed_at": "2026-11-20T12:00:00Z"
+    },
+    "visualization": {
+      "type": "histogram",
+      "x": "minutes",
+      "y": null,
+      "x_end": null,
+      "color": "agent",
+      "color_domain": null,
+      "title": "Recorded chat spans",
+      "facet": null,
+      "layout": null,
+      "orientation": "vertical",
+      "tooltip": null,
+      "bins": [0.0, 5.0, 15.0],
+      "overflow": true,
+      "normalize": "within_color",
+      "x_title": null,
+      "y_title": null
+    },
+    "vega_lite": {
+      "$schema": "https://vega.github.io/schema/vega-lite/v6.4.1.json",
+      "data": {
+        "values": [
+          {
+            "__mash_bin": "< 0",
+            "__mash_bin_order": 0,
+            "__mash_count": 0,
+            "__mash_total": 3,
+            "__mash_missing": 0,
+            "__mash_share": 0.0,
+            "__mash_group": "codex",
+            "__mash_row": 0
+          },
+          {
+            "__mash_bin": "[0, 5)",
+            "__mash_bin_order": 1,
+            "__mash_count": 1,
+            "__mash_total": 3,
+            "__mash_missing": 0,
+            "__mash_share": 0.3333333333333333,
+            "__mash_group": "codex",
+            "__mash_row": 1
+          },
+          {
+            "__mash_bin": "[5, 15]",
+            "__mash_bin_order": 2,
+            "__mash_count": 2,
+            "__mash_total": 3,
+            "__mash_missing": 0,
+            "__mash_share": 0.6666666666666666,
+            "__mash_group": "codex",
+            "__mash_row": 2
+          },
+          {
+            "__mash_bin": "> 15",
+            "__mash_bin_order": 3,
+            "__mash_count": 0,
+            "__mash_total": 3,
+            "__mash_missing": 0,
+            "__mash_share": 0.0,
+            "__mash_group": "codex",
+            "__mash_row": 3
+          },
+          {
+            "__mash_bin": "< 0",
+            "__mash_bin_order": 0,
+            "__mash_count": 0,
+            "__mash_total": 2,
+            "__mash_missing": 1,
+            "__mash_share": 0.0,
+            "__mash_group": "claude-code",
+            "__mash_row": 4
+          },
+          {
+            "__mash_bin": "[0, 5)",
+            "__mash_bin_order": 1,
+            "__mash_count": 1,
+            "__mash_total": 2,
+            "__mash_missing": 1,
+            "__mash_share": 0.5,
+            "__mash_group": "claude-code",
+            "__mash_row": 5
+          },
+          {
+            "__mash_bin": "[5, 15]",
+            "__mash_bin_order": 2,
+            "__mash_count": 0,
+            "__mash_total": 2,
+            "__mash_missing": 1,
+            "__mash_share": 0.0,
+            "__mash_group": "claude-code",
+            "__mash_row": 6
+          },
+          {
+            "__mash_bin": "> 15",
+            "__mash_bin_order": 3,
+            "__mash_count": 1,
+            "__mash_total": 2,
+            "__mash_missing": 1,
+            "__mash_share": 0.5,
+            "__mash_group": "claude-code",
+            "__mash_row": 7
+          }
+        ],
+        "name": "mash"
+      },
+      "mark": {
+        "type": "bar"
+      },
+      "config": {
+        "axis": {
+          "domain": false,
+          "gridColor": "#38352e",
+          "labelColor": "#e2ddd2",
+          "labelExpr": "({\"claude-code\":\"Claude Code\",\"codex\":\"Codex\",\"opencode\":\"OpenCode\",\"copilot\":\"GitHub Copilot\",\"cursor\":\"Cursor\",\"antigravity\":\"Antigravity\"})[datum.label] || datum.label",
+          "labelFontSize": 12,
+          "tickColor": "#38352e",
+          "titleColor": "#f3efe6",
+          "titleFontSize": 13,
+          "titlePadding": 16
+        },
+        "background": "#141311",
+        "bar": {
+          "cornerRadiusEnd": 3
+        },
+        "font": "sans-serif",
+        "legend": {
+          "columns": 2,
+          "labelColor": "#e2ddd2",
+          "labelFontSize": 12,
+          "labelLimit": 280,
+          "orient": "bottom",
+          "titleColor": "#f3efe6"
+        },
+        "line": {
+          "strokeWidth": 2.5
+        },
+        "mark": {
+          "color": "#f0be3c"
+        },
+        "padding": 20,
+        "range": {
+          "category": [
+            "#f0be3c",
+            "#85b8cc",
+            "#bb9ad7",
+            "#83b398",
+            "#df9b7c",
+            "#cf9ab6",
+            "#c4c0af",
+            "#629da3"
+          ]
+        },
+        "title": {
+          "anchor": "start",
+          "color": "#f3efe6",
+          "fontSize": 20,
+          "offset": 24
+        },
+        "view": {
+          "stroke": null
+        }
+      },
+      "encoding": {
+        "color": {
+          "field": "__mash_group",
+          "legend": {
+            "labelExpr": "({\"claude-code\":\"Claude Code\",\"codex\":\"Codex\",\"opencode\":\"OpenCode\",\"copilot\":\"GitHub Copilot\",\"cursor\":\"Cursor\",\"antigravity\":\"Antigravity\"})[datum.label] || datum.label"
+          },
+          "title": "agent",
+          "type": "nominal"
+        },
+        "tooltip": [
+          {
+            "field": "__mash_group",
+            "title": "agent",
+            "type": "nominal"
+          },
+          {
+            "field": "__mash_bin",
+            "title": "minutes",
+            "type": "nominal"
+          },
+          {
+            "field": "__mash_count",
+            "format": ",",
+            "title": "Count",
+            "type": "quantitative"
+          },
+          {
+            "field": "__mash_total",
+            "format": ",",
+            "title": "Group observations",
+            "type": "quantitative"
+          },
+          {
+            "field": "__mash_share",
+            "format": ".1%",
+            "title": "Share within group",
+            "type": "quantitative"
+          },
+          {
+            "field": "__mash_missing",
+            "format": ",",
+            "title": "Missing observations",
+            "type": "quantitative"
+          }
+        ],
+        "x": {
+          "axis": {
+            "labelAngle": -35,
+            "labelOverlap": "greedy"
+          },
+          "field": "__mash_bin",
+          "sort": null,
+          "title": "minutes",
+          "type": "ordinal"
+        },
+        "xOffset": {
+          "field": "__mash_group",
+          "sort": null,
+          "type": "nominal"
+        },
+        "y": {
+          "axis": {
+            "format": ".0%"
+          },
+          "field": "__mash_share",
+          "scale": {
+            "domain": [0, 1]
+          },
+          "stack": null,
+          "title": "Share within group",
+          "type": "quantitative"
+        }
+      },
+      "height": 360,
+      "title": "Recorded chat spans",
+      "usermeta": {
+        "mash.insights": {
+          "snapshot_id": "synthetic-distributions",
+          "sources": [],
+          "sql": "SELECT demo_chart_values",
+          "parameters": {},
+          "executed_at": "2026-11-20T12:00:00Z"
+        },
+        "mash.chart": {
+          "definition": {
+            "type": "histogram",
+            "x": "minutes",
+            "y": null,
+            "x_end": null,
+            "color": "agent",
+            "color_domain": null,
+            "title": "Recorded chat spans",
+            "facet": null,
+            "layout": null,
+            "orientation": "vertical",
+            "tooltip": null,
+            "bins": [0.0, 5.0, 15.0],
+            "overflow": true,
+            "normalize": "within_color",
+            "x_title": null,
+            "y_title": null
+          },
+          "truncated": false
+        }
+      },
+      "width": 640
+    },
+    "vega": null,
+    "warnings": []
+  },
+  "horizontal": {
+    "columns": [
+      {
+        "name": "agent_machine",
+        "type": "VARCHAR"
+      },
+      {
+        "name": "messages",
+        "type": "BIGINT"
+      }
+    ],
+    "rows": [["Codex × Laptop", 60], ["Claude Code × Workstation", 40]],
+    "truncated": false,
+    "provenance": {
+      "snapshot_id": "synthetic-distributions",
+      "sources": [],
+      "sql": "SELECT demo_chart_values",
+      "parameters": {},
+      "executed_at": "2026-11-20T12:00:00Z"
+    },
+    "visualization": {
+      "type": "bar",
+      "x": "messages",
+      "y": "agent_machine",
+      "x_end": null,
+      "color": null,
+      "color_domain": null,
+      "title": "Prompting by agent and machine",
+      "facet": null,
+      "layout": null,
+      "orientation": "horizontal",
+      "tooltip": ["agent_machine", "messages"],
+      "bins": null,
+      "overflow": false,
+      "normalize": null,
+      "x_title": "User messages",
+      "y_title": "Agent and machine"
+    },
+    "vega_lite": {
+      "$schema": "https://vega.github.io/schema/vega-lite/v6.4.1.json",
+      "data": {
+        "values": [
+          {
+            "agent_machine": "Codex × Laptop",
+            "messages": 60,
+            "__mash_row": 0
+          },
+          {
+            "agent_machine": "Claude Code × Workstation",
+            "messages": 40,
+            "__mash_row": 1
+          }
+        ],
+        "name": "mash"
+      },
+      "mark": {
+        "type": "bar",
+        "orient": "horizontal",
+        "tooltip": true
+      },
+      "config": {
+        "axis": {
+          "domain": false,
+          "gridColor": "#38352e",
+          "labelColor": "#e2ddd2",
+          "labelExpr": "({\"claude-code\":\"Claude Code\",\"codex\":\"Codex\",\"opencode\":\"OpenCode\",\"copilot\":\"GitHub Copilot\",\"cursor\":\"Cursor\",\"antigravity\":\"Antigravity\"})[datum.label] || datum.label",
+          "labelFontSize": 12,
+          "tickColor": "#38352e",
+          "titleColor": "#f3efe6",
+          "titleFontSize": 13,
+          "titlePadding": 16
+        },
+        "background": "#141311",
+        "bar": {
+          "cornerRadiusEnd": 3
+        },
+        "font": "sans-serif",
+        "legend": {
+          "columns": 2,
+          "labelColor": "#e2ddd2",
+          "labelFontSize": 12,
+          "labelLimit": 280,
+          "orient": "bottom",
+          "titleColor": "#f3efe6"
+        },
+        "line": {
+          "strokeWidth": 2.5
+        },
+        "mark": {
+          "color": "#f0be3c"
+        },
+        "padding": 20,
+        "range": {
+          "category": [
+            "#f0be3c",
+            "#85b8cc",
+            "#bb9ad7",
+            "#83b398",
+            "#df9b7c",
+            "#cf9ab6",
+            "#c4c0af",
+            "#629da3"
+          ]
+        },
+        "title": {
+          "anchor": "start",
+          "color": "#f3efe6",
+          "fontSize": 20,
+          "offset": 24
+        },
+        "view": {
+          "stroke": null
+        }
+      },
+      "encoding": {
+        "tooltip": [
+          {
+            "field": "agent_machine",
+            "title": "agent machine",
+            "type": "nominal"
+          },
+          {
+            "field": "messages",
+            "title": "messages",
+            "type": "quantitative"
+          }
+        ],
+        "x": {
+          "field": "messages",
+          "stack": null,
+          "title": "User messages",
+          "type": "quantitative"
+        },
+        "y": {
+          "axis": {
+            "labelAngle": 0,
+            "labelLimit": 160,
+            "labelOverlap": "greedy"
+          },
+          "field": "agent_machine",
+          "sort": null,
+          "stack": null,
+          "title": "Agent and machine",
+          "type": "nominal"
+        }
+      },
+      "height": {
+        "step": 26
+      },
+      "title": "Prompting by agent and machine",
+      "usermeta": {
+        "mash.insights": {
+          "snapshot_id": "synthetic-distributions",
+          "sources": [],
+          "sql": "SELECT demo_chart_values",
+          "parameters": {},
+          "executed_at": "2026-11-20T12:00:00Z"
+        }
+      },
+      "width": 640
+    },
+    "vega": null,
+    "warnings": []
+  }
+}

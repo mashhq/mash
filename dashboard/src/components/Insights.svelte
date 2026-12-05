@@ -130,8 +130,9 @@ function save(settings: ChartSettings): void {
   saving = {
     scope,
     sql: displayed.provenance.sql,
+    ...(displayed.provenance.scope === undefined ? {} : { selection: displayed.provenance.scope }),
     parameters: displayed.provenance.parameters,
-    chart: {
+    chart: settings.chart ?? {
       type: settings.kind,
       x: settings.x,
       y: settings.y,

@@ -1,6 +1,38 @@
 use super::*;
 
 #[test]
+fn analytics_distribution_chart_contract_and_invalid_options() {
+    for chart in [
+        serde_json::json!({"type":"pie","x":"agent","y":"messages"}),
+        serde_json::json!({"type":"donut","x":"agent","y":"messages"}),
+        serde_json::json!({"type":"bar","x":"seconds","y":"tool", "orientation":"horizontal", "tooltip":["calls"], "x_title":"Duration in seconds"}),
+        serde_json::json!({"type":"histogram","x":"minutes","bins":[0.0,5.0,15.0,60.0],"overflow":true,"normalize":"within_color"}),
+    ] {
+        let query: Query =
+            serde_json::from_value(serde_json::json!({"sql":"SELECT 1","chart":chart})).unwrap();
+        assert!(validate(&query).is_ok());
+        let encoded = serde_json::to_value(query).unwrap();
+        for (key, value) in chart.as_object().unwrap() {
+            assert_eq!(&encoded["chart"][key], value);
+        }
+    }
+    for chart in [
+        serde_json::json!({"type":"histogram","x":"n"}),
+        serde_json::json!({"type":"histogram","x":"n","bins":[1,1]}),
+        serde_json::json!({"type":"histogram","x":"n","bins":[2,1]}),
+        serde_json::json!({"type":"histogram","x":"n","bins":[0,1],"y":"n"}),
+        serde_json::json!({"type":"histogram","x":"n","bins":[0,1],"tooltip":[]}),
+        serde_json::json!({"type":"pie","x":"agent"}),
+        serde_json::json!({"type":"bar","x":"agent","y":"n","bins":[0,1]}),
+        serde_json::json!({"type":"line","x":"agent","y":"n","orientation":"horizontal"}),
+    ] {
+        let query: Query =
+            serde_json::from_value(serde_json::json!({"sql":"SELECT 1","chart":chart})).unwrap();
+        assert!(validate(&query).is_err());
+    }
+}
+
+#[test]
 fn analytics_topic_terms_preserve_old_results_and_measured_weights() {
     let old = serde_json::json!({
         "id": "theme-1", "label": "Testing", "label_method": "keywords",

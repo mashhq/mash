@@ -1,4 +1,6 @@
 import { queryOptions } from "@tanstack/svelte-query";
+import type { ChartKind } from "./insightChart";
+import { parseSnapshotScope, type SnapshotScope } from "./insightScope";
 import { stableRead } from "./queries";
 import { check } from "./session.svelte";
 import { send } from "./transport";
@@ -14,24 +16,26 @@ interface InsightSource {
   readonly coverage: "complete" | "partial" | "unknown";
 }
 export interface ChartSpec {
-  readonly type:
-    | "bar"
-    | "line"
-    | "scatter"
-    | "heatmap"
-    | "stacked_bar"
-    | "stacked_area"
-    | "range_bar"
-    | "wordcloud";
+  readonly type: ChartKind;
   readonly x: string;
   readonly x_end?: string | null;
-  readonly y: string;
+  readonly y?: string | null;
   readonly color?: string | null;
   readonly title?: string | null;
   readonly layout?: "regions" | null;
+  readonly color_domain?: readonly string[] | null;
+  readonly facet?: string | null;
+  readonly orientation?: "vertical" | "horizontal";
+  readonly tooltip?: readonly string[] | null;
+  readonly bins?: readonly number[] | null;
+  readonly overflow?: boolean;
+  readonly normalize?: "within_color" | null;
+  readonly x_title?: string | null;
+  readonly y_title?: string | null;
 }
 export interface InsightQuery {
   readonly scope?: "local" | "shared";
+  readonly selection?: SnapshotScope | null;
   readonly sql: string;
   readonly parameters: Readonly<Record<string, Scalar>>;
   readonly chart?: ChartSpec | null;
@@ -50,6 +54,8 @@ export interface InsightResult {
     readonly sql: string;
     readonly parameters: Readonly<Record<string, Scalar>>;
     readonly executed_at: string;
+    readonly scope?: SnapshotScope | null;
+    readonly excluded_undated_messages?: number;
   };
 }
 export interface InsightTable {
@@ -105,19 +111,63 @@ export function parseChart(value: unknown): ChartSpec | null {
     type !== "stacked_bar" &&
     type !== "stacked_area" &&
     type !== "range_bar" &&
-    type !== "wordcloud"
+    type !== "wordcloud" &&
+    type !== "pie" &&
+    type !== "donut" &&
+    type !== "histogram"
   )
     throw new Error("Mash returned an unsupported chart type.");
   if (row.layout != null && row.layout !== "regions")
     throw new Error("Mash returned an unsupported chart layout.");
+  if (row.orientation != null && row.orientation !== "vertical" && row.orientation !== "horizontal")
+    throw new Error("Mash returned an invalid chart orientation.");
+  if (row.normalize != null && row.normalize !== "within_color")
+    throw new Error("Mash returned an invalid chart normalization.");
+  const bins = row.bins == null ? null : list(row.bins).map(number);
+  const tooltip = row.tooltip == null ? null : list(row.tooltip).map(text);
+  if (type === "histogram") {
+    if (
+      row.y != null ||
+      row.x_end != null ||
+      tooltip !== null ||
+      !bins ||
+      bins.length < 2 ||
+      bins.length > 201 ||
+      bins.some((edge, index) => index > 0 && edge <= (bins[index - 1] ?? edge))
+    )
+      throw new Error("Mash returned invalid histogram bins or fields.");
+  } else if (row.y == null || bins !== null || row.normalize != null || row.overflow === true) {
+    throw new Error("Mash returned invalid chart fields or histogram options.");
+  }
+  if (tooltip && tooltip.length > 32)
+    throw new Error("Mash returned too many chart tooltip fields.");
+  if (row.orientation === "horizontal" && type !== "bar" && type !== "stacked_bar")
+    throw new Error("Mash returned horizontal orientation for an unsupported chart.");
   return {
     type,
     x: text(row.x),
     ...(row.x_end == null ? {} : { x_end: text(row.x_end) }),
-    y: text(row.y),
+    y: row.y == null ? null : text(row.y),
     color: row.color == null ? null : text(row.color),
     title: row.title == null ? null : text(row.title),
     ...(row.layout == null ? {} : { layout: "regions" as const }),
+    ...(row.color_domain === undefined
+      ? {}
+      : { color_domain: row.color_domain === null ? null : list(row.color_domain).map(text) }),
+    ...(row.facet === undefined ? {} : { facet: row.facet === null ? null : text(row.facet) }),
+    ...(row.orientation == null ? {} : { orientation: row.orientation }),
+    ...(row.tooltip === undefined ? {} : { tooltip }),
+    ...(row.bins === undefined ? {} : { bins }),
+    ...(row.overflow === undefined ? {} : { overflow: boolean(row.overflow) }),
+    ...(row.normalize === undefined
+      ? {}
+      : { normalize: row.normalize === null ? null : ("within_color" as const) }),
+    ...(row.x_title === undefined
+      ? {}
+      : { x_title: row.x_title === null ? null : text(row.x_title) }),
+    ...(row.y_title === undefined
+      ? {}
+      : { y_title: row.y_title === null ? null : text(row.y_title) }),
   };
 }
 function parseSource(value: unknown): InsightSource {
@@ -137,6 +187,14 @@ function parseSource(value: unknown): InsightSource {
 export function parseResult(value: unknown): InsightResult {
   const row = object(value);
   const provenance = object(row.provenance);
+  const excludedUndated = provenance.excluded_undated_messages;
+  if (
+    excludedUndated !== undefined &&
+    (typeof excludedUndated !== "number" ||
+      !Number.isSafeInteger(excludedUndated) ||
+      excludedUndated < 0)
+  )
+    throw new Error("Mash returned an invalid undated-message count.");
   const columns = list(row.columns).map((value) => {
     const column = object(value);
     return { name: text(column.name), type: text(column.type) };
@@ -161,6 +219,8 @@ export function parseResult(value: unknown): InsightResult {
       sql: text(provenance.sql),
       parameters: parseParameters(provenance.parameters),
       executed_at: text(provenance.executed_at),
+      ...(provenance.scope === undefined ? {} : { scope: parseSnapshotScope(provenance.scope) }),
+      ...(excludedUndated === undefined ? {} : { excluded_undated_messages: excludedUndated }),
     },
   };
 }

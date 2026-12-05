@@ -38,7 +38,8 @@ export function parseVegaChart(value: unknown): VegaChartSpec | null {
 
 /** Local chart settings and model-produced measurements also use Vega-Lite. */
 export function pointSpec(points: readonly ChartPoint[], kind: ChartKind): VegaChartSpec | null {
-  if (kind === "wordcloud") return null;
+  if (kind === "wordcloud" || kind === "pie" || kind === "donut" || kind === "histogram")
+    return null;
   const labelExpr = `${JSON.stringify(Object.fromEntries(Object.entries(agents).map(([id, agent]) => [id, agent.name])))}[datum.label] || datum.label`;
   const x = {
     field: "label",
@@ -128,7 +129,8 @@ export function themedSpec(
     type !== "area" &&
     type !== "point" &&
     type !== "rect" &&
-    type !== "circle"
+    type !== "circle" &&
+    type !== "arc"
   )
     throw new Error("This chart has an unsupported mark.");
   const data = spec.data;
@@ -156,7 +158,18 @@ export function themedSpec(
   // Vega-Lite compiles the grammar. The boundary above restricts its IO.
   const definition: TopLevelSpec = {
     ...spec,
-    mark: { ...mark, type },
+    mark: {
+      ...mark,
+      type,
+      ...(type === "arc"
+        ? {
+            stroke: token("--surface-page"),
+            ...("innerRadius" in mark && mark.innerRadius !== 0
+              ? { innerRadius: { expr: "min(width, height) * 0.3" } }
+              : {}),
+          }
+        : {}),
+    },
     data: { values },
     width: Math.max(100, width),
     height,

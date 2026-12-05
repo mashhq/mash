@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
+import distributions from "../src/stories/insightDistributions.json" with { type: "json" };
 
 const source = {
   id: "local",
@@ -259,6 +260,61 @@ test("shows a chart, traces evidence and saves an inspectable rolling report", a
   await expect(page.getByRole("status")).toContainText("Saved Weekly review");
 });
 
+for (const kind of ["pie", "donut", "histogram", "horizontal"] as const) {
+  test(`native ${kind} charts render on a phone and retain saved options`, async ({ page }) => {
+    await fixture(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const result = distributions[kind];
+    const selection = {
+      chats: [{ source_id: "local", chat_id: "selected-chat" }],
+      turns: null,
+      start: 1793491200000,
+      end: 1796083200000,
+      projects: ["mash"],
+      agents: ["codex"],
+      sources: ["local"],
+      exclude_subagents: true,
+    };
+    await page.route("**/api/insights/query", (route) =>
+      route.fulfill({
+        json: {
+          ...result,
+          provenance: { ...result.provenance, scope: selection, excluded_undated_messages: 2 },
+        },
+      }),
+    );
+    await page.goto("/#/insights");
+    const chart = page.getByRole("img", { name: result.visualization.title });
+    await expect(chart.locator("svg")).toBeVisible();
+    await expect(chart.locator('[role="graphics-symbol"]').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    if (kind === "histogram") {
+      await chart.locator('path[aria-roledescription="bar"]').nth(2).click();
+      await expect(page.getByLabel("Selected chart values")).toContainText("Count");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: "Save report", exact: true }).click();
+    await page.getByLabel("Name", { exact: true }).fill(`${kind} report`);
+    const saved = page.waitForRequest(
+      (request) =>
+        request.url().includes("/api/insights/reports") && request.postDataJSON().action === "save",
+    );
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Save report", exact: true })
+      .click();
+    const definition = (await saved).postDataJSON().definition;
+    expect(definition.selection).toEqual(selection);
+    expect(definition.chart).toMatchObject(
+      Object.fromEntries(
+        Object.entries(result.visualization).filter(([, value]) => value !== null),
+      ),
+    );
+  });
+}
+
 test("SQL errors remain actionable and bound parameters reach the query", async ({ page }) => {
   await fixture(page);
   await page.goto("/#/insights?tab=explore");
@@ -398,6 +454,7 @@ test("saved reports preserve refresh and legend settings and compare calendar da
     name: "Calendar activity",
     collection: "My reports",
     scope: "local",
+    selection: { sources: ["local"], exclude_subagents: true },
     sql: "SELECT agent, count(*) FROM chats GROUP BY agent",
     parameters: {},
     period: { mode: "fixed", start: "2026-03-30", end: "2026-03-31" },
@@ -452,7 +509,9 @@ test("saved reports preserve refresh and legend settings and compare calendar da
   await expect(page.locator("figcaption")).toHaveCount(0);
   const compared = page.waitForRequest((request) => request.url().endsWith("/api/insights/query"));
   await page.getByRole("button", { name: "Compare previous period", exact: true }).click();
-  expect((await compared).postDataJSON().parameters).toEqual({
+  const comparedQuery = (await compared).postDataJSON();
+  expect(comparedQuery.selection).toEqual(definition.selection);
+  expect(comparedQuery.parameters).toEqual({
     from: "2026-03-28T23:00:00.000Z",
     to: "2026-03-29T22:00:00.000Z",
   });
@@ -467,5 +526,6 @@ test("saved reports preserve refresh and legend settings and compare calendar da
   expect((await saved).postDataJSON().definition).toMatchObject({
     refresh: "on_open",
     show_legend: false,
+    selection: definition.selection,
   });
 });
