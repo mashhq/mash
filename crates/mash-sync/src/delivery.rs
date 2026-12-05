@@ -14,6 +14,8 @@ use serde::{Deserialize, Serialize};
 
 mod status;
 pub use status::{Status, inspect};
+pub mod capture;
+pub mod scan;
 
 const MAX_STATE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_QUEUE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
@@ -114,6 +116,16 @@ impl Queue {
 
     pub fn checkpoint_matches(&self, source: &Source, stamp: &Stamp) -> bool {
         self.state.checkpoints.get(&source_key(source)) == Some(stamp)
+    }
+
+    pub fn needs_reinterpretation(&self, source: &Source, recipe: &str) -> bool {
+        self.state
+            .checkpoints
+            .get(&source_key(source))
+            .is_some_and(|stamp| {
+                stamp.interpretation_version != mash_silver::certificate::INTERPRETATION_VERSION
+                    || !stamp.fingerprint.starts_with(recipe)
+            })
     }
 
     /// The iterator is consumed into private files before the job becomes
