@@ -3,7 +3,7 @@ use crate::records::encode;
 use crate::{
     AppError,
     records::{
-        Review, Scope, bounded,
+        Review, Scope, bounded, bounded_text,
         recall::{Item, Request, Response, Status},
     },
 };
@@ -141,7 +141,7 @@ fn validate(request: &Request) -> Result<(), AppError> {
         ));
     }
     if let Some(query) = &request.query {
-        bounded(query, 1024, "recall query")?;
+        bounded_text(query, 1024, "recall query")?;
     }
     if let Some(file) = &request.file {
         bounded(file, 2048, "recall file")?;

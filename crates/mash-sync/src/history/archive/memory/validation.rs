@@ -70,7 +70,7 @@ pub(in crate::history::archive) async fn verify(
             "incomplete or forgotten memory revision history",
         ),
         (
-            "SELECT EXISTS(SELECT 1 FROM mash.record_revisions v JOIN mash.records r ON r.group_id=v.group_id AND r.node_id=v.node_id AND r.id=v.record_id WHERE v.group_id=$1 AND v.node_id=$2 AND (v.revision>r.revision OR v.body#>>'{details,kind}'<>r.kind OR NOT EXISTS(SELECT 1 FROM mash.record_evidence e WHERE e.group_id=v.group_id AND e.node_id=v.node_id AND e.record_id=v.record_id AND e.revision=v.revision)))",
+            "SELECT EXISTS(SELECT 1 FROM mash.record_revisions v JOIN mash.records r ON r.group_id=v.group_id AND r.node_id=v.node_id AND r.id=v.record_id WHERE v.group_id=$1 AND v.node_id=$2 AND (v.revision>r.revision OR v.display_body#>>'{details,kind}'<>r.kind OR NOT EXISTS(SELECT 1 FROM mash.record_evidence e WHERE e.group_id=v.group_id AND e.node_id=v.node_id AND e.record_id=v.record_id AND e.revision=v.revision)))",
             "memory revision lacks evidence or has a different kind",
         ),
         (
@@ -90,7 +90,7 @@ pub(in crate::history::archive) async fn verify(
             "memory supersession cycle",
         ),
         (
-            "SELECT EXISTS(SELECT 1 FROM mash.record_links l JOIN mash.records a ON a.group_id=l.group_id AND a.node_id=l.node_id AND a.id=l.source_id JOIN mash.records b ON b.group_id=l.group_id AND b.node_id=l.node_id AND b.id=l.target_id JOIN mash.record_revisions v ON v.group_id=b.group_id AND v.node_id=b.node_id AND v.record_id=b.id AND v.revision=b.revision WHERE l.group_id=$1 AND l.node_id=$2 AND l.relation='supersedes' AND (a.kind<>b.kind OR v.body#>>'{details,state}'<>'superseded'))",
+            "SELECT EXISTS(SELECT 1 FROM mash.record_links l JOIN mash.records a ON a.group_id=l.group_id AND a.node_id=l.node_id AND a.id=l.source_id JOIN mash.records b ON b.group_id=l.group_id AND b.node_id=l.node_id AND b.id=l.target_id JOIN mash.record_revisions v ON v.group_id=b.group_id AND v.node_id=b.node_id AND v.record_id=b.id AND v.revision=b.revision WHERE l.group_id=$1 AND l.node_id=$2 AND l.relation='supersedes' AND (a.kind<>b.kind OR v.display_body#>>'{details,state}'<>'superseded'))",
             "invalid supersession state",
         ),
         (
