@@ -11,7 +11,7 @@ pub(super) fn chat(projection: Option<&str>) -> Chat {
         provider: Provider::Codex,
         source: SourceIdentity::file("readiness-fixture"),
         claude_lineage: None,
-        origin: Default::default(),
+        origin: mash_silver::subagent::Origin::default(),
         title_origin: None,
         timestamp_origins: None,
         project: None,

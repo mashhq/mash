@@ -27,13 +27,7 @@ fn query() -> protocol::Search {
     }
 }
 
-#[tokio::test]
-#[ignore = "requires disposable PostgreSQL and Qdrant"]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one durable sequence spans canonical commit, index interruption, replay and forget"
-)]
-async fn postgres_ingestion_search_interruption_repair_and_forget_privacy() {
+async fn fixture() -> (HistoryStore, Identity, qdrant::Store, Store) {
     let history = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
         .await
         .unwrap();
@@ -67,8 +61,19 @@ async fn postgres_ingestion_search_interruption_repair_and_forget_privacy() {
         views.clone(),
         64 * 1024 * 1024,
         std::slice::from_ref(&identity),
-    )
-    .with_views_partial_interruption();
+    );
+    (history, identity, views, store)
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL and Qdrant"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one durable sequence spans canonical commit, index interruption, replay and forget"
+)]
+async fn postgres_ingestion_search_interruption_repair_and_forget_privacy() {
+    let (history, identity, views, store) = fixture().await;
+    let store = store.with_views_partial_interruption();
     for (index, command) in [
         start("scan"),
         begin("scan", "attempt"),
@@ -118,10 +123,61 @@ async fn postgres_ingestion_search_interruption_repair_and_forget_privacy() {
     let receipt = store.ingest(&identity, &commit).await.unwrap();
     assert_eq!(receipt.history_revision, 1);
     assert_eq!(store.ingest(&identity, &commit).await.unwrap(), receipt);
+    assert!(!store.views_current(&identity).await.unwrap());
+    store
+        .ingest(
+            &identity,
+            &upload(
+                5,
+                Command::FinishScan {
+                    scan: "scan".into(),
+                    complete: true,
+                },
+            ),
+        )
+        .await
+        .unwrap();
     assert!(store.views_current(&identity).await.unwrap());
     let candidates = store.search(&identity, query()).await.unwrap();
     assert_eq!(candidates.lexical.len(), 1);
     assert_eq!(candidates.lexical[0].content, "persistent search evidence");
+    // A new scan changes source assurance before any canonical rows change.
+    // A previously certified search revision must stop claiming readiness.
+    store
+        .ingest(
+            &identity,
+            &upload(
+                6,
+                Command::StartScan {
+                    scan: "next".into(),
+                    provider: crate::provider::Provider::Codex,
+                    interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+                    authoritative: false,
+                    cutoff_modified_ns: None,
+                },
+            ),
+        )
+        .await
+        .unwrap();
+    assert!(!store.views_current(&identity).await.unwrap());
+    let node = store.freshness(&identity).await.unwrap().nodes.remove(0);
+    assert!(!node.lexical_current);
+    assert!(!node.views_current);
+    assert_eq!(history.counts(&identity).await.unwrap().messages, 1);
+    store
+        .ingest(
+            &identity,
+            &upload(
+                7,
+                Command::FinishScan {
+                    scan: "next".into(),
+                    complete: true,
+                },
+            ),
+        )
+        .await
+        .unwrap();
+    assert!(store.views_current(&identity).await.unwrap());
     // Missing dense vectors must leave current word-search documents usable.
     let mut pending = views.node_views(&identity).await.unwrap().unwrap();
     let mut projection = pending.projections.get("chat").unwrap().clone();
@@ -193,4 +249,118 @@ async fn postgres_ingestion_search_interruption_repair_and_forget_privacy() {
         .execute(&history.pool)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL and Qdrant"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one retained-history lifecycle verifies empty certification and unknown-source invalidation"
+)]
+async fn postgres_empty_scan_and_retained_source_versions_control_view_readiness() {
+    let (history, identity, views, store) = fixture().await;
+    assert!(store.freshness(&identity).await.unwrap().nodes.is_empty());
+    store
+        .ingest(&identity, &upload(1, start("empty")))
+        .await
+        .unwrap();
+    assert!(!store.views_current(&identity).await.unwrap());
+    let receipt = store
+        .ingest(
+            &identity,
+            &upload(
+                2,
+                Command::FinishScan {
+                    scan: "empty".into(),
+                    complete: true,
+                },
+            ),
+        )
+        .await
+        .unwrap();
+    assert_eq!(receipt.history_revision, 0);
+    assert!(store.views_current(&identity).await.unwrap());
+    assert!(store.freshness(&identity).await.unwrap().nodes[0].lexical_current);
+    assert_eq!(history.counts(&identity).await.unwrap().messages, 0);
+
+    for (index, command) in [
+        start("source"),
+        begin("source", "attempt"),
+        Command::AppendMessages {
+            attempt: "attempt".into(),
+            offset: 0,
+            messages: vec![message("retained")],
+        },
+        Command::CommitSource {
+            attempt: "attempt".into(),
+            messages: 1,
+        },
+        Command::FinishScan {
+            scan: "source".into(),
+            complete: true,
+        },
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        store
+            .ingest(&identity, &upload(index as u64 + 3, command))
+            .await
+            .unwrap();
+    }
+    assert!(store.views_current(&identity).await.unwrap());
+    // Operator imports can retain a source whose interpreter is unknown.
+    // Replaying the search index must never certify that source as current.
+    sqlx::query("UPDATE mash.source_contributions SET interpretation_version=0 WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&history.pool)
+        .await
+        .unwrap();
+    store
+        .ingest(&identity, &upload(8, start("recheck")))
+        .await
+        .unwrap();
+    store
+        .ingest(
+            &identity,
+            &upload(
+                9,
+                Command::FinishScan {
+                    scan: "recheck".into(),
+                    complete: false,
+                },
+            ),
+        )
+        .await
+        .unwrap();
+    assert!(!store.views_current(&identity).await.unwrap());
+    let freshness = store.freshness(&identity).await.unwrap();
+    assert_eq!(
+        freshness.nodes[0]
+            .source_silver
+            .as_ref()
+            .unwrap()
+            .completeness,
+        mash_silver::certificate::Completeness::Unverified
+    );
+    assert!(!freshness.nodes[0].lexical_current);
+    assert!(!freshness.nodes[0].views_current);
+    assert!(
+        views
+            .node_views(&identity)
+            .await
+            .unwrap()
+            .unwrap()
+            .silver
+            .is_none()
+    );
+    assert_eq!(history.counts(&identity).await.unwrap().messages, 1);
+    for metadata in [false, true] {
+        views
+            .api
+            .delete_collection(&qdrant::collection(&identity.group_id, metadata))
+            .await
+            .unwrap();
+    }
+    history.retire(&identity).await.unwrap();
 }

@@ -11,6 +11,10 @@ use crate::{
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one corpus checks provider, time, machine and authenticated group boundaries"
+)]
 async fn postgres_coverage_preserves_scoped_counts_bounds_empty_chats_and_group_isolation() {
     let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
         .await

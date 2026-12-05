@@ -10,6 +10,13 @@ impl Store {
     /// landed first, so the receipt must ask instead of assuming.
     pub async fn views_current(&self, identity: &Identity) -> Result<bool, AppError> {
         let head = self.head(identity).await?;
+        if !head
+            .as_ref()
+            .and_then(|head| head.source_silver.as_ref())
+            .is_some_and(mash_silver::certificate::Certificate::permits_views)
+        {
+            return Ok(false);
+        }
         let silver = head.as_ref().and_then(|head| head.silver_revision.as_ref());
         Ok(self
             .views
@@ -106,7 +113,13 @@ impl Store {
         // of its own revision, but not of the head. Stamping the head would make
         // searches serve older chats as current, so it only claims the revision
         // it was built from.
-        let current = head.as_ref().map(|head| head.revision) == views.input;
+        let current = head.as_ref().is_some_and(|head| {
+            Some(head.revision) == views.input
+                && head
+                    .source_silver
+                    .as_ref()
+                    .is_some_and(mash_silver::certificate::Certificate::permits_views)
+        });
         views.certified = synced && current && views.projections.complete();
         // Claim a silver revision only when these views cover every chat of
         // it (`synced`) and were built from it (`current`); either alone lets
