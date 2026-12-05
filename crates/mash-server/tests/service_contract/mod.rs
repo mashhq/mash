@@ -5,6 +5,7 @@ mod analytics;
 #[cfg(feature = "test-support")]
 mod boundaries;
 mod catalog;
+mod concurrent_analytics;
 mod context;
 mod correlation;
 mod enrichment;
