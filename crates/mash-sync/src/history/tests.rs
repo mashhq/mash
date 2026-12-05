@@ -2,6 +2,12 @@ use super::*;
 use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::{message_context::MessageContext, provider::Provider, role::Role, tools::Activity};
 
+#[test]
+fn history_startup_future_supports_multithreaded_runtime() {
+    fn require_send(_: impl Send) {}
+    require_send(HistoryStore::open("postgresql://localhost/mash"));
+}
+
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_history_migration_connections_close_after_success_and_failure() {
