@@ -84,6 +84,40 @@ fn ingestion_rejects_empty_or_out_of_bounds_chunks() {
 }
 
 #[test]
+fn ingestion_lineage_chunks_preserve_parent_only_nodes_and_reject_cycles() {
+    let parents = [
+        ("message".into(), Some("hidden-parent".into())),
+        ("hidden-parent".into(), None),
+    ]
+    .into_iter()
+    .collect();
+    let upload = Upload::new(
+        "instance".into(),
+        1,
+        Command::AppendLineage {
+            attempt: "attempt".into(),
+            parents,
+        },
+    )
+    .unwrap();
+    let decoded: Upload = serde_json::from_slice(&serde_json::to_vec(&upload).unwrap()).unwrap();
+    decoded.validate().unwrap();
+    assert_eq!(decoded.digest, upload.digest);
+    let parents = [("self".into(), Some("self".into()))].into_iter().collect();
+    assert!(
+        Upload::new(
+            "instance".into(),
+            1,
+            Command::AppendLineage {
+                attempt: "attempt".into(),
+                parents,
+            }
+        )
+        .is_err()
+    );
+}
+
+#[test]
 fn ingestion_source_identity_hides_path_and_preserves_sessions() {
     let first = crate::SourceIdentity::file("/private/agent/history.sqlite");
     let second = crate::SourceIdentity {
