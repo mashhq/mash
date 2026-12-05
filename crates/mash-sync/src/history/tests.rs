@@ -83,6 +83,18 @@ async fn postgres_history_transactions_scope_and_derive_turns() {
     transaction.commit().await.unwrap();
     assert_eq!(store.counts(&identity).await.unwrap().messages, 2);
     assert_eq!(store.counts(&other).await.unwrap().messages, 0);
+    let ids = ["prompt".into(), "answer".into(), "missing".into()];
+    let facts = store.search_facts(&identity, &ids).await.unwrap();
+    assert_eq!(facts.len(), 2);
+    assert_eq!(facts["prompt"].chat.chat_id, "chat");
+    assert_eq!(
+        facts["prompt"].chat.metadata.title.as_deref(),
+        Some("A chat")
+    );
+    assert!(facts["prompt"].turn_id.is_some());
+    assert_eq!(facts["prompt"].turn_id, facts["answer"].turn_id);
+    assert_eq!(facts["prompt"].fingerprint, facts["answer"].fingerprint);
+    assert!(store.search_facts(&other, &ids).await.unwrap().is_empty());
     let catalogue = store.catalog(&identity).await.unwrap();
     assert_eq!(catalogue.len(), 1);
     assert_eq!(catalogue[0].first_message_id.as_deref(), Some("prompt"));
