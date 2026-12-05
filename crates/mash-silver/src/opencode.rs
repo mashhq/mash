@@ -132,6 +132,7 @@ struct Attachment {
 }
 #[derive(Deserialize)]
 struct Assistant {
+    model: Option<RecordedModel>,
     #[serde(default)]
     content: Vec<Part>,
 }
@@ -150,6 +151,13 @@ struct Compaction {
 #[derive(Deserialize)]
 struct LegacyMessage {
     role: Role,
+    #[serde(rename = "modelID")]
+    model_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct RecordedModel {
+    id: String,
 }
 
 struct Session {
@@ -177,6 +185,7 @@ enum Part {
         text: String,
     },
     Tool {
+        time: Option<ToolTime>,
         /// The call's identity in the current layout.
         #[serde(default)]
         id: Option<String>,
@@ -216,6 +225,7 @@ enum ToolStatus {
 
 #[derive(Deserialize)]
 struct ToolState {
+    time: Option<LegacyToolTime>,
     #[serde(default)]
     status: ToolStatus,
     /// An object once the call runs; a partial string while it streams.
@@ -229,6 +239,36 @@ struct ToolState {
     content: Vec<ToolContent>,
     #[serde(default)]
     error: Option<ToolError>,
+}
+
+#[derive(Deserialize)]
+struct ToolTime {
+    ran: Option<i64>,
+    completed: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct LegacyToolTime {
+    start: Option<i64>,
+    end: Option<i64>,
+}
+
+impl ToolState {
+    fn execution(&self, time: Option<ToolTime>) -> Option<crate::tools::Execution> {
+        let status = match self.status {
+            ToolStatus::Completed => Some("completed".to_owned()),
+            ToolStatus::Error => Some("error".to_owned()),
+            ToolStatus::Unsettled => None,
+        };
+        let (start, end) = match time {
+            Some(time) => (time.ran, time.completed),
+            None => self
+                .time
+                .as_ref()
+                .map_or((None, None), |time| (time.start, time.end)),
+        };
+        crate::tools::Execution::boundaries(status, start, end).present()
+    }
 }
 
 /// Text where upstream documents text, kept as JSON when it is something else.
@@ -429,6 +469,7 @@ impl Pieces {
                 Ok(())
             }
             Part::Tool {
+                time,
                 id,
                 call_id,
                 name,
@@ -437,21 +478,24 @@ impl Pieces {
             } => {
                 self.flush();
                 let call_id = call_id.or(id);
+                let execution = state.execution(time);
                 let name = name.or(tool);
                 let label = name.as_deref().unwrap_or_default();
                 let text = state.input.as_ref().map_or_else(
                     || format!("Tool: {label}"),
                     |input| format!("Tool: {label}\n{input}"),
                 );
+                let mut tools = crate::tools::Activity::call(
+                    name.as_deref(),
+                    call_id.as_deref(),
+                    state.input.as_ref(),
+                );
+                tools.tool_calls[0].execution = execution;
                 self.settled.push(Piece {
                     suffix: Some(format!("tool:{key}")),
                     role: Role::Assistant,
                     content: Content::text(text, false)?,
-                    tools: crate::tools::Activity::call(
-                        name.as_deref(),
-                        call_id.as_deref(),
-                        state.input.as_ref(),
-                    ),
+                    tools,
                 });
                 if let Some((text, is_error)) = state.result() {
                     self.settled.push(Piece {
@@ -555,226 +599,5 @@ fn normalize(
     Ok(())
 }
 
-fn current(
-    connection: &Connection,
-    source: &SourceIdentity,
-    session: &str,
-    budget: &mut Budget,
-) -> Result<Vec<NormalizedMessage>, AppError> {
-    let mut statement = connection
-        .prepare(
-            "SELECT id,type,time_created,data,length(CAST(data AS BLOB)) AS bytes,
-             length(CAST(data AS BLOB))+length(CAST(id AS BLOB))+length(CAST(type AS BLOB)) AS input_bytes
-        FROM session_message WHERE session_id=?1 ORDER BY seq,id",
-        )
-        .map_err(AppError::database)?;
-    let mut rows = statement.query([session]).map_err(AppError::database)?;
-    let mut messages = Vec::new();
-    let apart = has_table(connection, "session_part")?;
-    while let Some(row) = rows.next().map_err(AppError::database)? {
-        budget.read(row.get("input_bytes").map_err(AppError::database)?)?;
-        let kind: String = row.get("type").map_err(AppError::database)?;
-        let kind = Kind::deserialize(
-            serde::de::value::StrDeserializer::<serde::de::value::Error>::new(&kind),
-        )
-        .map_err(|_| AppError::configuration("invalid OpenCode message type"))?;
-        let pieces = match kind {
-            Kind::User => {
-                let user: User = sqlite_source::bounded_json(row)?;
-                let mut content = Content::text(user.text, true)?;
-                for file in user.files {
-                    let Some(uri) = file.uri else {
-                        continue;
-                    };
-                    content.attachments.push(crate::attachments::url(
-                        file.name.as_deref().unwrap_or("file"),
-                        &uri,
-                    ));
-                    content.append(
-                        format!(
-                            "File {}: {}\n{}",
-                            file.name.unwrap_or_default(),
-                            uri,
-                            file.description.unwrap_or_default()
-                        ),
-                        None,
-                    )?;
-                }
-                vec![Piece::whole(Role::User, content)]
-            }
-            Kind::Assistant => {
-                let mut pieces = Pieces::new(Role::Assistant);
-                let mut parts = sqlite_source::bounded_json::<Assistant>(row)?.content;
-                if apart {
-                    let id: String = row.get("id").map_err(AppError::database)?;
-                    parts.extend(stored::parts(connection, &id, budget)?);
-                }
-                for (index, part) in parts.into_iter().enumerate() {
-                    pieces.part(&index.to_string(), part)?;
-                }
-                pieces.finish()
-            }
-            // Synthetic messages are written by OpenCode, never by the person:
-            // context beside the system's own, not a prompt.
-            Kind::Synthetic | Kind::System => vec![Piece::whole(
-                Role::System,
-                Content::text(sqlite_source::bounded_json::<Text>(row)?.text, false)?,
-            )],
-            Kind::Shell => {
-                let shell = sqlite_source::bounded_json::<Shell>(row)?;
-                vec![Piece::whole(
-                    Role::Tool,
-                    Content::text(
-                        format!("Command: {}\n{}", shell.command, shell.output),
-                        false,
-                    )?,
-                )]
-            }
-            Kind::Compaction => {
-                let compaction = sqlite_source::bounded_json::<Compaction>(row)?;
-                let mut text = format!("Compaction: {}", compaction.summary);
-                if let Some(recent) = compaction.recent {
-                    text.push('\n');
-                    text.push_str(&recent);
-                }
-                vec![Piece::whole(Role::System, Content::text(text, false)?)]
-            }
-            Kind::AgentSwitched | Kind::ModelSwitched | Kind::Unknown => continue,
-        };
-        let id: String = row.get("id").map_err(AppError::database)?;
-        let created = row.get("time_created").map_err(AppError::database)?;
-        for piece in pieces {
-            normalize(source, &id, created, piece, &mut messages, budget)?;
-        }
-    }
-    Ok(messages)
-}
-
-fn legacy(
-    connection: &Connection,
-    source: &SourceIdentity,
-    session: &str,
-    budget: &mut Budget,
-) -> Result<Vec<NormalizedMessage>, AppError> {
-    let mut statement = connection
-        .prepare(
-            "SELECT id,time_created,data,length(CAST(data AS BLOB)) AS bytes,
-             length(CAST(data AS BLOB))+length(CAST(id AS BLOB)) AS input_bytes
-        FROM message WHERE session_id=?1 ORDER BY time_created,id",
-        )
-        .map_err(AppError::database)?;
-    let mut parts = connection
-        .prepare(
-            "SELECT id,data,length(CAST(data AS BLOB)) AS bytes FROM part
-        WHERE message_id=?1 AND session_id=?2 ORDER BY id",
-        )
-        .map_err(AppError::database)?;
-    let mut rows = statement.query([session]).map_err(AppError::database)?;
-    let mut messages = Vec::new();
-    while let Some(row) = rows.next().map_err(AppError::database)? {
-        budget.read(row.get("input_bytes").map_err(AppError::database)?)?;
-        let id: String = row.get("id").map_err(AppError::database)?;
-        let message: LegacyMessage = sqlite_source::bounded_json(row)?;
-        let mut pieces = Pieces::new(message.role);
-        let mut fragments = parts
-            .query([id.as_str(), session])
-            .map_err(AppError::database)?;
-        while let Some(fragment) = fragments.next().map_err(AppError::database)? {
-            budget.read(fragment.get("bytes").map_err(AppError::database)?)?;
-            let key: String = fragment.get("id").map_err(AppError::database)?;
-            pieces.part(&key, sqlite_source::bounded_json(fragment)?)?;
-        }
-        let created = row.get("time_created").map_err(AppError::database)?;
-        for piece in pieces.finish() {
-            normalize(source, &id, created, piece, &mut messages, budget)?;
-        }
-    }
-    Ok(messages)
-}
-
-pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
-    let session = source
-        .session
-        .as_deref()
-        .ok_or_else(|| AppError::configuration("OpenCode requires a session identity"))?;
-    let connection = sqlite_source::open(&source.path)?;
-    let table = session_table(&connection, session)?
-        .ok_or_else(|| AppError::configuration("OpenCode session disappeared; retry index"))?;
-    let mut budget = Budget::default();
-    let metadata_bytes: i64 = connection
-        .query_row(
-            &format!(
-                "SELECT COALESCE(length(CAST(s.title AS BLOB)),0)
-          +COALESCE(length(CAST(s.directory AS BLOB)),0)
-          +COALESCE(length(CAST(p.worktree AS BLOB)),0)
-          +COALESCE(length(CAST(p.vcs AS BLOB)),0)
-        FROM {table} s JOIN project p ON p.id=s.project_id WHERE s.id=?1"
-            ),
-            [session],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(AppError::database)?
-        .ok_or_else(|| AppError::configuration("OpenCode session disappeared; retry index"))?;
-    if metadata_bytes > sqlite_source::MAX_RECORD_BYTES {
-        return Err(limits::invalid());
-    }
-    budget.read(metadata_bytes)?;
-    let metadata = connection
-        .query_row(
-            &format!(
-                "SELECT s.title,s.directory,p.worktree,p.vcs,s.time_created,s.time_updated
-        FROM {table} s JOIN project p ON p.id=s.project_id WHERE s.id=?1"
-            ),
-            [session],
-            |row| {
-                let vcs: Option<String> = row.get("vcs")?;
-                Ok(Session {
-                    title: row.get("title")?,
-                    project: row.get("directory")?,
-                    repository: if vcs.as_deref() == Some("git") {
-                        Some(row.get("worktree")?)
-                    } else {
-                        None
-                    },
-                    created_at: row.get("time_created")?,
-                    updated_at: row.get("time_updated")?,
-                })
-            },
-        )
-        .optional()
-        .map_err(AppError::database)?
-        .ok_or_else(|| AppError::configuration("OpenCode session disappeared; retry index"))?;
-    if metadata.created_at < 0 || metadata.updated_at < 0 {
-        return Err(AppError::configuration(
-            "invalid OpenCode session timestamp",
-        ));
-    }
-    let messages = if uses_current(&connection, session)? {
-        current(&connection, source, session, &mut budget)?
-    } else {
-        legacy(&connection, source, session, &mut budget)?
-    };
-    Ok(ParsedFile {
-        chat: Some(Chat {
-            id: super::parsers::stable_id(
-                "conversation",
-                &[Provider::Opencode.as_str(), &source.key()],
-            ),
-            provider: Provider::Opencode,
-            title_origin: None,
-            timestamp_origins: None,
-            claude_lineage: None,
-            origin: crate::subagent::Origin::default(),
-            source: source.clone(),
-            title: metadata.title.filter(|title| !title.trim().is_empty()),
-            project: (!metadata.project.is_empty()).then_some(metadata.project),
-            repository: metadata.repository,
-            created_at: Some(metadata.created_at),
-            updated_at: Some(metadata.updated_at),
-            messages: super::messages::Messages::stage(messages)?,
-        }),
-        malformed_records: 0,
-        first_record_issue: None,
-    })
-}
+mod reading;
+pub use reading::parse;

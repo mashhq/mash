@@ -280,6 +280,10 @@ pub fn session_source(path: &Path, id: &str) -> Result<Option<HistorySource>, Ap
     }))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one bounded pass preserves item identities, text and optional execution columns"
+)]
 pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
     let session = source
         .session
@@ -291,14 +295,22 @@ pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
     if meta.mode != Mode::Paginated || meta.created < 0 || meta.updated < 0 {
         return Err(invalid("thread metadata changed or has invalid timestamps"));
     }
-    let mut statement = history.prepare(
-        "SELECT turn_id,item_id,created_at_ms,item_json AS data,length(CAST(item_json AS BLOB)) AS bytes,0 AS realtime,rollout_ordinal
+    let has_times: bool = history.query_row(
+        "SELECT count(*)=2 FROM pragma_table_info('thread_items') WHERE name IN ('started_at_ms','completed_at_ms')", [], |row| row.get(0)
+    ).map_err(AppError::database)?;
+    let times = if has_times {
+        "started_at_ms,completed_at_ms"
+    } else {
+        "NULL AS started_at_ms,NULL AS completed_at_ms"
+    };
+    let mut statement = history.prepare(&format!(
+        "SELECT turn_id,item_id,created_at_ms,item_json AS data,length(CAST(item_json AS BLOB)) AS bytes,0 AS realtime,rollout_ordinal,{times}
          FROM thread_items WHERE thread_id=?1
          UNION ALL
-         SELECT '',item_id,created_at_ms,item_json,length(CAST(item_json AS BLOB)),1,rollout_ordinal
+         SELECT '',item_id,created_at_ms,item_json,length(CAST(item_json AS BLOB)),1,rollout_ordinal,NULL,NULL
          FROM thread_realtime_items WHERE thread_id=?1
          ORDER BY rollout_ordinal,item_id"
-    ).map_err(AppError::database)?;
+    )).map_err(AppError::database)?;
     let mut rows = statement.query([session]).map_err(AppError::database)?;
     let mut messages = super::messages::Builder::default();
     while let Some(row) = rows.next().map_err(AppError::database)? {
@@ -309,7 +321,7 @@ pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
             return Err(invalid("item identity or timestamp is invalid"));
         }
         let realtime: bool = row.get("realtime").map_err(AppError::database)?;
-        let text = if realtime {
+        let mut text = if realtime {
             let item: items::RealtimeItem =
                 sqlite_source::bounded_json_with_limit(row, MAX_ITEM_BYTES)?;
             if item.id() != id {
@@ -326,6 +338,24 @@ pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
             };
             text
         };
+        let started_at_ms: Option<i64> = row.get("started_at_ms").map_err(AppError::database)?;
+        let completed_at_ms: Option<i64> =
+            row.get("completed_at_ms").map_err(AppError::database)?;
+        for call in &mut text.tools.tool_calls {
+            let execution = call.execution.get_or_insert_default();
+            execution.started_at_ms = started_at_ms.filter(|time| *time >= 0);
+            execution.completed_at_ms = completed_at_ms.filter(|time| *time >= 0);
+            if execution.duration_ms.is_none() {
+                let boundaries =
+                    crate::tools::Execution::boundaries(None, started_at_ms, completed_at_ms);
+                execution.duration_ms = boundaries.duration_ms;
+                execution.duration_source = boundaries.duration_source;
+            }
+            call.execution = call
+                .execution
+                .take()
+                .and_then(crate::tools::Execution::present);
+        }
         messages.push(NormalizedMessage {
             id: super::parsers::stable_id(
                 if realtime {

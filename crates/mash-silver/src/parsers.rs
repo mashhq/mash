@@ -59,7 +59,14 @@ fn parse_claude_file(path: &Path, file: File) -> Result<ParsedFile, AppError> {
         };
         Some(ExtractedMessage {
             attachments: message.content.as_ref()?.attachments(),
-            tools: message.content.as_ref()?.tools(),
+            tools: {
+                let mut activity = message.content.as_ref()?.tools();
+                if raw.kind == Kind::Assistant {
+                    activity.model =
+                        crate::tools::ModelAttribution::observed(message.model.as_deref());
+                }
+                activity
+            },
             source_id: raw.uuid.clone(),
             role: message
                 .role

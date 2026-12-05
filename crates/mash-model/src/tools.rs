@@ -6,6 +6,9 @@ use serde_json::Value;
 
 use crate::AppError;
 
+mod execution;
+pub use execution::{DurationSource, Execution, ExecutionStatus, ModelAttribution};
+
 /// Bounds external activity records: published batches and imported archives.
 const MAX_ITEMS: usize = 1024;
 const MAX_LABEL_BYTES: usize = 4096;
@@ -15,6 +18,8 @@ const MAX_LABEL_BYTES: usize = 4096;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Activity {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<ModelAttribution>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tool_calls: Vec<ToolCall>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -25,6 +30,8 @@ pub struct Activity {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ToolCall {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution: Option<Execution>,
     /// The provider's tool name; absent only where the provider omits it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -42,6 +49,8 @@ pub struct ToolCall {
 #[serde(deny_unknown_fields)]
 pub struct ToolResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution: Option<Execution>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub call_id: Option<String>,
     /// Present only where the provider records an error flag.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -50,12 +59,14 @@ pub struct ToolResult {
 
 impl Activity {
     pub fn is_empty(&self) -> bool {
-        self.tool_calls.is_empty() && self.tool_results.is_empty()
+        self.model.is_none() && self.tool_calls.is_empty() && self.tool_results.is_empty()
     }
 
     pub fn call(name: Option<&str>, call_id: Option<&str>, input: Option<&Value>) -> Self {
         Self {
+            model: None,
             tool_calls: vec![ToolCall {
+                execution: None,
                 name: name.map(str::to_owned),
                 call_id: call_id.map(str::to_owned),
                 input: input.cloned(),
@@ -66,8 +77,10 @@ impl Activity {
 
     pub fn result(call_id: Option<&str>, is_error: Option<bool>) -> Self {
         Self {
+            model: None,
             tool_calls: Vec::new(),
             tool_results: vec![ToolResult {
+                execution: None,
                 call_id: call_id.map(str::to_owned),
                 is_error,
             }],
@@ -75,6 +88,9 @@ impl Activity {
     }
 
     pub fn extend(&mut self, other: Self) {
+        if other.model.is_some() {
+            self.model = other.model;
+        }
         self.tool_calls.extend(other.tool_calls);
         self.tool_results.extend(other.tool_results);
     }
@@ -102,24 +118,47 @@ impl Activity {
     /// Approximate retained heap bytes, for bounded message staging.
     pub fn retained_size(&self) -> usize {
         let label = |value: &Option<String>| value.as_ref().map_or(0, String::capacity);
-        self.tool_calls
-            .iter()
-            .map(|call| {
-                std::mem::size_of::<ToolCall>()
-                    + label(&call.name)
-                    + label(&call.call_id)
-                    + call.input.as_ref().map_or(0, value_size)
-            })
-            .chain(
-                self.tool_results
-                    .iter()
-                    .map(|result| std::mem::size_of::<ToolResult>() + label(&result.call_id)),
-            )
-            .sum()
+        self.model
+            .as_ref()
+            .map_or(0, ModelAttribution::retained_size)
+            + self
+                .tool_calls
+                .iter()
+                .map(|call| {
+                    std::mem::size_of::<ToolCall>()
+                        + label(&call.name)
+                        + label(&call.call_id)
+                        + call.input.as_ref().map_or(0, value_size)
+                        + call.execution.as_ref().map_or(0, Execution::retained_size)
+                })
+                .chain(self.tool_results.iter().map(|result| {
+                    std::mem::size_of::<ToolResult>()
+                        + label(&result.call_id)
+                        + result
+                            .execution
+                            .as_ref()
+                            .map_or(0, Execution::retained_size)
+                }))
+                .sum::<usize>()
     }
 
     /// External records name tools with bounded single-line labels.
     pub fn validate(&self) -> Result<(), AppError> {
+        if let Some(model) = &self.model {
+            model.validate()?;
+        }
+        for execution in self
+            .tool_calls
+            .iter()
+            .filter_map(|call| call.execution.as_ref())
+            .chain(
+                self.tool_results
+                    .iter()
+                    .filter_map(|result| result.execution.as_ref()),
+            )
+        {
+            execution.validate()?;
+        }
         let label = |value: &Option<String>| {
             value.as_ref().is_none_or(|value| {
                 !value.is_empty()
@@ -151,12 +190,18 @@ impl Activity {
 
     /// Replace every label and string leaf of the opaque inputs.
     pub fn map_strings(&mut self, map: impl Fn(&str) -> String + Copy) {
+        if let Some(model) = &mut self.model {
+            model.map_strings(map);
+        }
         let mask = |value: &mut Option<String>| {
             if let Some(value) = value {
                 *value = map(value);
             }
         };
         for call in &mut self.tool_calls {
+            if let Some(execution) = &mut call.execution {
+                execution.map_strings(map);
+            }
             mask(&mut call.name);
             mask(&mut call.call_id);
             if let Some(input) = &mut call.input {
@@ -164,6 +209,9 @@ impl Activity {
             }
         }
         for result in &mut self.tool_results {
+            if let Some(execution) = &mut result.execution {
+                execution.map_strings(map);
+            }
             mask(&mut result.call_id);
         }
     }

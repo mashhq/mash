@@ -282,11 +282,16 @@ impl TryFrom<&crate::tools::Activity> for ToolActivity {
     type Error = AppError;
     fn try_from(activity: &crate::tools::Activity) -> Result<Self, Self::Error> {
         Ok(Self {
+            model: activity
+                .model
+                .as_ref()
+                .map(super::tools::ModelAttribution::from),
             calls: activity
                 .tool_calls
                 .iter()
                 .map(|call| {
                     Ok(ToolCall {
+                        execution: call.execution.as_ref().map(super::tools::Execution::from),
                         name: call.name.clone(),
                         call_id: call.call_id.clone(),
                         input_json: call
@@ -302,6 +307,7 @@ impl TryFrom<&crate::tools::Activity> for ToolActivity {
                 .tool_results
                 .iter()
                 .map(|result| ToolResult {
+                    execution: result.execution.as_ref().map(super::tools::Execution::from),
                     call_id: result.call_id.clone(),
                     is_error: result.is_error,
                 })
@@ -314,11 +320,16 @@ impl TryFrom<ToolActivity> for crate::tools::Activity {
     type Error = AppError;
     fn try_from(activity: ToolActivity) -> Result<Self, Self::Error> {
         Ok(Self {
+            model: activity.model.map(crate::tools::ModelAttribution::from),
             tool_calls: activity
                 .calls
                 .into_iter()
                 .map(|call| {
                     Ok(crate::tools::ToolCall {
+                        execution: call
+                            .execution
+                            .map(crate::tools::Execution::try_from)
+                            .transpose()?,
                         name: call.name,
                         call_id: call.call_id,
                         input: call
@@ -334,11 +345,17 @@ impl TryFrom<ToolActivity> for crate::tools::Activity {
             tool_results: activity
                 .results
                 .into_iter()
-                .map(|result| crate::tools::ToolResult {
-                    call_id: result.call_id,
-                    is_error: result.is_error,
+                .map(|result| {
+                    Ok(crate::tools::ToolResult {
+                        execution: result
+                            .execution
+                            .map(crate::tools::Execution::try_from)
+                            .transpose()?,
+                        call_id: result.call_id,
+                        is_error: result.is_error,
+                    })
                 })
-                .collect(),
+                .collect::<Result<_, AppError>>()?,
         })
     }
 }

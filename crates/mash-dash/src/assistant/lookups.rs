@@ -776,7 +776,7 @@ fn said(message: &crate::storage::Message) -> Option<(&'static str, String)> {
         "assistant" => "agent",
         _ => return None,
     };
-    if !message.tools.is_empty() {
+    if !message.tools.tool_calls.is_empty() || !message.tools.tool_results.is_empty() {
         return None;
     }
     let content = match WRAPPED.as_ref() {

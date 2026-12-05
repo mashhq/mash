@@ -19,8 +19,7 @@
 1136 crates/mash-search/src/views/qdrant/api.rs
 604 crates/mash-search/src/views/qdrant/views.rs
 1534 crates/mash-server/src/sync.rs
-581 crates/mash-silver/src/copilot.rs
-780 crates/mash-silver/src/opencode.rs
+603 crates/mash-silver/src/opencode.rs
 564 crates/mash-storage/src/search_results.rs
 635 crates/mash-storage/src/storage/indexing.rs
 784 crates/mash-storage/src/storage/records.rs
@@ -31,5 +30,5 @@
 660 crates/mash-sync/src/shared/silver_store/apply.rs
 899 crates/mash-sync/src/shared/sync/catalog.rs
 1088 crates/mash-sync/src/shared/sync/client.rs
-1132 crates/mash-sync/src/shared/sync/wire.rs
+1107 crates/mash-sync/src/shared/sync/wire.rs
 650 tools/ux-session.py

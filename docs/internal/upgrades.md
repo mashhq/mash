@@ -123,8 +123,9 @@ and verify that all configured nodes have republished before declaring recovery
 complete. Do not retire only the node databases while retaining receipts that
 could acknowledge history no longer present.
 
-Current synchronization uses protocol 4 and catalog schema 1. Protocol 4 requires
-native record publication, including the final record phase of backfill; older
+Current synchronization uses protocol 5 and catalog schema 1. Protocol 5 preserves
+model attribution and explicit tool execution metadata alongside native record
+publication, including the final record phase of backfill. Older
 peers are rejected during the handshake before accepting transfers. Upgrade both
 server and publishing nodes to a matching release. Older unversioned
 catalogs are rejected untouched. Local export/import does not preserve the

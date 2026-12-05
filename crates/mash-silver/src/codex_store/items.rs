@@ -128,6 +128,10 @@ enum Body {
 /// searchable dialogue. Only common tool identity/arguments are interpreted here.
 #[derive(Deserialize, Serialize)]
 struct ToolPayload {
+    #[serde(rename = "durationMs", skip_serializing_if = "Option::is_none")]
+    duration_ms: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    status: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     tool: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -136,6 +140,56 @@ struct ToolPayload {
     arguments: Option<serde_json::Value>,
     #[serde(flatten)]
     context: std::collections::BTreeMap<String, serde_json::Value>,
+}
+
+/// Recover execution fields already retained in older canonical tool envelopes.
+/// The caller must establish that this is a Codex canonical message. Dialogue
+/// and ambiguous multi-tool envelopes are never interpreted as measurements.
+pub fn restore_execution(canonical: &str, activity: &mut Activity) -> Option<&'static str> {
+    let body = serde_json::from_str::<Body>(canonical).ok()?;
+    let (kind, payload) = match body {
+        Body::FunctionCallOutput(payload) if activity.tool_calls.is_empty() => {
+            let [result] = activity.tool_results.as_mut_slice() else {
+                return None;
+            };
+            if result.execution.is_none() {
+                result.execution = payload.execution();
+            }
+            return Some("functionCallOutput");
+        }
+        Body::CommandExecution(payload) => ("commandExecution", payload),
+        Body::FileChange(payload) => ("fileChange", payload),
+        Body::McpToolCall(payload) => ("mcpToolCall", payload),
+        Body::DynamicToolCall(payload) => ("dynamicToolCall", payload),
+        Body::CollabAgentToolCall(payload) => ("collabAgentToolCall", payload),
+        Body::WebSearch(payload) => ("webSearch", payload),
+        Body::ImageGeneration(payload) => ("imageGeneration", payload),
+        _ => return None,
+    };
+    if !activity.tool_results.is_empty() {
+        return None;
+    }
+    let [call] = activity.tool_calls.as_mut_slice() else {
+        return None;
+    };
+    if call.execution.is_none() {
+        call.execution = payload.execution();
+    }
+    if call.name.is_none() {
+        call.name = payload.tool.or(payload.name);
+    }
+    Some(kind)
+}
+
+impl ToolPayload {
+    fn execution(&self) -> Option<crate::tools::Execution> {
+        crate::tools::Execution::provider(
+            self.status.clone(),
+            self.duration_ms
+                .and_then(|duration| u64::try_from(duration).ok()),
+        )
+        .present()
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -226,9 +280,10 @@ impl Item {
                     .collect::<Vec<_>>()
                     .join("\n");
             }
-            Body::FunctionCallOutput(_) => {
+            Body::FunctionCallOutput(payload) => {
                 text.role = Role::Tool;
                 text.tools = Activity::result(Some(&self.id), None);
+                text.tools.tool_results[0].execution = payload.execution();
             }
             Body::CommandExecution(payload)
             | Body::FileChange(payload)
@@ -242,6 +297,7 @@ impl Item {
                     Some(&self.id),
                     payload.arguments.as_ref(),
                 );
+                text.tools.tool_calls[0].execution = payload.execution();
             }
             Body::ImageView { path } => {
                 text.attachments

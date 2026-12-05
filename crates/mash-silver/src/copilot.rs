@@ -204,6 +204,7 @@ impl Source {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Assistant {
+    model: Option<String>,
     content: String,
     reasoning_text: Option<String>,
     #[serde(default)]
@@ -344,6 +345,7 @@ impl Payload {
                     && data.source.as_ref().is_none_or(Source::human),
             ))],
             Self::Assistant { data } => {
+                let model = crate::tools::ModelAttribution::observed(data.model.as_deref());
                 let mut parts = Vec::new();
                 if let Some(reasoning) = data.reasoning_text.filter(|s| !s.trim().is_empty()) {
                     parts.push(Part {
@@ -368,6 +370,9 @@ impl Payload {
                         suffix: Some(suffix),
                         text: Text::call(tool.tool_call_id.as_deref(), &tool.name, tool.arguments),
                     });
+                }
+                for part in &mut parts {
+                    part.text.tools.model.clone_from(&model);
                 }
                 parts
             }
@@ -434,148 +439,5 @@ fn tool_text(name: &str, arguments: Option<serde_json::Value>) -> String {
     )
 }
 
-fn timestamp(value: &str) -> Result<i64, AppError> {
-    value
-        .parse::<jiff::Timestamp>()
-        .map(jiff::Timestamp::as_millisecond)
-        .map_err(|_| AppError::configuration("invalid Copilot event timestamp"))
-}
-
-fn event(line: &str) -> Result<Event, AppError> {
-    serde_json::from_str(line).map_err(|_| AppError::configuration("invalid Copilot session event"))
-}
-
-fn read_header(
-    lines: &mut impl Iterator<Item = Result<String, AppError>>,
-) -> Result<(String, Start), AppError> {
-    let first = event(
-        &lines
-            .next()
-            .ok_or_else(|| AppError::configuration("Copilot session header is missing"))??,
-    )?;
-    timestamp(&first.timestamp)?;
-    if first.ephemeral
-        || first.id.trim().is_empty()
-        || first.parent_id.is_some()
-        || first.agent_id.is_some()
-    {
-        return Err(AppError::configuration("invalid Copilot session header"));
-    }
-    let Payload::Start { data: start } = first.payload else {
-        return Err(AppError::configuration(
-            "Copilot session.start header is missing",
-        ));
-    };
-    if start.version != 1 || start.session_id.trim().is_empty() {
-        return Err(AppError::configuration(
-            "unsupported Copilot session version or empty identity",
-        ));
-    }
-    Ok((first.id, start))
-}
-
-pub fn parse(path: &Path) -> Result<ParsedFile, AppError> {
-    guarded(|unreadable| events(path, unreadable))
-}
-
-fn events(path: &Path, unreadable: &mut Unreadable) -> Result<ParsedFile, AppError> {
-    let mut lines = unreadable.lines(
-        path,
-        records::Lines::new(BufReader::new(File::open(path).map_err(AppError::io)?)),
-    );
-    let (first_id, start) = read_header(&mut lines)?;
-    let created_at = timestamp(&start.created_at)?;
-    let mut updated_at = created_at;
-    let mut workspace = start.context.filter(|w| !w.pending_git_context);
-    let mut ids = super::identities::Identities::default();
-    ids.insert(&first_id)?;
-    let mut heads = HashMap::<Option<String>, String>::new();
-    let mut requested = HashSet::new();
-    let mut messages = super::messages::Builder::default();
-    for line in lines {
-        let record = event(&line?)?;
-        let time = timestamp(&record.timestamp)?;
-        if record.id.trim().is_empty()
-            || record.parent_id.as_deref() == Some(&record.id)
-            || !ids.insert(&record.id)?
-        {
-            return Err(AppError::configuration(
-                "empty, duplicate or self-parented Copilot event identity",
-            ));
-        }
-        if record.ephemeral {
-            continue;
-        }
-        updated_at = updated_at.max(time);
-        if matches!(record.payload, Payload::Start { .. }) {
-            return Err(AppError::configuration("multiple Copilot session headers"));
-        }
-        // Legacy logs identify subagents by the parent tool call instead.
-        let lane = record
-            .agent_id
-            .or_else(|| record.payload.parent_tool().map(str::to_owned));
-        if lane.is_none() && workspace.is_none() {
-            workspace = record.payload.workspace().cloned();
-        }
-        if matches!(record.payload, Payload::Cleared { .. }) {
-            heads.remove(&lane);
-        }
-        for Part { suffix, text } in record.payload.parts(lane.is_none(), &mut requested) {
-            if text.canonical.trim().is_empty() {
-                continue;
-            }
-            let ordinal = i64::try_from(messages.len())
-                .map_err(|_| AppError::internal("too many Copilot messages"))?;
-            let mut identity = vec![Provider::Copilot.as_str(), &start.session_id, &record.id];
-            if let Some(suffix) = &suffix {
-                identity.push(suffix);
-            }
-            let id = super::parsers::stable_id("message", &identity);
-            messages.push(NormalizedMessage {
-                attachments: Vec::new(),
-                id: id.clone(),
-                ordinal,
-                context: heads
-                    .get(&lane)
-                    .cloned()
-                    .map_or(MessageContext::Root, |id| MessageContext::Parent { id }),
-                role: text.role,
-                content: text.canonical,
-                dialogue_text: Some(text.projection),
-                created_at: Some(time),
-                tools: text.tools,
-            })?;
-            heads.insert(lane.clone(), id);
-        }
-    }
-    let messages = messages.finish()?;
-    let title = messages.summary()?.title;
-    let (project, repository) = workspace.map_or((None, None), |w| {
-        (
-            Some(w.cwd).filter(|s| !s.is_empty()),
-            w.repository.filter(|s| !s.is_empty()),
-        )
-    });
-    Ok(ParsedFile {
-        chat: Some(Chat {
-            id: super::parsers::stable_id(
-                "session",
-                &[Provider::Copilot.as_str(), &start.session_id],
-            ),
-            provider: Provider::Copilot,
-            title_origin: None,
-            timestamp_origins: None,
-            claude_lineage: None,
-            origin: crate::subagent::Origin::default(),
-            source: SourceIdentity::file(path),
-            project,
-            repository,
-            title,
-            created_at: Some(created_at),
-            updated_at: Some(updated_at),
-            messages,
-        }),
-        malformed_records: 0,
-        first_record_issue: None,
-    })
-}
+mod reading;
+pub use reading::parse;

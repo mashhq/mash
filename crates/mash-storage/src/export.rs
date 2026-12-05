@@ -120,7 +120,7 @@ pub fn load(directory: &Path, database: &Path, keep_identity: bool) -> Result<Im
         serde_json::from_slice(&read_limited(&directory.join(MANIFEST), 64 * 1024)?)
             .map_err(|_| AppError::usage("invalid or incomplete export manifest"))?;
     if manifest.format_version != FORMAT_VERSION
-        || ![2, 3, crate::silver::archive::VERSION].contains(&manifest.record_schema_version)
+        || ![2, 3, 4, crate::silver::archive::VERSION].contains(&manifest.record_schema_version)
     {
         return Err(AppError::schema(
             "unsupported export format/schema; use a compatible Mash build",

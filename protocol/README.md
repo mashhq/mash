@@ -820,8 +820,11 @@ failure after deletion but before the transaction's final metadata update.
 Both journals use the same covered-revision bound and floor; requests older
 than that floor require a replacement snapshot. The model bounds one baseline;
 the coverage tests and `ProgressiveBackfill` cover revision holes separately.
-Protocol 4 rejects older peers before transfer admission because their protocol
-does not promise native record batches or the final backfill record step.
+Protocol 5 rejects older peers before transfer admission because they cannot
+preserve the current model attribution and tool execution fields. It retains
+protocol 4's native record batches and final backfill record step. This additive
+payload change leaves the modeled admission, commit and acknowledgement ordering
+unchanged. Protobuf and archive roundtrip regressions cover field preservation.
 This model assumes the ordinary sync receipt
 contract verified by `SyncTransfer`; it does not model source changes, network
 progress, or the amount of data in the final upload. The planner regression

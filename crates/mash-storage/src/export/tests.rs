@@ -188,6 +188,14 @@ fn fixture(root: &Path) -> (PathBuf, Connection) {
     // Indexing derives turns; the raw fixture does the same, then keeps its
     // chosen revisions.
     crate::storage::turns::derive(&connection, "thread").unwrap();
+    for table in ["source_checkpoints", "silver_scans", "silver_state"] {
+        connection
+            .execute(
+                &format!("UPDATE {table} SET interpretation_version=?1"),
+                [crate::silver::certificate::INTERPRETATION_VERSION],
+            )
+            .unwrap();
+    }
     connection
         .execute_batch(
             "UPDATE silver_state SET revision=77;
@@ -329,6 +337,23 @@ fn upgrade_import_keeps_publication_identity_and_ignores_retired_sqlite_gold() {
 fn round_trip_preserves_wal_silver_attachments_and_deletion_evidence_without_views_or_acks() {
     let root = tempfile::tempdir().unwrap();
     let (database, writer) = fixture(root.path());
+    let mut activity = crate::tools::Activity::call(Some("shell"), Some("call"), None);
+    activity.model = Some(crate::tools::ModelAttribution {
+        observed: Some("observed".into()),
+        requested: Some("requested".into()),
+    });
+    activity.tool_calls[0].execution = Some(crate::tools::Execution::boundaries(
+        Some("completed".into()),
+        Some(1_000),
+        Some(1_250),
+    ));
+    let encoded = activity.encode().unwrap();
+    writer
+        .execute("UPDATE messages SET metadata=?1", [&encoded])
+        .unwrap();
+    writer
+        .execute("UPDATE claude_source_messages SET metadata=?1", [&encoded])
+        .unwrap();
     // A live WAL writer has an uncommitted edit. Only committed silver is copied.
     writer
         .execute_batch("BEGIN IMMEDIATE; UPDATE chats SET title='not committed';")

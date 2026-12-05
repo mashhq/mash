@@ -42,6 +42,9 @@ pub mod sqlite_source;
 pub mod subagent;
 pub mod turns;
 
+#[cfg(test)]
+mod metadata_tests;
+
 pub use discovery::{SessionContent, SourceStamp, source_stamp_for};
 #[cfg(any(test, feature = "test-support"))]
 pub use discovery::{discovered_sources, parse_test_source, source_stamp};

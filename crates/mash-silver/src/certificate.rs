@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 /// Increment when native interpretation or canonical enrichment rules change.
 /// A checkpoint produced by another version cannot skip provider replay.
-pub const INTERPRETATION_VERSION: u32 = 3;
+pub const INTERPRETATION_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
