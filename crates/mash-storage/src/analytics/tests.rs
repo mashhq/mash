@@ -397,6 +397,7 @@ fn analytics_selected_uses_silver_dialogue_without_decoding_tool_bodies() {
         redaction::Policy::ON,
         Some(&Selection::default()),
         None,
+        None,
     )
     .unwrap();
     assert_eq!(selected.messages.len(), 1);

@@ -61,3 +61,11 @@ pub async fn source_scoped(
     scope.validate()?;
     receive(request(config, reqwest::Method::POST, Endpoint::AnalyticsScope)?.json(scope)).await
 }
+
+pub async fn source_planned(
+    config: &SharedConfig,
+    plan: &mash_storage::analytics::ReadPlan,
+) -> Result<mash_storage::analytics::Snapshot, AppError> {
+    plan.validate()?;
+    receive(request(config, reqwest::Method::POST, Endpoint::AnalyticsPlan)?.json(plan)).await
+}

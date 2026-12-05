@@ -1,5 +1,44 @@
 use super::*;
 
+#[tokio::test]
+async fn analytics_planned_sources_preserve_group_and_table_boundaries() {
+    let service = Service::canonical().await;
+    for token in [FIRST, SECOND, OTHER] {
+        let storage = crate::storage::Storage::open(&database(&service, token)).unwrap();
+        storage.connection.execute_batch("INSERT INTO chats(id,provider,title) VALUES('chat','codex','Example');
+            INSERT INTO messages(id,chat_id,ordinal,role,content_packed) VALUES('message','chat',0,'user','hello');").unwrap();
+    }
+    let plan = json!({"tables":["chats"],"selection":null});
+    let unauthorized = reqwest::Client::new()
+        .post(format!("{}/v1/analytics/source/planned", service.url))
+        .json(&plan)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unauthorized.status(), StatusCode::UNAUTHORIZED);
+    for (token, count) in [(FIRST, 2), (OTHER, 1)] {
+        let response = service
+            .request("analytics/source/planned", token)
+            .json(&plan)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let snapshot: Value = response.json().await.unwrap();
+        assert_eq!(snapshot["sources"].as_array().unwrap().len(), count);
+        assert_eq!(snapshot["chats"].as_array().unwrap().len(), count);
+        assert_eq!(snapshot["messages"], json!([]));
+        assert_eq!(snapshot["loaded_tables"], json!(["sources", "chats"]));
+    }
+    let rejected = service
+        .request("analytics/source/planned", FIRST)
+        .json(&json!({"tables":["provider_files"]}))
+        .send()
+        .await
+        .unwrap();
+    assert!(rejected.status().is_client_error());
+}
+
 fn database(service: &Service, token: &str) -> std::path::PathBuf {
     let identity = &service.identities[&blake3::hash(token.as_bytes())];
     service

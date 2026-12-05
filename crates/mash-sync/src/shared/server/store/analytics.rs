@@ -25,7 +25,7 @@ impl Store {
         &self,
         identities: Vec<Identity>,
     ) -> Result<mash_storage::analytics::Snapshot, AppError> {
-        self.analytics_filtered(identities, None, None).await
+        self.analytics_filtered(identities, None, None, None).await
     }
 
     pub async fn analytics_selected(
@@ -34,7 +34,7 @@ impl Store {
         selection: mash_storage::analytics::Selection,
     ) -> Result<mash_storage::analytics::Snapshot, AppError> {
         selection.validate()?;
-        self.analytics_filtered(identities, Some(selection), None)
+        self.analytics_filtered(identities, Some(selection), None, None)
             .await
     }
 
@@ -44,7 +44,18 @@ impl Store {
         scope: mash_storage::analytics::SnapshotScope,
     ) -> Result<mash_storage::analytics::Snapshot, AppError> {
         scope.validate()?;
-        self.analytics_filtered(identities, None, Some(scope)).await
+        self.analytics_filtered(identities, None, Some(scope), None)
+            .await
+    }
+
+    pub async fn analytics_planned(
+        &self,
+        identities: Vec<Identity>,
+        plan: mash_storage::analytics::ReadPlan,
+    ) -> Result<mash_storage::analytics::Snapshot, AppError> {
+        plan.validate()?;
+        self.analytics_filtered(identities, None, None, Some(plan))
+            .await
     }
 
     async fn analytics_filtered(
@@ -52,6 +63,7 @@ impl Store {
         mut identities: Vec<Identity>,
         selection: Option<mash_storage::analytics::Selection>,
         scope: Option<mash_storage::analytics::SnapshotScope>,
+        plan: Option<mash_storage::analytics::ReadPlan>,
     ) -> Result<mash_storage::analytics::Snapshot, AppError> {
         identities.sort_by(|left, right| left.node_id.cmp(&right.node_id));
         identities.dedup_by(|left, right| left.node_id == right.node_id);
@@ -59,16 +71,24 @@ impl Store {
         crate::blocking(move || {
             let started = std::time::Instant::now();
             let mut merged = mash_storage::analytics::Snapshot::merge(Vec::new())?;
+            if let Some(plan) = &plan {
+                let mut tables = plan.tables.clone();
+                tables.insert(mash_storage::analytics::Table::Sources);
+                merged.loaded_tables = Some(tables);
+                merged.scope.clone_from(&plan.selection);
+                merged = mash_storage::analytics::Snapshot::merge(vec![merged])?;
+            }
             for identity in &identities {
                 if started.elapsed() > std::time::Duration::from_secs(110) {
                     return Err(AppError::usage(
                         "shared analytics source exceeded its complete-snapshot time limit",
                     ));
                 }
-                let snapshot = match (&selection, &scope) {
-                    (_, Some(scope)) => silver.analytics_scoped(identity, scope)?,
-                    (Some(selection), _) => silver.analytics_selected(identity, selection)?,
-                    (None, None) => silver.analytics(identity)?,
+                let snapshot = match (&selection, &scope, &plan) {
+                    (_, _, Some(plan)) => silver.analytics_planned(identity, plan)?,
+                    (_, Some(scope), _) => silver.analytics_scoped(identity, scope)?,
+                    (Some(selection), _, _) => silver.analytics_selected(identity, selection)?,
+                    (None, None, None) => silver.analytics(identity)?,
                 };
                 merged = mash_storage::analytics::Snapshot::merge(vec![merged, snapshot])?;
             }

@@ -64,6 +64,15 @@ optional `insights/` Python runtime. Canonical masked history comes through
 versioned analytical views over that snapshot. Source identities and revisions
 accompany queries, fitted analyses and chart exports.
 
+SQL planning uses DuckDB's parser and binder against schema-only tables before
+reading history. A typed `ReadPlan` selects canonical tables separately from
+the message-based scope. Planned snapshots declare their loaded tables so an
+unloaded table cannot appear to contain zero records. The Python connection
+reuses loaded tables and expands the selection only at matching source
+revisions. Dashboard queries and saved SQL report refreshes check freshness
+by repeating the same planned read. Message text remains a whole-table read
+within the chosen scope. Column and SQL-predicate pushdown are further work.
+
 NMF and LDA use local word statistics. Optional BERTopic consumes Mash's canonical
 local embedding batches and applies its topic representation to fitted groups.
 Altair 6 constructs and validates generic Vega-Lite 6 charts. Native word clouds

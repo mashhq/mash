@@ -6,7 +6,7 @@ import hashlib
 from typing import TYPE_CHECKING
 
 from .errors import AnalyticsError
-from .models import Snapshot, SnapshotScope
+from .models import ALL_TABLES, Snapshot, SnapshotScope
 from .snapshot import validate_identity
 from .tool_rows import select_tools
 
@@ -31,7 +31,7 @@ def select_snapshot(snapshot: Snapshot, scope: SnapshotScope) -> Snapshot:
     Use SQL/analysis filters within it, or select again from the original source.
     """
     validate_identity(snapshot)
-    if snapshot.scope is not None:
+    if snapshot.scope is not None or snapshot.available_tables() != ALL_TABLES:
         if snapshot.scope != scope:
             raise AnalyticsError(
                 "scope_mismatch",

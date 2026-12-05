@@ -71,6 +71,8 @@ class Engine:
 
     def _load(self, deadline: float, cancel_event: threading.Event | None) -> None:
         for table in describe_schema().tables:
+            if table.name not in self.snapshot.available_tables():
+                continue
             fields = ", ".join(f'"{c.name}" {c.type}' for c in table.columns)
             self.connection.execute(f'CREATE TABLE "{table.name}" ({fields})')
             records = getattr(self.snapshot, table.name)

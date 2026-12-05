@@ -880,6 +880,8 @@ export interface components {
              */
             executable: string;
         };
+        /** @enum {string} */
+        AnalyticsTable: "sources" | "chats" | "messages" | "turns" | "tool_calls" | "memories" | "evidence";
         /**
          * @description A tool's answer as an agent receives it: the structured reply and the text
          *     beside it. `failed` covers tool errors and rejected arguments alike.
@@ -3003,6 +3005,11 @@ export interface components {
          *     collection schemas and search readiness are reported separately.
          */
         Reachability: "reachable" | "unreachable" | "rejected";
+        ReadPlan: {
+            /** @default null */
+            selection: components["schemas"]["SnapshotScope"] | null;
+            tables: components["schemas"]["AnalyticsTable"][];
+        };
         /** @enum {string} */
         ReadinessState: "missing" | "stale" | "ready" | "disabled";
         /** @description Why an answer could not be given. */
@@ -3125,6 +3132,7 @@ export interface components {
             deleted?: string | null;
             reports: components["schemas"]["Saved"][];
             resolved_analysis?: components["schemas"]["Options"] | null;
+            resolved_plan?: components["schemas"]["ReadPlan"] | null;
             /** Format: uint64 */
             resolved_revision?: number | null;
         };

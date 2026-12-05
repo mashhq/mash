@@ -12,6 +12,7 @@ from ..analysis.worker import execute as run_inline
 from ..chart import Chart
 from ..errors import AnalyticsError
 from ..models import Provenance, Scalar
+from ..planning import plan_query
 from ..sdk import Session, connect
 from ..selection import select_snapshot
 from .models import (
@@ -136,6 +137,15 @@ def inspect(request: ReportInspectRequest, directory: Path) -> ReportResponse:
         reports=[report],
         resolved_analysis=resolve_analysis(report.definition) if refresh else None,
         resolved_revision=report.revision if refresh else None,
+        resolved_plan=(
+            plan_query(
+                report.definition.sql,
+                bound_parameters(report.definition),
+                selection=report.definition.selection,
+            )
+            if refresh and report.definition.sql is not None
+            else None
+        ),
     )
 
 

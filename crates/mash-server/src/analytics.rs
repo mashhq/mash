@@ -10,7 +10,7 @@ pub(super) async fn source(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
 ) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
-    read(app, identity, None, None).await
+    read(app, identity, None, None, None).await
 }
 
 pub(super) async fn selected(
@@ -19,7 +19,7 @@ pub(super) async fn selected(
     Json(selection): Json<mash_app::analytics::Selection>,
 ) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
     selection.validate()?;
-    read(app, identity, Some(selection), None).await
+    read(app, identity, Some(selection), None, None).await
 }
 
 pub(super) async fn scoped(
@@ -28,7 +28,16 @@ pub(super) async fn scoped(
     Json(scope): Json<mash_app::analytics::SnapshotScope>,
 ) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
     scope.validate()?;
-    read(app, identity, None, Some(scope)).await
+    read(app, identity, None, Some(scope), None).await
+}
+
+pub(super) async fn planned(
+    State(app): State<App>,
+    Extension(identity): Extension<Identity>,
+    Json(plan): Json<mash_app::analytics::ReadPlan>,
+) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
+    plan.validate()?;
+    read(app, identity, None, None, Some(plan)).await
 }
 
 async fn read(
@@ -36,6 +45,7 @@ async fn read(
     identity: Identity,
     selection: Option<mash_app::analytics::Selection>,
     scope: Option<mash_app::analytics::SnapshotScope>,
+    plan: Option<mash_app::analytics::ReadPlan>,
 ) -> Result<Json<mash_app::analytics::Snapshot>, ApiError> {
     let _permit = CAPACITY
         .acquire()
@@ -49,10 +59,11 @@ async fn read(
         .filter(|node| node.group_id == identity.group_id)
         .cloned()
         .collect();
-    let snapshot = match (selection, scope) {
-        (_, Some(scope)) => app.store.analytics_scoped(nodes, scope).await?,
-        (Some(selection), _) => app.store.analytics_selected(nodes, selection).await?,
-        (None, None) => app.store.analytics(nodes).await?,
+    let snapshot = match (selection, scope, plan) {
+        (_, _, Some(plan)) => app.store.analytics_planned(nodes, plan).await?,
+        (_, Some(scope), _) => app.store.analytics_scoped(nodes, scope).await?,
+        (Some(selection), _, _) => app.store.analytics_selected(nodes, selection).await?,
+        (None, None, None) => app.store.analytics(nodes).await?,
     };
     Ok(Json(snapshot))
 }

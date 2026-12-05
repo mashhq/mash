@@ -11,56 +11,35 @@ pub(super) async fn run(
     match operation {
         Operation::AnalyticsSource {
             shared,
-            scope: Some(selection),
-            ..
+            plan,
+            scope: selection_scope,
+            selection,
         } => {
             let scope = if shared {
                 super::insights::Scope::Shared
             } else {
                 super::insights::Scope::Local
             };
-            super::insights::source_scoped(configuration, database, scope, Some(selection))
-                .await
-                .map(Response::AnalyticsSource)
+            let snapshot = match (plan, selection_scope, selection) {
+                (Some(plan), _, _) => {
+                    super::insights::source_planned(configuration, database, scope, plan).await
+                }
+                (_, Some(selection), _) => {
+                    super::insights::source_scoped(configuration, database, scope, Some(selection))
+                        .await
+                }
+                (_, _, Some(selection)) => {
+                    super::insights::analysis::source(configuration, database, scope, selection)
+                        .await
+                }
+                (None, None, None) => super::insights::source(configuration, database, scope).await,
+            };
+            snapshot.map(Response::AnalyticsSource)
         }
         Operation::Analytics(request) => {
             super::insights::run_with_models(configuration, database, models, request)
                 .await
                 .map(Response::Analytics)
-        }
-        Operation::AnalyticsSource {
-            shared,
-            selection: Some(selection),
-            scope: None,
-        } => {
-            let scope = if shared {
-                super::insights::Scope::Shared
-            } else {
-                super::insights::Scope::Local
-            };
-            super::insights::analysis::source(configuration, database, scope, selection)
-                .await
-                .map(Response::AnalyticsSource)
-        }
-        Operation::AnalyticsSource {
-            shared,
-            selection: None,
-            scope: None,
-        } => {
-            if shared {
-                return crate::shared::client::analytics::source(required_shared(configuration)?)
-                    .await
-                    .map(Response::AnalyticsSource);
-            }
-            let database = database.to_path_buf();
-            let node = configuration
-                .shared
-                .as_ref()
-                .map_or_else(|| "local".to_owned(), |shared| shared.node_id.clone());
-            let policy = configuration.redaction.output();
-            crate::blocking(move || crate::analytics::snapshot(&database, &node, policy))
-                .await
-                .map(Response::AnalyticsSource)
         }
         Operation::QuerySilver {
             sql,

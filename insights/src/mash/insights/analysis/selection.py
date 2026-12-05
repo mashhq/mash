@@ -5,7 +5,7 @@ import hashlib
 import orjson
 
 from ..errors import AnalyticsError
-from ..models import Chat, Message, Snapshot
+from ..models import ALL_TABLES, Chat, Message, Snapshot
 from ..snapshot import validate_identity
 from . import acknowledgements
 from .cleaning import Identity, clean
@@ -21,6 +21,10 @@ from .models import (
 
 def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
     validate_identity(snapshot)
+    if snapshot.available_tables() != ALL_TABLES:
+        raise AnalyticsError(
+            "unloaded_table", "Topic and cluster analysis requires a complete snapshot."
+        )
     scope = options.selection
     chats = {(chat.source_id, chat.id): chat for chat in snapshot.chats}
     turns = {(turn.source_id, turn.chat_id, turn.id) for turn in snapshot.turns}

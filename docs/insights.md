@@ -151,6 +151,19 @@ new connection. Use `insights.connect(shared=True)` to query the configured
 shared group. The analytical views have a versioned contract independent of
 the underlying storage schema.
 
+SQL queries load the analytical tables they use. For example, counting chats
+loads chat metadata and source information. Further queries on the same
+connection reuse the loaded tables. A query that needs another table expands
+the snapshot after checking that its source revisions still match.
+
+Tables containing message text can still require substantial memory for a
+large archive. Use a connection scope to bound those reads. SQL filters apply
+after the required tables have loaded.
+
+`mash.tables()` and `mash.describe()` always describe the complete analytical
+schema. DuckDB's own catalogue functions describe the tables materialized for
+the current connection.
+
 ### Select history before loading it
 
 For a project or a date range, put the selection on the connection. Mash reads

@@ -190,6 +190,8 @@ pub struct Reports {
     pub deleted: Option<String>,
     pub resolved_analysis: Option<analysis::Options>,
     pub resolved_revision: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_plan: Option<crate::analytics::ReadPlan>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

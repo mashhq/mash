@@ -135,20 +135,7 @@ async fn execute(
         .and_then(validate_schema)
         .map(Response::Schema),
         Request::Query(query) => {
-            validate(&query)?;
-            let scope = query.scope;
-            let selection = query.selection.clone();
-            let snapshot = source_scoped(configuration, database, scope, selection.clone()).await?;
-            let snapshot_id = snapshot.snapshot_id.clone();
-            let timeout = query.limits.timeout_ms;
-            let result = runtime::invoke(
-                executable,
-                &reports_directory,
-                types::ProcessRequest::Query { snapshot, query },
-                timeout,
-            )
-            .await?;
-            current_scoped(configuration, database, scope, selection, &snapshot_id).await?;
+            let result = run_query(configuration, database, query).await?;
             Ok(Response::Query(Box::new(result)))
         }
         Request::Report { scope, request } => {
@@ -157,6 +144,41 @@ async fn execute(
                 .map(|report| Response::Report(Box::new(report)))
         }
     }
+}
+
+async fn run_query(
+    configuration: &ResolvedConfig,
+    database: &Path,
+    query: Query,
+) -> Result<ResultSet, AppError> {
+    validate(&query)?;
+    let executable = &configuration.analytics.executable;
+    let reports_directory = reports::directory(database);
+    let scope = query.scope;
+    let plan: crate::analytics::ReadPlan = runtime::invoke(
+        executable,
+        &reports_directory,
+        types::ProcessRequest::Plan {
+            sql: query.sql.clone(),
+            parameters: query.parameters.clone(),
+            selection: query.selection.clone(),
+            limits: query.limits.clone(),
+        },
+        query.limits.timeout_ms,
+    )
+    .await?;
+    let snapshot = source_planned(configuration, database, scope, plan.clone()).await?;
+    let snapshot_id = snapshot.snapshot_id.clone();
+    let timeout = query.limits.timeout_ms;
+    let result = runtime::invoke(
+        executable,
+        &reports_directory,
+        types::ProcessRequest::Query { snapshot, query },
+        timeout,
+    )
+    .await?;
+    current_planned(configuration, database, scope, plan, &snapshot_id).await?;
+    Ok(result)
 }
 
 fn validate_schema(schema: Schema) -> Result<Schema, AppError> {
@@ -174,6 +196,41 @@ pub async fn source(
     scope: Scope,
 ) -> Result<crate::analytics::Snapshot, AppError> {
     source_scoped(configuration, database, scope, None).await
+}
+
+pub async fn source_planned(
+    configuration: &ResolvedConfig,
+    database: &Path,
+    scope: Scope,
+    plan: crate::analytics::ReadPlan,
+) -> Result<crate::analytics::Snapshot, AppError> {
+    plan.validate()?;
+    if scope == Scope::Shared {
+        return crate::shared::client::analytics::source_planned(
+            super::required_shared(configuration)?,
+            &plan,
+        )
+        .await;
+    }
+    let database = database.to_path_buf();
+    let node = configuration
+        .shared
+        .as_ref()
+        .map_or_else(|| "local".to_owned(), |shared| shared.node_id.clone());
+    let policy = configuration.redaction.output();
+    crate::blocking(move || crate::analytics::snapshot_planned(&database, &node, policy, &plan))
+        .await
+}
+
+async fn current_planned(
+    configuration: &ResolvedConfig,
+    database: &Path,
+    scope: Scope,
+    plan: crate::analytics::ReadPlan,
+    expected: &str,
+) -> Result<(), AppError> {
+    let snapshot = source_planned(configuration, database, scope, plan).await?;
+    validate_current(&snapshot.snapshot_id, expected)
 }
 
 pub async fn source_scoped(
@@ -219,6 +276,7 @@ async fn current(
     current_scoped(configuration, database, scope, None, expected).await
 }
 
+#[cfg(test)]
 async fn current_scoped(
     configuration: &ResolvedConfig,
     database: &Path,
@@ -226,11 +284,12 @@ async fn current_scoped(
     selection: Option<crate::analytics::SnapshotScope>,
     expected: &str,
 ) -> Result<(), AppError> {
-    if source_scoped(configuration, database, scope, selection)
-        .await?
-        .snapshot_id
-        != expected
-    {
+    let snapshot = source_scoped(configuration, database, scope, selection).await?;
+    validate_current(&snapshot.snapshot_id, expected)
+}
+
+fn validate_current(actual: &str, expected: &str) -> Result<(), AppError> {
+    if actual != expected {
         return Err(AppError::new(
             9,
             crate::ErrorKind::SourceChanged,

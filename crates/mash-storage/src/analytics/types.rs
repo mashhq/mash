@@ -19,6 +19,9 @@ pub struct Snapshot {
     pub scope: Option<super::SnapshotScope>,
     #[serde(default, skip_serializing_if = "super::scope::is_zero")]
     pub excluded_undated_messages: u64,
+    /// Omitted for legacy complete snapshots. Present even when a loaded table is empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loaded_tables: Option<std::collections::BTreeSet<super::Table>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

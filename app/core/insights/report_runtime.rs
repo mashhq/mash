@@ -33,6 +33,7 @@ pub(in crate::core::insights) async fn run(
             deleted: None,
             resolved_analysis: None,
             resolved_revision: None,
+            resolved_plan: None,
         }
     };
     let executes = matches!(&request, Action::Refresh { .. })
@@ -46,19 +47,15 @@ pub(in crate::core::insights) async fn run(
         .as_ref()
         .map(analysis::selection)
         .transpose()?;
-    let query_selection = inspected
-        .reports
-        .first()
-        .and_then(|report| report.definition.selection.clone());
+    let query_plan = inspected.resolved_plan.clone();
     let snapshot = if executes {
-        match selected.clone() {
-            Some(selection) => {
-                Some(analysis::source(configuration, database, scope, selection).await?)
-            }
-            None => Some(
-                insights::source_scoped(configuration, database, scope, query_selection.clone())
-                    .await?,
-            ),
+        if let Some(selection) = selected.clone() {
+            Some(analysis::source(configuration, database, scope, selection).await?)
+        } else {
+            let plan = query_plan.clone().ok_or_else(|| {
+                AppError::usage("Mash Insights did not provide the saved query's read plan")
+            })?;
+            Some(insights::source_planned(configuration, database, scope, plan).await?)
         }
     } else {
         None
@@ -99,11 +96,11 @@ pub(in crate::core::insights) async fn run(
                 analysis::current(configuration, database, scope, selection, &expected).await?;
             }
             None => {
-                insights::current_scoped(
+                insights::current_planned(
                     configuration,
                     database,
                     scope,
-                    query_selection,
+                    query_plan.ok_or_else(|| AppError::usage("missing saved query read plan"))?,
                     &expected,
                 )
                 .await?;

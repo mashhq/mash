@@ -1,5 +1,9 @@
 //! A complete, bounded read-only snapshot of canonical silver for analytics.
 mod ancestry;
+mod planned;
+#[cfg(test)]
+mod planned_tests;
+pub use planned::{ReadPlan, Table, snapshot_planned, snapshot_planned_on};
 #[cfg(test)]
 mod metadata_tests;
 mod reading;
@@ -47,7 +51,7 @@ pub fn snapshot_on(
     node: &str,
     policy: redaction::Policy,
 ) -> Result<Snapshot, AppError> {
-    snapshot_with_selection(connection, node, policy, None, None)
+    snapshot_with_selection(connection, node, policy, None, None, None)
 }
 
 /// Read selected canonical dialogue for analysis. Message content uses silver's
@@ -75,7 +79,7 @@ pub fn snapshot_selected_on(
     selection: &Selection,
 ) -> Result<Snapshot, AppError> {
     selection.validate()?;
-    snapshot_with_selection(connection, node, policy, Some(selection), None)
+    snapshot_with_selection(connection, node, policy, Some(selection), None, None)
 }
 
 pub fn snapshot_scoped(
@@ -90,7 +94,7 @@ pub fn snapshot_scoped(
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .map_err(AppError::database)?;
-    snapshot_with_selection(&mut connection, node, policy, None, Some(scope))
+    snapshot_with_selection(&mut connection, node, policy, None, Some(scope), None)
 }
 
 fn snapshot_with_selection(
@@ -99,6 +103,7 @@ fn snapshot_with_selection(
     policy: redaction::Policy,
     selection: Option<&Selection>,
     scope: Option<&SnapshotScope>,
+    plan: Option<&ReadPlan>,
 ) -> Result<Snapshot, AppError> {
     connection
         .busy_timeout(Duration::from_secs(5))
@@ -111,21 +116,14 @@ fn snapshot_with_selection(
     connection
         .progress_handler(10_000, Some(move || started.elapsed() > TIMEOUT))
         .map_err(AppError::database)?;
-    let result = read_transaction(connection, node, policy, selection, scope);
+    let result = read_transaction(connection, node, policy, selection, scope, plan);
     connection
         .progress_handler(0, None::<fn() -> bool>)
         .map_err(AppError::database)?;
     result
 }
 
-fn read_transaction(
-    connection: &mut Connection,
-    node: &str,
-    policy: redaction::Policy,
-    selection: Option<&Selection>,
-    scope: Option<&SnapshotScope>,
-) -> Result<Snapshot, AppError> {
-    let transaction = connection.transaction().map_err(AppError::database)?;
+fn source_metadata(transaction: &Connection, node: &str) -> Result<Source, AppError> {
     let schema_version: i64 = transaction
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .map_err(AppError::database)?;
@@ -158,12 +156,38 @@ fn read_transaction(
         (_, 0) => Coverage::Complete,
         _ => Coverage::Partial,
     };
+    Ok(Source {
+        id,
+        node: node.to_owned(),
+        revision,
+        record_revision: String::new(),
+        schema_version,
+        coverage,
+    })
+}
+
+fn read_transaction(
+    connection: &mut Connection,
+    node: &str,
+    policy: redaction::Policy,
+    selection: Option<&Selection>,
+    scope: Option<&SnapshotScope>,
+    plan: Option<&ReadPlan>,
+) -> Result<Snapshot, AppError> {
+    let transaction = connection.transaction().map_err(AppError::database)?;
+    let mut source = source_metadata(&transaction, node)?;
+    let id = source.id.clone();
     let mut reader = reading::Reader::new(&transaction, &id, policy);
+    if let Some(plan) = plan {
+        let snapshot = planned::read(&mut reader, source, plan)?;
+        transaction.commit().map_err(AppError::database)?;
+        return Ok(snapshot);
+    }
     let chats = reader.chats()?;
     let resolved = selection.map(|selection| selection.for_metadata(&chats));
     let resolved_scope = scope.map(|scope| scope.resolved(&chats));
     let excluded_undated_messages = reader.excluded_undated(resolved_scope.as_ref())?;
-    let messages = reader.messages(resolved.as_ref(), resolved_scope.as_ref())?;
+    let messages = reader.messages(resolved.as_ref(), resolved_scope.as_ref(), true)?;
     let tool_calls = reader.tool_calls()?;
     let selected_messages = scope
         .map(|_| {
@@ -190,18 +214,11 @@ fn read_transaction(
     let turns = reader.turns(selected_turns.as_deref())?;
     let memories = reader.memories(selected_messages.as_deref())?;
     let evidence = reader.evidence(selected_messages.as_deref())?;
-    let record_revision = digest(&(&memories, &evidence))?;
+    source.record_revision = digest(&(&memories, &evidence))?;
     let mut snapshot = Snapshot {
         format_version: 1,
         snapshot_id: String::new(),
-        sources: vec![Source {
-            id,
-            node: node.to_owned(),
-            revision,
-            record_revision,
-            schema_version,
-            coverage,
-        }],
+        sources: vec![source],
         chats,
         messages,
         tool_calls,
@@ -210,6 +227,7 @@ fn read_transaction(
         evidence,
         scope: scope.cloned(),
         excluded_undated_messages,
+        loaded_tables: None,
     };
     if scope.is_some() {
         scope::restrict_metadata(&mut snapshot);
@@ -247,12 +265,16 @@ impl Snapshot {
             evidence: Vec::new(),
             scope: None,
             excluded_undated_messages: 0,
+            loaded_tables: None,
         };
         for snapshot in snapshots {
             result.excluded_undated_messages += snapshot.excluded_undated_messages;
             if result.sources.is_empty() {
                 result.scope.clone_from(&snapshot.scope);
-            } else if result.scope != snapshot.scope {
+                result.loaded_tables.clone_from(&snapshot.loaded_tables);
+            } else if result.scope != snapshot.scope
+                || result.loaded_tables != snapshot.loaded_tables
+            {
                 return Err(AppError::usage(
                     "analytics sources have incompatible selections",
                 ));

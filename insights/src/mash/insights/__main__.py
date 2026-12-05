@@ -13,7 +13,8 @@ from .analysis.models import AnalysisRequest
 from .analysis.worker import execute as run_analysis
 from .chart import Chart
 from .errors import AnalyticsError
-from .models import Error, Failure, QueryRequest
+from .models import Error, Failure, PlanRequest, QueryRequest
+from .planning import plan_query
 from .protocol import ProcessRequest
 from .reports.models import ReportInspectRequest, ReportRequest
 from .reports.service import execute as execute_report
@@ -27,6 +28,14 @@ REQUEST = TypeAdapter(ProcessRequest)
 
 
 def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
+    if isinstance(request, PlanRequest):
+        plan = plan_query(
+            request.sql,
+            request.parameters,
+            selection=request.selection,
+            limits=request.limits,
+        )
+        return {"ok": True, "result": plan.model_dump(mode="json")}
     if isinstance(request, AnalysisRequest):
         # The Rust host owns the deadline of this single process. SDK callers use
         # their own killable worker, avoiding an orphaned grandchild on host stop.

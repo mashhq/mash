@@ -213,6 +213,7 @@ impl Cli {
                 analytics_embeddings,
                 analytics_selection,
                 analytics_scope,
+                analytics_plan,
                 request,
                 limit,
                 shared,
@@ -223,17 +224,26 @@ impl Cli {
                     serde_json::from_str(&request)
                         .map_err(|error| AppError::usage(format!("invalid query request: {error}")))
                 };
-                if analytics_scope {
+                if analytics_plan {
+                    Operation::AnalyticsSource {
+                        shared,
+                        selection: None,
+                        scope: None,
+                        plan: Some(super::analytics::plan()?),
+                    }
+                } else if analytics_scope {
                     Operation::AnalyticsSource {
                         shared,
                         selection: None,
                         scope: Some(super::analytics::scope()?),
+                        plan: None,
                     }
                 } else if analytics_selection {
                     Operation::AnalyticsSource {
                         shared,
                         selection: Some(super::analytics::selection()?),
                         scope: None,
+                        plan: None,
                     }
                 } else if analytics_embeddings {
                     Operation::Analytics(crate::core::insights::Request::Embeddings(
@@ -244,6 +254,7 @@ impl Cli {
                         shared,
                         selection: None,
                         scope: None,
+                        plan: None,
                     }
                 } else if shared {
                     let Some(request) = request else {
