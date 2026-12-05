@@ -64,7 +64,6 @@ pub enum Operation {
         diagnostics: bool,
     },
     Search {
-        shared_vector_search: Option<crate::views::vector::Search>,
         query: String,
         intent: Option<crate::views::exact::Intent>,
         limit: Option<usize>,
@@ -74,8 +73,6 @@ pub enum Operation {
         ranking: Option<crate::views::config::Ranking>,
         diagnostics: bool,
         filters: Box<crate::search_filter::Selection>,
-        shared: bool,
-        local: bool,
     },
     /// Search while the reader types: this machine's index only, by words,
     /// each also by its prefix and typo alternatives, even for one term.

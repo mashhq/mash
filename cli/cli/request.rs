@@ -133,8 +133,6 @@ impl Cli {
                 filters: Box::new(filters.into_selection()?),
             },
             Command::Search {
-                shared_vector_search,
-                shared_hnsw_ef,
                 query,
                 intent,
                 limit,
@@ -150,27 +148,33 @@ impl Cli {
                 shared,
                 local,
                 ..
-            } => Operation::Search {
-                shared_vector_search: shared_vector_search
-                    .map(|algorithm| algorithm.request(shared_hnsw_ef))
-                    .transpose()?,
-                ranking,
-                query,
-                intent,
-                limit,
-                offset,
-                unit,
-                diagnostics,
-                fusion: crate::views::config::FusionOverrides {
-                    rank_constant: fusion_rank_constant,
-                    lexical_weight,
-                    semantic_weight,
-                    recency_weight,
-                },
-                filters: Box::new(filters.into_selection()?),
-                shared,
-                local,
-            },
+            } => {
+                let mut selection = filters.into_selection()?;
+                if local {
+                    let config = crate::config::load(paths.config.as_deref())?;
+                    let server = config.shared.ok_or_else(|| {
+                        AppError::configuration("configure a Mash service in [server]")
+                    })?;
+                    selection.node = vec![server.node_id];
+                }
+                let _ = shared;
+                Operation::Search {
+                    ranking,
+                    query,
+                    intent,
+                    limit,
+                    offset,
+                    unit,
+                    diagnostics,
+                    fusion: crate::views::config::FusionOverrides {
+                        rank_constant: fusion_rank_constant,
+                        lexical_weight,
+                        semantic_weight,
+                        recency_weight,
+                    },
+                    filters: Box::new(selection),
+                }
+            }
             Command::View {
                 id,
                 context,

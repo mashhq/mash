@@ -156,13 +156,6 @@ enum Command {
     },
     /// Search indexed chats or messages.
     Search {
-        /// Override dense shared retrieval; omitted inherits the active group default.
-        #[arg(long, value_enum)]
-        shared_vector_search: Option<crate::views::vector::Algorithm>,
-        /// HNSW search effort for this shared override (1–4096, default 200).
-        #[arg(long, requires = "shared_vector_search")]
-        shared_hnsw_ef: Option<usize>,
-        query: String,
         /// Retrieval intent: exact-mention (every word in any order, or a "quoted"
         /// phrase; no models) or related-discussion (by meaning, needs models);
         /// defaults to views.query.intent, which is exact-mention unless configured.
@@ -212,7 +205,7 @@ enum Command {
         #[arg(
             long,
             conflicts_with_all = [
-                "shared", "local", "intent", "offset", "unit", "shared_vector_search",
+                "shared", "local", "intent", "offset", "unit",
                 "fusion_rank_constant", "lexical_weight", "semantic_weight",
                 "recency_weight", "ranking", "diagnostics",
             ]
