@@ -2,13 +2,10 @@
 //! the command that repairs it. `status` reports state; this explains it.
 //! Nothing here writes, migrates, downloads or starts anything.
 use super::inspection;
-use super::models::{ArtifactState, StatusResponse};
-use crate::config::{IndexDestination, ResolvedConfig};
+use super::models::StatusResponse;
+use crate::config::{ConnectionState, ResolvedConfig};
 use crate::provider::Provider;
 use crate::runtime;
-use crate::silver::certificate::Completeness;
-use crate::storage::{SourceCount, Storage};
-use crate::views::qdrant::Reachability;
 use serde::Serialize;
 use std::fmt::Write;
 use std::path::Path;
@@ -18,10 +15,6 @@ use copies::processes;
 mod retention;
 pub(in crate::core) use retention::claude_cleanup_advice;
 use retention::{claude_settings, retention};
-mod shared_copy;
-#[cfg(test)]
-use shared_copy::refused;
-use shared_copy::shared_copy;
 #[cfg(test)]
 mod tests;
 
@@ -152,49 +145,72 @@ impl Response {
     }
 }
 
-pub(super) async fn examine(
-    configuration: &ResolvedConfig,
-    database: &Path,
-    models: &Path,
-) -> Response {
-    let mut findings = vec![configured(configuration)];
-    let shared = shared_target(configuration).is_some_and(|shared| shared.token().is_some());
-    match inspection::status(configuration, database, models, shared, None).await {
+pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Response {
+    let mut findings = Vec::new();
+    match inspection::status(configuration, None).await {
         Ok(status) => {
-            let sources = source_states(database, &status).await;
-            findings.push(index(database, &status));
-            findings.extend(history(&status, &sources));
-            findings.push(search_service(&status));
-            findings.push(search(&status));
-            findings.extend(models_installed(configuration, &status));
-            findings.push(watcher(database, &status));
-            findings.push(shared_copy(configuration, &status));
+            findings.push(connection(&status));
+            findings.push(watcher(&status));
             findings.push(integrations(&status));
-        }
-        Err(error) => {
-            // The index could not be read at all; say why and stop there.
-            let mut finding = Finding::found(
-                Check::Index,
-                State::Problem,
-                "The index cannot be read by this release.",
-            )
-            .cause(error.error.message.clone());
-            if let Some(action) = error.error.recommended_action {
-                finding = finding.repair(command(action));
+            if let Some(error) = &status.upload_error {
+                findings.push(
+                    Finding::found(
+                        Check::History,
+                        State::Problem,
+                        "Pending uploads cannot be inspected.",
+                    )
+                    .cause(error.clone()),
+                );
+            } else if let Some(queue) = &status.uploads {
+                findings.push(if queue.pending_commands == 0 {
+                    Finding::ok(Check::History, "Every queued upload has been acknowledged.")
+                } else {
+                    Finding::found(
+                        Check::History,
+                        State::Warning,
+                        format!(
+                            "{} upload commands are waiting for acknowledgement.",
+                            queue.pending_commands
+                        ),
+                    )
+                    .repair("mash index")
+                });
             }
-            findings.push(finding);
+            if status.history.is_some() && !status.ready {
+                findings.push(
+                    Finding::found(
+                        Check::Search,
+                        State::Problem,
+                        "The service has not made search current for every machine.",
+                    )
+                    .repair("Inspect the Mash service's search readiness and logs."),
+                );
+            }
         }
+        Err(error) => findings.push(
+            Finding::found(
+                Check::Configuration,
+                State::Problem,
+                "Mash status could not be inspected.",
+            )
+            .cause(error.error.message),
+        ),
     }
     let paths = super::Paths {
-        db: Some(database.to_path_buf()),
         config: Some(configuration.path.clone()),
         models_dir: Some(models.to_path_buf()),
+        ..Default::default()
     };
     findings.push(
         crate::blocking(move || Ok(processes(&runtime::inspect(&paths))))
             .await
-            .unwrap_or_else(|_| {
-                Finding::ok(Check::Processes, "Running processes were not inspected.")
+            .unwrap_or_else(|error| {
+                Finding::found(
+                    Check::Processes,
+                    State::Warning,
+                    "Running processes could not be inspected.",
+                )
+                .cause(error.error.message)
             }),
     );
     findings.extend(copies::copies().await);
@@ -209,264 +225,33 @@ pub(super) async fn examine(
     Response::new(findings)
 }
 
-const fn command(action: crate::Action) -> &'static str {
-    match action {
-        crate::Action::Init => "mash init",
-        crate::Action::Index => "mash index",
-        crate::Action::ModelsInstall => "mash models install",
-        crate::Action::StartQdrant => "mash qdrant install",
-    }
-}
-
-fn shared_target(configuration: &ResolvedConfig) -> Option<&crate::config::SharedConfig> {
-    (configuration.destination == IndexDestination::Both)
-        .then_some(configuration.shared.as_ref())
-        .flatten()
-}
-
-fn configured(configuration: &ResolvedConfig) -> Finding {
-    let path = configuration.path.display();
-    if configuration.loaded {
-        Finding::ok(
-            Check::Configuration,
-            format!("Configuration loaded from {path}."),
-        )
-    } else {
-        Finding::found(
-            Check::Configuration,
-            State::Warning,
-            format!("No configuration file at {path}; built-in defaults are in use."),
-        )
-        .repair("mash init")
-    }
-}
-
-fn index(database: &Path, status: &StatusResponse) -> Finding {
-    if database.is_file() {
-        return Finding::ok(
-            Check::Index,
-            format!(
-                "{} chats and {} messages are indexed in {}.",
-                status.chats,
-                status.messages,
-                database.display()
-            ),
-        );
-    }
-    // A release that moved Mash's data finds nothing where it now looks.
-    let earlier = crate::platform::earlier_homes()
-        .into_iter()
-        .find(|home| home.join("mash.sqlite3").is_file());
-    let home = database.parent().unwrap_or(database).display();
-    if let Some(earlier) = earlier {
+fn connection(status: &StatusResponse) -> Finding {
+    let Some(server) = &status.server else {
         return Finding::found(
-            Check::Index,
+            Check::Configuration,
             State::Problem,
-            format!("No index at {}, but an earlier release left one in {}.", database.display(), earlier.display()),
+            "A Mash service connection is required.",
         )
-        .cause(format!("This release keeps its data in {home} and does not read the earlier location."))
-        .repair(format!(
-            "Copy `mash.sqlite3`, `mash.sqlite3.attachments`, `config.toml` and `models` from {} into {home}, then run `mash index`.",
-            earlier.display()
-        ));
-    }
-    let finding = Finding::found(Check::Index, State::Warning, "Nothing is indexed yet.");
-    if let Some(action) = status.recommended_action {
-        finding.repair(command(action))
-    } else {
-        finding.cause("See the search-service finding first.")
-    }
-}
-
-/// Which sources stand between silver and a complete certificate.
-#[derive(Default)]
-struct SourceStates {
-    awaiting: Vec<SourceCount>,
-    rejected: Vec<SourceCount>,
-}
-
-async fn source_states(database: &Path, status: &StatusResponse) -> SourceStates {
-    if status
-        .silver
-        .as_ref()
-        .is_none_or(crate::silver::certificate::Certificate::is_complete)
-    {
-        return SourceStates::default();
-    }
-    let database = database.to_path_buf();
-    crate::blocking(move || {
-        let storage = Storage::open_silver(&database)?;
-        Ok(SourceStates {
-            awaiting: storage.sources_awaiting_reading()?,
-            rejected: storage.rejected_sources()?,
-        })
-    })
-    .await
-    .unwrap_or_default()
-}
-
-fn listed(counts: &[SourceCount]) -> String {
-    let mut text = String::new();
-    for count in counts {
-        if !text.is_empty() {
-            text.push_str(", ");
-        }
-        let _ = write!(text, "{} {}", count.provider, count.sources);
-    }
-    text
-}
-
-fn history(status: &StatusResponse, sources: &SourceStates) -> Option<Finding> {
-    let certificate = status.silver.as_ref()?;
-    Some(match certificate.completeness {
-        Completeness::Complete => Finding::ok(
-            Check::History,
-            "Every source in the history range was read by this release.",
-        ),
-        Completeness::Pending => Finding::found(
-            Check::History,
-            State::Warning,
-            "An indexing pass is running, or one was interrupted.",
-        )
-        .repair("mash index"),
-        Completeness::Incomplete => Finding::found(
-            Check::History,
-            State::Warning,
-            format!(
-                "{} sources could not be read ({}); everything else is indexed.",
-                certificate.rejected_sources,
-                listed(&sources.rejected)
-            ),
-        )
-        .cause("A source is rejected when its format is one this release does not read, or its file is damaged.")
-        .repair(match sources.rejected.first() {
-            Some(first) => format!(
-                "mash index --provider {} (its progress names each rejected source and why)",
-                first.provider
-            ),
-            None => "mash index".to_owned(),
-        }),
-        Completeness::Unverified => unread(sources),
-    })
-}
-
-/// Sources an earlier reader wrote and nothing has read since. Search is not
-/// served from history this release cannot vouch for, so this stops search.
-fn unread(sources: &SourceStates) -> Finding {
-    let waiting: u64 = sources.awaiting.iter().map(|count| count.sources).sum();
-    if waiting == 0 {
-        return Finding::found(
-            Check::History,
-            State::Problem,
-            "The index was last certified by an earlier release.",
-        )
-        .cause("A provider's scan has not been repeated since the upgrade.")
-        .repair("mash index");
-    }
-    Finding::found(
-        Check::History,
-        State::Problem,
-        format!(
-            "{waiting} sources were last read by an earlier reader and not since ({}).",
-            listed(&sources.awaiting)
-        ),
-    )
-    .cause("An upgrade or `mash index --reread` marked them, and the pass that reads them has not finished.")
-    .repair("mash index")
-}
-
-fn search_service(status: &StatusResponse) -> Finding {
-    let service = &status.local_qdrant;
-    let url = &service.url;
-    let (summary, repair) = match service.state {
-        Reachability::Reachable => {
-            return Finding::ok(Check::SearchService, format!("Qdrant answers at {url}."));
-        }
-        Reachability::Unreachable => (
-            format!("Qdrant does not answer at {url}. Indexing and search need it."),
-            "mash qdrant install",
-        ),
-        Reachability::Rejected => (
-            format!("Mash cannot use the search service configured at {url}."),
-            "Check the Qdrant address, version and API key, then run `mash doctor` again.",
-        ),
+        .repair("mash init");
     };
-    let mut finding = Finding::found(Check::SearchService, State::Problem, summary).repair(repair);
-    finding.cause.clone_from(&service.message);
-    finding
-}
-
-fn search(status: &StatusResponse) -> Finding {
-    if status.ready {
-        return Finding::ok(
-            Check::Search,
-            format!(
-                "Search is ready over {} messages of dialogue.",
-                status.searchable_messages
-            ),
-        );
-    }
-    let problem = |summary: &str| Finding::found(Check::Search, State::Problem, summary);
-    if status.local_qdrant.state != Reachability::Reachable {
-        return problem("Search cannot be served.")
-            .cause("See the search-service finding for the cause and repair.");
-    }
-    if let Some(error) = &status.local_views_error {
-        return problem("Search cannot be served.").cause(error.clone());
-    }
-    match status
-        .silver
-        .as_ref()
-        .map(|certificate| certificate.completeness)
-    {
-        None => Finding::found(
-            Check::Search,
-            State::Warning,
-            "There is nothing to search yet.",
-        )
-        .repair(status.recommended_action.map_or("mash index", command)),
-        Some(Completeness::Unverified) => problem("Search is refused.").cause(
-            "Mash never serves search from history it cannot certify; repair history first.",
+    match server.state {
+        ConnectionState::Ready => Finding::ok(
+            Check::SearchService,
+            format!("Mash service answers at {}.", server.url),
         ),
-        Some(_)
-            if status.local_artifacts.lexical != ArtifactState::Ready
-                || status.local_artifacts.dense != ArtifactState::Ready =>
-        {
-            let watching = status
-                .watcher
-                .as_ref()
-                .is_some_and(|watcher| watcher.running == Some(true));
-            if watching {
-                Finding::found(
-                    Check::Search,
-                    State::Warning,
-                    "Search is behind the stored history.",
-                )
-                .cause("New messages were stored and the running watcher has not refreshed search yet; that takes about a minute.")
-            } else {
-                problem("Search is behind the stored history and nothing is refreshing it.")
-                    .repair(status.recommended_action.map_or("mash index", command))
-            }
+        ConnectionState::Unavailable | ConnectionState::Unchecked => {
+            let mut finding = Finding::found(
+                Check::SearchService,
+                State::Problem,
+                format!("Mash service is unavailable at {}.", server.url),
+            )
+            .repair(
+                "Check the service address, credentials and network, then run mash doctor again.",
+            );
+            finding.cause.clone_from(&server.message);
+            finding
         }
-        Some(_) => problem("Search is not ready.")
-            .repair(status.recommended_action.map_or("mash index", command)),
     }
-}
-
-fn models_installed(configuration: &ResolvedConfig, status: &StatusResponse) -> Option<Finding> {
-    if !configuration.views.build.dense_enabled() {
-        return None;
-    }
-    Some(if status.models_installed {
-        Finding::ok(Check::Models, "Semantic search models are installed.")
-    } else {
-        Finding::found(
-            Check::Models,
-            State::Warning,
-            "Semantic search models are not installed; search is by words only.",
-        )
-        .repair("mash models install")
-    })
 }
 
 const fn restart_watcher() -> &'static str {
@@ -479,15 +264,7 @@ const fn restart_watcher() -> &'static str {
     }
 }
 
-fn watcher(database: &Path, status: &StatusResponse) -> Finding {
-    // The service watches the default index; another index has no watcher
-    // of its own to be missing.
-    if status.watcher.is_some() && database != super::default_database_path() {
-        return Finding::ok(
-            Check::Watcher,
-            "The installed watcher service serves the default index, not this one.",
-        );
-    }
+fn watcher(status: &StatusResponse) -> Finding {
     match status.watcher.as_ref().map(|watcher| watcher.running) {
         None => Finding::ok(
             Check::Watcher,
