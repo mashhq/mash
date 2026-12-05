@@ -54,13 +54,6 @@ struct Search {
     /// compact (default) returns bounded excerpts; extended includes full hits and scores.
     #[serde(default)]
     detail: Detail,
-    // The three retrieval overrides below are accepted but not listed in the
-    // tool's schema: they are tuning for the person running Mash, set in the
-    // configuration, and only cost an agent's model attention.
-    /// Dense shared retrieval override; omitted inherits the group's active default.
-    #[schemars(skip)]
-    #[serde(rename = "shared_vector_search")]
-    shared_vector: Option<crate::views::vector::Search>,
     /// Words, a semantic question, or an exact-mention phrase/identifier; search never ingests.
     query: String,
     /// exact-mention (by words) or related-discussion (by meaning); omitted uses the
@@ -85,18 +78,11 @@ struct Search {
     diagnostics: bool,
     #[serde(flatten)]
     filters: crate::search_filter::Selection,
-    /// Also search the shared index.
-    #[serde(default)]
-    shared: bool,
-    /// Search only this machine's index.
-    #[serde(default)]
-    local: bool,
 }
 
 impl Search {
     fn operation(self) -> Operation {
         Operation::Search {
-            shared_vector_search: self.shared_vector,
             query: self.query,
             intent: self.intent,
             limit: self.limit,
@@ -106,8 +92,6 @@ impl Search {
             ranking: self.ranking,
             diagnostics: self.diagnostics,
             filters: Box::new(self.filters),
-            shared: self.shared,
-            local: self.local,
         }
     }
 }
