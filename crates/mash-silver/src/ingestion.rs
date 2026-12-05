@@ -69,8 +69,6 @@ pub struct Chat {
     pub subagent: Option<Subagent>,
     pub ssh_copy: bool,
     pub enrichment: enrichment::Evidence,
-    /// Includes ancestry-only nodes that a source uses to connect branches.
-    pub claude_lineage: Option<crate::claude::Lineage>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -105,6 +103,11 @@ pub enum Command {
         metadata: crate::attachments::Metadata,
         /// Base64 bytes, already retained and masked by the ingestion client.
         data: String,
+    },
+    /// Native Claude ancestry, including any parent-only nodes, in bounded chunks.
+    AppendLineage {
+        attempt: String,
+        parents: crate::claude::Lineage,
     },
     CommitSource {
         attempt: String,
@@ -151,7 +154,6 @@ impl Chat {
             subagent: chat.origin.subagent.clone(),
             ssh_copy: chat.origin.ssh_copy,
             enrichment: enrichment::Evidence::capture(chat)?,
-            claude_lineage: chat.claude_lineage.clone(),
         })
     }
 }
