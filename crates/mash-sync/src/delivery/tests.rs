@@ -13,6 +13,7 @@ fn receipt(upload: &Upload) -> Receipt {
         sequence: upload.sequence,
         digest: upload.digest.clone(),
         history_revision: 10,
+        outcome: Outcome::Applied,
     }
 }
 
@@ -104,6 +105,69 @@ fn delivery_crash_after_state_commit_cleans_acknowledged_payload() {
 }
 
 #[test]
+fn delivery_rejected_source_receipt_survives_crash_without_advancing_source_checkpoint() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut queue = Queue::open(dir.path(), "target").unwrap();
+    let checkpoint = checkpoint();
+    let metadata = mash_silver::ingestion::Chat {
+        id: "chat".into(),
+        source_session: None,
+        title: None,
+        project: None,
+        repository: None,
+        created_at: None,
+        updated_at: None,
+        subagent: None,
+        ssh_copy: false,
+        enrichment: mash_silver::enrichment::Evidence {
+            version: mash_silver::enrichment::VERSION,
+            title: None,
+            project: None,
+            repository: None,
+            timestamps: Some(mash_silver::enrichment::Timestamps {
+                created_at: None,
+                updated_at: None,
+            }),
+        },
+    };
+    queue
+        .enqueue(
+            [
+                Ok(Command::BeginSource {
+                    scan: "scan".into(),
+                    attempt: "attempt".into(),
+                    source: checkpoint.source.clone(),
+                    stamp: checkpoint.stamp.clone(),
+                    chat: Box::new(metadata),
+                }),
+                Ok(Command::CommitSource {
+                    attempt: "attempt".into(),
+                    messages: 0,
+                }),
+            ],
+            Some(checkpoint.clone()),
+        )
+        .unwrap();
+    let first = queue.front().unwrap().unwrap();
+    queue.acknowledge(&receipt(&first)).unwrap();
+    let commit = queue.front().unwrap().unwrap();
+    let mut rejected = receipt(&commit);
+    rejected.outcome = Outcome::Rejected {
+        message: "conflicting source contribution".into(),
+    };
+    queue.fail_after_state_commit = true;
+    assert!(queue.acknowledge(&rejected).is_err());
+    drop(queue);
+    let mut queue = Queue::open(dir.path(), "target").unwrap();
+    assert!(queue.front().unwrap().is_none());
+    assert!(!queue.checkpoint_matches(&checkpoint.source, &checkpoint.stamp));
+    queue.acknowledge(&rejected).unwrap();
+    assert!(queue.acknowledge(&receipt(&commit)).is_err());
+    queue.enqueue([Ok(command("completed"))], None).unwrap();
+    assert_eq!(queue.front().unwrap().unwrap().sequence, 3);
+}
+
+#[test]
 fn delivery_capture_failure_never_publishes_partial_job() {
     let dir = tempfile::tempdir().unwrap();
     let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
@@ -155,6 +219,7 @@ fn delivery_import_guard_preserves_pending_and_acknowledged_work() {
             sequence: first.sequence,
             digest: first.digest,
             history_revision: 1,
+            outcome: Outcome::Applied,
         })
         .unwrap();
     assert!(queue.front().unwrap().is_none());

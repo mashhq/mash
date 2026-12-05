@@ -130,6 +130,7 @@ mod tests {
                 sequence: upload.sequence,
                 digest: upload.digest,
                 history_revision: 10,
+                outcome: mash_silver::ingestion::Outcome::Applied,
             })
             .unwrap();
         let status = inspect(dir.path()).unwrap().unwrap();

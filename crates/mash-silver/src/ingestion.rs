@@ -38,6 +38,15 @@ pub struct Receipt {
     pub digest: String,
     /// Unchanged by staging. Only committed canonical changes advance it.
     pub history_revision: u64,
+    pub outcome: Outcome,
+}
+
+/// A durable source rejection consumes its sequence without committing history.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "status", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Outcome {
+    Applied,
+    Rejected { message: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

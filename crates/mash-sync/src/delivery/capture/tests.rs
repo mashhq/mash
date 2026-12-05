@@ -63,6 +63,7 @@ fn delivery_capture_chunks_messages_masks_private_text_and_checkpoints_final_rec
                 sequence: upload.sequence,
                 digest: upload.digest,
                 history_revision: 10,
+                outcome: mash_silver::ingestion::Outcome::Applied,
             })
             .unwrap();
     }
@@ -131,6 +132,7 @@ fn delivery_capture_converts_attachments_and_respects_upload_opt_in() {
                     sequence: upload.sequence,
                     digest: upload.digest,
                     history_revision: 10,
+                    outcome: mash_silver::ingestion::Outcome::Applied,
                 })
                 .unwrap();
         }

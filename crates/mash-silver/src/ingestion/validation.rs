@@ -36,6 +36,13 @@ impl Upload {
 
     /// A response to another operation must never advance a local checkpoint.
     pub fn verify_receipt(&self, receipt: &super::Receipt) -> Result<(), AppError> {
+        if let super::Outcome::Rejected { message } = &receipt.outcome
+            && (!matches!(self.command, Command::CommitSource { .. })
+                || message.is_empty()
+                || message.len() > 4096)
+        {
+            return Err(AppError::usage("invalid ingestion rejection receipt"));
+        }
         if receipt.instance != self.instance
             || receipt.sequence != self.sequence
             || receipt.digest != self.digest
