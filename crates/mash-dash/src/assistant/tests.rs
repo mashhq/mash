@@ -102,7 +102,7 @@ async fn paced_fixture(
         // Any variable that is always set stands in for the key.
         let _ = write!(
             config,
-            "[assistant]\nbase_url = 'http://{}/api/v1/'\ntoken_env = 'PATH'\nmodel = 'test/model'\n",
+            "[assistant]\nbase_url = 'http://{}/api/v1/'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmodel = 'test/model'\n",
             listener.local_addr().unwrap()
         );
         let record = asked.clone();
@@ -237,7 +237,10 @@ async fn a_question_is_answered_from_lookups_the_model_asks_for_and_nothing_else
     let asked = fixture.asked.lock().unwrap().clone();
     let (token, first) = &asked[0];
     // The key goes to the model's service and the conversation says which chat is open.
-    assert_eq!(token, &format!("Bearer {}", std::env::var("PATH").unwrap()));
+    assert_eq!(
+        token,
+        &format!("Bearer {}", std::env::var("MASH_TEST_API_TOKEN").unwrap())
+    );
     assert_eq!(first["model"], "test/model");
     assert_eq!(first["stream"], true);
     assert_eq!(first["tool_choice"], "auto");

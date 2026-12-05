@@ -4,7 +4,7 @@ use super::*;
 async fn invalid_vector_overrides_bypass_models_and_service_requests() {
     let root = tempfile::tempdir().unwrap();
     let config = root.path().join("node.toml");
-    std::fs::write(&config, "version=1\nproviders={}\n[server]\napi_url='http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='PATH'\n").unwrap();
+    std::fs::write(&config, "version=1\nproviders={}\n[server]\napi_url='http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='MASH_TEST_API_TOKEN'\n").unwrap();
     let models = root.path().join("absent-models");
     let server = Mash {
         runtime: None,

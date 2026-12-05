@@ -49,7 +49,7 @@ impl Service {
              qdrant_grpc_url_env='MASH_TEST_QDRANT_GRPC_URL'\n\
              data_dir={data:?}\n[redaction]\nresponses={responses}\n\
              [views.build]\nrepresentations={representations:?}\n\
-             [[nodes]]\ngroup_id={group:?}\nnode_id='machine'\ntoken_env='PATH'\n",
+             [[nodes]]\ngroup_id={group:?}\nnode_id='machine'\ntoken_env='MASH_TEST_API_TOKEN'\n",
             data = directory.join("service").to_str().unwrap(),
             responses = policy.enabled(),
         ))
@@ -104,7 +104,7 @@ impl Service {
 
     pub fn configuration(&self) -> String {
         format!(
-            "version=1\nproviders={{}}\n[server]\napi_url={:?}\ngroup_id={:?}\nnode_id={:?}\ntoken_env='PATH'\n",
+            "version=1\nproviders={{}}\n[server]\napi_url={:?}\ngroup_id={:?}\nnode_id={:?}\ntoken_env='MASH_TEST_API_TOKEN'\n",
             self.url, self.identity.group_id, self.identity.node_id,
         )
     }
@@ -169,7 +169,7 @@ impl Service {
             let upload = Upload::new("fixture-client".into(), *sequence, command).unwrap();
             let response = reqwest::Client::new()
                 .post(format!("{}/v1/ingestion", self.url))
-                .bearer_auth(std::env::var("PATH").unwrap())
+                .bearer_auth(std::env::var("MASH_TEST_API_TOKEN").unwrap())
                 .json(&upload)
                 .send()
                 .await

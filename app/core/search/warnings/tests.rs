@@ -68,7 +68,7 @@ async fn search_continues_when_coverage_fails_and_disabled_warnings_skip_lookup(
     let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
     let config = root.path().join("node.toml");
     for enabled in [true, false] {
-        std::fs::write(&config, format!("version=1\nproviders={{}}\n[views.query]\nfreshness_warnings={enabled}\n[server]\napi_url='http://{address}'\ngroup_id='group'\nnode_id='good'\ntoken_env='PATH'\n")).unwrap();
+        std::fs::write(&config, format!("version=1\nproviders={{}}\n[views.query]\nfreshness_warnings={enabled}\n[server]\napi_url='http://{address}'\ngroup_id='group'\nnode_id='good'\ntoken_env='MASH_TEST_API_TOKEN'\n")).unwrap();
         let before = lookups.load(Ordering::SeqCst);
         for operation in [
             Operation::Search {

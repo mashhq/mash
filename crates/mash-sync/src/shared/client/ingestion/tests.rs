@@ -49,7 +49,7 @@ async fn ingestion_transport_acknowledges_durable_rejection_after_lost_response(
         group_id: "group".into(),
         node_id: "machine".into(),
         api_url: format!("http://{}", listener.local_addr().unwrap()),
-        token_env: "PATH".into(),
+        token_env: "MASH_TEST_API_TOKEN".into(),
         publication_redaction: crate::redaction::Policy::ON,
     };
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -96,7 +96,7 @@ async fn ingestion_transport_keeps_unknown_outcome_and_replays_identical_command
         group_id: "group".into(),
         node_id: "machine".into(),
         api_url: format!("http://{address}"),
-        token_env: "PATH".into(),
+        token_env: "MASH_TEST_API_TOKEN".into(),
         publication_redaction: crate::redaction::Policy::ON,
     };
     let dir = tempfile::tempdir().unwrap();

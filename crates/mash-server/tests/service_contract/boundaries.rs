@@ -40,7 +40,7 @@ fn message(id: &str, role: Role, text: String) -> NormalizedMessage {
 fn post(service: &RouterService, route: &str) -> reqwest::RequestBuilder {
     reqwest::Client::new()
         .post(format!("{}/v1/{route}", service.url))
-        .bearer_auth(std::env::var("PATH").unwrap())
+        .bearer_auth(std::env::var("MASH_TEST_API_TOKEN").unwrap())
 }
 
 #[tokio::test]

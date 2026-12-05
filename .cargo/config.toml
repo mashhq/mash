@@ -1,6 +1,11 @@
 [build]
 jobs = -1
 
+# Disposable authenticated fixtures use a portable credential independent of
+# executable discovery, shell configuration and the host's PATH length.
+[env]
+MASH_TEST_API_TOKEN = { value = "mash-test-fixture-api-token-not-for-production", force = true }
+
 # rustc's parallel front end for every debug build of this checkout: local
 # builds and tests, Clippy, the Linux and Windows test jobs, and the desktop
 # app's tests (its workspace under desktop/src-tauri reads this file too).

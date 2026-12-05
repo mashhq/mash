@@ -270,7 +270,7 @@ async fn http_pool_reuses_connections_without_caching_node_credentials() {
     config.group_id = "second-group".into();
     config.node_id = "second-node".into();
     // Any variable every platform sets (Windows has no USER); tests cannot set one.
-    config.token_env = "PATH".into();
+    config.token_env = "MASH_TEST_API_TOKEN".into();
     let second_token = std::env::var(&config.token_env).unwrap();
     assert_eq!(
         get::<serde_json::Value>(&config, Endpoint::Freshness)

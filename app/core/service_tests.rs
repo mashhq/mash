@@ -11,7 +11,7 @@ fn paths(root: &std::path::Path, address: std::net::SocketAddr) -> Paths {
     std::fs::write(
         &config,
         format!(
-            "version=1\nproviders={{}}\n[server]\napi_url=\"http://{address}\"\ngroup_id=\"group\"\nnode_id=\"machine\"\ntoken_env=\"PATH\"\n"
+            "version=1\nproviders={{}}\n[server]\napi_url=\"http://{address}\"\ngroup_id=\"group\"\nnode_id=\"machine\"\ntoken_env=\"MASH_TEST_API_TOKEN\"\n"
         ),
     )
     .unwrap();

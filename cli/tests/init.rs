@@ -55,6 +55,10 @@ fn fixture_with(
             home.join(".local/share").display().to_string(),
         ),
         ("PATH", format!("{}:/usr/bin:/bin", bin.display())),
+        (
+            "MASH_TEST_API_TOKEN",
+            std::env::var("MASH_TEST_API_TOKEN").unwrap(),
+        ),
     ];
     (root, env)
 }
@@ -89,7 +93,7 @@ async fn init_configures_registers_and_indexes_detected_history() {
         home.join(".claude/projects").display().to_string()
     );
     assert!(value["config"]["providers"].get("codex").is_none());
-    let service = connect_service(home, &mut env).await;
+    let service = connect_service(home).await;
     let indexed = init(&env, &["--no-agents"]);
     assert_eq!(indexed["index"]["uploaded_sources"], 1, "{indexed}");
     for agent in &value["agents"].as_array().unwrap()[..] {
@@ -201,9 +205,9 @@ fn init_reports_why_a_plugin_could_not_be_installed() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn init_join_preserves_durable_machine_identity_and_refuses_another_machine() {
-    let (root, mut env) = fixture(false);
+    let (root, env) = fixture(false);
     init(&env, &["--no-index", "--no-agents"]);
-    let service = connect_service(root.path(), &mut env).await;
+    let service = connect_service(root.path()).await;
     init(&env, &["--no-agents"]);
     let state = root.path().join(".mash/ingestion/state.json");
     let before = std::fs::read(&state).unwrap();
@@ -211,7 +215,9 @@ async fn init_join_preserves_durable_machine_identity_and_refuses_another_machin
         api_url: service.url.clone(),
         group_id: service.identity.group_id.clone(),
         node_id: service.identity.node_id.clone(),
-        credential: mash_app::shared::join::Credential::Token(std::env::var("PATH").unwrap()),
+        credential: mash_app::shared::join::Credential::Token(
+            std::env::var("MASH_TEST_API_TOKEN").unwrap(),
+        ),
     }
     .encode()
     .unwrap();
@@ -235,9 +241,9 @@ async fn init_join_preserves_durable_machine_identity_and_refuses_another_machin
 async fn init_memory_backfill_is_explicit_and_agent_exit_does_not_certify_a_review() {
     use mash_app::records::{capture, extraction};
     use mash_app::shared::client::records;
-    let (root, mut env) = fixture(false);
+    let (root, env) = fixture(false);
     init(&env, &["--no-index", "--no-agents"]);
-    let service = connect_service(root.path(), &mut env).await;
+    let service = connect_service(root.path()).await;
     let path = root.path().join(".mash/config.toml");
     let mut configuration: toml::Value =
         toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
@@ -250,8 +256,7 @@ async fn init_memory_backfill_is_explicit_and_agent_exit_does_not_certify_a_revi
     );
     std::fs::write(&path, toml::to_string(&configuration).unwrap()).unwrap();
     init(&env, &["--no-agents"]);
-    let mut server = mash_app::config::load(Some(&path)).unwrap().shared.unwrap();
-    server.token_env = "PATH".into();
+    let server = mash_app::config::load(Some(&path)).unwrap().shared.unwrap();
     let policy = capture::Policy {
         backfill_since: Some(0),
         ..Default::default()
@@ -422,10 +427,7 @@ fn mash(env: &[(&str, String)], arguments: &[&str]) -> (i32, Value, Value) {
 }
 
 /// Keep agent CLI PATH separate from the service credential.
-async fn connect_service(
-    home: &std::path::Path,
-    env: &mut Vec<(&'static str, String)>,
-) -> mash_server::test_support::Service {
+async fn connect_service(home: &std::path::Path) -> mash_server::test_support::Service {
     let service = mash_server::test_support::Service::start(home).await;
     let path = home.join(".mash/config.toml");
     if !path.exists() {
@@ -438,9 +440,7 @@ async fn connect_service(
         .as_table_mut()
         .unwrap()
         .insert("server".into(), server["server"].clone());
-    configuration["server"]["token_env"] = "MASH_INIT_TEST_TOKEN".into();
     std::fs::write(path, toml::to_string(&configuration).unwrap()).unwrap();
-    env.push(("MASH_INIT_TEST_TOKEN", std::env::var("PATH").unwrap()));
     service
 }
 
@@ -448,7 +448,7 @@ fn configure_search_service(home: &std::path::Path, url: &str) -> std::path::Pat
     let config = home.join(".mash/config.toml");
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     std::fs::write(&config, format!(
-        "version=1\n[providers.claude-code]\nroots=[{}]\n[views.query]\nintent='exact-mention'\n[server]\napi_url='{url}'\ngroup_id='test'\nnode_id='machine'\ntoken_env='PATH'\n",
+        "version=1\n[providers.claude-code]\nroots=[{}]\n[views.query]\nintent='exact-mention'\n[server]\napi_url='{url}'\ngroup_id='test'\nnode_id='machine'\ntoken_env='MASH_TEST_API_TOKEN'\n",
         toml::Value::String(home.join(".claude/projects").display().to_string())
     )).unwrap();
     config
@@ -534,9 +534,9 @@ async fn service_rejection_directs_status_and_doctor_to_credentials() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn init_keeps_its_setup_report_when_the_first_index_fails() {
-    let (root, mut env) = fixture(false);
+    let (root, env) = fixture(false);
     let home = root.path();
-    let service = connect_service(home, &mut env).await;
+    let service = connect_service(home).await;
     let freshness =
         serde_json::to_value(service.store.freshness(&service.identity).await.unwrap()).unwrap();
     let stub = axum::Router::new()

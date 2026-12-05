@@ -27,7 +27,7 @@ async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() 
         group_id: "group".into(),
         node_id: "machine".into(),
         api_url: format!("http://{address}"),
-        token_env: "PATH".into(),
+        token_env: "MASH_TEST_API_TOKEN".into(),
         publication_redaction: crate::redaction::Policy::ON,
     };
     let root = tempfile::tempdir().unwrap();

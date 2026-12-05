@@ -8,6 +8,28 @@ mod models;
 use fixtures::{chat, seed_canonical, upload};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cli_service_authentication_is_independent_of_executable_search_path_length() {
+    let fixture = Fixture::new().await;
+    fixture.service.seed(&chat(Some(""))).await;
+    let repetitions = 8192 / fixture.path().as_os_str().len() + 1;
+    let path = std::env::join_paths(std::iter::repeat_n(fixture.path(), repetitions)).unwrap();
+    assert!(path.len() > 4096);
+    let output = fixture
+        .command(&["view", "message"])
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let response: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(response["messages"][0]["content"], "canonical tool output");
+    fixture.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn canonical_cli_view_and_catalog_read_history_before_search_certification() {
     let fixture = Fixture::new().await;
     seed_canonical(&fixture, Some("")).await;
@@ -122,11 +144,11 @@ async fn status_reports_resolved_service_configuration_and_provider_roots() {
         configuration["server"]["node_id"],
         fixture.service.identity.node_id
     );
-    assert_eq!(configuration["server"]["token_env"], "PATH");
+    assert_eq!(configuration["server"]["token_env"], "MASH_TEST_API_TOKEN");
     assert!(
         !serde_json::to_string(configuration)
             .unwrap()
-            .contains(&std::env::var("PATH").unwrap())
+            .contains(&std::env::var("MASH_TEST_API_TOKEN").unwrap())
     );
     fixture.cleanup().await;
 }
