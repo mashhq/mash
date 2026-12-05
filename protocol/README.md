@@ -6,6 +6,11 @@ configured finite model, checking safety and, where stated, progress after
 failures stop. These are manually maintained abstractions, not generated Rust
 specifications or proofs of the backing services.
 
+`AnalyticsAuthorization` checks PostgreSQL analytical reader sessions, including
+transaction identity, deadlines, cancellation and delayed cleanup. Its source
+mapping, assumptions and expected counterexamples are documented in
+[Analytical authorization](analytics-authorization.md).
+
 ## Run
 
 `SourceIngestion` specifies the proposed direct-ingestion contract for the

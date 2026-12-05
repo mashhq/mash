@@ -49,6 +49,7 @@ done
 verify_jar || { echo "Missing or incorrect TLC $version jar: $jar" >&2; exit 2; }
 
 models=(AnalyticalReports FleetJobs ServiceControl Publication BackfillOrdering BackfillReceipts BackfillTarget CoverageMerge SharedViews NativeSilver RetryViews LocalUpgrade LocalWriter LocalGold RuntimeUpgrade MutationAdmission SyncTransfer SourceIngestion ProgressiveBackfill PublishFairness CommitCertify SystemdCutover LegacyActivation SilverMigration Records SharedRecords RecallBackfill RecordExtraction)
+models+=(AnalyticsAuthorization IngestionForgetting SourceCoverage)
 self_test=false
 if [[ ${1:-} == --self-test ]]; then
     [[ $# == 1 ]] || { echo 'Unexpected self-test argument' >&2; exit 2; }
@@ -60,6 +61,7 @@ else
     for model in "$@"; do
         case "$model" in
             AnalyticalReports|FleetJobs|ServiceControl|Publication|BackfillOrdering|BackfillReceipts|BackfillTarget|CoverageMerge|SharedViews|NativeSilver|RetryViews|LocalUpgrade|LocalWriter|LocalGold|RuntimeUpgrade|MutationAdmission|SyncTransfer|SourceIngestion|ProgressiveBackfill|PublishFairness|CommitCertify|SystemdCutover|LegacyActivation|SilverMigration|Records|SharedRecords|RecallBackfill|RecordExtraction) ;;
+            AnalyticsAuthorization|IngestionForgetting|SourceCoverage) ;;
             *) echo "Unknown model: $model" >&2; exit 2 ;;
         esac
     done
@@ -104,6 +106,20 @@ check() {
 
 for model in "${models[@]}"; do
     check "$model" "$model"
+    if [[ $model == AnalyticsAuthorization ]]; then
+        check AnalyticsAuthorization AnalyticsAuthorizationNoBackend NoScopeLeak
+        check AnalyticsAuthorization AnalyticsAuthorizationNoTransaction NoScopeLeak
+        check AnalyticsAuthorization AnalyticsAuthorizationNoDeadline NoScopeLeak
+        check AnalyticsAuthorization AnalyticsAuthorizationBroadCleanup InstalledContextPresent
+        check AnalyticsAuthorization AnalyticsAuthorizationEarlySnapshot ReadyCanRead
+    fi
+    if [[ $model == IngestionForgetting ]]; then
+        check IngestionForgetting IngestionForgettingLateChunks ForgottenStaysErased
+        check IngestionForgetting IngestionForgettingRetainedStaging ForgottenStaysErased
+    fi
+    if [[ $model == SourceCoverage ]]; then
+        check SourceCoverage SourceCoverageLatestScan CompleteHasNoUnresolved
+    fi
     if [[ $model == AnalyticalReports ]]; then
         check AnalyticalReports AnalyticalReportsNoGuard RevisionChecked
     fi
