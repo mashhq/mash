@@ -142,15 +142,25 @@ class ChartSpec(Record):
         "stacked_area",
         "wordcloud",
         "range_bar",
+        "pie",
+        "donut",
+        "histogram",
     ]
     x: Annotated[str, Field(min_length=1, max_length=256)]
-    y: Annotated[str, Field(min_length=1, max_length=256)]
+    y: Annotated[str, Field(min_length=1, max_length=256)] | None = None
     x_end: Annotated[str, Field(min_length=1, max_length=256)] | None = None
     color: Annotated[str, Field(min_length=1, max_length=256)] | None = None
     color_domain: Annotated[list[str], Field(max_length=100)] | None = None
     title: Annotated[str, Field(max_length=1000)] | None = None
     facet: Annotated[str, Field(min_length=1, max_length=256)] | None = None
     layout: Literal["regions"] | None = None
+    orientation: Literal["vertical", "horizontal"] = "vertical"
+    tooltip: Annotated[list[str], Field(max_length=32)] | None = None
+    bins: Annotated[list[float], Field(min_length=2, max_length=201)] | None = None
+    overflow: bool = False
+    normalize: Literal["within_color"] | None = None
+    x_title: Annotated[str, Field(max_length=256)] | None = None
+    y_title: Annotated[str, Field(max_length=256)] | None = None
 
 
 class Column(Record):

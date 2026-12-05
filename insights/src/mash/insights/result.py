@@ -46,17 +46,37 @@ class QueryResult(Record):
             "stacked_area",
             "wordcloud",
             "range_bar",
+            "pie",
+            "donut",
+            "histogram",
         ],
         x: str,
-        y: str,
+        y: str | None = None,
         x_end: str | None = None,
         color: str | None = None,
         color_domain: list[str] | None = None,
         title: str | None = None,
         facet: str | None = None,
         layout: Literal["regions"] | None = None,
+        orientation: Literal["vertical", "horizontal"] = "vertical",
+        tooltip: list[str] | None = None,
+        bins: list[float] | None = None,
+        overflow: bool = False,
+        normalize: Literal["within_color"] | None = None,
+        x_title: str | None = None,
+        y_title: str | None = None,
     ) -> Chart:
-        """Build a validated, locally rendered chart from this materialized result."""
+        """Build a locally rendered chart with source provenance.
+
+        Histograms accept raw numeric x observations and explicit increasing bin
+        edges. Intervals include their lower edge; the final interval also includes
+        its upper edge. Bins are equally spaced frequency bands. Overflow adds
+        underflow and overflow bands. Missing values
+        are disclosed in tooltips. Normalization uses each color group's finite
+        observations. Pie and donut charts accept one nonnegative y weight per x.
+        Horizontal bars use numeric x and categorical y. Tooltip fields name result
+        columns; histograms generate count, denominator and missing-value tooltips.
+        """
         from .chart import Chart
 
         if (
@@ -88,6 +108,13 @@ class QueryResult(Record):
                 title=title,
                 facet=facet,
                 layout=layout,
+                orientation=orientation,
+                tooltip=tooltip,
+                bins=bins,
+                overflow=overflow,
+                normalize=normalize,
+                x_title=x_title,
+                y_title=y_title,
             ),
         )
 
