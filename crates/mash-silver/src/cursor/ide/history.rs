@@ -7,7 +7,7 @@ use super::{
     store::Store,
     timestamp,
 };
-use crate::tools::Activity;
+use crate::tools::{Activity, Execution, ModelAttribution};
 use crate::{NormalizedMessage, message_context::MessageContext, provider::Provider, role::Role};
 use std::{collections::BTreeSet, fmt::Write};
 
@@ -131,43 +131,78 @@ fn normalized(bubble: &Bubble, child: bool) -> Result<Vec<Part>, AppError> {
         suffix: None,
         role,
         text,
-        tools: Activity::default(),
+        tools: Activity {
+            // The native human bubble snapshots the requested model. A
+            // composer's current model and routed display label are not IDs
+            // for earlier responses.
+            model: (bubble.kind == Kind::Human)
+                .then(|| {
+                    ModelAttribution::requested(
+                        bubble
+                            .model_info
+                            .as_ref()
+                            .and_then(|model| model.model_name.as_deref()),
+                    )
+                })
+                .flatten(),
+            ..Activity::default()
+        },
     });
     if let Some(tool) = tool {
-        let name = tool
-            .name
-            .clone()
-            .or_else(|| tool.id.map(|id| format!("tool {id}")));
-        let input = tool.params.as_ref().map(payload);
-        let mut call = format!("Tool: {}", name.as_deref().unwrap_or("unknown"));
-        if let Some(params) = &tool.params {
-            call.push('\n');
-            call.push_str(&shown(params));
-        }
-        let name = super::super::label(name.as_deref());
-        let call_id = super::super::label(tool.tool_call_id.as_deref());
-        let call_id = call_id.as_deref();
-        parts.push(Part::step(
-            "tool",
-            Role::Assistant,
-            call,
-            Activity::call(name.as_deref(), call_id, input.as_ref()),
-        ));
-        let failed = match tool.status.as_deref() {
-            Some("completed") => Some(false),
-            Some("error") => Some(true),
-            _ => None,
-        };
-        if let Some(output) = tool.result.as_ref().or(tool.error.as_ref()) {
-            parts.push(Part::step(
-                "result",
-                Role::Tool,
-                shown(output),
-                Activity::result(call_id, failed),
-            ));
-        }
+        parts.extend(tool_parts(bubble, tool));
     }
     Ok(parts)
+}
+
+fn tool_parts(bubble: &Bubble, tool: &models::Tool) -> Vec<Part> {
+    let mut parts = Vec::new();
+    let name = tool
+        .name
+        .clone()
+        .or_else(|| tool.id.map(|id| format!("tool {id}")));
+    let input = tool.params.as_ref().map(payload);
+    let mut call = format!("Tool: {}", name.as_deref().unwrap_or("unknown"));
+    if let Some(params) = &tool.params {
+        call.push('\n');
+        call.push_str(&shown(params));
+    }
+    let name = super::super::label(name.as_deref());
+    let call_id = super::super::label(tool.tool_call_id.as_deref());
+    let call_id = call_id.as_deref();
+    parts.push(Part::step(
+        "tool",
+        Role::Assistant,
+        call,
+        Activity::call(name.as_deref(), call_id, input.as_ref()),
+    ));
+    let failed = match tool.status.as_deref() {
+        Some("completed") => Some(false),
+        Some("error") => Some(true),
+        _ => None,
+    };
+    if let Some(output) = tool.result.as_ref().or(tool.error.as_ref()) {
+        parts.push(Part::step(
+            "result",
+            Role::Tool,
+            shown(output),
+            Activity::result(call_id, failed),
+        ));
+    }
+    let execution = Execution::boundaries(
+        tool.status.clone(),
+        bubble.started_at_ms,
+        bubble.completed_at_ms,
+    )
+    .present();
+    for part in &mut parts {
+        for call in &mut part.tools.tool_calls {
+            call.execution.clone_from(&execution);
+        }
+        for result in &mut part.tools.tool_results {
+            result.execution.clone_from(&execution);
+        }
+    }
+    parts
 }
 
 /// The bubble order: inline on older roots, in numbered chunk records on
@@ -199,6 +234,7 @@ pub fn read(store: &mut Store, root: &Root, id: &str) -> Result<Vec<NormalizedMe
     let mut ids = BTreeSet::new();
     let mut messages = Vec::new();
     let mut bytes = 0usize;
+    let mut requested_model = None;
     let chunked = headers(store, root, id)?;
     let listed = if chunked.is_empty() {
         &root.full_conversation_headers_only
@@ -220,7 +256,18 @@ pub fn read(store: &mut Store, root: &Root, id: &str) -> Result<Vec<NormalizedMe
             continue;
         }
         let created_at = recorded_time(&bubble, header)?;
-        for part in normalized(&bubble, root.subagent_info.is_some())? {
+        if bubble.kind == Kind::Human {
+            requested_model = ModelAttribution::requested(
+                bubble
+                    .model_info
+                    .as_ref()
+                    .and_then(|model| model.model_name.as_deref()),
+            );
+        }
+        for mut part in normalized(&bubble, root.subagent_info.is_some())? {
+            if part.role == Role::Assistant {
+                part.tools.model.clone_from(&requested_model);
+            }
             if part.text.canonical.trim().is_empty() {
                 continue;
             }
@@ -250,4 +297,52 @@ pub fn read(store: &mut Store, root: &Root, id: &str) -> Result<Vec<NormalizedMe
         }
     }
     Ok(messages)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn cursor_ide_metadata_keeps_requested_model_and_explicit_tool_boundaries() {
+        let user: Bubble = serde_json::from_value(json!({"bubbleId":"u","type":1,"text":"Question","modelInfo":{"modelName":"requested-model"}})).unwrap();
+        assert_eq!(
+            normalized(&user, false).unwrap()[0].tools.model,
+            ModelAttribution::requested(Some("requested-model"))
+        );
+        let tool: Bubble = serde_json::from_value(json!({"bubbleId":"a","type":2,"text":"", "startedAtMs":1000,"completedAtMs":1025,
+            "routedModelLabel":"Friendly display name", "toolFormerData":{"name":"shell","toolCallId":"call","status":"completed","result":"done"}})).unwrap();
+        let rows = normalized(&tool, false).unwrap();
+        assert!(rows.iter().all(|row| row.tools.model.is_none()));
+        let call = rows
+            .iter()
+            .flat_map(|row| &row.tools.tool_calls)
+            .next()
+            .unwrap();
+        let result = rows
+            .iter()
+            .flat_map(|row| &row.tools.tool_results)
+            .next()
+            .unwrap();
+        assert_eq!(call.execution.as_ref().unwrap().duration_ms, Some(25));
+        assert_eq!(result.execution, call.execution);
+        let missing: Bubble = serde_json::from_value(
+            json!({"bubbleId":"a","type":2,"text":"", "createdAt":"2026-01-01T00:00:00Z",
+            "toolFormerData":{"name":"shell","status":"completed"}}),
+        )
+        .unwrap();
+        let rows = normalized(&missing, false).unwrap();
+        assert_eq!(
+            rows.iter()
+                .flat_map(|row| &row.tools.tool_calls)
+                .next()
+                .unwrap()
+                .execution
+                .as_ref()
+                .unwrap()
+                .duration_ms,
+            None
+        );
+    }
 }

@@ -71,6 +71,7 @@ impl Messages {
             None
         } else {
             recorded
+                .dialogue
                 .get_mut(&evidence::key(&message.role, &text::spoken(&message)))
                 .and_then(std::collections::VecDeque::pop_front)
         };
@@ -81,7 +82,10 @@ impl Messages {
                 && origin == Origin::Current
                 && message.role == Role::User
                 && evidence.is_none());
-        for entry in text::entries(&message) {
+        for mut entry in text::entries(&message) {
+            if origin == Origin::Current {
+                recorded.apply(&mut entry.tools);
+            }
             let mut text = entry.text;
             if hidden {
                 text.projection.clear();

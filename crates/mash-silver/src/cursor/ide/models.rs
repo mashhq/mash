@@ -112,6 +112,13 @@ pub struct Bubble {
     // Provider-owned tool arguments/results are intentionally opaque.
     pub tool_former_data: Option<Tool>,
     pub sent_by_agent_id: Option<String>,
+    pub model_info: Option<ModelInfo>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelInfo {
+    pub model_name: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]

@@ -53,6 +53,8 @@ pub struct Turn {
     /// Current VS Code records the response's completion here instead of
     /// `responseTimestamp`.
     pub model_state: Option<ModelState>,
+    pub model_id: Option<String>,
+    pub result: Option<super::metadata::ResultMetadata>,
     pub agent: Option<Agent>,
     /// What the person attached to the request: files, selections, prompt files.
     pub variable_data: Option<VariableData>,
@@ -328,6 +330,7 @@ pub enum Piece {
 }
 
 pub struct Tool {
+    pub execution: Option<crate::tools::Execution>,
     pub name: Option<String>,
     pub call_id: Option<String>,
     /// What VS Code displayed for the call, and its tool-specific details.
@@ -396,6 +399,7 @@ impl PartData {
                 }
             }
             Some(PartKind::ToolInvocationSerialized) => {
+                let execution = super::metadata::execution(self.tool_specific_data.as_ref());
                 let narration = [
                     Some(text),
                     self.invocation_message.map(DisplayText::text),
@@ -408,6 +412,7 @@ impl PartData {
                 .collect::<Vec<_>>()
                 .join("\n");
                 Piece::Tool(Tool {
+                    execution,
                     name: self.tool_id,
                     call_id: self.tool_call_id,
                     narration,

@@ -7,6 +7,9 @@ use std::path::Path;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixture;
 pub mod history;
+mod metadata;
+#[cfg(test)]
+mod metadata_tests;
 pub mod outcome;
 pub mod proto;
 pub mod store;

@@ -22,16 +22,45 @@ source. Provider-specific evidence, including Claude's retained branch
 contributions, remains explicit where needed to reconstruct the history.
 
 Message `metadata` retains typed model attribution and tool execution evidence.
-`model.observed` identifies the model reported on an assistant response by
-Claude Code, Copilot CLI, or OpenCode. `model.requested` records Codex rollout
-`turn_context.model`. The selected model can differ from the responding model.
+`model.observed` identifies the model reported on an assistant response.
+`model.requested` records the model selected for its request. The selected
+model can differ from the responding model.
 Unknown identities and Claude's synthetic responses retain null attribution.
 Codex paginated history currently has no response model identity in its item
-records. Cursor, Antigravity and Copilot IDE attribution remain unknown where
-the supported record does not establish a responding model.
+records. Provider availability depends on the fields retained by that version
+of the agent.
+
+| History source | Observed model | Requested model | Measured tool time |
+| --- | --- | --- | --- |
+| Claude Code | Assistant response model | Unknown | Unknown |
+| Codex rollout | Unknown | `turn_context.model` | Unknown |
+| Codex paginated history | Unknown | Unknown | Item duration or execution boundaries |
+| OpenCode | Assistant response model | Unknown | Tool execution boundaries |
+| Copilot CLI | Assistant response model | Unknown | Paired execution lifecycle events |
+| Copilot IDE | `result.metadata.resolvedModel` | Request `modelId` | Terminal and subagent recorded duration |
+| Cursor Agent | Unknown | Unknown | Native tool call execution boundaries |
+| Cursor IDE | Unknown | Human bubble `modelInfo.modelName` | Tool bubble execution boundaries |
+| Antigravity | Step model identity | Step requested model or alias | Tool step execution boundaries |
+
+Cursor IDE carries the human bubble's selection into the following assistant
+messages until the next human bubble. Cursor Agent joins native execution
+boundaries to current tool records by call ID. Duplicate native IDs leave
+timing unknown. Archived records retain their own available evidence.
+Antigravity uses recorded model names where available, with positive native
+enum values retained as `antigravity:model:N` or `antigravity:alias:N`.
+Display labels never supply model identity.
+
+These mappings cover Cursor Agent's September 28, 2026 native descriptors,
+Cursor IDE 3.22.12, Antigravity 2.5.5 protobuf descriptors, and VS Code's
+persisted Copilot session schema at commit
+`f5f73df304d9c5eeab64d4d07eed57e007742a92`. Older histories can omit the fields.
+Copilot terminal duration is milliseconds measured by command detection.
+Its terminal timestamp records completion, so it supplies no start boundary.
+Subagent payloads explicitly record a start timestamp and duration in
+milliseconds. Generic Copilot IDE tool invocations can retain unknown timing.
 
 Tool calls and results retain optional `execution` fields. `duration_ms` has
-`duration_source` equal to `provider` for Codex item `durationMs`, or
+`duration_source` equal to `provider` for a recorded duration, or
 `execution_boundaries` for a nonnegative difference between recorded tool
 execution boundaries. Codex item start/end columns, OpenCode tool times, and
 Copilot CLI execution lifecycle events provide these boundaries. Copilot
