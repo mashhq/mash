@@ -281,34 +281,26 @@ async fn http_invalid_source_ancestry_preserves_committed_history_and_revision()
                 ),
             )
             .await;
-        let rejected = service
-            .post(
-                "ingestion",
-                FIRST,
-                &ingestion::upload(sequence + 1, ingestion::commit()),
-            )
-            .await;
-        assert_eq!(rejected.status(), StatusCode::BAD_REQUEST);
+        sequence += 1;
+        let command = ingestion::upload(sequence, ingestion::commit());
+        let rejected = service.upload(FIRST, &command).await;
+        assert!(matches!(
+            rejected.outcome,
+            mash_silver::ingestion::Outcome::Rejected { .. }
+        ));
+        assert_eq!(service.upload(FIRST, &command).await, rejected);
         let current: serde_json::Value =
             service.get("freshness", FIRST).await.json().await.unwrap();
-        assert_eq!(current, before);
+        assert_eq!(
+            current["nodes"][0]["silver_revision"],
+            before["nodes"][0]["silver_revision"]
+        );
+        assert_eq!(current["nodes"][0]["source_silver"]["rejected_sources"], 1);
         let retained = service.chat(FIRST, 0, 100).await;
         assert_eq!(
             serde_json::to_value(&retained).unwrap(),
             serde_json::to_value(&original).unwrap()
         );
-        sequence += 1;
-        service
-            .upload(
-                FIRST,
-                &ingestion::upload(
-                    sequence,
-                    Command::AbortSource {
-                        attempt: "attempt".into(),
-                    },
-                ),
-            )
-            .await;
     }
     service.cleanup().await;
 }
