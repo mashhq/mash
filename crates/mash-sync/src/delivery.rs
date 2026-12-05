@@ -12,6 +12,9 @@ use mash_model::{AppError, file_lock::FileLock, platform::durable};
 use mash_silver::ingestion::{Command, Receipt, Source, Stamp, Upload};
 use serde::{Deserialize, Serialize};
 
+mod status;
+pub use status::{Status, inspect};
+
 const MAX_STATE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_QUEUE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MAX_UPLOAD_BYTES: usize = mash_silver::ingestion::MAX_COMMAND_BYTES + 4096;

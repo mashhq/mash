@@ -25,11 +25,12 @@ pub enum Endpoint {
     AnalyticsScope,
     AnalyticsPlan,
     Events,
+    Ingestion,
 }
 
 impl Endpoint {
     pub(super) const fn bulk(self) -> bool {
-        matches!(self, Self::Index)
+        matches!(self, Self::Index | Self::Ingestion)
     }
 
     pub(super) fn capacity(self, admission: &'static Admission) -> &'static Semaphore {
@@ -59,6 +60,7 @@ impl Endpoint {
             Self::AnalyticsScope => "analytics/source/scoped",
             Self::AnalyticsPlan => "analytics/source/planned",
             Self::Events => "events",
+            Self::Ingestion => "ingestion",
         }
     }
 
