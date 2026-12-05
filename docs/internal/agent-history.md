@@ -101,46 +101,42 @@ stored content. The reader recovers those fields with the typed item decoder,
 including from imported archives, without opening provider files. Fields that
 were discarded before reaching canonical storage still need provider replay.
 
-Silver stores chats, messages, and turns in separate tables. Chat provenance
+PostgreSQL stores chats, messages, and turns in separate tables. Chat provenance
 and message fingerprints live on their canonical rows; ingestion checkpoints and
-publication bookkeeping remain separate. Message roles, positions, and content
+delivery receipts remain separate. Message roles, positions, and content
 are required. Deleting a derived turn clears its message references; deleting a
 chat removes its messages and turns. A configurable hierarchy of arbitrary
 content types is outside the product boundary.
 
 ## Search and synchronization
 
-SQLite silver is canonical. Qdrant holds rebuildable lexical and vector search
-views, using the same engine and collection schema locally and on the shared
-server. Search results identify the provider, chat, message, and publishing
-node needed to retrieve the original context.
+PostgreSQL is canonical. The service owns rebuildable Qdrant lexical and
+vector views. Search results identify the provider, chat, message and machine
+needed to retrieve context.
 
-Local indexing reads provider histories and commits silver before refreshing
-views. Shared publication sends that local history over the authenticated
-WebSocket protocol. Baseline backfill, incremental publication, retained
-checkpoints, deletion intent, and acknowledgement guards preserve recoverability.
-Views may be certified only against history already committed to silver.
+Clients read native provider histories and enqueue bounded source commands.
+PostgreSQL commits a command with its receipt before the service refreshes
+search. Source contributions, scan coverage and tombstones remain durable
+independently of Qdrant certification.
 
-Offline local replay and server replay rebuild views from silver. Embeddings may
-be reused only when the actual prepared text, model, dimensions, and recipe
-match. Search availability must not imply that an unfinished backfill is complete.
+Service replay rebuilds views from retained canonical history. Embeddings may
+be reused when the actual prepared text, model, dimensions and recipe match.
+Source coverage and search readiness are separate facts.
 
 ## Portable history and releases
 
-Exports preserve sensitive canonical agent history and retained attachments,
-without credentials, provider files, models, or retrieval indexes. Archive
-envelope `format_version = 2` and history `record_schema_version = 5` are separate
-contracts. Record schema 3 adds native recall history; schema 4 adds extraction
-batch receipts. Schema 5 adds model attribution and explicit tool execution
-metadata. Schema 2, 3 and 4 archives remain importable. Chat records describe
-history; archived parent positions are resolved to stable message IDs within the
-import transaction before commit.
-Record ownership and links are remapped for copies and retained for
-identity-preserving restores. Earlier record schemas are rejected.
+Service archives preserve sensitive canonical chats, messages, source
+contributions, ancestry, tool activity, retained attachment bytes, coverage,
+tombstones and memory. Credentials, provider files, models and retrieval
+indexes have separate lifecycles.
 
-The [migration policy](database-migrations.md) calls for shared local/server
-SQLite migrations and independent preservation of valid Qdrant data. Schema-62
-binaries do not implement migrations yet: incompatible local history still needs
-compatible export/import, and retired shared history needs republishing and a
-views rebuild. Shared synchronization requires protocol 5 and sync catalog schema
-1; existing unversioned catalogs are rejected untouched.
+The current archive contract uses format version 1 with bounded typed frames,
+a manifest, digest and terminal counts. Import validates the complete archive
+and remaps ownership to a fresh destination machine in one transaction.
+Its operation receipt supports recovering a repeated request's outcome.
+
+The exact format lives in `shared/protocol/archive.rs` and
+`history/archive/format.rs` under `crates/mash-sync/src/`.
+Legacy SQLite archive formats require a separately verified conversion.
+The [migration policy](database-migrations.md) defines PostgreSQL startup
+migrations and independent Qdrant preservation.

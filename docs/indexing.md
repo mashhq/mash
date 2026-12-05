@@ -25,8 +25,9 @@ mash index --provider codex
 The provider names are `claude-code`, `codex`, `opencode`, `copilot`, `cursor`
 and `antigravity`.
 
-Indexing needs the local search service (Qdrant) running and never changes your
-original history files. Check the command's final result for errors.
+Indexing uploads accepted history to your configured Mash service. Start the
+[Compose stack](local-search.md) first and check the command's final result for
+errors. Your original history files stay with their agents.
 
 These flags apply to one run. To change the age limit for future indexing,
 [change the history range in Settings](dashboard-settings.md#change-the-history-range)
@@ -69,25 +70,23 @@ directory.
 
 ### Build search data
 
-If this is your first setup, run `mash init` after installing the models.
-When it creates your settings, Mash enables indexing by meaning and builds
-the search data during the first index. [First-time setup](installation.md#connect-your-histories)
+The service needs installed models to build vectors, and each searching client
+needs its own model assets for query embeddings. Mount the service's model
+directory in its container and pass it with `mash-server --models-dir PATH`.
+The [Compose maintenance guide](../deployment/compose/README.md#semantic-search)
+shows the container settings.
 
-If you already use Mash, edit the `[views.build]` table in your existing
-[configuration](configuration.md). Open **settings** in the dashboard or look
-for `configuration.path` in `mash status` to find the file. Keep your other
-settings and add the table only if it is absent.
+Set the service's `[views.build]` table in `server.toml` to enable dense search.
 
 ```toml
 [views.build]
 representations = "lexical-and-dense"
 ```
 
-Then run `mash index`. The first pass takes longer because Mash prepares
-your existing history for search by meaning. Later passes reuse unchanged work.
-
-Check `mash status` afterward. `realized_mode` is `hybrid` when both word
-search and search by meaning are ready on this machine.
+Activate the changed recipe and replay the retained history using the service
+maintenance command in that guide. The first pass prepares all retained
+dialogue for search by meaning. Later ingestion reuses compatible vectors.
+Check `mash status` and try the query below when the service reports ready.
 
 ### Try a question
 

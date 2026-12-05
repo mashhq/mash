@@ -131,37 +131,36 @@ agent-test env TMPDIR=/home/james/scratch/achi-tmp \
 ```
 
 The local release validation runner limits the broad nextest suite to four
-concurrent tests, as the focused runner does. SQLite-heavy tests otherwise
+concurrent tests, as the focused runner does. Database-heavy tests otherwise
 compete for disk access at host CPU-count concurrency and can exceed their
 existing deadlines even inside the per-job memory budget.
 
-## Direct local Qdrant acceptance
+<span id="direct-local-qdrant-acceptance"></span>
+## PostgreSQL and Qdrant service acceptance
 
-Local CLI/MCP calls Qdrant directly; it does not start an Axum service. Run the
-local lifecycle tests against a disposable Qdrant: a container each test
-starts when Docker is available, or one instance named by both
-`MASH_TEST_QDRANT_URL` (REST reads/setup) and `MASH_TEST_QDRANT_GRPC_URL`
-(point mutations):
+Run canonical lifecycle tests against disposable PostgreSQL and Qdrant with
+explicit memory limits and disk-backed volumes. Set `MASH_TEST_POSTGRES_URL`,
+`MASH_TEST_QDRANT_URL` and `MASH_TEST_QDRANT_GRPC_URL` to their isolated
+endpoints. Service fixtures also need the restricted analytical reader
+credential configured by their test harness.
 
-```bash
-agent-test env TMPDIR=/home/james/scratch/achi-tmp \
-  CARGO_TARGET_DIR=/home/james/scratch/achi-targets/integrated \
-  CARGO_INCREMENTAL=1 RUSTC_WRAPPER= \
-  cargo test-clif --locked --lib --run-ignored only \
-  -E 'test(local_qdrant) or test(qdrant_status_rejects)' \
-  --no-tests fail --test-threads 2
+Use the canonical focused runner for selected native-ingestion and Qdrant
+regressions. Keep backend-dependent tests explicitly selected, and provide
+`MASH_TEST_MODELS_DIR` only for real-model cases.
+
+```sh
+just test mash-app --run-ignored ignored-only -E 'test(native_postgres)'
 ```
 
-These tests cover committed silver before replay, stale status, hidden/deleted
-records, failed inference, and namespace isolation after
-copying or replacing silver. Public CLI/MCP acceptance adds first-run setup,
-readiness, pagination, evidence, privacy, and streamed rebuild progress. Tests
-using real embedding models require an explicit `MASH_TEST_MODELS_DIR`.
+The native tests preserve source replacement, rejected bodies, branch
+reconciliation, privacy-policy recapture and acknowledged delivery.
+The Qdrant tests verify canonical commits before replay, vector reuse, stale
+certificates and recovery after interruption. Public CLI/MCP and real HTTP
+fixtures add authentication, process lifecycle and user-entry-point assertions.
 
-The former SQLite vector scan and ANN replay benchmarks were removed with
-SQLite gold. Their historical captures do not describe the Qdrant implementation.
-Measure end-to-end indexing and search separately from transport benchmarks;
-transport byte counts and latency alone do not establish indexing throughput.
+Keep model and transport measurements separate from end-to-end ingestion.
+Historical SQLite and direct-local benchmark captures describe their original
+implementation and corpus.
 
 ## Mutation audits
 

@@ -11,7 +11,13 @@ server binary, generate credentials and start the three containers.
 ## Connect this computer
 
 The Compose starter configuration creates the `personal/desktop` machine.
-Add its connection to your Mash configuration, keeping your agent selections.
+Set `MASH_NODE_TOKEN` in the environment where you run Mash to the token you
+generated for Compose. Run `mash init` in a terminal and enter the service
+address, group, machine ID and token environment variable when prompted.
+Setup finds your histories and lets you review the selection before indexing.
+
+For an existing configuration, choose to review its settings in `mash init`,
+or add this connection while keeping your agent selections.
 
 ```toml
 [server]
@@ -21,9 +27,7 @@ node_id = "desktop"
 token_env = "MASH_NODE_TOKEN"
 ```
 
-Set `MASH_NODE_TOKEN` in the environment where you run Mash to the token you
-generated for Compose. Then choose histories with `mash init`, or run
-`mash dash` to use the browser setup.
+Run `mash dash` after setup to browse your history.
 
 Each computer needs its own machine identity and token. Follow
 [connect another computer](../deployment/compose/README.md#connect-another-computer)

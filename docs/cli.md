@@ -19,29 +19,27 @@ the [dashboard](dashboard.md) with `mash dash` or ask a
 
 | Command | What it does | Most useful options |
 | --- | --- | --- |
-| `mash qdrant install` | Downloads, verifies and starts the local search service. Rerun it to repair or upgrade; its data is kept. | |
 | `mash init` | Sets up Mash for the histories it finds, optionally [connects agents](agents.md), and indexes. | `--yes` accepts the defaults without prompts. `--no-index` configures without the search service running. `--no-agents` leaves agent settings unchanged. `--force` replaces an existing configuration, kept as `config.toml.previous`. |
 | `mash search 'QUERY'` | Searches indexed chats or messages. | `--intent exact-mention` or `--intent related-discussion`, `--unit messages`, `--days N`, `--provider PROVIDER`, `--limit N`. Subagent chats are left out unless you add `--include-subagents`. See [search filters](search.md). |
 | `mash list-chats` | Lists chats, most recently active first. | `--title-contains 'part of the title'`, `--provider PROVIDER`, `--after 3d` or `--after 2026-11-01`, `--limit N`. `--exclude-subagents` leaves out chats agents started for their own subtasks. |
-| `mash memory` | Lists the decisions, preferences and notes Mash remembers, newest first. `mash mem` for short. | `--query 'text'`, `--kind decision`, `--include-inactive`, `--limit N`. `--shared` lists every machine's, a machine at a time; pass a page's `next_cursor` back as `--cursor NODE:OFFSET` for the next. |
-| `mash view MESSAGE_ID` | Returns one message. | `--context N` adds up to N messages before and after. |
+| `mash memory` | Lists retained decisions, preferences and notes, newest first. `mash mem` for short. | `--all-machines` includes the service group. `--query 'text'`, `--kind decision`, `--include-inactive`, `--limit N` narrow the list. Reuse a returned `next_cursor` with the same filters for another page. |
+| `mash view MESSAGE_ID` | Returns one message from the service. | `--context N` adds up to N messages before and after. `--node NODE_ID` selects its source machine. |
 | `mash dash` | Serves the [dashboard](dashboard.md) at `http://127.0.0.1:8790`. | `--listen ADDRESS`. `--services-config PATH` enables [service management](services.md). |
-| `mash index` | Reads new or changed history into the index. See [keep history up to date](synchronization.md). | `--watch` keeps refreshing until interrupted. `--all-history` or `--since-days DAYS` includes older history. `--provider PROVIDER` limits the run to one agent. `--reread` reads every chat again after an upgrade that reads an agent's history differently. `--rebuild-local-views --full` recreates local search data from the chats Mash already stored. |
-| `mash status` | Reports whether search is ready, including whether the local search service answers. | `--installation` checks agent connections and the search service even if the index is unavailable. `--shared` shows each machine's freshness in the shared index. |
+| `mash index` | Reads new or changed native history and uploads it to the service. See [keep history up to date](synchronization.md). | `--watch` keeps refreshing until interrupted. `--all-history` or `--since-days DAYS` includes older history. `--provider PROVIDER` selects an agent. `--reread` reads every admitted source again. |
+| `mash status` | Reports service connection, upload state and search readiness. | `--installation` checks agent connections. `--coverage` reports scoped retained-history and scan facts. |
 | `mash doctor` | Examines this machine and names what is wrong, why, and the command that repairs it. Changes nothing; exits 1 when it finds a problem. See [troubleshooting](troubleshooting.md). | |
 | `mash models install` | Downloads the optional models for [semantic search](indexing.md#enable-semantic-search), about 177 MB. | |
 | `mash forget CHAT_ID` | [Removes one chat](privacy.md#remove-a-chat) from the index and does not import it again. | |
-| `mash query --request JSON` | Runs one read-only query over your indexed chats and messages, for counts and listings that search does not answer. | `--request '{"target":"messages","filter":{"provider":"codex"},"limit":20}'` is the typed form. `--sql 'SELECT ...'` runs read-only SQL on this machine, with `--limit N`. `--shared` sends a typed request to the shared index. |
+| `mash query --request JSON` | Runs a read-only service query for counts and listings. | `--request '{"target":"messages","filter":{"provider":"codex"},"limit":20}'` is the typed form. `--sql 'SELECT ...'` runs bounded read-only SQL on analytical PostgreSQL views. |
 | `mash export DIRECTORY` | Writes a [portable backup](backup.md#make-a-portable-backup) of your indexed history and retained attachments to a new directory. Keep it private. | |
 | `mash import DIRECTORY` | Restores a backup for a newly configured machine and prepares its search data. | Use a machine with an unused upload queue. See [restore a backup](backup.md#restore-without-replacing-your-current-history). |
 | `mash mcp` | Serves Mash's tools to an agent over stdio. Agents start it themselves; see [connect another MCP client](mcp.md). | `--lean` offers only the eight tools that find and read, for a small model. |
-| `mash qdrant uninstall` | Stops and removes the search service that `mash qdrant install` set up. | `--delete-storage` also deletes its data, which `mash index` rebuilds. |
-| `mash qdrant prune` | Lists Mash's search data in Qdrant that no index uses. See [remove search data no index uses](local-search.md#remove-search-data-no-index-uses). | Use `--yes` to remove it. `--index PATH` marks another index's data as in use; `--include-unknown GROUP` also removes data from older Mash. |
-| `mash uninstall` | Previews removal of Mash services, connections, and local data. See [uninstall](uninstall.md). | Use `--yes` to remove what is listed. Use `--keep-history` to leave Mash's copy of your chats for a reinstall. |
+| `mash uninstall` | Previews removal of managed client services, connections, configuration and delivery state. See [uninstall](uninstall.md). | Use `--yes` to remove what is listed. Service history remains managed by Compose. |
 | `mash usage off` | Stops recording calls in the [usage log](#usage-log). What is recorded stays until cleared. | `mash usage on` records again. `mash usage clear` deletes every recorded call; it asks first, or pass `--yes`. |
 
-Every command also accepts `--config PATH`, `--db PATH` and `--models-dir PATH`
-for files outside their default locations.
+Use `--config PATH` for a different client configuration and `--models-dir PATH`
+for model assets outside their default location. The service owns PostgreSQL
+and Qdrant configuration. [Run the service](local-search.md)
 
 Interactive `mash init` gives a short setup summary in the terminal. For a
 script, run `mash init --yes` to accept the detected defaults and get a JSON
@@ -54,7 +52,7 @@ For sharing between machines, see [multi-machine setup](shared-index.md).
 
 ## Usage log
 
-Mash records every command and tool call in `usage.sqlite3`, beside the index
+Mash records every command and tool call in `usage.sqlite3`, beside the configuration
 (by default `~/.mash/usage.sqlite3`): searches, reads, memory lookups and
 actions, from the terminal, connected agents and the dashboard, with the
 arguments each was given and what it returned. It never leaves this machine
@@ -97,12 +95,12 @@ to a call is absent.
 | Field | Holds |
 | --- | --- |
 | `operation`, `core_ms` | The operation that served the call, and the time inside Mash without parsing the request and printing the answer. |
-| `index.silver_revision`, `index.chats` | The local index as the call found it: a number that grows with every indexed change, and how many chats it held. |
-| `settings` | Whether embedding and reranking were `local` or `remote`, whether the index holds vectors (`dense`), and whether a shared index is configured (`shared`). |
-| `search.mode` | How a search was answered, such as `local-hybrid` or `merged-lexical`. |
+| `index.silver_revision`, `index.chats` | Canonical history facts available when the call ran. |
+| `settings` | Resolved inference and retrieval settings reported by that build. |
+| `search.mode` | The service retrieval mode used to answer the query. |
 | `search.intent`, `search.unit`, `search.limit`, `search.offset` | The search as Mash resolved it, with the defaults it filled in. |
 | `search.fusion`, `search.ranking`, `search.filter_fields` | The ranking settings used, and the names of the filters given. |
-| `search.requested_scope`, `search.completed_sources`, `search.shared_failed` | Whether the search asked for this machine, the shared index or both, which answered, and whether the shared index failed. |
+| `search.requested_scope`, `search.completed_sources`, `search.shared_failed` | Machine selection and service outcome recorded by the calling build. |
 | `search.freshness_warnings`, `search.notice`, `search.next_offset` | How many warnings the answer carried, whether it said it may be incomplete, and where the next page starts. |
 | `search.stages` | One entry per stage (`embed`, `local-candidates`, `rerank` and others) with its `calls`, `total_us` and `max_us` in microseconds, `items_in` and `items_out`, and for reranking the `reranker_engine` and any `reranker_fallback`. |
 

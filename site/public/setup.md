@@ -6,7 +6,8 @@ their past chats with coding agents (Claude Code, Codex, GitHub Copilot,
 Cursor, OpenCode, Antigravity) and lets them, and you, search those chats.
 Mash is open source and self-hosted. The prebuilt releases include its browser
 dashboard. Installation needs no Mash account.
-A fresh default setup keeps the index and searches on this machine. If a
+The default service setup runs Mash, PostgreSQL and Qdrant together through
+Docker Compose. It can run on this computer or a private host the person controls. If a
 connected agent looks up history, the messages it receives enter that agent's
 context. See the [source](https://github.com/mashhq/mash) and
 [privacy guide](https://getmash.io/privacy/).
@@ -38,19 +39,14 @@ For a new setup, explain these changes together before asking the person to proc
 
 - Install the `mash` and `mash-server` programs for their user (no
   administrator rights).
-- Download and run Qdrant, the local search service: about 30 MB, checksum
-  verified, reachable only from this machine, started again at each login.
-  Programs on this machine can reach it without a login.
-  On Windows it stores search data outside the user profile in a short folder
-  on the system drive, usually `C:\mash-qdrant\storage`. The main history
-  database stays in their profile. See https://getmash.io/privacy/#where-mash-stores-data.
-- Index history files or sessions updated in the last 90 days. These can
-  include older messages as well as the current chat. Mash keeps a local copy
-  and reads the original files without changing their contents.
+- Start the Compose service with PostgreSQL and Qdrant, or use the person's
+  existing Mash service. The service retains their canonical history.
+- Read selected native histories, normally files or sessions updated in the
+  last 90 days, and upload them to that service. Original files stay intact.
 - Check that search is ready and show them how to find their first chat in
   the dashboard or terminal.
 
-Use one review for the history range, search destination and any agent
+Use one review for the history range, service host and any agent
 connections. Offer **Dashboard and terminal** as the default, and let them
 choose which available agents to connect. Connecting uses those agents' CLIs
 to edit their user settings and lets them retrieve excerpts into their
@@ -63,15 +59,14 @@ If they only want one agent's history or a shorter range, send them to
 https://getmash.io/privacy/#try-a-small-local-setup for the interactive choices.
 For an existing install, run the read-only `mash status` first. If
 `configuration.loaded` is `true`, summarize the current histories in
-`configuration.providers`, the range and destination in `configuration.index`,
+`configuration.providers`, the range in `configuration.index`, the configured service connection,
 and the agent connections in `installation.clients`.
 Describe any day limit in terms of when the files or sessions were last updated.
 
-- With `configuration.index.destination` set to `both`, tell them that
-  indexing also sends chats to `configuration.shared.api_url`. Proceed with
-  indexing only if they choose to use that destination. If they want local
-  search only, use the [settings review](https://getmash.io/installation/#connect-your-histories)
-  to select **Just this computer (recommended)** before indexing.
+Explain which service receives history before indexing. A loopback service
+stores it on the current computer, while a private remote service stores it on
+that host.
+
 - `--no-agents` skips new connections. If they want to use the dashboard
   without an agent that is already connected, show them how to
   [disconnect it](https://getmash.io/agents/#disconnect-an-agent).
@@ -142,31 +137,21 @@ Confirm:
 mash --version
 ```
 
-## 2. Start the local search service
+## 2. Start or connect the Mash service
 
-Run `mash status` and check `local_qdrant.state`. If it is `reachable`, reuse
-the running service. If it is `rejected`, use `local_qdrant.message` and the
-[connection guide](https://getmash.io/troubleshooting/#qdrant-connection-failed)
-to resolve the reported problem. If it is `unreachable` and the person already
-runs their own Qdrant, start that service using their existing setup. The HTTP
-and gRPC addresses must reach the same instance.
+Use an existing service when the person supplies its machine registration.
+Otherwise follow the repository's
+[Compose guide](https://github.com/mashhq/mash/tree/main/deployment/compose).
+It requires Docker with Compose and a Linux `mash-server` binary matching the
+Docker host. The guide defines the pinned images, private database network,
+resource limits, credentials and persistent volumes.
 
-If the local setup needs Mash to install or start Qdrant, use the command
-below. On Linux and WSL, first run
-`systemctl --user show-environment >/dev/null` in the same terminal. If it
-fails, explain the available options at
-https://getmash.io/local-search/#linux-without-a-systemd-user-session and
-agree on one with the person. Continue when Qdrant is running.
+Configure this computer with the service URL, group, machine ID and token using
+[the connection guide](https://getmash.io/local-search/#connect-this-computer).
+Keep credentials private and available to the client process.
 
-```sh
-mash qdrant install
-```
-
-Success is a JSON result with `"outcome"` of `installed`, `current`,
-`repaired`, `upgraded` or `already_running`. Rerunning it is safe.
-`already_running` means Mash found a compatible service and didn't install one.
-If Mash installed Qdrant, include the `service.storage` path when reporting
-what was installed and where.
+Check Compose health on its host and `mash status` on the client. Resolve any
+connection, authorization or schema error before starting native ingestion.
 
 ## 3. Optional search by meaning
 
@@ -178,11 +163,12 @@ Windows) from huggingface.co. Run it after they approve:
 mash models install
 ```
 
-Run it before step 4 when creating a new Mash configuration. A new
-configuration includes the data for search by meaning when the models are
-already installed. If Mash already has a configuration, follow
-https://getmash.io/indexing/#build-search-data to enable it without replacing
-the person's settings. Word search stays the default unless they change it.
+Install compatible assets on the service host for dense view generation and on
+the client for query embedding. Mount the service assets and activate its dense
+recipe using the Compose guide. Follow
+https://getmash.io/indexing/#build-search-data without replacing existing
+provider or connection settings. Word search remains available with a lexical
+recipe.
 
 ## 4. Index their histories
 
@@ -212,8 +198,7 @@ for it: a `mash` entry in `~/.cursor/mcp.json` and the folder
 them to approve the `mash` server, and its session and file-read recall were
 [checked in Cursor's CLI, not yet in the editor](https://getmash.io/plugin/#cursor).
 On a fresh setup, both commands find saved chats in their usual locations and
-use the default range described in the setup review. Both check Qdrant before
-applying settings.
+use the default range described in the setup review. Both require the configured Mash service for indexing.
 
 Read the result:
 
@@ -232,7 +217,7 @@ Read the result:
 mash status
 ```
 
-Read `ready` to see whether local search is usable. If the person chose search
+Read `ready` to see whether service search is usable. If the person chose search
 by meaning, look for `realized_mode` set to `hybrid`. If `installation` lists
 unconfigured agents and has `next_action: null`, their connections are optional.
 If `ready` is `true`, show them the first step for the build they have.
@@ -312,10 +297,10 @@ Each error is JSON with a `kind` and a message that names the fix.
 | `mash: command not found`                 | Use the full path from step 1, or add the install directory to `PATH`.             |
 | `usage` on a search                       | Put a query of several words in quotes.                                            |
 | `qdrant-unavailable`                      | Follow the connection check in step 2 before retrying.                             |
-| `database-missing`                        | Use the setup command from step 4, or run `mash index` if setup succeeded.         |
+| `configuration`                           | Check the service connection and selected histories before retrying setup.         |
 | `model` or `search-not-ready` on a search | Search by words instead: add `--intent exact-mention`.                             |
 | `index-busy`                              | Another Mash process is indexing. Wait, then retry.                                |
 | Anything else                             | Show the person the message and https://getmash.io/troubleshooting/. Do not guess. |
 
-Do not edit Mash's configuration file, delete its data directory or change an
-agent's settings by hand to work around a failure. Ask the person first.
+Preserve pending delivery state and service volumes while diagnosing failures.
+Use the configured setup and administration commands for changes.

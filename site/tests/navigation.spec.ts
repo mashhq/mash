@@ -56,6 +56,7 @@ test("the quick start goes from setup to a first chat and links to package insta
   const guide = page.locator(".sl-markdown-content");
   await expect(guide.locator("#quick-start")).toBeAttached();
   await expect(guide.getByRole("heading", { level: 2 })).toHaveText([
+    "Start the Mash service",
     "Download the app",
     "Install it yourself",
     "Choose what Mash reads",
@@ -79,8 +80,10 @@ test("the quick start goes from setup to a first chat and links to package insta
   await expect(page).toHaveURL("/installation/#what-setup-changes");
   await expect(guide.getByRole("link", { name: "Preview removal", exact: true })).toBeVisible();
   await page.goBack();
-  await guide.getByRole("link", { name: "installation guide", exact: true }).click();
-  await expect(page).toHaveURL("/installation/");
+  await guide
+    .getByRole("link", { name: "connect the service and finish setup", exact: true })
+    .click();
+  await expect(page).toHaveURL("/installation/#start-the-mash-service");
   await expect(guide.getByRole("heading", { name: "Set up in a terminal" })).toBeVisible();
   await guide.getByRole("link", { name: "Follow the Quick start", exact: true }).click();
   await expect(page).toHaveURL("/quick-start/#quick-start");
@@ -95,10 +98,10 @@ test("the quick start goes from setup to a first chat and links to package insta
   await expect(page).toHaveURL("/install-methods/#install-with-a-package-manager");
   await expect(page.locator("#install-with-a-package-manager")).toBeAttached();
   await guide
-    .getByRole("link", { name: "start the local search service and finish setup", exact: true })
+    .getByRole("link", { name: "start the Mash service and finish setup", exact: true })
     .click();
-  await expect(page).toHaveURL("/installation/#start-the-local-search-service");
-  await expect(guide.locator("pre").filter({ hasText: /^mash qdrant install$/ })).toBeVisible();
+  await expect(page).toHaveURL("/installation/#start-the-mash-service");
+  await expect(guide.getByRole("link", { name: "Docker Compose stack" })).toBeVisible();
   await guide.locator('a[href="#set-up-in-your-browser"]').first().click();
   await expect(page).toHaveURL("/installation/#set-up-in-your-browser");
   await expect(guide.getByRole("heading", { name: "Set up in your browser" })).toBeVisible();
@@ -114,9 +117,11 @@ test("the old restore section leads to the portable backup guide", async ({ page
   const section = "#restore-without-replacing-your-current-history";
   await page.goto(`/upgrades/${section}`);
   await expect(page.locator(section)).toBeAttached();
-  await page.getByRole("link", { name: "Check a restored copy in a separate database" }).click();
+  await page.getByRole("link", { name: "Import into an unused service machine identity" }).click();
   await expect(page).toHaveURL(`/backup/${section}`);
-  await expect(page.locator("pre").filter({ hasText: "mash import" })).toBeVisible();
+  await expect(
+    page.locator("pre").filter({ hasText: 'import "/absolute/path/to/new-backup"' }),
+  ).toBeVisible();
 });
 
 test("the old uninstall section leads to removal and reinstall choices", async ({ page }) => {
@@ -126,11 +131,9 @@ test("the old uninstall section leads to removal and reinstall choices", async (
     .getByRole("link", { name: "See what stays on your computer and how to uninstall" })
     .click();
   await expect(page).toHaveURL("/uninstall/");
-  await page.getByRole("link", { name: "Keep Mash’s copy in place" }).click();
+  await page.getByRole("link", { name: "Preserve your service connection" }).click();
   await expect(page).toHaveURL("/uninstall/#keep-history-for-a-reinstall");
-  await expect(
-    page.locator("pre").filter({ hasText: /^mash uninstall --yes --keep-history$/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Prepare for a reinstall" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Reopen the retained history" })).toBeVisible();
 });
 
@@ -175,18 +178,8 @@ test("an archive download leads from verification to browser setup", async ({ pa
   await expect(page).toHaveURL("/downloads/");
   const guide = page.locator(".sl-markdown-content");
   await expect(guide.locator("pre").filter({ hasText: "sha256sum mash-" })).toBeVisible();
-  await expect(
-    guide
-      .locator("pre")
-      .filter({ hasText: "./mash qdrant install" })
-      .filter({ hasText: "./mash dash" }),
-  ).toBeVisible();
-  await expect(
-    guide
-      .locator("pre")
-      .filter({ hasText: ".\\mash.exe qdrant install" })
-      .filter({ hasText: ".\\mash.exe dash" }),
-  ).toBeVisible();
+  await expect(guide.locator("pre").filter({ hasText: "./mash dash" })).toBeVisible();
+  await expect(guide.locator("pre").filter({ hasText: ".\\mash.exe dash" })).toBeVisible();
   await guide.getByRole("link", { name: "Follow the browser setup steps" }).click();
   await expect(page).toHaveURL("/dashboard/#set-up-mash-from-the-dashboard");
   await expect(guide.getByText("no agents", { exact: true })).toBeVisible();
@@ -260,10 +253,9 @@ test("the guides page groups guides in two parts, and the sidebar lists each sec
   await expect(
     guide.getByRole("link", { name: "Search history across your machines" }),
   ).toHaveAttribute("href", "/search-across-machines/");
-  await expect(guide.getByRole("link", { name: "Set up a shared index" })).toHaveAttribute(
-    "href",
-    "/shared-index/",
-  );
+  await expect(
+    guide.getByRole("link", { name: "Connect machines to one Mash service" }),
+  ).toHaveAttribute("href", "/shared-index/");
   await expect(guide.getByRole("link", { name: "Español", exact: true })).toHaveCount(0);
 
   await page.goto("/quick-start/");
@@ -290,16 +282,15 @@ test("the guides page groups guides in two parts, and the sidebar lists each sec
   await expect(languageSearch).toHaveAttribute("aria-current", "page");
 });
 
-test("the architecture guide renders its local and shared search diagram", async ({ page }) => {
+test("the architecture guide explains canonical service ownership", async ({ page }) => {
   await page.goto("/guides/");
   const guide = page.locator(".sl-markdown-content");
   await guide.locator('a[href="/architecture/"]').click();
   await expect(page).toHaveURL("/architecture/");
-  const diagram = guide.getByRole("img", { name: /SQLite.*Qdrant.*Mash server/ });
-  await expect(diagram).toHaveAttribute("src", "/mash-architecture.svg");
-  await expect
-    .poll(() => diagram.evaluate((image: HTMLImageElement) => image.naturalWidth))
-    .toBeGreaterThan(0);
+  await expect(guide.getByRole("heading", { name: "One history service" })).toBeVisible();
+  await expect(guide).toContainText("PostgreSQL");
+  await expect(guide).toContainText("Qdrant");
+  await expect(guide.locator('a[href="/shared-index/"]')).toBeVisible();
 });
 
 test("dashboard task guides are in the Dashboard group and preserve old bookmarks", async ({
@@ -326,7 +317,12 @@ test("dashboard task guides are in the Dashboard group and preserve old bookmark
   await expect(dashboard.locator('a[href="/mashy/"]')).toHaveAttribute("aria-current", "page");
   await dashboard.locator('a[href="/dashboard-access/"]').click();
   await expect(page).toHaveURL("/dashboard-access/");
-  await expect(guide.locator("pre").filter({ hasText: /^mash dash remote$/ })).toBeVisible();
+  await expect(
+    guide
+      .locator("pre")
+      .filter({ hasText: /^mash dash remote$/ })
+      .first(),
+  ).toBeVisible();
 
   for (const [anchor, destination] of [
     ["ask-mashy", "/mashy/"],

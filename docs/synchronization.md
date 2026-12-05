@@ -16,9 +16,9 @@ mash status
 ```
 
 `mash index` reads new or changed history and shows its progress. Check the
-final result for any incomplete scan or pending publication. Follow the reason
+final result for any incomplete scan or pending upload. Follow the reason
 it gives, then run `mash index` again to retry. `mash status` reports whether
-local search is ready.
+the service's search data is ready.
 
 The dashboard chat list updates after indexing. To update an open search,
 choose **Check for updates**. If the button is missing, reload the page to run
@@ -36,7 +36,7 @@ It indexes once, then refreshes when history changes settle. It waits at least
 30 seconds between passes, and can wait longer after a slow pass. Ctrl-C lets
 the active pass finish and stops watching. Closing the terminal also stops it.
 
-Your configured providers, age limit, and local/shared settings apply. To include
+Your configured providers, age limit, and service connection apply. To include
 older history as you work:
 
 ```bash
@@ -87,8 +87,8 @@ displayed until you choose **Show updated messages**. [Dashboard refresh behavio
 ## Across machines
 
 If a chat from another computer is missing, check that computer first. It
-indexes the chat and publishes the shared copy. Run `mash status --shared`
-there to inspect publication. If publication is pending, restore the
+reads the chat and uploads it to the service. Run `mash status`
+there to inspect upload and search readiness. If uploads are pending, restore the
 connection and run `mash index` there again.
 
 See [multi-machine setup](shared-index.md).

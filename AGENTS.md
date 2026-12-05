@@ -3,10 +3,12 @@
 ## Product boundary
 
 mash is a Rust CLI with JSON output and stdio MCP server for agent histories.
-The approved architecture uses one authenticated Mash service, a PostgreSQL
-history database and a derived Qdrant search index. The service runs on loopback
-for a single machine or on another host for multiple clients. Implement the
-migration in `docs/internal/postgres-service.md` and track it in `mash-4cph`.
+The architecture uses one authenticated Mash service, a PostgreSQL history
+database and a derived Qdrant search index. The default installation runs all
+three through `deployment/compose`, with persistent disk volumes and explicit
+resource limits. It binds Mash to loopback for one machine or to an explicitly
+configured private address for multiple clients. Track remaining migration
+work in `docs/internal/postgres-service.md` and `mash-4cph`.
 Remove superseded local/shared storage paths as their replacements are verified.
 Use “Mash server”, “history database”, “search index” and machine filters in the
 product. The dashboard is part of this migration, including setup and Insights.
@@ -101,7 +103,7 @@ this to another agent.
 - History-schema changes must not automatically invalidate Qdrant. Preserve valid search
   data; use targeted payload, filter-index and supported settings updates.
   Recompute vectors only when their model or relevant input changes. Keep
-  freshness checks truthful and search replayable from silver. Start without a
+  freshness checks truthful and search replayable from PostgreSQL. Start without a
   separate Qdrant migration framework; replacement collections serving alongside
   old collections are a possible later design, not a requirement.
 - Use the authenticated Axum HTTP API for every history and search operation,
@@ -134,7 +136,7 @@ this to another agent.
   permit explicit exact search. Never report uncertified views as current, and
   fail closed on incompatible existing schemas or superseded views settings.
 - Do not add provider traits, registries, compatibility
-  shims, alternate output modes, or a TUI. Portable silver export/import
+  shims, alternate output modes, or a TUI. Portable canonical export/import
   is supported; exclude deployment credentials, models and provider files.
   Clearly document that exports preserve sensitive canonical history.
 - Mash Insights uses PostgreSQL analytical queries and the Python SDK in
@@ -149,11 +151,15 @@ this to another agent.
   enforce group scope and restricted database privileges independently of query
   text. Prevent external file/network access and extension loading through
   analytical queries. Preserve source identities, revisions and coverage.
+  Use the separate restricted `mash_analytics_reader` PostgreSQL login for
+  analytical execution, with its own server-side credential and bounded pool.
+  Preserve the protected authorization context and security-barrier views.
   Saved report definitions retain queries and presentation settings; affected
   results and evidence must be invalidated when source history is forgotten.
   Deterministic analysis needs no model key. Model-assisted
   interpretation requires explicit opt-in and the user's configured service.
-- CLI searches execute directly. MCP runs in one process; reconnect after upgrades.
+- CLI and MCP call the typed application core, which accesses the authenticated
+  service. MCP runs in one process; reconnect after upgrades.
 - Support opt-in debounced synchronization only with `index --watch` in a
   separate process, plus the plugin's throttled one-shot SessionStart catch-up
   (a detached incremental `mash index`, opt-out with `MASH_AUTO_INDEX=off`). MCP reads the refreshed index and permits explicit indexing;
@@ -169,12 +175,12 @@ this to another agent.
   collection shared by configuration, routing, watching, and ingestion. Do not
   add provider traits, registries, plugin systems, or guessed format aliases.
 - Never download models outside the explicit `models install` command.
-- Never download Qdrant outside the explicit `qdrant install` command. It installs
-  the pinned, SHA-256-verified release for the host under Mash's data directory,
-  bound to loopback, under the user's own supervisor (systemd user unit,
-  LaunchAgent, logon task); reruns repair or upgrade it without touching storage.
-  Qdrant remains the one service-owned search engine. A complete loopback
-  installation stays offline-capable once its dependencies are installed.
+- Install service dependencies through the explicit Compose workflow. Qdrant
+  image versions are pinned, and PostgreSQL and Qdrant stay on the internal
+  storage network. Keep the explicit `qdrant install` utility separate from
+  ordinary client setup. Qdrant remains the service-owned search engine.
+  A complete loopback installation works without external networking after
+  its dependencies and selected models are installed.
 - Unsafe Rust is forbidden.
 
 ## Codebase discovery
@@ -249,9 +255,9 @@ alone, `init` writes Mash's two entries). It never takes a
 history location, a command or a marketplace from the browser, and
 runs where settings changes are accepted. The first index it offers is a
 separate `mash index` process started from the dashboard's own executable; the
-dashboard process still never indexes. It downloads nothing: models and Qdrant
-stay with their explicit commands, and sharing and memory backfill stay with
-the terminal.
+dashboard process still never indexes. Service dependencies are provisioned
+through Compose, model downloads require `models install`, and memory
+backfill requires its explicit workflow.
 The dashboard assistant (Mashy) is the one place Mash calls a language model,
 and only when `[assistant]` names an OpenAI-compatible service and its key is
 set; a key alone never enables it. It is chat, not an agent: the model may
@@ -507,7 +513,7 @@ in that loop, and doctests at release milestones. On the installed
 August 2026 nightly, Clippy needs `RUSTFLAGS=-Znext-solver=no` to avoid its known
 async-code compiler crash.
 
-The workspace is `mash` (the root package: the two executables' entry points, `build.rs` with the commit stamp, and the CLI contract tests in `cli/tests/`; keep it that thin, because every commit recompiles it), `mash-cli` (the command lines, in `cli/`), `mash-app` (the application library, in `app/`) and the crates under `crates/` (`mash-query`, `mash-fleet`, `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-sync`, `mash-mcp`, `mash-server`, `mash-dash`). Each crate's files are under its own directory; `app/` holds only `mash-app`. Storage and Qdrant tests that need the indexing pipeline or the layers above live in `app/storage_tests/`; see the crate table in `docs/internal/development.md`. A lower crate never refers to a higher one, and a new workspace crate must be added to the Cranelift aliases in `.cargo/config.toml`. Query-only iteration can use
+The workspace is `mash` (the root package: the two executables' entry points, `build.rs` with the commit stamp, and the CLI contract tests in `cli/tests/`; keep it that thin, because every commit recompiles it), `mash-cli` (the command lines, in `cli/`), `mash-app` (the application library, in `app/`) and the crates under `crates/` (`mash-query`, `mash-fleet`, `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-sync`, `mash-mcp`, `mash-server`, `mash-dash`). Each crate's files are under its own directory; `app/` holds only `mash-app`. Native ingestion and Qdrant tests that need application composition live in `app/core/indexing/tests/` and `app/views/qdrant/tests/`; canonical PostgreSQL tests live in `crates/mash-sync/src/history/`; see the crate table in `docs/internal/development.md`. A lower crate never refers to a higher one, and a new workspace crate must be added to the Cranelift aliases in `.cargo/config.toml`. Query-only iteration can use
 `env CARGO_INCREMENTAL=1 RUSTC_WRAPPER= cargo test-clif -p mash-query`.
 See [docs/crate-boundaries.md](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/docs/crate-boundaries.md); integrated search validation remains required
 when changing query behavior.
@@ -583,8 +589,8 @@ The canonical runners select and synchronize the locked controller environment;
 do not depend on a caller remembering `UV_PROJECT_ENVIRONMENT`.
 
 Build once per platform and reuse the validated artifact for nodes on that platform.
-Ordinary binary deployment must not run `index` automatically. Inspect local
-`status` and, for shared publication, `status --shared` after installing. Refresh
+Ordinary binary deployment must not run `index` automatically. Inspect
+`status` for the configured service and pending uploads after installing. Refresh
 only when the configured artifacts, source interpretation or publication target
 need repair; do not skip required provider/privacy/schema migrations. A query-model
 availability failure needs explicit model setup, rather than repeated indexing.

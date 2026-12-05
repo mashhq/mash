@@ -321,8 +321,9 @@ recompiles everything once.
 Each provider-format fixture in `fixtures/` (synthetic, never real history)
 is read by its reader in a snapshot test, and the chat and messages it
 yields are recorded as JSON with [insta](https://insta.rs): Claude and Codex
-in `app/silver/tests/snapshots.rs`, Cursor in `app/silver/cursor`, and
-Antigravity in `crates/mash-silver/src/antigravity`. Message IDs appear as
+in `crates/mash-silver/src/claude` and `crates/mash-silver/src/codex`,
+Cursor in `crates/mash-silver/src/cursor`, and Antigravity in
+`crates/mash-silver/src/antigravity`. Message IDs appear as
 their position (`#0`, `#1`, ...), because some providers derive them from the
 file's location. When a reader's output changes on purpose, rerun the test
 with `INSTA_UPDATE=always` (or `cargo insta review`, after
@@ -370,7 +371,7 @@ the reason under `growth` in the budget file for review.
 ### Rust checks
 
 [Correctness checks](verification.md) describes generated Proptest
-sequences against real SQLite, disposable-backend replay interruptions and
+sequences against real PostgreSQL, disposable-backend replay interruptions and
 focused cargo-mutants audits. Property tests run with ordinary nextest tests;
 mutation audits run explicitly with `just mutation-tools` and `just mutation-check`.
 Bounded TLA+ checks for publication, tombstones and shared
@@ -423,11 +424,11 @@ and the crates under `crates/`. These default commands cover all of them.
 | `mash-fleet` | Fleet CLI and readiness probe | nothing of ours |
 | `mash-model` | Vocabulary every layer shares: roles, providers, tool activity, attachments, credential masking, platform helpers, the typed error | nothing of ours |
 | `mash-silver` | The provider-independent chat model and the native history adapters: discovery, parsing, reconciliation inputs. Never opens the index | `mash-model` |
-| `mash-storage` | The silver SQLite index and its migrations, memory records, portable export, and the search filter, result and catalogue types the layers above share. Deploy tooling reads `crates/mash-storage/src/storage/schema.rs` by path | `mash-query`, `mash-model`, `mash-silver` |
-| `mash-search` | Configuration, the embedding and reranking models, local and shared Qdrant views, ranking, tracing, and `blocking`. | `mash-model`, `mash-storage` |
-| `mash-sync` | The shared index: the node-side client, sync and publication, shared retrieval, and the server's silver store and view synchronization. | `mash-model`, `mash-silver`, `mash-storage`, `mash-search` |
+| `mash-storage` | Common memory models and the search filter, result and catalog types shared by the layers above | `mash-query`, `mash-model`, `mash-silver` |
+| `mash-search` | Configuration, the embedding and reranking models, service Qdrant views, ranking, tracing, and `blocking`. | `mash-model`, `mash-storage` |
+| `mash-sync` | Service clients, durable native delivery, canonical PostgreSQL history, archives, analytics and search synchronization. | `mash-model`, `mash-silver`, `mash-storage`, `mash-search` |
 | `mash-app` (`app/`) | The application library: the indexing pipeline, the typed core the CLI, MCP and dashboard call, watching, runtime leases and service setup | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-sync` |
-| `mash-server` | The authenticated HTTP service for the shared index: routes, authorization, the sync protocol's endpoints and service setup. Its store is in `mash-sync` (`shared::server`) | `mash-app`, `mash-model` |
+| `mash-server` | The authenticated HTTP service, typed routes, authorization, native ingestion and service setup. Its store is in `mash-sync` (`shared::server`) | `mash-app`, `mash-model` |
 | `mash-mcp` | The stdio MCP server, its tool contract, the dashboard's console and the generated history skill | `mash-app`, `mash-model`, `mash-silver` |
 | `mash-dash` | The local web dashboard served by `mash dash`, and the build script that embeds its front end | `mash-app`, `mash-mcp`, `mash-fleet`, `mash-model`, `mash-silver` |
 | `mash-cli` (`cli/`) | Both command lines: argument parsing and output | `mash-app`, `mash-mcp`, `mash-server`, `mash-dash`, `mash-model` |
@@ -448,9 +449,8 @@ and the like still resolve, through imports in `app/lib.rs`, and
 `crate::silver` re-exports `mash-silver` beside the indexing pipeline.
 
 A test belongs to the highest crate it touches. Adapter tests that index
-through storage therefore stay in `mash-app` under `app/silver/`, in modules that
-mirror the adapter (`silver::copilot::tests`), and reach it through its public
-items; tests of an adapter's internals stay in `mash-silver`. Fixtures another
+through the service stay in `mash-app` under `app/core/indexing/tests/` and use
+public operations. Pure parser and discovery tests stay in `mash-silver`. Fixtures another
 crate's tests need sit behind a `test-support` feature (`mash-model`,
 `mash-silver`, `mash-app`), which the crates above enable as a development
 dependency; an item gated that way is `pub`, since the library is also built
@@ -1570,16 +1570,16 @@ startup_timeout_sec = 30
 tool_timeout_sec = 120
 ```
 
-Mash uses its normal node configuration, SQLite index and model directory.
-To override those paths, put `--config PATH`, `--db PATH` and
-`--models-dir PATH` before `mcp` in `args`. Forward the configured token
+Mash uses its normal node configuration, service connection and model directory.
+To override client paths, put `--config PATH` and `--models-dir PATH` before
+`mcp` in `args`. Forward the configured token
 environment variable using Codex's `env_vars`, or use a local launcher that
 loads your private node environment before executing the same build output.
 Keep credentials and machine-specific launchers outside Git.
 
 `mash mcp` runs in one process. Restart it after installing a new binary or
 changing startup settings, and reload updated plugin instructions. Accepted
-mutations are never replayed. Opted-in watching lasts for the process lifetime.
+mutations are never replayed. The separate CLI watcher owns continuous indexing.
 
 MCP `help` provides live schemas and typed examples without an index or models.
 Help/status report the running build revision and contract fingerprint; supply

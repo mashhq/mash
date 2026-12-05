@@ -159,6 +159,21 @@ dashboard-check:
     {{ DEV_RUN }} pnpm --dir dashboard test
     {{ DEV_RUN }} pnpm --dir dashboard build
 
+# Documentation content, site types, rendering tests and production output
+[group('test')]
+docs-check:
+    pnpm --dir site lint
+    pnpm --dir site knip
+    {{ DEV_RUN }} pnpm --dir site check
+    {{ DEV_RUN }} pnpm --dir site test
+    {{ DEV_RUN }} pnpm --dir site build
+
+# Documentation navigation through the built site
+[group('test')]
+[positional-arguments]
+docs-browser *args:
+    {{ DEV_RUN }} pnpm --dir site test:browser "$@"
+
 # Production HTTP contracts against an explicitly configured disposable backend
 [group('test')]
 test-service:

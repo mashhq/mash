@@ -299,12 +299,10 @@ engine stops; the installed app is copied to `previous/` in the app's data
 folder; the updater swaps the bundle; the app restarts. If the swap fails
 the engine starts again and the app carries on.
 
-The first start of the new version (`update/after.rs`) runs the bundled
-`mash status` before starting the engine and, when it refuses the index for
-a schema that indexing upgrades in place, runs the bundled `mash index`,
-which is what `tools/upgrade-local-index.sh` does for a deployment. A schema
-that needs export and import is left to the engine's own error. Once the
-engine is up the kept copy is deleted, the services that run the app's
+The first start of the new version (`update/after.rs`) starts the dashboard
+engine. PostgreSQL migrations run when the separately managed Mash service
+starts its new server version. Once the engine is up the kept copy is deleted,
+the services that run the app's
 `mash` are restarted (`launchctl kickstart -k`, `systemctl --user restart`),
 and `mash doctor` is asked again. Anything still on the earlier version,
 and any `mash dash` someone started by hand (listed, never stopped), goes
