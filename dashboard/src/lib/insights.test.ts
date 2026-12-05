@@ -131,7 +131,7 @@ describe("Insights analytical boundary", () => {
     const model = {
       kind: "experiments",
       model: "fixture",
-      snapshot_id: "1",
+      source_revision: "1",
       sources: [{ id: "local", node: "laptop" }],
       analyzed_messages: 1,
       matched_messages: 1,

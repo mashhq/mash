@@ -1,7 +1,7 @@
-// The services map's top band: the shared server and the other machines.
+// The services map's top band: the Mash server and the other machines.
 //
 // A machine card comes from this dashboard's own service checks (its health,
-// and a map to open), from the shared server's report (when it published), or
+// and a map to open), from the Mash server's report (when it published), or
 // from both. Health is said only where this dashboard checked it; when it
 // published, only where the server reported it. Nothing is inferred.
 import type { ServerMachine, ServerReport } from "./serverStatus";
@@ -13,7 +13,7 @@ export interface Card {
   readonly id: string;
   /** This dashboard's check of it; without one there is no map to open. */
   readonly fleet: Machine | undefined;
-  /** The shared server's report of it. */
+  /** The Mash server's report of it. */
   readonly reported: ServerMachine | undefined;
 }
 
@@ -32,16 +32,16 @@ export function bandCards(others: readonly Machine[], report: ServerReport, open
 }
 
 /**
- * What the band says after "Machines sharing history": which server they
+ * What the band says after "Connected machines": which server they
  * share through. The band holds the machines and the server they publish to,
  * so it is named for the machines, and the server is named here and on its
  * own box.
  */
 export function bandWords(report: ServerReport): string {
-  if (report.kind === "reported") return `through the shared server at ${report.address}`;
+  if (report.kind === "reported") return `through the Mash server at ${report.address}`;
   return report.kind === "unreachable"
-    ? "the shared server didn't report its status"
-    : "shared server address not reported";
+    ? "the Mash server didn't report its status"
+    : "Mash server address not reported";
 }
 
 /** A box's colour class for a state; null is a place with no state of its own. */
@@ -65,7 +65,7 @@ export function cardHealth(card: Card): string {
 }
 
 /** A card publishes into the server when the server says it published, or,
- * without a report of it, when this dashboard sees a shared-server service on it. */
+ * without a report of it, when this dashboard sees a server service on it. */
 export function publishes(card: Card): boolean {
   if (card.reported) return card.reported.publishedAt !== null && !card.reported.removed;
   return !!card.fleet?.reachable && card.fleet.services.some((entry) => entry.kind === "server");
@@ -74,5 +74,5 @@ export function publishes(card: Card): boolean {
 /** "publishes · 12m ago" for the open machine's own connection to the server. */
 export function publishVerb(verb: string, own: ServerMachine | undefined, now: number): string {
   if (!own?.publishedAt) return verb;
-  return `${verb} · ${publishWords(own, now).replace(/^published /, "")}`;
+  return `${verb} · ${publishWords(own, now).replace(/^uploaded /, "")}`;
 }

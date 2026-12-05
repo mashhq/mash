@@ -12,9 +12,8 @@ type Entry = (typeof records)[number];
 function savedOn(entry: Entry): string {
   return chats.find((chat) => chat.id === entry.source.chat)?.machine ?? localMachine;
 }
-/** A memory as the dashboard reads it. Like Mash, a record read from this
- * machine's own index has no node; one read from the shared server names it. */
-export function record(entry: Entry, now: number, shared: boolean): Answer<"/api/record"> {
+/** A memory preserves the identity of the machine that supplied its source. */
+export function record(entry: Entry, now: number): Answer<"/api/record"> {
   const details =
     entry.kind === "decision"
       ? {
@@ -27,7 +26,7 @@ export function record(entry: Entry, now: number, shared: boolean): Answer<"/api
   return {
     id: entry.id,
     owner: "sam",
-    ...(shared ? { node_id: savedOn(entry) } : {}),
+    node_id: savedOn(entry),
     scope: entry.project ? { kind: "repository", identity: entry.project } : { kind: "personal" },
     current_revision: 1,
     conflicted: false,
@@ -69,18 +68,13 @@ export function recordList(params: URLSearchParams, now: number): Answer<"/api/r
   const review = params.get("review");
   const chat = params.get("chat");
   const state = params.get("state");
-  const shared = params.get("shared") === "true";
   const node = params.get("node");
   const current = ["accepted", "active", "current"];
-  // This machine's own index holds only the memories saved on it; the shared
-  // server holds every machine's, or one machine's when a node is named.
-  const from = (entry: Entry) =>
-    shared ? !node || savedOn(entry) === node : savedOn(entry) === localMachine;
   return {
     records: records
       .filter(
         (entry) =>
-          from(entry) &&
+          (!node || savedOn(entry) === node) &&
           (!kind || entry.kind === kind) &&
           (!review || entry.review === review) &&
           (!chat || entry.source.chat === chat) &&
@@ -89,7 +83,7 @@ export function recordList(params: URLSearchParams, now: number): Answer<"/api/r
             `${entry.statement} ${entry.rationale}`.toLowerCase().includes(term),
           ),
       )
-      .map((entry) => record(entry, now, shared)),
+      .map((entry) => record(entry, now)),
     next_offset: null,
   };
 }

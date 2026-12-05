@@ -3,17 +3,13 @@ interface Position {
   readonly id: string;
   readonly node: string;
   readonly message: string;
-  readonly shared: boolean;
 }
 class Reading {
   positions = $state<readonly Position[]>([]);
   remember(position: Position): void {
     this.positions = [
       position,
-      ...this.positions.filter(
-        (item) =>
-          item.id !== position.id || item.node !== position.node || item.shared !== position.shared,
-      ),
+      ...this.positions.filter((item) => item.id !== position.id || item.node !== position.node),
     ].slice(0, 50);
   }
 }

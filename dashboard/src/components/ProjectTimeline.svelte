@@ -20,7 +20,6 @@ import ThemeDetails from "./ThemeDetails.svelte";
 let {
   result,
   presentation,
-  scope,
   busy,
   onpresentation,
   onchange,
@@ -31,7 +30,6 @@ let {
 }: {
   result: ThemeResult;
   presentation: ThemePresentation;
-  scope: "local" | "shared";
   busy: boolean;
   onpresentation: (value: ThemePresentation) => void;
   onchange: () => void;
@@ -190,14 +188,14 @@ async function zoomTo(value: string): Promise<void> {
         {#if phone.current || browse}
           <ProjectTimelineList
             {focusRequest}
-            {result} {presentation} {scope} {selected} {start} {end} {markers} {phase} {marker}
+            {result} {presentation} {selected} {start} {end} {markers} {phase} {marker}
             inlineDetails={phone.current} onselect={select} {onpresentation}
           />
         {/if}
       </div>
       {#if !phone.current}<aside>
         {#if phase || marker}
-          <ProjectTimelineDetails {result} {phase} {marker} {presentation} {scope} {onpresentation} />
+          <ProjectTimelineDetails {result} {phase} {marker} {presentation} {onpresentation} />
         {/if}
       </aside>{/if}
     </div>
@@ -213,7 +211,7 @@ async function zoomTo(value: string): Promise<void> {
   {/each}
 </section>
 {#if details}
-  <ThemeDetails {result} previous={null} {scope} {presentation} onclose={() => details = false} />
+  <ThemeDetails {result} previous={null} {presentation} onclose={() => details = false} />
 {/if}
 
 <style>

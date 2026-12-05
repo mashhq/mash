@@ -8,7 +8,6 @@ import type { Answer } from "./routes";
 import { get, post } from "./services.svelte";
 import type { Agent } from "./types";
 
-export type Destination = "local" | "both";
 export interface Settings {
   readonly path: string;
   /** Names the file's contents; a change is made against one revision. */
@@ -21,11 +20,6 @@ export interface Settings {
     readonly roots: readonly string[];
   }[];
   readonly sinceDays: number | null;
-  readonly destination: Destination;
-  /** Whether a shared server is configured for history to go to. */
-  readonly shared: boolean;
-  /** Agents this machine keeps off the shared server. */
-  readonly unshared: readonly Agent[];
   readonly memoryCapture: boolean;
   readonly hideInResults: boolean;
   readonly hideWhenPublishing: boolean;
@@ -40,13 +34,10 @@ interface AssistantChoice {
 export interface Draft {
   agents: Partial<Record<Agent, boolean>>;
   sinceDays: number | null;
-  destination: Destination;
   memoryCapture: boolean;
   hideInResults: boolean;
   hideWhenPublishing: boolean;
   assistant: { enabled: boolean; model: string } | null;
-  /** Agents to keep off the shared server; left out, the list is kept. */
-  unshared?: readonly Agent[];
 }
 
 export function parseSettings(body: Answer<"/api/services/settings">): Settings {
@@ -58,10 +49,6 @@ export function parseSettings(body: Answer<"/api/services/settings">): Settings 
       isAgent(agent) && row ? [{ agent, indexed: row.indexed, roots: row.roots }] : [],
     ),
     sinceDays: body.since_days ?? null,
-    destination: body.destination,
-    shared: body.shared,
-    // An engine from before this setting sends no list.
-    unshared: (body.unshared ?? []).filter(isAgent),
     memoryCapture: body.memory_capture,
     hideInResults: body.hide_credentials.output,
     hideWhenPublishing: body.hide_credentials.publication,
@@ -81,7 +68,6 @@ export function draftOf(settings: Settings): Draft {
   return {
     agents: Object.fromEntries(settings.agents.map((entry) => [entry.agent, entry.indexed])),
     sinceDays: settings.sinceDays,
-    destination: settings.destination,
     memoryCapture: settings.memoryCapture,
     hideInResults: settings.hideInResults,
     hideWhenPublishing: settings.hideWhenPublishing,
@@ -98,11 +84,6 @@ export interface Difference {
 }
 const onOff = (value: boolean) => (value ? "on" : "off");
 const range = (days: number | null) => (days === null ? "all history" : `the last ${days} days`);
-export const destinations: Record<Destination, string> = {
-  local: "this machine only",
-  both: "this machine and the shared server",
-};
-
 /** What saving the draft would change, in the words the page uses. */
 export function differences(
   settings: Settings,
@@ -124,12 +105,6 @@ export function differences(
     if (from !== to) changed.push({ key, label, from, to });
   };
   row("range", "history range", range(settings.sinceDays), range(draft.sinceDays));
-  row(
-    "destination",
-    "index into",
-    destinations[settings.destination],
-    destinations[draft.destination],
-  );
   row("memory", "memory capture", onOff(settings.memoryCapture), onOff(draft.memoryCapture));
   row(
     "results",
@@ -139,7 +114,7 @@ export function differences(
   );
   row(
     "publishing",
-    "hide credentials when publishing",
+    "hide credentials before upload",
     onOff(settings.hideWhenPublishing),
     onOff(draft.hideWhenPublishing),
   );
@@ -217,10 +192,8 @@ export async function saveSettings(settings: Settings, draft: Draft): Promise<Se
       revision: settings.revision,
       agents: draft.agents,
       since_days: draft.sinceDays,
-      destination: draft.destination,
       memory_capture: draft.memoryCapture,
       hide_credentials: { output: draft.hideInResults, publication: draft.hideWhenPublishing },
-      unshared: draft.unshared ? [...draft.unshared] : null,
       assistant: draft.assistant
         ? { enabled: draft.assistant.enabled, model: draft.assistant.model.trim() }
         : null,

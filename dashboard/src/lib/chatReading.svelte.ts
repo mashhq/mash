@@ -29,11 +29,10 @@ import {
 import { stableRead } from "./queries";
 import { joinStretches, rereadPlace, rereadUpdate, withLastReplaced } from "./stretches";
 
-/** The chat being read: its ID, the machine it is read from, and whether from the shared index. */
+/** The chat being read: its ID and originating machine. */
 export interface ChatSource {
   readonly id: string;
   readonly machine: string;
-  readonly shared: boolean;
 }
 
 /** What reading needs to know about the page that shows it. */
@@ -79,8 +78,8 @@ export class ChatReading {
   readonly #view: ReadingView;
   readonly #client = useQueryClient();
   readonly key = $derived.by(() => {
-    const { id, machine, shared } = this.#source();
-    return ["transcript", id, machine, shared, JSON.stringify(this.place)];
+    const { id, machine } = this.#source();
+    return ["transcript", id, machine, JSON.stringify(this.place)];
   });
   readonly stretches: CreateInfiniteQueryResult<InfiniteData<ChatStretch, ChatPlace>, Error>;
   /** Everything loaded, read as one page. */
@@ -95,13 +94,13 @@ export class ChatReading {
     this.#view = view;
     this.place = start;
     this.stretches = createInfiniteQuery(() => {
-      const { id, machine, shared } = this.#source();
+      const { id, machine } = this.#source();
       return {
         ...stableRead,
         queryKey: this.key,
         initialPageParam: this.place,
         queryFn: ({ pageParam, signal }: { pageParam: ChatPlace; signal: AbortSignal }) =>
-          chatStretch(id, machine, pageParam, signal, shared),
+          chatStretch(id, machine, pageParam, signal),
         getPreviousPageParam: earlierPlace,
         getNextPageParam: laterPlace,
         maxPages: 10,
@@ -194,9 +193,9 @@ export class ChatReading {
     if (!last || this.checking) return;
     this.checking = true;
     const key = this.key;
-    const { id, machine, shared } = this.#source();
+    const { id, machine } = this.#source();
     const again = (stretch: ChatStretch, limit: number) =>
-      chatStretch(id, machine, rereadPlace(stretch, limit), new AbortController().signal, shared);
+      chatStretch(id, machine, rereadPlace(stretch, limit), new AbortController().signal);
     try {
       const earlier = everything
         ? pages.slice(0, -1).filter((stretch) => stretch.end > stretch.start)

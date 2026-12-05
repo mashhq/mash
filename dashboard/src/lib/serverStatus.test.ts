@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Machine, ServerView } from "./server";
 import {
   ago,
   publishWords,
@@ -8,7 +9,6 @@ import {
   serverSearch,
   staleWords,
 } from "./serverStatus";
-import type { Machine, ServerView } from "./shared";
 
 /** One machine of a report, failing the test when the server did not list it. */
 function machineIn(report: ReturnType<typeof serverReport>, id: string) {
@@ -20,16 +20,16 @@ function machineIn(report: ReturnType<typeof serverReport>, id: string) {
 const NOW = 1_800_000_000;
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 
-function joined(node: string, publishedAt?: number, extra: Partial<Machine> = {}): Machine {
+function joined(node: string, uploadedAt?: number, extra: Partial<Machine> = {}): Machine {
   return {
     group_id: "harbor",
     node_id: node,
     state: "joined",
     delete_waiting: false,
-    ...(publishedAt === undefined
+    ...(uploadedAt === undefined
       ? {}
       : {
-          published: { chats: 12, messages: 300, instance: "i", last_synced_at: iso(publishedAt) },
+          published: { chats: 12, messages: 300, instance: "i", last_synced_at: iso(uploadedAt) },
         }),
     ...extra,
   } as Machine;
@@ -53,7 +53,7 @@ function view(machines: Machine[], extra: Partial<ServerView> = {}): ServerView 
   };
 }
 
-describe("the shared server's report", () => {
+describe("the Mash server's report", () => {
   it("says none when this machine has not joined a server", () => {
     expect(serverReport(undefined)).toEqual({ kind: "none" });
     expect(serverReport({ admin_key: false, may_change: false })).toEqual({ kind: "none" });
@@ -65,7 +65,7 @@ describe("the shared server's report", () => {
         status: null,
         problem: {
           kind: "shared",
-          message: "the shared index at mash:443 did not answer in time",
+          message: "the history database at mash:443 did not answer in time",
           retryable: true,
         } as never,
       }),
@@ -73,13 +73,13 @@ describe("the shared server's report", () => {
     expect(report).toEqual({
       kind: "unreachable",
       address: "https://mash.harbor.example",
-      message: "the shared index at mash:443 did not answer in time",
+      message: "the history database at mash:443 did not answer in time",
     });
     // With no message at all it still says the status is missing, never "healthy".
     expect(serverReport(view([], { status: null }))).toMatchObject({ kind: "unreachable" });
   });
 
-  it("lists machines with when each published, never published, or is still receiving", () => {
+  it("lists machines with when each uploaded, never uploaded, or is still receiving", () => {
     const report = serverReport(
       view([
         joined("workstation", NOW - 28 * 60),
@@ -99,14 +99,14 @@ describe("the shared server's report", () => {
       "workstation",
     ]);
     const at = (id: string) => machineIn(report, id);
-    expect(publishWords(at("workstation"), NOW)).toBe("published 28m ago");
+    expect(publishWords(at("workstation"), NOW)).toBe("uploaded 28m ago");
     expect(at("workstation").stale).toBe(false);
     expect(at("build-box").stale).toBe(true);
     expect(staleWords(at("build-box"), NOW)).toBe("5 days old");
-    expect(publishWords(at("studio"), NOW)).toBe("nothing published yet");
+    expect(publishWords(at("studio"), NOW)).toBe("nothing uploaded yet");
     expect(at("studio").stale).toBe(false);
     expect(staleWords(at("studio"), NOW)).toBe("");
-    expect(publishWords(at("tablet"), NOW)).toBe("first publish: 40 of 172 chats");
+    expect(publishWords(at("tablet"), NOW)).toBe("first upload: 40 of 172 chats");
   });
 
   it("keeps a partial report honest: removed, waiting and unparsable times", () => {

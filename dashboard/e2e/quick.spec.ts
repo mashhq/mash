@@ -1,5 +1,4 @@
 import { expect, type Page, test } from "@playwright/test";
-import { streamFromSearch } from "./stream";
 
 const now = Date.now();
 const chats = [
@@ -33,25 +32,38 @@ const statusPath = (url: URL) => url.pathname === "/api/status";
 
 const ready = {
   ready: true,
-  chats: 1073,
-  messages: 40_000,
-  searchable_messages: 39_000,
-  query_models: "available",
-  local_qdrant: { state: "reachable", url: "http://127.0.0.1:6333" },
-  realized_mode: "hybrid",
-  recommended_action: null,
+  server: {
+    url: "http://127.0.0.1:8788",
+    node: "laptop",
+    group: "personal",
+    state: "ready",
+    message: null,
+  },
+  history: {
+    nodes: [
+      {
+        node_id: "laptop",
+        revision: 1,
+        chats: 1073,
+        messages: 40_000,
+        lexical_current: true,
+        views_current: true,
+      },
+    ],
+  },
+  uploads: { pending_commands: 0, pending_sources: 0, acknowledged: 4, history_revision: 1 },
+  upload_error: null,
   watcher: { definition: "/u/mash-watch.service", running: true },
   configuration: {
     path: "/config/mash/config.toml",
     loaded: true,
     providers: {},
-    index: { since_days: null, destination: "local" },
+    index: { since_days: null },
     embeddings: { backend: "local" },
     qdrant: { url: "http://127.0.0.1:6333", vector_search: { algorithm: "hnsw" } },
     views: { query: { ranking: "contextual-rerank" } },
     records: { enabled: false },
     redaction: { output: true, publication: true },
-    shared: null,
   },
 };
 
@@ -61,7 +73,7 @@ async function mock(page: Page, status: object = ready): Promise<string[]> {
   await page.route("**/api/chats**", (route) =>
     route.fulfill({ json: { local_node: "laptop", truncated: false, chats } }),
   );
-  await page.route("**/api/search/live?**", (route) => {
+  await page.route("**/api/search?**", (route) => {
     typed.push(new URL(route.request().url()).searchParams.get("q") ?? "");
     return route.fulfill({
       json: {
@@ -86,7 +98,6 @@ test("the quick panel lists recent chats, searches as you type and opens a match
   page,
 }) => {
   const typed = await mock(page);
-  await streamFromSearch(page);
   await page.goto("/#/quick");
   const field = page.getByRole("textbox", { name: "Search Mash" });
   await expect(field).toBeFocused();
@@ -100,7 +111,7 @@ test("the quick panel lists recent chats, searches as you type and opens a match
   await expect(page.getByRole("listbox", { name: "Suggestions" }).getByRole("option")).toHaveCount(
     3,
   );
-  await expect(page.getByRole("status")).toHaveText("Up to date · 1,073 chats");
+  await expect(page.getByRole("status")).toHaveText("Ready · 1,073 chats");
 
   await field.fill("deplo");
   await expect(page.getByRole("heading", { name: "Chats", exact: true })).toBeVisible();
@@ -200,7 +211,7 @@ test("copying a row's link says so", async ({ page }) => {
   expect(await page.evaluate(() => (window as unknown as { copies: string[] }).copies)).toEqual([
     expect.stringMatching(/#\/chat\/c1\?node=laptop$/),
   ]);
-  await expect(page.getByRole("status")).toHaveText("Up to date · 1,073 chats");
+  await expect(page.getByRole("status")).toHaveText("Ready · 1,073 chats");
 });
 
 test("ages move on while the panel stays open", async ({ page }) => {
@@ -217,7 +228,6 @@ test("when Mash isn't responding the panel says so, searches still fail visibly,
   page,
 }) => {
   await page.route("**/api/**", (route) => route.abort());
-  await streamFromSearch(page);
   await page.goto("/#/quick");
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("Mash isn’t responding.");
@@ -237,15 +247,14 @@ test("when Mash isn't responding the panel says so, searches still fail visibly,
   await expect(page.getByRole("listbox", { name: "Recent chats" }).getByRole("option")).toHaveCount(
     3,
   );
-  await expect(page.getByRole("status")).toHaveText("Up to date · 1,073 chats");
+  await expect(page.getByRole("status")).toHaveText("Ready · 1,073 chats");
 });
 
 test("with no chats yet the panel offers the next step", async ({ page }) => {
   const unset = {
     ...ready,
     ready: false,
-    chats: 0,
-    recommended_action: "init",
+    history: { nodes: [] },
     watcher: null,
     configuration: { ...ready.configuration, loaded: false },
   };
@@ -262,10 +271,10 @@ test("with no chats yet the panel offers the next step", async ({ page }) => {
   );
   await page.unroute(statusPath);
   await page.route(statusPath, (route) =>
-    route.fulfill({ json: { ...ready, chats: 0, recommended_action: null } }),
+    route.fulfill({ json: { ...ready, history: { nodes: [] }, watcher: null } }),
   );
   await page.reload();
-  await expect(page.getByRole("link", { name: "Connect an agent" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Choose histories to upload" })).toHaveAttribute(
     "href",
     "#/setup",
   );
@@ -274,9 +283,14 @@ test("with no chats yet the panel offers the next step", async ({ page }) => {
 test("the footer is honest while a new machine indexes, and when search is down", async ({
   page,
 }) => {
-  await mock(page, { ...ready, ready: false, chats: 0, recommended_action: "index" });
+  await mock(page, {
+    ...ready,
+    ready: false,
+    history: { nodes: [] },
+    uploads: { ...ready.uploads, pending_sources: 2 },
+  });
   await page.goto("/#/quick");
-  await expect(page.getByRole("status")).toHaveText("Indexing…");
+  await expect(page.getByRole("status")).toHaveText("Uploading history…");
   await page.unroute(statusPath);
   await page.route(statusPath, (route) =>
     route.fulfill({ status: 503, json: { error: { message: "down" } } }),
@@ -321,26 +335,25 @@ test("the panel follows the viewing scope chosen in the dashboard", async ({ pag
     updated_at: now - 3_600_000,
   };
   await page.route(statusPath, (route) => route.fulfill({ json: ready }));
-  await page.route("**/api/viewing**", (route) => route.fulfill({ json: { machines: [] } }));
   await page.route("**/api/chats**", (route) =>
     route.fulfill({
-      json: { local_node: "laptop", truncated: false, joined: true, chats: [...chats, elsewhere] },
+      json: { local_node: "laptop", truncated: false, chats: [...chats, elsewhere] },
     }),
   );
-  await page.route("**/api/search/live?**", (route) =>
-    route.fulfill({
+  await page.route("**/api/search?**", (route) => {
+    const machine = new URL(route.request().url()).searchParams.get("machine");
+    expect(machine).toBe("laptop");
+    return route.fulfill({
       json: {
         results: [
-          { ...elsewhere, matches: [{ message_id: "m-1", snippet: "deploy on workstation" }] },
           { ...chats[0], matches: [{ message_id: "m-3", snippet: "the deploy step retries" }] },
         ],
         next_offset: null,
       },
-    }),
-  );
+    });
+  });
   // The dashboard chose "This machine"; the panel reads the same browser storage.
   await page.addInitScript(() => localStorage.setItem("mash.scope", "local"));
-  await streamFromSearch(page);
   await page.goto("/#/quick");
   await expect(page.getByRole("listbox", { name: "Recent chats" }).getByRole("option")).toHaveCount(
     3,
@@ -403,7 +416,7 @@ test("⌘K opens the selected chat's actions, which search and run from the keyb
   );
   await expect(menu.getByRole("menuitem", { name: "Show memory from this chat" })).toHaveAttribute(
     "href",
-    `#/records?chat=${codex}`,
+    `#/records?chat=${codex}&node=laptop`,
   );
   await expect(page.getByRole("textbox", { name: "Search actions" })).toBeFocused();
   await page.getByRole("textbox", { name: "Search actions" }).fill("resume");
@@ -422,7 +435,7 @@ test("⌘K opens the selected chat's actions, which search and run from the keyb
   await expect(menu.getByRole("menuitem", { name: /Open in Codex|resume/ })).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: "Show memory from this chat" })).toHaveAttribute(
     "href",
-    `#/records?chat=${claude}&shared=true&node=desk`,
+    `#/records?chat=${claude}&node=desk`,
   );
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("menu")).toHaveCount(0);
@@ -430,8 +443,8 @@ test("⌘K opens the selected chat's actions, which search and run from the keyb
 
 test("a match reads as plain words, and a wide panel previews the message", async ({ page }) => {
   await mock(page);
-  await page.unroute("**/api/search/live?**");
-  await page.route("**/api/search/live?**", (route) =>
+  await page.unroute("**/api/search?**");
+  await page.route("**/api/search?**", (route) =>
     route.fulfill({
       json: {
         results: [
@@ -465,7 +478,6 @@ test("a match reads as plain words, and a wide panel previews the message", asyn
       },
     }),
   );
-  await streamFromSearch(page);
   await page.setViewportSize({ width: 800, height: 540 });
   await page.goto("/#/quick");
   await page.getByRole("textbox", { name: "Search Mash" }).fill("deploy");

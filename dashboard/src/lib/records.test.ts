@@ -52,14 +52,13 @@ describe("record API boundary", () => {
     expect(parsed.node).toBe("remote/one");
     expect(parsed.revisions[0]?.statement).toBe("<script>untrusted</script>");
   });
-  it("preserves empty shared pages with a continuation cursor", () => {
+  it("preserves the service pagination offset", () => {
     expect(
       parseRecordPage({
         records: [],
-        next_offset: null,
-        next_cursor: { node_id: "remote", offset: 20 },
+        next_offset: 20,
       }),
-    ).toEqual({ records: [], nextOffset: null, nextCursor: { node: "remote", offset: 20 } });
+    ).toEqual({ records: [], nextOffset: 20 });
   });
 });
 

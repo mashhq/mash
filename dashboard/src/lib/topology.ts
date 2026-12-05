@@ -1,28 +1,8 @@
-// The services map's picture of one machine: which of its reported services
-// fill each place in Mash's pipeline, and the connections between those places.
-//
-// The connections are not reported by the services API. They are the fixed
-// shape of Mash itself, the same on every machine: agents' history files are
-// read by indexing, which writes the SQLite index, from which local search is
-// built, which the dashboard and agents (over MCP) search; indexing also
-// publishes to the shared server when the machine shares, and the server builds
-// its own search index. So the map draws an edge only between two places that
-// are both present, and never guesses at anything else (an embedding model,
-// another machine's internals): what nothing reports is shown as not reported.
-// The shared server's own report (lib/serverStatus.ts) supplies its address,
-// its machines and when each last published.
+// Client ingestion and readers use one Mash service with a derived search index.
 import type { ServerSearch } from "./serverStatus";
 import { incidental, type Machine, type Service, type ServiceState } from "./services.svelte";
 
-export type PlaceId =
-  | "histories"
-  | "indexing"
-  | "sqlite"
-  | "search"
-  | "mcp"
-  | "dashboard"
-  | "server"
-  | "serverSearch";
+export type PlaceId = "histories" | "indexing" | "search" | "mcp" | "dashboard" | "server";
 
 /** One place on the map and the services the machine reported for it. */
 export interface Place {
@@ -60,7 +40,6 @@ export interface MachineMap {
 
 const kindPlace: Record<Service["kind"], PlaceId> = {
   watcher: "indexing",
-  sqlite: "sqlite",
   qdrant: "search",
   mcp: "mcp",
   dashboard: "dashboard",
@@ -70,28 +49,19 @@ const kindPlace: Record<Service["kind"], PlaceId> = {
 export const placeLabel: Record<PlaceId, string> = {
   histories: "Agent histories",
   indexing: "Automatic indexing",
-  sqlite: "SQLite index",
-  search: "Local search",
+  search: "Search index",
   mcp: "Mash MCP",
   dashboard: "Dashboard",
-  server: "Shared server",
-  serverSearch: "Search on server",
+  server: "Mash server",
 };
 
-/**
- * Mash's pipeline, written once. `needs` names the end that must be working
- * for the connection to work: indexing needs the index it writes, search is
- * built into the search service, a reader needs search, and publishing needs
- * the shared server. The other end being down never breaks the connection.
- */
+/** Connections follow the service architecture and report the required endpoint's state. */
 const pipeline: readonly { from: PlaceId; to: PlaceId; verb: string; needs: PlaceId }[] = [
   { from: "histories", to: "indexing", verb: "reads", needs: "indexing" },
-  { from: "indexing", to: "sqlite", verb: "writes", needs: "sqlite" },
-  { from: "sqlite", to: "search", verb: "builds", needs: "search" },
-  { from: "mcp", to: "search", verb: "searches", needs: "search" },
-  { from: "dashboard", to: "search", verb: "searches", needs: "search" },
-  { from: "indexing", to: "server", verb: "publishes", needs: "server" },
-  { from: "server", to: "serverSearch", verb: "builds", needs: "serverSearch" },
+  { from: "indexing", to: "server", verb: "uploads", needs: "server" },
+  { from: "mcp", to: "server", verb: "queries", needs: "server" },
+  { from: "dashboard", to: "server", verb: "queries", needs: "server" },
+  { from: "server", to: "search", verb: "builds", needs: "search" },
 ];
 
 const severity: readonly ServiceState[] = ["failed", "unknown", "degraded", "stopped", "healthy"];
@@ -125,7 +95,7 @@ function edgeState(target: Place | undefined): EdgeState {
 }
 
 /** The map of one machine from its latest service check. `serverSearch` adds
- * the shared server's search index: `false` when there is no shared server,
+ * the Mash server's search index: `false` when there is no Mash server,
  * `null` when the server doesn't report the index's state, otherwise that
  * state. Ready is healthy; missing or stale documents are drawn as degraded,
  * since searching those machines by meaning fails until they catch up. */
@@ -161,19 +131,19 @@ export function machineMap(
     });
   if (serverSearch !== false && places.has("server"))
     places.set(
-      "serverSearch",
+      "search",
       serverSearch
         ? {
-            id: "serverSearch",
-            label: placeLabel.serverSearch,
+            id: "search",
+            label: placeLabel.search,
             services: [],
             state: serverSearch.state === "ready" ? "healthy" : "degraded",
             summary: serverSearch.summary,
             affectedBy: null,
           }
         : {
-            id: "serverSearch",
-            label: placeLabel.serverSearch,
+            id: "search",
+            label: placeLabel.search,
             services: [],
             state: null,
             summary: "State not reported",

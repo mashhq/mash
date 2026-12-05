@@ -19,8 +19,6 @@ const body = {
     "not-an-agent": { indexed: true, roots: [] },
   },
   since_days: null,
-  destination: "both",
-  shared: true,
   memory_capture: true,
   hide_credentials: { output: true, publication: true },
   assistant: { enabled: true, model: "a/b" },
@@ -42,7 +40,7 @@ test("an untouched draft changes nothing, and each change is named in the page's
   expect(differences(settings, draft, names)).toEqual([
     { key: "agent:cursor", label: "index Cursor", from: "off", to: "on" },
     { key: "range", label: "history range", from: "all history", to: "the last 30 days" },
-    { key: "publishing", label: "hide credentials when publishing", from: "on", to: "off" },
+    { key: "publishing", label: "hide credentials before upload", from: "on", to: "off" },
   ]);
 });
 

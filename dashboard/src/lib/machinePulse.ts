@@ -5,10 +5,10 @@
 // 1. This dashboard's own service check, which asks the machine's dashboard
 //    directly. An answer shows the health the machine reported, unless the
 //    check could not tell, when the heartbeat below says more.
-// 2. Otherwise, the machine's heartbeat: its watcher checks in with the shared
+// 2. Otherwise, the machine's heartbeat: its watcher checks in with the Mash
 //    server every minute while it runs. A recent check-in is green; an old
 //    one is a hollow ring, since a machine asleep or away is not a fault.
-// 3. Otherwise, how the shared server says it published. A machine that does
+// 3. Otherwise, how the Mash server says it published. A machine that does
 //    not check in, an older Mash say, is never green on that alone: a stale
 //    copy is amber and anything else a hollow ring.
 // 4. Otherwise nothing is known, and the ring stays hollow. A dot is never
@@ -71,11 +71,14 @@ function heartbeatPulse(lastSeenAt: number, serverNow: number): Pulse {
 }
 
 function publishedPulse(entry: ServerMachine, serverNow: number): Pulse {
-  if (entry.removed) return { tone: "none", words: "Removed from the shared group" };
+  if (entry.removed) return { tone: "none", words: "Removed from the group" };
   if (entry.publishedAt === null)
-    return { tone: "none", words: "Not checking in · nothing published yet" };
+    return { tone: "none", words: "Not checking in · nothing uploaded yet" };
   const when = agoLabel(entry.publishedAt * 1000, serverNow * 1000);
   return entry.stale
-    ? { tone: "warn", words: `Not checking in · its shared copy is stale, last published ${when}` }
-    : { tone: "none", words: `Not checking in · last published ${when}` };
+    ? {
+        tone: "warn",
+        words: `Not checking in · its uploaded history is stale, last uploaded ${when}`,
+      }
+    : { tone: "none", words: `Not checking in · last uploaded ${when}` };
 }

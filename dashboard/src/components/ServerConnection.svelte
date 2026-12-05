@@ -2,47 +2,20 @@
 import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 import HardDrivesIcon from "phosphor-svelte/lib/HardDrivesIcon";
 import KeyIcon from "phosphor-svelte/lib/KeyIcon";
-import type { Snippet } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
+import { machineLine, type ServerView, setAdminKey } from "../lib/server";
 import { serverViewOptions } from "../lib/serverStatus";
-import { settingsOptions } from "../lib/settings";
-import { machineLine, type ServerView, setAdminKey, sharingLeads } from "../lib/shared";
-import JoinShared from "./JoinShared.svelte";
+import JoinServer from "./JoinServer.svelte";
 import MachineDot from "./MachineDot.svelte";
 import ServerAdmin from "./ServerAdmin.svelte";
-import ShareDone from "./ShareDone.svelte";
-import SharedHelp from "./SharedHelp.svelte";
-import ShareReview from "./ShareReview.svelte";
+import ServerHelp from "./ServerHelp.svelte";
 
-// The shared server this machine publishes to, as the server reports this
-// machine's group, read with this machine's own token. With an admin key
-// saved here, its machines can be managed too.
-// `notes` adds the cards of terminal commands and what each step keeps beside
-// the main card; first-run setup, already a long page, leaves them out.
-// On the Machines page this machine's own sharing leads, above the machine
-// cards, and joining or viewing a server follows them: `placement` picks
-// which part one copy shows. Other pages show the whole.
-let {
-  joinable = false,
-  notes = true,
-  placement = "all",
-  below,
-}: {
-  joinable?: boolean;
-  notes?: boolean;
-  placement?: "all" | "lead" | "tail";
-  /** More of the page under this machine's own card, beside the server's. */
-  below?: Snippet;
-} = $props();
+// The configured service and its machine administration.
+let { joinable = false, notes = true }: { joinable?: boolean; notes?: boolean } = $props();
 
 const client = useQueryClient();
 const view = createQuery(() => serverViewOptions);
 const now = $derived(view.data?.status?.now ?? Math.floor(Date.now() / 1000));
-// A joined machine whose index is still local has not chosen what to share.
-const settings = createQuery(() => settingsOptions);
-let reviewing = $state(false);
-const held = $derived(settings.data?.shared === true && settings.data.destination === "local");
-
 let adding = $state(false);
 let key = $state("");
 let keyFailure = $state("");
@@ -55,7 +28,7 @@ async function saveKey(): Promise<void> {
     await setAdminKey(key);
     key = "";
     adding = false;
-    await client.invalidateQueries({ queryKey: ["shared-server"] });
+    await client.invalidateQueries({ queryKey: ["server"] });
   } catch (error) {
     keyFailure = error instanceof Error ? error.message : String(error);
   } finally {
@@ -65,14 +38,14 @@ async function saveKey(): Promise<void> {
 
 async function forgetKey(): Promise<void> {
   await setAdminKey(null);
-  await client.invalidateQueries({ queryKey: ["shared-server"] });
+  await client.invalidateQueries({ queryKey: ["server"] });
 }
 </script>
 
 {#snippet serverCard(data: ServerView)}
   {@const admin = data.admin_key && data.may_change}
-  <section class="card ss" aria-label="Shared server">
-    <h2 class="ss-h"><Icon icon={HardDrivesIcon} size={16} />Shared server</h2>
+  <section class="card ss" aria-label="Mash server">
+    <h2 class="ss-h"><Icon icon={HardDrivesIcon} size={16} />Mash server</h2>
     <dl class="kvs ss-kv">
       <dt>Address</dt><dd><code class="i">{data.server}</code></dd>
       <dt>Group</dt><dd>{data.group_id}</dd>
@@ -118,51 +91,27 @@ async function forgetKey(): Promise<void> {
   </section>
 {/snippet}
 
-{#if view.data && (placement === "all" || (placement === "lead") === sharingLeads(view.data, !!settings.data))}
+{#if view.data}
   {@const data = view.data}
   {#if data.server}
     {@const admin = data.admin_key && data.may_change}
-    {@const sharing = data.may_change && !!settings.data}
-    {@const review = reviewing || held}
     <div class="ss-wrap">
-      <div class="ss-grid" class:solo={!sharing && !admin}>
-        {#if sharing || admin}
-          <div class="ss-main">
-            {#if sharing}
-              {#if review}
-                <ShareReview server={data} done={() => (reviewing = false)} />
-              {:else}
-                <ShareDone server={data} change={() => (reviewing = true)} />
-              {/if}
-            {/if}
-            {#if admin}<ServerAdmin />{/if}
-            {#if below}{@render below()}{/if}
-          </div>
-        {/if}
-        <div class="ss-side">
+      <div class="ss-grid" class:solo={!admin}>
+        <div class="ss-main">
           {@render serverCard(data)}
-          {#if !notes}
-            <!-- First-run setup shows the server card alone. -->
-          {:else if admin}
-            <SharedHelp mode="admin" node={data.node_id ?? ""} />
-          {:else if sharing}
-            <SharedHelp mode={review ? "review" : "done"} node={data.node_id ?? ""} />
-          {/if}
+          {#if notes}<p class="meta">Choose the agents and history range in <a class="a" href="#/settings">Settings</a>. Their selected history is stored by this server and available from every connected machine.</p>{/if}
         </div>
+        {#if admin}<div class="ss-side"><ServerAdmin />{#if notes}<ServerHelp mode="admin" />{/if}</div>{/if}
       </div>
     </div>
   {:else if joinable && data.may_change}
-    <div class="ss-wrap">
-      <div class="ss-grid">
-        <div class="ss-main">
-          <JoinShared joined={() => void client.invalidateQueries({ queryKey: ["shared-server"] })} />
-        </div>
-        {#if notes}<div class="ss-side"><SharedHelp mode="join" /></div>{/if}
-      </div>
+    <div class="ss-wrap ss-grid">
+      <JoinServer joined={() => void client.invalidateQueries({ queryKey: ["server"] })} />
+      {#if notes}<div class="ss-side"><ServerHelp mode="join" /></div>{/if}
     </div>
   {/if}
-{:else if view.error && placement !== "lead"}
-  <p class="meta" role="status">The shared server’s state could not be read: {view.error.message}</p>
+{:else if view.error}
+  <p class="meta warn" role="alert">The server’s state could not be read. {view.error.message}</p>
 {/if}
 
 <style>

@@ -1,7 +1,7 @@
 // Which operating system a machine runs, and its mark.
 //
 // This dashboard's own service check names the system of each machine it
-// checks; otherwise the shared server says what the machine named when it
+// checks; otherwise the Mash server says what the machine named when it
 // last checked in. A machine neither has seen keeps the plain laptop icon.
 import { type Os, reported, type ServerReport } from "./serverStatus";
 import type { Machine } from "./services.svelte";

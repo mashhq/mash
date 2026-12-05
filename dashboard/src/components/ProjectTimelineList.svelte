@@ -16,7 +16,6 @@ import ProjectTimelineDetails from "./ProjectTimelineDetails.svelte";
 let {
   result,
   presentation,
-  scope,
   selected,
   start,
   end,
@@ -30,7 +29,6 @@ let {
 }: {
   result: ThemeResult;
   presentation: ThemePresentation;
-  scope: "local" | "shared";
   selected: string;
   start: number;
   end: number;
@@ -110,7 +108,7 @@ async function focusSelected(): Promise<void> {
         <strong>{label(item)}</strong>
       </ToggleGroup.Item>
       {#if inlineDetails && selected === item.id}
-        <ProjectTimelineDetails {result} {phase} {marker} {presentation} {scope} {onpresentation} />
+        <ProjectTimelineDetails {result} {phase} {marker} {presentation} {onpresentation} />
       {/if}
     {/each}
   </ToggleGroup.Root>

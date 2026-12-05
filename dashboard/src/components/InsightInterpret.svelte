@@ -14,12 +14,10 @@ import InsightChart from "./InsightChart.svelte";
 let {
   kind,
   filters,
-  scope,
   onsql,
 }: {
   kind: AnalysisKind;
   filters: InsightFilters;
-  scope: "local" | "shared";
   onsql?: (sql: string) => void;
 } = $props();
 const assistant = createQuery(() => assistantOptions);
@@ -69,7 +67,7 @@ async function analyze(): Promise<void> {
   const current = ++generation;
   controller = new AbortController();
   try {
-    const response = await interpretHistory(kind, question, filters, scope, controller.signal);
+    const response = await interpretHistory(kind, question, filters, controller.signal);
     if (generation === current) result = response;
   } catch (error) {
     if (generation === current)
@@ -112,7 +110,7 @@ function continuation(index: number): string {
             <InsightChart kind="bar" title={`Recorded measurements ${unit}`} points={group.measurements.flatMap((item, row) => item.value !== null && (item.unit ?? "") === unit ? [{ label: item.name, series: unit || "value", value: item.value, row }] : [])} />
           {/each}
         {/if}
-        <details><summary>{group.evidence.length} supporting messages</summary>{#each group.evidence as item, i (i)}<blockquote><p>{item.quote}</p><a href={chatHref(item.chat_id, result.sources.find((source) => source.id === item.source_id)?.node ?? "", item.message_id, scope === "shared")}>Open conversation</a></blockquote>{/each}</details>
+        <details><summary>{group.evidence.length} supporting messages</summary>{#each group.evidence as item, i (i)}<blockquote><p>{item.quote}</p><a href={chatHref(item.chat_id, result.sources.find((source) => source.id === item.source_id)?.node ?? "", item.message_id)}>Open conversation</a></blockquote>{/each}</details>
         <details><summary>Continue this work in an agent</summary><CommandCopy text={continuation(index)} /></details>
         {#if kind === "repeated_instructions"}<InsightActions title={group.title} instruction={group.summary} evidence={group.evidence.map((item) => ({ ...item, node: result?.sources.find((source) => source.id === item.source_id)?.node ?? "" }))} />{/if}
       </article>{/if}
@@ -123,7 +121,7 @@ function continuation(index: number): string {
 
 <Dialog.Root bind:open={consent}><Dialog.Content class="h-fit w-[min(520px,96vw)] max-h-[90vh] overflow-auto p-6" aria-describedby={undefined}><Dialog.Title>Send this analysis to your model?</Dialog.Title>
   <p>{kind === "sql" ? "The question and analytical schema will be sent to your configured model service to draft SQL." : "Up to 80 matching dialogue messages and 64,000 characters will be sent to your configured model service. Each message is capped at 4,000 characters."}</p>
-  <p>Source {scope === "shared" ? "shared index" : "this machine"} · {filters.since || "earliest"} through {filters.until || "latest"}{filters.project ? ` · ${filters.project}` : ""}{filters.agent ? ` · ${filters.agent}` : ""}{filters.machine ? ` · ${filters.machine}` : ""}</p>
+  <p>History · {filters.since || "earliest"} through {filters.until || "latest"}{filters.project ? ` · ${filters.project}` : ""}{filters.agent ? ` · ${filters.agent}` : ""}{filters.machine ? ` · ${filters.machine}` : ""}</p>
   <p>This uses your configured API key. The service may charge for the request. You can review the model and key in Assistant settings.</p>
   {#if assistant.isError}<p>The model settings could not be checked. The analysis request will report any configuration error.</p>{/if}
   <div class="actions"><button class="btn" type="button" onclick={() => consent = false}>Cancel</button><button class="btn p" type="button" onclick={() => void analyze()}>Send and analyze</button></div>

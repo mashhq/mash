@@ -4,9 +4,9 @@ import CheckIcon from "phosphor-svelte/lib/CheckIcon";
 import HardDrivesIcon from "phosphor-svelte/lib/HardDrivesIcon";
 import ShieldCheckIcon from "phosphor-svelte/lib/ShieldCheckIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { type JoinView, joinRefusals, joinShared } from "../lib/shared";
+import { type JoinView, joinRefusals, joinServer } from "../lib/server";
 
-// Join a shared index from a join string made on the machine that runs the
+// Join a Mash server from a join string made on the machine that runs the
 // server. Checking saves nothing; Save and continue writes the settings and
 // the token and starts nothing else.
 let { joined }: { joined: () => void } = $props();
@@ -22,7 +22,7 @@ async function check(): Promise<void> {
   preview = null;
   checking = true;
   try {
-    preview = await joinShared(text, false);
+    preview = await joinServer(text, false);
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
   } finally {
@@ -34,7 +34,7 @@ async function save(): Promise<void> {
   failure = "";
   saving = true;
   try {
-    const answer = await joinShared(text, true);
+    const answer = await joinServer(text, true);
     if (answer.joined) {
       text = "";
       joined();
@@ -49,9 +49,9 @@ async function save(): Promise<void> {
 }
 </script>
 
-<form class="card join" aria-label="Join a shared index" onsubmit={(event) => { event.preventDefault(); void check(); }}>
-  <h2 class="join-h"><Icon icon={HardDrivesIcon} size={16} />Join a shared index</h2>
-  <p class="meta">Paste the join string made for this computer on the machine that runs your shared server. Mash checks it and shows where it connects. Nothing is saved until you choose Save and continue.</p>
+<form class="card join" aria-label="Join a Mash server" onsubmit={(event) => { event.preventDefault(); void check(); }}>
+  <h2 class="join-h"><Icon icon={HardDrivesIcon} size={16} />Join a Mash server</h2>
+  <p class="meta">Paste the join string made for this computer on the machine that runs your Mash server. Mash checks it and shows where it connects. Nothing is saved until you choose Save and continue.</p>
   <label class="join-l" for="join-string">Join string</label>
   <textarea id="join-string" class="field join-t" rows="3" spellcheck="false" autocomplete="off" bind:value={text} oninput={() => { preview = null; failure = ""; }}></textarea>
   <p class="meta join-hint">It starts with <code class="i">mash-join.</code> and is one long line.</p>
@@ -63,7 +63,7 @@ async function save(): Promise<void> {
         <p class="join-yes"><Icon icon={CheckIcon} size={15} />The server accepted this join string.</p>
         <dl class="kvs">
           <dt>This computer joins as</dt><dd><strong>{preview.node_id}</strong></dd>
-          <dt>Shared server</dt><dd><code class="i">{preview.server}</code></dd>
+          <dt>Mash server</dt><dd><code class="i">{preview.server}</code></dd>
           <dt>Group</dt><dd>{preview.group_id}</dd>
           <dt>Already in {preview.group_id}</dt><dd>{preview.check.machines?.length ? preview.check.machines.join(", ") : "no other machines yet"}</dd>
         </dl>

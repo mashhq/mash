@@ -19,7 +19,7 @@ const { Story } = defineMeta({ title: "Blocks/ConfirmCard", component: ConfirmCa
 {/snippet}
 
 <Story name="Default" asChild>
-  <div class="col">{@render question("Restart Local search on laptop? Search that uses this database may be unavailable while it is stopped or restarting.", "Confirm restart")}</div>
+  <div class="col">{@render question("Restart Search index on laptop? Search that uses this database may be unavailable while it is stopped or restarting.", "Confirm restart")}</div>
 </Story>
 
 <Story name="Lengths" asChild>

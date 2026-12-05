@@ -119,7 +119,7 @@ describe("links in an answer", () => {
   it("become the dashboard's own addresses", () => {
     const text = linkify(answer);
     expect(text).toContain("[Port decision](#/chat/abc-123?node=&message=)");
-    expect(text).toContain("[the laptop one](#/chat/x%20y?node=laptop&message=&shared=true)");
+    expect(text).toContain("[the laptop one](#/chat/x%20y?node=laptop&message=)");
     expect(text).toContain("[use 8080](#/record/rec-1?");
     // Anything else is left as written, for the sanitizer to judge.
     expect(text).toContain("(https://example.com)");
@@ -143,12 +143,12 @@ describe("a chat link that names a message", () => {
   it("opens the chat at that message", () => {
     const text = linkify(answer);
     expect(text).toContain("[Port decision](#/chat/abc-123?node=&message=m-42)");
-    expect(text).toContain("[the laptop](#/chat/x%20y?node=laptop&message=m-7&shared=true)");
+    expect(text).toContain("[the laptop](#/chat/x%20y?node=laptop&message=m-7)");
   });
   it("is one source per chat, opening at the first message named", () => {
     expect(sources(answer).map((source) => source.href)).toEqual([
       "#/chat/abc-123?node=&message=m-42",
-      "#/chat/x%20y?node=laptop&message=m-7&shared=true",
+      "#/chat/x%20y?node=laptop&message=m-7",
     ]);
   });
 });

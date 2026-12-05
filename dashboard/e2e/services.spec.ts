@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { documentLoads, fitsViewport } from "./shell";
 
 for (const width of [390, 1440]) {
-  test(`services open directly, inspect schemas and manage explicit targets at ${width}px`, async ({
+  test(`services open directly, inspect runtimes and manage explicit targets at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -46,17 +46,15 @@ for (const width of [390, 1440]) {
               name: "Mash MCP · PID 10",
               kind: "mcp",
               state: "failed",
-              summary: "Running · schema mismatch",
+              summary: "Running · older build",
               actions: [],
               control_note: "Reconnect Mash from the owning agent.",
               compatibility: {
-                database_schema: 65,
-                supported_schema: 64,
                 running_build: "old-build",
                 observer_build: "new-build",
                 state: "failed",
-                blocked: "Local reads and writes are blocked.",
-                next_step: "Reconnect the MCP. Do not downgrade the database.",
+                blocked: "Reconnect to load the installed build.",
+                next_step: "Reconnect the MCP.",
               },
             },
           ],
@@ -159,10 +157,8 @@ for (const width of [390, 1440]) {
     await expect(map.getByRole("link", { name: /Automatic indexing/ })).toBeVisible();
     // Each fault is listed with what to do about it and, where one exists, its control.
     const attention = page.getByRole("region", { name: "Needs attention on xenia" });
-    await expect(attention.getByText("Running · schema mismatch", { exact: true })).toBeVisible();
-    await expect(
-      attention.getByText("Reconnect the MCP. Do not downgrade the database."),
-    ).toBeVisible();
+    await expect(attention.getByText("Running · older build", { exact: true })).toBeVisible();
+    await expect(attention.getByText("Reconnect the MCP.")).toBeVisible();
     await attention.getByRole("button", { name: "Start", exact: true }).click();
     const inline = attention.getByRole("group", { name: "Confirm service action" });
     await expect(inline).toContainText("Start Index watcher on xenia?");
@@ -182,11 +178,8 @@ for (const width of [390, 1440]) {
       .getByRole("complementary", { name: "Mash MCP details" })
       .getByRole("link", { name: "Full details" })
       .click();
-    await expect(page.getByRole("heading", { name: "Schema compatibility" })).toBeVisible();
-    await expect(page.getByText("database 65 / supported 64", { exact: true })).toBeVisible();
-    await expect(
-      page.getByText("Reconnect the MCP. Do not downgrade the database.", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Runtime compatibility" })).toBeVisible();
+    await expect(page.getByText("Reconnect the MCP.", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Restart", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
     await page.getByRole("link", { name: "Back to services" }).click();
@@ -262,8 +255,7 @@ for (const width of [390, 1440]) {
             editable: true,
             agents: {},
             since_days: null,
-            destination: "local",
-            shared: false,
+            server: null,
             memory_capture: false,
             hide_credentials: { output: true, publication: true },
           },
@@ -280,11 +272,11 @@ for (const width of [390, 1440]) {
                 warnings: [],
                 services: [
                   {
-                    id: "sqlite",
-                    name: "SQLite index",
-                    kind: "sqlite",
+                    id: "qdrant",
+                    name: "Qdrant",
+                    kind: "qdrant",
                     state: "healthy",
-                    summary: "Readable · compatible",
+                    summary: "Ready",
                     actions: [],
                     control_revision: "r",
                     checked_at: 1794140000,
@@ -292,7 +284,7 @@ for (const width of [390, 1440]) {
                     diagnostics: [],
                     logs_available: false,
                     compatibility: null,
-                    control_note: "SQLite is a file, not a process.",
+                    control_note: "Managed by the server operator.",
                   },
                 ],
               },
@@ -317,7 +309,7 @@ for (const width of [390, 1440]) {
     });
     await page.goto("/#/services?machine=xenia");
     const map = page.getByRole("region", { name: "How your services connect" });
-    await expect(map.getByRole("link", { name: /SQLite index.*Readable/ })).toBeVisible();
+    await expect(map.getByRole("link", { name: /Search index.*Ready/ })).toBeVisible();
     expect(await fitsViewport(page)).toBe(true);
     const setup = page
       .locator("section")
@@ -329,15 +321,13 @@ for (const width of [390, 1440]) {
       "#/setup",
     );
     // A service with nothing to control says so instead of an empty panel.
-    await map.getByRole("link", { name: /SQLite index/ }).click();
+    await map.getByRole("link", { name: /Search index/ }).click();
     await page
-      .getByRole("complementary", { name: "SQLite index details" })
+      .getByRole("complementary", { name: "Search index details" })
       .getByRole("link", { name: "Full details" })
       .click();
     await expect(page.getByText("No actions are available for this service here.")).toBeVisible();
-    await expect(page.getByRole("link", { name: "How to turn on service controls" })).toHaveCount(
-      0,
-    );
+    await expect(page.getByRole("link", { name: "How to turn on service controls" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Diagnostics", exact: true })).toBeVisible();
   });
 }

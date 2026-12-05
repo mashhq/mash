@@ -1,28 +1,38 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { fitsViewport } from "./shell";
 
+const server = {
+  url: "http://127.0.0.1:8787",
+  node: "fixture",
+  group: "personal",
+  state: "ready",
+  message: null,
+};
 const status = {
   ready: true,
-  chats: 12,
-  messages: 340,
-  searchable_messages: 300,
-  models_installed: true,
-  query_models: "available",
-  local_qdrant: { state: "reachable", url: "http://127.0.0.1:6334" },
-  realized_mode: "hybrid",
-  database_path: "/fixture/mash.db",
-  recommended_action: null,
+  server,
+  history: {
+    group_id: "personal",
+    nodes: [
+      {
+        node_id: "fixture",
+        revision: 12,
+        chats: 12,
+        messages: 340,
+        lexical_current: true,
+        views_current: true,
+      },
+    ],
+  },
+  uploads: { pending_commands: 0, pending_sources: 0, acknowledged: 12, history_revision: 12 },
+  upload_error: null,
   configuration: {
     path: "/fixture/config.toml",
     loaded: true,
     providers: { codex: { roots: ["/fixture/codex"] } },
-    index: { since_days: null, destination: "both" },
-    embeddings: { backend: "local" },
-    qdrant: { url: "http://127.0.0.1:6334", vector_search: { algorithm: "hnsw" } },
-    views: { query: { ranking: "rrf" } },
+    index: { since_days: null },
     records: { enabled: true },
     redaction: { output: true, publication: true },
-    shared: { group_id: "personal", node_id: "fixture", api_url: "http://shared.invalid" },
   },
 };
 const settings = {
@@ -34,8 +44,7 @@ const settings = {
     cursor: { indexed: false, roots: ["/fixture/cursor"] },
   },
   since_days: null,
-  destination: "both",
-  shared: true,
+  server,
   memory_capture: true,
   hide_credentials: { output: true, publication: true },
 };
@@ -87,7 +96,7 @@ async function mock(
   });
 }
 
-test("word search is ready when optional models are absent", async ({ page }) => {
+test("settings report the server history and model-key setup", async ({ page }) => {
   await mock(page, settings, [], {
     ...status,
     query_models: "not-required",
@@ -95,8 +104,7 @@ test("word search is ready when optional models are absent", async ({ page }) =>
     realized_mode: "lexical",
   });
   await page.goto("/#/settings");
-  await expect(page.getByText("Local search ready", { exact: true })).toBeVisible();
-  await expect(page.getByText("not needed for word search", { exact: true })).toBeVisible();
+  await expect(page.getByText("Word search ready", { exact: true })).toBeVisible();
   await expect(page.getByText("mash models install", { exact: true })).toHaveCount(0);
   const guide = page.getByRole("link", { name: "Set up Mashy", exact: true });
   await expect(guide).toHaveAttribute(
@@ -110,34 +118,20 @@ test("word search is ready when optional models are absent", async ({ page }) =>
   );
 });
 
-for (const [state, action, link] of [
-  ["unreachable", "start-qdrant", "Start or repair the search service"],
-  ["rejected", "index", "Check the search service"],
-] as const) {
-  test(`settings show how to recover from a ${state} search service`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await mock(page, settings, [], {
-      ...status,
-      ready: false,
-      local_qdrant: { ...status.local_qdrant, state },
-      recommended_action: action,
-      configuration: { ...status.configuration, loaded: state === "rejected" },
-    });
-    await page.goto("/#/settings");
-    await expect(page.getByText("Local search needs attention", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: link, exact: true })).toHaveAttribute(
-      "href",
-      "https://getmash.io/troubleshooting/#qdrant-connection-failed",
-    );
-    await expect(page.getByText("mash index", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("mash init", { exact: true })).toHaveCount(0);
-    if (state === "unreachable") {
-      await expect(page.getByRole("link", { name: "Set up Mash here" })).toBeVisible();
-    }
-    await expect(page.getByText("Messages eligible for search", { exact: true })).toBeVisible();
-    expect(await fitsViewport(page)).toBe(true);
+test("settings show an unavailable server without inventing history counts", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await mock(page, settings, [], {
+    ...status,
+    ready: false,
+    server: { ...server, state: "unavailable", message: "The Mash server did not answer." },
+    history: null,
   });
-}
+  await page.goto("/#/settings");
+  await expect(page.getByRole("alert")).toContainText("The Mash server did not answer.");
+  await expect(page.getByText("Server unavailable", { exact: true })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: "Unavailable" })).toHaveCount(3);
+  expect(await fitsViewport(page)).toBe(true);
+});
 
 for (const width of [390, 1280]) {
   test(`settings are changed, reviewed and saved at ${width}px`, async ({ page }) => {
@@ -156,8 +150,7 @@ for (const width of [390, 1280]) {
     );
     // Nothing is offered to save until something differs from the file.
     await expect(page.getByRole("region", { name: "Unsaved settings" })).toHaveCount(0);
-    // Search internals are shown, never offered as a choice.
-    await expect(page.getByText("HNSW", { exact: true })).toBeVisible();
+    await expect(page.getByText("PostgreSQL", { exact: true })).toBeVisible();
     await expect(page.getByRole("main").getByRole("switch")).toHaveCount(5);
 
     const cursor = page.getByRole("switch", { name: "Index Cursor" });
@@ -175,17 +168,17 @@ for (const width of [390, 1280]) {
       "https://getmash.io/privacy/#remove-a-chat",
     );
     await range.fill("30");
-    await page.getByRole("switch", { name: "Hide credentials when publishing" }).click();
-    await expect(
-      page.getByText(/The next publication replaces this machine's shared copy/),
-    ).toContainText("That copy can include credentials found in chats.");
+    await page.getByRole("switch", { name: "Hide credentials before upload" }).click();
+    await expect(page.getByText(/The next upload applies this setting/)).toContainText(
+      "That copy can include credentials found in chats.",
+    );
     const bar = page.getByRole("region", { name: "Unsaved settings" });
     await expect(bar).toContainText("3 unsaved changes");
     await bar.getByRole("button", { name: "Review changes" }).click();
     await expect(bar.getByRole("listitem")).toHaveText([
       /index Cursor\s*off\s*→\s*on/,
       /history range\s*all history\s*→\s*the last 30 days/,
-      /hide credentials when publishing\s*on\s*→\s*off/,
+      /hide credentials before upload\s*on\s*→\s*off/,
     ]);
     expect(await fitsViewport(page)).toBe(true);
 
@@ -202,11 +195,8 @@ for (const width of [390, 1280]) {
       revision: "r1",
       agents: { codex: true, cursor: true },
       since_days: 30,
-      destination: "both",
       memory_capture: true,
       hide_credentials: { output: true, publication: false },
-      // The settings page never changes which agents stay unshared.
-      unshared: null,
       assistant: null,
     });
     await expect(page.getByRole("switch", { name: "Index Cursor" })).toHaveAttribute(
@@ -312,7 +302,7 @@ test("Mashy's link to settings opens at the assistant section", async ({ page })
   await mock(page, settings, []);
   await page.goto("/#/settings?section=assistant");
   await expect(page.getByRole("button", { name: "Turn on Mashy" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Models and Mashy" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Mashy" })).toBeInViewport();
 });
 
 test("another service needs its address and model before Mashy can be turned on", async ({
@@ -341,7 +331,7 @@ test("a read-only dashboard names the file to edit, with a copy button and guide
     "href",
     "https://getmash.io/dashboard-settings/#if-settings-are-read-only",
   );
-  const footer = page.getByText(/To change the search engine or storage settings/);
+  const footer = page.getByText(/Search and storage are configured on the Mash server/);
   await expect(footer.getByRole("link", { name: "Configuration guide" })).toBeVisible();
   // One Copy path, beside the path it copies.
   await expect(page.getByRole("main").getByRole("button", { name: "Copy path" })).toHaveCount(1);
@@ -350,16 +340,6 @@ test("a read-only dashboard names the file to edit, with a copy button and guide
   await header.getByRole("button", { name: "Copy path" }).click();
   await expect(header.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("/fixture/config.toml");
-  // A path wraps between its parts, never inside a name.
-  await expect(page.getByRole("definition").filter({ hasText: "/fixture/mash.db" })).toContainText(
-    "/fixture/mash.db",
-  );
-  expect(
-    await page
-      .getByRole("definition")
-      .filter({ hasText: "/fixture/mash.db" })
-      .evaluate((node) => node.querySelectorAll("wbr").length),
-  ).toBeGreaterThan(0);
   // Settings use the same width as the other list pages: the page's whole
   // content width, inside the room kept for the floating controls, with the
   // sections' names listed beside them.
@@ -375,23 +355,10 @@ test("a read-only dashboard names the file to edit, with a copy button and guide
   expect(Math.round(section?.width ?? 0)).toBeGreaterThan(Math.round(main * 0.9));
 });
 
-test("read-only settings line up: paths break only after slashes and cards fill their rows", async ({
-  page,
-}) => {
+test("read-only settings cards fill their rows", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mock(page, { ...settings, editable: false }, []);
   await page.goto("/#/settings");
-  const database = page.getByRole("definition").filter({ hasText: "/fixture/mash.db" });
-  // Every break opportunity follows a slash, so "mash.db" is never split at its dot.
-  const before = await database.evaluate((node) =>
-    node.innerHTML
-      .replace(/<!--.*?-->/g, "")
-      .split("<wbr>")
-      .slice(0, -1)
-      .map((piece) => piece.at(-1)),
-  );
-  expect(before.length).toBeGreaterThan(0);
-  expect(before.every((last) => last === "/" || last === "\\")).toBe(true);
   // Sections stack in one column, each card as wide as the others.
   const card = (name: string) =>
     page

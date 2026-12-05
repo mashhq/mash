@@ -37,7 +37,7 @@ const href = $derived.by(() => {
   const position = reading.positions.find(
     (position) => position.id === chat.id && position.node === chat.machine,
   );
-  return chatHref(chat.id, chat.machine, position?.message ?? "", position?.shared ?? false);
+  return chatHref(chat.id, chat.machine, position?.message ?? "");
 });
 
 async function copy(text: string): Promise<void> {

@@ -55,7 +55,7 @@ export function activityQuery(
 ): InsightQuery {
   const { clause, parameters } = where(filters);
   const groups = {
-    week: "strftime(date_trunc('week', c.started_at), '%Y-%m-%d')",
+    week: "to_char(date_trunc('week', c.started_at), 'YYYY-MM-DD')",
     agent: "c.agent",
     project: "coalesce(c.project, 'Unknown project')",
     machine: "s.node",

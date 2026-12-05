@@ -60,7 +60,9 @@ async function save(): Promise<void> {
         action: "save",
         ...(existing ? { id: existing.id, expected_revision: existing.revision } : {}),
         definition: {
-          scope: query.scope ?? existing?.definition.scope ?? "local",
+          ...((query.nodes ?? existing?.definition.nodes)
+            ? { nodes: query.nodes ?? existing?.definition.nodes ?? [] }
+            : {}),
           ...(selection === undefined ? {} : { selection }),
           name,
           collection,
@@ -79,7 +81,6 @@ async function save(): Promise<void> {
         },
       },
       AbortSignal.timeout(30_000),
-      query.scope ?? existing?.definition.scope ?? "local",
     );
     const saved = reports[0];
     if (!saved) throw new Error("Mash did not return the saved report.");

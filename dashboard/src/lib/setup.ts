@@ -34,19 +34,12 @@ export interface FirstRun {
     readonly roots: readonly string[];
   }[];
   readonly sinceDays: number | null;
-  /** Whether the file publishes to a shared server, which setup keeps. */
-  readonly shared: boolean;
   readonly integrations: readonly {
     readonly agent: Integration;
     readonly installed: boolean;
     readonly connected: boolean;
   }[];
-  readonly qdrant: {
-    readonly url: string;
-    readonly state: Wire["Reachability"];
-    readonly message: string | null;
-  };
-  readonly modelsInstalled: boolean;
+  readonly server: Wire["ServerConnection"] | null;
   /** The first index this dashboard started, if any. */
   readonly index: IndexRun;
 }
@@ -84,14 +77,8 @@ export function parseFirstRun(body: Answer<"/api/services/setup">): FirstRun {
       isAgent(agent) && row ? [{ agent, indexed: row.indexed, roots: row.roots }] : [],
     ),
     sinceDays: body.since_days ?? null,
-    shared: body.shared,
     integrations: body.integrations,
-    qdrant: {
-      url: body.qdrant.url,
-      state: body.qdrant.state,
-      message: body.qdrant.message ?? null,
-    },
-    modelsInstalled: body.models_installed,
+    server: body.server ?? null,
     index: parseIndex(body.index),
   };
 }
@@ -159,10 +146,6 @@ export function summary(
       value: answers.sinceDays === null ? "all history" : `the last ${answers.sinceDays} days`,
     },
     { label: "connect Mash to", value: connected.join(", ") || "no agents" },
-    {
-      label: "index destination",
-      value: setup.shared ? "this machine and the shared server" : "this machine only",
-    },
   ];
 }
 

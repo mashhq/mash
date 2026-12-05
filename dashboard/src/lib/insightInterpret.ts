@@ -10,7 +10,7 @@ export type AnalysisKind =
 export interface Interpretation {
   readonly kind: string;
   readonly model: string;
-  readonly snapshotId: string;
+  readonly sourceRevision: string;
   readonly analyzed: number;
   readonly matched: number;
   readonly truncated: boolean;
@@ -44,7 +44,7 @@ export function parseInterpretation(value: unknown): Interpretation {
   return {
     kind: text(row.kind),
     model: text(row.model),
-    snapshotId: text(row.snapshot_id),
+    sourceRevision: text(row.source_revision),
     analyzed: count(row.analyzed_messages),
     matched: count(row.matched_messages),
     truncated: row.truncated,
@@ -88,14 +88,12 @@ export async function interpretHistory(
   kind: AnalysisKind,
   question: string,
   filters: InsightFilters,
-  scope: "local" | "shared",
   signal: AbortSignal,
 ): Promise<Interpretation> {
   const end = new Date(filters.until || "9999-12-30");
   end.setUTCDate(end.getUTCDate() + 1);
   return parseInterpretation(
     await insightRequest("interpret", signal, {
-      scope,
       kind,
       question,
       consent: true,

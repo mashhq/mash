@@ -23,7 +23,7 @@ describe("Themes boundary", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(JSON.stringify(withTerms(terms))));
     try {
-      const result = await runThemes("local", options, new AbortController().signal);
+      const result = await runThemes(options, new AbortController().signal);
       expect(result.summaries[0]?.terms).toEqual(terms);
     } finally {
       fetch.mockRestore();
@@ -73,7 +73,7 @@ describe("Themes boundary", () => {
         new Response(JSON.stringify({ ...catalog, chats: [{ ...chat, title: null }] })),
       );
     try {
-      const result = await themeCatalog("local", new AbortController().signal);
+      const result = await themeCatalog(new AbortController().signal);
       expect(result.chats).toEqual([
         expect.objectContaining({ source_id: chat.source_id, id: chat.id, title: "Untitled chat" }),
       ]);
@@ -197,15 +197,15 @@ describe("Themes boundary", () => {
         now,
       ),
     );
-    const code = themePython(result, true);
-    expect(code).toContain("insights.connect(shared=True)");
+    const code = themePython(result);
+    expect(code).toContain("insights.connect()");
     expect(code).toContain("group_count=3");
     expect(code).toContain("seed=42");
     expect(code).toContain('LocalEmbeddings(device="cpu")');
     expect(code).toContain(
       '.map(layout="groups").chart(kind="scatter", x="x", y="y", color="cluster_id")',
     );
-    expect(themePython(result, true, undefined, "map")).toContain(
+    expect(themePython(result, undefined, "map")).toContain(
       '.map().chart(kind="scatter", x="x", y="y", color="cluster_id")',
     );
   });
@@ -236,7 +236,7 @@ describe("shared Vega-Lite definition", () => {
       provenance: {
         sql: "select 1",
         parameters: {},
-        snapshot_id: "s",
+        source_revision: "s",
         sources: [],
         executed_at: "2026-12-03T12:00:00Z",
       },

@@ -20,7 +20,7 @@ describe("Topic quality wire metadata", () => {
     expect(parseThemeControls(JSON.parse(JSON.stringify(controls)))).toEqual(controls);
     expect(parseThemeOptions({ ...options, controls }).controls).toEqual(controls);
     const result = parseThemeResult(themeFixture({ ...options, controls }, now));
-    const code = themePython(result, false);
+    const code = themePython(result);
     expect(code).toContain('acknowledgement_mode="context"');
     expect(code).toContain("keyword_diversity=0.7");
     expect(code).toContain('"min_units": 3');
