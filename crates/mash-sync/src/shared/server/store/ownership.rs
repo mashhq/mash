@@ -1,5 +1,4 @@
-//! A shared server names itself as the owner of each group's Qdrant views, so
-//! `mash qdrant prune` on the same Qdrant never takes them for leftovers.
+//! The service owns its state directory and marks its Qdrant groups.
 use crate::AppError;
 use crate::views::qdrant::{self as qdrant_index, ownership::Owner};
 
