@@ -70,6 +70,7 @@ pub enum Operation {
         unit: Option<crate::search_results::SearchUnit>,
         fusion: crate::views::config::FusionOverrides,
         ranking: Option<crate::views::config::Ranking>,
+        vector_search: Option<crate::views::vector::Search>,
         diagnostics: bool,
         filters: Box<crate::search_filter::Selection>,
     },

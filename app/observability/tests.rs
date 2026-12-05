@@ -97,6 +97,7 @@ async fn failed_core_request_does_not_record_query_filters_paths_or_error_text()
         operation: crate::core::Operation::Search {
             fusion: crate::views::config::FusionOverrides::default(),
             ranking: None,
+            vector_search: None,
             diagnostics: false,
             query: "query-canary".into(),
             intent: None,

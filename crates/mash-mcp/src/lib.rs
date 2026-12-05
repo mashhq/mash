@@ -48,53 +48,8 @@ struct Mash {
     runtime: Option<Arc<crate::runtime::Lease>>,
 }
 
-#[derive(Deserialize, serde::Serialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct Search {
-    /// compact (default) returns bounded excerpts; extended includes full hits and scores.
-    #[serde(default)]
-    detail: Detail,
-    /// Words, a semantic question, or an exact-mention phrase/identifier; search never ingests.
-    query: String,
-    /// exact-mention (by words) or related-discussion (by meaning); omitted uses the
-    /// configured default, exact-mention unless changed.
-    intent: Option<crate::views::exact::Intent>,
-    /// Results per page, from 1 to 200; omitted uses the configured default (20).
-    #[schemars(range(min = 1, max = 200))]
-    limit: Option<usize>,
-    /// The `next_offset` of the previous page of the same search.
-    #[schemars(range(min = 0, max = 199))]
-    offset: Option<usize>,
-    /// chats (default) or messages.
-    unit: Option<crate::search_results::SearchUnit>,
-    /// Advanced related-discussion fusion overrides; omitted fields inherit TOML. Invalid for exact-mention.
-    #[schemars(skip)]
-    fusion: Option<crate::views::config::FusionOverrides>,
-    /// Advanced related-discussion ranking: fusion or contextual-rerank; omitted inherits TOML. Invalid for exact-mention.
-    #[schemars(skip)]
-    ranking: Option<crate::views::config::Ranking>,
-    /// Include resolved retrieval policy, source outcomes and core timing.
-    #[serde(default)]
-    diagnostics: bool,
-    #[serde(flatten)]
-    filters: crate::search_filter::Selection,
-}
-
-impl Search {
-    fn operation(self) -> Operation {
-        Operation::Search {
-            query: self.query,
-            intent: self.intent,
-            limit: self.limit,
-            offset: self.offset.unwrap_or_default(),
-            unit: self.unit,
-            fusion: self.fusion.unwrap_or_default(),
-            ranking: self.ranking,
-            diagnostics: self.diagnostics,
-            filters: Box::new(self.filters),
-        }
-    }
-}
+mod search;
+use search::Search;
 
 #[derive(Deserialize, serde::Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]

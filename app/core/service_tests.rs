@@ -210,6 +210,7 @@ async fn service_core_word_search_keeps_machine_identity_and_released_lookup() {
             unit: Some(crate::search_results::SearchUnit::Messages),
             fusion: crate::views::config::FusionOverrides::default(),
             ranking: None,
+            vector_search: None,
             diagnostics: true,
             filters: Box::default(),
         },

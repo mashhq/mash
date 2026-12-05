@@ -80,6 +80,7 @@ pub(super) fn search_operation(params: SearchParams) -> Result<Operation, AppErr
         unit: Some(crate::search_results::SearchUnit::Chats),
         fusion: crate::views::config::FusionOverrides::default(),
         ranking: None,
+        vector_search: None,
         diagnostics: false,
         filters: Box::new(filters),
     })

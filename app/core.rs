@@ -319,6 +319,7 @@ async fn dispatch(
             unit,
             fusion,
             ranking,
+            vector_search,
             diagnostics,
             filters,
         } => search::run(
@@ -332,6 +333,7 @@ async fn dispatch(
                 unit,
                 fusion,
                 ranking,
+                vector_search,
                 diagnostics: diagnostics || traced::keeps_diagnostics(),
                 filters: *filters,
             },
