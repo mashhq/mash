@@ -8,7 +8,7 @@ use mash_silver::{
     ingestion::{Chat, Source, Stamp},
 };
 
-fn upload(sequence: u64, command: Command) -> Upload {
+pub(super) fn upload(sequence: u64, command: Command) -> Upload {
     Upload::new("http-installation".into(), sequence, command).unwrap()
 }
 
@@ -22,7 +22,7 @@ fn start() -> Command {
     }
 }
 
-fn begin() -> Command {
+pub(super) fn begin() -> Command {
     Command::BeginSource {
         scan: "scan".into(),
         attempt: "attempt".into(),
@@ -72,7 +72,7 @@ fn begin() -> Command {
     }
 }
 
-fn append() -> Command {
+pub(super) fn append() -> Command {
     let rows = [
         (
             "question",
@@ -107,7 +107,7 @@ fn append() -> Command {
     }
 }
 
-fn commit() -> Command {
+pub(super) fn commit() -> Command {
     Command::CommitSource {
         attempt: "attempt".into(),
         messages: 3,

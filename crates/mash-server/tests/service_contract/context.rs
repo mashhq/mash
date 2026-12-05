@@ -207,3 +207,108 @@ async fn http_context_batches_authenticate_and_validate_before_reading() {
     );
     service.cleanup().await;
 }
+
+#[tokio::test]
+#[ignore = "requires current server binary and disposable PostgreSQL/Qdrant"]
+async fn http_context_reads_multiple_topology_pages_and_selected_body_batches() {
+    let service = Service::start();
+    let messages = (0..1256)
+        .map(|ordinal| {
+            row(
+                ordinal,
+                MessageContext::Linear,
+                &format!("canonical {ordinal}: {}", "payload ".repeat(128)),
+                &format!("projection {ordinal}"),
+            )
+        })
+        .collect();
+    super::native::seed_messages(&service, Provider::Cursor, "linear", messages, &mut 0).await;
+    for content in [MessageContent::Canonical, MessageContent::SearchProjection] {
+        let window = view(&service, 125, 100, content).await;
+        assert_eq!(window.messages.len(), 201);
+        for (index, message) in window.messages.iter().enumerate() {
+            let ordinal = index + 25;
+            assert_eq!(message.id, format!("message-{ordinal}"));
+            assert_eq!(message.ordinal, i64::try_from(ordinal).unwrap());
+            let expected = match content {
+                MessageContent::Canonical => {
+                    format!("canonical {ordinal}: {}", "payload ".repeat(128))
+                }
+                MessageContent::SearchProjection => format!("projection {ordinal}"),
+            };
+            assert_eq!(message.content, expected);
+        }
+    }
+    service.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "requires current server binary and disposable PostgreSQL/Qdrant"]
+async fn http_invalid_source_ancestry_preserves_committed_history_and_revision() {
+    let service = Service::start();
+    ingestion::seed(&service).await;
+    let before: serde_json::Value = service.get("freshness", FIRST).await.json().await.unwrap();
+    let original = service.chat(FIRST, 0, 100).await;
+    let mut sequence = 4;
+    for parent in ["missing", "follow-up"] {
+        sequence += 1;
+        service
+            .upload(FIRST, &ingestion::upload(sequence, ingestion::begin()))
+            .await;
+        let Command::AppendMessages {
+            attempt,
+            offset,
+            mut messages,
+        } = ingestion::append()
+        else {
+            panic!("message fixture")
+        };
+        messages[1].context = MessageContext::Parent { id: parent.into() };
+        messages[2].context = MessageContext::Parent {
+            id: "answer".into(),
+        };
+        sequence += 1;
+        service
+            .upload(
+                FIRST,
+                &ingestion::upload(
+                    sequence,
+                    Command::AppendMessages {
+                        attempt,
+                        offset,
+                        messages,
+                    },
+                ),
+            )
+            .await;
+        let rejected = service
+            .post(
+                "ingestion",
+                FIRST,
+                &ingestion::upload(sequence + 1, ingestion::commit()),
+            )
+            .await;
+        assert_eq!(rejected.status(), StatusCode::BAD_REQUEST);
+        let current: serde_json::Value =
+            service.get("freshness", FIRST).await.json().await.unwrap();
+        assert_eq!(current, before);
+        let retained = service.chat(FIRST, 0, 100).await;
+        assert_eq!(
+            serde_json::to_value(&retained).unwrap(),
+            serde_json::to_value(&original).unwrap()
+        );
+        sequence += 1;
+        service
+            .upload(
+                FIRST,
+                &ingestion::upload(
+                    sequence,
+                    Command::AbortSource {
+                        attempt: "attempt".into(),
+                    },
+                ),
+            )
+            .await;
+    }
+    service.cleanup().await;
+}
