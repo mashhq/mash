@@ -24,9 +24,9 @@ attribution. Use the stopping point to focus the investigation.
    from the recent chats in the Mash note at the start of this session,
    which carry `view=` references; without that note, use `list_chats`,
    newest first, and keep the chats that belong to this project. Search
-   needs a query, so it cannot list the latest chats by itself. Include
-   the shared index when one is configured, and leave out the current
-   session.
+   needs a query, so it cannot list the latest chats by itself. Include all
+   authorized machines unless the person requested a narrower selection,
+   and leave out the current session.
 3. Look for a handoff first: `search` this project for the exact words
    "Mash handoff". Word search matches chats that merely mention a
    handoff, including earlier resume reports, so keep only messages that

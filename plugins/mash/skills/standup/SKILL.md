@@ -23,9 +23,9 @@ attribution. Keep the requested period explicit in the report.
 1. Call `help` with `tool: "list_chats"` for the current arguments; live
    help is authoritative.
 2. List the chats active in the period with `list_chats` and its time
-   bounds, including the shared index when one is configured so other
-   machines count. The bounds are Unix seconds: convert the start and end
-   of the period from the person's local time, and note that returned
+   bounds. Include all authorized machines unless the person requested a
+   narrower selection. Convert the period's start and end from the person's
+   local time to Unix seconds, and note that returned
    times may be in milliseconds. `query_silver` can count messages by chat over the
    period to show where the time went.
 3. For each chat that mattered, read enough with `view` to say what was
