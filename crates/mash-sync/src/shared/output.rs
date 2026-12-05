@@ -1,22 +1,6 @@
 //! Compact status keeps coverage and freshness without model/configuration manifests.
-use super::{Freshness, Publication, PublicationState};
+use super::Freshness;
 use serde::Serialize;
-
-#[derive(Serialize)]
-pub struct PublicationSummary<'a> {
-    pub state: PublicationState,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<&'a str>,
-}
-
-impl Publication {
-    pub fn summary(&self) -> PublicationSummary<'_> {
-        PublicationSummary {
-            state: self.state,
-            error: self.error.as_deref(),
-        }
-    }
-}
 
 #[derive(Serialize)]
 pub struct FreshnessSummary<'a> {
