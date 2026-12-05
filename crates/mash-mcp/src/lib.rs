@@ -134,10 +134,6 @@ struct ListChats {
     detail: Detail,
     #[serde(flatten)]
     input: crate::chat_catalog::Request,
-    #[serde(default)]
-    local: bool,
-    #[serde(default)]
-    shared: bool,
     /// Include metadata source outcomes and listing/merge timings.
     #[serde(default)]
     diagnostics: bool,
@@ -607,8 +603,6 @@ impl Mash {
         self.execute_detailed(
             Operation::ListChats {
                 input: Box::new(input.input),
-                local: input.local,
-                shared: input.shared,
                 diagnostics: input.diagnostics,
             },
             input.detail,
@@ -633,7 +627,7 @@ impl Mash {
         self.execute(Operation::View {
             id: request.id,
             context: request.context.unwrap_or(0),
-            shared: request.shared,
+            node: request.shared,
         })
         .await
     }
@@ -646,7 +640,6 @@ impl Mash {
         let mut result = self
             .execute_detailed(
                 Operation::Status {
-                    shared: request.shared,
                     coverage: request.coverage,
                 },
                 request.detail,

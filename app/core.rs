@@ -143,19 +143,11 @@ async fn execute_operation(
     let configuration = crate::blocking(move || config::load(path.as_deref())).await?;
     let database = request.paths.db.unwrap_or_else(default_database_path);
     let models = request.paths.models_dir.unwrap_or_else(default_models_path);
-    traced::context(&configuration, &database).await;
-    if !configuration.loaded && request.operation.deadline().is_some() && !database.exists() {
-        return Err(AppError::not_set_up(&database));
-    }
     search::preflight(&configuration, &request.operation).await?;
     let uses_models = match &request.operation {
         Operation::Search { intent, .. } => {
             intent.unwrap_or(configuration.views.query.intent)
                 == crate::views::exact::Intent::RelatedDiscussion
-        }
-        Operation::Index(request) => {
-            configuration.views.build.dense_enabled()
-                || (request.mode != IndexMode::LocalViews && configuration.shared.is_some())
         }
         Operation::ModelsInstall => true,
         _ => false,
@@ -173,42 +165,7 @@ async fn execute_operation(
     } else {
         None
     };
-    let writer_database = match &request.operation {
-        Operation::Index(_)
-        | Operation::Forget { .. }
-        | Operation::RecordMutation(_)
-        | Operation::ExtractRecords(_) => Some(database.clone()),
-        Operation::ImportSilver { database, .. } => Some(database.clone()),
-        _ => None,
-    };
-    // A caller that already waited for admission (MCP `record`) passes it in.
-    let ambient = crate::storage::admission::current();
-    let owner = match writer_database {
-        Some(path) => Some(
-            crate::blocking(move || match ambient {
-                Some(owner) if owner.covers(&path)? => Ok(owner),
-                _ => crate::storage::admission::acquire(&path),
-            })
-            .await?,
-        ),
-        None => None,
-    };
-    let mut response = crate::storage::admission::scope(
-        owner,
-        dispatch(request.operation, &configuration, &database, &models).boxed(),
-    )
-    .await
-    .map_err(|error| {
-        // A configured machine that has not indexed yet needs `index`, not `init`.
-        if configuration.loaded
-            && error.error.kind == crate::ErrorKind::DatabaseMissing
-            && !database.exists()
-        {
-            AppError::not_indexed(&database, &configuration.qdrant.url)
-        } else {
-            error
-        }
-    })?;
+    let mut response = dispatch(request.operation, &configuration, &database, &models).await?;
     drop(model_permit);
     if let Response::Search(search) = &mut response {
         search.query = configuration.redaction.output().text(&search.query);
@@ -291,103 +248,48 @@ async fn dispatch(
 ) -> Result<Response, AppError> {
     match command {
         Operation::RecordCapture(request) => {
-            let database = database.to_path_buf();
-            let policy = configuration.records.clone();
-            crate::blocking(move || {
-                crate::storage::Storage::open_silver(&database)?.record_capture(&policy, &request)
-            })
-            .await
-            .map(Response::RecordCapture)
+            crate::shared::client::records::capture(required_shared(configuration)?, &request)
+                .await
+                .map(Response::RecordCapture)
         }
         Operation::ExtractionCheckpoint(request) => {
-            let database = database.to_path_buf();
-            crate::blocking(move || {
-                crate::storage::Storage::open_silver(&database)?.extraction_checkpoint(&request)
-            })
-            .await
-            .map(Response::ExtractionCheckpoint)
+            crate::shared::client::records::extraction(required_shared(configuration)?, &request)
+                .await
+                .map(Response::ExtractionCheckpoint)
         }
         Operation::ExtractRecords(request) => {
-            let database = database.to_path_buf();
-            crate::blocking(move || {
-                crate::storage::Storage::open_existing(&database)?.extract_records(&request)
-            })
-            .await
-            .map(Response::ExtractRecords)
+            crate::shared::client::records::extract(required_shared(configuration)?, &request)
+                .await
+                .map(Response::ExtractRecords)
         }
         Operation::RecordMatches(request) => {
-            let database = database.to_path_buf();
-            let policy = configuration.redaction.output();
-            crate::blocking(move || {
-                crate::storage::Storage::open_silver(&database)?.record_matches(&request, policy)
-            })
-            .await
-            .map(Response::RecordMatches)
+            crate::shared::client::records::matches(required_shared(configuration)?, &request)
+                .await
+                .map(Response::RecordMatches)
         }
         Operation::RecallRecords(request) => {
-            let database = database.to_path_buf();
-            let policy = configuration.redaction.output();
-            crate::blocking(move || {
-                crate::storage::Storage::open_silver(&database)?.recall_records(&request, policy)
-            })
-            .await
-            .map(Response::RecallRecords)
+            crate::shared::client::records::recall(required_shared(configuration)?, &request)
+                .await
+                .map(Response::RecallRecords)
         }
         Operation::RecordMutation(request) => {
-            let database = database.to_path_buf();
-            let roots = configuration.providers.clone();
-            crate::blocking(move || {
-                // Read cited live transcripts before taking the write transaction.
-                let transcript =
-                    crate::records::live::read(&roots, &request.change.session_quotes())?;
-                crate::storage::Storage::open_existing(&database)?
-                    .mutate_record_citing(&request, &transcript)
-            })
-            .await
-            .map(Response::RecordMutation)
+            crate::shared::client::records::mutate(required_shared(configuration)?, &request)
+                .await
+                .map(Response::RecordMutation)
         }
         Operation::Records(request) => {
-            if request.shared || request.node_id.is_some() {
-                let mut page =
-                    crate::shared::list_records(required_shared(configuration)?, &request).await?;
-                for record in &mut page.records {
-                    record.redact(configuration.redaction.output());
-                }
-                return Ok(Response::Records(page));
+            let mut page =
+                crate::shared::list_records(required_shared(configuration)?, &request).await?;
+            for record in &mut page.records {
+                record.redact(configuration.redaction.output());
             }
-            if request.cursor.is_some() {
-                return Err(AppError::usage("record cursors require shared=true"));
-            }
-            let database = database.to_path_buf();
-            let policy = configuration.redaction.output();
-            crate::blocking(move || {
-                let mut page =
-                    crate::storage::Storage::open_silver(&database)?.records(&request)?;
-                for record in &mut page.records {
-                    record.redact(policy);
-                }
-                Ok(page)
-            })
-            .await
-            .map(Response::Records)
+            Ok(Response::Records(page))
         }
         Operation::Record(request) => {
-            if request.node_id.is_some() {
-                let mut record =
-                    crate::shared::get_record(required_shared(configuration)?, &request).await?;
-                record.redact(configuration.redaction.output());
-                return Ok(Response::Record(record));
-            }
-            let database = database.to_path_buf();
-            let policy = configuration.redaction.output();
-            crate::blocking(move || {
-                let mut record =
-                    crate::storage::Storage::open_silver(&database)?.record_page(&request)?;
-                record.redact(policy);
-                Ok(record)
-            })
-            .await
-            .map(Response::Record)
+            let mut record =
+                crate::shared::get_record(required_shared(configuration)?, &request).await?;
+            record.redact(configuration.redaction.output());
+            Ok(Response::Record(record))
         }
         query @ (Operation::Analytics(_)
         | Operation::AnalyticsSource { .. }
@@ -414,7 +316,7 @@ async fn dispatch(
             .await
             .map(Response::ImportSilver),
         Operation::ListAttachments { message_id, shared } => {
-            inspection::list_attachments(configuration, database, message_id, shared)
+            inspection::list_attachments(configuration, message_id, shared)
                 .await
                 .map(Response::ListAttachments)
         }
@@ -422,27 +324,20 @@ async fn dispatch(
             message_id,
             attachment_id,
             shared,
-        } => inspection::get_attachment(configuration, database, message_id, attachment_id, shared)
+        } => inspection::get_attachment(configuration, message_id, attachment_id, shared)
             .await
             .map(Response::GetAttachment),
-        Operation::ChatAttachment(read) => {
-            inspection::chat_attachment(configuration, database, read)
-                .await
-                .map(Response::GetAttachment)
-        }
-        Operation::DashboardCatalog { shared_only } => {
-            chats::dashboard(configuration, database, shared_only)
-                .await
-                .map(Response::DashboardCatalog)
-        }
-        Operation::ListChats {
-            input,
-            local,
-            shared,
-            diagnostics,
-        } => chats::run(configuration, database, *input, local, shared, diagnostics)
+        Operation::ChatAttachment(read) => inspection::chat_attachment(configuration, read)
             .await
-            .map(Response::ListChats),
+            .map(Response::GetAttachment),
+        Operation::DashboardCatalog => chats::dashboard(configuration)
+            .await
+            .map(Response::DashboardCatalog),
+        Operation::ListChats { input, diagnostics } => {
+            chats::run(configuration, *input, diagnostics)
+                .await
+                .map(Response::ListChats)
+        }
         Operation::Index(request) => indexing::run(configuration, database, models, request)
             .await
             .map(Response::Index),
@@ -487,43 +382,24 @@ async fn dispatch(
         } => search::live(configuration, database, query, limit, *filters)
             .await
             .map(Response::Search),
-        Operation::ChatContext { id, context, node } => {
-            let remote = inspection::source_node(configuration, node, false)?;
-            inspection::view(configuration, database, id, context, remote)
+        Operation::ChatContext { id, context, node } | Operation::View { id, context, node } => {
+            inspection::view(configuration, id, context, node)
                 .await
                 .map(Response::View)
         }
-        Operation::View {
-            id,
-            context,
-            shared,
-        } => inspection::view(configuration, database, id, context, shared)
-            .await
-            .map(Response::View),
         Operation::ChatMessages {
             chat_id,
             offset,
             limit,
             node,
-            shared,
-        } => inspection::chat_messages(
-            configuration,
-            database,
-            chat_id,
-            offset,
-            limit,
-            node,
-            shared,
-        )
-        .await
-        .map(Response::View),
-        Operation::Status { shared, coverage } => {
-            inspection::status(configuration, database, models, shared, coverage)
-                .await
-                .map(|status| Response::Status(Box::new(status)))
-        }
+        } => inspection::chat_messages(configuration, chat_id, offset, limit, node)
+            .await
+            .map(Response::View),
+        Operation::Status { coverage } => inspection::status(configuration, coverage)
+            .await
+            .map(|status| Response::Status(Box::new(status))),
         Operation::Doctor => Ok(Response::Doctor(
-            doctor::examine(configuration, database, models).await,
+            doctor::examine(configuration, models).await,
         )),
         Operation::Installation { agents, probe } => installation::inspect(
             agents,
@@ -564,7 +440,7 @@ fn required_shared(configuration: &ResolvedConfig) -> Result<&config::SharedConf
     configuration
         .shared
         .as_ref()
-        .ok_or_else(|| AppError::configuration("the shared index is not configured; add a `[shared]` table with `group_id`, `node_id`, `api_url` and `token_env` to the Mash configuration, or search with `--local`"))
+        .ok_or_else(|| AppError::configuration("configure a Mash service in `[server]` with `group_id`, `node_id`, `api_url` and `token_env`"))
 }
 
 /// Both mode publishes exactly the local index.
