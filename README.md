@@ -14,7 +14,7 @@
 
 # Mash: The Multi-Agent Search History Tool
 
-[Español](docs/es/index.md) · [Français](docs/fr/index.md) · [简体中文](docs/zh-cn/index.md) · [日本語](docs/ja/index.md)
+[Español](https://getmash.io/es/) · [Français](https://getmash.io/fr/) · [简体中文](https://getmash.io/zh-cn/) · [日本語](https://getmash.io/ja/)
 
 Search the chats your coding agents already saved, find the message behind a
 decision, and pick up work in another agent. Mash is open source and self-hosted.
