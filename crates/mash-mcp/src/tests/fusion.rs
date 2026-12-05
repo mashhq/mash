@@ -134,7 +134,8 @@ fn configuration(
     )
 }
 
-async fn indexed_fixture() -> (Mash, tempfile::TempDir, mash_server::test_support::Service) {
+pub(super) async fn indexed_fixture()
+-> (Mash, tempfile::TempDir, mash_server::test_support::Service) {
     let root = tempfile::tempdir().unwrap();
     let models = std::path::PathBuf::from(
         std::env::var_os("MASH_TEST_MODELS_DIR").expect("explicit installed models"),

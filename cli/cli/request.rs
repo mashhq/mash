@@ -143,6 +143,8 @@ impl Cli {
                 semantic_weight,
                 recency_weight,
                 ranking,
+                vector_search,
+                hnsw_ef,
                 diagnostics,
                 filters,
                 shared,
@@ -160,6 +162,9 @@ impl Cli {
                 let _ = shared;
                 Operation::Search {
                     ranking,
+                    vector_search: vector_search
+                        .map(|policy| policy.request(hnsw_ef))
+                        .transpose()?,
                     query,
                     intent,
                     limit,

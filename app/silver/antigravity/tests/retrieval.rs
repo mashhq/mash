@@ -45,6 +45,7 @@ async fn core_searches_native_antigravity_messages_and_threads_with_real_models(
             operation: Operation::Search {
                 fusion: crate::views::config::FusionOverrides::default(),
                 ranking: None,
+                vector_search: None,
                 diagnostics: false,
                 query: "cbioportal study filters".into(),
                 intent: None,

@@ -334,7 +334,7 @@ impl FusionOverrides {
 
 #[derive(Clone, Copy)]
 pub struct Options {
-    pub shared_vector_search: Option<super::vector::Search>,
+    pub vector_search: Option<super::vector::Search>,
     pub unit: SearchUnit,
     pub fusion: Fusion,
     pub ranking: Ranking,
@@ -345,7 +345,7 @@ pub struct Options {
 impl Options {
     pub fn new(unit: SearchUnit) -> Self {
         Self {
-            shared_vector_search: None,
+            vector_search: None,
             unit,
             fusion: Fusion::default(),
             ranking: Ranking::default(),

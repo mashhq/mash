@@ -39,6 +39,7 @@ async fn shared_lexical_capabilities_reject_hybrid_before_model_admission() {
             unit: None,
             fusion: crate::views::config::FusionOverrides::default(),
             ranking: None,
+            vector_search: None,
             diagnostics: false,
             filters: Box::default(),
         },

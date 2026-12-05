@@ -2,26 +2,20 @@ use super::*;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires explicitly installed MASH_TEST_MODELS_DIR"]
-async fn cli_forwards_shared_vector_overrides_without_persisting_them() {
+async fn cli_forwards_vector_overrides_without_persisting_them() {
     let root = tempfile::tempdir().unwrap();
     let config = root.path().join("node.toml");
     let database = root.path().join("index.sqlite3");
     let models = std::path::PathBuf::from(std::env::var_os("MASH_TEST_MODELS_DIR").unwrap());
-    std::fs::write(&config, "version=1\nproviders={}\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n").unwrap();
     let base = [
         "--config",
         config.to_str().unwrap(),
-        "--db",
-        database.to_str().unwrap(),
         "--models-dir",
         models.to_str().unwrap(),
     ];
-    // Shared-only queries need no local views. Seed canonical silver solely to
-    // verify that forwarding overrides leaves the local database untouched.
-    seed_readiness_database(&database, None);
-    let before = std::fs::read(&database).unwrap();
     let mut service = test_support::vector::Service::new().await;
-    std::fs::write(&config, service.configuration()).unwrap();
+    let before = service.configuration();
+    std::fs::write(&config, &before).unwrap();
     for (algorithm, expected) in [
         (None, None),
         (
@@ -40,7 +34,6 @@ async fn cli_forwards_shared_vector_overrides_without_persisting_them() {
             &[
                 "search",
                 "database",
-                "--shared",
                 "--intent",
                 "related-discussion",
                 "--ranking",
@@ -51,9 +44,9 @@ async fn cli_forwards_shared_vector_overrides_without_persisting_them() {
         .concat();
 
         if let Some(algorithm) = algorithm {
-            args.extend(["--shared-vector-search", algorithm]);
+            args.extend(["--vector-search", algorithm]);
             if algorithm == "hnsw" {
-                args.extend(["--shared-hnsw-ef", "80"]);
+                args.extend(["--hnsw-ef", "80"]);
             }
         }
         let response = run_json(&args);
@@ -64,9 +57,10 @@ async fn cli_forwards_shared_vector_overrides_without_persisting_them() {
             expected.as_ref()
         );
         assert_eq!(
-            response["diagnostics"].get("shared_vector_override"),
+            response["diagnostics"].get("vector_override"),
             expected.as_ref()
         );
-        assert_eq!(std::fs::read(&database).unwrap(), before);
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), before);
+        assert!(!database.exists());
     }
 }

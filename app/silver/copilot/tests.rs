@@ -184,6 +184,7 @@ async fn core_retrieves_native_copilot_prose_with_real_models() {
             operation: Operation::Search {
                 fusion: crate::views::config::FusionOverrides::default(),
                 ranking: None,
+                vector_search: None,
                 diagnostics: false,
                 query: query.into(),
                 intent: None,

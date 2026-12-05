@@ -20,6 +20,7 @@ mod selections;
 mod service;
 mod skill;
 mod usage;
+mod vector;
 mod view;
 mod view_fixture;
 mod workflows;
@@ -61,6 +62,7 @@ async fn exact_mcp_search_bypasses_model_permits_and_uses_service_filters() {
             offset: None,
             fusion: None,
             ranking: None,
+            vector_policy: None,
             diagnostics: true,
             unit: Some(crate::search_results::SearchUnit::Messages),
             filters: crate::search_filter::Selection {
@@ -146,6 +148,7 @@ async fn typed_search_requests_validate_before_touching_models_or_storage() {
                 offset: None,
                 fusion: None,
                 ranking: None,
+                vector_policy: None,
                 diagnostics: false,
                 unit: Some(crate::search_results::SearchUnit::Chats),
                 filters: crate::search_filter::Selection {
@@ -167,6 +170,7 @@ async fn typed_search_requests_validate_before_touching_models_or_storage() {
             offset: None,
             fusion: None,
             ranking: None,
+            vector_policy: None,
             diagnostics: false,
             unit: Some(crate::search_results::SearchUnit::Chats),
             filters: crate::search_filter::Selection::default(),
