@@ -2,6 +2,8 @@ mod admin;
 #[cfg(feature = "test-support")]
 mod admission;
 mod analytics;
+#[cfg(feature = "test-support")]
+mod boundaries;
 mod catalog;
 mod context;
 mod correlation;
