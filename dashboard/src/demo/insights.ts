@@ -177,9 +177,26 @@ export function insightDemo(
     const request = object(body);
     const themes = themeDemo(path, request, now);
     if (themes) return themes;
+    if (path === "/api/insights/builder/query") {
+      const started = performance.now();
+      const result = usageDemo(request.request, now);
+      if (!result) throw new Error("This demo supports the six built-in Usage builder requests.");
+      return {
+        status: 200,
+        body: {
+          version: 1,
+          result,
+          timing_ms: { queue: 0, database: 0, total: performance.now() - started },
+          advice: [
+            {
+              code: "demo_timing",
+              message: "Demo timing measures in-browser fixture preparation.",
+            },
+          ],
+        },
+      };
+    }
     if (path === "/api/insights/query") {
-      const usage = usageDemo(request, now);
-      if (usage) return { status: 200, body: usage };
       const sql = text(request.sql);
       if (
         !/\bFROM (chats|messages|memories)\b/i.test(sql) ||

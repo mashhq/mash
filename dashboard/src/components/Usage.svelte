@@ -2,8 +2,8 @@
 import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
 import Icon from "$lib/components/Icon.svelte";
+import { runBuilder } from "../lib/insightBuilder";
 import type { InsightFilters } from "../lib/insightQueries";
-import { runInsight } from "../lib/insights";
 import { onChange } from "../lib/live";
 import { catalogOptions, stableRead } from "../lib/queries";
 import { scope } from "../lib/scope.svelte";
@@ -43,35 +43,36 @@ const main = createQuery(() => ({
   queryKey: ["insights", "usage", "main", question, filters, generation],
   enabled: ready,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    runInsight(usageQuery(question, filters), signal),
+    runBuilder(usageQuery(question, filters), signal),
 }));
 const sessions = createQuery(() => ({
   ...stableRead,
   queryKey: ["insights", "usage", "sessions", filters, generation],
   enabled: ready && question === "usage" && main.isSuccess,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    runInsight(usageQuery("sessions", filters), signal),
+    runBuilder(usageQuery("sessions", filters), signal),
 }));
 const evidence = createQuery(() => ({
   ...stableRead,
   queryKey: ["insights", "usage", "evidence", question, filters, generation],
   enabled: ready && evidenceOpen && main.isSuccess,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    runInsight(usageEvidenceQuery(question, filters), signal),
+    runBuilder(usageEvidenceQuery(question, filters), signal),
 }));
-const result = $derived(!invalidated && !cancelled && !main.isFetching ? main.data : undefined);
+const execution = $derived(!invalidated && !cancelled && !main.isFetching ? main.data : undefined);
+const result = $derived(execution?.result);
 const sessionResult = $derived(
   result &&
     !sessions.isFetching &&
-    sessions.data?.provenance.source_revision === result.provenance.source_revision
-    ? sessions.data
+    sessions.data?.result.provenance.source_revision === result.provenance.source_revision
+    ? sessions.data.result
     : undefined,
 );
 const evidenceResult = $derived(
   result &&
     !evidence.isFetching &&
-    evidence.data?.provenance.source_revision === result.provenance.source_revision
-    ? evidence.data
+    evidence.data?.result.provenance.source_revision === result.provenance.source_revision
+    ? evidence.data.result
     : undefined,
 );
 const changedDuringRead = $derived(
@@ -79,11 +80,11 @@ const changedDuringRead = $derived(
     ((question === "usage" &&
       !sessions.isFetching &&
       sessions.data &&
-      sessions.data.provenance.source_revision !== result.provenance.source_revision) ||
+      sessions.data.result.provenance.source_revision !== result.provenance.source_revision) ||
       (evidenceOpen &&
         !evidence.isFetching &&
         evidence.data &&
-        evidence.data.provenance.source_revision !== result.provenance.source_revision)),
+        evidence.data.result.provenance.source_revision !== result.provenance.source_revision)),
 );
 const warnings = $derived([
   ...new Set([
@@ -192,6 +193,13 @@ $effect(() =>
     <details class="details">
       <summary>Data and query</summary>
       <p>Refreshed {new Date(result.provenance.executed_at).toLocaleString()}</p>
+      {#if execution}
+        <p>Total {execution.timing_ms.total.toLocaleString()} ms · queue {execution.timing_ms.queue.toLocaleString()} ms · database {execution.timing_ms.database.toLocaleString()} ms</p>
+        {#if execution.advice.length}
+          <h3>Static query advice</h3>
+          <ul>{#each execution.advice as advice}<li>{advice.message}</li>{/each}</ul>
+        {/if}
+      {/if}
       <ul>{#each result.provenance.sources as source (source.id)}<li>{source.node} · {source.coverage} coverage · revision {source.revision}</li>{/each}</ul>
       <InsightTable {result} />
       <h3>Selection</h3><pre>{JSON.stringify(result.provenance.scope ?? usageQuery(question, filters).selection, null, 2)}</pre>

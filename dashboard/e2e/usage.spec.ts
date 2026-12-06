@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
-import type { InsightQuery, InsightResult } from "../src/lib/insights";
-import { fixture, mainReads, type Read, ready } from "./usage.fixture";
+import type { BuilderRequest } from "../src/lib/insightBuilder";
+import type { InsightResult } from "../src/lib/insights";
+import type { UsageQuestion } from "../src/lib/usageQueries";
+import { fixture, mainReads, matchesQuestion, type Read, ready } from "./usage.fixture";
 
 async function question(page: Page, label: string): Promise<void> {
   await page.getByRole("combobox", { name: "Usage question" }).click();
@@ -16,7 +18,7 @@ async function assertTotals(page: Page, reads: readonly Read[]): Promise<void> {
   );
 }
 
-async function holdNext(page: Page, sql: string) {
+async function holdNext(page: Page, question: UsageQuestion) {
   let arrived = () => {};
   let release = () => {};
   const started = new Promise<void>((resolve) => {
@@ -26,9 +28,9 @@ async function holdNext(page: Page, sql: string) {
     release = resolve;
   });
   let held = false;
-  await page.route("**/api/insights/query", async (route) => {
-    const body: InsightQuery = route.request().postDataJSON();
-    if (!held && body.sql.startsWith(sql)) {
+  await page.route("**/api/insights/builder/query", async (route) => {
+    const body: { request: BuilderRequest } = route.request().postDataJSON();
+    if (!held && matchesQuestion(body.request, question)) {
       held = true;
       arrived();
       await finished;
@@ -70,7 +72,7 @@ test("agent, machine and date selections keep charts and conversation evidence l
   const evidence = page.getByRole("region", { name: "Matching conversations", exact: true });
   await expect(evidence.getByRole("link").first()).toBeVisible();
   const evidenceRead = reads.findLast((read) =>
-    read.request.sql.startsWith("/* usage-evidence:usage */"),
+    read.request.evidence?.measures.includes("prompts"),
   );
   expect(evidenceRead?.request.selection).toEqual(mainReads(reads).at(-1)?.request.selection);
   expect(evidenceRead?.request.nodes).toEqual([machine]);
@@ -234,14 +236,21 @@ test("a brush released outside the chart commits the completed selection once", 
 
 test("truncated results explain their limit and hide incomplete charts", async ({ page }) => {
   await fixture(page);
-  await page.route("**/api/insights/query", async (route) => {
-    const body: InsightQuery = route.request().postDataJSON();
+  await page.route("**/api/insights/builder/query", async (route) => {
+    const body: { request: BuilderRequest } = route.request().postDataJSON();
     const result: InsightResult = await page.evaluate(async (body) => {
       const fixturePath = "/src/demo/usage.ts";
       const { usageDemo } = await import(/* @vite-ignore */ fixturePath);
       return usageDemo(body, Date.now());
-    }, body);
-    await route.fulfill({ json: { ...result, truncated: true } });
+    }, body.request);
+    await route.fulfill({
+      json: {
+        version: 1,
+        result: { ...result, truncated: true },
+        timing_ms: { queue: 0, database: 0, total: 0 },
+        advice: [],
+      },
+    });
   });
   await page.goto("/#/insights?tab=usage");
   await expect(
@@ -255,7 +264,7 @@ test("cancelled and superseded responses cannot restore stale charts", async ({ 
   await fixture(page);
   await page.goto("/#/insights?tab=usage");
   await ready(page);
-  const delayed = await holdNext(page, "/* usage:models */");
+  const delayed = await holdNext(page, "models");
   await question(page, "Models");
   await delayed.started;
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -270,7 +279,7 @@ test("cancelled and superseded responses cannot restore stale charts", async ({ 
   await expect(
     page.getByRole("region", { name: "Assistant messages by model", exact: true }),
   ).toHaveCount(0);
-  const superseded = await holdNext(page, "/* usage:turns */");
+  const superseded = await holdNext(page, "turns");
   await question(page, "Turn duration");
   await superseded.started;
   await question(page, "Sessions");
