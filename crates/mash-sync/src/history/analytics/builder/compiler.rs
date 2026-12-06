@@ -15,16 +15,19 @@ pub(super) struct Compiled {
     pub aliases: BTreeMap<String, FieldKind>,
 }
 
-pub(super) fn base(request: &Request, grain: Grain) -> Result<SelectStatement, AppError> {
-    let table = match grain {
+pub(super) fn table(grain: Grain) -> &'static str {
+    match grain {
         Grain::Chats => "chats",
         Grain::Messages => "messages",
         Grain::Turns => "turns",
         Grain::ToolCalls => "tool_calls",
         Grain::Sessions => "activity_sessions",
-    };
+    }
+}
+
+pub(super) fn base(request: &Request, grain: Grain) -> Result<SelectStatement, AppError> {
     let mut query = Query::select()
-        .from_as(table, "r")
+        .from_as(table(grain), "r")
         .join_as(JoinType::InnerJoin, "chats", "c", fields::chat_join(grain))
         .to_owned();
     if let Some(filter) = &request.filter {
