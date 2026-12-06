@@ -1,0 +1,316 @@
+---
+// Mash Insights, as one band: a window with a row of chart names over the
+// chart chosen, and beside it the chats a figure leads back to. The names are
+// radio buttons, so the choice works without scripting and the arrow keys
+// move it; src/insights.ts only turns to the next chart by itself until the
+// reader chooses one. Every chart lies in the same cell, so the window keeps
+// its height whichever shows. The history is made up (src/insightData.ts).
+import type { Agent } from "../../../dashboard/src/lib/types";
+import { phases, total } from "../insightData.ts";
+import AgentTile from "./AgentTile.astro";
+import InsightChart from "./InsightChart.astro";
+import LineIcon from "./LineIcon.astro";
+import OsMark from "./OsMark.astro";
+
+type Kind = "activity" | "themes" | "timeline" | "agents" | "hours";
+interface Chart {
+  kind: Kind;
+  /** The name on its tab. */
+  tab: string;
+  /** The chart's title and the line under it, as the dashboard heads a result. */
+  title: string;
+  says: string;
+  /** What the chart shows, for a reader who cannot see it. */
+  shows: string;
+}
+const charts: Chart[] = [
+  {
+    kind: "activity",
+    tab: "Activity",
+    title: "Conversations by week",
+    says: "Stacked by agent, over the last twelve weeks.",
+    shows: `Stacked bars: ${total} conversations over twelve weeks, rising from 12 a week to 40, most of them with Claude Code and Codex.`,
+  },
+  {
+    kind: "themes",
+    tab: "Themes",
+    title: "What the chats were about",
+    says: "Recurring subjects, by week.",
+    shows:
+      "A stacked area of five recurring subjects by week: sign-in and tokens fades as checkout tests, then billing webhooks, then the mobile release take over.",
+  },
+  {
+    kind: "timeline",
+    tab: "Project timeline",
+    title: "billing-api, phase by phase",
+    says: "Overlapping phases of work, with the chats behind each.",
+    shows: `Range bars for ${phases.length} overlapping phases of one project from September to November, from token design to mobile sign-out, each with its number of chats.`,
+  },
+  {
+    kind: "agents",
+    tab: "By agent",
+    title: "Who you asked",
+    says: "Each agent’s share of your conversations.",
+    shows: `A donut of ${total} conversations by agent: Claude Code has the largest share, then Codex, Cursor, GitHub Copilot, OpenCode and Antigravity.`,
+  },
+  {
+    kind: "hours",
+    tab: "Busy hours",
+    title: "When you work",
+    says: "Messages by weekday and hour.",
+    shows:
+      "A heatmap of messages by weekday and hour: busiest on weekday afternoons, quiet at weekends, with a little late at night.",
+  },
+];
+
+/** The chats one bar of the chart leads back to: made up, as in the demo. */
+const behind: {
+  agent: Agent;
+  title: string;
+  machine: string;
+  system: "macos" | "linux" | "windows";
+}[] = [
+  {
+    agent: "claude-code",
+    title: "Sign-in tokens for web and mobile",
+    machine: "laptop",
+    system: "macos",
+  },
+  { agent: "codex", title: "Fix the flaky checkout test", machine: "workstation", system: "linux" },
+  { agent: "cursor", title: "Retry payments after a timeout", machine: "laptop", system: "macos" },
+  {
+    agent: "copilot",
+    title: "Rotate webhook signing secrets",
+    machine: "build-box",
+    system: "windows",
+  },
+];
+---
+
+<section class="band" id="welcome-insights" aria-labelledby="welcome-insights-title">
+  <div class="wrapper insights" data-reveal>
+    <div class="head">
+      <h2 id="welcome-insights-title">See how you work <span class="quiet">with your agents.</span></h2>
+      <p class="blurb">
+        Mash Insights counts and charts every conversation, across agents, projects and machines.
+        Activity charts and SQL need no model and no API key.
+      </p>
+    </div>
+    <div class="window insight-window" data-insights>
+      <div class="window-h" aria-hidden="true"><u></u><u></u><u></u><span>Mash · Insights</span></div>
+      <div class="insight-tabs" role="radiogroup" aria-label="Chart">
+        {charts.map(({ kind, tab }, index) => (
+          <label><input class="sr-only" type="radio" name="insight-chart" value={kind} checked={index === 0} /><span>{tab}</span></label>
+        ))}
+      </div>
+      <div class="insight-body">
+        <div class="insight-panels">
+          {charts.map(({ kind, title, says, shows }) => (
+            <div class="insight-panel" data-chart={kind}>
+              <p class="insight-title"><b>{title}</b><span>{says}</span></p>
+              <InsightChart kind={kind} label={shows} />
+            </div>
+          ))}
+        </div>
+        <div class="insight-behind" role="img"
+          aria-label="Beside the chart, the chats behind one of its figures: four conversations, from Claude Code, Codex, Cursor and GitHub Copilot on three machines, and the buttons that save the chart as a report or a picture.">
+          <p class="behind-h" aria-hidden="true"><LineIcon name="message-square" size="0.875rem" />The chats behind a figure</p>
+          <ul aria-hidden="true">
+            {behind.map(({ agent, title, machine, system }) => (
+              <li><AgentTile agent={agent} /><b>{title}</b><span><OsMark system={system} />{machine}</span></li>
+            ))}
+          </ul>
+          <p class="pills" aria-hidden="true"><span class="pill butter">Save report</span><span class="pill">PNG</span><span class="pill">SVG</span><span class="pill">CSV</span></p>
+        </div>
+      </div>
+    </div>
+    <p class="insight-foot">
+      <span>Insights is an optional part of the dashboard, installed from a source checkout for now.</span>
+      <a class="more" href="/insights/">Explore your history with Insights ›</a>
+    </p>
+  </div>
+</section>
+
+<style>
+  .insights {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+  }
+  .insights .head {
+    align-items: center;
+    text-align: center;
+  }
+  .insights .blurb {
+    max-width: 38rem;
+    text-wrap: balance;
+  }
+  /* The chart names: a row of tabs, the chosen one in butter. */
+  .insight-tabs {
+    display: flex;
+    gap: 0.375rem;
+    overflow-x: auto;
+    padding: 0.75rem 1rem;
+    box-shadow: var(--shadow-menubar);
+    scrollbar-width: none;
+  }
+  /* The label holds its hidden radio button, which would otherwise lie outside the row. */
+  .insight-tabs label {
+    position: relative;
+    flex: none;
+    cursor: pointer;
+  }
+  .insight-tabs span {
+    display: inline-flex;
+    align-items: center;
+    height: 2rem;
+    padding: 0 0.875rem;
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-ring-inset);
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    transition:
+      background-color 0.2s ease-out,
+      color 0.2s ease-out;
+  }
+  .insight-tabs label:hover span {
+    color: var(--text-strong);
+  }
+  .insight-tabs input:checked + span {
+    background: var(--butter);
+    box-shadow: var(--shadow-tab-on);
+    color: var(--text-on-butter);
+  }
+  .insight-tabs input:focus-visible + span {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .insight-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    gap: 1.5rem 2rem;
+    padding: 1.25rem 1.25rem 1.5rem;
+  }
+  /* Every chart in one cell: the chosen one shows, and the cell is as tall as the tallest. */
+  .insight-panels {
+    display: grid;
+    min-width: 0;
+  }
+  .insight-panel {
+    display: flex;
+    grid-area: 1 / 1;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.3s ease-out,
+      visibility 0s 0.3s;
+  }
+  .insight-window:has(label:nth-child(1) input:checked) .insight-panel:nth-child(1),
+  .insight-window:has(label:nth-child(2) input:checked) .insight-panel:nth-child(2),
+  .insight-window:has(label:nth-child(3) input:checked) .insight-panel:nth-child(3),
+  .insight-window:has(label:nth-child(4) input:checked) .insight-panel:nth-child(4),
+  .insight-window:has(label:nth-child(5) input:checked) .insight-panel:nth-child(5) {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 0.3s ease-out,
+      visibility 0s;
+  }
+  .insight-title {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1875rem;
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+  }
+  .insight-title b {
+    color: var(--text-strong);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+  /* What a figure leads back to: the chats themselves, on a tile beside the chart. */
+  .insight-behind {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    align-self: start;
+    padding: 0.875rem;
+    border-radius: var(--radius-7);
+    background: var(--surface-muted);
+  }
+  .behind-h {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .insight-behind ul {
+    display: grid;
+  }
+  .insight-behind li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.125rem 0.5625rem;
+    align-items: center;
+    padding-block: 0.5625rem;
+    box-shadow: var(--shadow-menubar);
+  }
+  .insight-behind li b {
+    color: var(--text-strong);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .insight-behind li span {
+    display: inline-flex;
+    grid-column: 2;
+    align-items: center;
+    gap: 0.3125rem;
+    color: var(--text-faint);
+    font-size: 0.75rem;
+  }
+  .insight-behind :global(.os-mark) {
+    flex: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    opacity: 0.7;
+  }
+  .insight-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.5rem 1.25rem;
+    color: var(--text-faint);
+    font-size: 0.8125rem;
+    text-align: center;
+  }
+  @media (width < 62rem) {
+    .insight-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (width < 40rem) {
+    .insights .head {
+      align-items: flex-start;
+      text-align: start;
+    }
+    .insight-body {
+      padding: 1rem 0.875rem 1.125rem;
+    }
+    .insight-panels {
+      --plot-h: 12rem;
+    }
+    .insight-foot {
+      justify-content: flex-start;
+      text-align: start;
+    }
+  }
+</style>

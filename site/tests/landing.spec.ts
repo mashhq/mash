@@ -32,6 +32,9 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
   ]);
   await expect(page.locator(".mash-welcome h2")).toHaveText([
     "See what Mash can do",
+    "See how you work with your agents.",
+    "Said it nine times? Say it once.",
+    "Ask your agent. Or write the SQL yourself.",
     "Start in one agent. Finish in another.",
     "Every chat, one shortcut away.",
     "Meet Mashy. Ask him anything about your chats.",
@@ -51,7 +54,7 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
   await expect(shortcut.locator("kbd")).toHaveText(["⌥", "⇧", "Space"]);
   // No band lists what it does.
   await expect(page.locator(".mash-welcome .words :is(ul, ol)")).toHaveCount(0);
-  // The privacy band is the exception: two tiles, each an icon, a title and a few lines, with the
+  // The privacy band is the exception: three tiles, each an icon, a title and a few lines, with the
   // caveat about backups, then the way onward.
   const privacy = page.locator("#welcome-privacy");
   await expect(privacy.locator("h2")).toHaveText("Self-hosted, end to end. No cloud. No account.");
@@ -59,6 +62,7 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
   await expect(tiles.locator("h3")).toHaveText([
     "Runs on your machine",
     "Off until you turn it on",
+    "Charts computed at home",
   ]);
   for (const tile of await tiles.all()) await expect(tile.locator(".ico svg path")).toBeAttached();
   await expect(tiles.first().locator("p")).toContainText(
@@ -72,8 +76,9 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
   await expect(privacy.locator("a.more")).toHaveAttribute("href", "/privacy/");
   // The windows are drawn in HTML, each one image named for what it shows.
   const illustrations = page.locator(".mash-welcome [role=img]");
-  // Five of them are the showcase's surfaces, of which one shows at a time.
-  await expect(illustrations).toHaveCount(8);
+  // Five of them are the showcase's surfaces and five the Insights charts, of
+  // which one of each shows at a time.
+  await expect(illustrations).toHaveCount(16);
   for (const illustration of await illustrations.all()) {
     await expect(illustration).toHaveAttribute("aria-label", /\w/);
   }
@@ -610,10 +615,11 @@ test("the welcome page shows everything without scripting", async ({ browser }) 
   const page = await context.newPage();
   await page.goto("/");
   const welcome = page.locator(".mash-welcome");
-  // The showcase's surfaces aside (surfaces.spec.ts): one of those shows at a time.
-  const windows = welcome.locator("[role=img]:not(.picture)");
-  await expect(windows).toHaveCount(3);
-  await expect(windows.nth(1)).toHaveAccessibleName(/Three example questions/);
+  // The showcase's surfaces and the Insights charts aside (surfaces.spec.ts,
+  // insights.spec.ts): one of each shows at a time.
+  const windows = welcome.locator("[role=img]:not(.picture, .chart-box)");
+  await expect(windows).toHaveCount(6);
+  await expect(windows.nth(4)).toHaveAccessibleName(/Three example questions/);
   await expect(welcome.locator(".ico svg").first()).toBeVisible();
   for (const picture of await windows.all()) await expect(picture).toBeVisible();
   const mashy = welcome.locator("img.mashy-face");

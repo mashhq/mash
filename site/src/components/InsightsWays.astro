@@ -1,0 +1,196 @@
+---
+// The three ways to ask Insights a question, a card each: in an agent with the
+// plugin, in the dashboard's Explore page with SQL, and from Python with the
+// SDK. The SQL and the Python are the guide's own examples (docs/insights.md),
+// shortened; the agent's answer is made up, from the charts' figures.
+import { agentSeries, byAgent } from "../insightData.ts";
+import AgentTile from "./AgentTile.astro";
+import LineIcon from "./LineIcon.astro";
+
+/** The agent's answer: conversations by agent, most first, as the charts have them. */
+const counted = agentSeries
+  .map(({ name }, index) => ({ name, count: byAgent[index] ?? 0 }))
+  .sort((a, b) => b.count - a.count)
+  .slice(0, 5);
+const most = counted[0]?.count ?? 1;
+
+const sql = `SELECT agent, count(*) AS conversations
+FROM chats
+GROUP BY agent
+ORDER BY conversations DESC`;
+
+const python = `from mash import insights
+
+with insights.connect() as mash:
+    activity = mash.sql("""
+        SELECT agent, count(*) AS chats
+        FROM chats GROUP BY agent
+    """)
+
+chart = activity.chart(
+    kind="bar", x="agent", y="chats")
+chart.save("activity.html")`;
+---
+
+<section class="band" id="welcome-ask" aria-labelledby="welcome-ask-title">
+  <div class="wrapper ways" data-reveal>
+    <div class="head">
+      <h2 id="welcome-ask-title">Ask your agent. <span class="quiet">Or write the SQL yourself.</span></h2>
+    </div>
+    <ul class="way-cards">
+      <li data-lit>
+        <p class="way-h"><span class="ico"><LineIcon name="plug" /></span><b>In your agent</b></p>
+        <div class="way-screen" role="img"
+          aria-label="An agent asked to chart conversations by agent answers with the counts: Claude Code first, then Codex, Cursor and GitHub Copilot.">
+          <p class="way-ask" aria-hidden="true">Chart my conversations by agent.</p>
+          <div class="way-answer" aria-hidden="true">
+            <AgentTile agent="claude-code" />
+            <ol>
+              {counted.map(({ name, count }) => (
+                <li><span>{name}</span><i style={`--part: ${(count / most) * 100}%`}></i><b>{count}</b></li>
+              ))}
+            </ol>
+          </div>
+        </div>
+        <p class="way-says">With the plugin, any of the six agents can run the numbers. Or use <code>/mash:analyze</code>.</p>
+        <a class="more" href="/insights/#ask-an-agent">Ask an agent ›</a>
+      </li>
+      <li data-lit>
+        <p class="way-h"><span class="ico"><LineIcon name="chart-bar" /></span><b>In the dashboard</b></p>
+        <div class="way-screen">
+          <pre><code>{sql}</code></pre>
+          <p class="pills" aria-hidden="true"><span class="pill butter">Run</span><span class="pill">Bar chart</span><span class="pill">Save report</span></p>
+        </div>
+        <p class="way-says">Explore runs read-only SQL over your chats, messages and turns, and charts what comes back.</p>
+        <a class="more" href="/insights/#explore-and-save">Explore and save ›</a>
+      </li>
+      <li data-lit>
+        <p class="way-h"><span class="ico"><LineIcon name="terminal" /></span><b>In Python</b></p>
+        <div class="way-screen">
+          <pre><code>{python}</code></pre>
+        </div>
+        <p class="way-says">The same queries from a script or a notebook, saved as HTML, SVG, PNG or CSV.</p>
+        <a class="more" href="/insights/#use-python">Use Python ›</a>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<style>
+  .ways {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+  }
+  .ways .head {
+    align-items: center;
+    text-align: center;
+  }
+  .way-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  .way-cards > li {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+    padding: 1.25rem;
+    border-radius: var(--radius-9);
+    background: linear-gradient(180deg, var(--surface-muted), var(--surface-raised) 45%);
+    box-shadow: var(--shadow-card);
+  }
+  .way-h {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    color: var(--text-strong);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+  /* What the reader would type or see, on the page's own ground. */
+  .way-screen {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 11.5rem;
+    padding: 0.875rem;
+    border-radius: var(--radius-6);
+    background: var(--surface-code);
+    box-shadow: var(--shadow-ring-inset);
+    font-size: 0.8125rem;
+  }
+  .way-screen pre {
+    flex: 1;
+    overflow-x: auto;
+    margin: 0;
+    color: var(--text-body);
+    font: 400 0.75rem / 1.65 var(--type-mono);
+    scrollbar-width: none;
+  }
+  .way-ask {
+    align-self: flex-end;
+    max-width: 90%;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-6);
+    background: var(--surface-muted);
+    color: var(--text-strong);
+  }
+  .way-answer {
+    display: flex;
+    gap: 0.625rem;
+  }
+  .way-answer ol {
+    display: grid;
+    flex: 1;
+    gap: 0.4375rem;
+  }
+  .way-answer li {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr) 1.75rem;
+    gap: 0.5rem;
+    align-items: center;
+    color: var(--text-body);
+    font-variant-numeric: tabular-nums;
+  }
+  .way-answer i {
+    width: var(--part);
+    height: 0.5rem;
+    border-radius: var(--radius-1);
+    background: var(--chart-2);
+  }
+  .way-answer b {
+    color: var(--text-strong);
+    font-weight: 500;
+    text-align: end;
+  }
+  .way-says {
+    color: var(--text-muted);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+  .way-says code {
+    padding: 0.0625rem 0.3125rem;
+    border-radius: var(--radius-2);
+    background: var(--surface-inline-code);
+    color: var(--text-strong);
+    font: 400 0.875em / 1 var(--type-mono);
+  }
+  @media (width < 62rem) {
+    .way-cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .way-screen {
+      min-height: 0;
+    }
+  }
+  @media (width < 40rem) {
+    .ways .head {
+      align-items: flex-start;
+      text-align: start;
+    }
+  }
+</style>

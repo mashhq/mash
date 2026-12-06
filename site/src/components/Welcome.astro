@@ -1,6 +1,7 @@
 ---
-// The landing page under the hero: the agents Mash reads, what the agent
-// plugin does in a session, then one band per idea, each with a small mono
+// The landing page under the hero: the agents Mash reads, what a person might
+// ask, Mash Insights in three bands (its charts, a report put to use, and the
+// ways to ask it), what the agent plugin does in a session, then one band per idea, each with a small mono
 // label, a heading and a window or set of cards drawn as the dashboard draws
 // them. The windows are illustrations: each is
 // one image to assistive technology, named for what it shows. Mashy appears
@@ -20,12 +21,15 @@ import tokio from "../art/stack/tokio.svg?raw";
 import Agents from "./Agents.astro";
 import AgentTile from "./AgentTile.astro";
 import AppIcon from "./AppIcon.astro";
+import InsightsBand from "./InsightsBand.astro";
+import InsightsWays from "./InsightsWays.astro";
 import LineIcon from "./LineIcon.astro";
 import MachinesBand from "./MachinesBand.astro";
 import OsMark from "./OsMark.astro";
 import PluginSteps from "./PluginSteps.astro";
 import PrivacyTiles from "./PrivacyTiles.astro";
 import PromptRail from "./PromptRail.astro";
+import RepeatsBand from "./RepeatsBand.astro";
 import Surfaces from "./Surfaces.astro";
 
 /** Ferris, his strokes and solids in his own orange. */
@@ -103,6 +107,12 @@ const quick: {
   <Agents />
 
   <PromptRail />
+
+  <InsightsBand />
+
+  <RepeatsBand />
+
+  <InsightsWays />
 
   <PluginSteps />
 

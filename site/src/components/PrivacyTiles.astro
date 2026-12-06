@@ -1,8 +1,8 @@
 ---
-// The privacy band's two points, a wide tile each: an icon, a short title
-// and a few lines. One says where Mash runs and what it masks, with the
-// caveat about backups; the other says what is off until it is turned on and
-// where sharing goes.
+// The privacy band's three points, a tile each: an icon, a short title and a
+// few lines. One says where Mash runs and what it masks, with the caveat
+// about backups; one says what is off until it is turned on and where sharing
+// goes; the last says where Insights does its counting.
 import LineIcon from "./LineIcon.astro";
 ---
 
@@ -25,12 +25,21 @@ import LineIcon from "./LineIcon.astro";
       you run.
     </p>
   </li>
+  <li data-lit>
+    <span class="ico"><LineIcon name="chart-bar" /></span>
+    <h3>Charts computed at home</h3>
+    <p>
+      <a href="/insights/">Insights</a> runs its queries on your own Mash service and draws its charts
+      on your machine. A model sees excerpts only for the reports you ask it to interpret, after
+      you agree to what is sent.
+    </p>
+  </li>
 </ul>
 
 <style>
   .tiles {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1rem;
     margin: 0;
     padding: 0;
@@ -57,6 +66,9 @@ import LineIcon from "./LineIcon.astro";
   .tiles li:nth-child(2) {
     transition-delay: 0s, 0.15s, 0.15s;
   }
+  .tiles li:nth-child(3) {
+    transition-delay: 0s, 0.3s, 0.3s;
+  }
   .tiles li:hover {
     box-shadow: var(--shadow-card), 0 0 0 1px var(--line-strong);
   }
@@ -74,7 +86,7 @@ import LineIcon from "./LineIcon.astro";
     font-size: 0.9375rem;
     line-height: 1.55;
   }
-  @media (max-width: 36rem) {
+  @media (max-width: 52rem) {
     .tiles {
       grid-template-columns: minmax(0, 1fr);
     }

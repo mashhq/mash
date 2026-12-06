@@ -1,0 +1,138 @@
+---
+// What an Insights report is for: the instructions a person keeps giving
+// their agents, counted, and the two things Insights offers to do about one,
+// which are saving it as a memory and drafting a skill from it. The window is
+// the dashboard's Repeated instructions report with made-up history.
+import type { Agent } from "../../../dashboard/src/lib/types";
+import AgentTile from "./AgentTile.astro";
+
+interface Repeat {
+  said: string;
+  chats: number;
+  agents: Agent[];
+}
+const repeats: Repeat[] = [
+  {
+    said: "Run the tests before you commit.",
+    chats: 9,
+    agents: ["claude-code", "codex", "cursor", "copilot"],
+  },
+  { said: "Use pnpm, not npm.", chats: 6, agents: ["claude-code", "codex", "opencode"] },
+  { said: "Keep the commit to this change only.", chats: 4, agents: ["codex", "cursor"] },
+  { said: "Ask before adding a dependency.", chats: 3, agents: ["claude-code", "antigravity"] },
+];
+const most = Math.max(...repeats.map(({ chats }) => chats));
+---
+
+<section class="band tint" id="welcome-repeats" aria-labelledby="welcome-repeats-title">
+  <div class="wrapper split reverse" data-reveal>
+    <div class="words">
+      <h2 id="welcome-repeats-title">Said it nine times? <span class="quiet">Say it once.</span></h2>
+      <p class="blurb">
+        Insights finds the instructions you keep repeating to your agents. Keep one as a saved
+        memory or a skill, with the chats it came from, and every agent has it from then on.
+      </p>
+      <a class="more" href="/insights/#start-with-a-useful-question">See the built-in reports ›</a>
+    </div>
+    <div class="window" role="img"
+      aria-label="The Repeated instructions report in Mash Insights: ‘Run the tests before you commit’ was said in nine chats to four agents, ahead of three other repeated instructions, with buttons to prepare a memory or draft a skill from it.">
+      <div class="window-h" aria-hidden="true"><u></u><u></u><u></u><span>Insights · Repeated instructions</span></div>
+      <div class="window-b" aria-hidden="true">
+        <ol class="repeats">
+          {repeats.map(({ said, chats, agents }, index) => (
+            <li class:list={{ on: index === 0 }}>
+              <p class="said">“{said}”</p>
+              <p class="meter"><i style={`--part: ${(chats / most) * 100}%; --i: ${index}`}></i></p>
+              <p class="from"><span class="tiles">{agents.map((agent) => <AgentTile agent={agent} />)}</span>{chats} chats</p>
+              {index === 0 && (
+                <p class="pills"><span class="pill butter">Prepare memory</span><span class="pill">Draft skill</span><span class="fake-link">9 supporting chats ›</span></p>
+              )}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .repeats {
+    /* Each meter's turn, which the markup sets. */
+    --i: 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .repeats li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    padding: 0.875rem;
+    border-radius: var(--radius-6);
+  }
+  /* The one chosen, with what can be done about it. */
+  .repeats li.on {
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-butter);
+  }
+  .said {
+    color: var(--text-strong);
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+  .from {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--text-faint);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .tiles {
+    display: inline-flex;
+    gap: 0.1875rem;
+  }
+  .tiles :global(.agent-tile) {
+    width: 1rem;
+    height: 1rem;
+  }
+  /* How often it was said, against the one said most. */
+  .meter {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    height: 0.375rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-hover);
+  }
+  .meter i {
+    display: block;
+    width: var(--part);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--chart-1);
+    transform-origin: left;
+    transition: scale 0.7s cubic-bezier(0.23, 1, 0.32, 1) calc(0.2s + var(--i) * 0.08s);
+  }
+  :global(.mash-welcome.reveal [data-reveal]:not(.shown)) .meter i {
+    scale: 0 1;
+    transition: none;
+  }
+  .repeats .pills {
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 0.375rem 0.5rem;
+    padding-block-start: 0.25rem;
+  }
+  .repeats .fake-link {
+    margin-inline-start: 0.375rem;
+  }
+  @media (width < 40rem) {
+    .repeats li {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 0.75rem;
+    }
+    .meter {
+      grid-row: auto;
+    }
+  }
+</style>

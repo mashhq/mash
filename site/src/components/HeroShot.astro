@@ -1,35 +1,55 @@
 ---
-// The product itself, straight under the hero: the dashboard's overview,
-// photographed from the demo's made-up history, in a window that fades into
-// the page so the agents row and the prompts follow on, with the quick search
-// panel's photograph over its corner. A phone does not show
-// it. Retake the picture from a fresh demo build when the overview changes.
-import { Image } from "astro:assets";
-import overview from "../art/dashboard-overview.png";
-import quick from "../art/quick-panel.png";
+// The product itself, straight under the hero: Mash Insights as the dashboard
+// shows it, with twelve made-up weeks of conversations charted by agent, in a
+// window that fades into the page so the agents row and the prompts follow
+// on. It is drawn here, not photographed, from the same figures as the
+// Insights band's charts (src/insightData.ts). A phone does not show it: the
+// Insights band has the chart there.
+import { agentSeries, total, weeks } from "../insightData.ts";
+import InsightChart from "./InsightChart.astro";
+import LineIcon from "./LineIcon.astro";
+
+const pages = ["Overview", "Explore", "Themes", "Project timeline", "Saved reports"];
+const filters = [`${weeks[0]} to Nov 25`, "All projects", "All agents", "All machines"];
+const figures = [
+  [String(total), "conversations"],
+  ["9.4k", "messages"],
+  [String(agentSeries.length), "agents"],
+  ["3", "machines"],
+];
+const reports = [
+  ["Activity", "Conversations across agents, projects and machines."],
+  ["Repeated instructions", "Find the guidance you keep giving your agents."],
+  ["Recurring problems", "Trace repeated issues and the fixes you tried."],
+  ["Open questions", "Return to decisions and questions still waiting."],
+  ["Experiments", "Compare recorded measurements with their evidence."],
+];
 ---
 
 <div class="shot">
-  <div class="shot-window">
-    <div class="shot-bar" aria-hidden="true"><u></u><u></u><u></u><span>Mash</span></div>
-    <Image
-      src={overview}
-      alt="The Mash dashboard’s overview: the chat to pick up again, counts of chats, memories, machines and agents, and recent chats from Claude Code and Codex on a laptop and a workstation."
-      widths={[1280, 1920, 2560]}
-      sizes="(min-width: 75rem) 68rem, 92vw"
-      loading="lazy"
-    />
+  <div class="shot-window" role="img"
+    aria-label={`Mash Insights in the dashboard: ${total} conversations with six agents on three machines over twelve weeks, charted by week as bars stacked by agent, rising from 12 a week in September to 40 in mid-November.`}>
+    <div class="shot-bar" aria-hidden="true"><u></u><u></u><u></u><span>Mash · Insights</span></div>
+    <div class="shot-page" aria-hidden="true">
+      <p class="shot-pages">{pages.map((page, index) => (index === 0 ? <b>{page}</b> : <span>{page}</span>))}</p>
+      <div class="shot-top">
+        <dl class="shot-figures">
+          {figures.map(([figure, of]) => <div><dt>{figure}</dt><dd>{of}</dd></div>)}
+        </dl>
+        <p class="shot-filters">{filters.map((filter) => <span>{filter}</span>)}</p>
+      </div>
+      <div class="shot-card">
+        <p class="shot-title">
+          <b>Conversations by week</b>
+          <span class="shot-views"><b>Chart</b><span>Table</span><span>Query</span><span>Sources</span></span>
+        </p>
+        <InsightChart kind="activity" />
+      </div>
+      <ul class="shot-reports">
+        {reports.map(([name, says]) => <li><b>{name}<LineIcon name="arrow-right" size="0.875rem" /></b><span>{says}</span></li>)}
+      </ul>
+    </div>
   </div>
-  {/* The quick search panel, as the desktop app drops it over whatever is
-      open: a second photograph, laid over the dashboard's corner. */}
-  <Image
-    class="shot-quick"
-    src={quick}
-    alt="Mash’s quick search panel: the search ‘checkout’ finds two chats and shows the matching message from Codex on the workstation."
-    widths={[680, 1360]}
-    sizes="30rem"
-    loading="lazy"
-  />
 </div>
 
 <style>
@@ -54,7 +74,7 @@ import quick from "../art/quick-panel.png";
     border-radius: var(--radius-9) var(--radius-9) 0 0;
     background: var(--surface-raised);
     box-shadow: var(--shadow-frame);
-    mask-image: linear-gradient(black 72%, transparent);
+    mask-image: linear-gradient(black 80%, transparent);
   }
   .shot-bar {
     display: flex;
@@ -76,21 +96,138 @@ import quick from "../art/quick-panel.png";
   .shot-bar span {
     margin-inline-start: 0.5rem;
   }
-  .shot-window :global(img) {
-    display: block;
-    width: 100%;
-    height: auto;
+  .shot-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 0.5rem 1.75rem 0;
+    background: var(--surface-page);
+    color: var(--text-muted);
+    font-size: 0.8125rem;
   }
-  .shot :global(img.shot-quick) {
-    position: absolute;
-    right: calc(var(--mash-gutter) - 2.5rem);
-    bottom: 21%;
-    width: min(30rem, 42%);
-    height: auto;
+  .shot-page :where(p, dl, dd, ul) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* The Insights pages, the first of them the one shown. */
+  .shot-pages {
+    display: flex;
+    gap: 1.5rem;
+    box-shadow: var(--shadow-menubar);
+  }
+  .shot-pages > * {
+    padding-block: 0.875rem;
+    font-weight: 400;
+  }
+  .shot-pages b {
+    box-shadow: inset 0 -2px 0 var(--butter);
+    color: var(--text-strong);
+  }
+  .shot-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+  }
+  .shot-figures {
+    display: flex;
+    gap: 2.25rem;
+  }
+  .shot-figures dt {
+    color: var(--text-strong);
+    font-size: 1.625rem;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .shot-filters,
+  .shot-views {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .shot-filters span {
+    display: inline-flex;
+    align-items: center;
+    height: 2rem;
+    padding: 0 0.75rem;
+    border-radius: var(--radius-4);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-ring-inset);
+  }
+  .shot-card {
+    --plot-h: 17rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.125rem 1.25rem 1.25rem;
     border-radius: var(--radius-7);
-    box-shadow:
-      var(--shadow-frame),
-      0 0 0 1px var(--line-strong);
+    background: var(--surface-nav);
+    box-shadow: var(--shadow-ring-inset);
+  }
+  .shot-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .shot-title > b {
+    color: var(--text-strong);
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+  .shot-views {
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border-radius: var(--radius-4);
+    background: var(--surface-muted);
+  }
+  .shot-views > * {
+    padding: 0.3125rem 0.625rem;
+    border-radius: var(--radius-3);
+    font-weight: 500;
+  }
+  .shot-views b {
+    background: var(--surface-page);
+    color: var(--text-strong);
+  }
+  /* The reports the page goes on to, which the window's fade takes away. */
+  .shot-reports {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding-block-end: 2.5rem;
+  }
+  .shot-reports li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem;
+    border-radius: var(--radius-6);
+    box-shadow: var(--shadow-ring-inset);
+    line-height: 1.5;
+  }
+  .shot-reports b {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--text-strong);
+    font-weight: 500;
+  }
+  /* A narrower window keeps the figures and lets the filters go. */
+  @media (width < 62rem) {
+    .shot-filters {
+      display: none;
+    }
+    .shot-reports {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .shot-reports li:nth-child(n + 4) {
+      display: none;
+    }
   }
   /* A phone goes straight from the hero to the agents row: the picture is a
      wide screen's. */
