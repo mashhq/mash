@@ -137,7 +137,7 @@ fn uninstall_plans_first_then_removes_what_mash_created() {
         entry["reason"]
             .as_str()
             .unwrap()
-            .contains("managed with Docker Compose")
+            .contains("volumes of your container runtime")
     }));
     // A plan changes nothing and asks the agents nothing.
     assert!(home.join(".mash/ingestion/state.json").exists());
