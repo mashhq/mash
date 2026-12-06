@@ -1,60 +1,78 @@
 # Run the Mash service
 
-Start the Mash service before connecting your histories. The supported local
-setup runs Mash, PostgreSQL with TimescaleDB, and Qdrant together with Docker
-Compose. It works on a single computer, and the same service can accept
-histories from other computers on your private network.
+Start the Mash service before connecting your histories. It runs Mash,
+PostgreSQL with TimescaleDB, Qdrant and the Insights runtime as containers,
+so the computer needs [Docker](https://docs.docker.com/get-started/get-docker/)
+or Podman with Compose.
 
-Follow the [Compose setup](../deployment/compose/README.md) to prepare the
-server binary, generate credentials and start the three containers.
+```sh
+mash start
+```
 
-## Connect this computer
+```text
+The Mash service 0.4.0 is running at http://127.0.0.1:8787.
+This computer is personal/desktop; its token is saved for Mash as MASH_NODE_TOKEN.
+Settings and credentials: /home/you/.mash/service
+Next: mash init
+```
 
-The Compose starter configuration creates the `personal/desktop` machine.
-Set `MASH_NODE_TOKEN` in the environment where you run Mash to the token you
-generated for Compose. Run `mash init` in a terminal and enter the service
-address, group, machine ID and token environment variable when prompted.
-Setup finds your histories and lets you review the selection before indexing.
+The first run writes the service's Compose files and freshly generated
+credentials to `~/.mash/service`, downloads about 4 GiB of images and waits
+until every container is healthy. The service answers on this computer only.
+`mash init` and `mash dash` then connect to it without asking for an address
+or a token. `mash start` is in releases after 0.4.0-rc.1.
 
-For an existing configuration, choose to review its settings in `mash init`,
-or add this connection while keeping your agent selections.
+Run `mash start` again whenever the service is stopped, and after upgrading
+Mash: it moves the service to the release of the `mash` you run and keeps its
+credentials and history. `mash stop` stops the containers and keeps
+everything else. Mash prefers Docker and uses Podman when Docker is not
+running.
+
+## Change the port
+
+If another program uses port 8787, set `MASH_PORT` in
+`~/.mash/service/.env` and run `mash start` again. Rerun `mash init` and
+review the service connection so this computer uses the new address.
+
+<span id="connect-this-computer"></span>
+
+## Use a service on another computer
+
+The same service can accept histories from several computers on your private
+network. Run it on the computer or server that stays on with the
+[Compose setup](../deployment/compose/README.md), then give each other
+computer its own machine identity and token.
+[Connect another computer](../deployment/compose/README.md#connect-another-computer)
+
+On a computer that uses a service running elsewhere, skip `mash start`. Set
+the token's environment variable, run `mash init`, choose to connect to a
+service running elsewhere, and enter its address, group, machine ID and the
+variable's name. The result is this section of the configuration:
 
 ```toml
 [server]
-api_url = "http://127.0.0.1:8787"
+api_url = "https://mash.example.internal:8787"
 group_id = "personal"
-node_id = "desktop"
+node_id = "laptop"
 token_env = "MASH_NODE_TOKEN"
 ```
 
-Run `mash dash` after setup to browse your history.
-
-Each computer needs its own machine identity and token. Follow
-[connect another computer](../deployment/compose/README.md#connect-another-computer)
-when the service runs elsewhere.
-
 ## Check or restart the service
 
-From `deployment/compose`, check the containers and their logs.
+Check the client connection with `mash status` or `mash doctor`. The latter
+reports the cause and repair for a failed check. `mash start` brings a
+stopped service back and waits until it is healthy.
+
+For the containers and their logs, run Compose in `~/.mash/service`, or in
+the directory you installed the Compose setup in.
 
 ```sh
+cd ~/.mash/service
 docker compose ps
 docker compose logs mash
 docker compose logs postgres
 docker compose logs qdrant
 ```
-
-All three services should be healthy. Check the client connection with
-`mash status` or `mash doctor`. The latter reports the cause and repair for
-a failed check.
-
-```sh
-docker compose restart mash
-docker compose up --build --wait
-```
-
-The first command restarts Mash with its existing image. Use the second after
-replacing the server binary or changing the Compose configuration.
 
 ## Where history is stored
 

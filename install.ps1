@@ -4,19 +4,38 @@ param([switch] $Setup, [switch] $Dashboard)
 
 $ErrorActionPreference = 'Stop'
 
+# Releases before 0.4 have no `mash start`: they keep history on this computer
+# and need only the search service their own `mash qdrant install` sets up.
+function Get-MashServiceCommand {
+    param([string] $Executable)
+
+    try {
+        & $Executable start --help *> $null
+        if ($LASTEXITCODE -eq 0) { return @('start') }
+    } catch { }
+    return @('qdrant', 'install')
+}
+
 function Start-MashSetup {
     param([string] $Executable, [switch] $Dashboard)
 
     $command = if ($Dashboard) { 'dash' } else { 'init' }
-    Write-Host 'Preparing the local search service (Qdrant).'
-    & $Executable qdrant install > $null
+    $service = Get-MashServiceCommand -Executable $Executable
+    if ($service[0] -eq 'start') {
+        Write-Host 'Starting the Mash service. It needs Docker or Podman, and the first start downloads its images.'
+        $guide = 'https://getmash.io/installation/#start-the-mash-service'
+    } else {
+        Write-Host 'Preparing the local search service (Qdrant).'
+        $guide = 'https://getmash.io/troubleshooting/#qdrant-connection-failed'
+    }
+    & $Executable @service > $null
     if ($LASTEXITCODE -ne 0) {
         $quotedExecutable = $Executable.Replace("'", "''")
         Write-Host 'Mash is installed.'
-        Write-Host 'See https://getmash.io/troubleshooting/#qdrant-connection-failed to start the search service.'
+        Write-Host "See $guide to start the service."
         Write-Host 'Then resume setup with:'
         Write-Host "  & '$quotedExecutable' $command"
-        throw "Mash could not start the local search service (exit $LASTEXITCODE)."
+        throw "Mash could not start its service (exit $LASTEXITCODE)."
     }
     if ($Dashboard) {
         Write-Host 'Open the address below in your browser to choose which chats to index.'
@@ -118,8 +137,9 @@ function Install-Mash {
         Write-Host 'After setup, start the browser dashboard and open the address it prints.'
     } else {
         Write-Host 'After an upgrade, reconnect your Mash MCP sessions.'
-        Write-Host 'For a new local setup, start the search service first.'
-        Write-Host "  & '$quotedMash' qdrant install"
+        $service = (Get-MashServiceCommand -Executable $mash) -join ' '
+        Write-Host 'For a new setup on this computer, start the service first.'
+        Write-Host "  & '$quotedMash' $service"
         Write-Host 'Then choose either the terminal wizard or the browser dashboard.'
         Write-Host 'To set up in the terminal, run the wizard.'
         Write-Host "  & '$quotedMash' init"

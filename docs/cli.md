@@ -20,6 +20,8 @@ the [dashboard](dashboard.md) with `mash dash` or ask a
 | Command | What it does | Most useful options |
 | --- | --- | --- |
 | `mash init` | Sets up Mash for the histories it finds, optionally [connects agents](agents.md), and indexes. | `--yes` accepts the defaults without prompts. `--no-index` configures without the search service running. `--no-agents` leaves agent settings unchanged. `--force` replaces an existing configuration, kept as `config.toml.previous`. |
+| `mash start` | Sets up and starts [the Mash service](local-search.md) on this computer in Docker or Podman containers. Run it again to start a stopped service or after upgrading Mash. | |
+| `mash stop` | Stops that service's containers. History, credentials and settings stay. | |
 | `mash search 'QUERY'` | Searches indexed chats or messages. | `--intent exact-mention` or `--intent related-discussion`, `--unit messages`, `--days N`, `--provider PROVIDER`, `--limit N`. Subagent chats are left out unless you add `--include-subagents`. See [search filters](search.md). |
 | `mash list-chats` | Lists chats, most recently active first. | `--title-contains 'part of the title'`, `--provider PROVIDER`, `--after 3d` or `--after 2026-11-01`, `--limit N`. `--exclude-subagents` leaves out chats agents started for their own subtasks. |
 | `mash memory` | Lists retained decisions, preferences and notes, newest first. `mash mem` for short. | `--all-machines` includes the service group. `--query 'text'`, `--kind decision`, `--include-inactive`, `--limit N` narrow the list. Reuse a returned `next_cursor` with the same filters for another page. |

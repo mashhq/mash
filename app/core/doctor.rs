@@ -149,7 +149,13 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
     let mut findings = Vec::new();
     match inspection::status(configuration, None).await {
         Ok(status) => {
-            findings.push(connection(&status));
+            let local = super::stack::Host::system()
+                .ok()
+                .and_then(|host| super::stack::local_connection(&host));
+            findings.push(connection(
+                status.server.as_ref(),
+                local.as_ref().map(|local| local.api_url.as_str()),
+            ));
             findings.push(watcher(&status));
             findings.push(integrations(&status));
             if let Some(error) = &status.upload_error {
@@ -224,14 +230,20 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
     Response::new(findings)
 }
 
-fn connection(status: &StatusResponse) -> Finding {
-    let Some(server) = &status.server else {
+/// `local` is the address of the service `mash start` set up on this
+/// computer, when it has: that one is repaired by starting it again.
+fn connection(server: Option<&crate::config::ServerConnection>, local: Option<&str>) -> Finding {
+    let Some(server) = server else {
         return Finding::found(
             Check::Configuration,
             State::Problem,
             "A Mash service connection is required.",
         )
-        .repair("mash init");
+        .repair(if local.is_some() {
+            "mash init"
+        } else {
+            "mash start, then mash init"
+        });
     };
     match server.state {
         ConnectionState::Ready => Finding::ok(
@@ -244,9 +256,11 @@ fn connection(status: &StatusResponse) -> Finding {
                 State::Problem,
                 format!("Mash service is unavailable at {}.", server.url),
             )
-            .repair(
-                "Check the service address, credentials and network, then run mash doctor again.",
-            );
+            .repair(if local == Some(server.url.as_str()) {
+                "mash start"
+            } else {
+                "Check the service address, credentials and network, then run mash doctor again."
+            });
             finding.cause.clone_from(&server.message);
             finding
         }

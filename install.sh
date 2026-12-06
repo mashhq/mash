@@ -9,7 +9,7 @@ usage() {
 Usage: sh install.sh [--dashboard | --setup]
 Installs the verified Mash release into ~/.local/bin by default.
 Set MASH_VERSION to pin a release or MASH_INSTALL_DIR to change the directory.
-Both options also start local Qdrant so you can choose which chats to index.
+Both options also start the Mash service so you can choose which chats to index.
 Use --dashboard for setup in your browser or --setup for the terminal wizard.
 When piping this script to sh, pass an option with sh -s -- OPTION.
 EOF
@@ -97,13 +97,25 @@ case ":$PATH:" in
   *) echo "Add $directory to your PATH." ;;
 esac
 quoted_mash=$(printf '%s' "$mash" | sed "s/'/'\\\\''/g")
+# Releases before 0.4 have no `mash start`: they keep history on this computer
+# and need only the search service their own `mash qdrant install` sets up.
+if "$mash" start --help >/dev/null 2>&1; then
+  service='start'
+  preparing='Starting the Mash service. It needs Docker or Podman, and the first start downloads its images.'
+  guide='https://getmash.io/installation/#start-the-mash-service'
+else
+  service='qdrant install'
+  preparing='Preparing the local search service (Qdrant).'
+  guide='https://getmash.io/troubleshooting/#qdrant-connection-failed'
+fi
 if [ "$mode" != install ]; then
-  echo 'Preparing the local search service (Qdrant).'
-  "$mash" qdrant install </dev/null >/dev/null || {
+  echo "$preparing"
+  # shellcheck disable=SC2086 # the two words of `qdrant install` are separate arguments
+  "$mash" $service </dev/null >/dev/null || {
     status=$?
     {
       echo 'Mash is installed.'
-      echo 'See https://getmash.io/troubleshooting/#qdrant-connection-failed to start the search service.'
+      echo "See $guide to start the service."
       printf "Then resume setup with:\n  '%s' %s\n" "$quoted_mash" "$mode"
     } >&2
     exit "$status"
@@ -121,8 +133,8 @@ if [ "$mode" = init ]; then
   "$mash" init <&3 3<&-
   echo 'After setup, start the browser dashboard and open the address it prints.'
 else
-  echo 'For a new local setup, start the search service first.'
-  printf "  '%s' qdrant install\n" "$quoted_mash"
+  echo 'For a new setup on this computer, start the service first.'
+  printf "  '%s' %s\n" "$quoted_mash" "$service"
   echo 'Then choose either the terminal wizard or the browser dashboard.'
   echo 'To set up in the terminal, run the wizard.'
   printf "  '%s' init\n" "$quoted_mash"

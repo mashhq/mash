@@ -139,16 +139,18 @@ mash --version
 
 ## 2. Start or connect the Mash service
 
-Use an existing service when the person supplies its machine registration.
-Otherwise follow the repository's
-[Compose guide](https://github.com/mashhq/mash/tree/main/deployment/compose).
-It requires Docker with Compose and a Linux `mash-server` binary matching the
-Docker host. The guide defines the pinned images, private database network,
-resource limits, credentials and persistent volumes.
-
-Configure this computer with the service URL, group, machine ID and token using
+Use an existing service when the person supplies its machine registration:
+configure this computer with the service URL, group, machine ID and token using
 [the connection guide](https://getmash.io/local-search/#connect-this-computer).
 Keep credentials private and available to the client process.
+
+Otherwise run `mash start`. It requires Docker or Podman with Compose, and the
+first run downloads about 4 GiB of images. It writes the service's Compose
+files and generated credentials to `~/.mash/service`, starts the service on
+loopback and saves this computer's token, so `mash init` needs no address.
+If `mash start` is not a command of the installed release, follow the
+repository's
+[Compose guide](https://github.com/mashhq/mash/tree/main/deployment/compose).
 
 Check Compose health on its host and `mash status` on the client. Resolve any
 connection, authorization or schema error before starting native ingestion.

@@ -26,6 +26,6 @@ Tags:
   - mcp
   - cli
 ReleaseNotesUrl: https://github.com/mashhq/mash/releases/tag/v@VERSION@
-InstallationNotes: Run mash qdrant install, then mash init to choose which histories to read. Run mash dash and open the address it prints to search in your browser.
+InstallationNotes: Run mash start (it needs Docker or Podman), then mash init to choose which histories to read. Run mash dash and open the address it prints to search in your browser.
 ManifestType: defaultLocale
 ManifestVersion: 1.10.0

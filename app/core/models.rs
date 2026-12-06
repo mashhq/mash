@@ -126,12 +126,6 @@ pub enum Operation {
     ServiceStart,
     /// Stop that service's containers; data and settings stay.
     ServiceStop,
-    /// Download, verify and start the pinned local Qdrant service.
-    QdrantInstall,
-    /// Stop and unregister it; its storage stays unless asked.
-    QdrantUninstall {
-        delete_storage: bool,
-    },
     /// Remove what Mash created on this machine, or report that plan.
     Uninstall(super::uninstall::Request),
     ExportSilver {
@@ -187,8 +181,6 @@ pub enum Response {
     ModelsInstall(ModelsInstallResponse),
     ServiceStart(super::stack::StartResponse),
     ServiceStop(super::stack::StopResponse),
-    QdrantInstall(super::qdrant::InstallResponse),
-    QdrantUninstall(super::qdrant::UninstallResponse),
     Uninstall(super::uninstall::Response),
     ExportSilver(super::archive::Exported),
     ImportSilver(super::archive::Imported),

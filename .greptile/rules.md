@@ -17,8 +17,8 @@ losing, leaking or misreporting that history costs more than a missing feature.
 - Flag changes that add provider traits, registries, plugin systems, a generic
   object model, JSON configuration, alternate output modes or content sources
   other than agent chat history.
-- Nothing may download a model or Qdrant outside `mash models install` and
-  `mash qdrant install`.
+- Nothing may download a model outside `mash models install`, and nothing but
+  `mash start` may download or start the Mash service's containers.
 - Tool calls and their outputs are stored for viewing and export but never
   indexed for search.
 - The dashboard's history routes are read-only, chat content is rendered as

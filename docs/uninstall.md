@@ -45,8 +45,13 @@ service history with their owners. To remove an enrolled machine's stored
 chats and memories, retire that machine through the service's administration
 workflow. [Remove a machine](shared-index.md#remove-a-machine-or-let-a-rebuilt-one-publish-again)
 
-To stop the Compose deployment while keeping its history, run these commands
-from `deployment/compose`.
+A service that `mash start` set up has its containers removed by
+`mash uninstall --yes`. Its history stays in the container runtime's volumes
+and its credentials in `~/.mash/service`, so a later `mash start` finds
+both. To stop that service while keeping it installed, run `mash stop`.
+
+To remove the containers of any Compose deployment while keeping its history,
+run this in `~/.mash/service` or in the directory you installed it in.
 
 ```sh
 docker compose down

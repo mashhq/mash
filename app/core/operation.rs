@@ -27,8 +27,6 @@ impl Operation {
             Self::ModelsInstall => "models_install",
             Self::ServiceStart => "start",
             Self::ServiceStop => "stop",
-            Self::QdrantInstall => "qdrant_install",
-            Self::QdrantUninstall { .. } => "qdrant_uninstall",
             Self::Uninstall(_) => "uninstall",
             Self::ExportSilver { .. } => "export_silver",
             Self::ImportSilver { .. } => "import_silver",
@@ -63,8 +61,6 @@ impl Operation {
             | Self::ModelsInstall
             | Self::ServiceStart
             | Self::ServiceStop
-            | Self::QdrantInstall
-            | Self::QdrantUninstall { .. }
             | Self::ExportSilver { .. }
             | Self::ImportSilver { .. }
             | Self::Init(_)

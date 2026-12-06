@@ -79,8 +79,6 @@ enum Outcome {
 #[schemars(rename = "UninstallServiceKind")]
 #[serde(rename_all = "kebab-case")]
 enum ServiceKind {
-    /// The search service `mash qdrant install` set up.
-    Qdrant,
     /// The Mash service `mash start` runs in containers. Its containers are
     /// removed; its history stays in the container runtime's volumes.
     MashService,
@@ -127,8 +125,6 @@ enum Content {
     /// Pending uploads, checkpoints, runtime records and dashboard preferences.
     ClientState,
     Models,
-    /// The program and data owned by the explicit Qdrant installer.
-    SearchData,
     /// Node tokens saved by `mash init --join`.
     Tokens,
     /// The dashboard service's token and log.
@@ -223,24 +219,7 @@ pub(super) async fn run(paths: Paths, request: Request) -> Result<Response, AppE
         .await
         .unwrap_or(0);
 
-    let qdrant = super::qdrant::Host::system().ok();
-    let installed = qdrant.as_ref().and_then(super::qdrant::installed);
     let mut services = Vec::new();
-    let mut search_data = Vec::new();
-    if let Some((service, directories)) = installed {
-        search_data = directories;
-        let outcome = match (&qdrant, request.apply) {
-            (Some(host), true) => outcome(super::qdrant::uninstall(host, true).await),
-            _ => Outcome::Planned,
-        };
-        if let Some(name) = service {
-            services.push(Service {
-                kind: ServiceKind::Qdrant,
-                name,
-                outcome,
-            });
-        }
-    }
     if let Ok(host) = super::stack::Host::system()
         && super::stack::installed(&host)
     {
@@ -272,8 +251,7 @@ pub(super) async fn run(paths: Paths, request: Request) -> Result<Response, AppE
 
     let agents = agents(request.apply).await;
 
-    let (paths, mut kept) =
-        crate::blocking(move || Ok(files(&target, &search_data, request))).await?;
+    let (paths, mut kept) = crate::blocking(move || Ok(files(&target, request))).await?;
     kept.push(Kept {
         path: None,
         reason: "Your agents' own chat histories: Mash only ever read them.".to_owned(),

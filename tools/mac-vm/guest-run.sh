@@ -25,7 +25,7 @@ mash --version
 if [ -d "$SRC/models" ]; then
   mkdir -p ~/.mash && rm -rf ~/.mash/models && cp -R "$SRC/models" ~/.mash/models
 fi
-mash qdrant install >/dev/null
+mash start >/dev/null
 mash models install >/dev/null
 # Agents stay unconnected: init only finds their histories and indexes them.
 mash init --yes --no-agents >/dev/null 2>&1

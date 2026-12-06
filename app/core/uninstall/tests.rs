@@ -45,7 +45,7 @@ fn a_plan_lists_sizes_and_changes_nothing() {
     let root = tempfile::tempdir().unwrap();
     let target = target(root.path());
     populate(&target);
-    let (items, kept) = files(&target, &[], PLAN);
+    let (items, kept) = files(&target, PLAN);
     let bytes = |content| {
         items
             .iter()
@@ -77,7 +77,7 @@ fn applying_removes_what_mash_created_and_leaves_the_rest() {
     let target = target(root.path());
     populate(&target);
     let apply = Request { apply: true };
-    let (items, _) = files(&target, &[], apply);
+    let (items, _) = files(&target, apply);
     assert!(items.iter().all(|item| item.outcome == Outcome::Removed));
     let mut left: Vec<_> = std::fs::read_dir(&target.home)
         .unwrap()
@@ -100,7 +100,7 @@ fn applying_removes_what_mash_created_and_leaves_the_rest() {
     std::fs::remove_file(target.home.join("notes.txt")).unwrap();
     std::fs::remove_dir(target.home.join("service-data")).unwrap();
     std::fs::remove_file(target.home.join("usage.sqlite3.bak")).unwrap();
-    files(&target, &[], apply);
+    files(&target, apply);
     assert!(!target.home.exists());
     assert!(target.user.exists());
 }
@@ -113,7 +113,7 @@ fn a_path_holding_the_home_directory_is_never_deleted() {
     // `--models-dir` naming the home directory, or anything above it.
     for models in [target.user.clone(), root.path().to_path_buf()] {
         target.models = models;
-        let (items, _) = files(&target, &[], Request { apply: true });
+        let (items, _) = files(&target, Request { apply: true });
         let models = items
             .iter()
             .find(|item| item.content == Content::Models)

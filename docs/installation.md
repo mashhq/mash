@@ -14,15 +14,25 @@
 
 ## Start the Mash service
 
-Run the [Docker Compose stack](../deployment/compose/README.md) on this computer
-or connect to an existing Mash service. The stack starts Mash, PostgreSQL with
-TimescaleDB, Qdrant and the Insights runtime together and keeps their data on
-persistent disk volumes. Releases after 0.3.3 publish a service bundle:
-download it, run `./install.sh`, and it generates the credentials and starts
-the service. [Install from a release](../deployment/compose/README.md#install-from-a-release)
+Install [Docker](https://docs.docker.com/get-started/get-docker/) or Podman
+with Compose, then start the service on this computer.
 
-Add the service connection and token to this computer's configuration as
-described in [connect this computer](local-search.md#connect-this-computer).
+```sh
+mash start
+```
+
+The first run downloads about 4 GiB of images, generates the service's
+credentials and waits until Mash, PostgreSQL with TimescaleDB, Qdrant and the
+Insights runtime are healthy. It ends by naming the address the service
+answers at, which only this computer can reach. Setup connects to it without
+asking for an address or a token. `mash start` is in releases after
+0.4.0-rc.1; the installer's `--dashboard` and `--setup` options run it for
+you. [Run the Mash service](local-search.md)
+
+To use a service that runs on another computer or a private server instead,
+skip `mash start` and
+[connect this computer to it](local-search.md#use-a-service-on-another-computer).
+
 Then [set up in your browser](#set-up-in-your-browser) or
 [set up in a terminal](#set-up-in-a-terminal).
 

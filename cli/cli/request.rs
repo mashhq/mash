@@ -1,7 +1,5 @@
 //! Turn parsed command-line arguments into the typed core request.
-use super::{
-    AppError, Cli, Command, IndexRequest, ModelsCommand, Operation, Paths, QdrantCommand, Request,
-};
+use super::{AppError, Cli, Command, IndexRequest, ModelsCommand, Operation, Paths, Request};
 use crate::provider::Provider;
 
 impl SearchArguments {
@@ -256,12 +254,6 @@ impl Cli {
             } => Operation::ModelsInstall,
             Command::Start => Operation::ServiceStart,
             Command::Stop => Operation::ServiceStop,
-            Command::Qdrant {
-                command: QdrantCommand::Install,
-            } => Operation::QdrantInstall,
-            Command::Qdrant {
-                command: QdrantCommand::Uninstall { delete_storage },
-            } => Operation::QdrantUninstall { delete_storage },
             Command::Uninstall { yes } => {
                 Operation::Uninstall(crate::core::uninstall::Request { apply: yes })
             }

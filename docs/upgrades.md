@@ -133,6 +133,10 @@ Mash service and every client to compatible releases. A portable export covers
 the configured machine, so export each machine separately or back up the
 PostgreSQL database for a complete service backup.
 
+For a service that `mash start` set up, upgrade the `mash` command and run
+`mash start` again: it moves the service to that release and keeps its
+credentials and history.
+
 Preserve the Mash state volume, which holds enrollment and administrative
 state. Restore PostgreSQL and service state consistently when recovering
 the whole deployment.
@@ -201,6 +205,14 @@ The Compose stack pins Qdrant 1.20. Upgrade its image on the existing persistent
 volume only through a supported Qdrant upgrade path. Back up before changing
 versions. A Mash restart applies supported collection settings and checks
 compatibility before reporting readiness.
+
+### The search service from 0.3 and earlier
+
+Releases up to 0.3.3 ran their own Qdrant as a user service, set up by
+`mash qdrant install`. Later releases run Qdrant inside the Mash service and
+no longer have that command. Before upgrading from one of those releases, run
+`mash qdrant uninstall` with the old version to stop and unregister that
+service. Add `--delete-storage` to remove its search data as well.
 
 ### Settings that are no longer accepted
 

@@ -71,9 +71,15 @@ grep -Fxq 'server fixture' "$destination/mash-server"
 export TEST_INSTALL_SCRIPT="$repository/install.sh" TEST_INSTALL_STEPS="$scratch/steps"
 cat > "$scratch/archive/mash" <<'SH'
 #!/bin/sh
+# The installer asks whether this release has `mash start`; one from before
+# 0.4 answers with a usage error and gets `mash qdrant install` instead.
+if [ "$*" = 'start --help' ]; then
+    [ "${TEST_INSTALL_BEFORE_START:-0}" = 1 ] && exit 2
+    exit 0
+fi
 printf '%s\n' "$*" >> "$TEST_INSTALL_STEPS"
 case "$*" in
-    'qdrant install')
+    start | 'qdrant install')
         echo 'search service JSON fixture'
         if [ "${TEST_INSTALL_QDRANT_FAIL:-0}" = 1 ]; then
             echo 'search service failure fixture' >&2
@@ -101,7 +107,7 @@ grep -Fxq 'cli fixture' "$destination/mash"
 [[ ! -e $TEST_INSTALL_STEPS ]]
 
 printf 'fixture consent\n' | script -eqc 'cat "$TEST_INSTALL_SCRIPT" | sh -s -- --setup' /dev/null >"$scratch/output"
-diff -u <(printf 'qdrant install\ninit\n') "$TEST_INSTALL_STEPS"
+diff -u <(printf 'start\ninit\n') "$TEST_INSTALL_STEPS"
 grep -q 'Review the histories' "$scratch/output"
 tr -d '\r' <"$scratch/output" | grep -Fxq "  $expected dash"
 tr -d '\r' <"$scratch/output" | grep -Fxq 'After setup, start the browser dashboard and open the address it prints.'
@@ -113,15 +119,15 @@ fi
 setup_status=0
 TEST_INSTALL_QDRANT_FAIL=1 script -eqc 'sh "$TEST_INSTALL_SCRIPT" --setup' /dev/null </dev/null >"$scratch/output" || setup_status=$?
 [[ $setup_status == 7 ]]
-diff -u <(printf 'qdrant install\n') "$TEST_INSTALL_STEPS"
+diff -u <(printf 'start\n') "$TEST_INSTALL_STEPS"
 grep -q 'search service failure fixture' "$scratch/output"
 grep -Fq 'Mash is installed.' "$scratch/output"
-grep -Fq 'https://getmash.io/troubleshooting/#qdrant-connection-failed' "$scratch/output"
+grep -Fq 'https://getmash.io/installation/#start-the-mash-service' "$scratch/output"
 tr -d '\r' <"$scratch/output" | grep -Fxq "  $expected init"
 
 : > "$TEST_INSTALL_STEPS"
 sh "$repository/install.sh" --dashboard >"$scratch/output" 2>&1
-diff -u <(printf 'qdrant install\ndash\n') "$TEST_INSTALL_STEPS"
+diff -u <(printf 'start\ndash\n') "$TEST_INSTALL_STEPS"
 grep -Fxq 'Open the address below in your browser to choose which chats to index.' "$scratch/output"
 grep -Fxq 'dashboard listening on http://127.0.0.1:8790' "$scratch/output"
 if grep -q 'search service JSON fixture' "$scratch/output"; then
@@ -132,8 +138,17 @@ fi
 setup_status=0
 TEST_INSTALL_QDRANT_FAIL=1 sh "$repository/install.sh" --dashboard >"$scratch/output" 2>&1 || setup_status=$?
 [[ $setup_status == 7 ]]
-diff -u <(printf 'qdrant install\n') "$TEST_INSTALL_STEPS"
+diff -u <(printf 'start\n') "$TEST_INSTALL_STEPS"
 grep -Fxq "  $expected dash" "$scratch/output"
+
+# A release from before `mash start` is set up the way it expects.
+: > "$TEST_INSTALL_STEPS"
+TEST_INSTALL_BEFORE_START=1 sh "$repository/install.sh" --dashboard >"$scratch/output" 2>&1
+diff -u <(printf 'qdrant install\ndash\n') "$TEST_INSTALL_STEPS"
+grep -Fxq 'Preparing the local search service (Qdrant).' "$scratch/output"
+: > "$TEST_INSTALL_STEPS"
+sh "$repository/install.sh" >"$scratch/output"
+grep -Fxq "  $expected start" "$scratch/output"
 
 setup_status=0
 TEST_INSTALL_DASH_FAIL=1 sh "$repository/install.sh" --dashboard >"$scratch/output" 2>&1 || setup_status=$?

@@ -1,6 +1,4 @@
-use super::{
-    DashCommand, ModelsCommand, QdrantCommand, SearchArguments, analytics, request, usage,
-};
+use super::{DashCommand, ModelsCommand, SearchArguments, analytics, request, usage};
 use crate::provider::Provider;
 use clap::Subcommand;
 use std::path::PathBuf;
@@ -239,11 +237,6 @@ pub(super) enum Command {
     Start,
     /// Stop the Mash service that `mash start` runs; its history and settings are kept.
     Stop,
-    /// Install or remove the local Qdrant search service.
-    Qdrant {
-        #[command(subcommand)]
-        command: QdrantCommand,
-    },
     /// Remove what Mash created on this machine; without --yes, only list it.
     #[command(long_about = concat!(
         "Remove what Mash created on this machine; without --yes, only list it.\n\n",
