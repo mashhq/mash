@@ -81,7 +81,7 @@ test("the quick start goes from setup to a first chat and links to package insta
   await expect(guide.getByRole("link", { name: "Preview removal", exact: true })).toBeVisible();
   await page.goBack();
   await guide
-    .getByRole("link", { name: "connect the service and finish setup", exact: true })
+    .getByRole("link", { name: "start the service and finish setup", exact: true })
     .click();
   await expect(page).toHaveURL("/installation/#start-the-mash-service");
   await expect(guide.getByRole("heading", { name: "Set up in a terminal" })).toBeVisible();
@@ -101,7 +101,7 @@ test("the quick start goes from setup to a first chat and links to package insta
     .getByRole("link", { name: "start the Mash service and finish setup", exact: true })
     .click();
   await expect(page).toHaveURL("/installation/#start-the-mash-service");
-  await expect(guide.getByRole("link", { name: "Docker Compose stack" })).toBeVisible();
+  await expect(guide.getByRole("link", { name: "Run the Mash service" })).toBeVisible();
   await guide.locator('a[href="#set-up-in-your-browser"]').first().click();
   await expect(page).toHaveURL("/installation/#set-up-in-your-browser");
   await expect(guide.getByRole("heading", { name: "Set up in your browser" })).toBeVisible();

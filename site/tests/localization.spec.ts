@@ -60,7 +60,7 @@ for (const locale of locales) {
     await followSidebar(page, `/${locale.path}/installation/`);
     await expect(page).toHaveURL(`/${locale.path}/installation/`);
     const guide = page.locator(".sl-markdown-content");
-    await expect(guide).toContainText("Docker Compose");
+    await expect(guide).toContainText("mash services start");
     await expect(guide.getByRole("heading", { name: "Set up in your browser" })).toBeVisible();
     await guide.getByRole("link", { name: "See the dashboard setup steps" }).click();
     await expect(page).toHaveURL("/dashboard/#set-up-mash-from-the-dashboard");
@@ -71,7 +71,7 @@ for (const locale of locales) {
     page,
   }) => {
     for (const [route, text] of [
-      ["local-search", "docker compose restart mash"],
+      ["local-search", "docker compose logs mash"],
       ["shared-index", "PostgreSQL"],
       ["backup", "mash export"],
       ["uninstall", "mash uninstall --yes"],

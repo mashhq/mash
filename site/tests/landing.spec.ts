@@ -307,7 +307,7 @@ test("the quick start offers a prompt that hands setup to a coding agent", async
   expect(instructions).toContain("With only the terminal and agent tools, show them");
   expect(instructions).toContain("unless the person asked you to run their");
   expect(instructions).toContain("Start or connect the Mash service");
-  expect(instructions).toContain("Docker with Compose");
+  expect(instructions).toContain("Docker or Podman with Compose");
   expect(instructions).toContain(
     "Check Compose health on its host and `mash status` on the client",
   );

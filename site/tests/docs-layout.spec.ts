@@ -26,6 +26,7 @@ test("the quick start draws its callout, Mashy's tip and a prompt that copies", 
   await expect(guide.locator('img[src^="/screenshots/"]').first()).toBeVisible();
   // Each install command is titled in its window and wraps rather than scrolls.
   await expect(guide.locator(".expressive-code .title")).toHaveText([
+    "",
     "macOS (Apple silicon) or Linux (x86-64 or ARM64)",
     "Windows x64 or ARM64 (PowerShell)",
   ]);

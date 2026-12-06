@@ -20,7 +20,7 @@ function Start-MashSetup {
     param([string] $Executable, [switch] $Dashboard)
 
     $command = if ($Dashboard) { 'dash' } else { 'init' }
-    $service = Get-MashServiceCommand -Executable $Executable
+    $service = @(Get-MashServiceCommand -Executable $Executable)
     if ($service[0] -eq 'services') {
         Write-Host 'Starting the Mash service. It needs Docker or Podman, and the first start downloads its images.'
         $guide = 'https://getmash.io/installation/#start-the-mash-service'
@@ -137,7 +137,7 @@ function Install-Mash {
         Write-Host 'After setup, start the browser dashboard and open the address it prints.'
     } else {
         Write-Host 'After an upgrade, reconnect your Mash MCP sessions.'
-        $service = (Get-MashServiceCommand -Executable $mash) -join ' '
+        $service = @(Get-MashServiceCommand -Executable $mash) -join ' '
         Write-Host 'For a new setup on this computer, start the service first.'
         Write-Host "  & '$quotedMash' $service"
         Write-Host 'Then choose either the terminal wizard or the browser dashboard.'
