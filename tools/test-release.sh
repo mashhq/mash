@@ -86,7 +86,9 @@ git -C "$tree" push --quiet origin HEAD:refs/heads/main "v$current"
 git -C "$tree" fetch --quiet origin
 git -C "$tree" checkout --quiet --detach origin/main
 base=$(git -C "$tree" rev-parse HEAD)
-next="${current%.*}.$(( ${current##*.} + 1 ))"
+# A pre-release in progress (X.Y.Z-rc.N) is not a version to count up from.
+stable=${current%%-*}
+next="${stable%.*}.$(( ${stable##*.} + 1 ))"
 release() { (cd "$tree" && bash tools/release.sh "$@") > "$scratch/output" 2>&1; }
 remote() { git -C "$scratch/remote.git" rev-parse --verify --quiet "$1"; }
 
