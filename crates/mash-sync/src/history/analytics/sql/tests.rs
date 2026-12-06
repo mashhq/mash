@@ -1,6 +1,24 @@
 use super::check;
 
 #[test]
+fn analytics_sql_identifies_tool_relations_through_nested_queries() {
+    for sql in [
+        "SELECT count(*) FROM tool_calls",
+        "WITH measured AS (SELECT * FROM \"tool_calls\") SELECT * FROM measured",
+        "SELECT 1 WHERE EXISTS (SELECT 1 FROM TOOL_CALLS)",
+    ] {
+        assert!(check(sql, &[]).unwrap().uses_tool_calls, "missed {sql}");
+    }
+    for sql in [
+        "SELECT 'tool_calls' AS tool_calls FROM messages",
+        "WITH measurements AS (SELECT 1 AS tool_calls) SELECT * FROM measurements",
+        "SELECT count(*) FROM turns",
+    ] {
+        assert!(!check(sql, &[]).unwrap().uses_tool_calls, "matched {sql}");
+    }
+}
+
+#[test]
 fn analytics_sql_supports_aggregates_windows_and_named_parameters() {
     let checked = check(
         "WITH activity AS (SELECT source_id, chat_id, created_at,

@@ -89,6 +89,15 @@ impl HistoryStore {
             "SELECT CASE WHEN octet_length(row_to_json(result)::text)<={maximum_bytes} THEN row_to_json(result)::text END FROM ({query}) result LIMIT {}",
             request.limits.max_rows + 1
         );
+        if checked.uses_tool_calls {
+            // Scoped endpoint estimates can be far below their columnar row counts.
+            // Batched hash joins avoid repeated wide endpoint merge sorts while
+            // retaining this transaction's existing memory and execution bounds.
+            sqlx::query("SELECT set_config('enable_mergejoin','off',true)")
+                .execute(&mut *transaction)
+                .await
+                .map_err(database)?;
+        }
         let mut stream =
             sqlx::query_with(AssertSqlSafe(bounded), arguments).fetch(&mut *transaction);
         while let Some(row) = stream.try_next().await.map_err(database)? {
@@ -113,5 +122,34 @@ impl HistoryStore {
         drop(stream);
         session.finish().await?;
         Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::history::analytics::{Scalar, sql::CheckedQuery, tests};
+
+    #[tokio::test]
+    #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+    async fn postgres_analytics_tool_plan_preference_is_transaction_local() {
+        let (store, identity) = tests::fixture().await;
+        let nodes = [identity.node_id.clone()];
+        let context = serde_json::json!({"nodes": nodes});
+        let request = tests::query("SELECT 1");
+        for (uses_tool_calls, expected) in [(false, "on"), (true, "off"), (false, "on")] {
+            // Inspect the executor's setting with trusted test-only SQL. External
+            // queries still pass the ordinary function and relation allowlist.
+            let checked = CheckedQuery {
+                sql: "SELECT current_setting('enable_mergejoin') AS setting".into(),
+                parameters: Vec::new(),
+                uses_tool_calls,
+            };
+            let result = store
+                .execute_analysis(&identity.group_id, &nodes, &context, &request, &checked)
+                .await
+                .unwrap();
+            assert_eq!(result.rows, vec![vec![Scalar::Text(expected.into())]]);
+        }
+        store.retire(&identity).await.unwrap();
     }
 }

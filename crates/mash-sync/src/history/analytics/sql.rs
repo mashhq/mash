@@ -32,6 +32,7 @@ pub const TABLES: [&str; 7] = [
 pub struct CheckedQuery {
     pub sql: String,
     pub parameters: Vec<String>,
+    pub uses_tool_calls: bool,
 }
 
 pub fn check(sql: &str, parameter_names: &[String]) -> Result<CheckedQuery, AppError> {
@@ -58,6 +59,7 @@ pub fn check(sql: &str, parameter_names: &[String]) -> Result<CheckedQuery, AppE
         ctes: BTreeMap::new(),
         parameters: parameter_names,
         used_parameters: Vec::new(),
+        uses_tool_calls: false,
     };
     if let ControlFlow::Break(error) = statements.visit(&mut guard) {
         return Err(error);
@@ -68,6 +70,7 @@ pub fn check(sql: &str, parameter_names: &[String]) -> Result<CheckedQuery, AppE
     Ok(CheckedQuery {
         sql: statements[0].to_string(),
         parameters: guard.used_parameters,
+        uses_tool_calls: guard.uses_tool_calls,
     })
 }
 
@@ -101,6 +104,7 @@ struct Guard<'a> {
     ctes: BTreeMap<String, String>,
     parameters: &'a [String],
     used_parameters: Vec<String>,
+    uses_tool_calls: bool,
 }
 
 impl VisitorMut for Guard<'_> {
@@ -181,6 +185,7 @@ impl VisitorMut for Guard<'_> {
                     Err(error) => return ControlFlow::Break(error),
                 };
                 let mapped = if TABLES.contains(&original.as_str()) {
+                    self.uses_tool_calls |= original == "tool_calls";
                     format!("mash_query_data_{original}")
                 } else if let Some(mapped) = self.ctes.get(&original) {
                     mapped.clone()

@@ -47,6 +47,9 @@ and asks for permission before sending selected excerpts.
 
 ## Start with a useful question
 
+- **Usage** links daily prompting, agent comparisons, machine usage and session
+  durations. Its question selector also shows model usage, response length,
+  recorded turn spans and measured tool durations.
 - **Activity** charts conversations and messages by week, agent, project or
   machine.
 - **Themes** shows recurring subjects over time and groups related chats or
@@ -71,6 +74,35 @@ interpretation. You can also ask for a SQL draft, inspect it and run it yourself
 For a repeated instruction worth keeping, **Prepare memory** creates an editable
 handoff to `/mash:save-memory`. **Draft skill** lets you review and download a
 `SKILL.md` file with the supporting evidence.
+
+## Explore linked usage charts
+
+Open **Insights → Usage** and choose a question. Start with the last 30 days,
+or use **Filters** to choose dates, a project, an agent or a machine. Dates use
+UTC. Click an agent bar or an agent–machine cell to filter the view. Drag across
+the daily chart to select whole days. **Inspect chart values** provides the same
+choices with keyboard buttons. Clear an individual filter or use **Reset filters**
+to return to the last 30 days across machines.
+
+Use **Show conversations** to open the latest 100 conversations contributing to
+the selected question. **Data and query** shows the SQL, source revisions and
+coverage. History changes clear affected results until you refresh.
+
+| Question | Measurement |
+| --- | --- |
+| Prompting | User messages containing dialogue, counted by message date |
+| Models | Assistant dialogue messages grouped by their recorded model, including an unknown-model category |
+| Response length | Mean dialogue characters per assistant response |
+| Turn duration | Mean and 95th-percentile span between a turn's recorded first and last timestamps |
+| Sessions | Distribution of event spans within each chat, split after inactivity gaps longer than 30 minutes |
+| Slow tools | Mean and 95th-percentile measured tool duration, grouped by project and tool |
+
+Session spans are clipped to the selected period and include pauses between
+events. A session with one event has a zero-minute span. Turn spans can include
+waiting between messages. Tool timings use recorded measurements where available.
+Missing timestamps, unknown model identifiers and partial history are identified
+in the results. The charts describe indexed history, with coverage depending on
+what each agent recorded and which histories you indexed.
 
 ## Explore and save
 
