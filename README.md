@@ -86,9 +86,11 @@ in one searchable place, and an agent that remembers your decisions.
 
 Install Docker with Compose, then follow the
 [Compose setup](deployment/compose/README.md) to start Mash, PostgreSQL with
-TimescaleDB, and Qdrant together. It requires a Linux `mash-server` binary
-matching the Docker host. The guide covers credentials, persistent volumes and health
-checks. You can also use an existing Mash service on your private network.
+TimescaleDB, Qdrant and the Insights runtime together. Releases after 0.3.3
+publish a service bundle whose `install.sh` generates the credentials and
+starts everything from published images. The guide also covers building from
+source, persistent volumes and health checks. You can also use an existing
+Mash service on your private network.
 
 Add the service address, machine identity and token to your
 [Mash configuration](docs/local-search.md#connect-this-computer) before

@@ -439,10 +439,16 @@ check +targets:
 fleet operation +targets:
     cd "$(bash tools/worktree.sh deploy-tree)" && bash tools/fleet.sh "$@"
 
-# Validate the local PostgreSQL, Qdrant and Mash Compose configuration
+# Validate the Compose configuration, the service bundle and its installer
 [group('deploy')]
 compose-check:
     uv run --no-project python deployment/compose/test_compose.py
+
+# Pack the service bundle a release publishes (compose.yaml, server.toml, install.sh)
+[group('deploy')]
+[positional-arguments]
+service-bundle version output:
+    bash tools/service-bundle.sh "$1" "$2"
 
 # Boot and restart a disposable Compose stack using an explicitly built Linux binary
 [group('deploy')]

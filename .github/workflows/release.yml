@@ -1,6 +1,8 @@
 name: Release
 
-# Tagging vX.Y.Z publishes prebuilt binaries for the commit CI validated.
+# Tagging vX.Y.Z publishes prebuilt binaries for the commit CI validated,
+# with the service's two images (ghcr.io/mashhq/mash-server and
+# mash-insights) and the service bundle that runs them.
 # This repository's Scoop bucket (bucket/mash.json on main) is updated by
 # tools/release.sh afterwards, through the merge queue.
 # Each other package channel is updated when its credential is configured, and
@@ -249,8 +251,102 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The service bundle: the Compose file, the server's starter configuration
+  # and install.sh, packed so that a person runs the Mash service without
+  # this repository (tools/service-bundle.sh). It is attested and published
+  # with the archives, under a name with no version in it, so
+  # releases/latest/download/mash-service.tar.gz is always the newest.
+  bundle:
+    needs: validated
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - name: Pack the service bundle
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          bash tools/service-bundle.sh "$version" packaged
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: mash-service-bundle
+          path: packaged/mash-service.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  # The two images the service bundle runs, for each Linux architecture: the
+  # server, from the very binary this release's archive holds, and the
+  # Insights runtime, from the insights package at the released commit. Each
+  # is pushed under the version and its architecture; the next job joins the
+  # two architectures under the version alone, which is what install.sh names.
+  images:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            target: x86_64-unknown-linux-gnu
+            runner: ubuntu-latest
+          - arch: arm64
+            target: aarch64-unknown-linux-gnu
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      ARCH: ${{ matrix.arch }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: mash-${{ matrix.target }}
+          path: dist
+      - name: Take the server from this release's archive
+        run: |
+          mkdir -p deployment/compose/bin
+          tar -xzf "dist/mash-$TARGET.tar.gz" -C deployment/compose/bin mash-server
+          deployment/compose/bin/mash-server --version
+      - name: Build and push the images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          labels=(
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+            --label "org.opencontainers.image.version=$version"
+            --label "org.opencontainers.image.revision=$GITHUB_SHA"
+          )
+          docker build "${labels[@]}" --tag "$registry/mash-server:$version-$ARCH" deployment/compose
+          docker build "${labels[@]}" --tag "$registry/mash-insights:$version-$ARCH" \
+            --file deployment/compose/insights.Dockerfile --build-context insights=insights \
+            deployment/compose
+          docker push "$registry/mash-server:$version-$ARCH"
+          docker push "$registry/mash-insights:$version-$ARCH"
+
+  image-manifests:
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Join the architectures under the release's version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for image in mash-server mash-insights; do
+            docker buildx imagetools create --tag "$registry/$image:$version" \
+              "$registry/$image:$version-amd64" "$registry/$image:$version-arm64"
+            docker buildx imagetools inspect "$registry/$image:$version"
+          done
+
   provenance:
-    needs: [build, desktop]
+    needs: [build, desktop, bundle]
     # Branch dispatches exercise attestation on real builds. Only a tag push
     # can create attestations against a release tag.
     if: github.event_name == 'push' || startsWith(github.ref, 'refs/heads/')
@@ -271,7 +367,8 @@ jobs:
           subject-path: dist/mash-*
 
   publish:
-    needs: provenance
+    # The bundle names this release's images, so they exist before it is published.
+    needs: [provenance, image-manifests]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

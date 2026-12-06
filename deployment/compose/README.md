@@ -14,7 +14,39 @@ source-available Timescale License, which permits self-hosted internal use
 without a license fee and places conditions on redistribution and hosted
 database services. [Timescale License](https://github.com/timescale/timescaledb/blob/main/tsl/LICENSE-TIMESCALE)
 
-## Prepare the server
+## Install from a release
+
+Releases after 0.3.3 publish a service bundle and the two Mash images it runs,
+so this needs Docker with Compose and nothing else. Download the bundle,
+unpack it where the service should live, and run its installer.
+
+```bash
+curl -fLO https://github.com/mashhq/mash/releases/latest/download/mash-service.tar.gz
+tar -xzf mash-service.tar.gz
+cd mash-service
+./install.sh
+```
+
+`install.sh` checks Docker, Compose, the processor architecture, memory and
+disk, then writes `.env` with four freshly generated credentials and the
+release's image names. It starts the stack and waits until every service is
+healthy. The first start downloads about 4 GiB of images. It ends by printing
+what `mash init` asks for. `./install.sh --check` runs only the checks and
+changes nothing.
+
+To verify the download first, compare it with the release's `SHA256SUMS`.
+[Verify the checksum](../../docs/downloads.md#verify-the-checksum)
+
+To upgrade, unpack a newer bundle over the same directory and run
+`./install.sh` again. It keeps `.env` and every data volume, and moves the
+service to that release's images. Keep the `mash` command on each computer at
+the same release as the service. Back up first:
+[back up and restore PostgreSQL](#back-up-and-restore-postgresql).
+
+The rest of this guide applies to both ways of installing. In a bundle,
+leave out `-f compose.build.yaml` and `--build` from its commands.
+
+## Build from source
 
 Install Docker with Compose. Place a Linux `mash-server` binary matching the
 Docker host's architecture at `deployment/compose/bin/mash-server`.
@@ -30,8 +62,9 @@ chmod 600 .env
 ```
 
 If your build uses `CARGO_TARGET_DIR`, copy the binary from that directory's
-`release` folder instead. This Compose directory builds a local container image
-from that binary.
+`release` folder instead. `compose.build.yaml` builds the server's image from
+that binary and the Insights image from the `insights` package, under the
+image names `.env` gives.
 
 Run `openssl rand -hex 32` four times and put the results in `.env`, one each
 for `MASH_POSTGRES_PASSWORD`, `MASH_ANALYTICS_POSTGRES_PASSWORD`,
@@ -53,10 +86,10 @@ initialization script runs when a volume is first created. On an existing
 TimescaleDB installation, run `timescaledb-init.sql` as its administrator
 after creating the analytical reader.
 
-## Start Mash
+### Start a source build
 
 ```bash
-docker compose up --build --wait
+docker compose -f compose.yaml -f compose.build.yaml up --build --wait
 ```
 
 When all four services are healthy, Mash is available at
@@ -105,9 +138,7 @@ inside that network. An external PostgreSQL connection should use
 ## The Insights runtime
 
 The `insights` container draws charts and runs the numerical analysis behind
-Insights: themes, related chats and project timelines. It is built from the
-`insights` package in this repository and listens only on the internal
-network. It signs nobody in. Mash signs in each machine, then passes the
+Insights: themes, related chats and project timelines. It listens only on the internal network. It signs nobody in. Mash signs in each machine, then passes the
 machine's request to the runtime with the name of the group whose saved
 reports it may read and change.
 
@@ -137,7 +168,9 @@ enrollment and status files. Added machines and service state survive restarts.
 
 Use `docker compose ps` for health and `docker compose logs mash` for errors.
 For Mash upgrades, back up PostgreSQL and the Mash state volume, replace the
-binary with the intended Linux build, then run `docker compose up --build --wait`.
+binary with the intended Linux build, then run
+`docker compose -f compose.yaml -f compose.build.yaml up --build --wait`.
+An installation from a release upgrades with `./install.sh` instead.
 Keep database major-version upgrades as a separate, planned operation.
 
 The database image is pinned by digest. For a TimescaleDB upgrade, stop Mash,
@@ -207,7 +240,7 @@ services:
 In `server.toml`, set `[views.build] representations = "lexical-and-dense"`.
 To activate that recipe and rebuild retained history, temporarily add
 `--activate-views` and `--replay-views` to the override's `command` list, then
-run `docker compose up --build --wait`. Allow the initial replay to finish.
+start the stack again. Allow the initial replay to finish.
 Check `docker compose logs mash` and `mash status` for readiness. Increase the
 Mash container's memory limit if the installed model requires more than the
 starter allocation.
