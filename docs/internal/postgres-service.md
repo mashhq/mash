@@ -5,17 +5,16 @@ found compatibility failures and slower execution for its tested month aggregate
 Native query simplification has improved machine aggregates through the existing
 protected views and reduced turn-selection cost. The combined implementation has
 passed functional, browser, operational and bounded concurrent-load checks.
-The final load measurement records substantial tail latency under four readers.
+The optimized full workload passes exact results and concurrent-write checks,
+with multi-second tail latency remaining on expensive full-history queries.
 The user has selected PostgreSQL with TimescaleDB for the HTAP deployment.
-The implementation merge is held during full-workload performance and acceptance
-testing. Production cutover requires the source inventory and
-rollback procedure below.
+Production cutover requires the source inventory and rollback procedure below.
 The user's December 5 requirement makes
 database-managed multi-table transactions mandatory.
 
 ## Decision and scope
 
-Mash will use one service-owned PostgreSQL history database with TimescaleDB
+Mash uses one service-owned PostgreSQL history database with TimescaleDB
 and one derived Qdrant search index. Every client uses the authenticated Mash HTTP API. The
 service can run on loopback for one machine or on another machine for several
 clients. A loopback installation works without external networking after its
@@ -23,8 +22,8 @@ dependencies and any selected models are installed.
 
 This is the implementation specification for the user-approved replacement of
 local silver, local gold and SQLite canonical storage. Delivery is tracked in
-Beads epic `mash-4cph`. The existing implementation remains authoritative until
-each affected entry point is converted and verified.
+Beads epic `mash-4cph`. Normal entry points use the service implementation,
+with functional, operational and performance evidence recorded below.
 
 The product vocabulary is **Mash server**, **history database**, **search index**,
 **machines**, **server connection**, and **upload status**. Machine selection
@@ -61,7 +60,7 @@ features are outside this proposed deployment. [Official project](https://github
 The December 6 review evaluated alternatives to the tested `pg_duckdb` release.
 Native PostgreSQL is the measured baseline. Its completed functional and
 operational checks remain evidence for the service foundation. TimescaleDB
-performance qualification continues in `mash-27aq`.
+performance measurements and remaining limits are recorded in `mash-27aq`.
 
 ParadeDB's current `pg_search` adds columnar index execution for supported SQL
 aggregates and joins. Index changes participate in PostgreSQL transactions.
@@ -176,7 +175,8 @@ cascading deletion, rollback, migration fencing and protected analytical reads.
 The protocol gate passed 20 positive models and 41 deliberately broken variants.
 The owned lifecycle test passed graceful restart, process termination, compressed
 history backup/restore and search replay with forgotten history still absent.
-These are Linux tests. The updated Windows extension setup still needs CI evidence.
+These are Linux service tests. Subsequent Windows client CI on `e0db84d3` passed
+both library partitions and the CLI suite on their first attempts.
 
 The analytical role has no permission to execute TimescaleDB extension routines.
 Its transactions disable `timescaledb.enable_sparse_index_bloom` because generated
@@ -344,6 +344,92 @@ acceptance, rollback and COMMIT failures can be distinguished. Each wait holds
 no database transaction or lock. The protocol model covers these unlocked
 states and assumes timer completion. The eight-attempt model and full protocol
 suite pass, including all six retry counterexamples.
+
+### Optimized Hypercore mixed workload
+
+Commit `e0db84d3` completed the same 540-request SDK workload with all answers,
+types, ordering, revisions, coverage and warnings matching the frozen catalogue.
+Every query overlapped an ordinary ingestion or memory request. The existing
+one-cell floating-point allowance was unused. All 27 query/window cells completed
+their 20 observations, and every ordinary write succeeded.
+
+Throughput reached 2.116 requests/s over 255.2 seconds. Overall median/p95 was
+1.342/5.270 seconds, compared with 2.208/14.613 seconds for the initial Hypercore
+implementation and 1.860/6.785 seconds for the native PostgreSQL control.
+The service still used two analytical admissions, four SDK readers, a 4 GiB
+database memory limit and two database CPUs. The same default-feature development
+build profile, workload and frozen inputs were retained.
+
+| Scope | Query | Optimized median / p95 |
+| --- | --- | --- |
+| Week | Prompts by agent | 1.114 / 2.671 s |
+| Week | Agent and machine | 1.038 / 2.540 s |
+| Week | Response verbosity | 1.157 / 2.559 s |
+| Week | Model usage | 1.005 / 2.769 s |
+| Week | Session duration | 0.787 / 1.989 s |
+| Week | Turn duration | 1.415 / 2.880 s |
+| Week | Tool duration | 1.667 / 3.217 s |
+| Week | PostgreSQL mentions | 0.955 / 4.028 s |
+| Week | Daily prompting | 1.357 / 2.977 s |
+| Month | Prompts by agent | 1.106 / 2.611 s |
+| Month | Agent and machine | 1.164 / 3.749 s |
+| Month | Response verbosity | 1.206 / 4.133 s |
+| Month | Model usage | 1.206 / 2.192 s |
+| Month | Session duration | 1.260 / 3.270 s |
+| Month | Turn duration | 1.759 / 2.929 s |
+| Month | Tool duration | 3.018 / 4.630 s |
+| Month | PostgreSQL mentions | 2.011 / 5.305 s |
+| Month | Daily prompting | 0.855 / 3.321 s |
+| Full history | Prompts by agent | 0.870 / 1.943 s |
+| Full history | Agent and machine | 0.907 / 1.609 s |
+| Full history | Response verbosity | 1.258 / 2.627 s |
+| Full history | Model usage | 1.372 / 2.411 s |
+| Full history | Session duration | 1.840 / 2.850 s |
+| Full history | Turn duration | 1.356 / 2.228 s |
+| Full history | Tool duration | 5.122 / 6.175 s |
+| Full history | PostgreSQL mentions | 6.283 / 7.294 s |
+| Full history | Daily prompting | 1.106 / 1.763 s |
+
+Twenty indexing requests completed at 15.141/18.932 seconds median/p95,
+including parsing, uploads and search projection. Eighteen operations of each
+memory kind completed with p95 below 64 ms. The deliberate stale-revision request
+returned the expected conflict. Run lengths and growing-history writer cycle
+counts differ across the three arms.
+
+PostgreSQL's sampled run peak was 3.584 GB. The run added no memory-limit events,
+OOM events, deadlocks or database conflicts. Physical reads fell to 0.335 GB,
+with 5.837 GB written and 6.018 GB of temporary-file output. PostgreSQL consumed
+495.9 CPU-seconds during the 262.7-second resource window and was throttled in
+2,263 of 2,627 CPU periods. The application/readers/writer cgroup peaked at
+171,683,840 bytes. Backend lifetime peaks include previous trials, while sampled
+run peaks remain lower bounds. Client I/O counters remain unavailable.
+
+The proposed 500 ms month-query p95 target remains unmet under this concurrent
+load. Full-history text and tool queries retain multi-second latency.
+This is one measured optimized run following the previous controls, with shared
+host, cache and execution-order limitations. It establishes exact results and
+write progress for the tested workload. It does not establish a general latency
+bound.
+
+Private evidence is under `postgres-hypercore-optimized-20261206`, run
+`b7c3f86fd59149d4947202b2cc2588e1`. Frozen binaries, source commit, input hashes,
+resource time series and exact comparisons are retained. The local Optuna trial
+and MLflow run record the completed comparison. Local `validate-dev` passed all
+1,253 main tests, documentation tests, Clippy, generated contracts and deployment
+fixtures. Exact-head Linux, Windows and native backend CI tests passed without
+test retries.
+
+The subsequent analytical-memory comparison retains the 4 MiB default. All 30
+observations passed exact wire and decoded-answer comparisons. Raising workspace
+to 32 MiB changed month-tool median from 1.443 to 1.333 seconds, full-history
+tools from 3.138 to 3.365 seconds, and full-history text from 3.848 to 4.003
+seconds. Month-tool spills disappeared, while the full-history tool plan chose
+larger hash inputs and consumed more CPU. Text spilled in neither arm. The
+three alternating repetitions per cell support retaining the measured default.
+This diagnostic covers protected SQL execution with one reader, excluding SDK
+transport and the separate provenance/warning queries. Its complete evidence
+and resource limits are under `hypercore-work-mem-20261206`, run
+`f3abbfb4cac4421aaaa69faccb2d6962`. It changed no production code or global setting.
 
 ### Hypercore integration sequence
 
