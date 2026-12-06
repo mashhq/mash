@@ -1,4 +1,8 @@
 //! Service-side analytical SQL over scoped canonical logical views.
+pub mod builder;
+#[cfg(test)]
+mod builder_budget_tests;
+mod builder_execution;
 #[cfg(test)]
 mod continuity_tests;
 mod dataset;
@@ -35,6 +39,7 @@ mod tests;
 #[cfg(test)]
 mod turn_scope_tests;
 mod types;
+pub use builder_execution::{BuilderResponse, BuilderTiming, bound_result_rows, encoded_size};
 pub use dataset::*;
 pub use mash_silver::tool_activity::{DurationStatus, PairingStatus, ToolCall};
 pub use schema::schema;

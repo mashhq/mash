@@ -5,6 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from mash.insights import AnalysisScope, AnalyticsError, Limits, connect
+from mash.insights.builder_result import BuilderResponse, Timing
 from mash.insights.models import Chat, Message, QueryRequest
 from mash.insights.schema import describe_schema
 from mash.insights.service import Revision
@@ -175,7 +176,7 @@ def test_incompatible_response_is_typed(monkeypatch):
     assert error.value.code == "invalid_response"
 
 
-def test_activity_sessions_uses_postgresql_and_consistent_coverage(
+def test_activity_sessions_uses_builder_and_consistent_coverage(
     monkeypatch, result_fixture
 ):
     calls = []
@@ -184,21 +185,43 @@ def test_activity_sessions_uses_postgresql_and_consistent_coverage(
         query = orjson.loads(payload)
         calls.append(query)
         if len(calls) == 1:
-            assert "extract(epoch FROM" in query["sql"]
-            assert "c.node AS machine" in query["sql"]
-            assert "c.source_id = s.source_id AND c.id = s.chat_id" in query["sql"]
-            assert "JOIN sources" not in query["sql"]
-            assert query["parameters"] == {"idle_minutes": 30.0}
+            assert query["operation"] == "builder_query"
+            assert query["request"]["grain"] == "sessions"
+            assert query["request"]["session"] == {"idle_minutes": 0.5}
+            assert query["request"]["select"] == [
+                "source_id",
+                "chat_id",
+                "session_number",
+                "started_at",
+                "ended_at",
+                "elapsed_minutes",
+                "message_count",
+                "agent",
+                "project",
+                "machine",
+            ]
+            assert query["request"]["order_by"] == [
+                {"field": field, "direction": "asc"}
+                for field in ("source_id", "chat_id", "session_number")
+            ]
             return (
-                result_fixture([("elapsed_minutes", "NUMERIC")], [["1.5"]])
+                BuilderResponse(
+                    version=1,
+                    result=result_fixture([("elapsed_minutes", "FLOAT8")], [[1.5]]),
+                    timing_ms=Timing(queue=0.0, database=1.0, total=2.0),
+                    advice=[],
+                )
                 .model_dump_json()
                 .encode()
             )
+        assert query["sql"] == (
+            "SELECT count(*) AS missing FROM messages WHERE created_at IS NULL"
+        )
         return result_fixture([("missing", "BIGINT")], [[2]]).model_dump_json().encode()
 
     monkeypatch.setattr("mash.insights.source.invoke", invoke)
-    result = connect().activity_sessions()
-    assert result.rows == [["1.5"]]
+    result = connect().activity_sessions(idle_minutes=0.5)
+    assert result.rows == [[1.5]]
     assert "Excluded 2 messages" in result.warnings[-1]
 
 
@@ -210,6 +233,17 @@ def test_activity_sessions_rejects_mixed_revisions(monkeypatch, result_fixture):
         count += 1
         result = result_fixture([("n", "BIGINT")], [[0]])
         result.provenance.source_revision = str(count)
+        if count == 1:
+            return (
+                BuilderResponse(
+                    version=1,
+                    result=result,
+                    timing_ms=Timing(queue=0.0, database=1.0, total=2.0),
+                    advice=[],
+                )
+                .model_dump_json()
+                .encode()
+            )
         return result.model_dump_json().encode()
 
     monkeypatch.setattr("mash.insights.source.invoke", invoke)

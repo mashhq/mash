@@ -65,6 +65,22 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route("/v1/analytics/schema", get(super::analytics::schema))
         .api_route("/v1/analytics/query", post(super::analytics::query))
         .api_route("/v1/analytics/runtime", post(super::insights::run))
+        .api_route(
+            "/v1/analytics/builder/catalog",
+            get(super::analytics::builder_catalog),
+        )
+        .api_route(
+            "/v1/analytics/builder/inspect",
+            post_with(super::analytics::builder_inspect, |operation| {
+                operation.input::<Json<mash_app::analytics::builder::Request>>()
+            }),
+        )
+        .api_route(
+            "/v1/analytics/builder/query",
+            post_with(super::analytics::builder_query, |operation| {
+                operation.input::<Json<mash_app::analytics::builder::Request>>()
+            }),
+        )
         .api_route("/v1/fingerprints", get(fingerprints))
         .api_route("/v1/attachments", post(attachments::list))
         .api_route("/v1/attachment", post(attachments::get))

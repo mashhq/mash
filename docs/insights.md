@@ -102,7 +102,9 @@ to return to the last 30 days across machines.
 
 Use **Show conversations** to open the latest 100 conversations contributing to
 the selected question. **Data and query** shows the SQL, source revisions and
-coverage. History changes clear affected results until you refresh.
+coverage, service timings and query advice. Usage compiles its questions through
+the same analytical builder available to Python and agent tools. History changes
+clear affected results until you refresh.
 
 | Question | Measurement |
 | --- | --- |
@@ -159,29 +161,45 @@ Add the package from your checkout to your own Python project.
 uv add /path/to/mash/insights
 ```
 
-Run the same analytical query from a script or notebook.
+Compose a query from named measures in a script or notebook. The Mash service
+validates the request and compiles parameterized PostgreSQL SQL with SeaQuery.
 
 ```python
 from mash import insights
 
 with insights.connect() as mash:
-    activity = mash.sql(
-        """
-        SELECT agent, count(*) AS conversations
-        FROM chats
-        WHERE started_at >= $since::TIMESTAMPTZ
-        GROUP BY agent
-        ORDER BY conversations DESC
-        """,
-        params={"since": "2026-01-01T00:00:00Z"},
+    query = (
+        mash.query()
+        .measure("prompts")
+        .between("2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z")
+        .group_by("agent")
+        .share("percent", "prompts", scale=100)
+        .order_by("prompts", descending=True)
     )
+    inspection = query.inspect()
+    print(inspection.query.sql)
+    activity = query.run()
+    print(activity.metadata.timing_ms)
 
-chart = activity.chart(kind="bar", x="agent", y="conversations")
+chart = activity.chart(kind="bar", x="agent", y="prompts")
 chart.save("activity.svg")
 chart.save("activity.png")
 chart.save("activity.html")
 activity.save_csv("activity.csv")
 ```
+
+Use `mash.builder_catalog()` for discoverable definitions, fields, units and worked
+examples. Builder methods return independent queries. Connection scope and
+query scope intersect, and dates include the start and exclude the end.
+`query.run()` returns the usual chart/export result with additional
+`metadata.timing_ms` and `metadata.advice`. Continue using `mash.sql(sql,
+params=...)` for queries written directly against the logical views.
+
+Named measures cover prompts, model usage, response characters, recorded turn
+spans, session counts and measured tool runtimes. Custom aggregates, per-measure
+filters, time buckets, duration bins and arithmetic expressions support additional
+questions. Discover valid fields for the chosen row grain before composing a
+request. The [SDK reference](../insights/README.md) includes more examples.
 
 Altair builds the Vega-Lite charts shared by Python and the dashboard. Word
 clouds use native Vega. The HTML chart works offline. Exports include their
@@ -209,6 +227,36 @@ SQL runs directly on authorized, masked PostgreSQL views. The server applies
 scope, read-only execution and result limits before returning bounded rows.
 The SDK uses your Mash service credential. `mash.tables()` and
 `mash.describe()` expose the versioned logical schema.
+
+### SQL access and limits
+
+`mash.sql()` accepts one read-only query over the documented views and approved
+functions. The service validates its syntax and complexity, binds parameter
+values, and executes through a separate restricted PostgreSQL login. Database
+views enforce the caller's authorized group and machines using transaction-bound
+authorization. Queries have execution deadlines, row and byte caps, and bounded
+concurrency. The structured builder uses this same execution boundary.
+
+An authorized query can return sensitive history within its scope. Expensive
+queries consume database resources until they finish or reach their limit.
+Choose a scope matching the question and inspect coverage before sharing results.
+
+### Query from an agent
+
+Ask your agent to use `/mash:analyze`. It starts with
+`describe_analytics_builder`, whose catalogue includes executable examples.
+`inspect_analytics_query` returns generated SQL, bound values, measure meanings
+and static advice. `query_analytics_builder` executes the same request and can
+attach a chart. The [worked agent queries](../plugins/mash/skills/analyze/references/queries.md)
+show prompting shares, agent–machine rankings, model usage, response lengths,
+session distributions, slow tools and time trends.
+
+Agents should check truncation, missing measurements and source revisions before
+answering. `timing_ms.queue` measures admission wait. `database` includes database
+session acquisition, preparation, provenance, execution and decoding. `total`
+also includes compilation and excludes transport and chart rendering. Static
+advice identifies potentially expensive operations such as exact percentiles,
+text filters and session windows. Execution timings measure the completed request.
 
 ### Select history before loading it
 

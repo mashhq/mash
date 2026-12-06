@@ -31,6 +31,9 @@ pub enum Request {
     Status,
     Schema,
     Query(Query),
+    BuilderCatalog,
+    BuilderInspect(Box<crate::analytics::builder::Request>),
+    BuilderQuery(Box<super::builder::Query>),
     Report {
         nodes: Option<Vec<String>>,
         request: super::reports::Action,
@@ -48,6 +51,9 @@ pub enum Response {
     Status(Status),
     Schema(Schema),
     Query(Box<ResultSet>),
+    BuilderCatalog(crate::analytics::builder::Catalog),
+    BuilderInspect(Box<crate::analytics::builder::Inspection>),
+    BuilderQuery(Box<super::builder::Response>),
     Report(Box<super::reports::Reports>),
 }
 

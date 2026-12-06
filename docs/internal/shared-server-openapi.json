@@ -165,6 +165,1074 @@
         ],
         "type": "object"
       },
+      "AnalyticsBuilderAdvice": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderAggregate": {
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "type": "string"
+          },
+          "field": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsBuilderFilter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "op": {
+            "$ref": "#/components/schemas/AnalyticsBuilderAggregateOp"
+          },
+          "percentile": {
+            "default": null,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "alias"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderAggregateOp": {
+        "enum": [
+          "count",
+          "count_distinct",
+          "sum",
+          "mean",
+          "min",
+          "max",
+          "percentile"
+        ],
+        "type": "string"
+      },
+      "AnalyticsBuilderArithmetic": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "op": {
+                "const": "alias",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "name"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "op": {
+                "const": "total",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "name"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "literal",
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/components/schemas/Scalar"
+              }
+            },
+            "required": [
+              "op",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "left": {
+                "$ref": "#/components/schemas/AnalyticsBuilderArithmetic"
+              },
+              "op": {
+                "const": "add",
+                "type": "string"
+              },
+              "right": {
+                "$ref": "#/components/schemas/AnalyticsBuilderArithmetic"
+              }
+            },
+            "required": [
+              "op",
+              "left",
+              "right"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "left": {
+                "$ref": "#/components/schemas/AnalyticsBuilderArithmetic"
+              },
+              "op": {
+                "const": "subtract",
+                "type": "string"
+              },
+              "right": {
+                "$ref": "#/components/schemas/AnalyticsBuilderArithmetic"
+              }
+            },
+            "required": [
+              "op",
+              "left",
+              "right"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "left": {
+                "$ref": "#/components/schemas/AnalyticsBuilderArithmetic"
+              },
+              "op": {
+                "const": "multiply",
+                "type": "string"
+              },
+              "right": {
+                "$ref": "#/components/schemas/AnalyticsBuilderArithmetic"
+              }
+            },
+            "required": [
+              "op",
+              "left",
+              "right"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "left": {
+                "$ref": "#/components/schemas/AnalyticsBuilderArithmetic"
+              },
+              "op": {
+                "const": "divide",
+                "type": "string"
+              },
+              "right": {
+                "$ref": "#/components/schemas/AnalyticsBuilderArithmetic"
+              }
+            },
+            "required": [
+              "op",
+              "left",
+              "right"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "AnalyticsBuilderCalculation": {
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "type": "string"
+          },
+          "expression": {
+            "$ref": "#/components/schemas/AnalyticsBuilderArithmetic"
+          }
+        },
+        "required": [
+          "alias",
+          "expression"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "advice": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderAdvice"
+            },
+            "type": "array"
+          },
+          "aggregate_ops": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderAggregateOp"
+            },
+            "type": "array"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderExample"
+            },
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderFieldDefinition"
+            },
+            "type": "array"
+          },
+          "filter_ops": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "grains": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderGrain"
+            },
+            "type": "array"
+          },
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderMeasureDefinition"
+            },
+            "type": "array"
+          },
+          "time_buckets": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderTimeBucket"
+            },
+            "type": "array"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "grains",
+          "fields",
+          "measures",
+          "aggregate_ops",
+          "filter_ops",
+          "time_buckets",
+          "advice",
+          "examples"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderComputedDimension": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "alias": {
+                "type": "string"
+              },
+              "bucket": {
+                "$ref": "#/components/schemas/AnalyticsBuilderTimeBucket"
+              },
+              "field": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "time",
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "field",
+              "bucket",
+              "timezone",
+              "alias"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "alias": {
+                "type": "string"
+              },
+              "boundaries": {
+                "items": {
+                  "format": "int32",
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "field": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "duration",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "field",
+              "boundaries",
+              "alias"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "AnalyticsBuilderDimension": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/components/schemas/AnalyticsBuilderComputedDimension"
+          }
+        ]
+      },
+      "AnalyticsBuilderDirection": {
+        "enum": [
+          "asc",
+          "desc"
+        ],
+        "type": "string"
+      },
+      "AnalyticsBuilderEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 100,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "measures": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "AnalyticsBuilderExample": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/AnalyticsBuilderRequest"
+          }
+        },
+        "required": [
+          "question",
+          "request"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderFieldDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "grains": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderGrain"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AnalyticsBuilderFieldKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "grains",
+          "unit",
+          "description"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderFieldKind": {
+        "enum": [
+          "text",
+          "boolean",
+          "integer",
+          "number",
+          "timestamp"
+        ],
+        "type": "string"
+      },
+      "AnalyticsBuilderFilter": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "const": "eq",
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/components/schemas/Scalar"
+              }
+            },
+            "required": [
+              "op",
+              "field",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "const": "ne",
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/components/schemas/Scalar"
+              }
+            },
+            "required": [
+              "op",
+              "field",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "const": "lt",
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/components/schemas/Scalar"
+              }
+            },
+            "required": [
+              "op",
+              "field",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "const": "lte",
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/components/schemas/Scalar"
+              }
+            },
+            "required": [
+              "op",
+              "field",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "const": "gt",
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/components/schemas/Scalar"
+              }
+            },
+            "required": [
+              "op",
+              "field",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "const": "gte",
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/components/schemas/Scalar"
+              }
+            },
+            "required": [
+              "op",
+              "field",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "const": "in",
+                "type": "string"
+              },
+              "values": {
+                "items": {
+                  "$ref": "#/components/schemas/Scalar"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "op",
+              "field",
+              "values"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "const": "not_in",
+                "type": "string"
+              },
+              "values": {
+                "items": {
+                  "$ref": "#/components/schemas/Scalar"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "op",
+              "field",
+              "values"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "const": "is_null",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "field"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "const": "is_not_null",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "field"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "case_sensitive": {
+                "default": false,
+                "type": "boolean"
+              },
+              "field": {
+                "type": "string"
+              },
+              "op": {
+                "const": "contains",
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "field",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "filters": {
+                "items": {
+                  "$ref": "#/components/schemas/AnalyticsBuilderFilter"
+                },
+                "type": "array"
+              },
+              "op": {
+                "const": "and",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "filters"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "filters": {
+                "items": {
+                  "$ref": "#/components/schemas/AnalyticsBuilderFilter"
+                },
+                "type": "array"
+              },
+              "op": {
+                "const": "or",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "filters"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "filter": {
+                "$ref": "#/components/schemas/AnalyticsBuilderFilter"
+              },
+              "op": {
+                "const": "not",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "filter"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "AnalyticsBuilderGrain": {
+        "enum": [
+          "chats",
+          "messages",
+          "turns",
+          "tool_calls",
+          "sessions"
+        ],
+        "type": "string"
+      },
+      "AnalyticsBuilderInspection": {
+        "additionalProperties": false,
+        "properties": {
+          "advice": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderAdvice"
+            },
+            "type": "array"
+          },
+          "grain": {
+            "$ref": "#/components/schemas/AnalyticsBuilderGrain"
+          },
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderResolvedMeasure"
+            },
+            "type": "array"
+          },
+          "query": {
+            "$ref": "#/components/schemas/Query"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "query",
+          "grain",
+          "measures",
+          "advice"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderMeasure": {
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsBuilderFilter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderMeasureDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "grain": {
+            "$ref": "#/components/schemas/AnalyticsBuilderGrain"
+          },
+          "missing_data": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "grain",
+          "unit",
+          "description",
+          "missing_data"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsBuilderDirection"
+              }
+            ],
+            "default": "asc"
+          },
+          "field": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderAggregate"
+            },
+            "type": "array"
+          },
+          "calculations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderCalculation"
+            },
+            "type": "array"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsBuilderEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsBuilderFilter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "grain": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsBuilderGrain"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "group_by": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderDimension"
+            },
+            "type": "array"
+          },
+          "having": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsBuilderFilter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "limit": {
+            "default": null,
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "limits": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              }
+            ],
+            "default": {
+              "max_bytes": 1000000,
+              "max_rows": 1000,
+              "timeout_ms": 10000
+            }
+          },
+          "measures": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderMeasure"
+            },
+            "type": "array"
+          },
+          "nodes": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "order_by": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderOrder"
+            },
+            "type": "array"
+          },
+          "select": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryScope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsBuilderSession"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderResolvedMeasure": {
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "alias",
+          "unit",
+          "description"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderSession": {
+        "additionalProperties": false,
+        "properties": {
+          "idle_minutes": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "idle_minutes"
+        ],
+        "type": "object"
+      },
+      "AnalyticsBuilderTimeBucket": {
+        "enum": [
+          "day",
+          "week",
+          "month"
+        ],
+        "type": "string"
+      },
       "Artifacts": {
         "properties": {
           "dense": {
@@ -361,6 +1429,61 @@
             "$ref": "#/components/schemas/TextPreparation"
           }
         },
+        "type": "object"
+      },
+      "BuilderResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "advice": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBuilderAdvice"
+            },
+            "type": "array"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ResultSet"
+          },
+          "timing_ms": {
+            "$ref": "#/components/schemas/BuilderTiming"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "result",
+          "timing_ms",
+          "advice"
+        ],
+        "type": "object"
+      },
+      "BuilderTiming": {
+        "additionalProperties": false,
+        "properties": {
+          "database": {
+            "description": "Milliseconds acquiring a database session, preparing, executing and\ndecoding the bounded result, and completing the read-only transaction.",
+            "format": "double",
+            "type": "number"
+          },
+          "queue": {
+            "description": "Milliseconds waiting for the service's analytical admission semaphore.",
+            "format": "double",
+            "type": "number"
+          },
+          "total": {
+            "description": "Server compilation and execution milliseconds, excluding HTTP transit\nand final response serialization.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "queue",
+          "database",
+          "total"
+        ],
         "type": "object"
       },
       "Candidates": {
@@ -5980,6 +7103,134 @@
               }
             },
             "description": "A new join string, shown once."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/analytics/builder/catalog": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsBuilderCatalog"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/v1/analytics/builder/inspect": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsBuilderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsBuilderInspection"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/analytics/builder/query": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsBuilderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuilderResponse"
+                }
+              }
+            },
+            "description": ""
           },
           "400": {
             "content": {

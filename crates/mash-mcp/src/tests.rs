@@ -3,6 +3,7 @@ use crate::test_support::create_valid_model_marker as install_test_marker;
 use rmcp::model::CallToolRequestParams;
 use serde_json::json;
 
+mod analytics_builder;
 mod attachments;
 mod chats;
 mod coverage;
@@ -365,7 +366,7 @@ fn the_lean_set_offers_only_tools_that_find_and_read() {
         size(&lean),
         size(&all)
     );
-    assert_eq!(all.len(), 25);
+    assert_eq!(all.len(), 28);
 }
 
 mod discovery;

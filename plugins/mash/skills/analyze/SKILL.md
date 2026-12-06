@@ -1,14 +1,17 @@
 ---
 name: analyze
-description: Analyse indexed agent history with Mash Insights SQL, themes, related-chat groups, evidence and charts. Use /mash:analyze or ask for activity trends, counts by agent or project, recurring subjects, groups of similar chats or turns, repeated instructions, or a reproducible analysis of past chats.
+description: Analyse indexed agent history with Mash Insights measures, query builder, SQL, themes, evidence and charts. Use /mash:analyze or ask for activity trends, agent or machine usage, model usage, response length, session durations, slow tools, recurring subjects, groups of similar chats or a reproducible analysis of past chats.
 ---
 
 # Analyze indexed agent history
 
-Use Mash's `describe_analytics`, `query_analytics` and `analyze_history` tools
-when available.
-Hosts may prefix tool names. Read live tool help and the analytical schema
-before composing a query. Use the versioned logical views over canonical history.
+Start with `describe_analytics_builder`. It lists measures, fields, units,
+missing-data semantics and executable examples. Use `query_analytics_builder`
+for structured queries and `inspect_analytics_query` to validate a request and
+see its generated SQL and bound parameters. Hosts may prefix tool names.
+Read live tool help before composing a request. The [worked queries](references/queries.md)
+cover prompt share, agent–machine rankings, model usage, response length,
+session distributions, slow tools and filtered custom aggregates.
 
 Turn the question into a measure, grouping, period and machine selection.
 Use the requested time zone and make date bounds explicit. Choose a reasonable
@@ -17,16 +20,39 @@ configured service's history. Use `nodes` to restrict the authorized machines.
 
 ## Query and verify
 
-Write one read-only SQL query over the documented views. Bind values through
-parameters. Join identities using both `source_id` and the relevant chat,
-message, turn or record ID. Inspect null dates and missing source coverage
-before making claims about totals. Keep the query and its parameters so the
-person can reproduce it.
+Choose named measures when their documented meaning matches the question.
+Group by catalogue fields and put period, project and source selections in
+`selection`. Its timestamps are inclusive-start, exclusive-end epoch
+milliseconds. Set `nodes` for machine authorization scope. Compatible measures
+share a row grain. Use custom aggregates for additional calculations, a
+per-measure `filter` for different populations in one result, and `having` for
+conditions on aggregate aliases. Inspect a new or complex request before running
+it. Unknown names return validation guidance. Correct the request using the
+catalogue and retain the corrected request with the result.
 
-Read `truncated`, warnings and provenance on every response. Increase a bounded
-limit or aggregate in SQL if truncation prevents answering the question. Never
+For SQL outside the builder's vocabulary, use `describe_analytics` followed by
+`query_analytics` over its versioned logical views. Bind values through parameters.
+Join identities using both `source_id` and the relevant chat, message, turn or
+record ID. Keep the SQL and parameters for reproduction.
+
+Read `result.truncated`, warnings and provenance on builder responses. Read the
+same fields at the top level for SQL responses. Increase a bounded
+limit or aggregate further if truncation prevents answering the question. Never
 present returned-row counts as complete totals when rows were truncated.
 Source coverage describes the indexed material available to this query.
+
+For contributing conversations, repeat the builder request with `evidence` and
+the relevant measure aliases. Compare source revisions before treating a later
+lookup as support for an earlier result. Read the canonical messages when the
+answer attributes a decision or explains a trend.
+
+Use `timing_ms` to distinguish admission queue time from database execution.
+Total includes server compilation and execution. Static `advice` describes
+known query costs. Prefer stored metadata fields such as `dialogue_characters`
+for lengths, and filter before grouping. Exact percentiles, text filters and
+session windows can require more work. Keep the requested population and period
+when addressing slow queries. Report measured timings and consult generated SQL
+before drawing conclusions about the bottleneck.
 
 For interpretations, inspect supporting canonical messages with `view` and
 retain their machine and message identity. Exact repeated text is one explicit
@@ -90,7 +116,7 @@ The Python SDK also supports `mash.project_timeline(...)` and
 chart. Include the interval and support thresholds with reproducible results.
 
 Use a chart when it makes the answer easier to understand. Specify the chart's
-type and result-column names through `query_analytics`; the dashboard renders
+type and result-column names through `query_analytics_builder` or `query_analytics`; the dashboard renders
 that specification. For requested standalone files, the optional Mash Insights
 Python SDK can export SVG, PNG, offline HTML and CSV from the same query.
 Say when the host only exposes the chart specification and data.

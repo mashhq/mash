@@ -359,6 +359,36 @@ mod tests;
 
 #[cfg(test)]
 mod contract {
+    #[test]
+    fn analytics_builder_contract_preserves_distinct_query_requests() {
+        let document = super::document();
+        let request = |path: &str| {
+            document["paths"][path]["post"]["requestBody"]["content"]["application/json"]["schema"]
+                ["$ref"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let legacy = request("/v1/query");
+        let sql = request("/v1/analytics/query");
+        let builder = request("/v1/analytics/builder/query");
+        assert_ne!(legacy, builder);
+        assert_ne!(sql, builder);
+        assert_eq!(builder, request("/v1/analytics/builder/inspect"));
+        let schema = |reference: &str| {
+            document
+                .pointer(reference.strip_prefix('#').unwrap())
+                .unwrap()
+        };
+        let legacy_request = schema(&legacy)["properties"]["request"]["$ref"]
+            .as_str()
+            .unwrap();
+        assert!(schema(legacy_request)["properties"].get("target").is_some());
+        assert!(schema(&sql)["properties"].get("sql").is_some());
+        assert!(schema(&builder)["properties"].get("measures").is_some());
+        assert!(schema(&builder)["properties"].get("sql").is_none());
+    }
+
     /// `docs/internal/shared-server-openapi.json` is a reference copy of this
     /// server's API. Rewrite it with `MASH_WRITE_CONTRACT=1` after changing a
     /// route or a type it reads or answers with.
