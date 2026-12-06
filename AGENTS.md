@@ -18,10 +18,10 @@ Use “Mash server”, “history database”, “search index” and machine fi
 product. The dashboard is part of this migration, including setup and Insights.
 Node and server configuration is strict TOML only. Do not add JSON compatibility or conversion.
 Keep the CLI command surface limited to `init`, `index`, `search`, `list-chats`, `view`,
-`status`, `doctor` (read-only: names what is wrong and the repair), `forget`, `query` (read-only), `export`, `import`, `models install`, `start` (sets up, upgrades and starts the Mash
+`status`, `doctor` (read-only: names what is wrong and the repair), `forget`, `query` (read-only), `export`, `import`, `models install`, `services start` (sets up, upgrades and starts the Mash
 service on this computer through Docker or Podman Compose, from the Compose files built
 into the executable, with generated credentials kept in `~/.mash/service`; bound to
-loopback) with its matching `stop` (stops the containers; never deletes data), `uninstall` (a plan unless `--yes`: removes Mash's
+loopback) with its matching `services stop` (stops the containers; never deletes data), `uninstall` (a plan unless `--yes`: removes Mash's
 services, agent connections, index, models and configuration, never the executable,
 the agents' own histories or files in `~/.mash` it did not create), `mcp`, and `dash`
 (the local web dashboard: history is read-only; service management is opt-in),
@@ -73,7 +73,7 @@ address and a generated token in a file private to the user, and exits after
 does not start it again within an hour of a Core ML failure.
 `init` is first-run setup: it writes configuration for detected histories, registers
 Mash with agent CLIs through their own commands, and indexes; it never downloads models
-and never downloads anything. Its interactive wizard may run `start` when the person
+and never downloads anything. Its interactive wizard may run `services start` when the person
 chooses a service on this computer; `init --yes` never starts one. Cursor is the one exception to "their own
 commands", because its CLI has none for either step: `init` itself writes Mash's
 own `mash` entry in `~/.cursor/mcp.json` and the folder

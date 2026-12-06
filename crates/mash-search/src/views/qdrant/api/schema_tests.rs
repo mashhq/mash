@@ -406,7 +406,7 @@ fn default_local_qdrant_start_instruction_works_offline() {
         "http://127.0.0.1:16333",
     ] {
         let text = start_instruction(&endpoint(url).unwrap());
-        assert!(text.contains("`mash start`"), "{text}");
+        assert!(text.contains("`mash services start`"), "{text}");
         assert!(!text.contains("qdrant install"), "{text}");
     }
     let remote = start_instruction(&endpoint("https://qdrant.example:6333").unwrap());

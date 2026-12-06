@@ -1,4 +1,4 @@
-//! `mash start` and `mash stop`: the Mash service on this computer. `start`
+//! `mash services start` and `mash services stop`: the Mash service on this computer. `start`
 //! writes the service's Compose files into Mash's own directory, generates
 //! its credentials once, and has Docker or Podman run the stack: the Mash
 //! server, `PostgreSQL` with `TimescaleDB`, Qdrant and the Insights runtime. The
@@ -52,6 +52,14 @@ const SECRETS: [&str; 4] = [
     TOKEN,
 ];
 /// The first start downloads about 4 GiB of images.
+/// The shortest way to a container runtime with Compose on this system.
+const INSTALL_DOCKER: &str = if cfg!(target_os = "macos") {
+    "Install Docker Desktop with `brew install --cask docker` or from https://docs.docker.com/desktop/, and open it once."
+} else if cfg!(windows) {
+    "Install Docker Desktop with `winget install Docker.DockerDesktop` or from https://docs.docker.com/desktop/, and open it once."
+} else {
+    "Install Docker Engine with its Compose plugin: https://docs.docker.com/engine/install/"
+};
 const START: Duration = Duration::from_mins(30);
 const PROBE: Duration = Duration::from_secs(20);
 
@@ -125,7 +133,7 @@ pub struct StartResponse {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum StopOutcome {
     Stopped,
-    /// `mash start` has not set a service up on this computer.
+    /// `mash services start` has not set a service up on this computer.
     NotInstalled,
 }
 
@@ -136,7 +144,7 @@ pub struct StopResponse {
     pub(crate) directory: Option<PathBuf>,
 }
 
-/// The connection to a service `mash start` set up here, for `mash init` to
+/// The connection to a service `mash services start` set up here, for `mash init` to
 /// offer: its address from the saved settings and the starter machine.
 pub fn local_connection(host: &Host) -> Option<crate::config::SharedConfig> {
     let settings = std::fs::read_to_string(host.directory.join(SETTINGS)).ok()?;
@@ -205,10 +213,16 @@ async fn runtime(host: &Host) -> Result<(Runtime, PathBuf), AppError> {
         }
     }
     Err(AppError::configuration(match installed {
-        None => "The Mash service runs in containers, and neither Docker nor Podman is installed. Install Docker with Compose (https://docs.docker.com/get-docker/), then run `mash start` again.".to_owned(),
+        None => format!(
+            "The Mash service runs in containers, and neither Docker nor Podman is installed. {INSTALL_DOCKER} Then open a new terminal and run `mash services start` again."
+        ),
         Some(runtime) => format!(
-            "{name} is installed but is not answering, or has no Compose. Start {name} (and install its Compose plugin if `{program} compose version` fails), then run `mash start` again.",
-            name = if runtime == Runtime::Docker { "Docker" } else { "Podman" },
+            "{name} is installed but is not answering, or has no Compose. Start {name} (and install its Compose plugin if `{program} compose version` fails), then run `mash services start` again.",
+            name = if runtime == Runtime::Docker {
+                "Docker"
+            } else {
+                "Podman"
+            },
             program = runtime.program(),
         ),
     }))
@@ -234,7 +248,7 @@ fn settings(previous: &str, version: &str) -> Result<String, AppError> {
         std::env::var(variable).unwrap_or_else(|_| format!("{registry}/{name}:{version}"))
     };
     let mut text = format!(
-        "# Written by `mash start` for Mash {version}. Keep this file private.\nMASH_SERVER_IMAGE={}\nMASH_INSIGHTS_IMAGE={}\n",
+        "# Written by `mash services start` for Mash {version}. Keep this file private.\nMASH_SERVER_IMAGE={}\nMASH_INSIGHTS_IMAGE={}\n",
         image("mash-server", "MASH_SERVER_IMAGE"),
         image("mash-insights", "MASH_INSIGHTS_IMAGE"),
     );
@@ -323,7 +337,7 @@ pub async fn start(host: &Host) -> Result<StartResponse, AppError> {
         crate::platform::process::run(&program, &up, &host.directory, true, START).await?;
     if !started.success {
         return Err(AppError::shared(format!(
-            "The Mash service did not start; {program} said why above. If another program uses its port, set MASH_PORT in {settings} and run `mash start` again. Nothing was deleted.",
+            "The Mash service did not start; {program} said why above. If another program uses its port, set MASH_PORT in {settings} and run `mash services start` again. Nothing was deleted.",
             program = runtime.program(),
             settings = host.directory.join(SETTINGS).display(),
         )));
@@ -346,7 +360,7 @@ pub async fn start(host: &Host) -> Result<StartResponse, AppError> {
     })
 }
 
-/// Whether `mash start` has set a service up on this computer.
+/// Whether `mash services start` has set a service up on this computer.
 pub fn installed(host: &Host) -> bool {
     host.directory.join(SETTINGS).exists()
 }

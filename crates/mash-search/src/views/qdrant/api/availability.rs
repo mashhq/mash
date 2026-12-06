@@ -7,13 +7,13 @@ use crate::AppError;
 const START_GUIDE: &str = "https://getmash.io/installation/#start-the-mash-service";
 
 /// How to start Qdrant, readable offline. A plain-HTTP endpoint on this
-/// machine is the Mash service's own Qdrant, which `mash start` runs; any
+/// machine is the Mash service's own Qdrant, which `mash services start` runs; any
 /// other endpoint is a service the user runs.
 pub(crate) fn start_instruction(url: &reqwest::Url) -> &'static str {
     let local = url.scheme() == "http"
         && matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"));
     if local {
-        "Start the Mash service, which runs it, with `mash start`. If you run Qdrant yourself, start that instead and check its HTTP port."
+        "Start the Mash service, which runs it, with `mash services start`. If you run Qdrant yourself, start that instead and check its HTTP port."
     } else {
         "Start the configured Qdrant service and check its HTTP port."
     }

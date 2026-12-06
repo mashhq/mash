@@ -90,15 +90,15 @@ or Podman with Compose first. The install command below starts the service
 for you. With a package manager, run it yourself:
 
 ```bash
-mash start
+mash services start
 ```
 
 It starts Mash, PostgreSQL with TimescaleDB, Qdrant and the Insights runtime,
 reachable from this computer only, and `mash init` connects to it without
 asking for an address. The first start downloads about 4 GiB of images.
-`mash stop` stops the service and keeps your history. `mash start` is in
+`mash services stop` stops the service and keeps your history. `mash services start` is in
 releases after 0.4.0-rc.1.
-[What `mash start` does](docs/local-search.md)
+[What `mash services start` does](docs/local-search.md)
 
 To keep the service on a private server instead, follow the
 [Compose setup](deployment/compose/README.md), then

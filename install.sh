@@ -97,10 +97,10 @@ case ":$PATH:" in
   *) echo "Add $directory to your PATH." ;;
 esac
 quoted_mash=$(printf '%s' "$mash" | sed "s/'/'\\\\''/g")
-# Releases before 0.4 have no `mash start`: they keep history on this computer
+# Releases before 0.4 have no `mash services start`: they keep history on this computer
 # and need only the search service their own `mash qdrant install` sets up.
-if "$mash" start --help >/dev/null 2>&1; then
-  service='start'
+if "$mash" services start --help >/dev/null 2>&1; then
+  service='services start'
   preparing='Starting the Mash service. It needs Docker or Podman, and the first start downloads its images.'
   guide='https://getmash.io/installation/#start-the-mash-service'
 else
@@ -110,7 +110,7 @@ else
 fi
 if [ "$mode" != install ]; then
   echo "$preparing"
-  # shellcheck disable=SC2086 # the two words of `qdrant install` are separate arguments
+  # shellcheck disable=SC2086 # the service command is two words, each its own argument
   "$mash" $service </dev/null >/dev/null || {
     status=$?
     {

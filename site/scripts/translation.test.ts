@@ -144,7 +144,7 @@ describe("documentation translation drafts", () => {
       ),
     });
     expect(output).toContain("**Set up and index without connecting agents**");
-    expect(output).toContain("mash start");
+    expect(output).toContain("mash services start");
     expect(output).toContain("(downloads.md#inspect-the-installer)");
     expect(output).toContain('<span id="uninstall"></span>');
     expect(recordedTranslationRevision(output)).toBe(installation.revision);

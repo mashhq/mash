@@ -132,7 +132,7 @@ impl InitResponse {
     }
 }
 
-/// The service `mash start` set up on this computer, when it has.
+/// The service `mash services start` set up on this computer, when it has.
 fn local_service() -> Option<crate::config::SharedConfig> {
     crate::core::stack::Host::system()
         .ok()
@@ -149,7 +149,7 @@ pub(super) async fn preflight(paths: &Paths, request: &InitRequest) -> Result<()
         plan.choices.shared.clone()
     } else {
         let config_path = paths.config.clone();
-        // A first setup with no connection uses the service `mash start`
+        // A first setup with no connection uses the service `mash services start`
         // runs on this computer, as the saved configuration then will.
         crate::blocking(move || {
             Ok(crate::config::load(config_path.as_deref())?
@@ -161,7 +161,7 @@ pub(super) async fn preflight(paths: &Paths, request: &InitRequest) -> Result<()
     let result = match server {
         Some(server) => crate::shared::freshness(&server).await.map(|_| ()),
         None => Err(AppError::configuration(
-            "No Mash service is set up. Run `mash start` to run one on this computer, or connect to one running elsewhere with `mash init --join <join string>`. See https://getmash.io/installation/",
+            "No Mash service is set up. Run `mash services start` to run one on this computer, or connect to one running elsewhere with `mash init --join <join string>`. See https://getmash.io/installation/",
         )),
     };
     result.map_err(|mut error| {

@@ -4,14 +4,14 @@ param([switch] $Setup, [switch] $Dashboard)
 
 $ErrorActionPreference = 'Stop'
 
-# Releases before 0.4 have no `mash start`: they keep history on this computer
+# Releases before 0.4 have no `mash services start`: they keep history on this computer
 # and need only the search service their own `mash qdrant install` sets up.
 function Get-MashServiceCommand {
     param([string] $Executable)
 
     try {
-        & $Executable start --help *> $null
-        if ($LASTEXITCODE -eq 0) { return @('start') }
+        & $Executable services start --help *> $null
+        if ($LASTEXITCODE -eq 0) { return @('services', 'start') }
     } catch { }
     return @('qdrant', 'install')
 }
@@ -21,7 +21,7 @@ function Start-MashSetup {
 
     $command = if ($Dashboard) { 'dash' } else { 'init' }
     $service = Get-MashServiceCommand -Executable $Executable
-    if ($service[0] -eq 'start') {
+    if ($service[0] -eq 'services') {
         Write-Host 'Starting the Mash service. It needs Docker or Podman, and the first start downloads its images.'
         $guide = 'https://getmash.io/installation/#start-the-mash-service'
     } else {

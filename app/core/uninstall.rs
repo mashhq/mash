@@ -79,7 +79,7 @@ enum Outcome {
 #[schemars(rename = "UninstallServiceKind")]
 #[serde(rename_all = "kebab-case")]
 enum ServiceKind {
-    /// The Mash service `mash start` runs in containers. Its containers are
+    /// The Mash service `mash services start` runs in containers. Its containers are
     /// removed; its history stays in the container runtime's volumes.
     MashService,
     /// The dashboard `mash dash remote` keeps running.

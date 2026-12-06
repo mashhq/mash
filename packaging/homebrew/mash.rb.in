@@ -30,7 +30,7 @@ class Mash < Formula
     <<~EOS
       Start the Mash service (it needs Docker or Podman), then choose which
       histories to read.
-        mash start
+        mash services start
         mash init
       Open the browser dashboard.
         mash dash
