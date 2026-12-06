@@ -20,6 +20,37 @@ uv add ./insights
 
 ## Query and chart
 
+Build an analytical request from the service's shared measures and fields.
+
+```python
+from mash import insights
+
+with insights.connect() as mash:
+    catalog = mash.builder_catalog()
+    print([(measure.name, measure.description) for measure in catalog.measures])
+    report = (
+        mash.query()
+        .measure("prompts")
+        .group_by("agent", "machine")
+        .between("2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z")
+        .order_by("prompts", descending=True)
+    )
+    print(report.inspect().query.sql)
+    activity = report.run()
+
+activity.chart(kind="bar", x="agent", y="prompts", color="machine").save("prompts.svg")
+activity.save_csv("prompts.csv")
+print(activity.metadata.timing_ms)
+```
+
+The service compiles the request and executes it against the authenticated
+selection. `builder_catalog()` describes available measures, fields, row grains,
+operations, units, missing values and example requests. `inspect()` returns
+the compiled logical SQL, parameters, resolved measures and static advice.
+Each fluent method returns an independent builder, so a base query can be reused.
+
+For custom PostgreSQL SQL, use `sql` with named parameters.
+
 ```python
 from mash import insights
 
@@ -52,6 +83,82 @@ therefore contain sensitive history. Install the `dataframes` extra to use
 Bar and stacked-bar charts give each date or timestamp group a discrete position
 in query order. Weekly aggregates display their actual week-start dates. Line
 charts use elapsed time for spacing. Timestamp groups retain their full precision.
+
+### Custom aggregations and filters
+
+Choose a row grain for generic aggregations. The supported grains are `chats`,
+`messages`, `turns`, `tool_calls` and `sessions`. Named measures infer their grain.
+Multiple measures in a request must have compatible grains. Grouping by chat
+metadata uses source-qualified identities in the service.
+
+```python
+from mash.insights import Comparison, Limits
+
+with insights.connect() as mash:
+    result = (
+        mash.query("messages")
+        .aggregate("count", alias="messages")
+        .aggregate(
+            "count",
+            alias="assistant_messages",
+            where=Comparison(op="eq", field="role", value="assistant"),
+        )
+        .group_by("agent", "machine")
+        .ratio("assistant_percent", "assistant_messages", "messages", scale=100)
+        .having(Comparison(op="gte", field="messages", value=10))
+        .order_by("assistant_percent", descending=True)
+        .limit(20)
+        .run(limits=Limits(max_rows=20, timeout_ms=10_000))
+    )
+```
+
+`aggregate` accepts `count`, `count_distinct`, `sum`, `mean`, `min`, `max` and
+`percentile`. Supply a field for operations other than row count, and a
+`percentile` between zero and one for that operation. For example,
+`.aggregate("percentile", "dialogue_characters", alias="p90", percentile=0.9)`
+requests an exact percentile. Distinct identity fields use their source-qualified
+keys. Each measure or aggregate can have its own `where` predicate.
+
+`.where(predicate)` filters the population shared by every aggregate.
+`Comparison` supports `eq`, `ne`, `lt`, `lte`, `gt` and `gte`. `Membership` accepts
+`in` or `not_in` and a list of scalar values. `NullCheck` accepts `is_null` or
+`is_not_null`. `Contains(field="content", value="literal text")` performs literal
+substring matching, with `case_sensitive=True` available. Compose these predicates
+with `all_of`, `any_of` and `negate`.
+
+`.having(predicate)` filters aggregate aliases. `.ratio` divides two aggregate
+aliases and returns null for a zero denominator. For a percentage of all groups,
+use `.share("prompt_percent", "prompts", scale=100)`. Its denominator is the sum
+of the named aggregate after `having` filters and before sorting or top-N limits.
+`.calculate` accepts typed `AliasExpression`, `TotalExpression`,
+`LiteralExpression` and nested `BinaryExpression` values for addition,
+subtraction, multiplication and division. Generic aggregates preserve PostgreSQL
+numeric types and exact string encoding.
+
+Use `.time_bucket("created_at", "day", alias="day", timezone="Europe/Berlin")`
+for calendar grouping in an IANA time zone. Supported buckets are `day`, `week`
+and `month`. `.between(start, end)` accepts timezone-aware ISO strings or Python
+datetimes, with inclusive start and exclusive end. `.scope(AnalysisScope(...))`
+intersects further source, project, agent, chat or turn selections with the
+session's selection. Repeated selections continue to narrow the request.
+
+Session distributions can use `.measure("sessions").session(idle_minutes=30)`
+with `.duration_bins("elapsed_minutes", [0, 5, 15, 30, 60, 120, 240], alias="bin")`.
+The service returns `bin_start` and `bin_end` columns. `activity_sessions()` returns
+the individual session rows described below. `.select(...)` chooses detail fields
+or the final column order for aggregate queries.
+
+`.evidence("measure_alias", limit=100)` requests contributing conversations.
+Compare its result revision with the original result before treating it as
+supporting evidence. Each request reads its own committed service state.
+
+Builder results support the same charts, CSV exports and data frames as SQL
+results. `result.metadata` provides separate builder advice and server timings
+in milliseconds. Queue time measures analytical admission. Database time includes
+connection acquisition, query preparation, decoding and transaction cleanup.
+Total time includes compilation. Static advice identifies potentially costly
+operations. These timings describe the completed request. Charts and report
+serialization retain the ordinary query-result format.
 
 ## Analytical contract
 
