@@ -70,7 +70,7 @@ async fn upgrade_after_writer(old: &HistoryStore, identity: &Identity, url: &str
         serde_json::json!([changed])
     );
     super::hypercore::assert_projection(&current, identity).await;
-    assert_eq!(definitions(&current.pool).await.2, 19);
+    assert_eq!(definitions(&current.pool).await.2, schema_version());
     let marker: String = sqlx::query_scalar("SELECT current_setting('mash.writer_schema')")
         .fetch_one(&mut *cached)
         .await

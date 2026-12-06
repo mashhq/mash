@@ -19,7 +19,8 @@ the race with a machine's first ingestion. Its source mapping and bounds are in
 schema-17 to schema-18 transition and the schema-18 to schema-19 view
 update. Both drain admitted writes before publishing the new statement guard.
 The first creates the projection, while the second retains the projection
-maintained by existing writers. Retained old connections and earlier
+maintained by existing writers. The schema-19 to schema-20 index migration
+repeats the second shape and shares its configuration. Retained old connections and earlier
 transactions that have yet to acquire admission must fail later guarded
 writes. Its source mappings, bounded assumptions and deliberate counterexamples
 are documented in
