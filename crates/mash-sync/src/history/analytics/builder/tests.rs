@@ -25,6 +25,12 @@ fn analytics_builder_recipes_and_catalog_examples_pass_current_guard() {
             checked.uses_tool_calls,
             name == "tools" || name == "tool_evidence"
         );
+        if name == "tool_evidence" {
+            assert_eq!(inspection.query.sql.matches("JOIN \"chats\"").count(), 1);
+            assert!(inspection.query.sql.contains("INNER JOIN \"messages\""));
+            assert!(!inspection.query.sql.contains("LEFT JOIN"));
+            continue;
+        }
         assert!(
             inspection
                 .query
@@ -162,7 +168,7 @@ fn analytics_builder_session_bins_and_rows_preserve_types_and_order() {
         query
             .parameters
             .values()
-            .any(|value| *value == Scalar::Number(30.0))
+            .any(|value| *value == Scalar::Number(0.5))
     );
 }
 

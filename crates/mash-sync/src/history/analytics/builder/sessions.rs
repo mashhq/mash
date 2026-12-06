@@ -37,7 +37,8 @@ pub(super) fn with(idle_minutes: f64) -> WithClause {
         Expr::col("previous_at").is_null().or(fields::epoch(
             Expr::col("created_at").sub(Expr::col("previous_at")),
         )
-        .gt(idle_minutes * 60.0)),
+        .div(60)
+        .gt(idle_minutes)),
         1,
     )
     .finally(0);
