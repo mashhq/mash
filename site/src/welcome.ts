@@ -1,5 +1,5 @@
 /**
- * Starts the welcome page: the plugin's step rail, the surface showcase, Mashy's examples, the
+ * Starts the welcome page: the plugin's step rail, the Insights charts, the surface showcase, Mashy's examples, the
  * light that follows the pointer over its cards, and the page's motion.
  *
  * The motion (`motion.ts`, with GSAP) is fetched here, on this page only and
@@ -7,6 +7,7 @@
  * shown; the stylesheet hides nothing.
  */
 
+import { mountInsights } from "./insights.ts";
 import { mountLit } from "./lit.ts";
 import { mountRails } from "./rails.ts";
 import { mountSurfaces } from "./surfaces.ts";
@@ -16,6 +17,7 @@ import { mountWords } from "./words.ts";
 export function mountWelcome(root: HTMLElement): () => void {
   const chats = [...root.querySelectorAll<HTMLElement>("[data-mashy-chat]")].map(mountMashyChat);
   const showcases = [...root.querySelectorAll<HTMLElement>("[data-surfaces]")].map(mountSurfaces);
+  const charts = [...root.querySelectorAll<HTMLElement>("[data-insights]")].map(mountInsights);
   const rails = mountRails(root);
   const lit = mountLit(root);
   const words = mountWords(root);
@@ -32,7 +34,7 @@ export function mountWelcome(root: HTMLElement): () => void {
   return () => {
     stopped = true;
     stopMotion?.();
-    for (const stop of [...chats, ...showcases, rails, lit, words]) stop();
+    for (const stop of [...chats, ...showcases, ...charts, rails, lit, words]) stop();
     root.classList.remove("reveal");
   };
 }

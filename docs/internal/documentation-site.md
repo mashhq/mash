@@ -116,8 +116,8 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   few seconds after the reader lets it be. It turns
   whatever the reader's motion setting, by James's decision. For a picture the
   visual test sets `data-hold` on the rail, which rests it on its first card.
-- **The plugin band** (`PluginSteps.astro`) is the first band after the
-  agents row, because most people meet Mash through their agents: one made-up story in four step cards
+- **The plugin band** (`PluginSteps.astro`) comes after the Insights bands:
+  one made-up story in four step cards
   of plain chat bubbles. A choice made with Codex, Mash remembering it, and
   Claude Code answering from it days later. It tells what the reader sees,
   never how the plugin finds it: no tool calls, searches or terminals. The
@@ -126,16 +126,31 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   arrow keys, and a `seen` mark that plays a card's picture in once it is on
   screen. Without scripting every picture shows and the rail still scrolls.
 - **The product's picture** (`HeroShot.astro`) stands straight under the hero:
-  the dashboard's overview, photographed from a demo build's made-up history
-  (`site/src/art/dashboard-overview.png`; a phone does not show it), in a window that
-  fades out at its foot. Retake it from a fresh demo build when the overview
-  changes. **The
-  machines band** (`MachinesBand.astro`) follows the showcase and shows three
+  Mash Insights as the dashboard shows it, with its figures and twelve
+  made-up weeks of conversations charted by agent (a phone does not show it),
+  in a window that fades out at its foot. It is drawn in HTML from
+  `site/src/insightData.ts`, not photographed, so it follows the theme and
+  agrees with the Insights band's charts.
+- **The Insights bands** follow the prompts, three of them. `InsightsBand.astro`
+  is a window with five chart names over the chart chosen (stacked bars, a
+  stacked area, range bars, a donut and a heatmap, each a kind the dashboard
+  offers), beside the chats a figure leads back to. The names are radio
+  buttons and the stylesheet shows the checked one's chart, so choosing works
+  without scripting; `site/src/insights.ts` only turns to the next chart every
+  five seconds while the window is on screen, until the reader chooses one,
+  and never for a reader who prefers less motion. Every chart lies in one cell,
+  so the window keeps its height. The charts are `InsightChart.astro`: HTML and
+  a little SVG drawn at build time in the theme's `--chart-N` colours, which
+  are the dashboard's. The band says that Insights installs from a source
+  checkout for now; drop that line when it ships with the downloads.
+  `RepeatsBand.astro` shows the Repeated instructions report put to use (a
+  memory or a skill), and `InsightsWays.astro` the three ways to ask: an agent,
+  SQL in Explore, and Python, with the guide's own examples. For a picture the
+  visual test sets `data-hold` on the chart window, which keeps its first chart.
+- **The machines band** (`MachinesBand.astro`) follows the showcase and shows three
   machines sharing one search through the reader's own server.
 - **Headings by the word**: `site/src/words.ts` wraps each word of a band's
   heading in a span so the heading arrives a word at a time with its band.
-  The hero's picture also carries the quick search panel's photograph
-  (`site/src/art/quick-panel.png`, from the demo's `#/quick`) over its corner.
 - **Lit cards**: a card marked `data-lit` shows a soft butter light under a
   mouse pointer. `site/src/lit.ts` tells the card where the pointer is and
   `Welcome.astro` draws the light; nothing happens on touch.
@@ -167,7 +182,7 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   `site/src/styles/welcome-panels.css`, each exposed as one image named for
   what it shows. On wide screens the copy sits beside the window and the side
   alternates; on narrow screens the copy comes first. The privacy band has no
-  window: under its heading and one lead line are two wide tiles
+  window: under its heading and one lead line are three tiles
   (`PrivacyTiles.astro`), each an icon, a title and a few lines, then the
   link onward; they stack as the screen narrows. Mashy's band has no window
   either: he stands beside the question and his answer in a speech bubble. The performance band shows cards too, for

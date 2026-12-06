@@ -24,6 +24,9 @@ async function play(page: Page): Promise<void> {
 const bands = [
   ["agents", ".mash-agents"],
   ["asks", "#welcome-asks"],
+  ["insights", "#welcome-insights"],
+  ["repeats", "#welcome-repeats"],
+  ["ways", "#welcome-ask"],
   ["plugin", "#welcome-plugin"],
   ["surfaces", "#welcome-surfaces"],
   ["quick-search", "#welcome-shortcuts"],
@@ -184,6 +187,8 @@ test("landing", async ({ page }) => {
   // The showcase changes surface by itself; held, it keeps the surface it shows,
   // so every picture finds the same one.
   await page.locator("[data-surfaces]").evaluate((root) => root.setAttribute("data-hold", ""));
+  // The Insights window turns to the next chart by itself; held, it keeps the first.
+  await page.locator("[data-insights]").evaluate((root) => root.setAttribute("data-hold", ""));
   // The prompts' rail turns by itself; held, it rests on its first card.
   await page
     .locator("#welcome-asks [data-rail]")
