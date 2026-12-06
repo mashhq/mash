@@ -26,6 +26,11 @@ pub(super) async fn run(cli: Cli) -> Result<Response, AppError> {
         let Some(mut draft) = draft else {
             return Ok(Response::InitCancelled { cancelled: true });
         };
+        if draft.start_service {
+            // Nothing is saved yet: a service that cannot start ends setup here.
+            core::stack::start(&core::stack::Host::system()?).await?;
+            draft.start_service = false;
+        }
         let ready = !draft.init.index || services_ready(&draft).await;
         let (decision, init) = crate::blocking(move || {
             let decision = prompts::confirm(&mut draft, ready)?;
@@ -75,6 +80,8 @@ enum Decision {
 struct Draft {
     init: InitRequest,
     shared: Option<config::SharedConfig>,
+    /// The reader chose to run the Mash service on this computer.
+    start_service: bool,
     summary: String,
     quick: bool,
 }

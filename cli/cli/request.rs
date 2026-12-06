@@ -254,6 +254,8 @@ impl Cli {
             Command::Models {
                 command: ModelsCommand::Install,
             } => Operation::ModelsInstall,
+            Command::Start => Operation::ServiceStart,
+            Command::Stop => Operation::ServiceStop,
             Command::Qdrant {
                 command: QdrantCommand::Install,
             } => Operation::QdrantInstall,

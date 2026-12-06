@@ -81,6 +81,9 @@ enum Outcome {
 enum ServiceKind {
     /// The search service `mash qdrant install` set up.
     Qdrant,
+    /// The Mash service `mash start` runs in containers. Its containers are
+    /// removed; its history stays in the container runtime's volumes.
+    MashService,
     /// The dashboard `mash dash remote` keeps running.
     Dashboard,
     /// The `mash index --watch` job `mash-fleet` installed.
@@ -238,6 +241,19 @@ pub(super) async fn run(paths: Paths, request: Request) -> Result<Response, AppE
             });
         }
     }
+    if let Ok(host) = super::stack::Host::system()
+        && super::stack::installed(&host)
+    {
+        services.push(Service {
+            kind: ServiceKind::MashService,
+            name: "mash".to_owned(),
+            outcome: if request.apply {
+                outcome(super::stack::remove(&host).await)
+            } else {
+                Outcome::Planned
+            },
+        });
+    }
     if let Some((layout, port)) = crate::remote::installed() {
         services.push(Service {
             kind: ServiceKind::Dashboard,
@@ -264,7 +280,7 @@ pub(super) async fn run(paths: Paths, request: Request) -> Result<Response, AppE
     });
     kept.push(Kept {
         path: None,
-        reason: "The Mash service retains your history. Its PostgreSQL and Qdrant data volumes are managed with Docker Compose.".to_owned(),
+        reason: "The Mash service's history: its PostgreSQL and Qdrant data are volumes of your container runtime, and its credentials are in ~/.mash/service. `docker compose down --volumes` run in that directory deletes the history for good.".to_owned(),
     });
     if let Some(shared) = shared {
         kept.push(Kept {

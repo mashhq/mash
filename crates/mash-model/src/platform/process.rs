@@ -76,6 +76,57 @@ pub async fn exchange_with_environment(
         .map_err(|_| AppError::usage("runtime process exceeded its time budget"))?
 }
 
+/// How a program run with [`run`] ended.
+pub struct Completed {
+    pub success: bool,
+    /// Its standard output, bounded.
+    pub output: Vec<u8>,
+}
+
+/// Run a program to its end in `directory` and say whether it succeeded,
+/// without treating failure as an error: the caller decides what a failure
+/// means. Its standard output is collected up to 1 MiB. With `visible` its
+/// standard error is this process's own, so a long download shows its
+/// progress; otherwise it is discarded. A timeout or a dropped future stops
+/// the program. No shell is used.
+pub async fn run(
+    executable: &Path,
+    arguments: &[OsString],
+    directory: &Path,
+    visible: bool,
+    timeout: Duration,
+) -> Result<Completed, AppError> {
+    let mut child = tokio::process::Command::new(executable)
+        .args(arguments)
+        .current_dir(directory)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(if visible {
+            Stdio::inherit()
+        } else {
+            Stdio::null()
+        })
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|error| AppError::configuration(format!("program could not start: {error}")))?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| AppError::internal("program stdout unavailable"))?;
+    let finish = async {
+        let (output, status) = tokio::try_join!(read(stdout, 1024 * 1024), async {
+            child.wait().await.map_err(AppError::io)
+        })?;
+        Ok(Completed {
+            success: status.success(),
+            output,
+        })
+    };
+    tokio::time::timeout(timeout, finish)
+        .await
+        .map_err(|_| AppError::usage("program exceeded its time budget"))?
+}
+
 async fn read(stream: impl AsyncRead + Unpin, limit: u64) -> Result<Vec<u8>, AppError> {
     let mut output = Vec::new();
     stream

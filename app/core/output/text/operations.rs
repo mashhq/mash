@@ -114,6 +114,34 @@ pub(super) fn index(out: &mut String, value: &IndexResponse) -> Result<(), serde
     Ok(())
 }
 
+pub(super) fn service_started(out: &mut String, value: &crate::core::stack::StartResponse) {
+    line(
+        out,
+        &format!(
+            "The Mash service {} is running at {}.",
+            safe(&value.version),
+            safe(&value.url)
+        ),
+    );
+    line(
+        out,
+        &format!(
+            "This computer is {}/{}; its token is saved for Mash as {}.",
+            safe(&value.group_id),
+            safe(&value.node_id),
+            safe(&value.token_env)
+        ),
+    );
+    line(
+        out,
+        &format!(
+            "Settings and credentials: {}",
+            safe(&value.directory.display().to_string())
+        ),
+    );
+    line(out, "Next: mash init");
+}
+
 pub(super) fn exported(
     out: &mut String,
     value: &crate::core::archive::Exported,

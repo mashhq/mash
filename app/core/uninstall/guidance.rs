@@ -21,6 +21,7 @@ impl Response {
         for service in &self.services {
             let label = match service.kind {
                 ServiceKind::Qdrant => "the local search service",
+                ServiceKind::MashService => "the Mash service's containers",
                 ServiceKind::Dashboard => "the remote dashboard service",
                 ServiceKind::Watcher => "the history watcher service",
             };
