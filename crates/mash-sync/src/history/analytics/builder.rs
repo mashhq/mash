@@ -3,15 +3,23 @@ mod adapter;
 mod arithmetic;
 mod catalog;
 mod compiler;
+#[cfg(test)]
+mod concurrency_tests;
 mod dimensions;
 mod evidence;
 mod examples;
 mod fields;
 mod filters;
 mod measures;
+#[cfg(test)]
+mod postgres_tests;
+#[cfg(test)]
+mod session_tests;
 mod sessions;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tool_tests;
 mod types;
 mod validate;
 
