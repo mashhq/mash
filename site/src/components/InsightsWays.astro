@@ -1,23 +1,27 @@
 ---
+import { Code } from "@astrojs/starlight/components";
 // The three ways to ask Insights a question, a card each: in an agent with the
 // plugin, in the dashboard's Explore page with SQL, and from Python with the
 // SDK. The SQL and the Python are the guide's own examples (docs/insights.md),
-// shortened; the agent's answer is made up, from the charts' figures.
+// shortened and highlighted as the guides' code is; the agent's answer is
+// made up, from the charts' figures.
 import { agentSeries, byAgent } from "../insightData.ts";
 import AgentTile from "./AgentTile.astro";
 import LineIcon from "./LineIcon.astro";
 
 /** The agent's answer: conversations by agent, most first, as the charts have them. */
 const counted = agentSeries
-  .map(({ name }, index) => ({ name, count: byAgent[index] ?? 0 }))
-  .sort((a, b) => b.count - a.count)
-  .slice(0, 5);
+  .map(({ name, colour }, index) => ({ name, colour, count: byAgent[index] ?? 0 }))
+  .filter(({ colour }) => colour > 0)
+  .sort((a, b) => b.count - a.count);
 const most = counted[0]?.count ?? 1;
 
-const sql = `SELECT agent, count(*) AS conversations
+const sql = `SELECT agent, count(*) AS chats
 FROM chats
+WHERE started_at >= $from
+  AND started_at < $to
 GROUP BY agent
-ORDER BY conversations DESC`;
+ORDER BY chats DESC`;
 
 const python = `from mash import insights
 
@@ -58,8 +62,7 @@ chart.save("activity.html")`;
       <li data-lit>
         <p class="way-h"><span class="ico"><LineIcon name="chart-bar" /></span><b>In the dashboard</b></p>
         <div class="way-screen">
-          <pre><code>{sql}</code></pre>
-          <p class="pills" aria-hidden="true"><span class="pill butter">Run</span><span class="pill">Bar chart</span><span class="pill">Save report</span></p>
+          <Code code={sql} lang="sql" wrap={false} />
         </div>
         <p class="way-says">Explore runs read-only SQL over your chats, messages and turns, and charts what comes back.</p>
         <a class="more" href="/insights/#explore-and-save">Explore and save ›</a>
@@ -67,7 +70,7 @@ chart.save("activity.html")`;
       <li data-lit>
         <p class="way-h"><span class="ico"><LineIcon name="terminal" /></span><b>In Python</b></p>
         <div class="way-screen">
-          <pre><code>{python}</code></pre>
+          <Code code={python} lang="python" wrap={false} />
         </div>
         <p class="way-says">The same queries from a script or a notebook, saved as HTML, SVG, PNG or CSV.</p>
         <a class="more" href="/insights/#use-python">Use Python ›</a>
@@ -123,13 +126,25 @@ chart.save("activity.html")`;
     box-shadow: var(--shadow-ring-inset);
     font-size: 0.8125rem;
   }
-  .way-screen pre {
+  /* The code is the guides' own block, highlighted the same way, without a
+     frame or a copy button of its own inside the card. */
+  .way-screen :global(.expressive-code) {
+    --ec-codePadInl: 0;
+    --ec-codePadBlk: 0;
+    --ec-codeFontSize: 0.75rem;
+    --ec-codeLineHeight: 1.65;
     flex: 1;
-    overflow-x: auto;
+    min-width: 0;
     margin: 0;
-    color: var(--text-body);
-    font: 400 0.75rem / 1.65 var(--type-mono);
-    scrollbar-width: none;
+  }
+  .way-screen :global(.expressive-code .frame) {
+    box-shadow: none;
+  }
+  .way-screen :global(.expressive-code pre) {
+    background: none;
+  }
+  .way-screen :global(.expressive-code .copy) {
+    display: none;
   }
   .way-ask {
     align-self: flex-end;
@@ -160,7 +175,7 @@ chart.save("activity.html")`;
     width: var(--part);
     height: 0.5rem;
     border-radius: var(--radius-1);
-    background: var(--chart-2);
+    background: var(--chart-1);
   }
   .way-answer b {
     color: var(--text-strong);

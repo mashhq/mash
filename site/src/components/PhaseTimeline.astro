@@ -1,0 +1,199 @@
+---
+// A project's timeline, as Mash Insights draws it: a band for each phase of
+// the work from when it began to when it ended, overlapping as work does,
+// marks where the focus changed, and under them how many conversations each
+// day had. The history is made up (src/insightData.ts). With a `label` the
+// timeline is one image to assistive technology; without one it is part of a
+// picture that is already an image.
+import { changes, daily, dates, phases } from "../insightData.ts";
+
+interface Props {
+  label?: string;
+}
+const { label } = Astro.props;
+const image = label ? { role: "img", "aria-label": label } : { "aria-hidden": "true" as const };
+const busiest = Math.max(...daily);
+---
+
+<div class="timeline-box" {...image}>
+<div class="timeline" aria-hidden="true">
+  <ol class="dates">{dates.map(({ name, at }) => <li style={`--at: ${at}`}>{name}</li>)}</ol>
+  <p class="changes">{changes.map((at) => <i style={`--at: ${at}`} />)}</p>
+  <ol class="bands">
+    {phases.map(({ name, from, to, dates: ran, colour }, index) => (
+      <li class:list={{ late: from > 0.5 }} style={`--from: ${from}; --to: ${to}; --i: ${index}`}>
+        <b class="phase">{name}</b>
+        <span class={`band-of c${colour}`}><b>{name}</b><small>{ran}</small></span>
+      </li>
+    ))}
+  </ol>
+  <p class="keys"><span>Conversations a day</span><span><i></i>Change in focus</span></p>
+  <p class="daily">{daily.map((count) => <i style={`--v: ${count / busiest}`} />)}</p>
+</div>
+</div>
+
+<style>
+  .timeline-box {
+    min-width: 0;
+    container-type: inline-size;
+  }
+  .timeline {
+    /* What the markup sets on each mark: its place, its length and its turn. */
+    --at: 0;
+    --from: 0;
+    --to: 0;
+    --v: 0;
+    --i: 0;
+    display: grid;
+    gap: 0.5rem;
+    color: var(--text-faint);
+    font-size: 0.6875rem;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .timeline :where(ol, p) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .c1 {
+    --c: var(--chart-1);
+  }
+  .c2 {
+    --c: var(--chart-2);
+  }
+  .c3 {
+    --c: var(--chart-3);
+  }
+  .c4 {
+    --c: var(--chart-4);
+  }
+  .c5 {
+    --c: var(--chart-5);
+  }
+  /* The dates along the top, each over a hairline that runs down through the bands. */
+  .dates,
+  .changes {
+    position: relative;
+    height: 1rem;
+  }
+  .dates li {
+    position: absolute;
+    left: calc(var(--at) * 100%);
+    white-space: nowrap;
+  }
+  .dates li:last-child {
+    translate: -50% 0;
+  }
+  /* A diamond where the work turned to something else. */
+  .changes i {
+    position: absolute;
+    top: 0.1875rem;
+    left: calc(var(--at) * 100%);
+  }
+  .changes i,
+  .keys i {
+    width: 0.5rem;
+    height: 0.5rem;
+    box-shadow: inset 0 0 0 1.5px var(--butter);
+    rotate: 45deg;
+  }
+  .changes i {
+    translate: -50% 0;
+  }
+  /* What the strip below and the diamonds above are. */
+  .keys {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .keys span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+  }
+  .bands {
+    display: grid;
+    gap: 0.375rem;
+    padding-block: 0.375rem;
+    border-block: var(--border-divider);
+  }
+  .bands li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  /* A narrow timeline names each phase over its band, where the name has room. */
+  .phase {
+    display: none;
+    align-self: flex-start;
+    margin-inline-start: calc(var(--from) * 100%);
+    color: var(--text-body);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .late .phase {
+    align-self: flex-end;
+    margin-inline: 0 calc((1 - var(--to)) * 100%);
+  }
+  /* A phase: a band from its first day to its last, named inside. */
+  .band-of {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    width: calc((var(--to) - var(--from)) * 100%);
+    min-width: 0;
+    height: 2.5rem;
+    margin-inline-start: calc(var(--from) * 100%);
+    padding-inline: 0.625rem;
+    overflow: hidden;
+    border-radius: var(--radius-4);
+    background: var(--c);
+    color: var(--text-on-butter);
+    white-space: nowrap;
+    transform-origin: left;
+    transition: scale 0.7s cubic-bezier(0.23, 1, 0.32, 1) calc(0.15s + var(--i) * 0.09s);
+  }
+  .band-of b {
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .band-of small {
+    font-size: 0.625rem;
+    opacity: 0.8;
+  }
+  /* The bands draw out from their first day as the band of the page arrives. */
+  :global(.mash-welcome.reveal [data-reveal]:not(.shown)) .band-of {
+    scale: 0 1;
+    transition: none;
+  }
+  /* The days under the phases: a thin bar each, as tall as its conversations. */
+  .daily {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 1.75rem;
+  }
+  .daily i {
+    flex: 1;
+    height: max(2px, calc(var(--v) * 100%));
+    border-radius: var(--radius-1) var(--radius-1) 0 0;
+    background: var(--chart-other);
+  }
+  @container (width < 30rem) {
+    .phase {
+      display: block;
+    }
+    .band-of {
+      height: 0.625rem;
+      border-radius: var(--radius-1);
+    }
+    .band-of > * {
+      display: none;
+    }
+    .daily {
+      gap: 1px;
+    }
+  }
+</style>

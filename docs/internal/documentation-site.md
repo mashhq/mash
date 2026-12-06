@@ -126,27 +126,29 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   arrow keys, and a `seen` mark that plays a card's picture in once it is on
   screen. Without scripting every picture shows and the rail still scrolls.
 - **The product's picture** (`HeroShot.astro`) stands straight under the hero:
-  Mash Insights as the dashboard shows it, with its figures and twelve
-  made-up weeks of conversations charted by agent (a phone does not show it),
-  in a window that fades out at its foot. It is drawn in HTML from
-  `site/src/insightData.ts`, not photographed, so it follows the theme and
-  agrees with the Insights band's charts.
+  one visualization, the map Mash Insights draws of chats that belong
+  together, in a plain window that fades out at its foot (a phone does not
+  show it). It shows none of the dashboard around the picture, by James's
+  decision: tabs, filters and buttons read as noise there. It is drawn in HTML
+  and SVG from `site/src/insightData.ts`, not photographed.
 - **The Insights bands** follow the prompts, three of them. `InsightsBand.astro`
-  is a window with five chart names over the chart chosen (stacked bars, a
-  stacked area, range bars, a donut and a heatmap, each a kind the dashboard
-  offers), beside the chats a figure leads back to. The names are radio
-  buttons and the stylesheet shows the checked one's chart, so choosing works
-  without scripting; `site/src/insights.ts` only turns to the next chart every
-  five seconds while the window is on screen, until the reader chooses one,
-  and never for a reader who prefers less motion. Every chart lies in one cell,
-  so the window keeps its height. The charts are `InsightChart.astro`: HTML and
-  a little SVG drawn at build time in the theme's `--chart-N` colours, which
-  are the dashboard's. The band says that Insights installs from a source
-  checkout for now; drop that line when it ships with the downloads.
-  `RepeatsBand.astro` shows the Repeated instructions report put to use (a
-  memory or a skill), and `InsightsWays.astro` the three ways to ask: an agent,
-  SQL in Explore, and Python, with the guide's own examples. For a picture the
-  visual test sets `data-hold` on the chart window, which keeps its first chart.
+  is a `CardRail` of seven pictures, each one kind Insights draws, with its
+  name and one line of what it answers and nothing of the dashboard's around
+  it: the map of related chats (`ClusterMap.astro`), a project's timeline
+  (`PhaseTimeline.astro`), and stacked bars, a stacked area, a word cloud, a
+  donut and a heatmap (`InsightChart.astro`). They are HTML and a little SVG
+  drawn at build time, so they need no script, and words stay HTML so they
+  read at any width; the map is drawn wide and tall and a card shows the one
+  that fits. The colours are the theme's `--chart-N` roles: butter leads,
+  then four hues checked for colour-blind separation on this ground with the
+  dataviz skill's validator, and `--chart-other` for what is counted
+  together. A chart names at most four series and folds the rest into
+  "Other". The band says that Insights installs from a source checkout for
+  now; drop that line when it ships with the downloads. `RepeatsBand.astro`
+  shows the Repeated instructions report put to use (a memory or a skill),
+  and `InsightsWays.astro` the three ways to ask: an agent, SQL in Explore,
+  and Python, with the guide's own examples highlighted by Starlight's
+  `<Code>`, which reads the same `site/ec.config.mjs` as the guides.
 - **The machines band** (`MachinesBand.astro`) follows the showcase and shows three
   machines sharing one search through the reader's own server.
 - **Headings by the word**: `site/src/words.ts` wraps each word of a band's

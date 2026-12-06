@@ -187,8 +187,6 @@ test("landing", async ({ page }) => {
   // The showcase changes surface by itself; held, it keeps the surface it shows,
   // so every picture finds the same one.
   await page.locator("[data-surfaces]").evaluate((root) => root.setAttribute("data-hold", ""));
-  // The Insights window turns to the next chart by itself; held, it keeps the first.
-  await page.locator("[data-insights]").evaluate((root) => root.setAttribute("data-hold", ""));
   // The prompts' rail turns by itself; held, it rests on its first card.
   await page
     .locator("#welcome-asks [data-rail]")
