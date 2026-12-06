@@ -2,6 +2,7 @@ use super::{ComputedDimension, Dimension, FieldKind, Grain, TimeBucket, fields};
 use crate::AppError;
 use sea_query::{Expr, ExprTrait, Func};
 
+#[derive(Clone)]
 pub(super) struct Column {
     pub alias: String,
     pub expression: Expr,
