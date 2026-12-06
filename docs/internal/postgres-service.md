@@ -6,7 +6,9 @@ Native query simplification has improved machine aggregates through the existing
 protected views and reduced turn-selection cost. The combined implementation has
 passed functional, browser, operational and bounded concurrent-load checks.
 The final load measurement records substantial tail latency under four readers.
-Production cutover requires the source inventory and rollback procedure below.
+The user has reopened analytical-extension selection, including ParadeDB, and
+the implementation merge is held while that evaluation proceeds. Production
+cutover requires the source inventory and rollback procedure below.
 The user's December 5 requirement makes
 database-managed multi-table transactions mandatory.
 
@@ -52,7 +54,37 @@ continues to reside in PostgreSQL. Read performance still depends on the physica
 tables, query shape and extension support. The extension's native DuckDB table
 features are outside this proposed deployment. [Official project](https://github.com/duckdb/pg_duckdb)
 
-### Feasibility checkpoint
+### Active extension evaluation
+
+The December 6 review broadens candidate selection beyond the tested
+`pg_duckdb` release. Native PostgreSQL is the measured baseline. Its completed
+functional and operational checks remain evidence for the service foundation.
+The analytical executor remains under evaluation in `mash-27aq`.
+
+ParadeDB's current `pg_search` adds columnar index execution for supported SQL
+aggregates and joins. Index changes participate in PostgreSQL transactions.
+The first fixture pins ParadeDB 0.27.1 and PostgreSQL 17 in a fresh container
+with 4 GiB memory, two CPUs and disk-backed storage. Current documentation can
+describe later behavior, so the installed release determines the tested
+capabilities. [Architecture](https://www.paradedb.com/docs/concepts/architecture),
+[transaction guarantees](https://www.paradedb.com/docs/concepts/guarantees),
+[pinned release](https://github.com/paradedb/paradedb/releases/tag/v0.27.1)
+
+First verify atomic multi-table changes, rollback, repeatable-read visibility
+and protected-query authorization. Then compare a frozen real-month metadata
+projection with native PostgreSQL in the same instance, retaining exact answers
+and execution plans. Distinguish ordinary index scans, columnar aggregate
+execution and native planner fallback. Record the projection's limits before
+extending a successful candidate to the complete SDK catalogue and concurrent
+load test.
+
+The broader review also covers current PostgreSQL columnar extensions and
+database-managed analytical mirrors. Evaluate their SQL coverage, transaction
+and freshness semantics, update/delete behavior, supported packages and recovery
+procedures against the same service requirements. Existing `pg_duckdb` results
+apply to their recorded version, layout and query shapes.
+
+### Completed pg_duckdb feasibility checkpoint
 
 The December 5 fixture used PostgreSQL 18 and `pg_duckdb` 1.2.2, pinned to the
 official container digest, with 4 GiB memory and two CPUs. Mash's existing
@@ -77,8 +109,8 @@ timestamp representations. These results prevent transparent integration into
 Mash's accepted PostgreSQL SQL contract. Ordinary forced execution can still fall
 back to PostgreSQL. [Planner implementation](https://github.com/duckdb/pg_duckdb/blob/v1.2.2/src/pgduckdb_hooks.cpp), [arithmetic issue](https://github.com/duckdb/pg_duckdb/issues/1098)
 
-Keep native PostgreSQL execution for the current implementation. Compare query
-formulations on the real schema-17 rehearsal database, retaining the existing
+The current implementation uses native PostgreSQL execution. Its query
+comparisons use the real schema-17 rehearsal database and retain the existing
 restricted reader and authorization views. Measure provenance, warnings and
 query execution separately. Verify exact results before extending a successful
 change to the full catalogue.
@@ -282,8 +314,8 @@ behavior. Every candidate must provide native atomic multi-table transactions.
 
 Validate the pinned Compose installation, startup readiness, upgrade procedure
 and backup/restore on supported server platforms. Verify the populated-database
-migration and canonical archive comparisons with the adopted native PostgreSQL
-execution path. Any future extension additionally requires supported-platform
+migration and canonical archive comparisons with the selected analytical
+execution path. Extension integration additionally requires supported-platform
 availability and extension upgrade/restore checks. Exercise CLI, MCP, SDK and
 dashboard through the same
 service, including outage and recovery. Finish the removal and acceptance work
