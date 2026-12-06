@@ -192,4 +192,22 @@ mark windows.yml "$scoop" 'completed success 7'
 refused 'CI still running on the direct bump' "ci.yml has not finished.*--resume $after" release --direct "$after"
 [[ $(remote main) == "$(git -C "$tree" rev-parse HEAD)" && $(git -C "$tree" log -1 --format=%s) == "Release $after" ]] || fail '--direct did not push the release commit to main'
 [[ $(find "$FAKE_QUEUE/prs" -mindepth 1 -maxdepth 1 | wc -l) == 2 ]] || fail '--direct opened a pull request'
-echo 'Release script: dry run, refusals, merge queue, CI-gated tag, resume, notes draft, winget steps, the Scoop manifest and --direct passed (throwaway remote, fake gh).'
+
+# --- A pre-release is tagged and published like any release, and no package channel follows it. ---
+direct=$(remote main)
+candidate="${after%.*}.$(( ${after##*.} + 1 ))-rc.1"
+mark ci.yml "$direct" 'completed success 8'
+mark windows.yml "$direct" 'completed success 9'
+refused 'CI still running on the pre-release bump' "ci.yml has not finished.*--resume $candidate" release --direct "$candidate"
+early=$(remote main)
+[[ $(git -C "$scratch/remote.git" log -1 --format=%s main) == "Release $candidate" ]] || fail 'the pre-release bump is not on main'
+mark ci.yml "$early" 'completed success 10'
+mark windows.yml "$early" 'completed success 11'
+mark release.yml "$early" 'completed success 12'
+release --resume "$candidate" || fail 'the pre-release failed'
+[[ $(remote "refs/tags/v$candidate^{commit}") == "$early" ]] || fail 'the pre-release was not tagged'
+[[ $(remote main) == "$early" ]] || fail 'a pre-release moved the Scoop bucket'
+grep -q 'Scoop: A pre-release leaves the bucket on main alone' "$scratch/output" || fail 'the pre-release does not say the bucket was left alone'
+grep -q 'winget. Nothing to submit: a pre-release' "$scratch/output" || fail 'the pre-release still asks for a winget submission'
+[[ ! -e "$scratch/out/v$candidate-winget-manifests" ]] || fail 'a pre-release downloaded winget manifests'
+echo 'Release script: dry run, refusals, merge queue, CI-gated tag, resume, notes draft, winget steps, the Scoop manifest, --direct and a pre-release passed (throwaway remote, fake gh).'

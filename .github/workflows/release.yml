@@ -3,6 +3,8 @@ name: Release
 # Tagging vX.Y.Z publishes prebuilt binaries for the commit CI validated,
 # with the service's two images (ghcr.io/mashhq/mash-server and
 # mash-insights) and the service bundle that runs them.
+# A tag with a pre-release suffix (vX.Y.Z-rc.1) publishes the same assets and
+# images as a GitHub pre-release and updates no package channel.
 # This repository's Scoop bucket (bucket/mash.json on main) is updated by
 # tools/release.sh afterwards, through the merge queue.
 # Each other package channel is updated when its credential is configured, and
@@ -419,8 +421,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # A tag with a suffix (vX.Y.Z-rc.1) is a pre-release: it is never
+          # the "latest" release, so releases/latest/download/, the desktop
+          # app's stable channel and the package jobs below keep the last
+          # full release.
+          kind=()
+          case "$GITHUB_REF_NAME" in *-*) kind=(--prerelease --latest=false) ;; esac
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+            --title "$GITHUB_REF_NAME" --generate-notes --verify-tag "${kind[@]}"
       # The package jobs below fill their manifests from these checksums.
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -445,7 +453,8 @@ jobs:
   # directory of the artifact named for it. Nothing is submitted from here.
   winget:
     needs: publish
-    if: ${{ always() && (needs.publish.result == 'success' || inputs.republish) }}
+    # A pre-release (a tag with a suffix, vX.Y.Z-rc.1) reaches no package channel.
+    if: ${{ always() && (needs.publish.result == 'success' || inputs.republish) && !(startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-')) }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ inputs.republish || github.ref_name }}
@@ -472,7 +481,8 @@ jobs:
   # other, and both can be run again for a release that is already published.
   homebrew:
     needs: publish
-    if: ${{ always() && (needs.publish.result == 'success' || inputs.republish) }}
+    # A pre-release (a tag with a suffix, vX.Y.Z-rc.1) reaches no package channel.
+    if: ${{ always() && (needs.publish.result == 'success' || inputs.republish) && !(startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-')) }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ inputs.republish || github.ref_name }}
@@ -527,7 +537,8 @@ jobs:
 
   apt:
     needs: publish
-    if: ${{ always() && (needs.publish.result == 'success' || inputs.republish) }}
+    # A pre-release (a tag with a suffix, vX.Y.Z-rc.1) reaches no package channel.
+    if: ${{ always() && (needs.publish.result == 'success' || inputs.republish) && !(startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-')) }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ inputs.republish || github.ref_name }}

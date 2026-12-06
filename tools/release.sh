@@ -28,6 +28,11 @@
 #      published from here: the commands to do so are printed.
 #   6. Render the Scoop manifest (bucket/mash.json) from the release's
 #      SHA256SUMS and land "Scoop: mash vX.Y.Z" through the merge queue.
+# A version with a pre-release suffix (X.Y.Z-rc.1) is a pre-release: the
+# workflow publishes its archives, the service's images and the service bundle
+# as a GitHub pre-release and updates no package channel, so steps 5 and 6
+# leave winget and Scoop alone. Use one to try a release's published install
+# before anyone's package manager moves to it.
 # The release workflow also publishes latest.json, which installed desktop
 # apps on the stable channel read to update themselves (see "Updates" in
 # docs/internal/desktop-app.md).
@@ -53,6 +58,8 @@ while [[ $# -gt 0 ]]; do
 done
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || usage
 tag="v$version"
+prerelease=no
+[[ $version != *-* ]] || prerelease=yes
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 repo=${MASH_ARTIFACT_REPO:-mashhq/mash}
 gh=${MASH_GH:-gh}
@@ -253,7 +260,9 @@ release_run=${release_run##* }
 write_notes
 manifests="$output/$tag-winget-manifests"
 rm -rf "$manifests"
-if "$gh" run download "$release_run" --repo "$repo" --name winget-manifests --dir "$manifests" >/dev/null 2>&1; then
+if [[ $prerelease == yes ]]; then
+    winget='Nothing to submit: a pre-release is not offered through winget.'
+elif "$gh" run download "$release_run" --repo "$repo" --name winget-manifests --dir "$manifests" >/dev/null 2>&1; then
     winget="Manifests: $manifests
   Two packages, each in its own directory: MashHQ.Mash (the desktop app) and
   MashHQ.Mash.CLI (the command-line programs). Check release-check.yml's
@@ -270,7 +279,11 @@ else
     winget="The winget-manifests artifact of run $release_run could not be downloaded; get it with:
     gh run download $release_run --repo $repo --name winget-manifests --dir $manifests"
 fi
-land_scoop
+if [[ $prerelease == yes ]]; then
+    scoop='A pre-release leaves the bucket on main alone.'
+else
+    land_scoop
+fi
 cat >&2 <<DONE
 
 $tag is released: https://github.com/$repo/releases/tag/$tag
