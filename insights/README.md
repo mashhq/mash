@@ -122,7 +122,7 @@ keys. Each measure or aggregate can have its own `where` predicate.
 `.where(predicate)` filters the population shared by every aggregate.
 `Comparison` supports `eq`, `ne`, `lt`, `lte`, `gt` and `gte`. `Membership` accepts
 `in` or `not_in` and a list of scalar values. `NullCheck` accepts `is_null` or
-`is_not_null`. `Contains(field="content", value="literal text")` performs literal
+`is_not_null`. `Contains(field="dialogue_text", value="literal text")` performs literal
 substring matching, with `case_sensitive=True` available. Compose these predicates
 with `all_of`, `any_of` and `negate`.
 
@@ -144,11 +144,13 @@ session's selection. Repeated selections continue to narrow the request.
 
 Session distributions can use `.measure("sessions").session(idle_minutes=30)`
 with `.duration_bins("elapsed_minutes", [0, 5, 15, 30, 60, 120, 240], alias="bin")`.
-The service returns `bin_start` and `bin_end` columns. `activity_sessions()` returns
+Use 2–32 increasing integer boundaries starting at zero. The service returns
+`bin_start` and `bin_end` columns. `activity_sessions()` returns
 the individual session rows described below. `.select(...)` chooses detail fields
 or the final column order for aggregate queries.
 
-`.evidence("measure_alias", limit=100)` requests contributing conversations.
+`.evidence("measure_alias", limit=100)` requests contributing conversations,
+with a limit from 1 to 1,000.
 Compare its result revision with the original result before treating it as
 supporting evidence. Each request reads its own committed service state.
 
