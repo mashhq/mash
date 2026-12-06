@@ -145,7 +145,7 @@ async fn restore(
     let mut last_chat = String::new();
     let mut phase = 0;
     let mut messages = 0_u64;
-    let mut analyze_at = 10_000_u64;
+    let mut analyze_at = FIRST_STATISTICS;
     loop {
         let frame = reader.next().await?;
         let next_phase = order(&frame)?;
@@ -220,6 +220,11 @@ async fn restore(
     }
 }
 
+/// Messages restored before the first statistics refresh. Until then every
+/// per-chat read is planned as if the machine had no rows and reads all of
+/// them, so the interval is the size at which that stops being cheap.
+pub(super) const FIRST_STATISTICS: u64 = 1_000;
+
 pub(super) async fn refresh_statistics(
     connection: &mut PgConnection,
     messages: u64,
@@ -228,11 +233,14 @@ pub(super) async fn refresh_statistics(
     if messages < *analyze_at {
         return Ok(());
     }
-    // Autovacuum cannot see this transaction's growing archive. Stale tiny-table
-    // estimates can make each chat derivation scan the entire machine instead
-    // of its chat index. Refresh before derivation, with geometrically increasing
+    // Autovacuum cannot see this transaction's growing archive, and statistics
+    // taken before the machine had rows do not describe it. Each chat's
+    // derivation reads `message_details`, which joins messages to their
+    // payloads. A table left out here keeps its earlier estimate, and that join
+    // then reads the whole machine for every message instead of one row by key.
+    // Cover every table those statements read, with geometrically increasing
     // intervals to bound maintenance work for large atomic imports.
-    sqlx::query("ANALYZE mash.messages, mash.turns, mash.tool_activity")
+    sqlx::query("ANALYZE mash.messages, mash.message_payloads, mash.turns, mash.tool_activity")
         .execute(connection)
         .await
         .map_err(database)?;

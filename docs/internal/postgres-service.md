@@ -347,8 +347,8 @@ suite pass, including all six retry counterexamples.
 
 ### Chat listing and archive import after the cutover rehearsal
 
-The December 6 cutover rehearsal on a copy of real history found plans that
-grew with the size of the whole database.
+The December 6 cutover rehearsal on a copy of real history found two plans
+that grew with the size of the whole database.
 
 Chat listing counts each chat's subagent chats. No index covered
 `parent_chat_id`, so that count read every chat once per listed chat: 2.7
@@ -359,6 +359,39 @@ chats that have a parent, and replaces the writer guard with its own version
 as migration 19 did. On 5,000 synthetic chats in a disposable database the
 listing statement took 2,792 ms without the index and 50 ms with it. The
 listing's other per-chat lookups already used the chat and message keys.
+
+Archive import restores a machine in one transaction and derives each chat's
+turns and tool activity by reading `message_details`. Its in-transaction
+`ANALYZE` named the metadata table but omitted `message_payloads`, so the
+payload side of that join kept the estimate it had before the machine existed
+and was read by group and machine only, once per message. The refresh now
+covers both tables with turns and tool activity, and the first one comes after
+1,000 messages instead of 10,000, then at doubling counts.
+
+| Import of synthetic history, one run each | 40,000 messages, 400 chats | 160,000 messages, 400 chats |
+| --- | ---: | ---: |
+| Before, database never analyzed | 95 messages/s | |
+| Before, second machine after `ANALYZE` | 96 messages/s | |
+| Payload statistics, first refresh at 10,000, never analyzed | 208 messages/s | |
+| Now, database never analyzed | 455 messages/s | 408 messages/s |
+| Now, second machine after `ANALYZE` | 454 messages/s | 503 messages/s |
+
+These used a debug build against a disposable TimescaleDB container with 2 GiB
+of memory and 128 MB of shared buffers, with 600-character messages and no
+tool calls. They compare plans on one host. They do not predict another
+host's rate. With the refresh in place the sampled statements were the
+per-message insert and the per-turn updates, as in the rehearsal's run with
+generic plans forced, which reached 680 to 1,040 messages per second and took
+21 minutes 55 seconds for 1.02 million messages. The archive deadline
+(`DEADLINE_SECONDS`, 30 minutes, with the matching route timeout and client
+`BULK_TIMEOUT`) is unchanged and does not scale with archive size, so a
+machine much larger than that one remains at risk until per-message round
+trips are reduced or the deadline scales.
+
+Each refresh holds a lock that conflicts with another `ANALYZE` of the same
+table until the import ends. A second machine's import therefore waits at its
+own first refresh, and the 30-second statement timeout cancels it when the
+first import runs longer than that. Import large machines one at a time.
 
 ### Optimized Hypercore mixed workload
 

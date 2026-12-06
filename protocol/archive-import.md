@@ -43,6 +43,15 @@ to derive turns, tool activity and the analytical metadata projection. Migration
 actions and atomicity assumptions remain unchanged. Import regressions compare
 the projection with canonical metadata after success and after rollback.
 
+The importer also refreshes planner statistics inside its transaction, first
+after 1,000 messages and then at doubling counts, for the tables its per-chat
+statements read: messages, message payloads, turns and tool activity. These
+refreshes change plans only. They add no durable write, and they roll back or
+commit with the staged phase, so the model's actions are unchanged. Each takes
+a table lock that conflicts with another `ANALYZE` of the same table until the
+import ends, which the one-machine model does not cover: a second machine's
+large import waits at its own refresh.
+
 The CLI also holds the local upload-queue writer lock while importing and
 requires that queue to be unused. `cli_archive_roundtrip_preserves_history_and_replays_import_receipt`
 exercises upload, authenticated export, corrupt-body rejection, successful
