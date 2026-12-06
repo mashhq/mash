@@ -144,7 +144,7 @@ describe("documentation translation drafts", () => {
       ),
     });
     expect(output).toContain("**Set up and index without connecting agents**");
-    expect(output).toContain("Docker Compose");
+    expect(output).toContain("mash start");
     expect(output).toContain("(downloads.md#inspect-the-installer)");
     expect(output).toContain('<span id="uninstall"></span>');
     expect(recordedTranslationRevision(output)).toBe(installation.revision);
@@ -162,7 +162,7 @@ describe("documentation translation drafts", () => {
       ),
     });
     expect(output).toContain('<span id="connect-this-computer"></span>');
-    expect(output).toContain("docker compose restart mash");
+    expect(output).toContain("docker compose logs mash");
     expect(output).toContain("[server]");
     expect(output).toContain("../../deployment/compose/README.md");
     expect(recordedTranslationRevision(output)).toBe(source.revision);
