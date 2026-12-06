@@ -1440,6 +1440,18 @@ restarts supervised Mash jobs still running the old binary and lists the
 hand-started ones. The details and the inventory settings are in
 [deployment/README.md](../../deployment/README.md#deploying-built-artifacts).
 
+A release also publishes the service: `release.yml` builds
+`ghcr.io/mashhq/mash-server` from the release archive's own `mash-server` and
+`ghcr.io/mashhq/mash-insights` from the `insights` package, for x86-64 and
+ARM64, joins each pair under the version tag, and attaches the service bundle
+`mash-service.tar.gz` (`tools/service-bundle.sh`), whose `install.sh` names
+those tags. The images are pushed before the release is published, so a
+published bundle always has its images. The first time each image is pushed
+its package is private: make both public once in the organization's package
+settings, or the bundle's first start cannot pull them. `just compose-check`
+tests the bundle and the installer against a stand-in for Docker;
+`deployment/compose/smoke.sh` boots a source build.
+
 A release is one command, also from the deploy tree:
 
 ```bash

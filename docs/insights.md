@@ -19,8 +19,8 @@ the runtime. The runtime is reachable only inside the stack.
 Saved reports are kept on the service, one set for each group, so every
 computer in the group sees the same reports.
 
-If the dashboard says the server has no Insights runtime, update the Compose
-stack and start it again with `docker compose up --build --wait`. A Mash
+If the dashboard says the server has no Insights runtime, upgrade the service
+with a current bundle's `./install.sh`, or rebuild and restart a source build. A Mash
 server run without Compose needs the runtime's address in its configuration.
 [Run the Insights runtime](../deployment/compose/README.md#the-insights-runtime)
 

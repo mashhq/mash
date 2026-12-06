@@ -10,7 +10,8 @@ artifact_root=${MASH_COMPOSE_ARTIFACTS:-/home/james/scratch/mash-artifacts/compo
 mkdir -p "$artifact_root"
 run_dir=$(mktemp -d "$artifact_root/smoke.XXXXXXXX")
 project="mash-smoke-$(date +%s)-$$"
-cp "$source_dir/compose.yaml" "$source_dir/Dockerfile" "$source_dir/insights.Dockerfile" \
+cp "$source_dir/compose.yaml" "$source_dir/compose.build.yaml" "$source_dir/Dockerfile" \
+    "$source_dir/insights.Dockerfile" \
     "$source_dir/entrypoint.sh" \
     "$source_dir/server.toml" "$source_dir/.dockerignore" \
     "$source_dir/postgres-init.sh" "$source_dir/timescaledb-init.sql" "$run_dir/"
@@ -27,7 +28,8 @@ umask 077
     printf 'MASH_INSIGHTS_IMAGE=%s-insights\n' "$project"
     printf 'MASH_INSIGHTS_SOURCE=%s\n' "$(cd "$source_dir/../../insights" && pwd)"
 } > "$run_dir/.env"
-compose=(docker compose --project-name "$project" --project-directory "$run_dir")
+compose=(docker compose --project-name "$project" --project-directory "$run_dir"
+    --file "$run_dir/compose.yaml" --file "$run_dir/compose.build.yaml")
 cleanup() {
     result=$?
     trap - EXIT

@@ -6,7 +6,11 @@ mash is a Rust CLI with JSON output and stdio MCP server for agent histories.
 The architecture uses one authenticated Mash service, a PostgreSQL history
 database and a derived Qdrant search index. The default installation runs all
 three through `deployment/compose`, with persistent disk volumes and explicit
-resource limits. It binds Mash to loopback for one machine or to an explicitly
+resource limits. A release publishes that stack as a service bundle
+(`tools/service-bundle.sh`, the asset `mash-service.tar.gz`) with the two Mash
+images on `ghcr.io/mashhq`; the bundle's `install.sh` generates credentials
+once, keeps them and every data volume on an upgrade, and never deletes data.
+Building the images from a checkout uses `compose.build.yaml`. It binds Mash to loopback for one machine or to an explicitly
 configured private address for multiple clients. Track remaining migration
 work in `docs/internal/postgres-service.md` and `mash-4cph`.
 Remove superseded local/shared storage paths as their replacements are verified.

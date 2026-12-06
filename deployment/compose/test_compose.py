@@ -2,7 +2,9 @@
 
 import json
 import os
+import stat
 import subprocess
+import tarfile
 import tempfile
 import tomllib
 import unittest
@@ -10,6 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 TEST_ENV = {
+    "MASH_SERVER_IMAGE": "registry.example/mash-server:1.2.3",
+    "MASH_INSIGHTS_IMAGE": "registry.example/mash-insights:1.2.3",
     "MASH_POSTGRES_PASSWORD": "1" * 64,
     "MASH_ANALYTICS_POSTGRES_PASSWORD": "4" * 64,
     "MASH_QDRANT_KEY": "2" * 64,
@@ -19,10 +23,13 @@ TEST_ENV = {
 }
 
 
-def compose_config(missing: str | None = None) -> subprocess.CompletedProcess[str]:
+def compose_config(
+    missing: str | None = None, *, build: bool = False
+) -> subprocess.CompletedProcess[str]:
     environment = os.environ | TEST_ENV
     if missing:
         environment.pop(missing)
+    files = ["compose.yaml", "compose.build.yaml"] if build else ["compose.yaml"]
     with tempfile.NamedTemporaryFile() as env_file:
         return subprocess.run(
             [
@@ -30,8 +37,7 @@ def compose_config(missing: str | None = None) -> subprocess.CompletedProcess[st
                 "compose",
                 "--env-file",
                 env_file.name,
-                "--file",
-                str(ROOT / "compose.yaml"),
+                *(part for name in files for part in ("--file", str(ROOT / name))),
                 "config",
                 "--format",
                 "json",
@@ -140,18 +146,38 @@ class ComposeContract(unittest.TestCase):
             environment[self.config["insights_url_env"]], "http://insights:8790"
         )
         self.assertIn("insights", services["mash"]["depends_on"])
+        self.assertEqual(services["mash"]["stop_signal"], "SIGINT")
+        for dependency in services["mash"]["depends_on"].values():
+            self.assertEqual(dependency["condition"], "service_healthy")
+
+    def test_release_images_are_named_and_nothing_is_built(self) -> None:
+        services = self.model["services"]
+        self.assertEqual(services["mash"]["image"], TEST_ENV["MASH_SERVER_IMAGE"])
+        self.assertEqual(
+            services["insights"]["image"], TEST_ENV["MASH_INSIGHTS_IMAGE"]
+        )
+        for service in services.values():
+            self.assertNotIn("build", service)
+
+    def test_a_source_checkout_builds_both_mash_images(self) -> None:
+        result = compose_config(build=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        services = json.loads(result.stdout)["services"]
+        self.assertEqual(
+            {name for name, service in services.items() if "build" in service},
+            {"mash", "insights"},
+        )
         build = services["insights"]["build"]
         self.assertEqual(Path(build["dockerfile"]).name, "insights.Dockerfile")
         self.assertEqual(
             Path(build["additional_contexts"]["insights"]).resolve(),
             (ROOT / "../../insights").resolve(),
         )
-        self.assertEqual(services["mash"]["stop_signal"], "SIGINT")
-        for dependency in services["mash"]["depends_on"].values():
-            self.assertEqual(dependency["condition"], "service_healthy")
 
     def test_credentials_are_required(self) -> None:
         for name in (
+            "MASH_SERVER_IMAGE",
+            "MASH_INSIGHTS_IMAGE",
             "MASH_POSTGRES_PASSWORD",
             "MASH_ANALYTICS_POSTGRES_PASSWORD",
             "MASH_QDRANT_KEY",
@@ -160,6 +186,168 @@ class ComposeContract(unittest.TestCase):
             result = compose_config(missing=name)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(name, result.stderr)
+
+
+# A stand-in for Docker that answers what install.sh asks and records the rest.
+FAKE_DOCKER = """#!/bin/sh
+echo "$*" >> "$FAKE_DOCKER_LOG"
+case "$*" in
+    "compose version") echo "Docker Compose version v2.40.0" ;;
+    "info --format {{.Architecture}}") echo x86_64 ;;
+    "info --format {{.MemTotal}}") echo 17179869184 ;;
+    info) ;;
+    "compose up --detach --wait --wait-timeout 900 --remove-orphans") ;;
+    *) echo "unexpected docker $*" >&2; exit 64 ;;
+esac
+"""
+SECRETS = (
+    "MASH_POSTGRES_PASSWORD",
+    "MASH_ANALYTICS_POSTGRES_PASSWORD",
+    "MASH_QDRANT_KEY",
+    "MASH_NODE_TOKEN",
+)
+
+
+class ServiceBundle(unittest.TestCase):
+    """The bundle a release publishes installs and upgrades without this repository."""
+
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.log = self.root / "docker.log"
+        tools = self.root / "tools"
+        tools.mkdir()
+        (tools / "docker").write_text(FAKE_DOCKER)
+        (tools / "docker").chmod(0o755)
+        self.environment = {
+            key: value
+            for key, value in os.environ.items()
+            if not key.startswith("MASH_")
+        } | {
+            "PATH": f"{tools}:{os.environ['PATH']}",
+            "FAKE_DOCKER_LOG": str(self.log),
+        }
+
+    def unpack(self, version: str) -> Path:
+        subprocess.run(
+            [
+                "bash",
+                str(ROOT / "../../tools/service-bundle.sh"),
+                version,
+                str(self.root),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        with tarfile.open(self.root / "mash-service.tar.gz") as archive:
+            archive.extractall(self.root, filter="data")
+        return self.root / "mash-service"
+
+    def install(self, bundle: Path, *arguments: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["bash", str(bundle / "install.sh"), *arguments],
+            env=self.environment,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def settings(self, bundle: Path) -> dict[str, str]:
+        lines = (bundle / ".env").read_text().splitlines()
+        return dict(
+            line.split("=", 1) for line in lines if line and not line.startswith("#")
+        )
+
+    def test_bundle_holds_what_runs_the_service_and_nothing_to_build(self) -> None:
+        bundle = self.unpack("1.2.3")
+        self.assertEqual(
+            {path.name for path in bundle.iterdir()},
+            {
+                "compose.yaml",
+                "server.toml",
+                "postgres-init.sh",
+                "timescaledb-init.sql",
+                "install.sh",
+                "README.md",
+                "VERSION",
+            },
+        )
+        self.assertEqual((bundle / "VERSION").read_text(), "1.2.3\n")
+        self.assertNotIn("build:", (bundle / "compose.yaml").read_text())
+
+    def test_first_install_writes_private_credentials_and_starts(self) -> None:
+        bundle = self.unpack("1.2.3")
+        result = self.install(bundle)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        settings = self.settings(bundle)
+        self.assertEqual(
+            settings["MASH_SERVER_IMAGE"], "ghcr.io/mashhq/mash-server:1.2.3"
+        )
+        self.assertEqual(
+            settings["MASH_INSIGHTS_IMAGE"], "ghcr.io/mashhq/mash-insights:1.2.3"
+        )
+        secrets = [settings[name] for name in SECRETS]
+        self.assertEqual(len(set(secrets)), 4)
+        for secret in secrets:
+            self.assertRegex(secret, r"^[0-9a-f]{64}$")
+            self.assertNotIn(secret, result.stdout + result.stderr)
+        self.assertEqual(stat.S_IMODE((bundle / ".env").stat().st_mode), 0o600)
+        self.assertIn("http://127.0.0.1:8787", result.stdout)
+        self.assertIn("mash init", result.stdout)
+        calls = self.log.read_text().splitlines()
+        self.assertEqual(
+            calls[-1],
+            "compose up --detach --wait --wait-timeout 900 --remove-orphans",
+        )
+        # The file install.sh wrote is all the Compose file needs.
+        checked = subprocess.run(
+            ["docker", "compose", "--project-directory", str(bundle), "config", "-q"],
+            env={k: v for k, v in os.environ.items() if not k.startswith("MASH_")},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+
+    def test_upgrade_moves_the_images_and_keeps_credentials_and_address(self) -> None:
+        bundle = self.unpack("1.2.3")
+        self.assertEqual(self.install(bundle).returncode, 0)
+        before = self.settings(bundle)
+        with (bundle / ".env").open("a") as env:
+            env.write("MASH_BIND_ADDRESS=100.64.0.7\nMASH_PORT=9000\n")
+        self.unpack("1.3.0")
+        result = self.install(bundle)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        after = self.settings(bundle)
+        self.assertEqual(
+            after["MASH_SERVER_IMAGE"], "ghcr.io/mashhq/mash-server:1.3.0"
+        )
+        for name in SECRETS:
+            self.assertEqual(after[name], before[name])
+        self.assertEqual(
+            (after["MASH_BIND_ADDRESS"], after["MASH_PORT"]), ("100.64.0.7", "9000")
+        )
+        self.assertIn("now running 1.3.0 at http://100.64.0.7:9000", result.stdout)
+
+    def test_check_changes_nothing_and_a_missing_docker_says_what_to_install(
+        self,
+    ) -> None:
+        bundle = self.unpack("1.2.3")
+        result = self.install(bundle, "--check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((bundle / ".env").exists())
+        self.assertNotIn("compose up", self.log.read_text())
+        self.environment["PATH"] = "/usr/bin:/bin"
+        without = subprocess.run(
+            ["/bin/bash", str(bundle / "install.sh")],
+            env=self.environment | {"PATH": str(self.root / "empty")},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(without.returncode, 0)
+        self.assertFalse((bundle / ".env").exists())
 
 
 if __name__ == "__main__":

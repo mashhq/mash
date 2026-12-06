@@ -16,7 +16,10 @@
 
 Run the [Docker Compose stack](../deployment/compose/README.md) on this computer
 or connect to an existing Mash service. The stack starts Mash, PostgreSQL with
-TimescaleDB, and Qdrant together and keeps their data on persistent disk volumes.
+TimescaleDB, Qdrant and the Insights runtime together and keeps their data on
+persistent disk volumes. Releases after 0.3.3 publish a service bundle:
+download it, run `./install.sh`, and it generates the credentials and starts
+the service. [Install from a release](../deployment/compose/README.md#install-from-a-release)
 
 Add the service connection and token to this computer's configuration as
 described in [connect this computer](local-search.md#connect-this-computer).

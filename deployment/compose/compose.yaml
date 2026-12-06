@@ -1,3 +1,8 @@
+# The Mash service: the server, its history database, its search index and
+# the Insights runtime. A release's service bundle runs this file as it is,
+# with the release's published images named in .env (install.sh writes it).
+# To build the two Mash images from a source checkout instead, add
+# compose.build.yaml: see README.md.
 name: mash
 
 services:
@@ -55,12 +60,7 @@ services:
   # Mash Insights: charts and numerical analysis for the server's clients.
   # Reached only by Mash, over the internal network; it authenticates nobody.
   insights:
-    image: ${MASH_INSIGHTS_IMAGE:-mash-insights:local}
-    build:
-      context: .
-      dockerfile: insights.Dockerfile
-      additional_contexts:
-        insights: ${MASH_INSIGHTS_SOURCE:-../../insights}
+    image: ${MASH_INSIGHTS_IMAGE:?Set MASH_INSIGHTS_IMAGE in .env}
     restart: unless-stopped
     init: true
     volumes:
@@ -82,8 +82,7 @@ services:
       start_period: 10s
 
   mash:
-    image: ${MASH_SERVER_IMAGE:-mash-server:local}
-    build: .
+    image: ${MASH_SERVER_IMAGE:?Set MASH_SERVER_IMAGE in .env}
     restart: unless-stopped
     init: true
     stop_signal: SIGINT
