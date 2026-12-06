@@ -10,7 +10,8 @@ artifact_root=${MASH_COMPOSE_ARTIFACTS:-/home/james/scratch/mash-artifacts/compo
 mkdir -p "$artifact_root"
 run_dir=$(mktemp -d "$artifact_root/smoke.XXXXXXXX")
 project="mash-smoke-$(date +%s)-$$"
-cp "$source_dir/compose.yaml" "$source_dir/Dockerfile" "$source_dir/entrypoint.sh" \
+cp "$source_dir/compose.yaml" "$source_dir/Dockerfile" "$source_dir/insights.Dockerfile" \
+    "$source_dir/entrypoint.sh" \
     "$source_dir/server.toml" "$source_dir/.dockerignore" \
     "$source_dir/postgres-init.sh" "$source_dir/timescaledb-init.sql" "$run_dir/"
 mkdir "$run_dir/bin"
@@ -23,6 +24,8 @@ umask 077
     printf 'MASH_NODE_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'MASH_BIND_ADDRESS=127.0.0.1\nMASH_PORT=0\n'
     printf 'MASH_SERVER_IMAGE=%s\n' "$project"
+    printf 'MASH_INSIGHTS_IMAGE=%s-insights\n' "$project"
+    printf 'MASH_INSIGHTS_SOURCE=%s\n' "$(cd "$source_dir/../../insights" && pwd)"
 } > "$run_dir/.env"
 compose=(docker compose --project-name "$project" --project-directory "$run_dir")
 cleanup() {
@@ -36,7 +39,8 @@ cleanup() {
 }
 trap cleanup EXIT
 "${compose[@]}" config --quiet
-"${compose[@]}" up --build --wait --wait-timeout 180 > "$run_dir/startup.log" 2>&1
+# The first build installs the Insights runtime's numerical libraries.
+"${compose[@]}" up --build --wait --wait-timeout 900 > "$run_dir/startup.log" 2>&1
 address=$("${compose[@]}" port mash 8787)
 code=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://$address/v1/freshness")
 [[ $code == 401 ]] || { echo "Expected unauthenticated HTTP 401, got $code" >&2; exit 1; }
@@ -74,8 +78,45 @@ assert result["truncated"] is False
 PY
 }
 check_query
+# The server's own Insights runtime draws a chart of a query's result and
+# keeps saved reports, both for a client that has no Python of its own.
+runtime() {
+    "${compose[@]}" exec -T mash sh -ec '
+        curl --fail --silent --max-time 120 \
+          --header "Authorization: Bearer $MASH_NODE_TOKEN" \
+          --header "x-mash-group: personal" --header "x-mash-node: desktop" \
+          --header "Content-Type: application/json" --header "x-mash-timeout-ms: 60000" \
+          --data-binary @- \
+          http://127.0.0.1:8787/v1/analytics/runtime
+    '
+}
+check_runtime() {
+    uv run --no-project python - "$run_dir/query.json" <<'PY' | runtime > "$run_dir/chart.json"
+import json
+import sys
+with open(sys.argv[1]) as source:
+    result = json.load(source)
+json.dump({"operation": "chart", "result": result, "chart": {"type": "bar", "x": "chats", "y": "chats"}}, sys.stdout)
+PY
+    printf '%s' '{"operation":"report_inspect","request":{"action":"list"}}' |
+        runtime > "$run_dir/reports.json"
+    uv run --no-project python - "$run_dir/chart.json" "$run_dir/reports.json" <<'PY'
+import json
+import sys
+with open(sys.argv[1]) as source:
+    chart = json.load(source)
+assert chart["ok"] is True, chart
+assert chart["result"]["visualization"]["type"] == "bar"
+assert chart["result"]["vega_lite"]
+with open(sys.argv[2]) as source:
+    reports = json.load(source)
+assert reports["ok"] is True and reports["result"]["reports"] == [], reports
+PY
+}
+check_runtime
 # Restart every container with retained disk volumes, then repeat authenticated health.
 "${compose[@]}" down > "$run_dir/stop.log" 2>&1
 "${compose[@]}" up --wait --wait-timeout 180 > "$run_dir/restart.log" 2>&1
 check_query
-echo 'Compose startup, authenticated API, analytical schema, read-only query and restart passed.'
+check_runtime
+echo 'Compose startup, authenticated API, analytical schema, read-only query, Insights runtime and restart passed.'

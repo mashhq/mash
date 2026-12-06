@@ -14,12 +14,9 @@ pub(in crate::core::insights) async fn run(
     request: Action,
 ) -> Result<Reports, AppError> {
     validate(&request, nodes.as_deref())?;
-    let executable = &configuration.analytics.executable;
-    let directory = super::directory(configuration);
     let inspected: Reports = if matches!(&request, Action::Get { .. } | Action::Refresh { .. }) {
         insights::runtime::invoke(
-            executable,
-            &directory,
+            configuration,
             ProcessRequest::ReportInspect {
                 request: request.clone(),
             },
@@ -77,8 +74,7 @@ pub(in crate::core::insights) async fn run(
         _ => None,
     };
     let result: Reports = insights::runtime::invoke(
-        executable,
-        &directory,
+        configuration,
         ProcessRequest::Report {
             dataset,
             query_result: query_result.map(Box::new),

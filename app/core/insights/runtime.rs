@@ -1,10 +1,12 @@
+//! One request to the Mash Insights runtime: a local executable when one is
+//! configured, otherwise the runtime the Mash server keeps beside itself. Both
+//! take the same encoded request and give the same encoded answer.
 use super::types::{ProcessRequest, ProcessResponse};
-use crate::AppError;
+use crate::{AppError, config::ResolvedConfig};
 use std::{path::Path, time::Duration};
 
 pub(super) async fn invoke<T: serde::de::DeserializeOwned + Send + 'static>(
-    executable: &Path,
-    reports_directory: &Path,
+    configuration: &ResolvedConfig,
     request: ProcessRequest,
     timeout_ms: u32,
 ) -> Result<T, AppError> {
@@ -18,20 +20,27 @@ pub(super) async fn invoke<T: serde::de::DeserializeOwned + Send + 'static>(
         Ok(encoded)
     })
     .await?;
-    let output = crate::platform::process::exchange_with_environment(
-        executable,
-        &["--reports-dir".into(), reports_directory.as_os_str().to_owned()],
-        input,
-        Duration::from_millis(u64::from(timeout_ms) + 30_000),
-        20 * 1024 * 1024,
-        &[("OPENBLAS_NUM_THREADS", "2"), ("OMP_NUM_THREADS", "2"), ("MKL_NUM_THREADS", "2")],
-    ).await.map_err(|mut error| {
-        error.error.message = format!("Mash Insights {}", error.error.message);
-        if error.error.kind == crate::ErrorKind::Configuration {
-            error.error.message.push_str(". Install the optional Mash Insights package and configure [analytics].executable if it is outside PATH.");
+    let output = match &configuration.analytics.executable {
+        Some(executable) => {
+            local(
+                executable,
+                &super::reports::directory(configuration),
+                input,
+                timeout_ms,
+            )
+            .await?
         }
-        error
-    })?;
+        // The server works for the same deadline plus its own start-up; its
+        // saved reports are the group's, kept on the server.
+        None => {
+            crate::shared::client::analytics::runtime(
+                crate::core::required_shared(configuration)?,
+                input,
+                timeout_ms.saturating_add(30_000),
+            )
+            .await?
+        }
+    };
     crate::blocking(move || {
         let response: ProcessResponse<T> = serde_json::from_slice(&output)
             .map_err(|_| AppError::usage("Mash Insights returned an incompatible response"))?;
@@ -47,4 +56,37 @@ pub(super) async fn invoke<T: serde::de::DeserializeOwned + Send + 'static>(
         }
     })
     .await
+}
+
+async fn local(
+    executable: &Path,
+    reports_directory: &Path,
+    input: Vec<u8>,
+    timeout_ms: u32,
+) -> Result<Vec<u8>, AppError> {
+    crate::platform::process::exchange_with_environment(
+        executable,
+        &[
+            "--reports-dir".into(),
+            reports_directory.as_os_str().to_owned(),
+        ],
+        input,
+        Duration::from_millis(u64::from(timeout_ms) + 30_000),
+        20 * 1024 * 1024,
+        &[
+            ("OPENBLAS_NUM_THREADS", "2"),
+            ("OMP_NUM_THREADS", "2"),
+            ("MKL_NUM_THREADS", "2"),
+        ],
+    )
+    .await
+    .map_err(|mut error| {
+        error.error.message = format!("Mash Insights {}", error.error.message);
+        if error.error.kind == crate::ErrorKind::Configuration {
+            error.error.message.push_str(
+                ". Check [analytics].executable, or remove it to use the Mash server's runtime.",
+            );
+        }
+        error
+    })
 }

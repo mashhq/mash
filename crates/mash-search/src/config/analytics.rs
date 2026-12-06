@@ -1,34 +1,31 @@
-//! The separately installed Mash Insights runtime. Queries never install it.
+//! Where the Mash Insights runtime runs. Queries never install it.
 use std::path::{Component, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use crate::AppError;
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Analytics {
-    /// An executable on PATH or an absolute path, invoked without a shell.
-    pub executable: PathBuf,
-}
-
-impl Default for Analytics {
-    fn default() -> Self {
-        Self {
-            executable: PathBuf::from("mash-insights"),
-        }
-    }
+    /// A local runtime: an executable on PATH or an absolute path, invoked
+    /// without a shell. Unset, the Mash server's own runtime does the work.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub executable: Option<PathBuf>,
 }
 
 impl Analytics {
     pub(super) fn validate(&self) -> Result<(), AppError> {
-        let text = self.executable.to_string_lossy();
-        let mut components = self.executable.components();
+        let Some(executable) = &self.executable else {
+            return Ok(());
+        };
+        let text = executable.to_string_lossy();
+        let mut components = executable.components();
         let name_only =
             matches!(components.next(), Some(Component::Normal(_))) && components.next().is_none();
         if text.is_empty()
             || text.chars().any(char::is_control)
-            || (!self.executable.is_absolute() && !name_only)
+            || (!executable.is_absolute() && !name_only)
         {
             return Err(AppError::configuration(
                 "analytics executable must be a name on PATH or an absolute path",
@@ -44,10 +41,11 @@ mod tests {
     use crate::config::document::parse_document;
 
     #[test]
-    fn analytics_configuration_defaults_to_installed_executable() {
+    fn analytics_configuration_defaults_to_the_servers_runtime() {
         let parsed = parse_document(b"version = 1\n[providers]\n").unwrap();
         assert_eq!(parsed.analytics, Analytics::default());
-        assert_eq!(parsed.analytics.executable, PathBuf::from("mash-insights"));
+        assert_eq!(parsed.analytics.executable, None);
+        assert_eq!(serde_json::to_string(&parsed.analytics).unwrap(), "{}");
     }
 
     #[test]
@@ -58,7 +56,7 @@ mod tests {
                 .unwrap()
                 .analytics
                 .executable,
-            PathBuf::from("custom-mash-insights")
+            Some(PathBuf::from("custom-mash-insights"))
         );
         for field in [
             "executable = ''",
@@ -73,6 +71,9 @@ mod tests {
             assert!(parse_document(config.as_bytes()).is_err(), "{field}");
         }
         let path = std::env::temp_dir().join("uninstalled-mash-insights");
-        assert!(Analytics { executable: path }.validate().is_ok());
+        let local = Analytics {
+            executable: Some(path),
+        };
+        assert!(local.validate().is_ok());
     }
 }

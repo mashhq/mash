@@ -78,7 +78,6 @@ const cards: Card[] = [
         Mash Insights turns your history into pictures: what your chats were about, how a project
         moved, who you asked and when. It runs on your own machines.
       </p>
-      <p class="small">Insights is an optional part of the dashboard, installed from a source checkout for now.</p>
     </div>
     <CardRail label="The pictures Mash Insights draws of your history" href="/insights/" more="Explore your history with Insights">
       {cards.map(({ kind, name, title, shows }) => (
@@ -108,10 +107,6 @@ const cards: Card[] = [
   }
   .insights .blurb {
     max-width: 36rem;
-  }
-  .insights .small {
-    color: var(--text-faint);
-    font-size: 0.8125rem;
   }
   /* A card: what the picture is, then the picture, with room around it. */
   .viz-card {

@@ -1,7 +1,7 @@
 # Run Mash with Docker Compose
 
-This stack runs the Mash server, PostgreSQL 17 with TimescaleDB 2.32.2, and
-Qdrant on one computer.
+This stack runs the Mash server, PostgreSQL 17 with TimescaleDB 2.32.2,
+Qdrant and the Mash Insights runtime on one computer.
 Mash stores history in PostgreSQL and builds its search index in Qdrant.
 TimescaleDB's Hypercore stores older analytical metadata in column storage.
 PostgreSQL transactions update history and its analytical data
@@ -59,9 +59,11 @@ after creating the analytical reader.
 docker compose up --build --wait
 ```
 
-When all three services are healthy, Mash is available at
+When all four services are healthy, Mash is available at
 `http://127.0.0.1:8787`. Subsequent starts use the same command.
-The stack uses up to 6 GiB across its three containers, with two CPU cores
+The first start builds the Insights image, which downloads its Python
+libraries and takes a few minutes.
+The stack uses up to 8 GiB across its four containers, with two CPU cores
 available to each container. Adjust the limits in `compose.yaml` for your host.
 
 Set `MASH_NODE_TOKEN` in the environment where you run Mash to the value you
@@ -95,15 +97,37 @@ in `server.toml`, using the corresponding environment variable in the Compose
 update its group and node headers when renaming that identity.
 Point each client's `[server].api_url` at the private address.
 
-PostgreSQL and Qdrant are attached to the internal `storage` network. Only
-Mash's HTTP port is published. PostgreSQL uses `sslmode=disable` explicitly
+PostgreSQL, Qdrant and the Insights runtime are attached to the internal
+`storage` network. Only Mash's HTTP port is published. PostgreSQL uses `sslmode=disable` explicitly
 inside that network. An external PostgreSQL connection should use
 `sslmode=verify-full` with a trusted server certificate.
 
+## The Insights runtime
+
+The `insights` container draws charts and runs the numerical analysis behind
+Insights: themes, related chats and project timelines. It is built from the
+`insights` package in this repository and listens only on the internal
+network. It signs nobody in. Mash signs in each machine, then passes the
+machine's request to the runtime with the name of the group whose saved
+reports it may read and change.
+
+`server.toml` names the environment variable that holds the runtime's address
+with `insights_url_env`, and `compose.yaml` sets it to `http://insights:8790`.
+A Mash server without that setting answers runtime requests by saying it has
+none, and its clients need [a local runtime](../../docs/insights.md#use-a-local-runtime-instead).
+
+To run the runtime outside this stack, start
+`mash-insights --serve HOST:PORT --reports-root DIRECTORY` where only the Mash
+server can reach it, and set that address in the server's environment. The
+runtime accepts any request that reaches it, so never publish its port.
+
+The image has no BERTopic. Theme discovery with BERTopic needs a local runtime
+installed with that extra.
+
 ## Data and maintenance
 
-Three named disk volumes retain PostgreSQL history, Qdrant search data and
-Mash's service state. `docker compose down` stops and removes the containers
+Four named disk volumes retain PostgreSQL history, Qdrant search data,
+Mash's service state and the reports saved in Insights. `docker compose down` stops and removes the containers
 while preserving those volumes. `docker compose down --volumes` deletes them
 and their history.
 

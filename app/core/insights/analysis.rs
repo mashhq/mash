@@ -9,7 +9,7 @@ mod timeline;
 mod timeline_validation;
 #[path = "analysis_types.rs"]
 mod types;
-use super::{embeddings, reports, runtime, types::ProcessRequest};
+use super::{embeddings, runtime, types::ProcessRequest};
 use crate::{AppError, config::ResolvedConfig};
 pub use controls::*;
 pub use metadata::*;
@@ -30,8 +30,7 @@ pub(super) async fn run(
     let timeout = query.request.limits.timeout_ms;
     let action = query.request.action;
     let result: Result = runtime::invoke(
-        &configuration.analytics.executable,
-        &reports::directory(configuration),
+        configuration,
         ProcessRequest::Analysis {
             dataset,
             request: query.request,
@@ -58,8 +57,7 @@ pub(super) async fn prepare_embeddings(
     request.action = Action::Prepare;
     request.timeline = None;
     let prepared: Result = runtime::invoke(
-        &configuration.analytics.executable,
-        &reports::directory(configuration),
+        configuration,
         ProcessRequest::Analysis {
             dataset: dataset.clone(),
             request,
