@@ -16,7 +16,6 @@ mod maintenance;
 mod models;
 mod operation;
 pub mod output;
-pub(crate) mod qdrant;
 mod query;
 pub mod search;
 #[cfg(test)]
@@ -387,16 +386,6 @@ async fn dispatch(
         Operation::ServiceStop => stack::stop(&stack::Host::system()?)
             .await
             .map(Response::ServiceStop),
-        Operation::QdrantInstall => {
-            let host = qdrant::Host::system()?;
-            let installed = qdrant::install(&host, &configuration.qdrant, configuration.loaded);
-            installed.await.map(Response::QdrantInstall)
-        }
-        Operation::QdrantUninstall { delete_storage } => {
-            let host = qdrant::Host::system()?;
-            let removed = qdrant::uninstall(&host, delete_storage).await;
-            removed.map(Response::QdrantUninstall)
-        }
         Operation::Init(_) => Err(AppError::internal("init runs before configuration loads")),
         Operation::Uninstall(_) => Err(AppError::internal(
             "uninstall runs before configuration loads",

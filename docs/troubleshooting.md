@@ -114,7 +114,7 @@ See [service setup](local-search.md) and
 
 ## Nothing is indexed yet
 
-Start the [Mash service](installation.md#start-the-local-search-service), then
+Start the [Mash service](installation.md#start-the-mash-service), then
 configure this machine's connection and run setup.
 
 ```sh

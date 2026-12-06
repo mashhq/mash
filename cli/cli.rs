@@ -18,8 +18,6 @@ mod dashboard;
 use dashboard::dash;
 mod models;
 use models::ModelsCommand;
-mod qdrant;
-use qdrant::QdrantCommand;
 mod response;
 pub(super) use response::{Response, asks_for_json};
 mod request;
@@ -554,7 +552,6 @@ mod tests {
                 "models",
                 "start",
                 "stop",
-                "qdrant",
                 "uninstall",
                 "usage",
                 "mcp",

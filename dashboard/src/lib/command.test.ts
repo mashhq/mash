@@ -13,8 +13,8 @@ describe("terminal commands", () => {
       __MASH_DESKTOP__: true,
       __MASH_DESKTOP_COMMAND__: "/Applications/Mash.app/Contents/MacOS/mash",
     };
-    expect(mashCommand("qdrant install", app)).toBe(
-      "/Applications/Mash.app/Contents/MacOS/mash qdrant install",
+    expect(mashCommand("models install", app)).toBe(
+      "/Applications/Mash.app/Contents/MacOS/mash models install",
     );
     expect(mashCommand("index", { __MASH_DESKTOP__: true })).toBe("mash index");
     expect(mashCommand("index", { __MASH_DESKTOP__: true, __MASH_DESKTOP_COMMAND__: null })).toBe(

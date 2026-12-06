@@ -4,13 +4,9 @@ use std::path::{Path, PathBuf};
 
 /// The files and directories to remove, removed when `request.apply`, and
 /// what stays in Mash's directory.
-pub(super) fn files(
-    target: &Target,
-    search_data: &[PathBuf],
-    request: Request,
-) -> (Vec<Item>, Vec<Kept>) {
+pub(super) fn files(target: &Target, request: Request) -> (Vec<Item>, Vec<Kept>) {
     let home = &target.home;
-    let mut items = vec![
+    let items = vec![
         (Content::Models, vec![target.models.clone()]),
         (
             Content::Dashboard,
@@ -34,11 +30,6 @@ pub(super) fn files(
             family(&crate::usage::path_for(&target.config)),
         ),
     ];
-    items.extend(
-        search_data
-            .iter()
-            .map(|directory| (Content::SearchData, vec![directory.clone()])),
-    );
 
     let mut removed = Vec::new();
     let mut listed = Vec::new();

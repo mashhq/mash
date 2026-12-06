@@ -52,7 +52,6 @@ pub enum ErrorKind {
     SourceChanged,
     SearchTimeout,
     NotFound,
-    QdrantInstall,
     /// The shared server no longer accepts this machine's credential: its
     /// operator removed the machine or replaced the credential.
     CredentialRevoked,

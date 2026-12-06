@@ -84,17 +84,25 @@ in one searchable place, and an agent that remembers your decisions.
 
 ### Start the Mash service
 
-Install Docker with Compose, then follow the
-[Compose setup](deployment/compose/README.md) to start Mash, PostgreSQL with
-TimescaleDB, Qdrant and the Insights runtime together. Releases after 0.3.3
-publish a service bundle whose `install.sh` generates the credentials and
-starts everything from published images. The guide also covers building from
-source, persistent volumes and health checks. You can also use an existing
-Mash service on your private network.
+Mash keeps your history in a service that runs in containers on your own
+computer, so install [Docker](https://docs.docker.com/get-started/get-docker/)
+or Podman with Compose first. The install command below starts the service
+for you. With a package manager, run it yourself:
 
-Add the service address, machine identity and token to your
-[Mash configuration](docs/local-search.md#connect-this-computer) before
-connecting histories. Search and reading stored chats require that service.
+```bash
+mash start
+```
+
+It starts Mash, PostgreSQL with TimescaleDB, Qdrant and the Insights runtime,
+reachable from this computer only, and `mash init` connects to it without
+asking for an address. The first start downloads about 4 GiB of images.
+`mash stop` stops the service and keeps your history. `mash start` is in
+releases after 0.4.0-rc.1.
+[What `mash start` does](docs/local-search.md)
+
+To keep the service on a private server instead, follow the
+[Compose setup](deployment/compose/README.md), then
+[connect this computer](docs/local-search.md#use-a-service-on-another-computer).
 
 ### Download the app
 
@@ -129,7 +137,7 @@ Prefer a package manager? Mash is also on
 [Scoop](docs/install-methods.md#scoop-windows),
 [mise](docs/install-methods.md#mise) and
 [cargo-binstall](docs/install-methods.md#cargo-binstall). A package installs
-Mash without starting setup, so [connect the service and finish setup](docs/installation.md#start-the-mash-service)
+Mash without starting setup, so [start the service and finish setup](docs/installation.md#start-the-mash-service)
 afterwards.
 
 ### Choose what Mash reads

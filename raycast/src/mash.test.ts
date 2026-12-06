@@ -142,9 +142,9 @@ describe("reading Mash's answers", () => {
 
   it("passes on Mash's own message when it fails", () => {
     const failed = JSON.stringify({
-      error: { kind: "unavailable", message: "Start Qdrant with `mash qdrant install`." },
+      error: { kind: "unavailable", message: "Start the Mash service with `mash start`." },
     });
-    expect(() => parseSearch(failed)).toThrow(new MashError("Start Qdrant with `mash qdrant install`."));
+    expect(() => parseSearch(failed)).toThrow(new MashError("Start the Mash service with `mash start`."));
     expect(() => parseSearch("not json")).toThrow(MashError);
   });
 

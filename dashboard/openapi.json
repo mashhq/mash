@@ -3250,8 +3250,7 @@
               "conflict",
               "source-changed",
               "search-timeout",
-              "not-found",
-              "qdrant-install"
+              "not-found"
             ],
             "type": "string"
           },

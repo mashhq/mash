@@ -28,8 +28,9 @@ class Mash < Formula
 
   def caveats
     <<~EOS
-      Start local search and choose which histories to read.
-        mash qdrant install
+      Start the Mash service (it needs Docker or Podman), then choose which
+      histories to read.
+        mash start
         mash init
       Open the browser dashboard.
         mash dash

@@ -20,7 +20,6 @@ impl Response {
         }
         for service in &self.services {
             let label = match service.kind {
-                ServiceKind::Qdrant => "the local search service",
                 ServiceKind::MashService => "the Mash service's containers",
                 ServiceKind::Dashboard => "the remote dashboard service",
                 ServiceKind::Watcher => "the history watcher service",
@@ -54,7 +53,6 @@ impl Response {
                 Content::Configuration => "Mash settings",
                 Content::ClientState => "pending uploads and client state",
                 Content::Models => "downloaded models",
-                Content::SearchData => "local search service data",
                 Content::Tokens => "saved tokens",
                 Content::Dashboard => "dashboard service settings and logs",
                 Content::HookState => "agent hook state",
@@ -221,8 +219,8 @@ mod tests {
         let mut response = Response {
             applied,
             services: vec![Service {
-                kind: ServiceKind::Qdrant,
-                name: "mash-qdrant.service".to_owned(),
+                kind: ServiceKind::MashService,
+                name: "mash".to_owned(),
                 outcome: complete.clone(),
             }],
             agents: vec![Connection {
@@ -265,7 +263,7 @@ mod tests {
         let preview = uninstall_report(false).terminal_summary();
         for expected in [
             "Mash uninstall preview",
-            "Would remove the local search service (mash-qdrant.service)",
+            "Would remove the Mash service's containers (mash)",
             "Would remove the Mash plugin from Codex",
             "Would remove pending uploads and client state (2.4 MB)",
             "  /example/ingestion/state.json",
@@ -283,7 +281,7 @@ mod tests {
         assert!(report.incomplete());
         for expected in [
             "Mash uninstall needs attention",
-            "Removed the local search service (mash-qdrant.service)",
+            "Removed the Mash service's containers (mash)",
             "Failed to remove the Mash plugin from Codex",
             "offline\\n",
             "codex plugin remove mash@mash",

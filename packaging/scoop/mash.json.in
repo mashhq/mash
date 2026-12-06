@@ -14,7 +14,7 @@
         }
     },
     "bin": ["mash.exe", "mash-server.exe"],
-    "notes": "Run mash qdrant install, then mash init to choose which histories to read. Run mash dash and open the address it prints to search in your browser. For setup details, visit https://getmash.io/installation/.",
+    "notes": "Run mash start (it needs Docker or Podman), then mash init to choose which histories to read. Run mash dash and open the address it prints to search in your browser. For setup details, visit https://getmash.io/installation/.",
     "checkver": "github",
     "autoupdate": {
         "architecture": {

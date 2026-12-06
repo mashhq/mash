@@ -1684,7 +1684,7 @@ export interface components {
             recommended_action?: components["schemas"]["RecommendedAction"] | null;
             retryable: boolean;
         };
-        ErrorKind: ("shared-index" | "qdrant-unavailable" | "qdrant-failure" | "configuration" | "usage" | "database-missing" | "index-busy" | "model-busy" | "database" | "io" | "internal" | "model" | "search-not-ready" | "schema-incompatible" | "remote-inference" | "conflict" | "source-changed" | "search-timeout" | "not-found" | "qdrant-install") | "credential-revoked" | "not-admin";
+        ErrorKind: ("shared-index" | "qdrant-unavailable" | "qdrant-failure" | "configuration" | "usage" | "database-missing" | "index-busy" | "model-busy" | "database" | "io" | "internal" | "model" | "search-not-ready" | "schema-incompatible" | "remote-inference" | "conflict" | "source-changed" | "search-timeout" | "not-found") | "credential-revoked" | "not-admin";
         /** @description One step of an answer, as the browser reads it. */
         Event: {
             /** @constant */
