@@ -2,13 +2,17 @@
 name = "mash-server"
 version.workspace = true
 edition = "2024"
-description = "The authenticated HTTP service for Mash's shared index"
+description = "The authenticated HTTP service for Mash history, search and analytics"
 license = "MIT OR Apache-2.0"
 publish = false
+
+[features]
+test-support = ["mash-app/test-support", "mash-model/test-support", "dep:mash-silver"]
 
 [dependencies]
 mash-app = { path = "../../app" }
 mash-model = { path = "../mash-model" }
+mash-silver = { path = "../mash-silver", optional = true }
 aide = { version = "=0.16.0-alpha.4", features = ["axum", "axum-json", "axum-query", "axum-ws"] }
 axum = { version = "0.8", features = ["ws"] }
 blake3 = "1.8.5"
@@ -33,7 +37,6 @@ mash-model = { path = "../mash-model", features = ["test-support"] }
 mash-silver = { path = "../mash-silver", features = ["test-support"] }
 prost = "0.14.4"
 getrandom = "0.4"
-rusqlite = { version = "0.41.0", features = ["bundled", "modern_sqlite", "blob", "functions", "hooks"] }
 
 [lints.rust]
 unsafe_code = "forbid"

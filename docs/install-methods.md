@@ -10,7 +10,7 @@ If you're replacing a version you already use, follow the
 
 The packages below use Mash's prebuilt releases. They include the browser
 dashboard, terminal search, and the tools a connected agent can use. After
-installing a package, [start the local search service and finish setup](installation.md#start-the-local-search-service).
+installing a package, [start the Mash service and finish setup](installation.md#start-the-mash-service).
 Before installing, you can [check the published release downloads](downloads.md)
 and [see which installers passed for each release](https://github.com/mashhq/mash/actions/workflows/release-check.yml).
 
@@ -108,7 +108,7 @@ cargo install --locked --path .
 ```
 
 When adding the dashboard to an existing installation, check out the revision
-you installed before building. After building, [start the local search service](installation.md#start-the-local-search-service)
+you installed before building. After building, [start the Mash service](installation.md#start-the-mash-service)
 and follow the browser setup steps.
 
 ### CLI and agent tools
@@ -121,7 +121,7 @@ cargo +stable install --locked --git https://github.com/mashhq/mash mash
 mash --version
 ```
 
-After building, [start the local search service](installation.md#start-the-local-search-service),
+After building, [start the Mash service](installation.md#start-the-mash-service),
 then follow the terminal setup steps.
 
 If your terminal cannot find Mash after either build, follow

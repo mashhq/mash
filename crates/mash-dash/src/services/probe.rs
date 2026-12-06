@@ -3,71 +3,32 @@ use super::model::{Action, Diagnostic, Machine, Service, State, compatibility, n
 use crate::core::Paths;
 use futures_util::{StreamExt, stream};
 
-fn database_schema(paths: &Paths) -> (Option<i64>, String) {
-    let path = paths
-        .db
-        .clone()
-        .unwrap_or_else(crate::core::default_database_path);
-    let result = (|| {
-        let connection = rusqlite::Connection::open_with_flags(
-            &path,
-            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )?;
-        connection.busy_timeout(std::time::Duration::from_millis(100))?;
-        connection.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))
-    })();
-    match result {
-        Ok(schema) => (Some(schema), "Opened read-only; no migration or integrity scan was run.".into()),
-        Err(_) => (None, "Could not read the configured SQLite database. It may be absent, locked or inaccessible.".into()),
-    }
-}
-
 pub(super) fn local_files(paths: &Paths) -> (Vec<Service>, Vec<String>) {
-    let (schema, message) = database_schema(paths);
-    let database = compatibility(
-        schema,
-        Some(crate::storage::schema::SCHEMA_VERSION),
-        crate::build_revision(),
-    );
-    let mut services = vec![Service {
-        id: "sqlite".into(),
-        name: "SQLite index".into(),
-        kind: Kind::Sqlite,
-        state: database.state,
-        summary: if database.state == State::Healthy {
-            "Readable · compatible"
-        } else {
-            "Schema compatibility needs attention"
-        }
-        .into(),
-        checked_at: now(),
-        pid: None,
-        actions: vec![],
-        control_note: "SQLite is a file, not a process. Checks do not change or migrate it.".into(),
-        diagnostics: vec![Diagnostic {
-            label: "Read check".into(),
-            value: message,
-        }],
-        compatibility: Some(database),
-        control_revision: None,
-        logs_available: false,
-    }];
+    let mut services = Vec::new();
     let inventory = crate::runtime::inspect(paths);
-    let database_path = paths
-        .db
-        .clone()
-        .unwrap_or_else(crate::core::default_database_path);
-    let (watch_state, watch_summary) = match crate::watch::active(&database_path) {
-        Ok(true) => (State::Healthy, "Watcher running"),
-        Ok(false) => (State::Stopped, "Not running"),
-        Err(_) => (State::Unknown, "Could not check watcher status"),
+    let queue = crate::config::load(paths.config.as_deref())
+        .ok()
+        .and_then(|config| {
+            config
+                .path
+                .parent()
+                .map(|directory| directory.join("ingestion"))
+        });
+    let (watch_state, watch_summary) = match queue.as_deref().map(crate::watch::active).transpose()
+    {
+        Ok(Some(true)) => (State::Healthy, "Watcher running"),
+        Ok(Some(false)) => (State::Stopped, "Not running"),
+        Ok(None) | Err(_) => (State::Unknown, "Could not check watcher status"),
     };
     services.push(Service { id:"watcher-leadership".into(), name:"Automatic indexing".into(), kind:Kind::Watcher,
         state:watch_state, summary:watch_summary.into(), checked_at:now(), pid:None, actions:vec![],
         control_note:"Configure a managed watcher service to enable controls here.".into(),
-        diagnostics:vec![Diagnostic {label:"What this checks".into(),value:"Checks whether a watcher holds this database's exclusive lock. This does not confirm that indexing is succeeding or that the index is up to date. The process entries below show schema compatibility. Manual indexing can still run when the watcher is stopped.".into()}],
+        diagnostics:vec![Diagnostic {label:"What this checks".into(),value:"Checks watcher leadership for this machine. Upload status reports whether history has reached the server.".into()}],
         compatibility:None, control_revision: None, logs_available:false });
-    let mut warnings = vec!["Process inventory covers registered MCP/watch processes for this database. Older releases and other databases may not be represented.".into()];
+    let mut warnings = vec![
+        "Process inventory covers registered MCP and watcher processes for this configuration."
+            .into(),
+    ];
     if !inventory.complete {
         warnings.push("Some runtime records could not be inspected.".into());
     }
@@ -76,20 +37,20 @@ pub(super) fn local_files(paths: &Paths) -> (Vec<Service>, Vec<String>) {
             crate::runtime::Kind::Mcp => Kind::Mcp,
             crate::runtime::Kind::IndexWatch => Kind::Watcher,
         };
-        let compatibility = compatibility(schema, process.schema_version, &process.build_revision);
+        let compatibility = compatibility(&process.build_revision);
         let superseded = process.state != crate::runtime::State::Current;
         let state = match compatibility.state {
             State::Healthy if superseded => State::Degraded,
             other => other,
         };
         let summary = match state {
-            State::Failed => "Running · schema mismatch",
-            State::Unknown => "Running · compatibility unknown",
+            State::Failed => "Running · incompatible build",
+            State::Unknown => "Running · build unknown",
             State::Degraded if kind == Kind::Mcp => {
                 "Running · older build; reconnect Mash in the agent to update"
             }
             State::Degraded => "Running · older build; restart it to update",
-            _ => "Running · compatible",
+            _ => "Running · current build",
         };
         services.push(Service {
             id: format!("runtime-{}", process.pid),
@@ -122,53 +83,6 @@ pub(super) async fn local(config: Option<&Configuration>, paths: &Paths) -> Mach
     });
     let mut running: Vec<String> = vec![];
     if let Some(config) = config {
-        let databases = config.databases.clone();
-        match tokio::task::spawn_blocking(move || {
-            databases
-                .into_iter()
-                .map(|database| {
-                    let paths = Paths {
-                        db: Some(database.path),
-                        ..Paths::default()
-                    };
-                    let (schema, message) = database_schema(&paths);
-                    let compatibility = compatibility(
-                        schema,
-                        Some(crate::storage::schema::SCHEMA_VERSION),
-                        crate::build_revision(),
-                    );
-                    Service {
-                        id: format!("database-{}", database.id),
-                        name: database.name,
-                        kind: Kind::Sqlite,
-                        state: compatibility.state,
-                        summary: if compatibility.state == State::Healthy {
-                            "Readable · compatible"
-                        } else {
-                            "Schema compatibility needs attention"
-                        }
-                        .into(),
-                        checked_at: now(),
-                        pid: None,
-                        actions: vec![],
-                        control_note:
-                            "Read-only database check; no migration or repair is performed.".into(),
-                        diagnostics: vec![Diagnostic {
-                            label: "Read check".into(),
-                            value: message,
-                        }],
-                        compatibility: Some(compatibility),
-                        control_revision: None,
-                        logs_available: false,
-                    }
-                })
-                .collect::<Vec<_>>()
-        })
-        .await
-        {
-            Ok(databases) => services.extend(databases),
-            Err(_) => warnings.push("Additional database checks failed.".into()),
-        }
         running = stream::iter(config.services.clone())
             .map(managed)
             .buffered(4)
@@ -189,8 +103,7 @@ pub(super) async fn local(config: Option<&Configuration>, paths: &Paths) -> Mach
         .await
     {
         Ok(Ok(configuration)) => services.extend(endpoints(&configuration).await),
-        _ => warnings
-            .push("Could not load node configuration to check Qdrant or the shared server.".into()),
+        _ => warnings.push("Could not load the Mash server connection.".into()),
     }
     fold_health(&mut services, &running);
     Machine {
@@ -212,12 +125,12 @@ pub(super) async fn local(config: Option<&Configuration>, paths: &Paths) -> Mach
 /// something else is then answering.
 fn fold_health(services: &mut Vec<Service>, running: &[String]) {
     for (kind, check, ready) in [
-        (Kind::Server, "shared-server", "Running · ready"),
+        (Kind::Server, "server", "Running · ready"),
         (Kind::Qdrant, "qdrant", "Running · ready"),
         (
             Kind::Watcher,
             "watcher-leadership",
-            "Running · watching this index",
+            "Running · watching agent histories",
         ),
     ] {
         let supervised: Vec<usize> = services
@@ -323,25 +236,7 @@ async fn endpoints(configuration: &crate::config::ResolvedConfig) -> Vec<Service
     else {
         return vec![];
     };
-    let mut checks = vec![(
-        "qdrant".to_owned(),
-        "Qdrant endpoint".to_owned(),
-        Kind::Qdrant,
-        client.get(format!(
-            "{}/readyz",
-            configuration.qdrant.url.trim_end_matches('/')
-        )),
-    )];
-    if let Some(name) = &configuration.qdrant.api_key_env
-        && let Ok(token) = std::env::var(name)
-    {
-        checks[0].3 = client
-            .get(format!(
-                "{}/readyz",
-                configuration.qdrant.url.trim_end_matches('/')
-            ))
-            .header("api-key", token);
-    }
+    let mut checks = Vec::new();
     if let Some(shared) = &configuration.shared {
         let mut request = client
             .get(format!(
@@ -354,8 +249,8 @@ async fn endpoints(configuration: &crate::config::ResolvedConfig) -> Vec<Service
             request = request.bearer_auth(token);
         }
         checks.push((
-            "shared-server".to_owned(),
-            "Shared server endpoint".to_owned(),
+            "server".to_owned(),
+            "Mash server endpoint".to_owned(),
             Kind::Server,
             request,
         ));
@@ -398,7 +293,7 @@ mod tests {
     #[test]
     fn services_probe_joins_a_running_process_with_its_health_check() {
         let supervised = |id| row(id, Kind::Server, State::Degraded, "Process running");
-        let check = |state| row("shared-server", Kind::Server, state, "Endpoint said so");
+        let check = |state| row("server", Kind::Server, state, "Endpoint said so");
         let running = ["managed-api".to_owned()];
 
         // A running process whose check passes is one healthy row.
@@ -437,28 +332,5 @@ mod tests {
         ];
         fold_health(&mut services, &running);
         assert_eq!(services.len(), 3);
-    }
-
-    #[test]
-    fn services_probe_reads_newer_schema_without_migrating_or_creating_files() {
-        let root = tempfile::tempdir().unwrap();
-        let path = root.path().join("index.db");
-        let paths = Paths {
-            db: Some(path.clone()),
-            ..Paths::default()
-        };
-        assert!(database_schema(&paths).0.is_none());
-        assert!(!path.exists());
-        let db = rusqlite::Connection::open(&path).unwrap();
-        db.pragma_update(None, "user_version", 999).unwrap();
-        drop(db);
-        let before = std::fs::read(&path).unwrap();
-        let (services, _) = local_files(&paths);
-        assert_eq!(services[0].state, State::Failed);
-        assert_eq!(
-            services[0].compatibility.as_ref().unwrap().database_schema,
-            Some(999)
-        );
-        assert_eq!(std::fs::read(&path).unwrap(), before);
     }
 }

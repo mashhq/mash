@@ -94,7 +94,7 @@ fn analytics_analysis_selection_preserves_instants_and_rejects_invalid_limits() 
 }
 
 #[test]
-fn analytics_existing_sql_reports_and_results_remain_readable() {
+fn analytics_sql_reports_and_service_results_preserve_visualization() {
     let definition: reports::Definition = serde_json::from_str(
         r#"{
         "name":"Messages","collection":"My reports","sql":"SELECT 1",
@@ -107,8 +107,9 @@ fn analytics_existing_sql_reports_and_results_remain_readable() {
     let result: ResultSet = serde_json::from_str(
         r#"{
         "columns":[],"rows":[],"truncated":false,"warnings":[],
-        "provenance":{"snapshot_id":"snapshot","sources":[],"sql":"SELECT 1",
-        "parameters":{},"executed_at":"2026-01-02T03:04:05Z"}
+        "provenance":{"source_revision":"revision","sources":[],"sql":"SELECT 1",
+        "parameters":{},"executed_at":"2026-01-02T03:04:05Z",
+        "scope":null,"excluded_undated_messages":0}
     }"#,
     )
     .unwrap();
@@ -155,23 +156,39 @@ async fn analytics_embeddings_missing_assets_do_not_install() {
 }
 
 #[test]
-fn analytics_reports_are_namespaced_by_full_database_filename() {
-    let first = std::path::Path::new("history/first.sqlite3");
-    let second = std::path::Path::new("history/first.db");
+fn analytics_reports_are_namespaced_by_full_configuration_path_and_service() {
+    let root = tempfile::tempdir().unwrap();
+    let root_path = root.path().canonicalize().unwrap();
+    let path = root_path.join("node.toml");
+    std::fs::write(&path, "version=1\nproviders={}\n[server]\napi_url=\"http://127.0.0.1:8787\"\ngroup_id=\"personal\"\nnode_id=\"desktop\"\ntoken_env=\"MASH_TEST_API_TOKEN\"\n").unwrap();
+    let mut configuration = crate::config::load(Some(&path)).unwrap();
+    let first = reports::directory(&configuration);
     assert_eq!(
-        reports::directory(first),
-        std::path::Path::new("history/first.sqlite3.insights-reports")
+        first.parent().unwrap(),
+        root_path.join("node.toml.insights-reports")
     );
-    assert_ne!(reports::directory(first), reports::directory(second));
+    configuration.path = root_path.join("node.config");
+    assert_ne!(first, reports::directory(&configuration));
+    configuration.path = path;
+    configuration.shared.as_mut().unwrap().group_id = "work".into();
+    assert_ne!(first, reports::directory(&configuration));
+    configuration.shared.as_mut().unwrap().group_id = "personal".into();
+    configuration.shared.as_mut().unwrap().api_url = "http://127.0.0.1:8788".into();
+    assert_ne!(first, reports::directory(&configuration));
 }
 
 #[test]
-fn analytics_query_rejects_invalid_limits_and_hides_transport_scope() {
-    let mut query: Query = serde_json::from_str(r#"{"sql":"SELECT 1","scope":"shared"}"#).unwrap();
+fn analytics_query_preserves_machine_selection_and_rejects_invalid_limits() {
+    let mut query: Query =
+        serde_json::from_str(r#"{"sql":"SELECT 1","nodes":["desktop"]}"#).unwrap();
     assert!(validate(&query).is_ok());
-    assert_eq!(query.scope, Scope::Shared);
+    assert_eq!(
+        query.nodes.as_deref(),
+        Some(["desktop".to_owned()].as_slice())
+    );
     let encoded = serde_json::to_value(&query).unwrap();
-    assert!(encoded.get("scope").is_none());
+    assert_eq!(encoded["nodes"], serde_json::json!(["desktop"]));
+    assert!(serde_json::from_str::<Query>(r#"{"sql":"SELECT 1","scope":"shared"}"#).is_err());
     query.limits.max_rows = 0;
     assert!(validate(&query).is_err());
     assert!(
@@ -189,7 +206,9 @@ async fn analytics_unavailable_runtime_is_explicit() {
     let result = runtime::invoke::<Schema>(
         &directory.path().join("missing"),
         directory.path(),
-        types::ProcessRequest::Schema,
+        types::ProcessRequest::ReportInspect {
+            request: reports::Action::List,
+        },
         1,
     )
     .await
@@ -212,77 +231,12 @@ async fn analytics_runtime_validates_process_success_marker() {
         let result = runtime::invoke::<Schema>(
             &executable,
             directory.path(),
-            types::ProcessRequest::Schema,
+            types::ProcessRequest::ReportInspect {
+                request: reports::Action::List,
+            },
             1000,
         )
         .await;
         assert_eq!(result.is_ok(), valid);
     }
-}
-
-#[tokio::test]
-async fn analytics_source_changes_are_rejected_after_work() {
-    let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("silver.sqlite3");
-    let storage = crate::storage::Storage::open(&path).unwrap();
-    let config = directory.path().join("node.toml");
-    std::fs::write(&config, "version = 1\n[providers]\n").unwrap();
-    let configuration = crate::config::load(Some(&config)).unwrap();
-    let before = source(&configuration, &path, Scope::Local).await.unwrap();
-    storage
-        .connection
-        .execute(
-            "INSERT INTO chats(id,provider,title) VALUES('new','codex','New chat')",
-            [],
-        )
-        .unwrap();
-    assert!(
-        current(&configuration, &path, Scope::Local, &before.snapshot_id)
-            .await
-            .is_err()
-    );
-}
-
-#[tokio::test]
-async fn analytics_planned_source_checks_freshness_without_loading_messages() {
-    let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("silver.sqlite3");
-    let storage = crate::storage::Storage::open(&path).unwrap();
-    let config = directory.path().join("node.toml");
-    std::fs::write(&config, "version = 1\n[providers]\n").unwrap();
-    let configuration = crate::config::load(Some(&config)).unwrap();
-    storage.connection.execute_batch("INSERT INTO chats(id,provider,title) VALUES('chat','codex','New chat');
-        INSERT INTO messages(id,chat_id,ordinal,role,content_packed) VALUES('message','chat',0,'user','hello');").unwrap();
-    let plan = crate::analytics::ReadPlan {
-        tables: [crate::analytics::Table::Chats].into(),
-        selection: None,
-    };
-    let before = source_planned(&configuration, &path, Scope::Local, plan.clone())
-        .await
-        .unwrap();
-    assert_eq!(before.chats.len(), 1);
-    assert!(before.messages.is_empty());
-    current_planned(
-        &configuration,
-        &path,
-        Scope::Local,
-        plan.clone(),
-        &before.snapshot_id,
-    )
-    .await
-    .unwrap();
-    storage
-        .connection
-        .execute("UPDATE chats SET title='Changed' WHERE id='chat'", [])
-        .unwrap();
-    let error = current_planned(
-        &configuration,
-        &path,
-        Scope::Local,
-        plan,
-        &before.snapshot_id,
-    )
-    .await
-    .unwrap_err();
-    assert_eq!(error.error.kind, crate::ErrorKind::SourceChanged);
 }

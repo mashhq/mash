@@ -1,6 +1,6 @@
 //! Silver's provider-independent chat model and the native history adapters
-//! that produce it: discovery, parsing and reconciliation inputs. Writing
-//! silver to SQLite is `mash`'s job; nothing here opens the index.
+//! that produce it: discovery, parsing and reconciliation inputs. The Mash
+//! service owns canonical persistence. Native database readers stay read-only.
 //!
 //! An internal crate: its public items are what the rest of the workspace may
 //! use, not a supported API.
@@ -26,6 +26,7 @@ pub mod dialogue;
 pub mod discovery;
 pub mod enrichment;
 pub mod identities;
+pub mod ingestion;
 pub mod json;
 pub mod messages;
 pub mod mirror;
@@ -40,10 +41,15 @@ pub mod snapshot;
 pub mod source;
 pub mod sqlite_source;
 pub mod subagent;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
+pub mod tool_activity;
 pub mod turns;
 
 #[cfg(test)]
 mod metadata_tests;
+#[cfg(test)]
+mod native_tests;
 
 pub use discovery::{SessionContent, SourceStamp, source_stamp_for};
 #[cfg(any(test, feature = "test-support"))]

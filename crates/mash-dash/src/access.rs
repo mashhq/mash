@@ -186,9 +186,9 @@ pub(super) fn takes_post(path: &str) -> bool {
             | "/api/insights/reports"
             | "/api/insights/interpret"
             | "/api/projects/choices"
-            | "/api/shared/join"
-            | "/api/shared/admin/key"
-            | "/api/shared/admin/change"
+            | "/api/server/join"
+            | "/api/server/admin/key"
+            | "/api/server/admin/change"
     )
 }
 

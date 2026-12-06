@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { machinePulse } from "./machinePulse";
+import type { ServerView, Machine as SharedMachine } from "./server";
 import { serverReport } from "./serverStatus";
 import type { Machine } from "./services.svelte";
-import type { ServerView, Machine as SharedMachine } from "./shared";
 
 const NOW = 1_800_000_000;
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
@@ -106,7 +106,7 @@ describe("a machine's status dot", () => {
   it("is never green on a publish alone, and amber for a stale copy", () => {
     expect(machinePulse("fresh", evidence())).toEqual({
       tone: "none",
-      words: "Not checking in · last published 1h ago",
+      words: "Not checking in · last uploaded 1h ago",
     });
     expect(machinePulse("old", evidence()).tone).toBe("warn");
     expect(machinePulse("new", evidence()).tone).toBe("none");

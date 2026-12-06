@@ -23,7 +23,9 @@ const config: KnipConfig = {
     ".storybook/*.ts",
     "src/**/*.stories.svelte",
     "e2e/**/*.live.ts",
+    "e2e/service.acceptance.ts",
     "playwright.visual.config.ts",
+    "playwright.service.config.ts",
     "visual/**/*.spec.ts",
   ],
   project: [

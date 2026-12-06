@@ -55,7 +55,6 @@ impl Supervisor {
 pub struct Options {
     pub port: u16,
     /// Show only the shared index: this machine has no history of its own.
-    pub shared_only: bool,
     /// Reachable from the public internet through Tailscale Funnel, not only
     /// from the user's own tailnet.
     pub public: bool,
@@ -224,11 +223,7 @@ async fn setup(
     host: &str,
     dashboard: String,
 ) -> Result<(), AppError> {
-    let Options {
-        port,
-        shared_only,
-        public,
-    } = options;
+    let Options { port, public } = options;
     let shared = crate::config::load(paths.config.as_deref())?.shared;
     let token = ensure_environment(
         &layout.token_file,
@@ -236,7 +231,7 @@ async fn setup(
         shared.as_ref().is_some_and(SharedConfig::has_saved_token),
     )?;
     let exe = std::env::current_exe().map_err(AppError::io)?;
-    let arguments = arguments(&exe, paths, (port, host), shared_only)?;
+    let arguments = arguments(&exe, paths, (port, host))?;
     write_definition(layout, &arguments, &token.environment)?;
     start(layout).await?;
     let forward = format!("http://127.0.0.1:{port}");
@@ -578,7 +573,6 @@ fn arguments(
     exe: &Path,
     paths: &Paths,
     (port, host): (u16, &str),
-    shared_only: bool,
 ) -> Result<Vec<String>, AppError> {
     let plain = |path: &Path| {
         path.to_str()
@@ -598,7 +592,6 @@ fn arguments(
     let mut arguments = vec![plain(exe)?];
     for (flag, path) in [
         ("--config", &paths.config),
-        ("--db", &paths.db),
         ("--models-dir", &paths.models_dir),
     ] {
         if let Some(path) = path {
@@ -618,9 +611,6 @@ fn arguments(
         ]
         .map(str::to_owned),
     );
-    if shared_only {
-        arguments.push("--shared-only".to_owned());
-    }
     Ok(arguments)
 }
 
@@ -853,22 +843,14 @@ mod tests {
         };
         let host = (8790, "laptop.tail1234.ts.net:8790");
         let exe = Path::new("/usr/local/bin/mash");
-        let command = arguments(exe, &paths, host, false).unwrap();
+        let command = arguments(exe, &paths, host).unwrap();
         let text = unit(&command, &layout(Supervisor::Systemd)).unwrap();
         assert!(text.contains("EnvironmentFile=/home/me/.mash/dashboard.env\n"));
         assert!(text.contains(
             "ExecStart=\"/usr/local/bin/mash\" --config \"/home/me/.mash/config.toml\" dash --listen 127.0.0.1:8790 --allow-host laptop.tail1234.ts.net:8790 --access-token-env MASH_DASH_TOKEN\n"
         ));
         // A path a service manager would reinterpret is refused, not written.
-        assert!(arguments(Path::new("/opt/ma$h"), &paths, host, false).is_err());
-        // A machine without history of its own serves the shared index alone.
-        let server = arguments(exe, &paths, host, true).unwrap();
-        assert!(
-            unit(&server, &layout(Supervisor::Systemd))
-                .unwrap()
-                .contains("--access-token-env MASH_DASH_TOKEN --shared-only\n")
-        );
-
+        assert!(arguments(Path::new("/opt/ma$h"), &paths, host).is_err());
         // launchd takes the same command as separate arguments and, having no
         // environment file, the tokens themselves.
         let environment = [
@@ -904,7 +886,6 @@ mod tests {
     async fn a_public_address_is_refused_on_a_port_funnel_cannot_publish() {
         let options = Options {
             port: 8790,
-            shared_only: false,
             public: true,
         };
         if Supervisor::current().is_some() {

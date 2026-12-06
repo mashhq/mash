@@ -1,0 +1,25 @@
+mod admin;
+#[cfg(feature = "test-support")]
+mod admission;
+mod analytics;
+#[cfg(feature = "test-support")]
+mod boundaries;
+mod catalog;
+mod concurrent_analytics;
+mod context;
+mod correlation;
+mod enrichment;
+mod events;
+mod exact;
+mod fixture;
+mod ingestion;
+mod memory;
+mod native;
+mod restart;
+mod startup;
+mod subagents;
+
+use fixture::{FIRST, OTHER, SECOND, Service};
+use mash_app::shared::protocol;
+use mash_silver::ingestion::{Command, Upload};
+use reqwest::StatusCode;

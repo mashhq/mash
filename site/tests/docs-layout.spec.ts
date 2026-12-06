@@ -40,13 +40,17 @@ test("the quick start draws its callout, Mashy's tip and a prompt that copies", 
   );
 });
 
-test("the French quick start keeps the same layout in French", async ({ page }) => {
+test("the French quick start keeps its layout with current English fallback content", async ({
+  page,
+}) => {
   await page.goto("/fr/quick-start/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   const guide = page.locator(".sl-markdown-content");
-  await expect(guide.locator(".mash-mashy")).toContainText("mash dash");
-  await expect(
-    guide.getByRole("button", { name: "Copier la demande pour votre agent" }),
-  ).toHaveText("Copier");
+  await expect(guide.locator(".mash-mashy")).toContainText("filters");
+  await expect(guide.getByRole("button", { name: "Copy the prompt for your agent" })).toHaveText([
+    "Copy",
+    "Copy",
+  ]);
 });
 
 test("the tool reference marks reading and writing tools with pills", async ({ page }) => {

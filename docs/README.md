@@ -17,7 +17,7 @@ New here? Follow the [quick start](../README.md#quick-start).
 - [Install Mash](installation.md) and choose which histories to read
 - [Download and verify a release archive](downloads.md)
 - [Install with a package manager or build from source](install-methods.md)
-- [Manage the local search service or run your own Qdrant](local-search.md)
+- [Run the Mash service with PostgreSQL and Qdrant](local-search.md)
 
 ## Using Mash
 
@@ -42,7 +42,7 @@ New here? Follow the [quick start](../README.md#quick-start).
 - [Keep new chats searchable](synchronization.md)
 - [Include older history or search by meaning](indexing.md)
 - [Search history across your machines](search-across-machines.md)
-- [Set up a shared index](shared-index.md)
+- [Connect machines to one Mash service](shared-index.md)
 
 <span id="use-mash-with-agents"></span>
 
@@ -61,7 +61,7 @@ New here? Follow the [quick start](../README.md#quick-start).
 
 - [Back up and restore your history](backup.md)
 - [Upgrade Mash](upgrades.md)
-- [Uninstall Mash or keep history for a reinstall](uninstall.md)
+- [Remove the Mash client or prepare to reinstall](uninstall.md)
 
 ### Troubleshooting
 

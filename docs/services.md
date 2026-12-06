@@ -1,29 +1,24 @@
 # Inspect and manage Mash services
 
-Run `mash dash` and open **services** in the dashboard's rail. It shows the
-local SQLite schema, registered MCP and watcher processes, the dashboard
-process, and configured Qdrant and shared-server endpoints. Checks never start
-indexing, migrate SQLite or rebuild Qdrant.
+Run `mash dash` and open **services** in the dashboard's rail. It shows
+registered MCP and watcher processes, the dashboard and the configured Mash
+service. Checks inspect readiness and compatibility without migrating storage.
 
-![The services page: a map of each machine’s services and how they connect, with their status](../assets/screenshots/services.webp)
+![The services page shows machines, their services and connection status](../assets/screenshots/services.webp)
 
-The page is a map of how your services connect. On the chosen machine it draws
-Mash's pipeline: agent histories, automatic indexing, the SQLite index, local
-search, and the dashboard and agents (over MCP) that search it. Above that are
-the shared server this machine publishes to, if it shares, and your other
-machines. Choose any box for its details beside the map, then **Full details**
-for its diagnostics, schema compatibility, log and controls. Choose another
-machine's box to see its map.
+The map connects agent histories and client ingestion to the Mash service,
+which owns PostgreSQL history and Qdrant search. Choose a box for its details,
+then **Full details** for diagnostics and configured controls. Other machines
+appear through the service's machine catalog and optional peer dashboards.
 
 - A box's colour and text both give its state. A dashed box is unknown, or
   works but can't search because something it depends on is down.
 - A line is solid when the connection works, red and dashed when a fault at the
   end it depends on breaks it, and grey and dashed when that end's state is
   unknown.
-- The map shows only what is reported. When this machine shares, the shared
-  server's own status gives its address, its group, every machine in the group
-  and when each last published; a copy older than two days is marked with its
-  age. A machine only the server knows of has a card but no map to open. The
+- The map shows only what is reported. The configured
+  service's status gives its address, its group, every machine in the group
+  and when each last uploaded history. A machine only the server knows of has a card but no map to open. The
   server's search index box says **Ready** once it has caught up with every
   machine, or names the machines it is still building for or catching up
   with. A server running an older Mash doesn't report this, so the box says
@@ -76,19 +71,13 @@ readiness and shared-server checks are separate, and a successful endpoint
 check does not certify every collection or client session. A machine's dot
 reflects the most severe reported condition, including unknown checks.
 
-For registered MCPs and watchers, compatibility compares the database's
-`user_version` with the running binary's reported schema. A mismatch is red even
-when the process is alive; the details show both schemas, the running and
-observing builds, blocked operations and a next step. Older runtime records
-without schema evidence show **Unknown**.
+Registered MCP and watcher reports include the running build and compatibility
+evidence. A replaced executable or incompatible runtime needs a reconnect or
+restart. A managed watcher can restart after its active pass completes.
 
-A compatible runtime whose executable was replaced, or differs from the
-observer, gets a separate warning. Reconnect agent-owned MCPs from the agent; a
-managed watcher restarts itself once its active pass ends. The database does
-not need another migration.
-
-Only processes registered for the selected `--db` are listed. Pre-registration
-releases and processes using other databases may be absent.
+Client runtime records are associated with their configuration. Older
+unregistered processes may be absent. Service schema compatibility is checked
+against the PostgreSQL schema supported by the server build.
 
 ## Enable service access
 
@@ -128,7 +117,7 @@ Only services with `allow_control = true` get controls.
 
 Supported `kind` values for managed targets are `watcher`, `qdrant`, `server` and
 `dashboard`. The serving dashboard cannot stop or restart itself. MCPs and
-SQLite never have process controls.
+canonical history have no process controls.
 
 | Manager | Existing target | Available controls |
 | --- | --- | --- |
@@ -151,18 +140,8 @@ an absolute `log = "/private/path/to/service.log"`, of which the final 64 KiB
 is read. Recognizable credentials are masked, but logs can still contain
 private operational data. The API never accepts a log path from a browser.
 
-To add read-only schema checks for other local silver files, such as each node
-database owned by a shared server, list up to 64 of them by their real paths:
-
-```toml
-[[databases]]
-id = "shared-macbook"
-name = "Shared silver · dev-macbook"
-path = "/private/shared-silver/dev-macbook.sqlite3"
-```
-
-These compare against the observing dashboard's schema, not the server
-process's.
+PostgreSQL schema readiness comes from the configured Mash service. Its
+database credentials stay on the service host.
 
 ## Actions, interruptions and recovery
 
@@ -203,12 +182,8 @@ through further dashboards. An unavailable or incorrectly authenticated machine
 appears **Unknown**, not **Stopped**, and shows no controls until it reports
 again.
 
-A machine added here can also be read live from the
-[viewing switcher](dashboard.md#choose-whose-history-you-see): its chats,
-search and memory come from its own dashboard, through this one. The remote
-dashboard accepts the services token for those history reads as well as for
-its services, so give each machine its own `token_env` if anyone else can
-reach it. Only those reads are forwarded, never actions.
+History navigation uses the configured Mash service's retained machine
+catalog. Peer dashboards provide the explicitly configured service controls.
 
 ## Manage the fleet from one inventory
 
@@ -275,13 +250,12 @@ supervisor job.
 A Windows machine uses `platform = "windows"` and appears through its own
 `mash dash` peer, with the services you list for it under the `windows_task` or
 `windows_service` managers. The fleet can check it, index and publish its
-history, and rebuild its local search. It can also deploy: the machine builds
+history. It can also deploy through its configured installer. The machine builds
 its own binary from the published code and the fleet swaps it in (see
 [fleet setup](../deployment/README.md)). Its watcher is a scheduled task named
 `mash-index-watch` that starts with the machine. Give the machine a
 `[machines.watcher]` whose `launcher` is the script or program to run.
 
-A shared server is a service of the machine that runs it, not a machine of its
-own. Give its entry under that machine a `deployment` table and it appears under
+A Mash server appears as a service of its host machine. Give its entry under that machine a `deployment` table and it appears under
 **services** in the picker, named by its `id`. Machines that publish to it list
 that `id` in `requires`; select the server along with them when deploying.

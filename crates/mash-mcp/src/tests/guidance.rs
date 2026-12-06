@@ -6,7 +6,6 @@ async fn history_skill_help_works_without_storage_models_or_mutation_permits() {
     let server = Mash {
         paths: Arc::new(Paths {
             config: Some(directory.path().join("absent.toml")),
-            db: Some(directory.path().join("absent.sqlite3")),
             models_dir: None,
         }),
         runtime: None,

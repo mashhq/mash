@@ -24,6 +24,10 @@ fn assert_native_attachment(result: &CallToolResult, media_type: &str) {
 }
 
 #[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one retained attachment lifecycle through ingestion, MCP reads and forgetting"
+)]
 async fn qdrant_sdk_attachments_survive_restart_and_source_removal_and_fail_closed_after_forget() {
     let root = tempfile::tempdir().unwrap();
     let chats = root.path().join("chats");
@@ -34,27 +38,37 @@ async fn qdrant_sdk_attachments_survive_restart_and_source_removal_and_fail_clos
         {"type":"document","title":"notes.txt","source":{"type":"base64","media_type":"text/plain","data":STANDARD.encode("password=\"hunter2\"\nuseful notes")}},
         {"type":"image","source":{"type":"base64","media_type":"image/png","data":STANDARD.encode([137,80,78,71,13,10,26,10])}}
     ]}})).unwrap()).unwrap();
+    let backend = mash_server::test_support::Service::start(root.path()).await;
     let config = root.path().join("node.toml");
-    std::fs::write(&config, format!("version=1\n[providers.claude-code]\nroots=['{}']\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n", chats.display())).unwrap();
-    let qdrant_url = crate::views::local::test_support::configure(&config);
+    std::fs::write(
+        &config,
+        format!(
+            "{}\n[providers.claude-code]\nroots=['{}']\n[attachments]\nshare_files=true\n",
+            backend.configuration().replace("providers={}\n", ""),
+            chats.display()
+        ),
+    )
+    .unwrap();
     let configuration = crate::config::load(Some(&config)).unwrap();
-    let db = root.path().join("index.sqlite3");
     let paths = Paths {
         config: Some(config),
-        db: Some(db.clone()),
         models_dir: Some(root.path().join("models")),
     };
     let indexed = core::execute(Request {
         paths: paths.clone(),
-        operation: Operation::Index(IndexRequest::default()),
+        operation: Operation::Index(IndexRequest {
+            all_history: true,
+            ..Default::default()
+        }),
     })
     .await
     .unwrap();
     assert!(!indexed.needs_retry());
-    let id: String = rusqlite::Connection::open(&db)
-        .unwrap()
-        .query_row("SELECT id FROM messages LIMIT 1", [], |r| r.get(0))
+    let catalog = crate::shared::catalog(configuration.shared.as_ref().unwrap())
+        .await
         .unwrap();
+    let chat = &catalog[0];
+    let id = chat.first_message_id.clone().unwrap();
     std::fs::remove_file(source).unwrap();
     let mash = Mash {
         runtime: None,
@@ -99,7 +113,9 @@ async fn qdrant_sdk_attachments_survive_restart_and_source_removal_and_fail_clos
     .await
     .unwrap();
     assert_eq!(wrong.is_error, Some(true));
-    let forgotten = call("forget", json!({"chat_id":"session"})).await.unwrap();
+    let forgotten = call("forget", json!({"chat_id":chat.chat_id}))
+        .await
+        .unwrap();
     assert_ne!(forgotten.is_error, Some(true));
     assert!(
         forgotten.content[0]
@@ -117,8 +133,5 @@ async fn qdrant_sdk_attachments_survive_restart_and_source_removal_and_fail_clos
     assert_eq!(removed.is_error, Some(true));
     client.cancel().await.unwrap();
     server.waiting().await.unwrap();
-    let local = crate::views::local::Local::open(&db, &configuration)
-        .await
-        .unwrap();
-    crate::views::local::test_support::cleanup(&local, &qdrant_url).await;
+    backend.cleanup().await;
 }

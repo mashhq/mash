@@ -3,33 +3,25 @@
 - **Installing for the first time?** [Follow the Quick start](../README.md#quick-start)
   to install Mash, set it up in your browser, and find your first chat.
 - **Installed Mash and still need to set it up?**
-  [Start the local search service](#start-the-local-search-service), then choose
+  [Start the Mash service](#start-the-mash-service), then choose
   which chats to search in your browser or terminal.
 - **Already using Mash?** [Upgrade Mash](upgrades.md#upgrade-an-existing-installation).
 
 [See what setup changes](#what-setup-changes) or
 [choose another way to install](#get-mash-for-your-system).
 
-## Start the local search service
+<span id="start-the-local-search-service"></span>
 
-The Quick start starts the search service for you. If you installed the
-programs separately, or the installer stopped after printing “Installed”, run
-the command below. Use the path the installer printed if your
-[terminal can’t find Mash](troubleshooting.md#mash-command-not-found).
+## Start the Mash service
 
-On Linux or WSL, the command needs a
-[systemd user session](local-search.md#linux-without-a-systemd-user-session).
-On Windows, it needs a [desktop sign-in](local-search.md#check-or-restart-the-service).
-If you already run a [compatible local Qdrant](#run-qdrant-yourself), go on
-to [connect your histories](#connect-your-histories).
+Run the [Docker Compose stack](../deployment/compose/README.md) on this computer
+or connect to an existing Mash service. The stack starts Mash, PostgreSQL with
+TimescaleDB, and Qdrant together and keeps their data on persistent disk volumes.
 
-```sh
-mash qdrant install
-```
-
-Once it starts, [set up in your browser](#set-up-in-your-browser) or
-[set up in a terminal](#set-up-in-a-terminal). If it fails,
-[check the search service](troubleshooting.md#qdrant-connection-failed).
+Add the service connection and token to this computer's configuration as
+described in [connect this computer](local-search.md#connect-this-computer).
+Then [set up in your browser](#set-up-in-your-browser) or
+[set up in a terminal](#set-up-in-a-terminal).
 
 ## Connect your histories
 
@@ -56,7 +48,7 @@ before choosing **Set up and index**. When search is ready,
 ### Set up in a terminal
 
 Run the terminal wizard in an interactive terminal. Use it for a build without
-the dashboard or to choose a history folder or connect to a shared server.
+the dashboard or to choose a history folder or connect to a service.
 
 ```sh
 mash init
@@ -65,8 +57,8 @@ mash init
 Review the histories and choose whether to connect agents. Choose
 **Set up and index** to apply your choices, or
 [index without connecting agents](#skip-agent-connections). To change the
-options, choose **Customize setup**. If asked where to search, choose
-**Just this computer (recommended)** for local setup. Press Esc or Ctrl-C
+options, choose **Customize setup**. Review the configured service connection.
+Press Esc or Ctrl-C
 to cancel before applying changes. Once setup is done,
 [try a terminal search](search.md#your-first-search).
 [See more terminal options](#setup-options).
@@ -103,15 +95,13 @@ Word search needs no models. To add search by meaning, follow the
 
 ## What setup changes
 
-The Quick start checks the release checksum, installs `mash` and `mash-server`,
-and starts the local search service (Qdrant). It starts the dashboard and
-prints the link to open in your browser. Mash disables Qdrant telemetry and
-limits it to connections from this computer. Qdrant runs under your account
-and starts again when you log in.
-[See the search service files](local-search.md#where-qdrant-stores-data).
+The binary installer checks the release checksum and installs `mash` and
+`mash-server`. The Compose setup runs the history and search service, with
+separate PostgreSQL, Qdrant and service-state volumes.
+[See where history is stored](local-search.md#where-history-is-stored).
 
-You choose what to index before Mash saves its settings. By default, Mash keeps
-the searchable copy on this computer, and it leaves the agent’s original chats
+You choose what to index before Mash saves its settings. Mash uploads that
+history to the configured service and leaves the agent’s original chats
 untouched. Connecting an agent changes its settings so it can ask Mash for
 excerpts. [See how Mash handles your history](privacy.md) or
 [try Mash with one recent history](privacy.md#try-a-small-local-setup).
@@ -125,7 +115,7 @@ and how to remove it. [Preview removal](uninstall.md).
 
 To install just the programs, use the scripts below, [verify and unpack a
 release archive](downloads.md), or choose a package manager or source build.
-Then [start the local search service](#start-the-local-search-service).
+Then [start the Mash service](#start-the-mash-service).
 
 <span id="recommended-release-installers"></span>
 
@@ -164,34 +154,23 @@ or `MASH_INSTALL_DIR` to choose another directory.
 [Include the browser dashboard](install-methods.md#include-the-web-dashboard)
 or [build just the terminal and agent tools](install-methods.md#cli-and-agent-tools).
 
-### Run Qdrant yourself
-
-You can [reuse a local Qdrant 1.20+ instance](local-search.md#run-qdrant-yourself)
-or start one on your own.
-
-- <span id="optional-qdrant-docker-image"></span>[Qdrant in Docker](local-search.md#optional-qdrant-docker-image)
-- <span id="native-windows-without-docker"></span>[Windows without Docker](local-search.md#native-windows-without-docker)
-- <span id="native-macos-or-linux-without-docker"></span>[macOS or Linux without Docker](local-search.md#native-macos-or-linux-without-docker)
-
 ## Setup options
 
-To install and open the terminal wizard in one command, use the
-[Quick start command](../README.md#install-it-yourself) with `--setup` instead
-of `--dashboard` on macOS or Linux, or `-Setup` instead of `-Dashboard` on Windows.
-Run it in an interactive terminal.
+After connecting to the service, run `mash init` in an interactive terminal
+to review setup choices.
 
 On a fresh setup, the terminal wizard reviews the history folders it found,
 the history range (files or sessions updated in the last 90 days), and the
 agents it can connect. Mash can read saved chats even if the agent’s command
 is missing. **Customize setup** lets you choose a range, pick history folders
-or agents, connect to an [existing shared server](shared-index.md), or save
+or agents, connect to an [existing service](shared-index.md), or save
 settings without indexing. It can also offer an optional
 [memory backfill](records.md#backfill-earlier-memory) after indexing. Backfill
 uses your signed-in Claude Code or Codex and sends selected chat text to its
 model service.
 
-Before indexing, the wizard checks the local search service and, if you
-configured sharing, server authentication. If a check fails, choose
+Before indexing, the wizard checks the configured service and authentication.
+If the check fails, choose
 **Save configuration only**, fix the connection, then run `mash index`.
 That option saves settings and skips agent connections and indexing.
 
@@ -206,25 +185,21 @@ last 90 days, including current sessions of all detected supported agents
 backfill. Runs without terminal input or terminal stderr are non-interactive
 too. The JSON result lists the selected provider folders.
 
-Without the wizard, `mash init` checks Qdrant before changing anything. If
-Qdrant does not answer, it exits with the commands to start it and leaves
+Without the wizard, `mash init` checks the service before changing anything. If
+the service does not answer, it exits with connection guidance and leaves
 configuration and agent settings untouched.
 
 | Flag | Effect |
 | --- | --- |
-| `--no-index` | Configure without indexing. Skips the Qdrant check and lists starting Qdrant among the next steps. To choose folders yourself, edit the [configuration](configuration.md), then run `mash index`. |
+| `--no-index` | Save configuration without indexing. To choose folders yourself, edit the [configuration](configuration.md), connect to the service, then run `mash index`. |
 | `--no-agents` | Skip new agent connections. Existing connections remain. |
 | `--force` | Non-interactive setup keeps existing configuration unless this is passed. With `--yes`, regenerates configuration from detected histories. In the wizard, opens the settings review directly. |
 
 Without `--force`, the wizard offers to keep existing settings or review them.
 Reviewing preserves settings outside the wizard and backs up the previous file.
 
-You can read your history before Qdrant runs: run `mash init --no-index`, then
-`mash index`. Indexing saves your chats on this machine before it needs Qdrant,
-then stops with the commands to start it and says how many chats it saved.
-Meanwhile `mash search` finds them by word, newest first, and `mash list-chats`
-and `mash view` read them. Once Qdrant runs, run `mash index` again for ranked
-search.
+Indexing retains unfinished uploads so a later `mash index` can resume after
+a connection failure. Search and reading stored chats require the service.
 
 ### Read the result
 
@@ -240,7 +215,7 @@ go to stderr.
 - Each connected agent lists the settings `files` its CLI edited and the `undo`
   commands that remove the connection.
 - `index_error` means the first index failed after setup was applied (for
-  example, Qdrant stopped or its gRPC port is unreachable). The command exits
+  example, the service became unreachable). The command exits
   with that error, but the configuration, agent registrations and history
   already saved are kept and still listed. Fix the cause, then run `mash index`.
 - `written: false` on a rerun means the existing configuration was reused, not

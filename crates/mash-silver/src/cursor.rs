@@ -336,3 +336,6 @@ fn unique(values: impl Iterator<Item = String>) -> Option<String> {
         .then(|| values.into_iter().next())
         .flatten()
 }
+
+#[cfg(test)]
+mod tests;

@@ -9,6 +9,7 @@ const { Story } = defineMeta({
 });
 </script>
 <Story name="Overview" />
+<Story name="Server unavailable" parameters={{ data: { answers: { "/api/insights/status": { available: false, message: "The Mash server could not be reached. Check the connection and try again." } } } }} />
 <Story name="Explore" args={{ params: "tab=explore" }} />
 <Story name="Themes" args={{ params: "tab=themes" }} />
 <Story name="Project timeline" args={{ params: "tab=timeline" }} />

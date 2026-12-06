@@ -7,7 +7,7 @@ description: Set up Mash on this computer. Use when the person runs /mash:setup 
 
 The plugin provides this setup skill even before the Mash CLI is installed.
 Read and follow https://getmash.io/setup.md. This is the maintained guide for
-platform-specific downloads, the local search service, and agent connections.
+platform-specific downloads, the Mash service, and agent connections.
 Explain what setup will change and wait for approval as described there.
 
 Finish with the guide's readiness check and dashboard instructions. Open a

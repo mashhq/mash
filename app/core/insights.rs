@@ -12,57 +12,45 @@ pub mod embeddings;
 pub mod reports;
 mod runtime;
 #[cfg(test)]
+mod service_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod timeline_tests;
 #[cfg(test)]
 mod topic_quality_tests;
 mod types;
+use crate::shared::client::analytics as client;
 use crate::{AppError, config::ResolvedConfig};
 use std::path::Path;
 pub use types::*;
 static CAPACITY: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 
-pub async fn run(
-    configuration: &ResolvedConfig,
-    database: &Path,
-    request: Request,
-) -> Result<Response, AppError> {
-    run_with_models(
-        configuration,
-        database,
-        &super::default_models_path(),
-        request,
-    )
-    .await
+pub async fn run(configuration: &ResolvedConfig, request: Request) -> Result<Response, AppError> {
+    run_with_models(configuration, &super::default_models_path(), request).await
 }
 
 pub async fn run_with_models(
     configuration: &ResolvedConfig,
-    database: &Path,
     models: &Path,
     request: Request,
 ) -> Result<Response, AppError> {
     let timeout_ms = match &request {
-        Request::Analysis(query) => Some(query.request.limits.timeout_ms),
-        Request::Report { .. } => Some(120_000),
-        _ => None,
+        Request::Analysis(query) => query.request.limits.timeout_ms,
+        Request::Query(query) => query.limits.timeout_ms,
+        Request::Report { .. } => 120_000,
+        _ => 30_000,
     };
-    let work = execute(configuration, database, models, request);
-    match timeout_ms {
-        Some(timeout_ms) => tokio::time::timeout(
-            std::time::Duration::from_millis(u64::from(timeout_ms)),
-            work,
-        )
-        .await
-        .map_err(|_| AppError::usage("analysis exceeded its execution deadline"))?,
-        None => work.await,
-    }
+    tokio::time::timeout(
+        std::time::Duration::from_millis(u64::from(timeout_ms)),
+        execute(configuration, models, request),
+    )
+    .await
+    .map_err(|_| AppError::usage("analysis exceeded its execution deadline"))?
 }
 
 async fn execute(
     configuration: &ResolvedConfig,
-    database: &Path,
     models: &Path,
     request: Request,
 ) -> Result<Response, AppError> {
@@ -70,114 +58,96 @@ async fn execute(
         .acquire()
         .await
         .map_err(|_| AppError::internal("analytics capacity unavailable"))?;
-    let executable = &configuration.analytics.executable;
-    let reports_directory = reports::directory(database);
     match request {
-        Request::Catalog(scope) => {
-            let mut snapshot = analysis::source(
-                configuration,
-                database,
-                scope,
-                crate::analytics::Selection {
-                    chats: Some(Vec::new()),
-                    ..Default::default()
-                },
-            )
-            .await?;
-            let truncated = snapshot.chats.len() > 10_000;
-            snapshot.chats.truncate(10_000);
-            Ok(Response::Catalog(Catalog {
-                sources: snapshot.sources,
-                chats: snapshot.chats,
-                truncated,
-            }))
-        }
+        Request::Catalog { nodes } => client::catalog(
+            super::required_shared(configuration)?,
+            &crate::analytics::RevisionQuery { nodes },
+        )
+        .await
+        .map(Response::Catalog),
+        Request::Source { nodes, selection } => source(configuration, nodes, selection)
+            .await
+            .map(|dataset| Response::Source(Box::new(dataset))),
+        Request::Revision { nodes } => client::revision(
+            super::required_shared(configuration)?,
+            &crate::analytics::RevisionQuery { nodes },
+        )
+        .await
+        .map(Response::Revision),
         Request::Embeddings(input) => {
             embeddings::embed(models, configuration.embeddings.accelerated(), input)
                 .await
                 .map(Response::Embeddings)
         }
-        Request::Analysis(query) => analysis::run(configuration, database, models, query)
+        Request::Analysis(query) => analysis::run(configuration, models, query)
             .await
             .map(|result| Response::Analysis(Box::new(result))),
         Request::Status => {
-            let checked = runtime::invoke::<Schema>(
-                executable,
-                &reports_directory,
-                types::ProcessRequest::Schema,
-                10_000,
-            )
-            .await
-            .and_then(validate_schema);
-            let status = match checked {
+            let status = match revision(configuration, None).await {
                 Ok(_) => Status {
                     available: true,
-                    message: "Mash Insights is ready.".to_owned(),
-                    default_scope: Scope::Local,
-                    shared_available: configuration.shared.is_some(),
+                    message: "Mash Insights is ready.".into(),
                 },
                 Err(error) => Status {
                     available: false,
                     message: error.error.message,
-                    default_scope: Scope::Local,
-                    shared_available: configuration.shared.is_some(),
                 },
             };
             Ok(Response::Status(status))
         }
-        Request::Schema => runtime::invoke(
-            executable,
-            &reports_directory,
-            types::ProcessRequest::Schema,
-            10_000,
-        )
-        .await
-        .and_then(validate_schema)
-        .map(Response::Schema),
-        Request::Query(query) => {
-            let result = run_query(configuration, database, query).await?;
-            Ok(Response::Query(Box::new(result)))
-        }
-        Request::Report { scope, request } => {
-            reports::run(configuration, database, models, scope, request)
-                .await
-                .map(|report| Response::Report(Box::new(report)))
-        }
+        Request::Schema => client::schema(super::required_shared(configuration)?)
+            .await
+            .and_then(validate_schema)
+            .map(Response::Schema),
+        Request::Query(query) => run_query(configuration, query)
+            .await
+            .map(|result| Response::Query(Box::new(result))),
+        Request::Report { nodes, request } => reports::run(configuration, models, nodes, request)
+            .await
+            .map(|report| Response::Report(Box::new(report))),
     }
 }
 
-async fn run_query(
-    configuration: &ResolvedConfig,
-    database: &Path,
-    query: Query,
-) -> Result<ResultSet, AppError> {
+async fn run_query(configuration: &ResolvedConfig, query: Query) -> Result<ResultSet, AppError> {
     validate(&query)?;
-    let executable = &configuration.analytics.executable;
-    let reports_directory = reports::directory(database);
-    let scope = query.scope;
-    let plan: crate::analytics::ReadPlan = runtime::invoke(
-        executable,
-        &reports_directory,
-        types::ProcessRequest::Plan {
-            sql: query.sql.clone(),
-            parameters: query.parameters.clone(),
-            selection: query.selection.clone(),
+    let nodes = query.nodes.clone();
+    let result = crate::shared::client::analytics::query(
+        super::required_shared(configuration)?,
+        &crate::analytics::Query {
+            nodes: query.nodes,
+            selection: query.selection,
+            sql: query.sql,
+            parameters: query.parameters,
+            limits: query.limits.clone(),
+        },
+    )
+    .await?;
+    let expected = result.provenance.source_revision.clone();
+    let result = ResultSet {
+        columns: result.columns,
+        rows: result.rows,
+        truncated: result.truncated,
+        provenance: Provenance::Query(Box::new(result.provenance)),
+        visualization: None,
+        warnings: result.warnings,
+        vega_lite: None,
+        vega: None,
+    };
+    let Some(chart) = query.chart else {
+        return Ok(result);
+    };
+    let result = runtime::invoke(
+        &configuration.analytics.executable,
+        &reports::directory(configuration),
+        types::ProcessRequest::Chart {
+            result,
+            chart,
             limits: query.limits.clone(),
         },
         query.limits.timeout_ms,
     )
     .await?;
-    let snapshot = source_planned(configuration, database, scope, plan.clone()).await?;
-    let snapshot_id = snapshot.snapshot_id.clone();
-    let timeout = query.limits.timeout_ms;
-    let result = runtime::invoke(
-        executable,
-        &reports_directory,
-        types::ProcessRequest::Query { snapshot, query },
-        timeout,
-    )
-    .await?;
-    current_planned(configuration, database, scope, plan, &snapshot_id).await?;
+    current(configuration, nodes, &expected).await?;
     Ok(result)
 }
 
@@ -192,100 +162,37 @@ fn validate_schema(schema: Schema) -> Result<Schema, AppError> {
 
 pub async fn source(
     configuration: &ResolvedConfig,
-    database: &Path,
-    scope: Scope,
-) -> Result<crate::analytics::Snapshot, AppError> {
-    source_scoped(configuration, database, scope, None).await
-}
-
-pub async fn source_planned(
-    configuration: &ResolvedConfig,
-    database: &Path,
-    scope: Scope,
-    plan: crate::analytics::ReadPlan,
-) -> Result<crate::analytics::Snapshot, AppError> {
-    plan.validate()?;
-    if scope == Scope::Shared {
-        return crate::shared::client::analytics::source_planned(
-            super::required_shared(configuration)?,
-            &plan,
-        )
-        .await;
-    }
-    let database = database.to_path_buf();
-    let node = configuration
-        .shared
-        .as_ref()
-        .map_or_else(|| "local".to_owned(), |shared| shared.node_id.clone());
-    let policy = configuration.redaction.output();
-    crate::blocking(move || crate::analytics::snapshot_planned(&database, &node, policy, &plan))
-        .await
-}
-
-async fn current_planned(
-    configuration: &ResolvedConfig,
-    database: &Path,
-    scope: Scope,
-    plan: crate::analytics::ReadPlan,
-    expected: &str,
-) -> Result<(), AppError> {
-    let snapshot = source_planned(configuration, database, scope, plan).await?;
-    validate_current(&snapshot.snapshot_id, expected)
-}
-
-pub async fn source_scoped(
-    configuration: &ResolvedConfig,
-    database: &Path,
-    scope: Scope,
-    selection: Option<crate::analytics::SnapshotScope>,
-) -> Result<crate::analytics::Snapshot, AppError> {
+    nodes: Option<Vec<String>>,
+    selection: Option<crate::analytics::Selection>,
+) -> Result<crate::analytics::Dataset, AppError> {
     if let Some(selection) = &selection {
         selection.validate()?;
     }
-    if scope == Scope::Shared {
-        if let Some(selection) = selection {
-            return crate::shared::client::analytics::source_scoped(
-                super::required_shared(configuration)?,
-                &selection,
-            )
-            .await;
-        }
-        return crate::shared::client::analytics::source(super::required_shared(configuration)?)
-            .await;
-    }
-    let database = database.to_path_buf();
-    let node = configuration
-        .shared
-        .as_ref()
-        .map_or_else(|| "local".to_owned(), |shared| shared.node_id.clone());
-    let policy = configuration.redaction.output();
-    crate::blocking(move || match selection {
-        Some(selection) => crate::analytics::snapshot_scoped(&database, &node, policy, &selection),
-        None => crate::analytics::snapshot(&database, &node, policy),
-    })
+    crate::shared::client::analytics::source(
+        super::required_shared(configuration)?,
+        &crate::analytics::SourceQuery { nodes, selection },
+    )
     .await
 }
 
-#[cfg(test)]
-async fn current(
+pub async fn revision(
     configuration: &ResolvedConfig,
-    database: &Path,
-    scope: Scope,
-    expected: &str,
-) -> Result<(), AppError> {
-    current_scoped(configuration, database, scope, None, expected).await
+    nodes: Option<Vec<String>>,
+) -> Result<String, AppError> {
+    crate::shared::client::analytics::revision(
+        super::required_shared(configuration)?,
+        &crate::analytics::RevisionQuery { nodes },
+    )
+    .await
+    .map(|revision| revision.source_revision)
 }
 
-#[cfg(test)]
-async fn current_scoped(
+async fn current(
     configuration: &ResolvedConfig,
-    database: &Path,
-    scope: Scope,
-    selection: Option<crate::analytics::SnapshotScope>,
+    nodes: Option<Vec<String>>,
     expected: &str,
 ) -> Result<(), AppError> {
-    let snapshot = source_scoped(configuration, database, scope, selection).await?;
-    validate_current(&snapshot.snapshot_id, expected)
+    validate_current(&revision(configuration, nodes).await?, expected)
 }
 
 fn validate_current(actual: &str, expected: &str) -> Result<(), AppError> {

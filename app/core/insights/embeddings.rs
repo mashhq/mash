@@ -202,12 +202,12 @@ pub(super) async fn isolated(
         "--models-dir".into(),
         models.as_os_str().to_owned(),
         "query".into(),
-        "--analytics-embeddings".into(),
+        "--insights-request".into(),
     ];
     if configuration.loaded {
         arguments.extend(["--config".into(), configuration.path.as_os_str().to_owned()]);
     }
-    let encoded = serde_json::to_vec(&input)
+    let encoded = serde_json::to_vec(&super::Request::Embeddings(input.clone()))
         .map_err(|_| AppError::usage("invalid analytical embedding input"))?;
     let output = crate::platform::process::exchange(
         &executable,

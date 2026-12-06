@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from mash import insights
 from mash.insights import AnalyticsError
 from mash.insights.analysis.controls import AnalysisControls, SemanticFocus
 from mash.insights.analysis.models import (
@@ -43,7 +42,7 @@ def prepared():
         for index in range(12)
     ]
     return PreparedAnalysis(
-        snapshot_id="fixture",
+        source_revision="fixture",
         unit="chat",
         text="user",
         sources=[],
@@ -260,8 +259,10 @@ def test_focus_excluding_every_unit_needs_no_fit(prepared):
     assert result.coverage.focus_excluded_units == 12
 
 
-def test_sdk_entry_and_non_english_labels(snapshot, installed, monkeypatch):
-    snapshot.messages[0].content = "日本語 データベース 検索"
+def test_sdk_entry_and_non_english_labels(
+    dataset, installed, monkeypatch, analysis_session
+):
+    dataset.messages[0].content = "日本語 データベース 検索"
     calls = []
 
     def embed(prepared, **kwargs):
@@ -269,21 +270,21 @@ def test_sdk_entry_and_non_english_labels(snapshot, installed, monkeypatch):
         return batch(prepared)
 
     monkeypatch.setattr("mash.insights.analysis.runtime.embed", embed)
-    with insights.connect(snapshot=snapshot) as session:
+    with analysis_session(dataset=dataset) as session:
         result = session.topics(topic_count=1, controls=options().controls)
     assert calls == [UnitRef(source_id="laptop", chat_id="same-chat")]
     assert result.score_kind == "assignment"
     assert "日本語" in result.topics[0].keywords
 
 
-def test_cold_worker_import_and_fit_do_not_connect_to_network(snapshot, installed):
-    snapshot.messages[0].content = "orchard apple fruit"
+def test_cold_worker_import_and_fit_do_not_connect_to_network(dataset, installed):
+    dataset.messages[0].content = "orchard apple fruit"
     request = options().model_copy(update={"topic_count": 1})
     payload = AnalysisRequest(
         operation="analysis",
-        snapshot=snapshot,
+        dataset=dataset,
         request=request,
-        embedding_batch=batch(prepare(snapshot, request)),
+        embedding_batch=batch(prepare(dataset, request)),
     )
     code = """
 import socket

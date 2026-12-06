@@ -29,20 +29,28 @@ const insightSchemaFixture: Answer<"/api/insights/schema"> = {
     {
       name: "chats",
       description: "One canonical conversation per source and id.",
-      columns: ["source_id", "id", "agent", "title", "project", "started_at"].map((name) => ({
-        name,
-        type: name === "started_at" ? "TIMESTAMPTZ" : "VARCHAR",
-        description: "",
-      })),
+      columns: ["source_id", "id", "agent", "title", "project", "started_at"]
+        .map((name) => ({
+          name,
+          type: name === "started_at" ? "TIMESTAMPTZ" : "VARCHAR",
+          description: "",
+        }))
+        .concat({ name: "node", type: "TEXT", description: "" }),
     },
     {
       name: "messages",
       description: "Join conversations on source_id and chat_id.",
-      columns: ["source_id", "id", "chat_id", "role", "content", "created_at"].map((name) => ({
-        name,
-        type: "VARCHAR",
-        description: "",
-      })),
+      columns: ["source_id", "id", "chat_id", "role", "content", "created_at"]
+        .map((name) => ({
+          name,
+          type: "VARCHAR",
+          description: "",
+        }))
+        .concat([
+          { name: "dialogue_characters", type: "BIGINT", description: "" },
+          { name: "has_dialogue", type: "BOOLEAN", description: "" },
+          { name: "node", type: "TEXT", description: "" },
+        ]),
     },
     {
       name: "sources",
@@ -61,8 +69,6 @@ export const insightReads = {
   "/api/insights/status": (): Answer<"/api/insights/status"> => ({
     available: true,
     message: "Mash Insights is ready.",
-    default_scope: "local",
-    shared_available: true,
   }),
   "/api/insights/schema": () => insightSchemaFixture,
 };
@@ -148,7 +154,7 @@ export function insightFixture(
     ],
     visualization: null,
     provenance: {
-      snapshot_id: "demo-silver-1",
+      source_revision: "demo-silver-1",
       sources: [...new Set(chats.map((chat) => chat.machine))].map((node) => ({
         ...source,
         id: `demo-${node}`,

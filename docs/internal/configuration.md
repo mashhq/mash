@@ -1,86 +1,49 @@
-# Configure Mash
+# Configuration boundaries
 
-Start with the TOML file created by `mash init`. Run `mash status` to see its
-resolved location, or select a file explicitly with `mash --config PATH status`.
-Configuration is strict TOML: unknown fields and unsupported formats are errors.
+Node and server configuration use strict TOML. Unknown fields and unsupported
+formats are errors. The [user configuration guide](../configuration.md) owns
+working examples and the [Compose guide](../../deployment/compose/README.md)
+owns service provisioning.
 
-## Choose histories and an age limit
+## Node configuration
 
-Each configured provider is enabled. Roots must be absolute paths to that
-provider's history, not to the source-code project you want to search.
+The node file selects native provider roots, age limits, machine service
+connection, privacy policy, attachments, query defaults and optional inference
+or assistant settings. Provider roots are absolute paths to native history.
 
-```toml
-version = 1
+`[server]` supplies the service URL, group ID, node ID and token environment
+variable. Clients need that service for history reads and writes. Their durable
+ingestion state is bound to the endpoint and machine identity.
 
-[providers.codex]
-roots = ["/home/you/.codex/sessions"]
+`[index]` selects `since_days` or `all_history`. One-off indexing flags
+can override the age selection. `[views.query]` selects intent, result shape
+and query policy. Changes to query defaults take effect without rebuilding
+canonical history.
 
-[providers.claude-code]
-roots = ["/home/you/.claude/projects"]
+## Service configuration
 
-[index]
-since_days = 90
-destination = "local"
-```
+The server file selects its listen address, canonical database URL environment
+variable, separate analytical reader URL environment variable, state directory,
+Qdrant endpoints and credentials, admitted machines and views settings.
 
-Use the paths detected on your machine by `mash init` or
-`mash status --installation`; the paths above are examples. Original provider
-files are never modified. See the [provider reference](../indexing.md#provider-history-and-identity)
-for formats and alternate locations.
+Only the service receives PostgreSQL and Qdrant credentials. Its state directory
+retains administration and runtime coordination data alongside the persistent
+database volumes. PostgreSQL stores canonical history and receipts.
 
-To include all ages permanently, replace `since_days = 90` with
-`all_history = true`. Do not set both. One-off indexing flags such as
-`--all-history` override the configured age selection.
+`[views.build]` defines the persisted search recipe. Conflicting startup
+settings require explicit activation. `[views.query.vector_search]` and
+per-group overrides control retrieval from existing dense views.
+`qdrant_memory` selects supported memory placement.
 
-## Local Qdrant
+## Models and query policy
 
-The defaults use HTTP port 6333 and gRPC port 6334 on localhost. For an existing
-service at another address, edit:
+Install models explicitly with `mash models install`. Dense view generation
+needs assets on the service host. Semantic query embedding and the default
+reranker need compatible assets on the client.
 
-```toml
-[qdrant]
-url = "http://127.0.0.1:6333"
-grpc_url = "http://127.0.0.1:6334"
-memory = "durable"
-# api_key_env = "MASH_LOCAL_QDRANT_KEY"
-```
+The same typed inference contracts support configured remote workers. Workers
+receive bounded prepared text or query evidence and return validated outputs.
+They receive no database credentials.
 
-Both endpoints must reach the same Qdrant 1.20+ instance. If an API key is
-required, put it in the named environment variable, not in the URL.
-
-## Search defaults
-
-```toml
-[views.query]
-unit = "chats"
-limit = 20
-intent = "exact-mention"
-```
-
-CLI and MCP arguments override these defaults for one request. Query defaults
-take effect without rebuilding. To search by meaning, follow
-[semantic model setup](../indexing.md#enable-semantic-search); changing intent alone
-does not create dense search data.
-
-For weights, recency, reranking, and diagnostics, see
+For ranking weights, retrieval overrides and diagnostics, see
 [tuning semantic ranking](search-reference.md#tune-semantic-ranking).
-
-## Share across your machines
-
-A local-only setup needs no `[shared]` table. To publish as well, follow
-[multi-machine setup](../shared-index.md), add its connection settings, and set
-`[index] destination = "both"`.
-
-Every node keeps its own local database and Qdrant search views. Sharing
-publishes exactly that local index; there is no shared-only ingestion mode.
-Use a different node ID and token on each machine, with the same group ID and
-API URL. Normal search then combines local results with the other nodes.
-
-## Local embeddings
-
-Semantic search uses the installed all-MiniLM-L6-v2 model (384 dimensions).
-Run `mash models install` explicitly to install embedding and reranking models;
-indexing and search never download models. See [model setup](../indexing.md#enable-semantic-search).
-
-The same embedding space is used for local and shared search. A server needs
-local model assets when rebuilding shared views from saved history.

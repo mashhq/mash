@@ -2,34 +2,41 @@ use super::{Admission, Duration, Semaphore};
 #[derive(Clone, Copy)]
 pub enum Endpoint {
     Freshness,
+    Coverage,
     Search,
+    SearchTyping,
     Fingerprints,
     Chats,
     Records,
     Record,
+    RecordMutate,
+    RecordCapture,
+    RecordMatches,
+    RecordExtraction,
+    RecordExtract,
+    RecordRecall,
     Catalog,
     ChatPage,
     View,
     Contexts,
-    /// Bulk-shape fixture for transport tests; the legacy index route it named
-    /// was removed from the released router.
-    #[allow(
-        dead_code,
-        reason = "bulk-shape fixture for transport tests after the route cutover"
-    )]
-    Index,
     Attachments,
     Attachment,
     Query,
     AnalyticsSource,
-    AnalyticsScope,
-    AnalyticsPlan,
+    AnalyticsRevision,
+    AnalyticsCatalog,
+    AnalyticsSchema,
+    AnalyticsQuery,
     Events,
+    Ingestion,
+    Forget,
+    Archive,
+    ArchiveImport,
 }
 
 impl Endpoint {
     pub(super) const fn bulk(self) -> bool {
-        matches!(self, Self::Index)
+        matches!(self, Self::Ingestion | Self::Archive | Self::ArchiveImport)
     }
 
     pub(super) fn capacity(self, admission: &'static Admission) -> &'static Semaphore {
@@ -42,23 +49,36 @@ impl Endpoint {
     pub(super) const fn route(self) -> &'static str {
         match self {
             Self::Freshness => "freshness",
+            Self::Coverage => "coverage",
             Self::Search => "search",
+            Self::SearchTyping => "search/typing",
             Self::Fingerprints => "fingerprints",
             Self::Chats => "chats",
             Self::Records => "records",
             Self::Record => "record",
+            Self::RecordMutate => "records/mutate",
+            Self::RecordCapture => "records/capture",
+            Self::RecordMatches => "records/matches",
+            Self::RecordExtraction => "records/extraction",
+            Self::RecordExtract => "records/extract",
+            Self::RecordRecall => "records/recall",
             Self::Catalog => "catalog",
             Self::ChatPage => "chat",
             Self::View => "view",
             Self::Contexts => "contexts",
-            Self::Index => "index",
             Self::Attachments => "attachments",
             Self::Attachment => "attachment",
             Self::Query => "query",
             Self::AnalyticsSource => "analytics/source",
-            Self::AnalyticsScope => "analytics/source/scoped",
-            Self::AnalyticsPlan => "analytics/source/planned",
+            Self::AnalyticsRevision => "analytics/revision",
+            Self::AnalyticsCatalog => "analytics/catalog",
+            Self::AnalyticsSchema => "analytics/schema",
+            Self::AnalyticsQuery => "analytics/query",
             Self::Events => "events",
+            Self::Ingestion => "ingestion",
+            Self::Forget => "forget",
+            Self::Archive => "archive",
+            Self::ArchiveImport => "archive/import",
         }
     }
 
@@ -76,13 +96,18 @@ impl Endpoint {
             Duration::from_secs(10)
         } else if matches!(
             self,
-            Self::AnalyticsSource | Self::AnalyticsScope | Self::AnalyticsPlan
+            Self::AnalyticsSource | Self::AnalyticsCatalog | Self::AnalyticsQuery
         ) {
-            Duration::from_secs(120)
-        } else if matches!(self, Self::Query) {
+            Duration::from_secs(125)
+        } else if matches!(self, Self::AnalyticsRevision | Self::AnalyticsSchema) {
+            Duration::from_secs(10)
+        } else if matches!(
+            self,
+            Self::Query | Self::Coverage | Self::RecordMutate | Self::RecordExtract | Self::Forget
+        ) {
             // The server runs a bounded query; leave room for its 30s budget.
             Duration::from_secs(35)
-        } else if matches!(self, Self::Search | Self::Freshness) {
+        } else if matches!(self, Self::Search | Self::SearchTyping | Self::Freshness) {
             // Exact vector retrieval over a full node can take nearly two
             // seconds before network transit and typed response decoding.
             // Freshness counts each node's silver through its indexes.

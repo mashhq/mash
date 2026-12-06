@@ -188,13 +188,7 @@ async fn delete(app: &App, live: &Live, group_id: &str, node_id: &str) -> Result
         return Ok(());
     }
     let identity = configuration::member(group_id, node_id);
-    super::retire_node(
-        &app.store,
-        &app.catalog,
-        app.attachments_dir.as_deref(),
-        &identity,
-    )
-    .await?;
+    app.store.retire(&identity).await?;
     let path = live.configuration.clone();
     let (group, node) = (group_id.to_owned(), node_id.to_owned());
     mash_app::blocking(move || {
@@ -226,18 +220,6 @@ pub(crate) async fn node_statuses(
         }
         groups.insert(member.group_id.clone());
         let published = app.store.published(&member).await.ok().flatten();
-        let (group, node) = (member.group_id.clone(), member.node_id.clone());
-        let receiving = super::sync::catalog(&app.catalog, move |catalog| {
-            catalog.latest_backfill(&group, &node)
-        })
-        .await
-        .ok()
-        .flatten()
-        .filter(|backfill| backfill.state != "complete" && backfill.total_chats > 0)
-        .map(|backfill| status::Receiving {
-            covered: backfill.covered,
-            total: backfill.total_chats,
-        });
         let delete_waiting = configuration::added(config).nodes.iter().any(|entry| {
             entry.group_id == member.group_id
                 && entry.node_id == member.node_id
@@ -247,7 +229,7 @@ pub(crate) async fn node_statuses(
             group_id: member.group_id,
             node_id: member.node_id,
             published,
-            receiving,
+            receiving: None,
             delete_waiting,
         });
     }

@@ -105,7 +105,7 @@ const actions = $derived.by((): Action[] => {
     }
     list.push({ label: "Copy link", group: "chat", run: oncopylink, shortcut: keys.copy });
     if (memory) {
-      const params = chatMemoryParams(chat, local);
+      const params = chatMemoryParams(chat);
       list.push({
         label: "Show memory from this chat",
         group: "chat",

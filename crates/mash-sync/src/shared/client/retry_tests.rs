@@ -14,6 +14,93 @@ struct Replies {
 struct Reply {
     value: u32,
 }
+
+#[tokio::test]
+async fn oversized_authorization_body_is_bounded_before_stream_completion() {
+    use futures_util::StreamExt;
+    let app = Router::new().route(
+        "/freshness",
+        any(|| async {
+            let first = futures_util::stream::once(async {
+                Ok::<_, std::io::Error>("private-credential-canary".repeat(4000))
+            });
+            let body = axum::body::Body::from_stream(first.chain(futures_util::stream::pending()));
+            (StatusCode::UNAUTHORIZED, body)
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/freshness", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let error = tokio::time::timeout(
+        Duration::from_secs(2),
+        response::<Reply>(reqwest::Client::new().get(url), Endpoint::Freshness),
+    )
+    .await
+    .expect("an oversized body is refused before waiting for its end")
+    .unwrap_err();
+    assert_eq!(error.error.kind, crate::ErrorKind::SharedIndex);
+    assert!(!error.error.retryable);
+    assert!(
+        !serde_json::to_string(&error)
+            .unwrap()
+            .contains("private-credential-canary")
+    );
+    server.abort();
+}
+
+#[tokio::test]
+async fn incompatible_service_schema_is_terminal_and_omits_remote_details() {
+    for (status, oversized) in [
+        (StatusCode::BAD_REQUEST, false),
+        (StatusCode::CONFLICT, false),
+        (StatusCode::SERVICE_UNAVAILABLE, false),
+        (StatusCode::BAD_REQUEST, true),
+    ] {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let captured = calls.clone();
+        let detail = if oversized {
+            "private-canary".repeat(2000)
+        } else {
+            "private-canary".into()
+        };
+        let error = serde_json::to_string(&AppError::new(
+            5,
+            crate::ErrorKind::SchemaIncompatible,
+            detail,
+            true,
+        ))
+        .unwrap();
+        let app = Router::new().route(
+            "/search",
+            any(move || {
+                captured.fetch_add(1, Ordering::SeqCst);
+                let body = error.clone();
+                async move { (status, body) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/search", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let error = response::<Reply>(reqwest::Client::new().post(url).json(&42), Endpoint::Search)
+            .await
+            .unwrap_err();
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert!(
+            !serde_json::to_string(&error)
+                .unwrap()
+                .contains("private-canary")
+        );
+        assert!(!error.error.retryable);
+        if oversized {
+            assert_eq!(error.error.kind, crate::ErrorKind::SharedIndex);
+        } else {
+            assert_eq!(error.error.kind, crate::ErrorKind::SchemaIncompatible);
+            assert!(error.error.message.contains("reconnect Mash MCP"));
+            assert!(error.error.database.is_none());
+        }
+        server.abort();
+    }
+}
 async fn reply(State(state): State<Arc<Replies>>) -> (StatusCode, &'static str) {
     if state.calls.fetch_add(1, Ordering::SeqCst) < state.failures {
         return (state.status, "{}");
@@ -83,8 +170,8 @@ async fn search_revision_conflicts_retry_once_without_indexing_progress() {
 #[tokio::test]
 async fn mutation_posts_and_authorization_failures_are_never_replayed() {
     for (endpoint, status) in [
-        (Endpoint::Index, StatusCode::SERVICE_UNAVAILABLE),
-        (Endpoint::Index, StatusCode::CONFLICT),
+        (Endpoint::Ingestion, StatusCode::SERVICE_UNAVAILABLE),
+        (Endpoint::Ingestion, StatusCode::CONFLICT),
         (Endpoint::Search, StatusCode::SERVICE_UNAVAILABLE),
         (Endpoint::Search, StatusCode::UNAUTHORIZED),
         (Endpoint::Freshness, StatusCode::UNAUTHORIZED),
@@ -99,7 +186,7 @@ async fn mutation_posts_and_authorization_failures_are_never_replayed() {
         assert_eq!(state.calls.load(Ordering::SeqCst), 1);
         assert_eq!(error.error.retryable, status != StatusCode::UNAUTHORIZED);
         if status == StatusCode::SERVICE_UNAVAILABLE {
-            assert!(error.error.message.contains("mash status --shared"));
+            assert!(error.error.message.contains("`mash status`"));
             assert!(error.error.message.contains("phase and progress"));
         }
         server.abort();
@@ -183,7 +270,7 @@ async fn query_budget_errors_preserve_guidance_without_exposing_arbitrary_respon
             assert_eq!(error.error.kind, crate::ErrorKind::SharedIndex);
             assert_eq!(
                 error.error.message,
-                "shared index rejected invalid or oversized data"
+                "Mash service rejected invalid or oversized data"
             );
         }
         assert!(!error.error.retryable);

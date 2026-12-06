@@ -212,7 +212,7 @@ function parseProvenance(value: unknown): ThemeProvenance {
     throw new Error("Unsupported analysis provenance.");
   return {
     operation: row.operation,
-    snapshot_id: text(row.snapshot_id),
+    source_revision: text(row.source_revision),
     sources: sources(row.sources),
     executed_at: text(row.executed_at),
     run_id: text(row.run_id),
@@ -379,21 +379,15 @@ export function supportingExamples(result: ThemeResult, id: string): readonly Th
   }
   return examples;
 }
-export async function runThemes(
-  scope: "local" | "shared",
-  request: ThemeOptions,
-  signal: AbortSignal,
-): Promise<ThemeResult> {
-  return parseThemeResult(await insightRequest("analysis", signal, { scope, request }));
+export async function runThemes(request: ThemeOptions, signal: AbortSignal): Promise<ThemeResult> {
+  return parseThemeResult(await insightRequest("analysis", signal, { request }));
 }
 export async function previewThemes(
-  scope: "local" | "shared",
   request: ThemeOptions,
   signal: AbortSignal,
 ): Promise<ThemePreview> {
   const row = object(
     await insightRequest("analysis", signal, {
-      scope,
       request: { ...request, timeline: null, action: "preview" },
     }),
   );
@@ -401,7 +395,7 @@ export async function previewThemes(
   return {
     kind: "preview",
     preparation_changes: parsePreparation(row.preparation_changes),
-    snapshot_id: text(row.snapshot_id),
+    source_revision: text(row.source_revision),
     unit: request.unit,
     text: request.text,
     coverage: coverage(row.coverage),
@@ -419,10 +413,9 @@ export interface ThemeChat {
   readonly updated_at: string | null;
 }
 export async function themeCatalog(
-  scope: "local" | "shared",
   signal: AbortSignal,
 ): Promise<{ sources: readonly ThemeSource[]; chats: readonly ThemeChat[]; truncated: boolean }> {
-  const body = object(await insightRequest(`chats?scope=${scope}`, signal));
+  const body = object(await insightRequest("chats", signal));
   return {
     sources: sources(body.sources),
     truncated: flag(body.truncated),

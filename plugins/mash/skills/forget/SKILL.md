@@ -44,10 +44,10 @@ Before removing anything, show exactly what will go:
   (`list_records` with `chat` and `include_inactive`, so candidates and
   retired records are counted), because forgetting a chat removes those too
 
-Say that removal is permanent, that it removes every revision of a record,
-that copies of a chat on the person's other machines are not affected, and
-that removal from the shared index may be deferred. Then ask for a yes. A
-yes given earlier for something else does not count.
+Explain that removal permanently deletes the selected machine's stored chat
+and every revision of its dependent memory records. The agents' original
+history files and history contributed by other machines remain available.
+Then ask for a yes. A yes given earlier for something else does not count.
 
 ## Remove
 
@@ -61,6 +61,6 @@ still exists and report what you find. Retry once on `index-busy`.
 
 ## Afterwards
 
-Confirm in one or two lines what was removed or changed, and report
-`shared.state` when a chat's shared removal is deferred. Never report
-something as removed that was not.
+Confirm in one or two lines what the response verifies was removed or changed.
+If the request fails after history deletion while rebuilding search, check
+history and service readiness before describing the outcome.

@@ -2,7 +2,16 @@
 
 ## Product boundary
 
-mash is a Rust CLI with JSON output and stdio MCP server for local agent histories.
+mash is a Rust CLI with JSON output and stdio MCP server for agent histories.
+The architecture uses one authenticated Mash service, a PostgreSQL history
+database and a derived Qdrant search index. The default installation runs all
+three through `deployment/compose`, with persistent disk volumes and explicit
+resource limits. It binds Mash to loopback for one machine or to an explicitly
+configured private address for multiple clients. Track remaining migration
+work in `docs/internal/postgres-service.md` and `mash-4cph`.
+Remove superseded local/shared storage paths as their replacements are verified.
+Use “Mash server”, “history database”, “search index” and machine filters in the
+product. The dashboard is part of this migration, including setup and Insights.
 Node and server configuration is strict TOML only. Do not add JSON compatibility or conversion.
 Keep the CLI command surface limited to `init`, `index`, `search`, `list-chats`, `view`,
 `status`, `doctor` (read-only: names what is wrong and the repair), `forget`, `query` (read-only), `export`, `import`, `models install`, `qdrant install`
@@ -32,7 +41,7 @@ older and newer Mash: the commands it runs, the JSON fields it reads and the
 from both sides. Never remove, rename or retype anything listed there in one
 step, and never edit the file to make a failing test pass; see
 `docs/internal/raycast-contract.md`.
-The shared HTTP service has its own `mash-server` executable; keep its process
+The HTTP service has its own `mash-server` executable; keep its process
 arguments separate from the local CLI and share the typed server implementation.
 Embedding uses the fastest engine available: Core ML inside Mash on Apple
 Silicon and DirectML inside Mash on a Windows GPU (the defaults there;
@@ -44,7 +53,7 @@ workers and the NVIDIA workers in `deployment/` are experimental and off unless
 configured: say so wherever they are documented, and do not make them a
 default.
 `mash-server --reranking-worker ADDRESS` serves the reranking worker contract
-(`deployment/reranking/openapi.json`) on loopback instead of the shared index:
+(`deployment/reranking/openapi.json`) on loopback instead of the history service:
 Core ML on Apple Silicon, DirectML on a Windows GPU, CPU elsewhere. GPU
 reranking lives only in a worker, because loading a model onto the device
 costs a one-shot search seconds.
@@ -64,49 +73,47 @@ own `mash` entry in `~/.cursor/mcp.json` and the folder
 `~/.cursor/plugins/local/mash`, and nothing else of Cursor's. Do not extend
 this to another agent.
 
-- Use Rusqlite as the sole SQLite library.
-- Use the common Qdrant engine and collection schema for local and shared lexical/vector search.
-- Keep one silver schema (`crates/mash-storage/src/storage/silver.sql` with `crates/mash-storage/src/storage/records.sql`) for local indexes and for
-  each node's shared silver database on the server. Local views live in Qdrant;
-  neither views store may be certified against history that silver lacks,
-  and both must stay replayable from silver (`index --rebuild-local-views --full`,
-  `mash-server --replay-views`).
+- Use SQLx with its PostgreSQL driver on Tokio for canonical storage, pooling
+  and migrations. Retire sqlc generation for canonical queries. Keep Rusqlite
+  for read-only native agent databases. SQLite history migration is a one-off
+  operator tool outside the core product and its dependency graph.
+- The service owns the Qdrant engine and collection schema for lexical/vector
+  search. Clients retain ingestion checkpoints and bounded pending uploads.
+- PostgreSQL is the canonical history store for every configured group and
+  machine. Scope primary keys and foreign keys accordingly. Search certification
+  must match committed history and search recipes, and the index must remain
+  replayable through `mash-server --replay-views`.
 - Model agent history directly as chats, messages, turns, and branch ancestry.
-  Turns are derived from silver after every write, never archived or published.
+  Turns are derived on the service after every canonical write, never uploaded
+  as client-owned canonical records.
   Keep message identity independent of display order and use stable message IDs
   for branch ancestry. Do not introduce a generic object model, external content
   connectors or connector ingress. Slack, Obsidian, and other
   non-agent content are outside the product boundary.
-- Search covers dialogue only. Tool calls and their outputs stay in silver for
-  viewing and export, but are never indexed for lexical or semantic search,
-  locally or on the shared server. Do not add tool-output search.
-- Prefer in-place SQLite migrations for supported older schemas, using the same
-  migration definitions for local silver and each node's shared silver database.
-  Reject newer and unsupported schemas untouched. Use `rusqlite_migration`
-  with the existing monotonic `user_version` numbering. Schema 62 is the first
-  supported upgrade baseline; reserved earlier entries do not authorize legacy
-  upgrades. Keep released migration definitions immutable. Explicitly define
-  supported starting versions; do not assume schema 54 to 62 is safe.
-  Coordinate with all writers and stale long-running processes; test interrupted
-  upgrades, history/identity preservation and newer-schema rejection. Keep
-  export/import for portability, recovery and unsupported legacy transitions.
-- SQLite changes must not automatically invalidate Qdrant. Preserve valid search
+- Search covers dialogue only. Tool calls and their outputs remain in the history
+  database for viewing, export and analytics. Do not add tool-output search.
+- Use SQLx PostgreSQL migrations with monotonic versions and migration locking.
+  Reject newer and unsupported schemas untouched. Keep released definitions
+  immutable. One-off SQLite migration tooling must explicitly validate the
+  inventoried source versions and decode their canonical format. Keep that
+  tooling and its packed-text decoder outside the shipped product.
+  Coordinate with stale writers and test interrupted upgrades, identity/history
+  preservation and newer-schema rejection. Keep portable export/import and
+  recoverable source files throughout the database cutover.
+- History-schema changes must not automatically invalidate Qdrant. Preserve valid search
   data; use targeted payload, filter-index and supported settings updates.
   Recompute vectors only when their model or relevant input changes. Keep
-  freshness checks truthful and search replayable from silver. Start without a
+  freshness checks truthful and search replayable from PostgreSQL. Start without a
   separate Qdrant migration framework; replacement collections serving alongside
   old collections are a possible later design, not a requirement.
-- Use an authenticated Axum HTTP API for one shared index per configured node
-  group. Shared silver is server-side SQLite (no views tables); shared views live in
-  Qdrant.
-  Commit silver before synchronizing views; do not build transaction, staging or
-  versioning machinery on top of Qdrant. Native history requires a local SQLite index; support
-  local-only or both indexing, where shared publishes exactly the local index.
-  Keep local operations
-  offline-capable using a local Qdrant instance. Local CLI/MCP accesses Qdrant
-  directly without Axum; the authenticated HTTP service owns shared access.
-  Keep local writer admission across silver commits and gold certification.
-  Never restore SSH query fan-out.
+- Use the authenticated Axum HTTP API for every history and search operation,
+  including loopback installations. PostgreSQL commits canonical changes, source
+  revisions and operation receipts atomically before Qdrant materialization.
+  Clients advance ingestion checkpoints only after a matching acknowledgement.
+  Preserve bounded durable pending uploads across interruptions, source
+  contribution reconciliation and tombstone enforcement. Keep transaction and
+  certification ordering explicit. Never restore SSH or peer-dashboard history
+  fan-out, a client-owned canonical database or a second local search backend.
 - Use the official Rust MCP SDK (rmcp) for the stdio server and call the same typed application core as the CLI.
   Keep CLI argument parsing/output and MCP protocol handling in thin wrappers;
   MCP must not construct CLI arguments or call CLI handlers.
@@ -129,24 +136,30 @@ this to another agent.
   permit explicit exact search. Never report uncertified views as current, and
   fail closed on incompatible existing schemas or superseded views settings.
 - Do not add provider traits, registries, compatibility
-  shims, alternate output modes, or a TUI. Portable silver export/import
+  shims, alternate output modes, or a TUI. Portable canonical export/import
   is supported; exclude deployment credentials, models and provider files.
   Clearly document that exports preserve sensitive canonical history.
-- Mash Insights uses the optional Python/DuckDB analytical engine and SDK in
+- Mash Insights uses PostgreSQL analytical queries and the Python SDK in
   `insights/`, installed as `mash-insights` and imported with `from mash import insights`.
-  The engine powers dashboard queries and analytical MCP tools. Its data comes
-  exclusively from canonical silver through Mash's Rusqlite reader, including
-  the existing packed-text codec, masking and schema validation. Keep bronze,
-  provider files and ingestion checkpoints outside the analytical contract.
-  Publish versioned logical views independently of silver's physical tables.
+  PostgreSQL analytical queries execute through the service over versioned
+  logical views. The Python SDK and numerical analysis obtain bounded results
+  and canonical selections from that service. Keep masking and schema validation
+  at the service boundary. Keep provider files and ingestion checkpoints outside
+  the analytical contract. Remove DuckDB and full-history JSON snapshot loading.
+  Logical views evolve independently of physical tables.
   Queries are parameterized and read-only, with bounded execution and output;
-  disable external file/network access and extension loading in the query
-  engine. Preserve source identities, revisions and coverage in results.
+  enforce group scope and restricted database privileges independently of query
+  text. Prevent external file/network access and extension loading through
+  analytical queries. Preserve source identities, revisions and coverage.
+  Use the separate restricted `mash_analytics_reader` PostgreSQL login for
+  analytical execution, with its own server-side credential and bounded pool.
+  Preserve the protected authorization context and security-barrier views.
   Saved report definitions retain queries and presentation settings; affected
   results and evidence must be invalidated when source history is forgotten.
-  Deterministic analysis runs locally without a model key. Model-assisted
+  Deterministic analysis needs no model key. Model-assisted
   interpretation requires explicit opt-in and the user's configured service.
-- CLI searches execute directly. MCP runs in one process; reconnect after upgrades.
+- CLI and MCP call the typed application core, which accesses the authenticated
+  service. MCP runs in one process; reconnect after upgrades.
 - Support opt-in debounced synchronization only with `index --watch` in a
   separate process, plus the plugin's throttled one-shot SessionStart catch-up
   (a detached incremental `mash index`, opt-out with `MASH_AUTO_INDEX=off`). MCP reads the refreshed index and permits explicit indexing;
@@ -162,11 +175,12 @@ this to another agent.
   collection shared by configuration, routing, watching, and ingestion. Do not
   add provider traits, registries, plugin systems, or guessed format aliases.
 - Never download models outside the explicit `models install` command.
-- Never download Qdrant outside the explicit `qdrant install` command. It installs
-  the pinned, SHA-256-verified release for the host under Mash's data directory,
-  bound to loopback, under the user's own supervisor (systemd user unit,
-  LaunchAgent, logon task); reruns repair or upgrade it without touching storage.
-  Qdrant remains the one search engine, and local operations stay offline once installed.
+- Install service dependencies through the explicit Compose workflow. Qdrant
+  image versions are pinned, and PostgreSQL and Qdrant stay on the internal
+  storage network. Keep the explicit `qdrant install` utility separate from
+  ordinary client setup. Qdrant remains the service-owned search engine.
+  A complete loopback installation works without external networking after
+  its dependencies and selected models are installed.
 - Unsafe Rust is forbidden.
 
 ## Codebase discovery
@@ -219,7 +233,7 @@ appropriate guide linked from `docs/README.md`.
 Service management uses `mash dash --services-config PATH` with strict TOML,
 an explicit machine/service allowlist and bearer authentication. Permit only
 configured OS-supervisor targets; never accept command strings from browsers,
-control agent-owned MCPs or mutate SQLite through individual service routes.
+control agent-owned MCPs or mutate canonical history through supervisor routes.
 Opt-in dashboard fleet operations use `--fleet-config` and the same private
 typed inventory as `mash-fleet`. Only the configured controller can submit
 allowlisted actions against explicit machine IDs. Fleet watcher start may
@@ -228,7 +242,7 @@ workflow. Persist revision-bound request receipts before launching work,
 never resubmit an ambiguous request, and keep command output and credentials
 on the controller. Peer dashboards expose their local services only.
 The settings page may rewrite only the node configuration's typed, offered
-fields (indexed agents, history range, destination, memory capture, credential
+fields (indexed agents, history range, memory capture, credential
 masking, and the assistant's switch and model where the file already
 configures one, never its address or key) against a stated file revision; history locations come from the
 machine's own detection, never from the browser. A dashboard bound beyond
@@ -238,12 +252,12 @@ histories to index, the history range, and which installed agents (Claude
 Code, Codex) to connect, against a stated file revision and through the same
 core as `init`, where the agents' own CLIs do the connecting (or, for Cursor
 alone, `init` writes Mash's two entries). It never takes a
-location, a command, a shared server or a marketplace from the browser, and
+history location, a command or a marketplace from the browser, and
 runs where settings changes are accepted. The first index it offers is a
 separate `mash index` process started from the dashboard's own executable; the
-dashboard process still never indexes. It downloads nothing: models and Qdrant
-stay with their explicit commands, and sharing and memory backfill stay with
-the terminal.
+dashboard process still never indexes. Service dependencies are provisioned
+through Compose, model downloads require `models install`, and memory
+backfill requires its explicit workflow.
 The dashboard assistant (Mashy) is the one place Mash calls a language model,
 and only when `[assistant]` names an OpenAI-compatible service and its key is
 set; a key alone never enables it. It is chat, not an agent: the model may
@@ -295,11 +309,11 @@ responses. Keep submitted search results and displayed transcript text stable
 until the reader requests an update, with one exception: live updates. The
 dashboard reads `/api/events` (Server-Sent Events naming changed chat IDs and
 their node, never text) and rereads through the ordinary routes. Local changes
-are found by polling silver's revision read-only, with no watcher or indexing
-in the dashboard process. Shared changes are announced by `mash-server` on
-`/v1/events` when a publication commits silver, from memory only, and relayed
-by the dashboard with its node token; a missed announcement is repaired by
-rereading, never by a durable queue.
+are announced by `mash-server` on `/v1/events` after a canonical commit and
+relayed by the dashboard with its machine credential. Use the same stream for
+loopback and remote connections, with no local database revision polling or
+indexing in the dashboard process. A missed announcement is repaired by
+rereading through the ordinary service routes.
 Lists of chats and memories follow it; an open memory record does not. An open transcript appends new messages only while the
 reader is at the bottom of the chat and otherwise offers them; text already
 shown never changes or moves by itself. Keep the stream bounded (stream cap,
@@ -499,7 +513,7 @@ in that loop, and doctests at release milestones. On the installed
 August 2026 nightly, Clippy needs `RUSTFLAGS=-Znext-solver=no` to avoid its known
 async-code compiler crash.
 
-The workspace is `mash` (the root package: the two executables' entry points, `build.rs` with the commit stamp, and the CLI contract tests in `cli/tests/`; keep it that thin, because every commit recompiles it), `mash-cli` (the command lines, in `cli/`), `mash-app` (the application library, in `app/`) and the crates under `crates/` (`mash-query`, `mash-fleet`, `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-sync`, `mash-mcp`, `mash-server`, `mash-dash`). Each crate's files are under its own directory; `app/` holds only `mash-app`. Storage and Qdrant tests that need the indexing pipeline or the layers above live in `app/storage_tests/`; see the crate table in `docs/internal/development.md`. A lower crate never refers to a higher one, and a new workspace crate must be added to the Cranelift aliases in `.cargo/config.toml`. Query-only iteration can use
+The workspace is `mash` (the root package: the two executables' entry points, `build.rs` with the commit stamp, and the CLI contract tests in `cli/tests/`; keep it that thin, because every commit recompiles it), `mash-cli` (the command lines, in `cli/`), `mash-app` (the application library, in `app/`) and the crates under `crates/` (`mash-query`, `mash-fleet`, `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-sync`, `mash-mcp`, `mash-server`, `mash-dash`). Each crate's files are under its own directory; `app/` holds only `mash-app`. Native ingestion and Qdrant tests that need application composition live in `app/core/indexing/tests/` and `app/views/qdrant/tests/`; canonical PostgreSQL tests live in `crates/mash-sync/src/history/`; see the crate table in `docs/internal/development.md`. A lower crate never refers to a higher one, and a new workspace crate must be added to the Cranelift aliases in `.cargo/config.toml`. Query-only iteration can use
 `env CARGO_INCREMENTAL=1 RUSTC_WRAPPER= cargo test-clif -p mash-query`.
 See [docs/crate-boundaries.md](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/docs/crate-boundaries.md); integrated search validation remains required
 when changing query behavior.
@@ -575,8 +589,8 @@ The canonical runners select and synchronize the locked controller environment;
 do not depend on a caller remembering `UV_PROJECT_ENVIRONMENT`.
 
 Build once per platform and reuse the validated artifact for nodes on that platform.
-Ordinary binary deployment must not run `index` automatically. Inspect local
-`status` and, for shared publication, `status --shared` after installing. Refresh
+Ordinary binary deployment must not run `index` automatically. Inspect
+`status` for the configured service and pending uploads after installing. Refresh
 only when the configured artifacts, source interpretation or publication target
 need repair; do not skip required provider/privacy/schema migrations. A query-model
 availability failure needs explicit model setup, rather than repeated indexing.

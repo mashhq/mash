@@ -5,6 +5,7 @@
 //! The MCP tools most of them run on describe themselves for coding agents,
 //! in schemas small models use badly and some services refuse, and answer in
 //! JSON too long to read much of within a question.
+mod activity;
 mod paging;
 use super::{Dash, Definition, Function, Tool};
 use crate::core::{self, Operation};
@@ -280,7 +281,6 @@ pub(super) fn tools() -> Vec<Tool> {
             &json!({
                 "chat_id": {"type": "string"},
                 "node": {"type": "string", "description": "The machine the chat is on, when it is not this one."},
-                "shared": {"type": "boolean", "description": "True when the chat is read from the shared index."},
                 "offset": {"type": "integer", "description": "The position to start from; 0 is the beginning."},
                 "from_end": {"type": "boolean", "description": "True to read the end of the chat: how it ended, the latest messages."},
                 "on": {"type": "string", "description": format!("Start at the first message of this day. {day}")},
@@ -383,8 +383,6 @@ struct ReadChat {
     #[serde(default)]
     node: Option<String>,
     #[serde(default)]
-    shared: bool,
-    #[serde(default)]
     offset: u32,
     #[serde(default)]
     from_end: bool,
@@ -434,7 +432,7 @@ pub(super) async fn run(state: &Dash, reader: &mut Reader, call: &Function) -> S
     let answer = match call.name.as_str() {
         "search" => search(state, reader, &call.arguments).await,
         "chats" => chats(state, reader, &call.arguments).await,
-        "activity" => activity(state, reader, &call.arguments).await,
+        "activity" => activity::run(state, reader, &call.arguments).await,
         "read_chat" => read_chat(state, reader, &call.arguments).await,
         "read_message" => read_message(state, reader, &call.arguments).await,
         "memories" => memories(state, reader, &call.arguments).await,
@@ -640,126 +638,6 @@ async fn chats(state: &Dash, reader: &mut Reader, arguments: &str) -> Result<Str
     Ok(shown)
 }
 
-/// Every chat with messages in a period. A chat that ran for days is found
-/// by the messages it had then, not by when it was last touched.
-/// The chats a period's counts name, with their agent and project.
-async fn placed(
-    state: &Dash,
-    counts: &[(String, u64)],
-    after: i64,
-) -> Result<std::collections::HashMap<String, Value>, String> {
-    let wanted: std::collections::HashSet<&str> =
-        counts.iter().map(|(id, _)| id.as_str()).collect();
-    let mut known = std::collections::HashMap::new();
-    // Chats listed as active since the period began come first. A chat that
-    // began long before may not be among them, so the rest are looked for in
-    // the whole list: the breakdown below must cover every chat counted.
-    for since in [Some(after), None] {
-        let mut request = json!({"limit": 100, "local": true});
-        if let Some(since) = since {
-            request["after"] = json!(since);
-        }
-        let mut listed = std::pin::pin!(pages(state, "list_chats", request, "chats", 4_000));
-        while known.len() < counts.len() {
-            let Some(page) = listed.try_next().await? else {
-                break;
-            };
-            for chat in page {
-                if wanted.contains(text(&chat, "chat_id")) {
-                    known.insert(text(&chat, "chat_id").to_owned(), chat);
-                }
-            }
-        }
-    }
-    Ok(known)
-}
-
-async fn activity(state: &Dash, reader: &mut Reader, arguments: &str) -> Result<String, String> {
-    let input: Activity = parse(arguments)?;
-    let to = input.to.as_deref().unwrap_or(&input.from);
-    let period = reader.period(Some(&input.from), Some(to))?;
-    let (Some(after), Some(before)) = (period.after, period.before) else {
-        return Err("Give the first day of the period.".to_owned());
-    };
-    let counted = console(
-        state,
-        "query_silver",
-        json!({"request": {
-            "target": "messages",
-            "filter": {"since": after * 1000, "until": before * 1000},
-            "group_by": "chat",
-            "limit": 1000,
-        }}),
-    )
-    .await?;
-    let mut counts: Vec<(String, u64)> = rows(&counted, "rows")
-        .iter()
-        .map(|row| {
-            (
-                text(row, "group_key").to_owned(),
-                row["count"].as_u64().unwrap_or(0),
-            )
-        })
-        .collect();
-    if counts.is_empty() {
-        return Ok("No chat on this machine has messages in that period.".to_owned());
-    }
-    counts.sort_by_key(|left| std::cmp::Reverse(left.1));
-    // A chat with messages in the period was last active in or after it.
-    let known = placed(state, &counts, after).await?;
-    let unplaced = counts.len() - known.len().min(counts.len());
-    let mut agents = std::collections::BTreeMap::<String, usize>::new();
-    let mut projects = std::collections::BTreeMap::<String, usize>::new();
-    for (id, _) in &counts {
-        if let Some(chat) = known.get(id) {
-            *agents.entry(text(chat, "provider").to_owned()).or_default() += 1;
-            *projects.entry(project(chat).to_owned()).or_default() += 1;
-        }
-    }
-    let tally = |counted: std::collections::BTreeMap<String, usize>| {
-        let mut counted: Vec<_> = counted.into_iter().collect();
-        counted.sort_by_key(|left| std::cmp::Reverse(left.1));
-        counted
-            .iter()
-            .take(12)
-            .map(|(name, chats)| format!("{name} {chats}"))
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    let mut shown = format!(
-        "{} chats had messages from {} to {} (the reader's clock).\nChats by agent: {}.\nChats by project: {}.\nBusiest first; \"then\" is the number of messages in the period, tool activity included:\n",
-        counts.len(),
-        input.from.trim(),
-        to.trim(),
-        tally(agents),
-        tally(projects),
-    );
-    if unplaced > 0 {
-        let _ = writeln!(
-            shown,
-            "The two breakdowns leave out {unplaced} chats whose agent and project could not be read; say so if you give them."
-        );
-    }
-    for (id, count) in counts.iter().take(LISTED) {
-        match known.get(id) {
-            Some(chat) => {
-                let _ = writeln!(shown, "{} | then {count} messages", chat_line(reader, chat));
-            }
-            None => {
-                let _ = writeln!(shown, "chat_id={id} | then {count} messages");
-            }
-        }
-    }
-    if counts.len() > LISTED {
-        let _ = writeln!(
-            shown,
-            "The other {} chats had fewer messages each and are not listed.",
-            counts.len() - LISTED
-        );
-    }
-    Ok(shown)
-}
-
 /// Harness text that agent tools wrap into the reader's messages.
 static WRAPPED: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
     regex::Regex::new(
@@ -804,7 +682,6 @@ async fn page(
             offset,
             limit,
             node: input.node.clone().filter(|node| !node.is_empty()),
-            shared: input.shared || state.shared_only,
         },
     };
     match core::execute(request).await {
@@ -1110,39 +987,36 @@ fn searchable(record: &Value, body: &Value) -> String {
 
 /// How Mash itself is doing on this machine, read and never repaired.
 async fn status(state: &Dash, reader: &Reader) -> Result<String, String> {
-    // Other machines are a detail: without a shared index, ask again plainly.
-    let report = match console(state, "status", json!({"shared": true})).await {
-        Ok(report) => report,
-        Err(_) => console(state, "status", json!({})).await?,
-    };
+    let report = console(state, "status", json!({})).await?;
     let mut shown = String::new();
-    // Readiness is what the report says, or what its parts add up to.
-    let part = |name: &str| text(&report["local_artifacts"], name) == "ready";
-    let ready = report["ready"]
-        .as_bool()
-        .unwrap_or_else(|| part("metadata") && part("lexical"));
-    let by_meaning = text(&report, "realized_mode") == "hybrid";
     let _ = writeln!(
         shown,
-        "Search: {}",
-        match (ready, by_meaning) {
-            (true, true) => "ready, by words and by meaning",
-            (true, false) => "ready, by words only",
-            (false, _) => "not ready",
-        }
+        "Search readiness: {}",
+        report["ready"].as_bool().is_some_and(|ready| ready)
     );
+    let server = &report["server"];
     let _ = writeln!(
         shown,
-        "Indexed here: {} chats, {} messages",
-        report["chats"].as_u64().unwrap_or(0),
-        report["messages"].as_u64().unwrap_or(0)
+        "Mash server: {} ({})",
+        text(server, "url"),
+        text(server, "state")
     );
-    if let Ok(newest) = console(state, "list_chats", json!({"limit": 1, "local": true})).await
+    if let Some(message) = given(Some(text(server, "message").to_owned())) {
+        let _ = writeln!(shown, "Connection problem: {}", line(&message, 300));
+    }
+    let uploads = &report["uploads"];
+    if let Some(pending) = uploads["pending_sources"].as_u64() {
+        let _ = writeln!(shown, "Queued history uploads: {pending}");
+    }
+    if let Some(message) = given(Some(text(&report, "upload_error").to_owned())) {
+        let _ = writeln!(shown, "Upload status unavailable: {}", line(&message, 300));
+    }
+    if let Ok(newest) = console(state, "list_chats", json!({"limit": 1})).await
         && let Some(chat) = rows(&newest, "chats").first()
     {
         let _ = writeln!(
             shown,
-            "Newest indexed activity here: {} ({})",
+            "Newest indexed activity: {} ({})",
             reader.moment(&chat["updated_at"]),
             quoted_title(text(chat, "title"))
         );
@@ -1176,7 +1050,7 @@ async fn status(state: &Dash, reader: &Reader) -> Result<String, String> {
             let _ = writeln!(shown, "  To fix: {}", line(&action, 240));
         }
     }
-    for node in rows(&report["shared_index"], "nodes") {
+    for node in rows(&report["history"], "nodes") {
         let synced = reader.recorded(text(&node, "last_synced_at"));
         let _ = writeln!(
             shown,
@@ -1184,27 +1058,6 @@ async fn status(state: &Dash, reader: &Reader) -> Result<String, String> {
             text(&node, "node_id"),
             node["chats"].as_u64().unwrap_or(0)
         );
-    }
-    let nodes = rows(&report["shared_index"], "nodes");
-    match text(&report["shared"], "state") {
-        "" => {}
-        state if nodes.is_empty() => {
-            let _ = writeln!(
-                shown,
-                "Shared index: {state}. Other machines' sync times are not available right now; `mash status --shared` shows them."
-            );
-        }
-        state => {
-            let _ = writeln!(shown, "Shared index: {state}");
-        }
-    }
-    if let Some(action) = given(Some(
-        text(&report["runtime"], "recommended_action").to_owned(),
-    )) {
-        let _ = writeln!(shown, "This Mash process: {}", line(&action, 240));
-    }
-    if let Some(action) = given(Some(text(&report, "recommended_action").to_owned())) {
-        let _ = writeln!(shown, "Suggested next step: {}", line(&action, 300));
     }
     shown.push_str("You cannot repair anything. Name the command for the reader: `mash index` indexes new history now.\n");
     Ok(shown)

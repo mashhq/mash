@@ -20,6 +20,9 @@ fn standalone_server_has_separate_arguments_and_side_effect_free_information() {
             assert!(help.contains("--server-config"));
             assert!(!help.contains("--db"));
             assert!(!help.contains("--config "));
+            assert!(!help.contains("--setup"));
+            assert!(!help.contains("--remove"));
+            assert!(!help.contains("--port"));
             assert!(help.contains("--version-info"));
         } else if flag != "--version-info" {
             assert_eq!(
@@ -29,13 +32,12 @@ fn standalone_server_has_separate_arguments_and_side_effect_free_information() {
         } else {
             let response: Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(response["version"], env!("CARGO_PKG_VERSION"));
-            assert!(response["silver_schema"].as_i64().unwrap() > 0);
-            let minimum = response["silver_schema_min"].as_i64().unwrap();
-            assert!(minimum > 0 && minimum <= response["silver_schema"].as_i64().unwrap());
+            assert!(response["postgres_schema"].as_i64().unwrap() > 0);
             assert_eq!(
-                response["silver_schema_min"],
-                run_json(&["--version-info"])["silver_schema_min"]
+                response["postgres_schema"],
+                run_json(&["--version-info"])["postgres_schema"]
             );
+            assert_eq!(response.as_object().unwrap().len(), 2);
         }
     }
     for args in [
@@ -44,6 +46,9 @@ fn standalone_server_has_separate_arguments_and_side_effect_free_information() {
         vec!["mcp"],
         vec!["dash"],
         vec!["--db", "somewhere"],
+        vec!["--setup", "--add-node", "personal/laptop"],
+        vec!["--remove"],
+        vec!["--port", "8787"],
     ] {
         let output = Command::cargo_bin("mash-server")
             .unwrap()
@@ -83,20 +88,13 @@ fn retired_worker_entry_points_are_usage_errors() {
 }
 
 #[test]
-fn built_in_views_flags_replace_gold_flags_without_aliases() {
-    for (binary, prefix, current, retired) in [
-        (
-            "mash",
-            vec!["index"],
-            "--rebuild-local-views",
-            "--rebuild-local-gold",
-        ),
-        ("mash-server", vec![], "--replay-views", "--replay-gold"),
-        ("mash-server", vec![], "--activate-views", "--activate-gold"),
+fn service_owns_view_rebuilds_and_retired_local_flags_are_rejected() {
+    for (current, retired) in [
+        ("--replay-views", "--replay-gold"),
+        ("--activate-views", "--activate-gold"),
     ] {
-        let output = Command::cargo_bin(binary)
+        let output = Command::cargo_bin("mash-server")
             .unwrap()
-            .args(&prefix)
             .arg("--help")
             .output()
             .unwrap();
@@ -104,9 +102,8 @@ fn built_in_views_flags_replace_gold_flags_without_aliases() {
         let help = std::str::from_utf8(&output.stdout).unwrap();
         assert!(help.contains(current), "{help}");
         assert!(!help.contains(retired), "{help}");
-        let output = Command::cargo_bin(binary)
+        let output = Command::cargo_bin("mash-server")
             .unwrap()
-            .args(&prefix)
             .arg(retired)
             .output()
             .unwrap();
@@ -114,23 +111,33 @@ fn built_in_views_flags_replace_gold_flags_without_aliases() {
         let error: Value = serde_json::from_slice(&output.stderr).unwrap();
         assert_eq!(error["error"]["kind"], "usage");
     }
+    let output = Command::cargo_bin("mash")
+        .unwrap()
+        .args(["index", "--help"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let help = std::str::from_utf8(&output.stdout).unwrap();
+    for retired in ["--rebuild-local-views", "--rebuild-local-gold"] {
+        assert!(!help.contains(retired), "{help}");
+        let output = Command::cargo_bin("mash")
+            .unwrap()
+            .args(["index", retired])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(super::error_kind(&output), "usage");
+    }
 }
 
 #[test]
 fn opt_in_tracing_preserves_cli_json_and_excludes_configured_paths() {
     let directory = tempfile::tempdir().unwrap();
-    let config = directory.path().join("config.toml");
-    let database = directory.path().join("private-database-canary");
+    let config = directory.path().join("private-configuration-canary.toml");
     std::fs::write(&config, "version = 1\nproviders = {}\n").unwrap();
     for enabled in [false, true] {
         let mut command = Command::cargo_bin("mash").unwrap();
-        command.args([
-            "--config",
-            config.to_str().unwrap(),
-            "--db",
-            database.to_str().unwrap(),
-            "status",
-        ]);
+        command.args(["--config", config.to_str().unwrap(), "status"]);
         if enabled {
             command.env("MASH_TRACE", "1");
         } else {
@@ -141,7 +148,7 @@ fn opt_in_tracing_preserves_cli_json_and_excludes_configured_paths() {
         let status: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(status["ready"], false);
         let diagnostics = String::from_utf8(output.stderr).unwrap();
-        assert!(!diagnostics.contains("private-database-canary"));
+        assert!(!diagnostics.contains("private-configuration-canary"));
         if enabled {
             assert!(diagnostics.contains("request_id"));
             for line in diagnostics.lines() {
@@ -207,7 +214,6 @@ fn informational_flags_succeed_without_initializing_application_resources() {
         let output = Command::cargo_bin("mash")
             .unwrap()
             .args(["--config", missing.to_str().unwrap()])
-            .args(["--db", missing.to_str().unwrap()])
             .args(["--models-dir", missing.to_str().unwrap()])
             .args(&arguments)
             .env_remove("MASH_TRACE")
@@ -227,9 +233,7 @@ fn informational_flags_succeed_without_initializing_application_resources() {
         } else if arguments.contains(&"--version-info") {
             let response: Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(response["version"], env!("CARGO_PKG_VERSION"));
-            assert!(response["silver_schema"].as_i64().is_some_and(|v| v > 0));
-            let minimum = response["silver_schema_min"].as_i64().unwrap();
-            assert!(minimum > 0 && minimum <= response["silver_schema"].as_i64().unwrap());
+            assert!(response["postgres_schema"].as_i64().is_some_and(|v| v > 0));
             assert_eq!(
                 response["record_citations"],
                 serde_json::json!(["message_id", "session_id"])
@@ -242,7 +246,7 @@ fn informational_flags_succeed_without_initializing_application_resources() {
             // of one version apart.
             let build = response["build"].as_str().unwrap();
             assert!(build.len() == 40 && build.bytes().all(|b| b.is_ascii_hexdigit()));
-            assert_eq!(response.as_object().unwrap().len(), 6);
+            assert_eq!(response.as_object().unwrap().len(), 5);
         } else {
             // Plain text a person can read, not a JSON string with escapes.
             let help = std::str::from_utf8(&output.stdout).unwrap();
@@ -295,7 +299,7 @@ fn missing_and_invalid_cli_arguments_remain_json_usage_errors() {
 
 #[test]
 fn removed_commands_are_rejected() {
-    for command in ["export", "list", "sources"] {
+    for command in ["list", "sources"] {
         Command::cargo_bin("mash")
             .expect("mash binary")
             .arg(command)

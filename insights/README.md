@@ -1,9 +1,10 @@
 # Mash Insights
 
-The Python SDK for Mash Insights provides read-only analytical SQL and charts
-over Mash's canonical silver history. It obtains a typed snapshot from
-`mash query --analytics-source`
-and queries documented logical tables in an isolated in-memory DuckDB database.
+The Python SDK provides read-only analytical SQL, numerical analysis and charts
+over Mash's canonical history. SQL runs directly in the Mash service's PostgreSQL
+database. The SDK uses your Mash configuration and authenticated CLI connection.
+Python receives bounded results for charts and selected records for numerical
+analysis.
 
 ## Install from this checkout
 
@@ -60,6 +61,11 @@ identities using **both `source_id` and the relevant ID**. Timestamp columns are
 UTC `TIMESTAMP WITH TIME ZONE`; missing timestamps remain SQL nulls. Counts
 describe indexed history and carry each source's coverage status.
 
+`chats.node` and `messages.node` identify the machine that supplied each row.
+Use them directly for machine filters and grouping. `source_id` continues to
+qualify chat, message and turn identities, and `sources` supplies revision and
+coverage details.
+
 The logical contract is independent of silver's physical schema. Additive
 columns can appear in version 1. Removing columns or changing their meaning or
 type requires a new contract version.
@@ -69,11 +75,18 @@ type requires a new contract version.
 have neither. Model-only metadata does not change the message's dialogue role.
 `chats.is_subagent` exposes the canonical subagent flag.
 
+`messages.dialogue_characters` counts Unicode characters in the masked
+`dialogue_text`, including its visible NUL representation. `has_dialogue` is
+equivalent to `btrim(dialogue_text) <> ''`. These write-maintained scalar fields
+let counts and verbosity queries avoid reading and decompressing transcript text.
+For example, `SELECT avg(dialogue_characters) FROM messages WHERE role =
+'assistant' AND has_dialogue` computes average response length.
+
 `tool_calls` contains source-qualified tool activities, their call/result message
 IDs, names and native kinds, pairing status, and explicit runtime evidence.
-The tool row's `id` is local to its snapshot. Use the source-qualified call and
+The tool row's `id` identifies activity within its selected dataset. Use the source-qualified call and
 result message IDs when comparing evidence across different selections.
-`duration_ms` is an unsigned millisecond count. `started_at` and `completed_at`
+`duration_ms` is a nonnegative millisecond count. `started_at` and `completed_at`
 are UTC timestamps. `duration_source` distinguishes a provider's recorded duration
 from an explicit execution-boundary pair, and `duration_message_id` identifies the
 message supplying the selected measurement. Ordinary message gaps never become
@@ -82,31 +95,28 @@ tool runtimes. `duration_status` is `measured`, `missing` or `ambiguous`.
 Pairing status is `paired`, `call_only`, `result_only` or `ambiguous`. A single
 provider item can carry a measured execution without a separate result message.
 Result-only rows have unknown call-owned names and kinds. When selecting from an
-explicit snapshot, removing one endpoint recomputes timing from the remaining
+explicit dataset, removing one endpoint recomputes timing from the remaining
 endpoint's execution record. Previously ambiguous pairing stays ambiguous because
-the reduced snapshot cannot establish the missing ancestry. Nested endpoint
+the reduced dataset cannot establish the missing ancestry. Nested endpoint
 records support this operation and are omitted from the flat SQL view.
 
-Each connection pins source identities and revisions on its first read. Analysis
-reads selected dialogue through the Rust reader. Later selections and SQL reads
-must match the pinned revisions. If history has changed, reconnect after the
-`source_changed` error. An explicitly supplied `Snapshot` remains fixed.
-Materialized results remain usable after the connection closes.
-Use `connect(shared=True)` for the configured shared node group.
-Use `connect(scope=AnalysisScope(...), exclude_subagents=True)` to load a
-bounded canonical snapshot before SQL or analysis. Scope dates select message
-timestamps in `[start, end)`. Undated messages are excluded when a date bound is
-present; `provenance.excluded_undated_messages` records their count. Lists and
-timezone-aware ISO strings are accepted by `AnalysisScope`.
+Each operation reads current service history and returns its source revision and
+coverage. Materialized results remain usable after the connection closes.
+Use `connect(nodes=["laptop", "workstation"])` to select machines, or omit `nodes`
+for the configured group. `mash.revision()` checks the current revisions without
+transferring history. `mash.dataset()` returns selected canonical records for your
+own numerical analysis.
 
-The selected snapshot contains every matching message role and only chats and
-turns referenced by those messages, retaining their original time bounds.
-Memories require selected valid evidence; only selected evidence is included.
-`provenance.scope` retains the selection. Source coverage still describes the
-indexed source, while the scope describes this result's subset. An explicit
-snapshot can receive the same filters. To change the connection scope of an
-already-scoped snapshot, select again from the original source. SQL and analysis
-filters can narrow an existing connection's results.
+Use `connect(scope=AnalysisScope(...), exclude_subagents=True)` to constrain SQL
+and numerical analysis. Scope dates select message timestamps in `[start, end)`.
+Undated messages are excluded when a date bound is present, and
+`provenance.excluded_undated_messages` records their count. Lists and timezone-aware
+ISO strings are accepted by `AnalysisScope`. Operation-specific numerical filters
+intersect the session filters.
+
+Selected datasets retain matching message roles and the original bounds of their
+chats and turns. Memories require selected valid evidence. `provenance.scope`
+retains the selection, and source coverage describes the indexed source.
 
 `activity_sessions(idle_minutes=30)` returns a `QueryResult` containing contiguous
 dated events within each source-qualified chat. Gaps strictly greater than the
@@ -117,22 +127,20 @@ and one-event sessions have zero duration. The output includes `source_id`,
 Missing event times are excluded with a warning. A connection's date boundaries
 clip activity; original chat and turn bounds remain available in their views.
 
-For a custom installation, pass `config=`, `database=` or `executable=` to
-`connect`; the Rust reader receives these paths directly as arguments.
-Source revisions and snapshot identity accompany every result. Large integers
-outside JavaScript's exact integer range and decimals are serialized as strings
-to preserve precision. Nested, binary, interval, and non-finite result values
-require an explicit SQL text cast.
+For a custom installation, pass `config=` or `executable=` to `connect`.
+Source revisions accompany every result. Large integers outside JavaScript's
+exact integer range and decimals are serialized as strings to preserve precision.
+Nested, binary, interval and non-finite result values require an explicit SQL text
+cast.
 
-Queries accept one SELECT statement. File and network access, extension loading,
-Python replacement scans, and configuration changes are disabled. DuckDB has a
-256 MB query-memory budget and two worker threads. `Limits` controls query time,
-returned rows, and response bytes including provenance. A `threading.Event` passed as
-`cancel_event` can cancel an active query. Truncated results are marked explicitly.
-Canonical source reading and DuckDB snapshot loading each have a separate
-120-second limit. Source reads and lazy snapshot loading honor query cancellation.
-Loading uses bounded column batches. Query limits apply to query execution after
-the snapshot has loaded.
+For decimal aggregates used as chart coordinates, cast the plotted value to
+`DOUBLE PRECISION`, for example `avg(duration_ms)::DOUBLE PRECISION`.
+
+Queries accept one read-only SELECT statement. The service validates SQL and
+parameters and bounds database work and returned data. `Limits` controls query
+time, returned rows and response bytes including provenance. Pass a
+`threading.Event` as `cancel_event` to cancel the SDK's active request. Truncated
+results are marked explicitly. Service errors propagate to the caller.
 
 ## Saved reports
 
@@ -350,7 +358,7 @@ Saved definitions can use `analysis=insights.AnalysisOptions(action="topics", ..
 in place of `sql`. `refresh_report` runs either
 kind through the SDK. Rolling periods resolve when refreshed. Saved files contain
 definitions only, and refresh recomputes from current silver. A caller-owned
-snapshot or exported chart remains a copy after source history is forgotten.
+dataset or exported chart remains a copy after source history is forgotten.
 
 ### Typed analysis controls
 
@@ -487,12 +495,17 @@ downloads. HTML exports bundle the renderer for offline use.
 
 The `mash-insights` executable and `python -m mash.insights` read one JSON request from
 stdin and emit one JSON response. A schema request is `{"operation":"schema"}`.
-A query request carries `operation`, `snapshot`, `sql`, optional `parameters`,
-`limits`, and `chart`. Errors use `{"ok":false,"error":{"code":...,"message":...}}`.
-The Python Pydantic models own the protocol schema.
-Report requests use `operation="report"` with the snapshot and typed `request`
-action. The host supplies storage through `--reports-dir PATH`; the JSON
-request cannot choose a filesystem location.
+The worker accepts chart requests containing a materialized `result` and `chart`,
+and numerical requests containing `dataset` and analysis `request`. Errors use
+`{"ok":false,"error":{"code":...,"message":...}}`. The Python Pydantic models own
+this process schema.
+
+The SDK sends typed requests through `mash query --insights-request`. SQL, schema,
+source selection and revision requests reach the service. Report requests resolve
+saved definitions before the host obtains their query result or numerical dataset.
+The worker receives those results with the resolved definition revision, checks
+that they match, and renders them. The host supplies report storage through
+`--reports-dir PATH`.
 
 ## Development
 

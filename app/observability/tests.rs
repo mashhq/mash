@@ -4,26 +4,19 @@ use std::sync::{Arc, Mutex};
 use tracing::instrument::WithSubscriber;
 
 #[tokio::test]
+#[ignore = "requires disposable PostgreSQL and Qdrant via MASH_TEST_* endpoints"]
 async fn qdrant_partial_index_result_is_traced_as_incomplete_without_source_text() {
     let directory = tempfile::tempdir().unwrap();
     let source = directory.path().join("source-canary.jsonl");
     std::fs::write(&source, "malformed-history-canary\n").unwrap();
     let config = directory.path().join("config.toml");
-    std::fs::write(
-        &config,
-        format!("version = 1\n[providers.claude-code]\nroots = [{source:?}]\n"),
-    )
-    .unwrap();
-    let qdrant_url = crate::views::local::test_support::configure(&config);
-    let configuration = crate::config::load(Some(&config)).unwrap();
-    let models = directory.path().join("models");
-    crate::test_support::create_valid_model_marker(&models);
+    let service = mash_server::test_support::Service::start(directory.path()).await;
+    write_configuration(&config, &service, &source);
     let (bytes, dispatcher) = test_support::capture();
     let result = crate::core::execute(crate::core::Request {
         paths: crate::core::Paths {
             config: Some(config.clone()),
-            db: Some(directory.path().join("index.sqlite3")),
-            models_dir: Some(models),
+            models_dir: None,
         },
         operation: crate::core::Operation::Index(crate::core::IndexRequest::default()),
     })
@@ -32,15 +25,26 @@ async fn qdrant_partial_index_result_is_traced_as_incomplete_without_source_text
     .unwrap();
     assert!(result.needs_retry());
     let output = String::from_utf8(bytes.lock().unwrap().clone()).unwrap();
-    assert!(output.contains("\"outcome\":\"incomplete\""));
-    assert!(!output.contains("\"outcome\":\"success\""));
+    let completed = output
+        .lines()
+        .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+        .filter(|event| event["fields"]["message"] == "request completed")
+        .collect::<Vec<_>>();
+    assert_eq!(completed.len(), 1);
+    assert_eq!(completed[0]["fields"]["outcome"], "incomplete");
     assert!(!output.contains("source-canary"));
     assert!(!output.contains("malformed-history-canary"));
-    let local =
-        crate::views::local::Local::open(&directory.path().join("index.sqlite3"), &configuration)
+    assert_eq!(
+        service
+            .store
+            .history()
+            .counts(&service.identity)
             .await
-            .unwrap();
-    crate::views::local::test_support::cleanup(&local, &qdrant_url).await;
+            .unwrap()
+            .messages,
+        0
+    );
+    service.cleanup().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -91,13 +95,12 @@ async fn failed_core_request_does_not_record_query_filters_paths_or_error_text()
     let request = crate::core::Request {
         paths: crate::core::Paths {
             config: Some(config.clone()),
-            db: Some(directory.path().join("path-canary")),
             models_dir: None,
         },
         operation: crate::core::Operation::Search {
-            shared_vector_search: None,
             fusion: crate::views::config::FusionOverrides::default(),
             ranking: None,
+            vector_search: None,
             diagnostics: false,
             query: "query-canary".into(),
             intent: None,
@@ -105,8 +108,6 @@ async fn failed_core_request_does_not_record_query_filters_paths_or_error_text()
             offset: 0,
             unit: Some(crate::search_results::SearchUnit::Chats),
             filters: Box::default(),
-            local: true,
-            shared: true,
         },
     };
     assert!(
@@ -119,93 +120,114 @@ async fn failed_core_request_does_not_record_query_filters_paths_or_error_text()
     assert!(!output.contains("query-canary"));
     assert!(!output.contains("path-canary"));
     assert!(!output.contains("mutually exclusive"));
-    assert!(output.contains("Usage"), "{output}");
+    assert!(output.contains("Configuration"), "{output}");
     assert!(output.contains("request_id"));
 }
 
-#[test]
-fn parser_threads_inherit_request_context_without_recording_source_content() {
-    let directory = tempfile::tempdir().unwrap();
-    let source = directory.path().join("path-canary.jsonl");
-    std::fs::write(&source, r#"{"type":"user","sessionId":"parent","uuid":"u1","message":{"role":"user","content":"history-canary"}}"#).unwrap();
-    let bytes = Arc::new(Mutex::new(Vec::new()));
-    let capture = Capture(bytes.clone());
-    let dispatcher = tracing::Dispatch::new(subscriber(move || capture.clone()));
-    tracing::dispatcher::with_default(&dispatcher, || {
-        tracing::info_span!("request", request_id = 44_u64).in_scope(|| {
-            let mut storage =
-                crate::storage::Storage::open_writer(&directory.path().join("index.sqlite3"))
-                    .unwrap();
-            let options = crate::silver::IndexOptions {
-                providers: [(crate::provider::Provider::ClaudeCode, vec![source])].into(),
-                roots_are_authoritative: true,
-                since_days: None,
-            };
-            crate::silver::index(&mut storage, &options).unwrap();
-        });
-    });
-    let output = String::from_utf8(bytes.lock().unwrap().clone()).unwrap();
-    assert!(!output.contains("path-canary"));
-    assert!(!output.contains("history-canary"));
-    let mut stages = std::collections::BTreeSet::new();
-    for line in output.lines() {
-        let event: serde_json::Value = serde_json::from_str(line).unwrap();
-        if matches!(
-            event["span"]["name"].as_str(),
-            Some("parse_source" | "apply_source")
-        ) {
-            assert_eq!(event["spans"][0]["request_id"], 44);
-            stages.insert(event["span"]["name"].as_str().unwrap().to_owned());
-        }
-    }
-    assert_eq!(stages.len(), 2);
+fn write_configuration(
+    config: &std::path::Path,
+    service: &mash_server::test_support::Service,
+    source: &std::path::Path,
+) {
+    std::fs::write(
+        config,
+        service.configuration().replace(
+            "providers={}",
+            &format!("providers={{claude-code={{roots=[{source:?}]}}}}\n[index]\nall_history=true"),
+        ),
+    )
+    .unwrap();
 }
 
 #[tokio::test]
-#[ignore = "requires installed MASH_TEST_MODELS_DIR and disposable Qdrant REST/gRPC endpoints"]
-async fn real_model_index_traces_planning_inference_and_storage_under_one_request() {
+async fn parser_threads_inherit_request_context_without_recording_source_content() {
+    use tracing::Instrument;
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("path-canary.jsonl");
+    std::fs::write(&source, r#"{"type":"user","sessionId":"parent","uuid":"u1","message":{"role":"user","content":"history-canary"}}"#).unwrap();
+    let (bytes, dispatcher) = test_support::capture();
+    async {
+        crate::blocking(move || {
+            let history = mash_silver::HistorySource::file(&source);
+            let mut stamp = history.stamp()?;
+            let parsed = mash_silver::parse_source_with_retries(
+                &history,
+                &mut stamp,
+                mash_silver::Parser::Native(crate::provider::Provider::ClaudeCode),
+            )?;
+            assert_eq!(parsed.chat.unwrap().messages.len(), 1);
+            Ok(())
+        })
+        .instrument(tracing::info_span!("request", request_id = 44_u64))
+        .await
+        .unwrap();
+    }
+    .with_subscriber(dispatcher)
+    .await;
+    let output = String::from_utf8(bytes.lock().unwrap().clone()).unwrap();
+    assert!(!output.contains("path-canary"));
+    assert!(!output.contains("history-canary"));
+    let mut parsed = false;
+    for line in output.lines() {
+        let event: serde_json::Value = serde_json::from_str(line).unwrap();
+        if event["span"]["name"] == "parse_source" {
+            assert_eq!(event["spans"][0]["request_id"], 44);
+            parsed = true;
+        }
+    }
+    assert!(parsed);
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL, Qdrant, and installed MASH_TEST_MODELS_DIR"]
+async fn real_model_index_traces_client_parsing_and_service_inference_without_history() {
+    use tracing::Instrument;
     let directory = tempfile::tempdir().unwrap();
     let source = directory.path().join("path-canary.jsonl");
     std::fs::write(&source, r#"{"type":"user","sessionId":"parent","uuid":"u1","message":{"role":"user","content":"history-canary about indexing search models"}}"#).unwrap();
+    let models = std::path::PathBuf::from(std::env::var_os("MASH_TEST_MODELS_DIR").unwrap());
+    let service =
+        mash_server::test_support::Service::start_with_models(directory.path(), &models).await;
     let config = directory.path().join("config.toml");
-    std::fs::write(
-        &config,
-        toml::to_string(&toml::toml! {
-            version=1
-            providers={claude-code={roots=[(source.to_str().unwrap())]}}
-            qdrant=(toml::Value::try_from(crate::views::local::test_support::qdrant_configuration()).unwrap())
-        })
-        .unwrap(),
-    )
-    .unwrap();
-    let bytes = Arc::new(Mutex::new(Vec::new()));
-    let capture = Capture(bytes.clone());
-    let subscriber = subscriber(move || capture.clone());
+    write_configuration(&config, &service, &source);
+    let (bytes, dispatcher) = test_support::capture();
     let response = crate::core::execute(crate::core::Request {
         paths: crate::core::Paths {
-            config: Some(config.clone()),
-            db: Some(directory.path().join("index.sqlite3")),
-            models_dir: Some(std::env::var_os("MASH_TEST_MODELS_DIR").unwrap().into()),
+            config: Some(config),
+            models_dir: None,
         },
-        operation: crate::core::Operation::Index(crate::core::IndexRequest {
-            all_history: true,
-            ..Default::default()
-        }),
+        operation: crate::core::Operation::Index(crate::core::IndexRequest::default()),
     })
-    .with_subscriber(subscriber)
+    .with_subscriber(dispatcher)
     .await
     .unwrap();
     assert!(matches!(response, crate::core::Response::Index(_)));
-    let storage =
-        crate::storage::Storage::open_existing(&directory.path().join("index.sqlite3")).unwrap();
-    assert_eq!(storage.counts().unwrap().messages, 1);
-    let resolved = crate::config::load(Some(&config)).unwrap();
-    let local =
-        crate::views::local::Local::open(&directory.path().join("index.sqlite3"), &resolved)
+    assert_eq!(
+        service
+            .store
+            .history()
+            .counts(&service.identity)
             .await
-            .unwrap();
-    assert_eq!(local.current().await.unwrap().unwrap().embeddings(), 1);
-    let output = String::from_utf8(bytes.lock().unwrap().clone()).unwrap();
+            .unwrap()
+            .messages,
+        1
+    );
+    // HTTP owns a distinct service request. Trace inference at its actual service boundary.
+    let (service_bytes, service_dispatcher) = test_support::capture();
+    let replayed = async {
+        service
+            .store
+            .replay(&service.identity, &models)
+            .instrument(tracing::info_span!("service_replay", request_id = 55_u64))
+            .await
+            .unwrap()
+    }
+    .with_subscriber(service_dispatcher)
+    .await;
+    assert_eq!(replayed.embeddings, 1);
+    let mut captured = bytes.lock().unwrap().clone();
+    captured.extend_from_slice(&service_bytes.lock().unwrap());
+    let output = String::from_utf8(captured).unwrap();
     assert!(!output.contains("path-canary"));
     assert!(!output.contains("history-canary"));
     let mut stages = std::collections::BTreeSet::new();
@@ -215,25 +237,23 @@ async fn real_model_index_traces_planning_inference_and_storage_under_one_reques
             stages.insert(name.to_owned());
             if matches!(
                 name,
-                "cpu_embedding_batch" | "coreml_embedding_batch" | "qdrant_native_upsert"
+                "cpu_embedding_batch" | "coreml_embedding_batch" | "qdrant_staging_flush"
             ) {
-                assert_eq!(event["spans"][0]["name"], "request");
-                assert!(event["spans"][0]["request_id"].is_u64());
+                assert_eq!(event["spans"][0]["name"], "service_replay");
+                assert_eq!(event["spans"][0]["request_id"], 55);
             }
         }
     }
     for stage in [
         "discover_sources",
-        "prepare_sources",
-        "parser_admission",
         "parse_source",
-        "queue_parsed_source",
-        "apply_source",
         "embedding_wave",
-        "qdrant_native_upsert",
-        "commit_writer",
+        "qdrant_staging_flush",
     ] {
-        assert!(stages.contains(stage), "missing stage {stage}");
+        assert!(
+            stages.contains(stage),
+            "missing stage {stage} in {stages:?}"
+        );
     }
     let inference = if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         "coreml_embedding_batch"
@@ -241,5 +261,5 @@ async fn real_model_index_traces_planning_inference_and_storage_under_one_reques
         "cpu_embedding_batch"
     };
     assert!(stages.contains(inference));
-    crate::views::local::test_support::cleanup(&local, &resolved.qdrant.url).await;
+    service.cleanup().await;
 }

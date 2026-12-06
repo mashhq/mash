@@ -1,0 +1,209 @@
+//! Canonical history owned by the Mash service.
+use crate::shared::server::Identity;
+use crate::{AppError, ErrorKind};
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
+use sqlx::{ConnectOptions, PgPool, Postgres, Transaction};
+use std::{str::FromStr, time::Duration};
+
+mod archive;
+mod catalog;
+mod coverage;
+pub use catalog::SearchFact;
+mod forget;
+mod head;
+mod hypercore;
+pub use head::{Head, node_identity, now, token};
+mod ingestion;
+mod reading;
+mod records;
+mod rows;
+mod search;
+mod tool_activity;
+mod transcript;
+mod turns;
+mod value;
+mod writing;
+pub use writing::replace_chat;
+pub mod analytics;
+
+#[cfg(test)]
+mod tests;
+
+static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+
+/// PostgreSQL schema installed by this build's embedded migrations.
+pub fn schema_version() -> i64 {
+    MIGRATIONS
+        .iter()
+        .map(|migration| migration.version)
+        .max()
+        .unwrap_or_default()
+}
+
+fn connection_options(url: &str) -> Result<PgConnectOptions, AppError> {
+    let parsed = reqwest::Url::parse(url)
+        .map_err(|_| AppError::configuration("invalid PostgreSQL connection URL"))?;
+    let mut options = PgConnectOptions::from_str(url)
+        .map_err(|_| AppError::configuration("invalid PostgreSQL connection URL"))?;
+    if !parsed
+        .query_pairs()
+        .any(|(key, _)| key == "sslmode" || key == "ssl-mode")
+    {
+        let host = options.get_host();
+        let loopback = host == "localhost"
+            || host
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback())
+            || options.get_socket().is_some();
+        options = options.ssl_mode(if loopback {
+            PgSslMode::Disable
+        } else {
+            PgSslMode::VerifyFull
+        });
+    }
+    Ok(options
+        .application_name("mash-server")
+        .disable_statement_logging())
+}
+
+/// A bounded PostgreSQL connection pool. Credentials never cross the service API.
+#[derive(Clone)]
+pub struct HistoryStore {
+    pool: PgPool,
+    analytics_pool: Option<PgPool>,
+}
+
+/// Database failures omit server messages, SQL and row values because those can
+/// contain credentials or private history. SQLSTATE alone is safe to diagnose.
+pub(super) fn database(error: sqlx::Error) -> AppError {
+    let message = error
+        .as_database_error()
+        .and_then(sqlx::error::DatabaseError::code);
+    let deadlock = message.as_deref() == Some("40P01");
+    if message.as_deref() == Some("MSH01") {
+        return AppError::schema(
+            "history writer is superseded. Restart Mash with the current build",
+        );
+    }
+    let retryable = matches!(
+        error,
+        sqlx::Error::Io(_) | sqlx::Error::PoolTimedOut | sqlx::Error::PoolClosed
+    ) || message
+        .as_deref()
+        .is_some_and(|code| code.starts_with("08") || code == "40001" || code == "40P01");
+    let detail = message.map_or_else(
+        || "history database request failed".to_owned(),
+        |code| format!("history database request failed (SQLSTATE {code})"),
+    );
+    drop(error);
+    let error = AppError::new(5, ErrorKind::Database, detail, retryable);
+    if deadlock {
+        error.with_transaction_abort(mash_model::TransactionAbort::Deadlock)
+    } else {
+        error
+    }
+}
+
+async fn migrate(pool: &PgPool, migrations: &sqlx::migrate::Migrator) -> Result<(), AppError> {
+    let mut connection = pool.acquire().await.map_err(database)?;
+    // This startup-only connection is never reused, including when its future
+    // is cancelled or SQLx exits while holding the migration advisory lock.
+    connection.close_on_drop();
+    sqlx::query("SET statement_timeout = '30min'")
+        .execute(&mut *connection)
+        .await
+        .map_err(database)?;
+    migrations
+        // The connection is already acquired. SQLx's direct entry point also
+        // avoids its generic Acquire future's cross-crate Send limitation.
+        .run_direct(None, &mut *connection, false)
+        .await
+        .map_err(|_| AppError::schema("history database migration failed"))
+}
+
+impl HistoryStore {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn unavailable() -> Self {
+        Self {
+            analytics_pool: None,
+            pool: PgPoolOptions::new()
+                .acquire_timeout(Duration::from_millis(100))
+                .connect_lazy_with(
+                    PgConnectOptions::new()
+                        .host("127.0.0.1")
+                        .port(1)
+                        .disable_statement_logging(),
+                ),
+        }
+    }
+
+    /// Explicit startup migration. Health checks and ordinary reads use `ping`.
+    pub async fn open(url: &str) -> Result<Self, AppError> {
+        let options = connection_options(url)?;
+        let pool = PgPoolOptions::new()
+            .max_connections(12)
+            .acquire_timeout(Duration::from_secs(10))
+            .after_connect(|connection, _| {
+                Box::pin(async move {
+                    // This is the build's embedded version, never a value read
+                    // from the database. Migration guards fence older pools.
+                    sqlx::query("SELECT set_config('mash.writer_schema',$1,false)")
+                        .bind(schema_version().to_string())
+                        .execute(&mut *connection)
+                        .await?;
+                    // SQLx's ledger is unqualified. Keep it in public even
+                    // when the login itself is named like the mash schema.
+                    sqlx::query("SET search_path = public")
+                        .execute(&mut *connection)
+                        .await?;
+                    sqlx::query("SET statement_timeout = '30s'")
+                        .execute(&mut *connection)
+                        .await?;
+                    sqlx::query("SET idle_in_transaction_session_timeout = '30s'")
+                        .execute(&mut *connection)
+                        .await?;
+                    Ok(())
+                })
+            })
+            .connect_with(options)
+            .await
+            .map_err(database)?;
+        hypercore::check(&pool).await?;
+        migrate(&pool, &MIGRATIONS).await?;
+        Ok(Self {
+            pool,
+            analytics_pool: None,
+        })
+    }
+
+    pub async fn ping(&self) -> Result<(), AppError> {
+        sqlx::query("SELECT 1")
+            .execute(&self.pool)
+            .await
+            .map_err(database)?;
+        Ok(())
+    }
+
+    /// Start a transaction serialized against other writes to this machine.
+    /// The caller commits history and its receipt together.
+    pub(super) async fn write(
+        &self,
+        identity: &Identity,
+    ) -> Result<Transaction<'_, Postgres>, AppError> {
+        let mut transaction = self.pool.begin().await.map_err(database)?;
+        let exists = sqlx::query_scalar::<_, String>(
+            "SELECT node_id FROM mash.machines WHERE group_id=$1 AND node_id=$2 FOR UPDATE",
+        )
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(database)?;
+        if exists.is_none() {
+            return Err(AppError::configuration(
+                "machine is not admitted to this history database",
+            ));
+        }
+        Ok(transaction)
+    }
+}

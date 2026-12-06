@@ -20,4 +20,4 @@ pub mod scratch;
 pub mod test_support;
 pub mod tools;
 
-pub use error::{Action, AppError, ErrorBody, ErrorKind};
+pub use error::{Action, AppError, ErrorBody, ErrorKind, TransactionAbort};

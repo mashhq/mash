@@ -82,10 +82,12 @@ pub fn members(config: &Configuration) -> Vec<Identity> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Configuration {
-    pub attachments_dir: Option<std::path::PathBuf>,
-    /// Shared silver system of record, one database per configured node;
-    /// defaults to `shared-silver` in the platform data directory.
-    silver_dir: Option<std::path::PathBuf>,
+    /// Environment variable containing the server-only PostgreSQL connection URL.
+    pub database_url_env: String,
+    /// Separate least-privilege PostgreSQL login for analytical SELECT queries.
+    pub analytics_database_url_env: String,
+    /// Private service state and the exclusive service owner lock.
+    data_dir: Option<std::path::PathBuf>,
     version: u32,
     #[serde(default)]
     pub(super) views: View,
@@ -145,16 +147,34 @@ fn default_listen() -> SocketAddr {
     SocketAddr::from(([127, 0, 0, 1], 8787))
 }
 impl Configuration {
-    pub fn silver_dir(&self) -> Result<std::path::PathBuf, AppError> {
-        match &self.silver_dir {
+    pub fn data_dir(&self) -> Result<std::path::PathBuf, AppError> {
+        match &self.data_dir {
             Some(path) if path.is_absolute() => Ok(path.clone()),
-            Some(_) => Err(AppError::configuration(
-                "silver_dir must be an absolute path",
-            )),
+            Some(_) => Err(AppError::configuration("data_dir must be an absolute path")),
             None => Ok(crate::platform::mash_home()
                 .ok_or_else(|| AppError::configuration("platform data directory is unavailable"))?
-                .join("shared-silver")),
+                .join("server")),
         }
+    }
+
+    pub fn database_url(&self) -> Result<String, AppError> {
+        env_name(&self.database_url_env)?;
+        std::env::var(&self.database_url_env).map_err(|_| {
+            AppError::configuration(format!(
+                "set {} to the PostgreSQL connection URL",
+                self.database_url_env
+            ))
+        })
+    }
+
+    pub fn analytics_database_url(&self) -> Result<String, AppError> {
+        env_name(&self.analytics_database_url_env)?;
+        std::env::var(&self.analytics_database_url_env).map_err(|_| {
+            AppError::configuration(format!(
+                "set {} to the analytical PostgreSQL connection URL",
+                self.analytics_database_url_env
+            ))
+        })
     }
 
     pub(super) fn max_upload_bytes(&self) -> Result<u64, AppError> {
@@ -217,7 +237,9 @@ pub fn identities(config: &Configuration) -> Result<HashMap<blake3::Hash, Identi
 fn validate_settings(config: &Configuration) -> Result<(), AppError> {
     config.views.query.vector_search.validate()?;
     config.embeddings.validate()?;
-    config.silver_dir()?;
+    config.data_dir()?;
+    env_name(&config.database_url_env)?;
+    env_name(&config.analytics_database_url_env)?;
     for (group, policy) in &config.views.query.groups {
         crate::config::validate_identifier(group, "group_id")?;
         policy.validate()?;
@@ -226,15 +248,6 @@ fn validate_settings(config: &Configuration) -> Result<(), AppError> {
                 "views query defaults name an unconfigured group",
             ));
         }
-    }
-    if config
-        .attachments_dir
-        .as_ref()
-        .is_some_and(|path| !path.is_absolute())
-    {
-        return Err(AppError::configuration(
-            "attachments_dir must be an absolute path",
-        ));
     }
     if !(1..=4096).contains(&config.max_upload_mib) {
         return Err(AppError::configuration(
@@ -354,17 +367,23 @@ pub async fn load(path: &Path) -> Result<Configuration, AppError> {
 mod tests {
     #[test]
     fn durable_memory_is_default_and_profiles_are_strict() {
-        let default: super::Configuration = toml::from_str("version=1\nnodes=[]").unwrap();
+        let default: super::Configuration =
+            toml::from_str("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]")
+                .unwrap();
         assert_eq!(
             default.qdrant_memory,
             crate::views::qdrant::MemoryTier::Durable
         );
         for profile in ["durable", "cached", "cold"] {
-            let text = format!("version=1\nnodes=[]\nqdrant_memory='{profile}'");
+            let text = format!(
+                "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\nqdrant_memory='{profile}'"
+            );
             assert!(toml::from_str::<super::Configuration>(&text).is_ok());
         }
         for profile in ["ram", "pinned", "disk"] {
-            let text = format!("version=1\nnodes=[]\nqdrant_memory='{profile}'");
+            let text = format!(
+                "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\nqdrant_memory='{profile}'"
+            );
             assert!(toml::from_str::<super::Configuration>(&text).is_err());
         }
     }
@@ -376,9 +395,11 @@ mod tests {
             "[embeddings]\nmodel='test'\ndimensions=384",
             "[redaction]\nremote_embeddings=false",
         ] {
-            let error = toml::from_str::<Configuration>(&format!("version=1\nnodes=[]\n{setting}"))
-                .err()
-                .expect("removed setting");
+            let error = toml::from_str::<Configuration>(&format!(
+                "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\n{setting}"
+            ))
+            .err()
+            .expect("removed setting");
             assert!(
                 error.message().contains("unknown field") || error.message().contains("backend"),
                 "{error}"
@@ -389,26 +410,30 @@ mod tests {
     #[test]
     fn remote_embeddings_are_configurable() {
         let config: Configuration = toml::from_str(
-            "version=1\nnodes=[]\n[embeddings]\nbackend='remote'\nurl='https://example.com/embed'\ntoken_env='MASH_TEST_TOKEN'\ntimeout_seconds=120",
+            "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\n[embeddings]\nbackend='remote'\nurl='https://example.com/embed'\ntoken_env='MASH_TEST_TOKEN'\ntimeout_seconds=120",
         )
         .unwrap();
         assert!(matches!(
             config.embeddings,
             crate::config::Embeddings::Remote { .. }
         ));
-        let default: Configuration = toml::from_str("version=1\nnodes=[]").unwrap();
+        let default: Configuration =
+            toml::from_str("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]")
+                .unwrap();
         assert_eq!(default.embeddings, crate::config::Embeddings::default());
     }
 
     #[test]
     fn redaction_switches_default_on_and_reject_unknown_keys() {
-        let default: Configuration = toml::from_str("version=1\nnodes=[]").unwrap();
+        let default: Configuration =
+            toml::from_str("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]")
+                .unwrap();
         assert!(default.redaction.responses);
         let off: Configuration =
-            toml::from_str("version=1\nnodes=[]\n[redaction]\nresponses=false").unwrap();
+            toml::from_str("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\n[redaction]\nresponses=false").unwrap();
         assert!(!off.redaction.responses);
         assert!(
-            toml::from_str::<Configuration>("version=1\nnodes=[]\n[redaction]\noutput=false")
+            toml::from_str::<Configuration>("version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\n[redaction]\noutput=false")
                 .is_err()
         );
     }
@@ -443,7 +468,7 @@ mod tests {
 
     #[test]
     fn group_query_defaults_are_typed_and_reject_unconfigured_groups_before_credentials() {
-        let text = "version=1\nnodes=[{group_id='team',node_id='node',token_env='MASH_QUERY_TEST_TOKEN'}]\n[views.query.groups.team]\nalgorithm='hnsw'\nef_runtime=80\n";
+        let text = "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[{group_id='team',node_id='node',token_env='MASH_QUERY_TEST_TOKEN'}]\n[views.query.groups.team]\nalgorithm='hnsw'\nef_runtime=80\n";
         let config: Configuration = toml::from_str(text).unwrap();
         assert_eq!(
             config.views.query.groups["team"],
@@ -481,7 +506,11 @@ mod tests {
         use super::super::enrollment;
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("server.toml");
-        std::fs::write(&path, "version=1\nnodes=[]\n").unwrap();
+        std::fs::write(
+            &path,
+            "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\n",
+        )
+        .unwrap();
         // Nothing added yet: the configuration alone names no node.
         assert!(identities(&load(&path).await.unwrap()).is_err());
         let token = "0123456789abcdef0123456789abcdef";
@@ -514,8 +543,10 @@ mod tests {
             "{group_id='team',node_id='x',token_env='MASH_X',token_hash='00'}",
             "{group_id='team',node_id='x',token_hash='not-hex'}",
         ] {
-            let config: Configuration =
-                toml::from_str(&format!("version=1\nnodes=[{node}]\n")).unwrap();
+            let config: Configuration = toml::from_str(&format!(
+                "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[{node}]\n"
+            ))
+            .unwrap();
             assert!(identities(&config).is_err(), "{node}");
         }
     }

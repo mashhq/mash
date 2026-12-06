@@ -3,14 +3,14 @@ use super::*;
 #[tokio::test]
 async fn native_records_sdk_extraction_checkpoint_and_writer_admission() {
     let root = tempfile::tempdir().unwrap();
-    let paths = super::workflows::decision_history(root.path());
-    let database = paths.db.clone().unwrap();
+    let (backend, paths) = super::workflows::decision_history(root.path()).await;
     let server = Mash {
         paths: Arc::new(paths),
         gate: Arc::default(),
         runtime: None,
         model_work: Arc::new(tokio::sync::Semaphore::new(0)),
     };
+    let gate = server.gate.clone();
     let (server_io, client_io) = tokio::io::duplex(128 * 1024);
     let serving = tokio::spawn(async move { server.serve(server_io).await.unwrap() });
     let client = ().serve(client_io).await.unwrap();
@@ -29,7 +29,7 @@ async fn native_records_sdk_extraction_checkpoint_and_writer_admission() {
     let state = state.structured_content.unwrap();
     assert_eq!(state["up_to_date"], false);
     let request = json!({"operation_id":"sdk-extraction","scope":inspect["scope"],"chat_id":inspect["chat_id"],"source_fingerprint":state["source_fingerprint"],"records":[{"statement":"Use Qdrant","review":"candidate","recorded_by":"test agent","kind":"decision","state":"proposed","evidence":[{"message_id":"message-2","quote":"Yes, let's use Qdrant.","purpose":"context"}]}]});
-    let guard = crate::storage::admission::acquire(&database).unwrap();
+    let guard = gate.lock().await;
     let capture = call(
         "get_record_capture",
         json!({"session_id":"decision-thread"}),
@@ -41,15 +41,17 @@ async fn native_records_sdk_extraction_checkpoint_and_writer_admission() {
     assert_eq!(capture["enabled"], true);
     assert_eq!(capture["current"]["chat_id"], "decision-thread");
     assert!(capture["backfill"].is_null());
-    assert_eq!(
-        call("extract_records", request.clone())
+    let mut pending = Box::pin(call("extract_records", request.clone()));
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(100), &mut pending)
             .await
-            .unwrap()
-            .is_error,
-        Some(true)
+            .is_err()
     );
     drop(guard);
-    let extracted = call("extract_records", request.clone()).await.unwrap();
+    let extracted = tokio::time::timeout(crate::test_support::HANG_GUARD, pending)
+        .await
+        .unwrap()
+        .unwrap();
     assert_ne!(extracted.is_error, Some(true), "{extracted:?}");
     assert_eq!(
         call("extract_records", request)
@@ -67,13 +69,15 @@ async fn native_records_sdk_extraction_checkpoint_and_writer_admission() {
     assert_eq!(state["source_fingerprint"], state["processed_fingerprint"]);
     client.cancel().await.unwrap();
     service.cancel().await.unwrap();
+    backend.cleanup().await;
 }
 
 #[tokio::test]
 async fn native_records_sdk_duplicate_suggestions_and_explicit_reuse() {
     let root = tempfile::tempdir().unwrap();
+    let (backend, paths) = super::workflows::decision_history(root.path()).await;
     let server = Mash {
-        paths: Arc::new(super::workflows::decision_history(root.path())),
+        paths: Arc::new(paths),
         gate: Arc::default(),
         runtime: None,
         model_work: Arc::new(tokio::sync::Semaphore::new(0)),
@@ -112,6 +116,7 @@ async fn native_records_sdk_duplicate_suggestions_and_explicit_reuse() {
     assert_eq!(reused["record_id"], receipt["record_id"]);
     client.cancel().await.unwrap();
     service.cancel().await.unwrap();
+    backend.cleanup().await;
 }
 
 /// A list is each record's current statement and sources, as readable text.
@@ -132,14 +137,14 @@ fn assert_compact_list(compact: &rmcp::model::CallToolResult) {
 #[tokio::test]
 async fn native_records_sdk_mutations_reads_and_writer_admission_need_no_models() {
     let root = tempfile::tempdir().unwrap();
-    let paths = super::workflows::decision_history(root.path());
-    let database = paths.db.clone().unwrap();
+    let (backend, paths) = super::workflows::decision_history(root.path()).await;
     let server = Mash {
         paths: Arc::new(paths),
         gate: Arc::default(),
         runtime: None,
         model_work: Arc::new(tokio::sync::Semaphore::new(0)),
     };
+    let gate = server.gate.clone();
     let (server_io, client_io) = tokio::io::duplex(128 * 1024);
     let serving = tokio::spawn(async move { server.serve(server_io).await.unwrap() });
     let client = ().serve(client_io).await.unwrap();
@@ -150,9 +155,9 @@ async fn native_records_sdk_mutations_reads_and_writer_admission_need_no_models(
         )
     };
     let request = json!({"operation_id":"sdk-create","action":"create","scope":{"kind":"chat","id":"decision-thread"},"statement":"Use Qdrant","review":"established","recorded_by":"test agent","kind":"decision","state":"accepted","evidence":[{"message_id":"message-2","quote":"Yes, let's use Qdrant.","purpose":"endorsement"}]});
-    // An index pass holds the writer lock: record waits for it rather than
-    // failing, and saves once the pass releases within the bound.
-    let guard = crate::storage::admission::acquire(&database).unwrap();
+    // Another MCP mutation holds admission. Record waits and saves once
+    // the mutation releases within the bound.
+    let guard = gate.lock().await;
     let mut waiting = Box::pin(call("record", request.clone()));
     assert!(
         tokio::time::timeout(std::time::Duration::from_millis(400), &mut waiting)
@@ -225,4 +230,5 @@ async fn native_records_sdk_mutations_reads_and_writer_admission_need_no_models(
     );
     client.cancel().await.unwrap();
     service.cancel().await.unwrap();
+    backend.cleanup().await;
 }

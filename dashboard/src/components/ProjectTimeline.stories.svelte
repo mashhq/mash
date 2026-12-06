@@ -25,7 +25,6 @@ const { Story } = defineMeta({
   args: {
     result: projectTimelineResult,
     presentation: defaultThemePresentation(),
-    scope: "local",
     busy: false,
     onpresentation: () => {},
     onchange: () => {},

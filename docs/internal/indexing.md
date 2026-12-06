@@ -9,208 +9,77 @@ mash index
 mash index --all-history
 ```
 
-The first refreshes using your configured providers and age limit. The second
-admits sources regardless of age for this run. Use `--provider codex` to limit
-a pass to one provider. For continuous updates, see [watch mode](../synchronization.md).
+The first uses configured providers and age limits. The second admits sources
+of every age for this run. `--provider codex` limits the pass to that provider.
+`--reread` and `--full` force native source recapture. Continuous updates
+use the separate [watch process](../synchronization.md).
 
-Indexing reads the provider's original files without changing them. Keep the
-local Qdrant service running. After a pass, inspect `mash status` and any errors
-reported by the command.
+Indexing reads native provider files, validates stable captures and sends
+bounded source commands to the configured Mash service. The client keeps
+private pending uploads and acknowledged checkpoints beside its configuration.
+The service commits canonical history in PostgreSQL before refreshing Qdrant.
 
 ## Enable semantic search
 
-Without installed models, `mash init` configures lexical search. With models
-installed, it configures semantic search. A `lexical-only` views build supports
-`exact-mention`; semantic `related-discussion` requires `lexical-and-dense`.
+The Compose starter uses lexical search. Dense views require explicit model
+installation on the service host and compatible query models on clients.
+Set the server's `[views.build] representations = "lexical-and-dense"` and
+activate/replay the views as described in
+[Compose semantic setup](../../deployment/compose/README.md#semantic-search).
+The client's `[views.query] intent = "related-discussion"` selects semantic
+search by default.
 
-Word search and dense retrieval are certified separately on a local index.
-Indexing does not check for models up front: history is read and saved, and
-the views build embeds what it can.
-When inference fails during a pass (missing models, a model error, a missing
-token or a remote worker failure), that pass stores the remaining documents
-without vectors, leaves unchanged chats that already lack vectors as they are,
-makes no further inference request, and still certifies the word index for the
-committed history. It reports `embedding_error`, realizes `lexical` mode and
-needs a retry; `related-discussion` stays unavailable until a later pass embeds
-the incomplete chats. Shared publication and server replay are unchanged: they
-still fail when a dense group's embeddings cannot be produced.
-Lexical retrieval defaults to `--match-mode flexible` (`match_mode: "flexible"`
-in MCP/HTTP): prefixes of at least three characters and conservative typo
-corrections use the common Qdrant engine locally and on the server. Use `strict`, `prefix`, or `typo`
-to select a narrower mode. Quoted whole queries retain exact spelling, and
-numbers are never expanded or corrected. Expanded results include
-`lexical_match` with the matched source term. Vocabulary expansion is scoped by
-metadata filters and bounded to 100,000 vocabulary terms, 32 query terms and eight alternatives per query
-term; a budget error asks for narrower filters or strict matching.
-The vocabulary for a filter is reused for up to five minutes, across newly
-certified revisions, while the searched nodes, their views settings and their
-certification stay the same; a local index also keeps it beside the database
-(`mash.sqlite3.vocabulary.json`, owner-only) so separate CLI searches share it,
-and `forget` removes that file. Words added within that window are not yet
-offered as prefix or typo alternatives; the words as typed are always queried,
-and alternatives match only current documents.
-Shared exact-mention queries have a four-second execution budget, including
-vocabulary expansion. Use `--match-mode strict` to skip the vocabulary lookup.
-The CLI preserves recognized budget errors from the API with this guidance.
-Install models explicitly, then build the local index:
+Word and dense readiness are separate. A failed view refresh preserves committed
+canonical history and leaves the affected search capability unready.
+Repair the reported model or worker failure and retry the refresh.
 
-```bash
-mash models install
-mash index
-```
-
-If `init` previously configured lexical-only search, change these settings in
-your existing TOML before indexing to enable semantic search:
-
-```toml
-[views.build]
-representations = "lexical-and-dense"
-
-[views.query]
-intent = "related-discussion"
-```
-
-For an uncustomized setup, `mash init --yes --force` after installing models can
-regenerate that configuration and index it. It saves the previous configuration
-as `config.toml.previous`; retain custom roots and shared settings when editing.
+Lexical retrieval supports flexible prefixes and conservative typo correction
+through the common Qdrant engine. `strict`, `prefix` and `typo` select
+narrower match modes. Quoted queries preserve literal spelling and numbers are
+never expanded. Vocabulary work is bounded and scoped by metadata filters.
+A budget error calls for narrower filters or strict matching.
 
 ## Indexing and recovery
 
-Initial indexing is explicit. CLI and MCP search never ingest history, build an
-index, or migrate its schema. A missing or incomplete local index returns a typed
-error recommending `mash index`, before loading inference models or contacting
-the shared search service. An explicitly completed empty index is valid.
+CLI/MCP reads never ingest history or migrate the service schema. Canonical
+metadata, transcript, attachment and archive reads use PostgreSQL independently
+of search readiness. Service startup owns schema migration.
 
-Database errors retain SQLite's original reason. Their optional `error.database`
-object identifies the operation and includes numeric `sqlite_code` and
-`sqlite_extended_code` when SQLite supplies them. `index-busy` remains the
-retryable category for both `SQLITE_BUSY` and `SQLITE_LOCKED`; it reports lock
-contention, not proof that an indexing writer caused it. For example, a blocked
-status read can report `operation: "inspect-status"`, `sqlite_code: 5` and
-`sqlite_extended_code: 5` alongside "database is locked". CLI stderr and MCP
-structured errors carry the same evidence. No SQL statements or bound values
-are added to this diagnostic metadata.
+Each delivery queue binds one endpoint, group and machine identity and admits
+one client writer. Commands are sealed before upload and retained until their
+acknowledgements are durable. Keep this identity and pending state across
+restarts. An uncertain request is reconciled with its existing command identity.
 
-Local mutations also hold a database-scoped `.writer.lock` across silver commits,
-model work and views refresh. A competing CLI or MCP writer returns retryable
-`index-busy`; readers do not take this lock. MCP `record` is the exception: it
-retries admission for up to 45 s, longer than a typical watcher pass, and stops
-early if the request is cancelled; only then does it return retryable
-`index-busy` asking the agent to retry with the same `operation_id`. Import
-locks its destination database.
-The lock file persists after the operation, but its OS-held lock does not. Do not
-delete or replace it while Mash is running. Blocking workers retain ownership if
-their caller stops waiting. This coordination does not fence requests already
-sent to Qdrant when a process dies.
+PostgreSQL serializes same-machine mutations. Source attempts stage separately
+until a commit validates their final messages and ancestry. Rejected or
+incomplete scans retain prior contributions. A completed authoritative scan
+can remove missing source contributions without deleting unrelated copies.
 
-Canonical operations—`view`, `list-chats`, attachment reads and silver export—
-read silver directly. They do not open or repair search views, and remain available when
-Qdrant is unavailable or its collections are missing. Import reconstructs silver alone; retrieval
-views require an explicit rebuild afterward.
+Search materialization reads the committed canonical revision. It compares
+prepared dialogue and recipe inputs to reuse compatible vectors and performs
+bounded Qdrant writes before certification. A failed refresh leaves an explicit
+stale state. `mash-server --replay-views` rebuilds from retained canonical
+history without rereading native files or repairing source scan coverage.
 
-Local indexing separates durable canonical ingestion (silver) from rebuilding
-built-in retrieval views, reusing the existing stored history. Lexical indexes
-and dense embeddings are built-in views: derived from
-silver, certified against it and replayable from it. `mash.sqlite3` holds silver;
-Qdrant holds search documents, vectors and certification. Silver uses the same
-schema as each node's history on the shared server. Local Qdrant namespaces
-include the database's instance identity, canonical path, and node identity, so
-copies at another path and imports do not inherit another database's search views.
-Readers fail closed when search views are missing, stale, or incompatible.
-`mash index --rebuild-local-views` replays retained silver using local Qdrant,
-reusing compatible unchanged chat projections. Add `--full` to rebuild every
-projection. Silver commits before views mutation; a failed refresh preserves
-canonical history and leaves views unready until a successful retry.
+Indexing emits structured progress on stderr and a final JSON result on stdout.
+Progress counters describe the current stage. The final result records source
+errors, malformed records and acknowledged delivery. An incomplete pass requires
+a retry after its reported cause is repaired.
 
-For cross-release upgrades, export/import compatibility and backups, see
-[upgrades](../upgrades.md). Indexing never upgrades an incompatible database.
+Malformed sources contribute no partial readable fragments. Their previous
+complete source state remains retained, while independent healthy sources can
+advance. Diagnostics identify provider, source location, record line/column and
+error category within a bounded sample. Tracing substitutes source fingerprints
+for paths and excludes raw record content.
 
-`mash index` reports live progress on stderr, including file/vector counts,
-elapsed time, and an estimated remaining time for the current phase. Estimates
-use recent throughput and adjust as the workload changes; they are approximate,
-especially when message lengths vary. Ingestion estimates cover the current
-provider; shared-recipe embeddings estimate the current chat.
-Model loading, search rebuilding, snapshot preparation, and server
-commit show activity with an unknown ETA until work can be measured. Shared
-uploads report bytes and an upload ETA; completion is reported only after the
-server acknowledges publication (or `shared-pending` if publication fails).
-An attempt that skips malformed records ends with `incomplete` and the malformed
-count, rather than `complete`; either incomplete state reports that a retry is
-required. The CLI exits with status 9 and MCP sets `isError: true` while retaining
-the structured partial counts. Correct the source or publication failure and run
-`mash index` again; already committed usable data is preserved.
-Source coverage and search readiness are reported separately. After a finished
-scan, views can be certified over retained history even when some sources were
-rejected; valid sources can keep advancing and remain searchable. Ingestion still
-reports `incomplete` and exits with status 9 until the source failures are resolved.
-Unfinished scans, obsolete interpretation and stale or incomplete search views
-remain unready. `index --rebuild-local-views` can rebuild retained history offline
-without repairing source coverage or changing the provider files.
-Malformed JSONL sources contribute no readable fragments to the index. Their
-last complete messages, vectors and checkpoint remain intact until a clean
-retry; healthy sources in the same run can still advance.
-After a malformed JSONL record, decoding continues to count further failures,
-but normalization stops so broken fragment ancestry cannot hide that diagnostic.
-For malformed Claude Code and Codex JSONL, `record_diagnostics` in the final
-CLI/MCP result contains the first rejected record per source: provider, path,
-one-based physical line, byte column, and `syntax`, `data`, or `unexpected-eof`
-category. An Antigravity database whose version is unsupported is reported the
-same way, with line and column 0 and the `unsupported-format` category. Samples are capped at 32 sources; `omitted_sources` counts additional
-affected sources, while `malformed_records` still counts all rejected records.
-These diagnostics also appear in progress notifications. Opt-in tracing records
-a source fingerprint in place of its path, plus the provider, line, column and
-category. Neither includes record content or raw decoder error messages. Final-result diagnostics
-remain available when intermediate progress notifications are dropped.
-For a recovery checklist that preserves source records and existing index data,
-see [recovering incomplete indexing](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/docs/index-recovery.md).
-Interactive terminals show an indicatif progress bar or spinner; redirected stderr retains
-newline-delimited JSON with `eta_seconds` (`null` when unknown) and `eta_scope`.
-The final command response stays JSON on stdout. Watching remains opt-in with
-`index --watch` in a separate process.
+Dialogue search excludes tool commands and outputs, reasoning and injected
+context while retaining canonical text for viewing. Messages with empty search
+projections remain canonical and produce no search document. Replacing a
+projection with empty dialogue removes its old document.
 
-No other command downloads models. Indexing fingerprints sources and messages,
-skips unchanged input, reuses compatible unchanged chat projections, and embeds
-changed chats in bounded batches. It excludes tool commands, raw tool output,
-reasoning blocks, and unknown roles from lexical retrieval and
-embeddings while preserving it for `view`. `--full` rebuilds derived search
-state. The default source horizon is 90 days; `--since-days N` overrides it and
-`--all-history` removes it for one run.
-
-Messages with empty search projections stay in silver for transcript viewing,
-but do not create Qdrant search documents. This includes tool-only activity and
-context excluded from dialogue search. If a message's search projection becomes
-empty, synchronization removes its previous search document. A full local views
-rebuild or shared server replay also removes older empty-projection documents.
-
-Replay reads search projections directly and omits canonical tool payloads and
-attachments from its preparation data. Explicit projections avoid decompressing
-canonical content; a missing projection still falls back to canonical text.
-Small records for hidden messages preserve parent links and inference batch
-boundaries. Local fingerprints cover search dependencies, so incremental
-refresh can reuse unchanged chat projections after edits only to excluded
-canonical context. Explicit full rebuilds still rewrite search documents.
-
-Within a changed chat, a refresh compares each message's stored search
-document with the one it would write and sends only those that differ, so a
-long chat gains a message without its other documents being embedded or sent
-again. A chat's title, created and updated times and enrichment are not stored
-on its messages' documents: search reads them from the chat in silver when it
-builds results (`storage::chat_facts`), locally and on the shared server.
-Documents written by earlier builds still carry copies, which are ignored and
-dropped the next time their chat changes.
-
-The temporary snapshot uses length-prefixed Protobuf records, with bounded
-per-chat frames and no repeated chat IDs. Materialization reads reusable vectors
-in groups of up to 256 rows
-and prefetches one group while processing the preceding group. Model inference
-keeps its original 32-row boundaries, including hidden positions. Writes remain
-ordered and must complete before views are certified.
-
-Local and shared destinations use the same Qdrant schema and materialization
-code, with separate certification and namespaces. A first publication to both
-destinations currently computes their embeddings independently; it does not
-forward vectors from a local SQLite cache. Transport benchmarks measure only
-publication requests, not this end-to-end indexing cost.
+Chat metadata is hydrated from PostgreSQL when results are built. Compatible
+message vectors can survive title or excluded-context edits when their actual
+embedding input is unchanged. Recipe changes use explicit service activation.
 
 Claude Code and Codex JSONL records are limited to 8 MiB of UTF-8 payload per
 line, excluding LF/CRLF. Oversized Codex completed `FileChange` and
@@ -272,18 +141,10 @@ Indexing reports model-loading progress while waiting or compiling.
 
 ## Memory and scratch storage
 
-Local views capture a consistent silver snapshot and spools native messages to a
-private temporary file. It materializes one chat at a time with bounded inference
-and Qdrant mutation batches. Chat metadata remains in
-memory; this is not a process-memory ceiling. There is no SQL embedding queue or
-packed-vector cache.
-
-Parser admission limits concurrent estimated retention to a 128 MiB reservation
-budget, keeping reservations through queued delivery and SQLite application.
-Large sources run alone. Structured indexing progress includes admission counts,
-peak reservations and wait time for diagnosing parser backpressure. This is an
-estimate rather than a process-memory ceiling; a single large history may need
-more memory.
+Service replay captures a canonical snapshot and materializes one chat at a
+time with bounded inference and Qdrant mutation batches. Native clients stage
+bounded source commands on disk. Metadata and model workspaces have separate
+memory costs, so these batch limits do not establish a process memory ceiling.
 
 Claude Code and Codex JSONL parsing uses a private, length-bounded file capture.
 The parser keeps the original source path and message identities. Before accepting
@@ -299,8 +160,7 @@ the whole input into memory.
 
 Normalized message payloads spill to private temporary files above a 16 MiB
 inline budget. JSONL parsing, native Copilot CLI parsing and Claude reconciliation
-feed this staging incrementally; local storage and shared uploads read it in
-bounded batches.
+feed this staging incrementally. Native delivery reads it in bounded batches.
 Scratch files use `TMPDIR` and are removed when their owner finishes or fails.
 Sensitive scratch SQLite stores use owner-only directories and files on Unix.
 Checksums detect corrupt staging before publication. Metadata still grows with
@@ -329,7 +189,7 @@ records its separate memory reduction and additional scratch-I/O cost.
 
 ## Provider history and identity
 
-Without a configuration file, mash indexes these built-in roots when present:
+Setup detects these common roots when present. Indexing uses the configured service and selected providers.
 
 - Claude Code: `~/.claude/projects`, `~/.config/claude/projects`
 - Codex: `~/.codex/sessions`, `~/.local/share/codex/sessions`, and each directory's sibling `thread_history_1.sqlite`
@@ -342,12 +202,9 @@ chat, so it cannot replace the parent's history. Search never indexes history im
 
 A chat is a subagent only when the agent's own marker says so; titles such as
 "Work ONLY in …", file names and prompts are never evidence. The marker is kept
-in `chat_subagents` beside the chat (schema 68) and is replayed by reading the
-history again. A node publishes it with the chat record (`subagent` on the
-record, an optional field older servers ignore), and the shared server keeps it
-in that node's silver, so shared search, `list_chats` and a shared-only
-dashboard recognise other machines' subagents (see "Published subagent
-markers" in `shared-api.md`).
+with canonical chat metadata and is recovered by reading the native history.
+Ingestion carries it to the service, and catalogs and search expose the same
+machine-qualified marker.
 
 - Claude Code: every record naming an `agentId` has `isSidechain: true`, with
   one agent per transcript. The parent is the session's own chat (its
@@ -365,8 +222,7 @@ markers" in `shared-api.md`).
   subagent without a parent. A subagent rollout copies its parent's
   `session_meta` after its own; only the first counts. `forked_from_id` with a
   non-subagent source is a fork the person started and stays an ordinary chat.
-  Schema 68 marks Codex checkpoints for rereading so existing rollouts gain
-  their markers. The parent's `SubAgentActivity` events are not linked to a
+  The parent's `SubAgentActivity` events are not linked to a
   spawning call yet.
 - Cursor: `subagentInfo` names the parent agent; its chat identity is taken in
   the same workspace folder. `toolCallId` is the spawning call.
@@ -383,18 +239,15 @@ subagent chat that holds it.
 The Claude desktop app keeps a local copy of each session it runs over SSH in
 `projects/ssh-<sessionId>/`: `<sessionId>.jsonl` and its subagents'
 `agent-<agentId>.jsonl` with their meta files, side by side. A Claude Code chat
-is marked as such a copy (`chat_ssh_copies`, local only) only when the
+is marked as an SSH copy only when the
 transcript's parent folder is named `ssh-` followed by its own session ID; the
 working folder (often the remote `/home/...` path) is never evidence. The copy
 keeps the original's chat ID, so the dashboard drops a copy when a chat with the
 same agent and ID from another machine that is not a copy is in the catalogue
-or beside it in search results, and otherwise labels it "ran over SSH". Copies
-published by another machine arrive unmarked, so a dashboard reading only the
-shared index can still list such a session twice. Schema 68 rereads Claude
-Code sources under an `ssh-` folder so existing copies gain the marker.
+or beside it in search results, and otherwise labels it "ran over SSH". The service retains the marker with canonical chat metadata.
 
 Claude message UUIDs are scoped to their native session and agent, independent
-of the transcript's physical path. SQLite retains each physical source's
+of the transcript's physical path. PostgreSQL retains each physical source's
 contribution and derives one logical chat from their union. Event-only workflow
 journals do not create chats or require
 a single agent identity. Agent consistency is enforced when the source contains
@@ -420,9 +273,9 @@ chat. Nested forks follow the same rule. Unlinked transitions and interleaved
 session IDs fail rather than silently combining unrelated histories. Records
 without a UUID retain path-based fallback identity.
 
-Shared publication uses this same reconciliation. Changing old path-based message IDs can require
+Native ingestion uses this reconciliation. Changing old path-based message IDs can require
 re-embedding Claude messages; unrelated providers' vectors remain intact.
-Source snapshots increase SQLite storage, especially with many physical copies.
+Source contributions increase PostgreSQL storage, especially with many physical copies.
 
 ## Tracing and diagnostics
 
@@ -642,7 +495,7 @@ up to N messages along the first saved continuation from the match. It never
 adds sibling replies because their file ordinals happen to be nearby. Contextual
 reranking follows the same rule for local and shared search. Linear histories
 keep their existing ordinal neighbourhoods. Cross-release schema changes use
-silver export/import and a search-views rebuild. Update the shared service before
+silver export/import and a search-views rebuild. Update the service before
 publishing Copilot, Cursor or Antigravity histories from upgraded nodes.
 
 Codex paginated history is read from an explicitly configured

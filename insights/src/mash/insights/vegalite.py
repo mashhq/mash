@@ -23,8 +23,10 @@ NUMERIC_TYPES = (
     "HUGEINT",
     "UBIGINT",
     "DECIMAL",
+    "NUMERIC",
     "DOUBLE",
     "FLOAT",
+    "REAL",
 )
 FieldType = Literal["nominal", "quantitative", "temporal", "ordinal"]
 MARKS: dict[str, Literal["point", "rect", "bar", "area", "line"]] = {

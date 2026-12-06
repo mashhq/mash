@@ -3,67 +3,45 @@
 [Documentation](../README.md) · [Project home](../../README.md)
 
 Search evidence includes `lookup.view` and `lookup.list_attachments`: copy these
-argument objects into the corresponding MCP tool. They preserve local/shared
-origin, including this node's own data returned by a shared-only search. Both
+argument objects into the corresponding MCP tool. They preserve the owning
+machine identity for service reads. Both
 compact and extended results keep them.
 
 `list_chats` rows carry the same `lookup.view` object for the chat's first
 message (by display position); it is absent only for a chat with no retained
 messages. `view` accepts message IDs only. Chat IDs and message IDs are separate
 namespaces, so `view` never reinterprets an ID: an ID that matches no message is
-a `not-found` error (exit 13), and when it is a local chat ID the message names
+a `not-found` error (exit 13), and when it is a chat ID the message names
 that chat's first message ID.
 
 For scoped history questions, use MCP `status` with an optional `coverage`
 object containing `provider`, `node`, `after`, and `before`, or run
-`mash status --coverage --provider claude-code --node xenia --shared`.
+`mash status --coverage --provider claude-code --node xenia`.
 Coverage time selectors use message timestamps in Unix seconds; observed bounds
 are Unix milliseconds. The report separates recorded provider scan state from
-scoped retained-row counts. It never certifies absence or complete history:
-historical scan bounds and source freshness are not recorded by these facts.
-Shared aggregate certificates do not prove provider/time coverage; scoped shared
-counts and provider scan details are `null` when unreported. Shared status failures
-preserve local facts with `shared_error`.
+scoped retained-row counts. Coverage describes retained scan evidence and matching canonical rows.
+An incomplete, rejected or obsolete scan cannot establish complete provider
+history. Inspect the reported bounds and interpretation version alongside
+search readiness.
 
 `exact-mention` intent, the default, takes a query of several unquoted terms as
 words: each (or an accepted prefix or typo alternative) is required in one
 message, ranked by BM25, then recency. It loads no models, needs no dense
-views, and merges this machine with the shared nodes by score. A single term or
+views, and ranks the selected machines' retained dialogue. A single term or
 a query wrapped in double quotes is instead verified as one literal, so
-identifiers such as `voyage-code-4` are not split. Ranking and vector overrides are rejected for both. The shared
-API applies the same rule to `exact-mention` requests, so a node older than
-this change rejects unquoted multiword answers as nonliteral until upgraded.
+identifiers such as `voyage-code-4` are not split. Ranking and vector overrides are rejected for both. The service applies the same literal validation to its candidates.
 
-Live search (`mash search --live`, the dashboard's `/api/search/live`, and
-the Raycast extension in `raycast/`) is a separate operation,
-`Operation::LiveSearch`, for a reader still typing. It always takes the word
-path above, even for a single term: the literal path scrolls every candidate's
-text out of Qdrant before it can rank, which on a large index takes seconds for
-a short prefix and can stop at the 10,000-candidate cap. Live search reads this
-machine's index only (no shared request on a keystroke), returns at most 20
-chats (8 by default), runs no freshness scan and has a 5-second deadline. Its
-one route to the store is `Store::search_typing` through
-`Local::typing_candidates` and `shared::search_typing`, which ranks with the
-same `rank_words` as the full word search. It asks each BM25 query for 48
-candidates rather than the full search's 200, because every candidate carries
-its message's whole text to decode, hydrate and check, and it skips the
-freshness check before the search, which the open just made and the check after
-the search repeats. The full search a reader submits is unchanged. Measured on
-2026-11-22 with a release build, 837k messages and a warm vocabulary cache:
-77 to 106 ms per keystroke including process start (about 15 ms of it), against
-up to 3 s, or the candidate cap, for the same single words through the literal
-path. Of the rest, the views manifest (174 KB, read at open and after the
-search) and the certificate reads are about 25 ms. Live search also accepts a
-kept matching vocabulary up to 24 hours old (`TYPING_MAX_AGE`) where the full
-search rereads it after 5 minutes, so the first keystroke after a pause never
-waits for the reread (0.2 to 1 s); words indexed since then get no prefix or
-typo alternatives while typing, but still match as typed. The vocabulary file
-keeps lists for that long, so a full search that saves it does not drop the
-list a keystroke would use. The dashboard's search box searches 60 ms after
-the last keystroke. A vocabulary cache older than 5 minutes adds about a second to the next
-search, live or not. Prefix alternatives are still the first eight in
-alphabetical order, not the most frequent; that limits what a very short
-prefix finds.
+Live search (`mash search --live`, dashboard typing and Raycast) uses
+`Operation::LiveSearch`. It selects the authenticated machine's retained
+history through `/v1/search/typing`, takes the word path, loads no model and
+returns at most 20 chats. The typed server route uses the common Qdrant
+`search_typing` path and bounded candidates.
+
+The dashboard debounces input before making a request. Submitted search uses
+the full request and ranking budgets. Historical measurements from
+2026-11-22 compared the retired direct-local typing path with literal search
+on an 837k-message corpus. Those timings do not characterize service HTTP
+latency.
 
 Semantic (related-discussion) search supports English queries. Exact-mention
 search does not use this model-language check. Unsupported scripts and confidently
@@ -81,8 +59,7 @@ relevance order. Exact-mention search already breaks ties by recency.
 CLI search accepts repeatable `--provider`, `--node`, `--role`, `--chat`,
 `--project` and `--repository`. Repeated values for one field are alternatives;
 different fields are combined with AND. `--node` filters publishing identity and
-does not connect directly to another node. A standalone local installation uses
-the node label `local`. `--days` is a rolling message-age window. `--after` is
+does not connect directly to another node. A loopback installation uses its configured machine identity. `--days` is a rolling message-age window. `--after` is
 inclusive and `--before` exclusive; both accept `YYYY-MM-DD` (UTC midnight) or
 RFC3339 timestamps with an explicit offset.
 
@@ -125,7 +102,7 @@ the MCP search tool's `filter` argument. This is a query expression; configurati
 files remain TOML.
 
 The MCP search tool accepts `filter`, `fusion`, `ranking` and
-`shared_vector_search`, but its published schema does not list them. They are
+`vector_search`, but its published schema does not list them. They are
 tuning for the person running Mash: listing them cost every agent's model
 about 4,600 characters per session, small models misused them, and `filter`'s
 self-referencing schema is refused by some model services. Pass them by name
@@ -157,8 +134,7 @@ An MCP request can select either repository while excluding tool messages:
 
 The CLI accepts the same expression through `--filter '...JSON...'`. Convenience
 flags and the structured expression are combined with AND. Filters apply before
-lexical/semantic candidate limits in local and shared Qdrant, then the
-combined results are reranked. Raw SQL, regular expressions, and glob patterns
+lexical/semantic candidate limits in service Qdrant, then results are reranked. Raw SQL, regular expressions, and glob patterns
 are not supported. Limits are eight levels of nesting, 128 expressions, and 100
 values per field list.
 
@@ -190,13 +166,11 @@ stream and combined with the relevance order, at that percentage of
 relevance's weight, after reranking and before paging. A newer
 message can overtake comparably relevant older ones, but a strong old match
 still outranks a weak new one; undated messages get no recency credit and 0
-ranks by relevance alone. These query-only settings apply to local,
-combined and fallback searches, take effect on the next request, and require no
+ranks by relevance alone. These query-only settings take effect on the next request, and require no
 index rebuild. Exact-mention search is independent of fusion settings.
 Set `[views.query] ranking = "fusion"` to keep fused hybrid ordering and skip
 contextual reranking and its context fetches. The default is
-`"contextual-rerank"`. This query-only policy applies across local, shared and
-combined searches through the same CLI/MCP core, using the same typed requests.
+`"contextual-rerank"`. This query policy uses the same typed CLI/MCP core for all machine selections.
 It changes no stored vectors or silver. Dense query embeddings still require
 the installed local embedding model. Fusion skips loading the reranker;
 local installation inventory validation remains required. Status reports `query_models` as
@@ -212,7 +186,7 @@ For one hybrid request, CLI `search` accepts `--fusion-rank-constant`,
 `--lexical-weight`, `--semantic-weight` and `--recency-weight`; MCP `search` accepts a partial
 `fusion` object with the corresponding underscore-named fields. Omitted fields
 inherit current TOML defaults. Overrides are validated before model work,
-apply to local/shared/fallback ranking, and are rejected for exact-mention.
+apply to the selected service results, and are rejected for exact-mention.
 For resolved policy and retrieval outcomes, use CLI `search --diagnostics` or
 MCP `search` with `"diagnostics":true`. The optional report includes selected
 artifacts, completed retrieval sources, fallback, result count and core time.
@@ -222,22 +196,20 @@ for the layer contract and current configuration scope.
 
 ## Qdrant views groups and their owners
 
-Every views group is two collections, `mash_views_<blake3(group)>_messages`
-and `mash_views_<blake3(group)>_state`. A shared server's group is its group
-ID (for example `personal`). A local index's group is
-`local-<identity>-<blake3(node)[..16]>`, where `node` is the configured shared
-node or `local`, and `identity` is `blake3(instance ‖ 0x00 ‖ canonical database
-path)` (`storage::gold_input::gold_identity`). Because the path is part of the
-identity, a copied or moved database gets new collections and the old ones
-stay behind.
+Each configured service group owns two collections,
+`mash_views_<blake3(group)>_messages` and
+`mash_views_<blake3(group)>_state`. Group identity is independent of any client
+filesystem path.
 
-Since November 2026 each owner writes a marker point (`ownership::owner_id()`)
-in its `_state` collection: a local build records its canonical database path
-before it builds anything, and a shared server records its group when it opens
-the group for writing. `mash qdrant prune` (`app/core/qdrant_prune.rs`) decides
-from these markers alone: groups of the indexes it is given and of markers
-whose database exists are in use; a server marker is never removed; a marker
-whose database is missing from a readable folder is a leftover; a marker in an
-unreadable folder and every group without a marker are kept unless named.
-Deletion re-reads the marker and removes `_messages` before `_state`, so an
-interrupted run can be finished by running it again.
+The state collection records ownership, selected settings and machine view
+certificates. Service administration controls machine retirement.
+Replay repairs derived data from PostgreSQL while preserving canonical
+ownership and revision guards. Keep cleanup scoped to explicitly owned groups.
+
+## Per-query vector retrieval
+
+For a single related-discussion search, use `--vector-search exact`, or
+`--vector-search hnsw --hnsw-ef 80`. MCP accepts
+`vector_search: {"algorithm":"hnsw","ef_runtime":80}`.
+Omitted settings inherit the persisted group default. These overrides affect
+retrieval from compatible dense views and leave stored vectors unchanged.

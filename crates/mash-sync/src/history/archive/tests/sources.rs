@@ -1,0 +1,329 @@
+use super::*;
+use crate::{attachments, message_context::MessageContext, provider::Provider, tools::Activity};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use mash_silver::{
+    NormalizedMessage,
+    ingestion::{Chat, Command, Source, Stamp, Upload},
+};
+
+fn contribution() -> Source {
+    Source {
+        provider: Provider::Codex,
+        key: "a".repeat(64),
+    }
+}
+fn stamp() -> Stamp {
+    Stamp {
+        size_bytes: 10,
+        modified_ns: 100,
+        fingerprint: "source-hash".into(),
+        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+    }
+}
+fn start() -> Command {
+    Command::StartScan {
+        scan: "scan".into(),
+        provider: Provider::Codex,
+        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        authoritative: true,
+        cutoff_modified_ns: None,
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_archive_zero_interpretation_remains_unverified_after_unrelated_scan() {
+    use mash_silver::certificate::Completeness;
+    let (store, source, target, dir) = fixture().await;
+    ingest_source(&store, &source).await;
+    sqlx::query("UPDATE mash.source_contributions SET interpretation_version=0,stamp=jsonb_set(stamp,'{interpretation_version}','0') WHERE group_id=$1 AND node_id=$2")
+        .bind(&source.group_id).bind(&source.node_id).execute(&store.pool).await.unwrap();
+    sqlx::query("UPDATE mash.machines SET head=jsonb_set(head,'{source_silver,completeness}','\"unverified\"') WHERE group_id=$1 AND node_id=$2")
+        .bind(&source.group_id).bind(&source.node_id).execute(&store.pool).await.unwrap();
+    let path = dir.path().join("source.ndjson");
+    let manifest = store.export_archive(&source, &path).await.unwrap();
+    store
+        .import_archive(
+            &target,
+            &protocol::Import {
+                operation_id: "restore".into(),
+                digest: manifest.digest,
+            },
+            &path,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .head(&target)
+            .await
+            .unwrap()
+            .unwrap()
+            .source_silver
+            .unwrap()
+            .completeness,
+        Completeness::Unverified
+    );
+    for (index, command) in [
+        Command::StartScan {
+            scan: "unrelated".into(),
+            provider: Provider::ClaudeCode,
+            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+            authoritative: true,
+            cutoff_modified_ns: None,
+        },
+        Command::FinishScan {
+            scan: "unrelated".into(),
+            complete: true,
+        },
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        store
+            .ingest(
+                &target,
+                &Upload::new("new-installation".into(), index as u64 + 1, command).unwrap(),
+            )
+            .await
+            .unwrap();
+    }
+    assert_eq!(
+        store
+            .head(&target)
+            .await
+            .unwrap()
+            .unwrap()
+            .source_silver
+            .unwrap()
+            .completeness,
+        Completeness::Unverified
+    );
+    let retained:i32=sqlx::query_scalar("SELECT interpretation_version FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2").bind(&target.group_id).bind(&target.node_id).fetch_one(&store.pool).await.unwrap();
+    assert_eq!(retained, 0);
+    let mut invalid_stamp = stamp();
+    invalid_stamp.interpretation_version = 0;
+    let invalid = Upload::new(
+        "new-installation".into(),
+        3,
+        Command::ObserveSource {
+            scan: "unrelated".into(),
+            source: contribution(),
+            stamp: invalid_stamp,
+        },
+    );
+    assert!(invalid.is_err());
+    clean(&store, &target).await;
+}
+
+async fn ingest_source(store: &HistoryStore, identity: &Identity) {
+    let bytes = b"A retained attachment";
+    let digest = blake3::hash(bytes).to_hex().to_string();
+    let metadata = attachments::Metadata {
+        id: digest.clone(),
+        name: "note.txt".into(),
+        media_type: "text/plain".into(),
+        availability: attachments::Availability::Retained,
+        bytes: Some(bytes.len() as u64),
+        digest: Some(digest),
+        redacted: true,
+    };
+    let message = NormalizedMessage {
+        id: "original-message".into(),
+        ordinal: 0,
+        role: Role::User,
+        context: MessageContext::Root,
+        content: "Keep the original contribution".into(),
+        dialogue_text: None,
+        created_at: Some(1000),
+        attachments: vec![attachments::Source::Retained {
+            metadata: metadata.clone(),
+        }],
+        tools: Activity::default(),
+    };
+    let commands = [
+        start(),
+        Command::BeginSource {
+            scan: "scan".into(),
+            attempt: "source".into(),
+            source: contribution(),
+            stamp: stamp(),
+            chat: Box::new(Chat {
+                id: "chat".into(),
+                source_session: Some("native-session".into()),
+                title: None,
+                project: None,
+                repository: None,
+                created_at: None,
+                updated_at: None,
+                subagent: None,
+                ssh_copy: false,
+                enrichment: mash_silver::enrichment::Evidence {
+                    version: 1,
+                    title: None,
+                    project: None,
+                    repository: None,
+                    timestamps: Some(mash_silver::enrichment::Timestamps {
+                        created_at: None,
+                        updated_at: None,
+                    }),
+                },
+            }),
+        },
+        Command::AppendAttachment {
+            attempt: "source".into(),
+            metadata,
+            data: STANDARD.encode(bytes),
+        },
+        Command::AppendLineage {
+            attempt: "source".into(),
+            parents: [("parent-only".into(), None)].into(),
+        },
+        Command::AppendMessages {
+            attempt: "source".into(),
+            offset: 0,
+            messages: vec![message],
+        },
+        Command::CommitSource {
+            attempt: "source".into(),
+            messages: 1,
+        },
+        Command::RejectSource {
+            scan: "scan".into(),
+            source: Source {
+                key: "b".repeat(64),
+                ..contribution()
+            },
+            stamp: stamp(),
+        },
+        Command::FinishScan {
+            scan: "scan".into(),
+            complete: true,
+        },
+    ];
+    for (index, command) in commands.into_iter().enumerate() {
+        store
+            .ingest(
+                identity,
+                &Upload::new("original-installation".into(), index as u64 + 1, command).unwrap(),
+            )
+            .await
+            .unwrap();
+    }
+    sqlx::query("INSERT INTO mash.tombstones(group_id,node_id,provider,chat_id,forgotten_at) VALUES($1,$2,'codex','forgotten-chat',1000)")
+        .bind(&identity.group_id).bind(&identity.node_id).execute(&store.pool).await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_archive_source_contributions_attachments_and_coverage_round_trip() {
+    let (store, source, target, dir) = fixture().await;
+    ingest_source(&store, &source).await;
+    let path = dir.path().join("source.ndjson");
+    let manifest = store.export_archive(&source, &path).await.unwrap();
+    let request = protocol::Import {
+        operation_id: "restore".into(),
+        digest: manifest.digest,
+    };
+    store
+        .import_archive(&target, &request, &path)
+        .await
+        .unwrap();
+    let roundtrip = dir.path().join("target.ndjson");
+    store.export_archive(&target, &roundtrip).await.unwrap();
+    let original = tokio::fs::read_to_string(path).await.unwrap();
+    let restored = tokio::fs::read_to_string(roundtrip).await.unwrap();
+    let body = |text: &str| {
+        text.lines()
+            .skip(1)
+            .filter(|line| !line.starts_with("{\"type\":\"end\""))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(body(&original), body(&restored));
+    let coverage = store
+        .head(&target)
+        .await
+        .unwrap()
+        .unwrap()
+        .source_silver
+        .unwrap();
+    assert_eq!(
+        coverage.completeness,
+        mash_silver::certificate::Completeness::Incomplete
+    );
+    assert_eq!(coverage.rejected_sources, 1);
+    store
+        .ingest(
+            &target,
+            &Upload::new("new-installation".into(), 1, start()).unwrap(),
+        )
+        .await
+        .unwrap();
+    store
+        .ingest(
+            &target,
+            &Upload::new(
+                "new-installation".into(),
+                2,
+                Command::ObserveSource {
+                    scan: "scan".into(),
+                    source: contribution(),
+                    stamp: stamp(),
+                },
+            )
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(store.counts(&target).await.unwrap().messages, 1);
+    clean(&store, &target).await;
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_archive_import_racing_first_upload_preserves_admitted_work() {
+    let (store, source, target, dir) = fixture().await;
+    populate(&store, &source).await;
+    let path = dir.path().join("source.ndjson");
+    let manifest = store.export_archive(&source, &path).await.unwrap();
+    let request = protocol::Import {
+        operation_id: "restore".into(),
+        digest: manifest.digest,
+    };
+    let first = Upload::new("new-installation".into(), 1, start()).unwrap();
+    let (import, upload) = tokio::join!(
+        store.import_archive(&target, &request, &path),
+        store.ingest(&target, &first)
+    );
+    upload.unwrap();
+    let messages = store.counts(&target).await.unwrap().messages;
+    if let Ok(receipt) = import {
+        assert_eq!(messages, 2);
+        assert_eq!(
+            store
+                .import_archive(&target, &request, &path)
+                .await
+                .unwrap(),
+            receipt
+        );
+    } else {
+        assert_eq!(messages, 0);
+        assert!(
+            store
+                .import_archive(&target, &request, &path)
+                .await
+                .is_err()
+        );
+    }
+    let sequence: i64 = sqlx::query_scalar(
+        "SELECT ingestion_sequence FROM mash.machines WHERE group_id=$1 AND node_id=$2",
+    )
+    .bind(&target.group_id)
+    .bind(&target.node_id)
+    .fetch_one(&store.pool)
+    .await
+    .unwrap();
+    assert_eq!(sequence, 1);
+    clean(&store, &target).await;
+}

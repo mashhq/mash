@@ -117,7 +117,7 @@ mod tests {
             let counted = counted.clone();
             async move {
                 counted.fetch_add(1, Ordering::SeqCst);
-                Err(AppError::shared("could not reach the shared index"))
+                Err(AppError::shared("could not reach the Mash service"))
             }
         }));
         tokio::time::sleep(Duration::from_secs(HEARTBEAT_SECONDS * 2 + 1)).await;

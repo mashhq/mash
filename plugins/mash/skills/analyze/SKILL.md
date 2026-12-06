@@ -8,14 +8,12 @@ description: Analyse indexed agent history with Mash Insights SQL, themes, relat
 Use Mash's `describe_analytics`, `query_analytics` and `analyze_history` tools
 when available.
 Hosts may prefix tool names. Read live tool help and the analytical schema
-before composing a query. Physical SQLite tables and provider files are outside
-this analytical contract.
+before composing a query. Use the versioned logical views over canonical history.
 
-Turn the question into a measure, grouping, period and local or shared scope.
+Turn the question into a measure, grouping, period and machine selection.
 Use the requested time zone and make date bounds explicit. Choose a reasonable
-period from context when omitted and state it with the result. Shared scope
-covers published history in the configured group. Local and shared copies of
-the same history must not be added together.
+period from context when omitted and state it with the result. Queries cover the
+configured service's history. Use `nodes` to restrict the authorized machines.
 
 ## Query and verify
 

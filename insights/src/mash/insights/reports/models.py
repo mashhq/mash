@@ -11,7 +11,7 @@ from pydantic import Field, field_validator, model_validator
 from ..analysis.controls import AnalysisPresentation
 from ..analysis.models import AnalysisOptions, EmbeddingBatch
 from ..analysis.results import ClusterResult, TopicResult
-from ..models import ChartSpec, ReadPlan, Record, Scalar, Snapshot, SnapshotScope
+from ..models import ChartSpec, Dataset, Query, QueryScope, Record, Scalar
 from ..result import QueryResult
 
 ReportId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
@@ -48,8 +48,8 @@ class Definition(Record):
     chart: ChartSpec | None = None
     show_legend: bool = True
     refresh: Literal["manual", "on_open"] = "manual"
-    scope: Literal["local", "shared"] = "local"
-    selection: SnapshotScope | None = None
+    nodes: list[str] | None = None
+    selection: QueryScope | None = None
     analysis_presentation: AnalysisPresentation = Field(
         default_factory=AnalysisPresentation
     )
@@ -85,7 +85,7 @@ class Definition(Record):
 
 
 class SavedReport(Record):
-    format_version: Literal[1] = 1
+    format_version: Literal[2] = 2
     id: ReportId
     revision: Annotated[int, Field(ge=1)]
     created_at: str
@@ -149,11 +149,13 @@ Action = Annotated[
 
 class ReportRequest(Record):
     operation: Literal["report"]
-    snapshot: Snapshot | None = None
+    dataset: Dataset | None = None
+    query_result: QueryResult | None = None
     request: Action
     embedding_batch: EmbeddingBatch | None = None
     resolved_analysis: AnalysisOptions | None = None
     resolved_revision: int | None = None
+    resolved_query: Query | None = None
 
 
 class ReportInspectRequest(Record):
@@ -166,4 +168,4 @@ class ReportResponse(Record):
     deleted: ReportId | None = None
     resolved_analysis: AnalysisOptions | None = None
     resolved_revision: int | None = None
-    resolved_plan: ReadPlan | None = None
+    resolved_query: Query | None = None

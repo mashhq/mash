@@ -345,3 +345,6 @@ fn normalize(
     }
     messages.finish()
 }
+
+#[cfg(test)]
+mod tests;

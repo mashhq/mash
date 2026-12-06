@@ -4,9 +4,10 @@
 // Silver canonical history and the vocabulary used by native adapters.
 pub mod openapi;
 pub use mash_model::{message_context, provider, role, tools};
-pub mod silver;
-pub use mash_storage::analytics;
+pub use mash_silver as silver;
 pub use mash_storage::silver_query;
+pub use mash_sync::history::analytics;
+pub use mash_sync::history::schema_version as postgres_schema_version;
 
 // View materialization, retrieval models, policies and query-oriented views.
 pub use mash_storage::chat_catalog;
@@ -37,13 +38,8 @@ pub mod views {
 // Application composition and infrastructure supporting both layers.
 use mash_model::{Action, AppError, ErrorKind};
 pub use mash_model::{attachments, database_error, platform, progress, redaction, scratch};
-use mash_search::search_ranking;
 pub use mash_search::{blocking, config};
 pub mod core;
-use mash_storage::export;
-/// Registers the silver text codec on a raw connection, as tests need to read silver directly.
-#[doc(hidden)]
-pub use storage::packed::register as register_silver_codec;
 /// Tracing and retrieval measurements; the tests that index through the core live here.
 pub mod observability {
     pub use mash_search::observability::*;
@@ -52,8 +48,6 @@ pub mod observability {
 }
 #[cfg(test)]
 mod progress_tests;
-#[cfg(test)]
-mod storage_tests;
 pub use mash_storage::records;
 pub mod remote;
 pub mod runtime;
@@ -66,8 +60,6 @@ pub mod shared {
     pub use mash_sync::shared::*;
     #[cfg(test)]
     mod diagnostics_core_tests;
-    #[cfg(test)]
-    mod exact_core_tests;
 }
 /// The local log of every tool and command call; see `usage`.
 pub mod usage;

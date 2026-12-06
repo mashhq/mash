@@ -33,8 +33,8 @@ import { projectHref, router } from "../lib/route.svelte";
 import { createScoped } from "../lib/scoped.svelte";
 import { fleetCatalogOptions, serviceAccessOptions } from "../lib/services.svelte";
 import { toolCountOptions } from "../lib/toolCount";
+import MachineFilter from "./MachineFilter.svelte";
 import RailFoot from "./RailFoot.svelte";
-import ViewingSwitcher from "./ViewingSwitcher.svelte";
 
 let { open, close }: { open: boolean; close: () => void } = $props();
 const catalogue = createQuery(() => catalogOptions);
@@ -281,7 +281,7 @@ function nudge(event: KeyboardEvent): void {
     <a class="brand" href="#/" onclick={close}><img src={asset("mash-mark.svg")} alt="" width="24" height="24" /><span>mash<i class="pat" aria-hidden="true"></i></span></a>
     <button id="xdrawer" type="button" aria-label="Close navigation" onclick={close}><Icon icon={XIcon} size={18} /></button>
   </div>
-  {#if !catalogue.error}<div class="sheet-viewing"><ViewingSwitcher place="sheet" /></div>{/if}
+  {#if !catalogue.error}<div class="sheet-viewing"><MachineFilter place="sheet" /></div>{/if}
   <nav class="nav" class:fade-above={fade.above} class:fade-below={fade.below} aria-label="Main" bind:this={nav} onscroll={measure}>
     {#each main as item (item.id)}{@render row(item)}{/each}
     <p class="nav-group">Manage</p>

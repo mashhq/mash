@@ -14,15 +14,10 @@ The first command inspects local Codex, Claude Code, GitHub Copilot CLI,
 OpenCode, Antigravity CLI and Cursor user settings, installed
 Mash plugin/skill files, bundled hooks, hook trust records and the stdio MCP
 registration. Findings include the inspected path and a repair suggestion.
-The `resources` section checks the selected local database's schema, lists every
-supported provider with configured roots, root accessibility and recorded scan
-results. Missing scan evidence is not a successful connection check.
-Use `status --shared` for shared readiness and `status --coverage` for
-retained provider coverage. Missing default history directories may simply mean
-that provider is not used on this machine.
-The report also includes `resources.silver` and flags pending, incomplete or
-unverified history. A completed provider scan can coexist with older source
-checkpoints; matching the binary's database schema alone does not certify them.
+The resources report describes configured provider roots and service readiness.
+Use `status --coverage` for retained provider scan evidence. Missing default
+roots can mean a provider is unused. Service schema compatibility, source
+coverage and search readiness are separate checks.
 An agent is expected when it is named with `--agent` (which also limits the
 report to the named agents), when `mash init` recorded connecting it under
 `[agents] connected` in the node configuration, or when its own settings have an
@@ -39,7 +34,7 @@ registration, with the plugin or another part needing attention) or `none`.
 remediation, or the online plugin commands. `summary.next_action` names what
 would make progress, or is null when there is nothing to do: the first named
 agent's repair (prefixed with its name) when `--agent` is given, otherwise
-starting Qdrant when the `qdrant` resource finding says it does not answer,
+repairing the configured service when its readiness finding reports a problem,
 `mash init` for a missing MCP registration, or the agent's own plugin commands
 when only the plugin is missing. Those need network access; the Mash MCP tools
 are available without the plugin, which adds the history skill and session hooks.
@@ -58,16 +53,9 @@ it cannot resolve without the agent's own environment expansion are left alone.
 Each agent outcome lists the settings `files` its CLI edits and the `undo`
 commands; init then records the agents whose MCP registration is in place,
 appending the `[agents]` table so existing comments are kept.
-Ordinary `status` includes a compact installation summary, and `--help` (also
-`help` and subcommand help) adds a short warning when local checks find an
-incomplete integration or an incompatible/unreadable local index. Help respects
-`--db`, prints plain text and does not start subprocesses. Schema checks never migrate
-the index. A missing index alone cannot distinguish a fresh setup from an
-interrupted upgrade; recover retained history before indexing after an upgrade
-failure.
-An upgrade marker is reported even if the active database is absent. Diagnostics
-never clear it: first distinguish a running upgrade from an interrupted cutover
-and recover the retained database/attachments before retrying.
+Ordinary status includes a compact installation summary. Help can report
+incomplete integration with repair guidance. Inspection leaves service schemas
+and stored history unchanged.
 Detected clients with no enabled Mash integration appear in `summary.unconfigured`.
 The `summary.connection_note` explains why this is valid for dashboard and
 terminal search. Optional connections do not generate a help warning.
@@ -226,7 +214,7 @@ Observed with Copilot CLI 1.0.106 on 2026-11-20, by loading probe plugins with
   Copilot documents added context for a tool; a failing `preToolUse` hook
   would also deny the read.
 - **Citing its own session.** Copilot keeps a session in
-  `<session-state>/<sessionId>/events.jsonl`; `records::live` finds it there.
+  `<session-state>/<sessionId>/events.jsonl`; native ingestion reads it there.
   `--version-info` lists the hosts whose running sessions can be cited under
   `session_citations`, and the hooks tell Copilot to save only when `copilot`
   is listed, since a plugin can be newer than its binary.

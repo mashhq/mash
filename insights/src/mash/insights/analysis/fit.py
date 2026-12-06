@@ -236,9 +236,12 @@ def clusters(
             update={"analysed_units": len(units), "unusable_units": 0}
         ),
         provenance=details,
-        warnings=["Fixed group counts partition every usable unit."]
-        if options.group_count != "auto"
-        else ["Automatic grouping may leave distinct conversations ungrouped."],
+        warnings=prepared.warnings
+        + (
+            ["Fixed group counts partition every usable unit."]
+            if options.group_count != "auto"
+            else ["Automatic grouping may leave distinct conversations ungrouped."]
+        ),
         projection=projection,
         focus_excluded=excluded,
         preparation_changes=prepared.preparation_changes,

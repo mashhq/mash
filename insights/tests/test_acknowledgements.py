@@ -39,9 +39,9 @@ def test_substantive_text_and_quoted_words_are_preserved(text):
 
 
 @pytest.fixture
-def conversation(snapshot):
+def conversation(dataset):
     texts = ["Design the search index", "okok", "yes", "Use PostgreSQL"]
-    snapshot.messages = [
+    dataset.messages = [
         Message(
             source_id="laptop",
             chat_id="same-chat",
@@ -54,7 +54,7 @@ def conversation(snapshot):
         )
         for i, text in enumerate(texts)
     ]
-    snapshot.turns = [
+    dataset.turns = [
         Turn(
             source_id="laptop",
             chat_id="same-chat",
@@ -64,8 +64,8 @@ def conversation(snapshot):
         )
         for i in range(len(texts))
     ]
-    snapshot.evidence = []
-    return snapshot
+    dataset.evidence = []
+    return dataset
 
 
 def options(mode, **kwargs):
@@ -170,7 +170,7 @@ def test_acknowledgements_in_dialogue_and_chat_mode(conversation):
 def test_preview_and_controls_validation(conversation):
     request = options("exclude").model_copy(update={"action": "preview"})
     result = execute(
-        AnalysisRequest(operation="analysis", snapshot=conversation, request=request)
+        AnalysisRequest(operation="analysis", dataset=conversation, request=request)
     )
     assert result.coverage.acknowledgement_excluded_units == 2
     with pytest.raises(ValidationError, match="turn analysis"):

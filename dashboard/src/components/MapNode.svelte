@@ -11,7 +11,7 @@ import ToneIcon from "./ToneIcon.svelte";
 
 // One box on the services map: a place on the chosen machine, which links to
 // its details, or another machine, which opens that machine's own map. A
-// machine only the shared server knows of has no map, so it is not a link.
+// machine only the Mash server knows of has no map, so it is not a link.
 let {
   place,
   card,

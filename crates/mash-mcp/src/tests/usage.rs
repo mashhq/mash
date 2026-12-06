@@ -11,7 +11,7 @@ type Row = (
     Option<String>,
 );
 
-/// Every tool call is one row in the usage log beside the index: the tool's
+/// Every tool call is one row in the usage log beside the configuration: the tool's
 /// name, the arguments the client sent, the client's name and version from
 /// its handshake, this connection's session and how the call ended.
 #[tokio::test]
@@ -19,12 +19,10 @@ async fn each_tool_call_is_recorded_once_with_its_client_and_arguments() {
     let directory = tempfile::tempdir().unwrap();
     let config = directory.path().join("config.toml");
     std::fs::write(&config, "version = 1\n[providers]\n").unwrap();
-    let database = directory.path().join("index.sqlite3");
     let server = Mash {
         runtime: None,
         paths: Arc::new(Paths {
-            config: Some(config),
-            db: Some(database.clone()),
+            config: Some(config.clone()),
             models_dir: Some(directory.path().join("models")),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -57,7 +55,7 @@ async fn each_tool_call_is_recorded_once_with_its_client_and_arguments() {
     drop(server);
     assert!(mash_app::usage::flush(std::time::Duration::from_secs(5)));
 
-    let log = Connection::open(database.with_file_name("usage.sqlite3")).unwrap();
+    let log = Connection::open(config.with_file_name("usage.sqlite3")).unwrap();
     let rows: Vec<Row> = log
         .prepare("SELECT tool, arguments, surface, client, client_version, session FROM calls ORDER BY id")
         .unwrap()

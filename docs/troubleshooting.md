@@ -3,7 +3,7 @@
 | What you see | Where to start |
 | --- | --- |
 | The terminal cannot find `mash`, or PowerShell says the term is unrecognized | [Find the installed command](#mash-command-not-found) |
-| Setup says it could not reach the search service | [Start Qdrant](#qdrant-connection-failed) |
+| Setup says it could not reach the search service | [Check the Mash service](#qdrant-connection-failed) |
 | The dashboard address does not open | [Check dashboard startup](#the-dashboard-doesnt-open) |
 | Mash found no history, or nothing is indexed yet | [Check history setup](#nothing-is-indexed-yet) |
 | A chat is missing, or a search finds nothing | [Find a missing chat](find-missing-chat.md) |
@@ -39,7 +39,6 @@ To inspect a particular part of your setup, use the matching status command.
 ```sh
 mash status                  # index and search readiness
 mash status --installation   # history locations and agent connections
-mash status --shared         # the index shared with your other machines
 ```
 
 `mash status --installation` works even when the index is not ready. For an
@@ -89,76 +88,49 @@ If the page says the dashboard has not been built, install a release archive or
 
 ## Qdrant connection failed
 
-Run `mash doctor` and look for `search-service` to see what's blocking search.
+Run `mash doctor` and `mash status` to distinguish a failed connection to
+Mash from a search dependency failure. On the service host, open the Compose
+directory and inspect the services.
 
-If `mash status` shows `local_qdrant` as `rejected`, check the reported reason
-before retrying setup or indexing. Mash may be connecting to the wrong port,
-using the wrong API key, or reaching an older Qdrant. The HTTP and gRPC
-addresses must reach the same Qdrant 1.20+ instance in the 1.x series. See
-[custom endpoints and API keys](configuration.md#local-qdrant).
+```sh
+docker compose ps
+docker compose logs --tail 100 mash postgres qdrant
+docker compose up -d --wait
+```
 
-If you see `qdrant-unavailable`, `qdrant-install`, “Could not reach Qdrant
-at …”, or `local_qdrant` is `unreachable`, check whether the service is running.
+Check the configured service URL and machine token if Mash itself is
+unreachable. For Qdrant failures, the HTTP and gRPC addresses in the server
+configuration must reach the same Qdrant 1.20+ instance. The supplied Compose
+configuration sets both addresses on its private storage network.
 
-If setup failed on Linux or WSL with a `systemctl` error,
-[check your user session and choose a way to start Qdrant](local-search.md#linux-without-a-systemd-user-session).
+Retained chats and exports use PostgreSQL. Search readiness also depends on
+Qdrant and a completed view refresh. After repairing a failed ingestion or
+refresh, run `mash index` on the source machine and check the result.
+For a view rebuild from retained history, use the service's replay procedure.
+Keep existing storage and inspect the reported error before changing volumes.
 
-Start Qdrant the way you installed it.
-
-- **`mash qdrant install`:** run it again. It restarts a stopped service and
-  repairs missing files. `local_qdrant.installed` in `mash status` shows the
-  service's state and where its output is, such as
-  `journalctl --user --unit mash-qdrant.service` on Linux.
-- **Docker:** start the existing container and read its logs.
-
-  ```sh
-  docker start mash-local-qdrant
-  docker logs mash-local-qdrant
-  ```
-
-- **Your own Qdrant:** restart it from its original folder and read its
-  terminal output.
-
-If Qdrant was never set up, follow
-[installation](installation.md#start-the-local-search-service). It is ready
-when [the readiness check](http://127.0.0.1:6333/readyz) reports
-“all shards are ready.”
-
-`qdrant-failure` means Qdrant answered with an error. Read its output (above)
-for storage, credential or schema errors.
-
-You can still list chats, read messages and export a backup while Qdrant is
-down. If you are setting up Mash, choose **Save configuration only** in the
-wizard or run `mash init --no-index`. Then run `mash index` to save chats
-locally. It stops with `qdrant-unavailable` and reports how many chats it
-saved. Read them with `mash list-chats` and `mash view`. Once Qdrant is
-running, run `mash index` again to make search current.
-
-On native Windows, a Qdrant log mentioning `gridstore`, “path specified,” and
-`os error 3` can mean its data path is too long. Use the short absolute paths in
-the [native Windows setup](local-search.md#native-windows-without-docker).
-For an existing installation, stop Qdrant before moving its data and keep a
-backup. Do not delete storage as a first step. Changing only the configured
-path starts a separate empty store; it does not move your data.
+See [service setup](local-search.md) and
+[Compose operations](../deployment/compose/README.md).
 
 ## Nothing is indexed yet
 
-**You see:** `database-missing`.
+Start the [Mash service](installation.md#start-the-local-search-service), then
+configure this machine's connection and run setup.
 
-| Message | Fix |
-| --- | --- |
-| “Mash is not set up on this machine” | `mash init` |
-| “Mash is configured, but nothing is indexed yet” | `mash index` |
+```sh
+mash init
+mash index
+mash list-chats
+```
 
-If you see “database does not exist,” use `mash init` for a first setup or
-`mash index` if setup already saved your settings.
-Both need Qdrant running to build search.
+If setup already saved your settings, run `mash index` directly. Its final
+result reports accepted work and any upload or source failure.
 
-If setup says it found no coding-agent chats, save a conversation in a
-supported agent on this machine and run `mash init` again. If you already have
-chats, use `mash status --installation` to see the history folders Mash found.
-Review the selected agents and folders in [setup](installation.md#connect-your-histories).
-If the missing chats are older, check the [history range](indexing.md#add-older-history).
+If setup found no coding-agent chats, save a conversation in a supported agent
+and run `mash init` again. For existing histories, use
+`mash status --installation` to inspect detected locations and review the
+[selected agents](installation.md#connect-your-histories). For older chats,
+check the [history range](indexing.md#add-older-history).
 
 ## My agent cannot find Mash
 
@@ -207,14 +179,14 @@ shows how to enable indexing by meaning in those settings.
 
 ## Embedding failed during indexing
 
-**You see:** `embedding_error` in the result of `mash index`, which exits with
-the retry-required status.
+The service reports a failed search refresh when its embedding assets are
+missing or a configured worker fails. Inspect the service logs and model
+configuration. Retained history remains available through transcript reads.
 
-The pass finished but could not compute embeddings, for example because the
-models are not installed or a remote embedding worker did not answer. The new messages are searchable by word
-(`exact-mention`) straight away. Searching by meaning (`related-discussion`)
-waits until a later `mash index` succeeds; fix the reported cause, then run it
-again.
+Install the configured models on the service host, check the mounted model
+directory, then retry indexing or replay the service views. Query embeddings
+also need models on the client where semantic search runs. See
+[semantic search setup](indexing.md#enable-semantic-search).
 
 ## New chats are missing or search is behind
 
@@ -228,7 +200,7 @@ mash index
 
 When indexing finishes, choose **Check for updates** at the foot of the
 dashboard's rail. If the button is missing, reload the search page.
-For a chat from another computer, [check that it was published](synchronization.md#across-machines).
+For a chat from another computer, [check that it was uploaded](synchronization.md#across-machines).
 
 - “search is catching up with new history”: an index pass is running. Retry in
   a moment.
@@ -258,43 +230,38 @@ first index. Add `--provider codex` to limit it to one agent.
 
 ## Search views are missing or stale
 
-If the database is compatible and its stored history is ready, rebuild the
-local search data from it:
+Run `mash status` to inspect the service's retained revision and search
+readiness. Upload missing or failed native sources with `mash index`.
 
-```sh
-mash index --rebuild-local-views --full
-```
-
-This does not read agent history files, fix incomplete source coverage, or
-migrate schemas. For new or previously failed sources, run `mash index` and
-check its final result.
+The service operator can rebuild views from retained PostgreSQL history with
+`mash-server --replay-views`. With Compose, add the argument to the service
+command, restart it, and inspect its logs and status. Follow the
+[Compose view activation procedure](../deployment/compose/README.md#semantic-search).
+Replaying retained history preserves the source machine's ingestion coverage.
 
 ## The index schema is older or newer than Mash
 
-**You see:** `schema-incompatible`.
+Follow [upgrades and backups](upgrades.md). Keep a PostgreSQL backup and the
+matching service configuration before changing the service binary. Migrations
+run during explicit service startup. Readiness checks leave schemas untouched.
 
-Stop and follow [upgrades and backups](upgrades.md). Keep the old executable
-and data. Export with the release that wrote the index, and validate an import
-with the new release at a separate path.
+A newer schema requires a compatible service release. For an older SQLite
+installation, preserve its files and follow the legacy transition guidance.
+Changing schema numbers bypasses validation and can corrupt the history.
 
-Do not delete the database, change schema numbers, or expect `index --full` to
-migrate it. If an upgrade marker is present, recover or finish that upgrade
-before creating a new index.
+<span id="indexing-is-busy-incomplete-or-shared-pending"></span>
+## Indexing is busy, incomplete, or waiting to upload
 
-## Indexing is busy, incomplete, or shared-pending
+- **Busy** means another client ingestion pass owns this machine's delivery
+  state. Let it finish or stop its watcher, then retry.
+- **Incomplete** means a source could not be read or committed. Correct the
+  reported cause and run `mash index` again.
+- **Waiting to upload** means the service has not acknowledged all queued
+  work. Check its URL, machine token and readiness, then retry.
 
-- **Busy** (`index-busy`, “another Mash operation is updating this local
-  index”): another writer is active. Let it finish, or stop your
-  `mash index --watch` process, then retry. Do not delete lock files.
-- **Incomplete:** read the reported source error, correct it, and run
-  `mash index` again. History already stored is kept.
-- **Shared-pending:** the local index may have succeeded. Check connectivity,
-  the token configuration and `mash status --shared`, then run `mash index`
-  again.
-
-A search across machines can return local results with a `shared_error`. Use
-`--local` for a local-only search, or repair the shared connection before
-relying on results from all machines.
+Keep the machine's ingestion state across retries so the client can reconcile
+acknowledgements. All history searches use the configured service.
+`--local` selects this machine's retained history there.
 
 ## Get help
 

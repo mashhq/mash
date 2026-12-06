@@ -57,6 +57,7 @@ case "${1:-}" in
         [[ $# == 1 ]] || exit 2
         config=.cargo/mutants-certification.toml
         if [[ $1 == --list-certification ]]; then exec "$tool" mutants --workspace --config "$config" "${diff_args[@]}" --list; fi
+        [[ -n ${MASH_TEST_POSTGRES_URL:-} ]] || { echo 'Set MASH_TEST_POSTGRES_URL to a disposable PostgreSQL history database' >&2; exit 2; }
         [[ -n ${MASH_TEST_QDRANT_URL:-} ]] || { echo 'Set MASH_TEST_QDRANT_URL to disposable Qdrant 1.20+' >&2; exit 2; }
         [[ -n ${MASH_TEST_QDRANT_GRPC_URL:-} ]] || { echo 'Set MASH_TEST_QDRANT_GRPC_URL to the same disposable Qdrant instance' >&2; exit 2; }
         ;;

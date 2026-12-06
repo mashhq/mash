@@ -1,6 +1,5 @@
 import { attachments, type Source } from "./attachments";
 import type { Answer, ReadPath, Wire } from "./routes";
-import { liveMachinesSeen } from "./scope.svelte";
 import type { Applied } from "./search";
 import { check } from "./session.svelte";
 import { withoutCopies } from "./sshCopies";
@@ -17,10 +16,6 @@ export interface Catalog {
   /** How many subagent chats `chats` folds into their parents. */
   readonly folded: number;
   readonly localNode: string;
-  /** The dashboard reads only the shared index: no machine's history is local. */
-  readonly sharedOnly: boolean;
-  /** This machine publishes to and reads a shared index. */
-  readonly joined: boolean;
   readonly warnings: readonly string[];
 }
 export interface SearchPage {
@@ -78,18 +73,13 @@ function chat(row: Wire["Chat"] | Wire["ChatHit"], localNode: string): ChatSumma
     ...(row.ssh_copy ? { sshCopy: true as const } : {}),
   };
 }
-/**
- * Reads a route of this dashboard or, with `peer`, the same route of another
- * machine's own dashboard through this one (which adds that machine's token).
- */
+/** Read a route from the configured Mash service through this dashboard. */
 export async function read<P extends ReadPath>(
   path: P,
   params: URLSearchParams,
   signal: AbortSignal,
-  peer?: string,
 ): Promise<Answer<P>> {
-  const target = peer ? `/api/peer/${encodeURIComponent(peer)}${path}` : path;
-  const response = await send(`${target}?${params}`, {
+  const response = await send(`${path}?${params}`, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
     cache: "no-store",
   }).catch((error: unknown) => {
@@ -121,14 +111,8 @@ export function parseCatalog(body: Answer<"/api/chats">): Catalog {
   const all = withoutCopies(body.chats.map((row) => chat(row, body.local_node)));
   return {
     localNode: body.local_node,
-    sharedOnly: body.shared_only,
-    // Another machine's chats in the list also show a shared index is read.
-    joined:
-      (body.joined ?? false) ||
-      body.chats.some((row) => !!row.node_id && row.node_id !== body.local_node),
     ...fold(all),
     warnings: [
-      ...(body.shared_error ? [`Shared history is unavailable: ${body.shared_error}`] : []),
       ...(body.truncated
         ? ["Showing the newest 10,000 chats. Counts and filter choices cover this catalogue only."]
         : []),
@@ -137,18 +121,6 @@ export function parseCatalog(body: Answer<"/api/chats">): Catalog {
 }
 export async function catalog(signal: AbortSignal): Promise<Catalog> {
   return parseCatalog(await read("/api/chats", new URLSearchParams(), signal));
-}
-/** Another machine's own chats, read live from its dashboard. Its catalogue
- * also lists what it reads from the shared index; only its own are kept. */
-export async function peerCatalog(peer: string, signal: AbortSignal): Promise<Catalog> {
-  const all = parseCatalog(await read("/api/chats", new URLSearchParams(), signal, peer));
-  const own = (chat: ChatSummary) => chat.machine === all.localNode;
-  return { ...all, chats: all.chats.filter(own), all: all.all.filter(own) };
-}
-/** The other machines whose own dashboards this one can read live. */
-export async function liveMachines(signal: AbortSignal): Promise<readonly string[]> {
-  const machines = (await read("/api/viewing", new URLSearchParams(), signal)).machines;
-  return Array.isArray(machines) ? machines.filter((id) => typeof id === "string") : [];
 }
 /** Empty submissions filter one catalogue snapshot; drafts never alter submitted results. */
 export function browse(
@@ -172,13 +144,11 @@ export function browse(
     warnings: catalog.warnings,
   };
 }
-/** With `peer`, the search runs on that machine's own dashboard and keeps only
- * its own chats; `applied.machines` then does not apply. */
 export async function search(
   applied: Applied,
   localNode: string,
   signal: AbortSignal,
-  peer?: string,
+  limit?: number,
 ): Promise<SearchPage> {
   const params = new URLSearchParams({
     q: applied.query,
@@ -188,39 +158,13 @@ export async function search(
     offset: String(applied.offset),
   });
   if (applied.days !== null) params.set("days", String(applied.days));
+  if (limit !== undefined) params.set("limit", String(limit));
   if (applied.rank !== "relevance") params.set("sort", applied.rank);
   if (applied.intent !== "default") params.set("intent", applied.intent);
   if (applied.subagentHits === "included") params.set("include_subagents", "true");
-  if (peer) {
-    params.delete("machine");
-    return ownHits(parseSearch(await read("/api/search", params, signal, peer), peer), peer);
-  }
   return parseSearch(await read("/api/search", params, signal), localNode);
 }
-function ownHits(page: SearchPage, peer: string): SearchPage {
-  return { ...page, hits: page.hits.filter((hit) => hit.chat.machine === peer) };
-}
-
-/**
- * Chats on this machine whose words match a query the reader is still typing:
- * a few, fast, by words only. Submitting the box runs the full `search`.
- */
-export async function liveSearch(
-  query: string,
-  localNode: string,
-  signal: AbortSignal,
-  peer?: string,
-): Promise<readonly SearchHit[]> {
-  const limit = 5;
-  const params = new URLSearchParams({ q: query, limit: String(limit) });
-  const page = parseSearch(await read("/api/search/live", params, signal, peer), peer ?? localNode);
-  return (peer ? ownHits(page, peer) : page).hits.slice(0, limit);
-}
-
-export function parseSearch(
-  body: Answer<"/api/search"> | Answer<"/api/search/live">,
-  localNode: string,
-): SearchPage {
+export function parseSearch(body: Answer<"/api/search">, localNode: string): SearchPage {
   return {
     ...(body.intent === "exact-mention" || body.intent === "related-discussion"
       ? { intent: body.intent }
@@ -244,8 +188,6 @@ export function parseSearch(
     }),
     nextOffset: body.next_offset ?? null,
     warnings: [
-      body.shared_error,
-      body.shared_context_error,
       ...(Array.isArray(body.freshness_warnings) ? body.freshness_warnings : []),
       body.notice,
     ].filter((text): text is string => typeof text === "string" && text.length > 0),
@@ -318,51 +260,16 @@ export async function transcript(
   node: string,
   offset: number,
   signal: AbortSignal,
-  shared = false,
   limit = PAGE_SIZE,
 ): Promise<MessagePage> {
   const page = { offset: String(offset), limit: String(limit) };
-  return fromOwner(node, signal, async (peer) => {
-    const source: Source = peer ? { peer } : { node, shared };
-    const params = peer
-      ? { id, ...page }
-      : { id, ...(node ? { node } : {}), ...(shared ? { shared: "true" } : {}), ...page };
-    return parseMessages(
-      await read("/api/chat", new URLSearchParams(params), signal, peer),
-      source,
-    );
-  });
+  const params = new URLSearchParams({ id, node, ...page });
+  return parseMessages(await read("/api/chat", params, signal), { node });
 }
-/**
- * A chat of a machine read live is read on that machine's own dashboard, as
- * its own; if that dashboard stops answering, its published copy is read.
- */
-export async function fromOwner<T>(
-  node: string,
-  signal: AbortSignal,
-  reading: (peer: string | undefined) => Promise<T>,
-): Promise<T> {
-  if (!node || !liveMachinesSeen.has(node)) return reading(undefined);
-  try {
-    return await reading(node);
-  } catch (error) {
-    if (signal.aborted) throw error;
-    return reading(undefined);
-  }
-}
-export async function context(
-  id: string,
-  node: string,
-  signal: AbortSignal,
-  shared = false,
-): Promise<MessagePage> {
-  return fromOwner(node, signal, async (peer) => {
-    const params = new URLSearchParams({ id, context: "25" });
-    if (node && !peer) params.set("node", node);
-    if (shared && !peer) params.set("shared", "true");
-    const source: Source = peer ? { peer } : { node, shared };
-    return parseMessages(await read("/api/view", params, signal, peer), source);
-  });
+
+export async function context(id: string, node: string, signal: AbortSignal): Promise<MessagePage> {
+  const params = new URLSearchParams({ id, node, context: "25" });
+  return parseMessages(await read("/api/view", params, signal), { node });
 }
 
 /** How far past a page's edge to look for the other half of a tool call. */
@@ -418,15 +325,13 @@ export async function chatStretch(
   node: string,
   place: ChatPlace,
   signal: AbortSignal,
-  shared = false,
 ): Promise<ChatStretch> {
-  const read = (offset: number, limit: number) =>
-    transcript(id, node, offset, signal, shared, limit);
+  const read = (offset: number, limit: number) => transcript(id, node, offset, signal, limit);
   let start: number;
   let end: number;
   let page: MessagePage;
   if (place.at === "message") {
-    page = await context(place.message, node, signal, shared);
+    page = await context(place.message, node, signal);
     // Around a message the stretch says where it is by its messages' places.
     const places = page.messages.flatMap((message) =>
       message.ordinal === undefined ? [] : [message.ordinal],

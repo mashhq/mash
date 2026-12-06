@@ -12,7 +12,6 @@ import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { agents as agentInfo } from "../lib/agents";
 import { groupChats, projectLabel } from "../lib/browse";
-import { askAfresh } from "../lib/federatedSearch.svelte";
 import { createLiveSearch } from "../lib/liveSearch.svelte";
 import { navigate } from "../lib/navigation";
 import { createProjectChoices } from "../lib/projectChoices.svelte";
@@ -90,12 +89,7 @@ const suggestions = $derived.by(() => {
   ].slice(0, 5);
   return { filters, chats: chats.filter((chat) => has(chat.title)).slice(0, 4) };
 });
-// While the reader types, the box also searches what chats said, in every
-// source the viewing scope covers (see lib/federated.ts): this machine's
-// words at once, search by meaning once typing pauses, other machines as they
-// answer, all in one list. Where that is unavailable (the demo, or a
-// dashboard serving only the shared index) the box falls back to matching
-// chat titles above.
+// Suggestions use the same server and machine filter as submitted searches.
 let typed = $state("");
 $effect(() => {
   const value = needle;
@@ -132,14 +126,11 @@ function submit(event: SubmitEvent): void {
     const target = { queryKey: searchQueryKey(submitted) };
     if (route.page === "search" && route.params === submitted) {
       void client.refetchQueries(target, { cancelRefetch: false });
-      // A streamed search is not a query; ask it to run again.
-      dispatchEvent(new Event("mash:search-again"));
       return;
     }
     // A typed submission should read current results even if we visited its
     // address before. Ordinary Back and Forward still reuse the saved query.
     void client.resetQueries(target);
-    askAfresh(submitted);
   }
   navigate(submitted ? `#/search?${submitted}` : "#/search");
 }
@@ -173,9 +164,9 @@ function submit(event: SubmitEvent): void {
       {/if}
       {#if said.length}
         <!-- One list from every source; moving to a result keeps it where it is. -->
-        <div class="said-list" role="presentation" onmouseenter={() => live.interact()} onfocusin={() => live.interact()}>
+        <div class="said-list" role="presentation">
           {#each said as hit (hit.chat.machine + hit.chat.id)}
-            <a class="opt said" href={chatHref(hit.chat.id, hit.chat.machine, hit.messageId)} onclick={() => (focused = false)}><AgentMark agent={hit.chat.agent} size="sm" /><span class="t"><span>{hit.chat.title}</span>{#if hit.before}<small>{hit.before}</small>{/if}</span>{#if hit.byMeaning}<small class="by-meaning">by meaning</small>{/if}<small>{hit.chat.machine}</small></a>
+            <a class="opt said" href={chatHref(hit.chat.id, hit.chat.machine, hit.messageId)} onclick={() => (focused = false)}><AgentMark agent={hit.chat.agent} size="sm" /><span class="t"><span>{hit.chat.title}</span>{#if hit.before}<small>{hit.before}</small>{/if}</span><small>{hit.chat.machine}</small></a>
           {/each}
         </div>
         {#if status.text}<p class="meta drop-status" role="status">{status.text}{#if status.retry}{" · "}<button class="a" type="button" onclick={() => live.retry()}>Retry</button>{/if}</p>{/if}
@@ -217,8 +208,5 @@ function submit(event: SubmitEvent): void {
   }
   .drop-status {
     padding: 6px 12px 2px;
-  }
-  .by-meaning {
-    flex: none;
   }
 </style>

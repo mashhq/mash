@@ -50,7 +50,7 @@ async function openAgentFilter(page: Page): Promise<void> {
 async function openViewing(page: Page): Promise<void> {
   if (narrow(page)) await page.getByRole("button", { name: "Open navigation" }).click();
   await page.locator(".vw-b").filter({ visible: true }).click();
-  await expect(page.getByRole("menu", { name: "Show chats and memory from" })).toBeVisible();
+  await expect(page.getByRole("menu", { name: "Show history from" })).toBeVisible();
 }
 
 const shots: readonly Shot[] = [

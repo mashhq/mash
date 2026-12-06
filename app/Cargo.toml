@@ -2,7 +2,7 @@
 name = "mash-app"
 version.workspace = true
 edition = "2024"
-description = "Mash's application library: silver storage, views, search, sync, the shared server, MCP and the dashboard"
+description = "Mash's application library for history ingestion, search, MCP and the dashboard"
 license = "MIT OR Apache-2.0"
 publish = false
 
@@ -49,6 +49,7 @@ schemars = "1.2"
 qrcode = { version = "0.14", default-features = false }
 
 [dev-dependencies]
+mash-server = { path = "../crates/mash-server", features = ["test-support"] }
 # Paused time, so timeout tests advance the clock instead of sleeping.
 tokio = { version = "1", features = ["test-util"] }
 insta = { version = "1.49.0", features = ["json"] }

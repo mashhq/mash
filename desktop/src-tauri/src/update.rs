@@ -27,7 +27,7 @@ mod release;
 mod settings;
 
 use channel::Channel;
-pub use install::{before_engine, engine_failed, engine_started};
+pub use install::{engine_failed, engine_started};
 pub use menu::Holder;
 use settings::{Pending, Settings};
 use std::path::PathBuf;

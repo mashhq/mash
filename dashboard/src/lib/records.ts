@@ -1,7 +1,7 @@
-import { fromOwner, read } from "./api";
+import { read } from "./api";
 import { stableRead } from "./queries";
 import type { Answer, Wire } from "./routes";
-import type { Reach, Scope as Viewing } from "./scope.svelte";
+import type { Scope as Viewing } from "./scope.svelte";
 
 export const kinds = ["decision", "preference", "note"] as const;
 export const states = ["proposed", "accepted", "active", "superseded", "withdrawn"] as const;
@@ -74,7 +74,6 @@ export function timingLabel(revision: Revision, now: number): string | null {
 export interface RecordPage {
   records: readonly NativeRecord[];
   nextOffset: number | null;
-  nextCursor: { node: string; offset: number } | null;
 }
 function invalid(): never {
   throw new Error("Mash returned invalid record data. Reload after updating the dashboard.");
@@ -147,76 +146,25 @@ export function parseRecordPage(row: Answer<"/api/records">): RecordPage {
   return {
     records,
     nextOffset: row.next_offset ?? null,
-    nextCursor: row.next_cursor
-      ? { node: row.next_cursor.node_id, offset: row.next_cursor.offset }
-      : null,
   };
 }
-/** How many machines a shared listing may step past before giving up on a page. */
-const EMPTY_MACHINES = 32;
-
-/**
- * One page of records. The shared index lists records one machine at a time
- * and a machine with none answers with an empty page and a cursor to the
- * next machine, so an empty shared page is followed on to the next machine
- * rather than read as "nothing saved".
- */
-export async function recordPage(
-  params: string,
-  signal: AbortSignal,
-  peer?: string,
-): Promise<RecordPage> {
-  const query = new URLSearchParams(params);
-  let page = parseRecordPage(await read("/api/records", query, signal, peer));
-  for (let step = 0; step < EMPTY_MACHINES && !page.records.length && page.nextCursor; step++) {
-    query.set("cursor_node", page.nextCursor.node);
-    query.set("cursor_offset", String(page.nextCursor.offset));
-    page = parseRecordPage(await read("/api/records", query, signal, peer));
-  }
-  return page;
+/** One globally ordered page of memories from the Mash service. */
+export async function recordPage(params: string, signal: AbortSignal): Promise<RecordPage> {
+  return parseRecordPage(await read("/api/records", new URLSearchParams(params), signal));
 }
-/** The records request a scope makes: which index to read, and whose
- * dashboard reads it. "All machines" reads the shared index, which holds what
- * every machine published, this one included. */
-export function recordSource(
-  scope: Viewing,
-  reach: Reach,
-): { readonly params: Readonly<Record<string, string>>; readonly peer?: string } {
-  if (scope.kind === "local") return { params: {} };
-  if (scope.kind === "all")
-    return { params: reach.joined || reach.sharedOnly ? { shared: "true" } : {} };
-  if (reach.live.includes(scope.node)) return { params: {}, peer: scope.node };
-  return { params: { shared: "true", node: scope.node } };
+/** Apply the same machine filter as the rest of the dashboard. */
+export function recordSource(scope: Viewing): Readonly<Record<string, string>> {
+  return scope.kind === "node" ? { node: scope.node } : {};
 }
 
-/** One page of the memories a scope covers. A machine read live that does not
- * answer falls back to its published copy, and `fallback` says so. */
 export async function scopedRecordPage(
   params: string,
   scope: Viewing,
-  reach: Reach,
   signal: AbortSignal,
-): Promise<{ page: RecordPage; fallback?: string }> {
-  const source = recordSource(scope, reach);
+): Promise<{ page: RecordPage }> {
   const query = new URLSearchParams(params);
-  for (const [key, value] of Object.entries(source.params)) query.set(key, value);
-  if (!source.peer) return { page: await recordPage(query.toString(), signal) };
-  try {
-    const page = await recordPage(query.toString(), signal, source.peer);
-    // Its own memories carry no machine there; here they are that machine's.
-    const peer = source.peer;
-    return {
-      page: { ...page, records: page.records.map((r) => (r.node ? r : { ...r, node: peer })) },
-    };
-  } catch (error) {
-    if (signal.aborted || scope.kind !== "node") throw error;
-    query.set("shared", "true");
-    query.set("node", scope.node);
-    return {
-      page: await recordPage(query.toString(), signal),
-      fallback: `${scope.node}'s dashboard didn't answer, so this is its published copy.`,
-    };
-  }
+  for (const [key, value] of Object.entries(recordSource(scope))) query.set(key, value);
+  return { page: await recordPage(query.toString(), signal) };
 }
 export async function getRecord(
   id: string,
@@ -225,14 +173,9 @@ export async function getRecord(
   linkOffset: number,
   signal: AbortSignal,
 ): Promise<NativeRecord> {
-  const record = parseRecord(
-    await fromOwner(node, signal, (peer) => {
-      const params = new URLSearchParams({ id, link_offset: String(linkOffset) });
-      if (node && !peer) params.set("node", node);
-      if (before !== null) params.set("before_revision", String(before));
-      return read("/api/record", params, signal, peer);
-    }),
-  );
+  const params = new URLSearchParams({ id, node, link_offset: String(linkOffset) });
+  if (before !== null) params.set("before_revision", String(before));
+  const record = parseRecord(await read("/api/record", params, signal));
   if (
     before === null &&
     !record.revisions.some((revision) => revision.revision === record.currentRevision)

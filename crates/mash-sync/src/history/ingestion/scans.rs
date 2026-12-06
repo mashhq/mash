@@ -1,0 +1,135 @@
+use crate::{AppError, history::database, provider::Provider, shared::server::Identity};
+use mash_silver::ingestion::{Source, Stamp};
+use sqlx::{PgConnection, types::Json};
+
+pub(super) async fn start(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    scan: &str,
+    provider: Provider,
+    version: u32,
+    authoritative: bool,
+    cutoff: Option<i64>,
+) -> Result<(), AppError> {
+    // A resumed queue acknowledges each old command first. A newly started scan
+    // abandons only staging for this provider, retaining all committed sources.
+    sqlx::query("UPDATE mash.ingestion_scans SET complete=false WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND complete IS NULL")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(provider.as_str()).execute(&mut *connection).await.map_err(database)?;
+    sqlx::query(
+        "DELETE FROM mash.ingestion_attempts WHERE group_id=$1 AND node_id=$2 AND provider=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(provider.as_str())
+    .execute(&mut *connection)
+    .await
+    .map_err(database)?;
+    sqlx::query("INSERT INTO mash.ingestion_scans(group_id,node_id,id,provider,interpretation_version,authoritative,cutoff_modified_ns,start_sequence) SELECT group_id,node_id,$3,$4,$5,$6,$7,ingestion_sequence+1 FROM mash.machines WHERE group_id=$1 AND node_id=$2")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(scan).bind(provider.as_str())
+        .bind(i64::from(version)).bind(authoritative).bind(cutoff).execute(connection).await.map_err(database)?;
+    Ok(())
+}
+
+pub(super) async fn verify(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    scan: &str,
+    source: &Source,
+    stamp: &Stamp,
+) -> Result<(), AppError> {
+    let valid: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.ingestion_scans WHERE group_id=$1 AND node_id=$2 AND id=$3 AND provider=$4 AND interpretation_version=$5 AND complete IS NULL)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(scan).bind(source.provider.as_str()).bind(i64::from(stamp.interpretation_version))
+        .fetch_one(connection).await.map_err(database)?;
+    if !valid {
+        return Err(AppError::usage("source does not belong to an active scan"));
+    }
+    Ok(())
+}
+
+pub(super) async fn seen(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    scan: &str,
+    key: &str,
+    rejected: bool,
+) -> Result<(), AppError> {
+    sqlx::query("INSERT INTO mash.scan_sources(group_id,node_id,scan_id,source_key,rejected) VALUES($1,$2,$3,$4,$5) ON CONFLICT(group_id,node_id,scan_id,source_key) DO UPDATE SET rejected=EXCLUDED.rejected")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(scan).bind(key).bind(rejected).execute(&mut *connection).await.map_err(database)?;
+    if !rejected {
+        sqlx::query("DELETE FROM mash.source_rejections r USING mash.ingestion_scans s WHERE r.group_id=$1 AND r.node_id=$2 AND r.source_key=$4 AND s.group_id=r.group_id AND s.node_id=r.node_id AND s.provider=r.provider AND s.id=$3")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(scan).bind(key)
+            .execute(connection).await.map_err(database)?;
+    }
+    Ok(())
+}
+
+pub(super) async fn observe(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    scan: &str,
+    source: &Source,
+    stamp: &Stamp,
+    rejected: bool,
+) -> Result<(), AppError> {
+    verify(connection, identity, scan, source, stamp).await?;
+    if rejected {
+        sqlx::query("INSERT INTO mash.source_rejections(group_id,node_id,provider,source_key,modified_ns) VALUES($1,$2,$3,$4,$5) ON CONFLICT(group_id,node_id,provider,source_key) DO UPDATE SET modified_ns=EXCLUDED.modified_ns")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&source.key).bind(stamp.modified_ns)
+            .execute(&mut *connection).await.map_err(database)?;
+    } else {
+        let kept: Option<Json<Stamp>> = sqlx::query_scalar("SELECT stamp FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND source_key=$4")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&source.key)
+            .fetch_optional(&mut *connection).await.map_err(database)?;
+        if kept.as_ref().map(|value| &value.0) != Some(stamp) {
+            return Err(AppError::usage(
+                "unchanged source has no matching committed contribution",
+            ));
+        }
+    }
+    seen(connection, identity, scan, &source.key, rejected).await
+}
+
+pub(super) async fn finish(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    scan: &str,
+    complete: bool,
+) -> Result<bool, AppError> {
+    let state: Option<(String, bool, Option<i64>)> = sqlx::query_as("SELECT provider,authoritative,cutoff_modified_ns FROM mash.ingestion_scans WHERE group_id=$1 AND node_id=$2 AND id=$3 AND complete IS NULL")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(scan).fetch_optional(&mut *connection).await.map_err(database)?;
+    let (provider, authoritative, cutoff) =
+        state.ok_or_else(|| AppError::usage("scan is no longer active"))?;
+    let pending: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.ingestion_attempts WHERE group_id=$1 AND node_id=$2 AND scan_id=$3)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(scan).fetch_one(&mut *connection).await.map_err(database)?;
+    if pending {
+        return Err(AppError::usage("scan still has an unfinished source"));
+    }
+    let mut changed = false;
+    if complete && authoritative {
+        // A narrower scan provides no evidence about old rejected sources.
+        sqlx::query("DELETE FROM mash.source_rejections r WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND ($5::bigint IS NULL OR modified_ns >= $5) AND NOT EXISTS(SELECT 1 FROM mash.scan_sources seen WHERE seen.group_id=r.group_id AND seen.node_id=r.node_id AND seen.scan_id=$4 AND seen.source_key=r.source_key)")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(&provider).bind(scan).bind(cutoff)
+            .execute(&mut *connection).await.map_err(database)?;
+        let missing: Vec<String> = sqlx::query_scalar("SELECT source_key FROM mash.source_contributions s WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND ($5::bigint IS NULL OR modified_ns >= $5) AND NOT EXISTS(SELECT 1 FROM mash.scan_sources seen WHERE seen.group_id=s.group_id AND seen.node_id=s.node_id AND seen.scan_id=$4 AND seen.source_key=s.source_key)")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(&provider).bind(scan).bind(cutoff)
+            .fetch_all(&mut *connection).await.map_err(database)?;
+        let provider = provider
+            .parse()
+            .map_err(|_| AppError::database_data("invalid scan provider"))?;
+        for key in missing {
+            changed |= super::commit::remove(connection, identity, &Source { provider, key }, None)
+                .await?;
+        }
+    }
+    sqlx::query(
+        "UPDATE mash.ingestion_scans SET complete=$4 WHERE group_id=$1 AND node_id=$2 AND id=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(scan)
+    .bind(complete)
+    .execute(connection)
+    .await
+    .map_err(database)?;
+    Ok(changed)
+}

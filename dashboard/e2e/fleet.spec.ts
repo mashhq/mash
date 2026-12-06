@@ -160,11 +160,11 @@ test("an operation that is turned off says why and how to turn it on", async ({ 
     return route.fulfill({ json: [] });
   });
   await page.goto("/#/fleet");
-  const off = page.getByRole("link", { name: "Rebuild shared search: turned off" });
+  const off = page.getByRole("link", { name: "Rebuild search index: turned off" });
   await expect(off).toContainText("Turned off");
   await off.click();
   await expect(page).toHaveURL(/#\/fleet\/replay-views$/);
-  await expect(page.getByRole("heading", { name: "Rebuild shared search" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Rebuild search index" })).toBeVisible();
   await expect(page.getByText(/add "replay-views" to allow_actions/)).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Read how to run fleet operations" }),

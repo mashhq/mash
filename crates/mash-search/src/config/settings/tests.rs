@@ -22,10 +22,8 @@ fn change(text: &str) -> Change {
         revision: revision(text),
         agents: BTreeMap::new(),
         since_days: None,
-        destination: IndexDestination::Local,
         memory_capture: true,
         hide_credentials: crate::redaction::Settings::default(),
-        unshared: None,
         assistant: None,
     }
 }
@@ -214,10 +212,6 @@ fn stale_or_unusable_changes_leave_the_file_alone() {
             .message
             .contains("at least one")
     );
-    // History cannot be sent to a shared server that is not configured.
-    let mut both = change(file);
-    both.destination = IndexDestination::Both;
-    assert!(revise(file, &both, &detected()).is_err());
     let mut days = change(file);
     days.since_days = Some(0);
     assert!(revise(file, &days, &detected()).is_err());
@@ -238,42 +232,5 @@ fn applying_keeps_the_previous_file_beside_the_new_one() {
     assert_eq!(
         std::fs::read_to_string(root.path().join("config.toml.previous")).unwrap(),
         *file
-    );
-}
-
-#[test]
-fn unshared_agents_are_saved_in_the_shared_table_and_kept_when_a_change_leaves_them_out() {
-    let joined = format!(
-        "{}\n[shared]\ngroup_id = 'g'\nnode_id = 'n'\napi_url = 'https://example.com'\ntoken_env = 'TOKEN'\n",
-        file()
-    );
-    let mut request = change(&joined);
-    request.destination = IndexDestination::Both;
-    request.unshared = Some(vec![Provider::Cursor, Provider::Copilot, Provider::Cursor]);
-    let updated = revise(&joined, &request, &detected()).unwrap();
-    let shared = parse_document(updated.as_bytes()).unwrap().shared.unwrap();
-    assert_eq!(shared.unshared, vec![Provider::Copilot, Provider::Cursor]);
-    // A change that does not mention the list keeps it.
-    let mut later = change(&updated);
-    later.destination = IndexDestination::Both;
-    later.since_days = Some(30);
-    let kept = revise(&updated, &later, &detected()).unwrap();
-    assert_eq!(
-        parse_document(kept.as_bytes())
-            .unwrap()
-            .shared
-            .unwrap()
-            .unshared,
-        vec![Provider::Copilot, Provider::Cursor]
-    );
-    // Without a shared server there is nothing to keep agents off.
-    let mut unjoined = change(&file());
-    unjoined.unshared = Some(vec![Provider::Cursor]);
-    assert!(
-        revise(&file(), &unjoined, &detected())
-            .unwrap_err()
-            .error
-            .message
-            .contains("join a shared index")
     );
 }

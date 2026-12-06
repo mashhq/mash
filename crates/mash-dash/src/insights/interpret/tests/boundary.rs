@@ -32,29 +32,14 @@ impl Drop for Fixture {
 
 async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
     let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join("index.sqlite3");
-    let mut storage = crate::storage::Storage::open_writer(&database).unwrap();
-    storage.commit_writer().unwrap();
-    drop(storage);
-    let connection = rusqlite::Connection::open(&database).unwrap();
-    crate::storage::packed::register(&connection).unwrap();
-    connection
-        .execute_batch(
-            "INSERT INTO chats(id,provider,title) VALUES('chat','codex','Naming');
-             INSERT INTO messages(id,chat_id,ordinal,role,content_packed) VALUES
-             ('user','chat',0,'user','Please use descriptive names.'),
-             ('tool','chat',1,'tool','private raw tool data'),
-             ('again','chat',2,'user','Please use descriptive names again.');",
-        )
-        .unwrap();
-    drop(connection);
+    let revision = Arc::new(AtomicUsize::new(1));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let calls = Arc::new(AtomicUsize::new(0));
     let observed = Arc::new(Mutex::new(None));
     let count = calls.clone();
     let capture = observed.clone();
-    let changed_database = database.clone();
+    let changed_revision = revision.clone();
     let service = axum::Router::new().route(
         "/chat/completions",
         axum::routing::post(
@@ -63,13 +48,10 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
                 count.fetch_add(1, Ordering::SeqCst);
                 *capture.lock().unwrap() = Some(body.clone());
                 let response = model_reply(&body);
-                let database = changed_database.clone();
+                let revision = changed_revision.clone();
                 async move {
                     if matches!(mode, ReplyMode::Stale) {
-                        rusqlite::Connection::open(database)
-                            .unwrap()
-                            .execute("UPDATE silver_state SET revision=revision+1", [])
-                            .unwrap();
+                        revision.fetch_add(1, Ordering::SeqCst);
                     }
                     if matches!(mode, ReplyMode::Fail) {
                         return (
@@ -87,6 +69,7 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
             },
         ),
     );
+    let service = analytics(service, revision);
     let task = tokio::spawn(async move {
         axum::serve(listener, service).await.unwrap();
     });
@@ -94,14 +77,13 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
     std::fs::write(
         &config,
         format!(
-            "version = 1\n[providers]\n[assistant]\nbase_url = 'http://{address}'\n\
-             token_env = 'PATH'\nmodel = 'fixture/model'\nenabled = {enabled}\n"
+            "version = 1\n[providers]\n[server]\ngroup_id='fixture'\nnode_id='home'\napi_url='http://{address}'\ntoken_env='HOME'\n[assistant]\nbase_url = 'http://{address}'\n\
+             token_env = 'MASH_TEST_API_TOKEN'\nmodel = 'fixture/model'\nenabled = {enabled}\n"
         ),
     )
     .unwrap();
     let paths = core::Paths {
         config: Some(config),
-        db: Some(database),
         models_dir: None,
     };
     let state = Dash {
@@ -110,10 +92,9 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
         hosts: crate::allowed_hosts(address),
         loopback: true,
         access: crate::access::Access::new(None),
-        shared_only: false,
         model_work: Arc::new(tokio::sync::Semaphore::new(0)),
         services: crate::services::Services::load(None).unwrap(),
-        live: crate::live::Live::new(None, None),
+        live: crate::live::Live::new(None),
         questions: Arc::new(tokio::sync::Semaphore::new(2)),
     };
     Fixture {
@@ -123,6 +104,29 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
         calls,
         observed,
     }
+}
+
+fn analytics(router: axum::Router, revision: Arc<AtomicUsize>) -> axum::Router {
+    let source_revision = revision.clone();
+    router
+        .route("/v1/analytics/source", axum::routing::post(move |axum::Json(input): axum::Json<Value>| {
+            let revision = source_revision.load(Ordering::SeqCst);
+            async move {
+                assert_eq!(input["selection"]["text"], "dialogue");
+                let mut dataset = super::dataset();
+                dataset.source_revision = format!("r{revision}");
+                axum::Json(dataset)
+            }
+        }))
+        .route("/v1/analytics/revision", axum::routing::post(move || {
+            let revision = revision.load(Ordering::SeqCst);
+            async move { axum::Json(json!({"source_revision":format!("r{revision}"),"sources":[]})) }
+        }))
+        .route("/v1/analytics/schema", axum::routing::get(|| async {
+            axum::Json(json!({"format_version":1,"tables":[{
+                "name":"chats","description":"Canonical chats","columns":[{"name":"id","type":"VARCHAR"}]
+            }]}))
+        }))
 }
 
 fn model_reply(body: &Value) -> Value {
@@ -150,7 +154,6 @@ fn model_reply(body: &Value) -> Value {
 
 fn request() -> Request {
     Request {
-        scope: core::insights::Scope::Local,
         kind: Kind::RepeatedInstructions,
         question: "What did I repeat?".into(),
         filters: Filters::default(),
@@ -200,38 +203,9 @@ async fn interpretation_boundary_rejects_changed_source_before_returning() {
     assert_eq!(fixture.calls.load(Ordering::SeqCst), 1);
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn interpretation_boundary_drafts_sql_using_schema_without_history() {
-    use std::{io::Write, os::unix::fs::PermissionsExt};
     let fixture = fixture(ReplyMode::Success, true).await;
-    let executable = fixture
-        .state
-        .paths
-        .config
-        .as_ref()
-        .unwrap()
-        .with_file_name("schema-engine");
-    std::fs::write(
-        &executable,
-        "#!/bin/sh\ncat >/dev/null\nprintf '%s' \
-         '{\"ok\":true,\"result\":{\"format_version\":1,\"tables\":[\
-         {\"name\":\"chats\",\"description\":\"Canonical chats\",\"columns\":[\
-         {\"name\":\"id\",\"type\":\"VARCHAR\"}]}]}}'\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let mut config = std::fs::OpenOptions::new()
-        .append(true)
-        .open(fixture.state.paths.config.as_ref().unwrap())
-        .unwrap();
-    writeln!(
-        config,
-        "[analytics]\nexecutable = '{}'",
-        executable.display()
-    )
-    .unwrap();
-    drop(config);
     let mut input = request();
     input.kind = Kind::Sql;
     input.question = "How many chats do I have?".into();
@@ -241,6 +215,12 @@ async fn interpretation_boundary_drafts_sql_using_schema_without_history() {
     assert_eq!(result.analyzed_messages, 0);
     assert_eq!(fixture.calls.load(Ordering::SeqCst), 1);
     let observed = fixture.observed.lock().unwrap();
+    assert!(
+        observed.as_ref().unwrap()["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("read-only PostgreSQL SELECT")
+    );
     let input: Value = serde_json::from_str(
         observed.as_ref().unwrap()["messages"][1]["content"]
             .as_str()

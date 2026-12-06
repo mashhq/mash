@@ -40,11 +40,7 @@ fn legacy_provider_root_environment_variables_are_ignored() {
         .env("MASH_COPILOT_ROOTS", &injected)
         .env("MASH_HERMES_ROOTS", &injected)
         .env("MASH_PI_ROOTS", &injected)
-        .args([
-            "--db",
-            directory.path().join("missing.sqlite3").to_str().unwrap(),
-            "status",
-        ])
+        .arg("status")
         .output()
         .expect("status");
     assert!(
@@ -64,7 +60,7 @@ fn legacy_provider_root_environment_variables_are_ignored() {
             "embeddings": {"backend": "local"},
             "redaction": {"output": true, "publication": true},
             "reranking": {"backend": "local"},
-            "shared": null,
+            "server": null,
             "qdrant": {
                 "url": "http://127.0.0.1:6333", "api_key_env": null,
                 "grpc_url": "http://127.0.0.1:6334",
@@ -89,7 +85,7 @@ fn legacy_provider_root_environment_variables_are_ignored() {
                     home.join(".local/share/codex/thread_history_1.sqlite")
                 ]}
             },
-            "index": {"since_days": 90, "destination": "local"}
+            "index": {"since_days": 90}
         })
     );
 }
@@ -119,18 +115,18 @@ fn every_public_command_rejects_malformed_configuration_before_effects() {
         } else {
             home.join(".mash/config.toml")
         };
-        let database = directory.path().join("mash.sqlite3");
         let models = directory.path().join("models");
         std::fs::create_dir_all(config.parent().expect("config parent")).expect("config parent");
         std::fs::write(&config, "{").expect("malformed configuration");
         let mut command = Command::cargo_bin("mash").expect("mash binary");
+        command
+            .env("HOME", &home)
+            .env("USERPROFILE", &home)
+            .env("XDG_CONFIG_HOME", home.join("config"));
         if explicit {
             command.args(["--config", config.to_str().unwrap()]);
-        } else {
-            command.env("HOME", &home);
         }
         let output = command
-            .args(["--db", database.to_str().unwrap()])
             .args(["--models-dir", models.to_str().unwrap()])
             .args(*arguments)
             .output()
@@ -146,7 +142,7 @@ fn every_public_command_rejects_malformed_configuration_before_effects() {
         assert_eq!(error["error"]["retryable"], false);
         assert!(error["error"].get("recommended_action").is_none());
         assert_eq!(output.status.code(), Some(9));
-        assert!(!database.exists());
+        assert!(!config.parent().unwrap().join("ingestion").exists());
         assert!(!models.exists());
     }
 }
@@ -185,14 +181,11 @@ fn public_index_flags_validate_before_database_or_scanning() {
             version = 1
             providers = {codex = {roots = [(codex_root.to_str().unwrap())]}}
             index = {since_days = 90}
-            // An accepted invocation must stop at the search service, never
-            // at a developer's running one.
-            qdrant = {url = "http://127.0.0.1:9", grpc_url = "http://127.0.0.1:9"}
+            server = {api_url="http://127.0.0.1:9", group_id="isolated", node_id="test", token_env="MASH_TEST_API_TOKEN"}
         })
         .expect("config TOML"),
     )
     .expect("config");
-    let database = directory.path().join("mash.sqlite3");
     let models = directory.path().join("models");
     for arguments in [
         vec!["--provider", "unsupported-provider"],
@@ -202,8 +195,9 @@ fn public_index_flags_validate_before_database_or_scanning() {
     ] {
         let output = Command::cargo_bin("mash")
             .expect("mash binary")
+            .env("HOME", directory.path())
+            .env("USERPROFILE", directory.path())
             .args(["--config", config.to_str().unwrap()])
-            .args(["--db", database.to_str().unwrap()])
             .args(["--models-dir", models.to_str().unwrap()])
             .arg("index")
             .args(arguments)
@@ -211,14 +205,15 @@ fn public_index_flags_validate_before_database_or_scanning() {
             .expect("invalid index invocation");
         let error: Value = serde_json::from_slice(&output.stderr).expect("usage JSON");
         assert_eq!(error["error"]["kind"], "usage");
-        assert!(!database.exists());
+        assert!(!directory.path().join("ingestion").exists());
         assert!(!models.exists());
     }
 
     let accepted = Command::cargo_bin("mash")
         .expect("mash binary")
+        .env("HOME", directory.path())
+        .env("USERPROFILE", directory.path())
         .args(["--config", config.to_str().unwrap()])
-        .args(["--db", database.to_str().unwrap()])
         .args(["--models-dir", models.to_str().unwrap()])
         .args([
             "index",
@@ -243,9 +238,8 @@ fn public_index_flags_validate_before_database_or_scanning() {
 }
 
 #[test]
-fn ssh_options_are_rejected_and_shared_access_requires_configuration() {
+fn ssh_options_are_rejected_and_service_access_requires_configuration() {
     for args in [
-        vec!["view", "id", "--node", "remote"],
         vec!["search", "--federation-request"],
         vec!["view", "--federation-request"],
         vec!["--local-node", "node", "status"],
@@ -268,14 +262,15 @@ fn ssh_options_are_rejected_and_shared_access_requires_configuration() {
     )
     .expect("config");
     for args in [
-        vec!["search", "q", "--shared"],
-        vec!["view", "id", "--shared", "node"],
+        vec!["search", "q"],
+        vec!["view", "id"],
+        vec!["view", "id", "--node", "remote"],
     ] {
         let output = Command::cargo_bin("mash")
             .expect("binary")
+            .env("HOME", dir.path())
+            .env("USERPROFILE", dir.path())
             .args(["--config", config.to_str().unwrap()])
-            // An index of its own, so nothing reaches the developer's ~/.mash.
-            .args(["--db", dir.path().join("index.sqlite3").to_str().unwrap()])
             .args(args)
             .output()
             .expect("run");

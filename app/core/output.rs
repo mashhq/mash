@@ -1,5 +1,5 @@
 //! Typed presentation of completed responses; retrieval and ranking are unchanged.
-use super::models::{LocalArtifacts, ModelAvailability, StatusResponse};
+use super::models::StatusResponse;
 use super::{Response, SearchMode, SearchResponse};
 use crate::search_results::{ChatHit, ChatMatch, ChatMetadata, MessageReference, Results};
 use rmcp::schemars;
@@ -30,8 +30,6 @@ pub fn serialize(
         Response::ListChats(value) => serde_json::to_value(List {
             chats: value.chats.iter().map(Chat::from).collect(),
             next_offset: value.next_offset,
-            shared: value.shared,
-            shared_error: value.shared_error.as_deref(),
             diagnostics: value.diagnostics.as_ref(),
         }),
         Response::Status(value) => serde_json::to_value(Status::from(value.as_ref())),
@@ -325,9 +323,6 @@ impl<'a> From<&'a crate::records::Page> for Memories<'a> {
 struct List<'a> {
     chats: Vec<Chat<'a>>,
     next_offset: Option<usize>,
-    shared: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    shared_error: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     diagnostics: Option<&'a super::chats::Diagnostics>,
 }
@@ -335,60 +330,29 @@ struct List<'a> {
 #[derive(Serialize)]
 struct Status<'a> {
     installation: &'a super::installation::Summary,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    coverage: Option<&'a super::coverage::Report>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    shared_error: Option<&'a str>,
-    local_artifacts: &'a LocalArtifacts,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    silver: Option<&'a crate::silver::certificate::Certificate>,
     ready: bool,
-    local_qdrant: &'a crate::views::qdrant::ServiceStatus,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    server: &'a Option<crate::config::ServerConnection>,
+    history: Option<crate::shared::FreshnessSummary<'a>>,
+    uploads: &'a Option<mash_sync::delivery::Status>,
+    upload_error: Option<&'a str>,
+    coverage: Option<&'a super::coverage::Report>,
     watcher: Option<&'a crate::watch::Service>,
-    chats: u64,
-    messages: u64,
-    searchable_messages: u64,
-    embeddings: u64,
-    models_installed: bool,
-    query_models: &'a ModelAvailability,
-    semantic_support: bool,
-    realized_mode: &'a SearchMode,
-    recommended_action: &'a Option<crate::Action>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    shared: Option<crate::shared::PublicationSummary<'a>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    shared_index: Option<crate::shared::FreshnessSummary<'a>>,
 }
 
 impl<'a> From<&'a StatusResponse> for Status<'a> {
     fn from(value: &'a StatusResponse) -> Self {
         Self {
             installation: &value.installation,
-            coverage: value.coverage.as_ref(),
-            shared_error: value.shared_error.as_deref(),
-            local_artifacts: &value.local_artifacts,
-            silver: value.silver.as_ref(),
             ready: value.ready,
-            local_qdrant: &value.local_qdrant,
-            watcher: value.watcher.as_ref(),
-            chats: value.chats,
-            messages: value.messages,
-            searchable_messages: value.searchable_messages,
-            embeddings: value.embeddings,
-            models_installed: value.models_installed,
-            query_models: &value.query_models,
-            semantic_support: value.semantic_support,
-            realized_mode: &value.realized_mode,
-            recommended_action: &value.recommended_action,
-            shared: value
-                .shared
-                .as_ref()
-                .map(crate::shared::Publication::summary),
-            shared_index: value
-                .shared_index
+            server: &value.server,
+            history: value
+                .history
                 .as_ref()
                 .map(crate::shared::Freshness::summary),
+            uploads: &value.uploads,
+            upload_error: value.upload_error.as_deref(),
+            coverage: value.coverage.as_ref(),
+            watcher: value.watcher.as_ref(),
         }
     }
 }

@@ -28,7 +28,7 @@ pub use models::indexer;
 pub use models::indexer::LoadedIndexer;
 pub use models::{InstallSummary, LoadedBackend, Models};
 pub use retrieval::SHARED_EMBEDDING_GENERATION;
-pub use retrieval::{finish_hybrid, fuse, shared_query_vector};
+pub use retrieval::{fuse, shared_query_vector};
 
 const EMBEDDING_MODEL: EmbeddingModel = EmbeddingModel::AllMiniLML6V2Q;
 const RERANKER_MODEL: RerankerModel = RerankerModel::JINARerankerV1TurboEn;

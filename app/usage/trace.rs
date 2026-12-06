@@ -7,7 +7,6 @@
 //! fills the trace when one is open and does nothing otherwise. Nothing here
 //! holds chat text: scores, counts, names and timings only.
 use std::future::Future;
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
@@ -168,30 +167,6 @@ pub(crate) fn settings(configuration: &ResolvedConfig) -> Settings {
         dense: configuration.views.build.dense_enabled(),
         shared: configuration.shared.is_some(),
     }
-}
-
-/// Silver's revision and chat count, read without waiting on a writer; `None`
-/// when there is no index yet or it cannot be read just now.
-pub(crate) fn index_state(database: &Path) -> Option<IndexState> {
-    use rusqlite::OpenFlags;
-    if !database.is_file() {
-        return None;
-    }
-    let connection =
-        rusqlite::Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
-    connection
-        .query_row(
-            "SELECT (SELECT revision FROM silver_state WHERE singleton=1),
-                    (SELECT COUNT(*) FROM chats)",
-            [],
-            |row| {
-                Ok(IndexState {
-                    silver_revision: row.get(0)?,
-                    chats: row.get(1)?,
-                })
-            },
-        )
-        .ok()
 }
 
 /// What a search answered, with `diagnostics` as the core completed them.

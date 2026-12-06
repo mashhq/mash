@@ -56,40 +56,13 @@
       loop: "{{ mash_requires | default([]) }}"
       loop_control:
         loop_var: mash_required_api
-    - name: Inspect private node TOML configurations
-      ansible.builtin.stat:
-        path: "{{ item }}"
-      loop: "{{ mash_node_configs | default([]) }}"
-      register: mash_config_files
-      no_log: true
-    - name: Rename legacy view sections in retained TOML only
-      ansible.builtin.replace:
-        path: "{{ item.item }}"
-        regexp: '^(\s*\[)gold([.\]])'
-        replace: '\1views\2'
-        backup: true
-      loop: "{{ mash_config_files.results | default([]) }}"
-      when: item.stat.exists
-      no_log: true
-    - name: Upgrade incompatible silver and atomically install the artifact
+    - name: Install the validated client artifact
       ansible.builtin.include_tasks: tasks/install.yml
       loop: "{{ mash_install }}"
       loop_control:
         loop_var: mash_install_command
         index_var: mash_install_step
         label: "installation step {{ mash_install_step + 1 }}"
-    - name: Re-ingest, rebuild views and republish after a required schema upgrade
-      ansible.builtin.include_tasks: tasks/probe.yml
-      vars:
-        mash_probe_mode: sync
-        mash_refresh_all_history: true
-      when: mash_upgraded | default(false)
-    - name: Upgrade silver in place with one incremental index pass
-      ansible.builtin.include_tasks: tasks/probe.yml
-      vars:
-        mash_probe_mode: sync
-        mash_refresh_all_history: false
-      when: (mash_migrating | default(false)) and not (mash_upgraded | default(false))
     - name: Verify live tools, contract, readiness and smoke searches
       ansible.builtin.include_tasks: tasks/probe.yml
       vars:

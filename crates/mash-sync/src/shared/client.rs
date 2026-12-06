@@ -1,13 +1,16 @@
 //! Authenticated pooled HTTP transport and typed read endpoints.
 use super::{Freshness, protocol};
-use crate::{AppError, config::SharedConfig, storage::Message};
+use crate::{AppError, config::SharedConfig};
 use serde::Serialize;
 use std::{sync::LazyLock, time::Duration};
 use tokio::sync::{Semaphore, SemaphorePermit};
 pub mod analytics;
+pub mod archive;
 mod body;
 mod contexts;
+pub mod ingestion;
 mod query_error;
+pub mod records;
 mod revocation;
 pub(super) use contexts::read as context_batch;
 pub(crate) use revocation::unauthorized as unauthorized_answer;
@@ -35,6 +38,13 @@ static ADMISSION: Admission = Admission::new(8, 1);
 
 pub async fn freshness(config: &SharedConfig) -> Result<Freshness, AppError> {
     get(config, Endpoint::Freshness).await
+}
+
+pub async fn coverage(
+    config: &SharedConfig,
+    request: &protocol::coverage::Request,
+) -> Result<Vec<protocol::coverage::Member>, AppError> {
+    post(config, Endpoint::Coverage, request).await
 }
 
 /// Group-wide duplicate-history report keyed by canonical fingerprints.
@@ -123,7 +133,7 @@ fn server_name(request: &reqwest::RequestBuilder) -> String {
 
 fn timed_out(server: &str) -> AppError {
     AppError::shared(format!(
-        "the shared index at {server} did not answer in time; it may be busy, so try again shortly"
+        "the Mash service at {server} did not answer in time; it may be busy, so try again shortly"
     ))
 }
 
@@ -170,7 +180,7 @@ async fn response_admitted<T: serde::de::DeserializeOwned + Send + 'static>(
                 .capacity(admission)
                 .acquire()
                 .await
-                .map_err(|_| AppError::shared("shared index HTTP admission is unavailable"))?;
+                .map_err(|_| AppError::shared("Mash service HTTP admission is unavailable"))?;
             admitted = true;
             tracing::Span::current().record("queue_ms", crate::progress::milliseconds(started));
             // Keep transport/retry state off the nested CLI/MCP indexing future.
@@ -190,6 +200,10 @@ async fn response_admitted<T: serde::de::DeserializeOwned + Send + 'static>(
     .await
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "keeps bounded retries and endpoint-specific HTTP error handling together"
+)]
 async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
     mut request: reqwest::RequestBuilder,
     endpoint: Endpoint,
@@ -215,16 +229,17 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
         } else {
             None
         };
-        let response = request.send().await.map_err(|error| {
+        let mut response = request.send().await.map_err(|error| {
             if error.is_timeout() {
                 timed_out(server)
             } else {
                 AppError::shared(format!(
-                    "could not reach the shared index at {server}; check its address and the network"
+                    "could not reach the Mash service at {server}; check its address and the network"
                 ))
             }
         })?;
         tracing::Span::current().record("status", response.status().as_u16());
+        let recognized = query_error::recognize(&mut response).await?;
         let busy = retry && response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE;
         let changed = search && attempts == 0 && response.status() == reqwest::StatusCode::CONFLICT;
         if (busy || changed)
@@ -257,10 +272,15 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
             if status == reqwest::StatusCode::UNAUTHORIZED {
                 return Err(revocation::unauthorized(response).await);
             }
+            if status == reqwest::StatusCode::NOT_FOUND
+                && matches!(endpoint, Endpoint::Attachment | Endpoint::Attachments)
+            {
+                return Err(AppError::not_found("retained attachment is unavailable"));
+            }
             let query = matches!(endpoint, Endpoint::Query);
             if (search || query)
                 && status == reqwest::StatusCode::BAD_REQUEST
-                && let Some(error) = query_error::read(response).await
+                && let Some(error) = recognized
             {
                 return Err(error);
             }
@@ -271,25 +291,25 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
                     408 | 504 => {
                         "shared query exceeded its time budget; narrow the query or choose a smaller node"
                     }
-                    _ => "shared query failed; inspect `mash status --shared`",
+                    _ => "shared query failed; inspect `mash status`",
                 };
                 let mut error = AppError::shared(message);
                 error.error.retryable = matches!(status.as_u16(), 408 | 504);
                 return Err(error);
             }
             let message = match status.as_u16() {
-                409 if search => "shared index changed while searching; retry the search",
+                409 if search => "Mash service changed while searching; retry the search",
                 401 | 403 => {
-                    "shared index authorization failed; check node token and group configuration"
+                    "Mash service authorization failed; check node token and group configuration"
                 }
                 409 => {
-                    "shared index revision or node identity conflict; retry indexing or choose a new node_id"
+                    "Mash service revision or node identity conflict; retry indexing or choose a new node_id"
                 }
-                400 | 413 | 422 => "shared index rejected invalid or oversized data",
+                400 | 413 | 422 => "Mash service rejected invalid or oversized data",
                 503 => {
-                    "shared index service is unavailable or mutation capacity is busy; inspect `mash status --shared` activity for the active node, phase and progress before retrying"
+                    "Mash service service is unavailable or mutation capacity is busy; inspect `mash status` activity for the active node, phase and progress before retrying"
                 }
-                _ => "shared index service is unavailable; retry later",
+                _ => "Mash service service is unavailable; retry later",
             };
             let mut error = AppError::shared(message);
             error.error.retryable = !matches!(status.as_u16(), 400 | 401 | 403 | 413 | 422);
@@ -343,11 +363,11 @@ pub async fn events(config: &SharedConfig) -> Result<reqwest::Response, AppError
     let response = request(config, reqwest::Method::GET, Endpoint::Events)?
         .send()
         .await
-        .map_err(|_| AppError::shared("could not reach the shared index for live changes"))?;
+        .map_err(|_| AppError::shared("could not reach the Mash service for live changes"))?;
     if response.status().is_success() {
         Ok(response)
     } else {
-        Err(AppError::shared("the shared index offers no live changes"))
+        Err(AppError::shared("the Mash service offers no live changes"))
     }
 }
 
@@ -358,7 +378,7 @@ pub async fn catalog(config: &SharedConfig) -> Result<Vec<crate::chat_catalog::C
 pub async fn chat_page(
     config: &SharedConfig,
     input: &protocol::ChatPage,
-) -> Result<Vec<Message>, AppError> {
+) -> Result<protocol::HistoryWindow, AppError> {
     post(config, Endpoint::ChatPage, input).await
 }
 pub async fn view(
@@ -366,7 +386,7 @@ pub async fn view(
     node: &str,
     id: &str,
     context: u32,
-) -> Result<Vec<Message>, AppError> {
+) -> Result<protocol::HistoryWindow, AppError> {
     post(
         config,
         Endpoint::View,
@@ -387,7 +407,7 @@ struct QueryBody<'a> {
     request: &'a crate::silver_query::Request,
 }
 
-/// Run a typed, read-only query against shared silver.
+/// Run a typed, read-only query against canonical history in the service.
 pub async fn query(
     config: &SharedConfig,
     node: Option<&str>,
@@ -410,3 +430,10 @@ pub async fn query_with_token(
 
 #[cfg(test)]
 mod admission_tests;
+
+pub async fn forget(
+    config: &SharedConfig,
+    request: &protocol::Forget,
+) -> Result<protocol::ForgetResult, AppError> {
+    post(config, Endpoint::Forget, request).await
+}

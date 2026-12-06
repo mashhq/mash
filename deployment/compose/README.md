@@ -1,0 +1,211 @@
+# Run Mash with Docker Compose
+
+This stack runs the Mash server, PostgreSQL 17 with TimescaleDB 2.32.2, and
+Qdrant on one computer.
+Mash stores history in PostgreSQL and builds its search index in Qdrant.
+TimescaleDB's Hypercore stores older analytical metadata in column storage.
+PostgreSQL transactions update history and its analytical data
+together.
+The starter configuration enables word search. You can connect the dashboard,
+CLI and agents to the same server.
+
+The pinned database image supports Linux x86-64 and ARM64. Hypercore uses the
+source-available Timescale License, which permits self-hosted internal use
+without a license fee and places conditions on redistribution and hosted
+database services. [Timescale License](https://github.com/timescale/timescaledb/blob/main/tsl/LICENSE-TIMESCALE)
+
+## Prepare the server
+
+Install Docker with Compose. Place a Linux `mash-server` binary matching the
+Docker host's architecture at `deployment/compose/bin/mash-server`.
+For a source build on Linux, run these commands from the repository root.
+
+```bash
+cargo build --locked --release --bin mash-server
+mkdir -p deployment/compose/bin
+cp target/release/mash-server deployment/compose/bin/mash-server
+cd deployment/compose
+cp .env.example .env
+chmod 600 .env
+```
+
+If your build uses `CARGO_TARGET_DIR`, copy the binary from that directory's
+`release` folder instead. This Compose directory builds a local container image
+from that binary.
+
+Run `openssl rand -hex 32` four times and put the results in `.env`, one each
+for `MASH_POSTGRES_PASSWORD`, `MASH_ANALYTICS_POSTGRES_PASSWORD`,
+`MASH_QDRANT_KEY` and `MASH_NODE_TOKEN`.
+Keep the PostgreSQL passwords hexadecimal so they work in the connection URLs.
+The initial machine is named `desktop` in the `personal` group.
+
+PostgreSQL creates a separate `mash_analytics_reader` login when it initializes
+the history volume. The administrator installs TimescaleDB and restricts its
+administrative routines to the writer. Mash grants the reader access to the
+authorized analytical views during its schema setup. Keep its password
+distinct from the main database password. Changing either password in `.env`
+for an existing volume also requires updating that PostgreSQL login's password.
+
+Move an existing PostgreSQL installation through a logical backup and restore
+into a fresh TimescaleDB volume. This image uses Alpine Linux, and a logical
+restore recreates indexes with the destination's collation libraries. The
+initialization script runs when a volume is first created. On an existing
+TimescaleDB installation, run `timescaledb-init.sql` as its administrator
+after creating the analytical reader.
+
+## Start Mash
+
+```bash
+docker compose up --build --wait
+```
+
+When all three services are healthy, Mash is available at
+`http://127.0.0.1:8787`. Subsequent starts use the same command.
+The stack uses up to 6 GiB across its three containers, with two CPU cores
+available to each container. Adjust the limits in `compose.yaml` for your host.
+
+Set `MASH_NODE_TOKEN` in the environment where you run Mash to the value you
+generated in `.env`. On a new computer, run `mash init` in a terminal. Enter
+the service address, group `personal`, machine ID `desktop` and token variable
+`MASH_NODE_TOKEN` when prompted, then review the detected histories.
+
+For an existing Mash configuration, choose to review its settings in
+`mash init`, or add this connection while keeping its agent selections.
+
+```toml
+[server]
+api_url = "http://127.0.0.1:8787"
+group_id = "personal"
+node_id = "desktop"
+token_env = "MASH_NODE_TOKEN"
+```
+
+Setup indexes the selected histories. Run `mash index` to refresh them, then
+`mash dash` to browse your history. The dashboard's
+machine filter shows history from every connected machine or one selected
+machine. Models are installed separately through `mash models install` when
+you enable semantic search.
+
+## Connect another computer
+
+Set `MASH_BIND_ADDRESS` in `.env` to the host's private network address and
+restart the stack. Give each machine its own node identity and bearer token
+in `server.toml`, using the corresponding environment variable in the Compose
+`mash` service. Keep the existing `desktop` identity for the health check, or
+update its group and node headers when renaming that identity.
+Point each client's `[server].api_url` at the private address.
+
+PostgreSQL and Qdrant are attached to the internal `storage` network. Only
+Mash's HTTP port is published. PostgreSQL uses `sslmode=disable` explicitly
+inside that network. An external PostgreSQL connection should use
+`sslmode=verify-full` with a trusted server certificate.
+
+## Data and maintenance
+
+Three named disk volumes retain PostgreSQL history, Qdrant search data and
+Mash's service state. `docker compose down` stops and removes the containers
+while preserving those volumes. `docker compose down --volumes` deletes them
+and their history.
+
+Edit `server.toml` here, then restart Mash with `docker compose restart mash`.
+Startup copies that configuration into the service-state volume, beside the
+enrollment and status files. Added machines and service state survive restarts.
+
+Use `docker compose ps` for health and `docker compose logs mash` for errors.
+For Mash upgrades, back up PostgreSQL and the Mash state volume, replace the
+binary with the intended Linux build, then run `docker compose up --build --wait`.
+Keep database major-version upgrades as a separate, planned operation.
+
+The database image is pinned by digest. For a TimescaleDB upgrade, stop Mash,
+back up the database, follow the extension's supported upgrade path, and start
+PostgreSQL with the intended image. Run `ALTER EXTENSION timescaledb UPDATE`
+as the database administrator, then reapply `timescaledb-init.sql` to restrict
+newly installed extension routines before starting Mash. Record the PostgreSQL
+and TimescaleDB versions with each backup.
+[TimescaleDB upgrades](https://www.tigerdata.com/docs/deploy/self-hosted/upgrades/)
+
+### Back up and restore PostgreSQL
+
+Stop Mash while making a backup of the database and service-state volume.
+Keep the backup files private because they contain your indexed history.
+
+```bash
+docker compose stop mash
+docker compose exec -T postgres pg_dump -U mash -d mash -Fc > mash.dump
+docker compose start mash
+```
+
+Restore into a fresh database using the same PostgreSQL and TimescaleDB
+versions as the backup. The commands below create `mash_restore` in the
+running stack. Leave Mash stopped until you have selected and verified the
+restored database and restored its matching service state.
+
+```bash
+docker compose stop mash
+docker compose exec -T postgres createdb -U mash mash_restore
+docker compose exec -T postgres psql -U mash -d mash_restore -v ON_ERROR_STOP=1 \
+  -c "CREATE EXTENSION IF NOT EXISTS timescaledb VERSION '2.32.2'"
+docker compose exec -T postgres psql -U mash -d mash_restore -v ON_ERROR_STOP=1 \
+  -c 'SELECT timescaledb_pre_restore()'
+docker compose exec -T postgres pg_restore -U mash -d mash_restore \
+  --exit-on-error < mash.dump
+docker compose exec -T postgres psql -U mash -d mash_restore -v ON_ERROR_STOP=1 \
+  -c 'SELECT timescaledb_post_restore()'
+```
+
+Set both database connection URLs in the Compose `mash` service to use
+`/mash_restore?sslmode=disable`, retaining their respective writer and reader
+credentials. Start Mash with `docker compose up --wait` after restoring its
+matching service state.
+
+Run the restore serially. TimescaleDB's restore hooks suspend and resume its
+background work around restoration of its catalogs. The database backup
+includes compressed analytical chunks. Follow Mash's backup guide for the
+service state and rebuilding search from restored history.
+[Mash backup guide](../../docs/backup.md) · [TimescaleDB logical backups](https://www.tigerdata.com/docs/deploy/self-hosted/backup-and-restore/logical-backup)
+
+## Semantic search
+
+Install model assets explicitly on the service host with `mash models install`.
+Each client that searches by meaning also needs its own installed assets.
+Create `compose.override.yaml` beside `compose.yaml`, replacing the host path
+with the installed model directory. Container user 10001 must be able to read
+the directory and its files.
+
+```yaml
+services:
+  mash:
+    volumes:
+      - /absolute/path/to/models:/models:ro
+    command: [--models-dir, /models]
+```
+
+In `server.toml`, set `[views.build] representations = "lexical-and-dense"`.
+To activate that recipe and rebuild retained history, temporarily add
+`--activate-views` and `--replay-views` to the override's `command` list, then
+run `docker compose up --build --wait`. Allow the initial replay to finish.
+Check `docker compose logs mash` and `mash status` for readiness. Increase the
+Mash container's memory limit if the installed model requires more than the
+starter allocation.
+
+After the replay succeeds, remove the two activation flags from the override
+and run `docker compose up --wait` again. Keep `--models-dir` for future
+ingestion. The history remains in PostgreSQL throughout recipe changes.
+
+## Validate this setup
+
+```bash
+uv run --no-project python deployment/compose/test_compose.py
+```
+
+Run the validation command from the repository root. It uses disposable test
+credentials to check the resolved Compose model and configuration without
+starting services.
+
+For disposable startup and restart acceptance with a built server, run
+`bash deployment/compose/smoke.sh /absolute/path/to/mash-server`.
+It uses a unique Compose project and random credentials, checks authentication
+and the analytical schema, runs an analytical query before and after restart,
+then removes its containers and volumes.
+Set `MASH_COMPOSE_ARTIFACTS` to choose where its logs and temporary build files
+are kept. On Xenia, run this script through `agent-test`.

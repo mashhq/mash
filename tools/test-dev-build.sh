@@ -11,7 +11,7 @@ mkdir -p "$scratch/repository/tools" "$scratch/repository/app" "$scratch/reposit
 cp "$repository/tools/build-dev-linux.sh" "$scratch/repository/tools/"
 cp "$repository/justfile" "$scratch/repository/"
 cp "$repository/tools/check_file_lines.py" "$repository/tools/file_growth.py" "$scratch/repository/tools/"
-for helper in generate-history-skill test-dev-api test-systemd-api test-dev-build test-install-shell test-run-ansible test-controller-environment test-ansible test-upgrade-local-index; do
+for helper in generate-history-skill test-dev-api test-systemd-api test-dev-build test-install-shell test-run-ansible test-controller-environment test-ansible; do
     printf '#!/usr/bin/env bash\nexit 0\n' > "$scratch/repository/tools/$helper.sh"
 done
 printf 'printf "controller\\n" >> "$TEST_BUILD_CALLS"\n' > "$scratch/repository/tools/controller-environment.sh"

@@ -17,7 +17,6 @@ export interface ThemeDefinition {
   readonly analysis_presentation?: ThemePresentation;
   readonly name: string;
   readonly collection: string;
-  readonly scope: "local" | "shared";
   readonly analysis: ThemeOptions;
   readonly sql: null;
   readonly parameters: Readonly<Record<string, Scalar>>;
@@ -52,7 +51,6 @@ function parseSavedTheme(value: unknown): SavedTheme {
       analysis_presentation: parseThemePresentation(definition.analysis_presentation),
       name: text(definition.name),
       collection: text(definition.collection),
-      scope: definition.scope === "shared" ? "shared" : "local",
       analysis: parseThemeOptions(definition.analysis),
       sql: null,
       parameters: parseParameters(definition.parameters),
@@ -70,7 +68,6 @@ function parseSavedTheme(value: unknown): SavedTheme {
   };
 }
 export async function themeReportAction(
-  scope: "local" | "shared",
   action:
     | { readonly action: "list" }
     | { readonly action: "get"; readonly id: string }
@@ -82,7 +79,7 @@ export async function themeReportAction(
     | { readonly action: "save"; readonly definition: ThemeDefinition },
   signal: AbortSignal,
 ): Promise<readonly SavedTheme[]> {
-  const response = object(await insightRequest(`reports?scope=${scope}`, signal, action));
+  const response = object(await insightRequest("reports", signal, action));
   return list(response.reports)
     .filter((value) => object(object(value).definition).analysis != null)
     .map(parseSavedTheme);

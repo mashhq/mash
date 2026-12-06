@@ -1,48 +1,24 @@
-//! Explicit model installation and local/shared forgetting.
+//! Explicit model installation and canonical service forgetting.
 use super::models::{ForgetResponse, ModelsInstallResponse};
-use super::publication_config;
+use super::required_shared;
 use crate::AppError;
 use crate::config::ResolvedConfig;
 use crate::semantic::Models;
 use crate::shared;
-use crate::storage::Storage;
 use std::path::Path;
 
 pub(super) async fn forget(
-    database: &Path,
-    models: &Path,
     configuration: &ResolvedConfig,
     id: String,
 ) -> Result<ForgetResponse, AppError> {
-    let _progress = crate::progress::Session;
-    let db = database.to_path_buf();
-    let local_id = id.clone();
-    let mut result = crate::blocking(move || local_forget(&db, local_id)).await?;
-    if result.forgotten
-        && let Err(error) = crate::views::local::build(database, models, configuration, false).await
-    {
-        // Silver and its tombstone are already committed. A later index retries
-        // projection; readers reject the old gold certificate in the meantime.
-        result.local_views_error = Some(error.error.message);
+    if id.trim().is_empty() {
+        return Err(AppError::usage("history ID cannot be empty"));
     }
-    if result.forgotten {
-        // A search that began before the forget may have kept its words again.
-        let _ = std::fs::remove_file(crate::views::qdrant::vocabulary_file(database));
-    }
-    if let Some(config) = publication_config(configuration) {
-        result.shared = Some(
-            shared::publish(
-                database,
-                config,
-                Some(shared::publication::Inference {
-                    local: Some(configuration),
-                    models_dir: models,
-                }),
-            )
-            .await,
-        );
-    }
-    Ok(result)
+    shared::client::forget(
+        required_shared(configuration)?,
+        &shared::protocol::Forget { id, node_id: None },
+    )
+    .await
 }
 
 pub(super) async fn install_models(
@@ -65,39 +41,17 @@ pub(super) async fn install_models(
 }
 
 fn model_install_guidance(configuration: &ResolvedConfig) -> (Option<crate::Action>, &'static str) {
-    if !configuration.loaded {
+    if configuration.loaded {
+        (
+            None,
+            "Query models are installed on this machine. Semantic search also requires models and `representations = \"lexical-and-dense\"` in `[views.build]` on your Mash service. Once the service is ready, pass `--intent related-discussion` to search by meaning. See https://getmash.io/indexing/#enable-semantic-search",
+        )
+    } else {
         (
             Some(crate::Action::Init),
             "Run `mash init` to set up your histories and build search data. After indexing, pass `--intent related-discussion` to search by meaning.",
         )
-    } else if configuration.views.build.dense_enabled() {
-        (
-            Some(crate::Action::Index),
-            "Run `mash index` to refresh search data. Pass `--intent related-discussion` to search by meaning.",
-        )
-    } else {
-        (
-            None,
-            "Your configuration builds word search only. Set `representations = \"lexical-and-dense\"` in `[views.build]` before running `mash index`. See https://getmash.io/indexing/#enable-semantic-search",
-        )
     }
-}
-
-fn local_forget(database_path: &Path, id: String) -> Result<ForgetResponse, AppError> {
-    let mut storage = Storage::open_existing(database_path)?;
-    let forgotten = storage.forget(&id)?;
-    if forgotten {
-        // Kept matching words may include the forgotten text's; searches read
-        // them again rather than keep them on disk. The history is already
-        // forgotten, so a failure here only leaves words that match nothing.
-        let _ = std::fs::remove_file(crate::views::qdrant::vocabulary_file(database_path));
-    }
-    Ok(ForgetResponse {
-        id,
-        forgotten,
-        local_views_error: None,
-        shared: None,
-    })
 }
 
 #[cfg(test)]
@@ -106,20 +60,24 @@ mod tests {
     use crate::{Action, config, views::config::Representations};
 
     #[test]
-    fn model_install_guidance_matches_the_configuration() {
+    fn model_install_guidance_uses_service_owned_representations() {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("config.toml");
         std::fs::write(&path, "version = 1\nproviders = {}\n").unwrap();
         let mut configuration = config::load(Some(&path)).unwrap();
 
         let (action, next) = model_install_guidance(&configuration);
-        assert_eq!(action, Some(Action::Index));
+        assert_eq!(action, None);
         assert!(next.contains("--intent related-discussion"));
+        assert!(next.contains("on your Mash service"));
 
         configuration.views.build.representations = Representations::LexicalOnly;
         let (action, next) = model_install_guidance(&configuration);
         assert_eq!(action, None);
-        assert!(next.contains("`representations = \"lexical-and-dense\"` in `[views.build]`"));
+        assert_eq!(
+            next,
+            model_install_guidance(&config::load(Some(&path)).unwrap()).1
+        );
         assert!(next.contains("#enable-semantic-search"));
 
         configuration.loaded = false;

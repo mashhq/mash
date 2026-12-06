@@ -25,7 +25,6 @@ import Search from "./components/Search.svelte";
 import ServicesView from "./components/ServicesView.svelte";
 import Settings from "./components/Settings.svelte";
 import Setup from "./components/Setup.svelte";
-import SharedServer from "./components/SharedServer.svelte";
 import SignIn from "./components/SignIn.svelte";
 import TopBar from "./components/TopBar.svelte";
 import TranscriptView from "./components/TranscriptView.svelte";
@@ -250,7 +249,6 @@ function skip(event: MouseEvent): void {
         {/if}
       {:else if route.page === "machines"}
         <BrowseTiles field="machine" />
-        <SharedServer joinable placement="tail" />
       {:else if route.page === "machine"}
         {@const id = route.id}
         {#key id}
@@ -272,7 +270,7 @@ function skip(event: MouseEvent): void {
       {:else if route.page === "record"}
         {#key JSON.stringify([route.id, route.node])}<RecordView id={route.id} node={route.node} back={route.back} />{/key}
       {:else if route.page === "chat"}
-        <TranscriptView id={route.id} node={route.node} messageId={route.message} shared={route.shared} />
+        <TranscriptView id={route.id} node={route.node} messageId={route.message} />
       {:else}
         <Missing />
       {/if}

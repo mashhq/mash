@@ -39,12 +39,12 @@ const href = $derived.by(() => {
   const position = reading.positions.find(
     (position) => position.id === chat.id && position.node === chat.machine,
   );
-  return chatHref(chat.id, chat.machine, position?.message ?? "", position?.shared ?? false);
+  return chatHref(chat.id, chat.machine, position?.message ?? "");
 });
 // A right-click offers the chat's own menu (lib/chatMenu.ts).
 const catalogue = createQuery(() => catalogOptions);
 function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
-  const local = onThisMachine(chat, catalogue.data?.localNode, catalogue.data?.sharedOnly ?? false);
+  const local = onThisMachine(chat, catalogue.data?.localNode);
   contextMenu.show(event, chatMenu(chat, href, local));
 }
 </script>

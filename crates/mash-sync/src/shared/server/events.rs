@@ -37,6 +37,19 @@ impl Default for Hub {
 }
 
 impl Hub {
+    pub fn announce_all(&self, identity: &Identity, revision: i64, records: bool) {
+        let _ = self.changes.send((
+            identity.group_id.clone(),
+            NodeChange {
+                node: identity.node_id.clone(),
+                revision,
+                chats: Vec::new(),
+                all: true,
+                records,
+            },
+        ));
+    }
+
     /// Says that `identity` committed `revision`, which changed `chats` and,
     /// when `records` is set, perhaps its memories.
     pub fn announce(

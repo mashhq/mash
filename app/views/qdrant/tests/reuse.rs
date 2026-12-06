@@ -91,15 +91,15 @@ async fn qdrant_empty_projection_publication_preserves_silver_and_removes_search
             messages[0].vector = None;
             messages[0].generation = None;
         }
-        let file = Fixture::upload(&[
-            Event::Start(Fixture::start(i64::try_from(step + 1).unwrap())),
-            Event::Batch(Batch::Chats {
-                records: vec![Fixture::chat()],
-            }),
-            Event::Batch(Batch::Messages { records: messages }),
-            Event::Finish,
-        ]);
-        fixture.server.index(&fixture.identity, file).await.unwrap();
+        let uploads = ingestion::source_uploads(
+            step as u64 * 5 + 1,
+            &format!("scan-{step}"),
+            Fixture::chat(),
+            &messages,
+        );
+        ingest(&fixture.server, &fixture.identity, uploads)
+            .await
+            .unwrap();
         let stored = fixture
             .store
             .api
@@ -114,8 +114,11 @@ async fn qdrant_empty_projection_publication_preserves_silver_and_removes_search
             fixture.search().await.semantic.len(),
             1 + usize::from(visible)
         );
-        let connection = fixture.silver.connect(&fixture.identity).unwrap();
-        let canonical = crate::shared::silver_store::chat_messages(&connection, "thread").unwrap();
+        let canonical = fixture
+            .history
+            .chat_messages(&fixture.identity, "thread")
+            .await
+            .unwrap();
         assert_eq!(canonical.len(), 2);
         assert_eq!(canonical[0].content, "needle canonical retained");
     }

@@ -1,5 +1,5 @@
 // What the dashboard knows about the machines, for the marks drawn beside a
-// machine's name: this dashboard's own service checks and the shared server's
+// machine's name: this dashboard's own service checks and the Mash server's
 // report. Both repeat every minute while a mark is on screen, so what the
 // marks say stays current; every mark shares the same two queries.
 import { createQuery } from "@tanstack/svelte-query";

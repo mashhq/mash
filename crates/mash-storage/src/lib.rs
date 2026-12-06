@@ -1,25 +1,15 @@
-//! Root of the `mash-storage` crate: the silver SQLite index, memory records,
-//! and the search filter, result and catalogue types every layer above shares.
+//! Canonical history, memory and search contracts shared by Mash components.
 //!
 //! An internal crate: its public items are what the rest of the workspace may
 //! use, not a supported API.
 use mash_model::{
-    AppError, ErrorKind, attachments, database_error, message_context, provider, redaction, role,
-    tools,
+    AppError, ErrorKind, attachments, message_context, provider, redaction, role, tools,
 };
-use mash_model::{platform, scratch};
-#[cfg(test)]
-use mash_model::{progress, test_support};
 
-/// The chat model and adapters, with the archive format storage reads and writes.
-pub mod silver {
-    pub use mash_silver::*;
-    pub mod archive;
-}
+/// Canonical chat models and native agent adapters.
+pub use mash_silver as silver;
 
-pub mod analytics;
 pub mod chat_catalog;
-pub mod export;
 pub mod records;
 pub mod search_filter;
 pub mod search_query;
@@ -28,9 +18,8 @@ pub mod silver_query;
 pub mod storage;
 pub mod subagents;
 
-/// Wire types of a publication that storage produces and applies.
+/// Canonical identity and conflict validation.
 pub mod shared {
-    pub mod batches;
     pub mod validation;
 }
 

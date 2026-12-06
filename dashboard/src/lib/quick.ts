@@ -18,8 +18,6 @@ export interface QuickRow {
   readonly chat: ChatSummary;
   readonly messageId: string;
   readonly passage: string;
-  /** Found only by meaning. */
-  readonly byMeaning?: boolean;
 }
 
 /** What a query needs before the panel searches instead of listing recent chats. */
@@ -31,7 +29,7 @@ export function searching(query: string): boolean {
 export function quickRows(
   query: string,
   recent: readonly ChatSummary[],
-  found: readonly (SearchHit & { readonly byMeaning?: boolean })[],
+  found: readonly SearchHit[],
 ): QuickRow[] {
   if (!searching(query))
     return recent.slice(0, QUICK_ROWS).map((chat) => ({ chat, messageId: "", passage: "" }));
@@ -39,7 +37,6 @@ export function quickRows(
     chat: hit.chat,
     messageId: hit.messageId,
     passage: hit.before,
-    ...(hit.byMeaning ? { byMeaning: true } : {}),
   }));
 }
 
@@ -71,15 +68,15 @@ export function rowRoute(row: QuickRow): string {
 
 /**
  * The Memory page's filter for what was saved from a chat, as the chat page
- * builds it: another machine's chat is read from the shared index.
+ * builds it, preserving the originating machine.
  */
-export function chatMemoryParams(
-  chat: { readonly id: string; readonly machine: string },
-  local: boolean,
-): URLSearchParams {
+export function chatMemoryParams(chat: {
+  readonly id: string;
+  readonly machine: string;
+}): URLSearchParams {
   return new URLSearchParams({
     chat: chat.id,
-    ...(local ? {} : { shared: "true", node: chat.machine }),
+    node: chat.machine,
   });
 }
 
@@ -194,16 +191,16 @@ export function quickEmpty(status: Status | undefined): QuickEmpty {
       text: "Mash isn’t set up on this machine yet.",
       action: { label: "Open Mash to set up", route: "#/setup" },
     };
-  if (status.nextStep === "index")
-    return status.watching
-      ? { text: "Mash is reading your chats. They’ll appear here shortly." }
-      : {
-          text: "No chats are indexed yet.",
-          action: { label: "See how to index", route: "#/settings" },
-        };
+  if (status.server?.state !== "ready")
+    return {
+      text: "The Mash server is unavailable.",
+      action: { label: "Check the connection", route: "#/settings" },
+    };
+  if ((status.uploads?.pending_sources ?? 0) > 0 || status.watching)
+    return { text: "Mash is uploading your chats. They’ll appear here shortly." };
   return {
-    text: "No chats yet. Chats appear here after you use a coding agent.",
-    action: { label: "Connect an agent", route: "#/setup" },
+    text: "No chats are indexed yet.",
+    action: { label: "Choose histories to upload", route: "#/setup" },
   };
 }
 
@@ -218,24 +215,20 @@ export interface QuickStatus {
 }
 
 /**
- * What the footer says, from `mash status`. It claims "Up to date" only when
- * search is ready and status names nothing left to do, and "Indexing…" only
- * when a watcher is running, since `index --watch` starts with a full pass.
+ * Service readiness, upload progress and known history counts from `mash status`.
  */
 export function quickStatus(status: Status | undefined, failed: boolean): QuickStatus {
   if (failed) return { tone: "problem", label: "Search unavailable" };
   if (!status) return { tone: "checking", label: "Checking…" };
   if (!status.configuration.loaded) return { tone: "busy", label: "Not set up" };
+  if (status.server?.state !== "ready") return { tone: "problem", label: "Server unavailable" };
+  if (status.uploadError) return { tone: "problem", label: "Upload status unavailable" };
+  if ((status.uploads?.pending_sources ?? 0) > 0)
+    return { tone: "busy", label: "Uploading history…" };
+  if (!status.ready) return { tone: "busy", label: "Search catching up…" };
+  if (status.chats === null) return { tone: "checking", label: "Checking history…" };
   const chats = status.chats === 1 ? "1 chat" : `${status.chats.toLocaleString()} chats`;
-  if (status.ready)
-    return status.nextStep === null
-      ? { tone: "ready", label: `Up to date · ${chats}` }
-      : { tone: "busy", label: `Word search only · ${chats}` };
-  if (status.nextStep === "index")
-    return status.watching
-      ? { tone: "busy", label: "Indexing…" }
-      : { tone: "busy", label: "Not indexed yet" };
-  return { tone: "problem", label: "Search unavailable" };
+  return { tone: "ready", label: `Ready · ${chats}` };
 }
 
 /**

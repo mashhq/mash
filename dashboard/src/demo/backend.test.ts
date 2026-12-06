@@ -107,7 +107,7 @@ describe("the demo answers in the shapes mash dash sends", () => {
     const hits = parseSearch(body("/api/search", `?${query}`), localMachine).hits;
     expect(hits.map((hit) => hit.messageId)).toEqual(["mobile-keychain-follow-up-1"]);
     const followUpPage = parseMessages(
-      body("/api/view", "?id=mobile-keychain-follow-up-1&shared=workstation&context=25"),
+      body("/api/view", "?id=mobile-keychain-follow-up-1&node=workstation&context=25"),
     );
     const recap = followUpPage.messages.find(
       (message) => message.id === "mobile-keychain-follow-up-1",
@@ -189,30 +189,30 @@ describe("the demo answers in the shapes mash dash sends", () => {
   });
 
   it("lists memories that quote a message which exists", () => {
-    const page = parseRecordPage(body("/api/records", "?shared=true"));
+    const page = parseRecordPage(body("/api/records", ""));
     expect(page.records).toHaveLength(records.length);
     for (const entry of records) {
       const chat = chats.find((candidate) => candidate.id === entry.source.chat);
       expect(chat?.messages[entry.source.message]?.content, entry.id).toContain(entry.source.quote);
       expect(parseRecord(body("/api/record", `?id=${entry.id}&link_offset=0`)).id).toBe(entry.id);
     }
-    expect(
-      parseRecordPage(body("/api/records", "?kind=decision&shared=true")).records,
-    ).toHaveLength(records.filter((entry) => entry.kind === "decision").length);
+    expect(parseRecordPage(body("/api/records", "?kind=decision")).records).toHaveLength(
+      records.filter((entry) => entry.kind === "decision").length,
+    );
   });
 
-  it("keeps this machine's memories apart from the shared server's", () => {
+  it("filters server memories by their source machine", () => {
     const savedOn = (id: string) =>
       chats.find((chat) => chat.id === records.find((entry) => entry.id === id)?.source.chat)
         ?.machine;
-    const local = parseRecordPage(body("/api/records")).records;
+    const local = parseRecordPage(body("/api/records", `?node=${localMachine}`)).records;
     expect(local.length).toBeGreaterThan(0);
     expect(local.length).toBeLessThan(records.length);
     for (const entry of local) {
-      expect(entry.node).toBe("");
+      expect(entry.node).toBe(localMachine);
       expect(savedOn(entry.id)).toBe(localMachine);
     }
-    const workstation = parseRecordPage(body("/api/records", "?shared=true&node=workstation"));
+    const workstation = parseRecordPage(body("/api/records", "?node=workstation"));
     expect(workstation.records.length).toBeGreaterThan(0);
     for (const entry of workstation.records) expect(entry.node).toBe("workstation");
   });
@@ -241,5 +241,20 @@ describe("the demo answers in the shapes mash dash sends", () => {
     expect(respond("/api/services/fleet/jobs", "POST", now).status).toBe(403);
     expect(get("/api/console/call?name=search").status).toBe(403);
     expect(get("/api/elsewhere").status).toBe(404);
+  });
+
+  it("offers the service query and archive tool schemas in the demo console", () => {
+    const catalogue = parseConsole(body("/api/console/tools"));
+    const query = catalogue.tools.find((tool) => tool.name === "query_silver");
+    expect(query?.about).toContain("PostgreSQL SELECT");
+    expect(query?.params.map((parameter) => parameter.name)).toEqual([
+      "limit",
+      "node",
+      "request",
+      "sql",
+    ]);
+    const archive = catalogue.tools.find((tool) => tool.name === "import_silver");
+    expect(archive?.about).toContain("machine");
+    expect(archive?.readOnly).toBe(false);
   });
 });

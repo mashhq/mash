@@ -72,7 +72,7 @@ async fn open_in(
     State(state): State<Arc<Dash>>,
     axum::extract::Query(params): axum::extract::Query<OpenInParams>,
 ) -> Response {
-    let link = if state.loopback && !state.shared_only {
+    let link = if state.loopback {
         find(params).await
     } else {
         None

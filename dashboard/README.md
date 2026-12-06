@@ -13,16 +13,16 @@ made-up data: the theme's roles, the kit's controls and the building blocks
 (see "Storybook" in the same file). A new or changed component ships with
 its story.
 
-The dashboard reads real local and shared silver through the typed application
-core. Search uses the existing combined search operation. It never indexes,
-downloads models, or writes history. Shared catalogue and transcript pages need
-the shared service built from this version; an unavailable service produces a
-visible partial-history warning rather than hiding local chats.
+The dashboard reads canonical history through the typed application core and
+the authenticated Mash service. PostgreSQL stores history and Qdrant supplies
+search. Setup can launch a separate `mash index` process using this machine's
+configured histories. Service failures surface in the affected page, while
+already displayed transcript text remains available.
 
 ## Refresh and reading behavior
 
 - TanStack Query shares the catalogue between screens. One Server-Sent Events
-  stream per tab (`/api/events`, `src/lib/live.ts`) says when the local index
+  stream per tab (`/api/events`, `src/lib/live.ts`) says when service history
   changed; the catalogue then rereads itself, at most once every five seconds. Counts describe
   indexed chats, not machine connectivity. The newest 10,000 chats are retained;
   a warning identifies incomplete counts and filter choices at that bound.
@@ -76,20 +76,47 @@ layer so these utilities can style a button. Layout is still plain CSS.
 
 ## Verification
 
-Run `pnpm run lint`, `pnpm run check`, `pnpm run test`, and `pnpm run build`.
+Run `just dashboard-check` from the repository root for lint, unused-code,
+type, unit-test and production-build checks.
 `pnpm run test:browser` additionally exercises the UI against intercepted API
 responses in Chromium: refresh, stable reading, explicit search, source routing,
 sanitization and error recovery. Install the matching Playwright Chromium binary
 explicitly if it is unavailable. On Xenia run browser tests through `agent-test`.
 Browser artifacts go to the sibling `mash-artifacts/dashboard-browser` directory.
 
-Rust regressions cover local HTTP guards, catalogue merge/fallback, and parity
-between local and shared silver paging. The ignored
-`qdrant_dashboard_catalog_and_pages_preserve_group_scope` test verifies the
-authenticated shared endpoints against a disposable Qdrant-backed service.
-These are read-only additions: publication, writer admission, acknowledgement,
-crash recovery and certification ordering are unchanged, so no protocol model
-change is needed.
+### Actual service acceptance
+
+`just dashboard-service-browser` runs desktop Chromium and phone WebKit against
+real `mash-server` and `mash dash` processes. Build the dashboard into the CLI,
+install Mash Insights for charts and install both matching Playwright browser engines. Supply
+the test binaries and disposable backend connections in the environment.
+
+```bash
+export MASH_TEST_CLI_BINARY=/absolute/path/to/mash
+export MASH_TEST_SERVER_BINARY=/absolute/path/to/mash-server
+export MASH_TEST_INSIGHTS_EXECUTABLE=/absolute/path/to/mash-insights
+export MASH_TEST_POSTGRES_URL=postgres://OWNER:PASSWORD@127.0.0.1:5432/browser_test
+export MASH_TEST_ANALYTICS_POSTGRES_URL=postgres://mash_analytics_reader:PASSWORD@127.0.0.1:5432/browser_test
+export MASH_TEST_QDRANT_URL=http://127.0.0.1:6333
+export MASH_TEST_QDRANT_GRPC_URL=http://127.0.0.1:6334
+export MASH_BROWSER_ARTIFACTS=/absolute/path/to/mash-artifacts/dashboard-service-browser
+just dashboard-service-browser
+```
+
+Use a dedicated disposable PostgreSQL database with the restricted analytical
+reader configured through the [Compose setup](../deployment/compose/README.md). The fixture
+creates unique groups, made-up Claude histories and isolated client files. It
+keeps those small groups for inspection in the disposable backends and stops
+its own processes on completion. Existing services and previews remain available.
+Process logs, configurations, failure traces and screenshots go into the
+artifact directory. The checks cover setup and ingestion, machine filters,
+word search, transcripts, attachments, memory evidence, PostgreSQL analytical
+charts, a stopped service and live transcript refresh after restart.
+
+Rust regressions additionally cover HTTP guards, canonical paging, group
+isolation and native ingestion. This browser fixture exercises the existing
+restart and event-relay protocols. Its setup-summary correction changes
+presentation after child-process completion, so it adds no protocol ordering.
 
 Remaining dashboard work is tracked in `mash-twg6`: revision/ETag-based refresh
 instead of polling bodies, whole-chat change detection, native branch/subagent

@@ -36,7 +36,7 @@ async fn answer<T: DeserializeOwned>(
     let status = response.status();
     let bytes = response.bytes().await.map_err(|_| {
         AppError::shared(format!(
-            "could not reach the shared index at {}",
+            "could not reach the Mash service at {}",
             config.api_url
         ))
     })?;
@@ -67,7 +67,7 @@ async fn answer<T: DeserializeOwned>(
 
 fn unreachable(config: &SharedConfig) -> AppError {
     AppError::shared(format!(
-        "could not reach the shared index at {}; check its address and the network",
+        "could not reach the Mash service at {}; check its address and the network",
         config.api_url
     ))
 }

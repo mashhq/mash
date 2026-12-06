@@ -36,30 +36,24 @@ pub(crate) enum Answer {
     Recording { recording: bool, path: String },
 }
 
-fn database(cli: &Cli) -> PathBuf {
-    cli.db
-        .clone()
-        .unwrap_or_else(crate::core::default_database_path)
-}
-
 /// Run a `mash usage` command.
 pub(super) fn run(cli: &Cli, command: &UsageCommand) -> Result<Response, AppError> {
-    let database = database(cli);
+    let configuration = cli.paths().configuration()?;
     let answer = match command {
         UsageCommand::Clear { yes } => {
             if !yes && !confirm_clear()? {
                 return Ok(Response::Usage(Answer::Cleared { deleted: 0 }));
             }
             Answer::Cleared {
-                deleted: usage::clear(&database)?,
+                deleted: usage::clear(&configuration)?,
             }
         }
         UsageCommand::On | UsageCommand::Off => {
             let on = matches!(command, UsageCommand::On);
-            usage::set_enabled(&database, on)?;
+            usage::set_enabled(&configuration, on)?;
             Answer::Recording {
-                recording: usage::enabled(&database)?,
-                path: usage::path_for(&database).display().to_string(),
+                recording: usage::enabled(&configuration)?,
+                path: usage::path_for(&configuration).display().to_string(),
             }
         }
     };
@@ -84,13 +78,13 @@ fn confirm_clear() -> Result<bool, AppError> {
 /// lives.
 pub(crate) struct Pending {
     started: Started,
-    database: PathBuf,
+    configuration: PathBuf,
     tool: String,
     arguments: serde_json::Value,
 }
 
 /// Start recording the command `arguments` names, unless it is a server
-/// (`mcp`, `dash`) or `usage` itself, or does not parse.
+/// (`mcp`, `dash`), `usage` itself, `uninstall`, or does not parse.
 pub(crate) fn start(arguments: &[OsString]) -> Option<Pending> {
     let started = Started::now();
     let mut command = Cli::command();
@@ -111,17 +105,18 @@ pub(crate) fn start(arguments: &[OsString]) -> Option<Pending> {
     }
     if matches!(
         names.first().map(String::as_str),
-        Some("mcp" | "dash" | "usage")
+        Some("mcp" | "dash" | "usage" | "uninstall")
     ) {
         return None;
     }
-    let database = matches
-        .get_one::<PathBuf>("db")
+    let configuration = matches
+        .get_one::<PathBuf>("config")
         .cloned()
-        .unwrap_or_else(crate::core::default_database_path);
+        .map_or_else(crate::config::default_path, Ok)
+        .ok()?;
     Some(Pending {
         started,
-        database,
+        configuration,
         tool: names.join(" "),
         arguments: serde_json::Value::Object(fields),
     })
@@ -183,6 +178,6 @@ impl Pending {
             Ok(_) => {}
             Err(error) => call.fail(error),
         }
-        usage::record(&self.database, call);
+        usage::record(&self.configuration, call);
     }
 }

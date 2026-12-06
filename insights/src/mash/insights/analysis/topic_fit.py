@@ -269,7 +269,7 @@ def topics(
         },
         coverage=coverage,
         provenance=details,
-        warnings=notices,
+        warnings=prepared.warnings + notices,
         score_kind=(
             "cosine_similarity"
             if options.controls.categories

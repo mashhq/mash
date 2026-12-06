@@ -21,7 +21,7 @@ from mash.insights.reports import Definition, ReportStore, refresh_report
 
 
 @pytest.fixture
-def topics(snapshot):
+def topics(dataset):
     members = [
         Member(
             ref=UnitRef(source_id="laptop", chat_id="project-chat", turn_id=str(i)),
@@ -61,8 +61,8 @@ def topics(snapshot):
         ),
         provenance=AnalysisProvenance(
             operation="topics",
-            snapshot_id=snapshot.snapshot_id,
-            sources=snapshot.sources,
+            source_revision=dataset.source_revision,
+            sources=dataset.sources,
             executed_at="2026-12-05T00:00:00Z",
             run_id="run-1",
             request=options,
@@ -265,7 +265,9 @@ def test_range_chart_exports_and_validation(topics, tmp_path):
         table.chart(kind="range_bar", x="start", x_end="end", y="unit_count")
 
 
-def test_sdk_category_prepare_and_report_refresh(corpus, monkeypatch, tmp_path):
+def test_sdk_category_prepare_and_report_refresh(
+    corpus, monkeypatch, tmp_path, analysis_session
+):
     monkeypatch.setattr(
         "mash.insights.analysis.runtime.embed",
         lambda prepared, **kwargs: batch(prepared),
@@ -278,7 +280,7 @@ def test_sdk_category_prepare_and_report_refresh(corpus, monkeypatch, tmp_path):
     )
     store = ReportStore(tmp_path)
     report = store.save(Definition(name="Timeline", analysis=options))
-    with insights.connect(snapshot=corpus) as session:
+    with analysis_session(dataset=corpus) as session:
         timeline = session.project_timeline(
             unit="chat", controls=category_controls(), interval="day"
         )
@@ -293,9 +295,11 @@ def test_sdk_category_prepare_and_report_refresh(corpus, monkeypatch, tmp_path):
         AnalysisOptions(action="prepare", timeline=insights.TimelineOptions())
 
 
-def test_sdk_timeline_preserves_explicit_limits_and_topics_defaults(corpus):
+def test_sdk_timeline_preserves_explicit_limits_and_topics_defaults(
+    corpus, analysis_session
+):
     limits = insights.AnalysisLimits(max_response_bytes=2_000_000)
-    with insights.connect(snapshot=corpus) as session:
+    with analysis_session(dataset=corpus) as session:
         timeline = session.project_timeline(unit="chat", topic_count=2, limits=limits)
         topics = session.topics(unit="chat", topic_count=2)
     assert timeline.provenance.request.limits == limits

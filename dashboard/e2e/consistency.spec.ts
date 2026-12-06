@@ -167,22 +167,22 @@ test("the overview greets the reader and its chat rows name the agent, machine a
     await expect(row.locator(`.oc-m [data-place="${kind}"]`)).toHaveCount(1);
 });
 
-test("memory follows the viewing switcher, which names this machine once", async ({ page }) => {
+test("memory follows the machine filter, which names this machine once", async ({ page }) => {
   const requests = await mockDashboard(page);
   await page.goto("/#/records?");
   const switcher = page.locator("#top .vw-b");
   await switcher.click();
-  const menu = page.getByRole("menu", { name: "Show chats and memory from" });
+  const menu = page.getByRole("menu", { name: "Show history from" });
   await expect(menu.getByRole("menuitemradio")).toHaveText([
-    /^\s*This machine · laptop/,
     /^\s*All machines/,
+    /^\s*laptopthis machine/,
     /^\s*workstation/,
   ]);
   await menu.getByRole("menuitemradio", { name: /^\s*workstation/ }).click();
   await expect(page).toHaveURL(/scope=node%3Aworkstation/);
   await expect.poll(() => requests.at(-1)?.searchParams.get("node")).toBe("workstation");
-  expect(requests.at(-1)?.searchParams.get("shared")).toBe("true");
-  await expect(page.getByRole("main").getByText("workstation · published copy")).toBeVisible();
+  expect(requests.at(-1)?.searchParams.get("shared")).toBeNull();
+  await expect(page.getByRole("main").getByText("workstation", { exact: true })).toBeVisible();
 });
 
 test("a memory shows its project and dates as the lists do and explains how to confirm it", async ({

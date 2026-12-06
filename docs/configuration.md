@@ -2,7 +2,7 @@
 
 `mash init` creates the configuration file. Run `mash status` to see its
 location, or select another file with `mash --config PATH status`. The file
-must be TOML. A single machine needs only this:
+must be TOML. Configure its provider roots and service connection.
 
 ```toml
 version = 1
@@ -15,11 +15,17 @@ roots = ["/home/you/.claude/projects"]
 
 [index]
 since_days = 90
-destination = "local"
+
+[server]
+api_url = "http://127.0.0.1:8787"
+group_id = "personal"
+node_id = "desktop"
+token_env = "MASH_NODE_TOKEN"
 ```
 
-To choose which histories Mash reads, how far back it looks, or whether it
-shares to an existing server, [change dashboard settings](dashboard-settings.md).
+Set `MASH_NODE_TOKEN` to the machine credential created during
+[service setup](local-search.md). To choose which histories Mash reads and
+how far back it looks, [change dashboard settings](dashboard-settings.md).
 To make those choices in a terminal, run `mash init` and choose
 **Customize setup**. The wizard
 preserves your other settings and keeps the previous file as a backup; comments
@@ -69,15 +75,16 @@ alone does not create dense search data.
 
 ## Local embeddings
 
-Semantic search uses the all-MiniLM-L6-v2 model (384 dimensions) for local and
-shared search. Indexing and search never download models; run
+Semantic search uses the all-MiniLM-L6-v2 model (384 dimensions). Install it
+on the service host for indexing and on clients for query embeddings. Run
 `mash models install` for the embedding and reranking models. See
 [model setup](indexing.md#enable-semantic-search). A server needs the model
-assets to rebuild shared views from saved history.
+assets to rebuild search data from retained history.
 
 ## Embedding inference
 
-Indexing uses the fastest engine available to it, in this order:
+The service owns indexing inference. Its `[embeddings]` settings belong in
+`server.toml`. Query embeddings run on each client. The available engines are
 
 1. On an Apple Silicon Mac, Core ML, inside Mash. This is the default there
    and needs no setting.
@@ -102,8 +109,8 @@ This sends prepared searchable text to the worker, which may contain sensitive
 conversation content. The worker gets no database access. Search-query
 embeddings stay local, so semantic search still needs `mash models install`.
 
-- Set the variable named by `token_env` in every process that runs
-  `mash index`, including watchers. Use a Modal proxy token in
+- Set the variable named by `token_env` in the Mash service environment.
+  Use a Modal proxy token in
   `TOKEN_ID.TOKEN_SECRET` form, not your Modal account API key. The value is
   never written to configuration or status.
 - `url` must be HTTPS unless the worker is on loopback.
@@ -132,9 +139,8 @@ local_below = 256
 Batches with fewer new texts than this use the local model, which needs
 `mash models install`; larger ones, such as a first index, go to the worker.
 Both produce the same vectors. The maximum is 1024; without the key, every
-batch goes to the worker. Each `mash index` result reports the texts the worker
-embedded (`remote_inferences`, out of `model_inferences`) and its request time
-(`remote_milliseconds`).
+batch goes to the worker. Inspect service activity and tracing for its inference
+work and failures.
 
 ## The dashboard assistant
 
@@ -180,10 +186,12 @@ is never retried.
 
 ## GPU embedding on Windows
 
-On Windows, Mash embeds on your GPU while indexing, through DirectML. It works
+When the embedding process runs natively on Windows, it can use DirectML. It works
 with any DirectX 12 graphics card (NVIDIA, AMD or Intel), needs nothing
 installed beyond the card's normal driver, and is on without any setting. It
-has been measured on one machine so far. To keep indexing on the CPU:
+has been measured on one machine so far. The default Compose service runs in
+Linux and uses its configured CPU or remote-worker engine. To keep native
+Windows embedding on the CPU, configure the process doing inference.
 
 ```toml
 [embeddings]
@@ -194,12 +202,9 @@ accelerated = false
 - Run `mash models install` once after upgrading, so the model the GPU runs is
   present; it adds about 90 MB to the download on Windows. Until then Mash
   embeds on the CPU and says so.
-- `mash index` reports `"embedding_engine": "directml"` when the GPU did the
-  work. When Mash cannot use a GPU, it decides so before indexing starts,
-  embeds on the CPU, and reports `"embedding_engine": "cpu"` with the reason
-  in `embedding_fallback`. A machine with no graphics card, such as most
-  virtual machines, reports this on every index; `accelerated = false` stops
-  the attempt and the report.
+- When the embedding engine cannot use a GPU, it chooses CPU before model
+  work starts and reports its fallback reason. `accelerated = false` skips
+  that GPU attempt.
 - In one test on a Tesla T4, indexing embedded about 90 messages
   a second, where the same machine's four CPU cores managed about 17. A weak
   integrated GPU may be slower than your CPU; if indexing got slower, turn it
@@ -306,32 +311,22 @@ setup-time cutoff in Unix milliseconds; it does not schedule work. Historical
 chats are reviewed only during an explicitly requested
 [memory backfill](records.md#backfill-earlier-memory).
 
-## Local Qdrant
+<span id="local-qdrant"></span>
 
-The defaults are HTTP port 6333 and gRPC port 6334 on localhost. For a service
-at another address, edit:
+## Service storage and search
 
-```toml
-[qdrant]
-url = "http://127.0.0.1:6333"
-grpc_url = "http://127.0.0.1:6334"
-memory = "durable"
-# api_key_env = "MASH_LOCAL_QDRANT_KEY"
-```
+The service's strict TOML configuration names the environment variables for
+its PostgreSQL writer connection, restricted analytical reader connection,
+Qdrant HTTP/gRPC endpoints and Qdrant API key. Both Qdrant endpoints must
+reach the same instance. Clients hold only their Mash service credential.
 
-Both endpoints must reach the same Qdrant 1.20+ instance. If an API key is
-required, put it in the named environment variable, not in the URL.
-
-`mash qdrant install` serves the ports configured here, so set them before
-running it, or run it again after changing them. It accepts only plain `http`
-addresses on this machine without `api_key_env`; any other endpoint is a
-service you run yourself.
+The Compose stack supplies these settings and persistent volumes. Change
+the service's search recipe in `server.toml`, then explicitly activate it
+and replay retained history when required.
+[Compose configuration and maintenance](../deployment/compose/README.md)
 
 ## Share across your machines
 
-A local-only setup needs no `[shared]` table. To publish as well, follow
-[multi-machine setup](shared-index.md), add its connection settings, and set
-`[index] destination = "both"`.
-
-Each machine publishes its own indexed history. Use a different node ID and
-token on each machine, with the same group ID and server URL.
+Use the `[server]` connection shown above on every machine. Give each one
+its own node ID and token, with the same group ID and service URL.
+[Connect multiple machines](shared-index.md)

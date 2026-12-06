@@ -3,12 +3,10 @@
 //! ran against, and for a search what `--diagnostics` would report. Also
 //! owns stage capture, which diagnostics and the trace share.
 use std::future::Future;
-use std::path::Path;
 use std::time::Instant;
 
 use super::{Operation, Response};
 use crate::AppError;
-use crate::config::ResolvedConfig;
 use crate::observability::retrieval::Capture;
 use crate::usage::{Trace, trace};
 
@@ -44,6 +42,15 @@ pub(super) fn begin(operation: &Operation, started: Instant) -> Observation {
 /// not ask for them: the trace keeps them, and the answer goes out without.
 pub(super) fn keeps_diagnostics() -> bool {
     Trace::current().is_some()
+}
+
+pub(super) fn context(configuration: &crate::config::ResolvedConfig) {
+    if let Some(trace) = Trace::current() {
+        trace.note(|details| {
+            details.node = trace::node(configuration);
+            details.settings = Some(trace::settings(configuration));
+        });
+    }
 }
 
 impl Observation {
@@ -87,25 +94,6 @@ impl Observation {
     }
 }
 
-/// Note the machine, the settings and the index a call runs against.
-pub(super) async fn context(configuration: &ResolvedConfig, database: &Path) {
-    let Some(trace) = Trace::current() else {
-        return;
-    };
-    let node = trace::node(configuration);
-    let settings = trace::settings(configuration);
-    let database = database.to_path_buf();
-    let index = crate::blocking(move || Ok(trace::index_state(&database)))
-        .await
-        .ok()
-        .flatten();
-    trace.note(|details| {
-        details.node = node;
-        details.settings = Some(settings);
-        details.index = index;
-    });
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,7 +102,6 @@ mod tests {
 
     fn search(diagnostics: bool) -> Operation {
         Operation::Search {
-            shared_vector_search: None,
             query: "needle".into(),
             intent: None,
             limit: None,
@@ -122,10 +109,9 @@ mod tests {
             unit: None,
             fusion: crate::views::config::FusionOverrides::default(),
             ranking: None,
+            vector_search: None,
             diagnostics,
             filters: Box::default(),
-            shared: false,
-            local: true,
         }
     }
 

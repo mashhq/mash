@@ -138,11 +138,13 @@ jobs:
     services:
       qdrant:
         image: qdrant/qdrant:v1.20.0
+        options: --memory 1g --cpus 2
         ports:
           - 6333:6333
           - 6334:6334
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - uses: ./.github/actions/test-postgres
       - uses: ./.github/actions/rust-toolchain
       # Saved on main by queue-caches.yml, as is what the compiler cache holds.
       - name: Restore Cargo cache
@@ -189,10 +191,19 @@ jobs:
           bash tools/generate-history-skill.sh --check
           cargo nextest run --profile ci --locked --lib -E 'test(history_skill_)' --no-tests fail
       - run: cargo nextest run --profile ci
+      - name: Verify native ingestion against PostgreSQL and Qdrant
+        run: >-
+          cargo nextest run -p mash-app --lib --profile ci --run-ignored only
+          --no-tests fail -j 2
+          -E 'test(native_postgres_) or test(qdrant_partial_index_result)'
+      - name: Verify PostgreSQL storage, archives and analytical authorization
+        run: >-
+          cargo nextest run -p mash-sync --lib --profile ci --run-ignored only
+          --no-tests fail -j 1 -E 'test(postgres_)'
       - run: cargo test --doc
       - run: sccache --show-stats
 
-  # Formatting, lints and the generated SQLite queries. Clippy shares nothing
+  # Formatting and lints. Clippy shares nothing
   # it compiles with the builds and tests, so it runs beside them.
   lint:
     needs: changes
@@ -218,25 +229,6 @@ jobs:
         with:
           version: v0.16.0
       - run: cargo fmt --check
-      # The task runner, at the version and checksum tools/install-just.sh pins.
-      - name: Install pinned just
-        run: |
-          bash tools/install-just.sh "$RUNNER_TEMP/just"
-          echo "$RUNNER_TEMP/just" >> "$GITHUB_PATH"
-      - name: Install pinned sqlc release
-        run: |
-          mkdir -p "$RUNNER_TEMP/mash-sqlc"
-          curl --fail --location --silent --show-error --retry 3 \
-            https://github.com/sqlc-dev/sqlc/releases/download/v1.31.1/sqlc_1.31.1_linux_amd64.tar.gz \
-            --output "$RUNNER_TEMP/mash-sqlc/sqlc.tar.gz"
-          printf '%s  %s\n' \
-            497ae4fcdfa64c5b0c311ffe4c2bd991e43991e82e5367792ed78bc2dca27354 \
-            "$RUNNER_TEMP/mash-sqlc/sqlc.tar.gz" | sha256sum --check
-          tar --no-same-owner -xzf "$RUNNER_TEMP/mash-sqlc/sqlc.tar.gz" -C "$RUNNER_TEMP/mash-sqlc"
-          echo "$RUNNER_TEMP/mash-sqlc" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/mash-sqlc/sqlc" version
-      - name: Verify generated SQLite queries
-        run: just check-generated
       - run: cargo clippy --all-targets -- -D warnings
       - run: sccache --show-stats
 
@@ -254,11 +246,13 @@ jobs:
     services:
       qdrant:
         image: qdrant/qdrant:v1.20.0
+        options: --memory 1g --cpus 2
         ports:
           - 6333:6333
           - 6334:6334
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - uses: ./.github/actions/test-postgres
       - uses: ./.github/actions/rust-toolchain
       # Saved on main by queue-caches.yml, as is what the compiler cache holds.
       - name: Restore Cargo cache
@@ -279,10 +273,12 @@ jobs:
         with:
           tool: nextest
           fallback: none
-      # The deployment probe at the end starts this program; the tests before
-      # it compile what they need themselves.
-      - name: Build CLI for the deployment probe
+      - name: Build CLI and service for acceptance tests
         run: cargo build --locked --bin mash --bin mash-server
+      - name: Preload owned database recovery fixtures
+        run: |
+          docker pull timescale/timescaledb:2.32.2-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc
+          docker pull qdrant/qdrant:v1.20.0
       - name: Configure explicit test model directory
         run: echo "MASH_TEST_MODELS_DIR=$RUNNER_TEMP/mash-test-models" >> "$GITHUB_ENV"
       - name: Restore installed test models
@@ -296,27 +292,20 @@ jobs:
         run: |
           printf 'version = 1\n[providers]\n' > "$RUNNER_TEMP/mash-model-install.toml"
           cargo run --locked -- --config "$RUNNER_TEMP/mash-model-install.toml" --models-dir "$MASH_TEST_MODELS_DIR" models install
-      - name: Verify real embedding, reranking, hybrid search and parallel retrieval
+      - name: Verify real embedding, reranking and native provider retrieval
         run: >-
           cargo nextest run --profile ci --run-ignored only --no-tests fail -j 2
-          -E 'test(cli_forwards_shared_vector_overrides) or test(mcp_protocol_forwards_vector_overrides) or test(real_models_index_and_run_hybrid_search) or test(real_models_mcp_) or test(real_models_shared_context_failure) or test(real_models_thread_discovery_and_scoped_messages) or test(real_model_length_aware_batches_preserve_quantized_vectors) or test(query_focused_reranking_preserves_paraphrases_and_reveals_late_evidence) or test(small_rerank_batches_preserve_scores_and_document_indices) or test(cached_local_models_preserve_results_and_validate_changed_assets) or test(merged_search_requests_shared_candidates_while_local_sqlite_is_blocked) or test(labeled_synthetic_relevance_matrix)'
-      # The Qdrant tests run in `rust`'s main nextest step, against that job's
-      # Qdrant service; these are the ones that also need the installed models.
-      - name: Verify Qdrant search that also needs the installed models
-        run: >-
-          cargo nextest run --profile ci --run-ignored only --no-tests fail -j 2
-          -E '(test(exact_mcp_search_bypasses_model_permits) or test(sdk_search_pages_continue) or test(sdk_compact_and_extended_output) or test(sdk_decision_workflow) or test(exact_core_shared_and_fallback) or test(local_candidates_use_the_shared_query_vector) or test(local_rich_filters_apply_before) or test(local_message_candidates_intersect) or test(lexical_views_rebuild_streams_mcp_progress)) or (test(qdrant)) or (test(status_with_completed_embeddings) or test(current_views_readiness) or test(exact_status_uses_lexical_certification) or test(status_with_completed_context_only) or test(explicit_empty_index_reports_ready) or test(export_imports_history_offline) or test(users_only_cli_index) or test(lexical_only_cli_indexes) or test(index_without_pending_embeddings) or test(incomplete_index_progress) or test(rejected_source_preserves_cli) or test(init_configures_registers_and_indexes) or test(local_destination_never_publishes)) or (test(exact_cli_thread_excerpts) or test(cli_search_pages_partition) or test(exact_cli_search_needs_no_models) or test(exact_search_requires_every_word_and_explains_an_empty_result) or test(cli_masks_archived_credentials) or test(output_redaction_can_be_turned_off) or test(private_spans_never_reach_silver) or test(core_retrieves_native_cursor_threads))'
-      - name: Verify Qdrant restart and snapshot restoration
+          -E 'test(real_models) or test(real_model_) or test(core_retrieves_native_) or test(core_indexes_searches_and_views_native_opencode_threads) or test(query_focused_reranking_preserves_paraphrases_and_reveals_late_evidence) or test(small_rerank_batches_preserve_scores_and_document_indices) or test(cached_local_models_preserve_results_and_validate_changed_assets) or test(labeled_synthetic_relevance_matrix)'
+      - name: Verify PostgreSQL service HTTP and database recovery contracts
         env:
           MASH_TEST_RESTART_OWNER: ${{ github.run_id }}-${{ github.run_attempt }}-restart
         run: |
-          cargo build --locked --bin mash --bin mash-server
           MASH_TEST_SERVER_BINARY="$PWD/target/debug/mash-server" \
-            cargo nextest run --profile ci --run-ignored only --no-tests fail -j 1 \
-              -E 'test(shared_backend_persisted_restart_contract) or test(shared_backend_snapshot_restore_preserves_silver_views_and_revision_guards) or test(shared_views_lost_without_backup_is_replayed_from_shared_silver)'
+            cargo nextest run -p mash-server --features test-support --test service_contract --profile ci \
+              --run-ignored all --no-tests fail -j 2
       - name: Verify direct deployment probe and explicit refresh
         run: |
-          MASH_TEST_CLI_BINARY="$PWD/target/debug/mash" \
+          python3 .github/scripts/fleet-probe-smoke.py target/debug/mash \
             cargo nextest run -p mash-fleet --profile ci --run-ignored only --no-tests fail \
               -E 'test(probe_checks_without_ingestion_and_refreshes_only_when_requested)'
       - name: Clean owned restart fixtures after test failure or timeout

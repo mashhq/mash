@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING
 
 from .errors import AnalyticsError
@@ -13,6 +14,39 @@ from .wordcloud import validate_wordcloud
 if TYPE_CHECKING:
     from .models import ChartSpec
     from .result import QueryResult
+
+
+def prepare_chart(result: QueryResult, spec: ChartSpec) -> QueryResult:
+    """Convert exact PostgreSQL decimals for rendering, preserving query rows."""
+    fields = {spec.x, spec.y, spec.x_end, spec.color, spec.facet, *(spec.tooltip or [])}
+    decimal_indices = [
+        index
+        for index, column in enumerate(result.columns)
+        if column.name in fields and column.type.startswith(("NUMERIC", "DECIMAL"))
+    ]
+    if decimal_indices:
+        rows = [row.copy() for row in result.rows]
+        for row in rows:
+            for index in decimal_indices:
+                value = row[index]
+                if not isinstance(value, str):
+                    continue
+                try:
+                    exact = Decimal(value)
+                    number = float(exact)
+                except (InvalidOperation, ValueError, OverflowError) as error:
+                    raise AnalyticsError(
+                        "invalid_chart", "Decimal chart values must be finite numbers."
+                    ) from error
+                if not math.isfinite(number) or (number == 0 and exact != 0):
+                    raise AnalyticsError(
+                        "invalid_chart",
+                        "Decimal chart values exceed the renderer's numeric range.",
+                    )
+                row[index] = number
+        result = result.model_copy(update={"rows": rows})
+    validate_chart(result, spec)
+    return result
 
 
 def validate_chart(result: QueryResult, spec: ChartSpec) -> None:

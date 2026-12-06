@@ -496,7 +496,8 @@ groups.map(layout="groups").chart(
 ).save("related-turns.svg")
 ```
 
-Use `insights.connect(shared=True)` for your configured shared group.
+Use `insights.connect(nodes=["laptop", "workstation"])` to select machines
+or omit `nodes` for your authorized group.
 `mash.preview_analysis(scope=scope)` reports selection coverage before fitting
 a model. An explicit `sample_size` requests a seeded sample, recorded in the
 result's coverage. NMF and LDA theme weights describe each item's mixture of

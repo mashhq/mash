@@ -144,7 +144,7 @@ describe("documentation translation drafts", () => {
       ),
     });
     expect(output).toContain("**Set up and index without connecting agents**");
-    expect(output).toContain("mash qdrant install");
+    expect(output).toContain("Docker Compose");
     expect(output).toContain("(downloads.md#inspect-the-installer)");
     expect(output).toContain('<span id="uninstall"></span>');
     expect(recordedTranslationRevision(output)).toBe(installation.revision);
@@ -158,15 +158,13 @@ describe("documentation translation drafts", () => {
     const draft = prepareTranslation(source, "docs/fr/local-search.md", guides);
     const output = draft.render({
       translations: draft.passages.map((passage) =>
-        passage === "Linux without a systemd user session"
-          ? "Linux sans session utilisateur systemd"
-          : passage,
+        passage === "Connect this computer" ? "Connecter cet ordinateur" : passage,
       ),
     });
-    expect(output).toContain('<span id="linux-without-a-systemd-user-session"></span>');
-    expect(output).toContain("systemctl --user show-environment >/dev/null");
-    expect(output).toContain("(#optional-qdrant-docker-image)");
-    expect(output).toContain("(installation.md#connect-your-histories)");
+    expect(output).toContain('<span id="connect-this-computer"></span>');
+    expect(output).toContain("docker compose restart mash");
+    expect(output).toContain("[server]");
+    expect(output).toContain("../../deployment/compose/README.md");
     expect(recordedTranslationRevision(output)).toBe(source.revision);
   });
 
@@ -176,7 +174,6 @@ describe("documentation translation drafts", () => {
       readLocaleGuides("fr"),
     ]);
     const draft = prepareTranslation(source, "docs/fr/troubleshooting.md", guides);
-    expect(draft.passages).not.toContain("Save configuration only");
     const output = draft.render({
       translations: draft.passages.map((passage) =>
         passage === "Search returns no results" ? "La recherche ne donne aucun résultat" : passage,
@@ -184,7 +181,7 @@ describe("documentation translation drafts", () => {
     });
     expect(output).toContain('<span id="search-returns-no-results"></span>');
     expect(output).toContain("mash status --installation --agent claude-code --probe");
-    expect(output).toContain("**Save configuration only**");
+    expect(output).toContain("docker compose ps");
     expect(output).toContain(
       "(../find-missing-chat.md#the-chat-is-listed-but-search-finds-nothing)",
     );
@@ -249,7 +246,7 @@ describe("documentation translation drafts", () => {
     const privacy = await readTranslationSource("privacy");
     const draft = prepareTranslation(privacy, "docs/es/privacy.md");
     const output = draft.render({ translations: draft.passages });
-    for (const label of ["another number of days", "this machine only", "no agents"]) {
+    for (const label of ["another number of days", "no agents"]) {
       expect(draft.passages).not.toContain(label);
       expect(output).toContain(`**${label}**`);
     }

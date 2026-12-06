@@ -1,0 +1,58 @@
+//! Read-only service readiness and client delivery state.
+use super::super::models::StatusResponse;
+use crate::AppError;
+use crate::config::{ConnectionState, ResolvedConfig, ServerConnection};
+
+pub(in crate::core) async fn status(
+    configuration: &ResolvedConfig,
+    coverage: Option<crate::core::coverage::Scope>,
+) -> Result<StatusResponse, AppError> {
+    if let Some(scope) = &coverage {
+        scope.validate()?;
+    }
+    let mut server = configuration.shared.as_ref().map(ServerConnection::from);
+    let history = if let (Some(config), Some(server)) = (&configuration.shared, &mut server) {
+        match crate::shared::freshness(config).await {
+            Ok(history) => {
+                server.state = ConnectionState::Ready;
+                Some(history)
+            }
+            Err(error) => {
+                server.state = ConnectionState::Unavailable;
+                server.message = Some(error.error.message);
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let ready = history.as_ref().is_some_and(|history| {
+        !history.nodes.is_empty() && history.nodes.iter().all(|node| node.lexical_current)
+    });
+    let queue = configuration
+        .path
+        .parent()
+        .ok_or_else(|| AppError::configuration("configuration path has no parent directory"))?
+        .join("ingestion");
+    let queue_path = queue.clone();
+    let (uploads, upload_error) =
+        match crate::blocking(move || mash_sync::delivery::inspect(&queue_path)).await {
+            Ok(status) => (status, None),
+            Err(error) => (None, Some(error.error.message)),
+        };
+    let coverage = match coverage {
+        Some(scope) => Some(crate::core::coverage::server(configuration, scope).await?),
+        None => None,
+    };
+    Ok(StatusResponse {
+        installation: crate::core::installation::summary(&configuration.connected_agents),
+        ready,
+        server,
+        history,
+        uploads,
+        upload_error,
+        coverage,
+        watcher: crate::watch::service(&configuration.path),
+        configuration: configuration.status(),
+    })
+}

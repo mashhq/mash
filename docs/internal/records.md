@@ -8,12 +8,12 @@ plugin recall.
 ## Purpose and ownership
 
 Records interpret Mash's agent history as decisions and preferences, and keep the notes a person asks an agent to save. They are not external content connectors or arbitrary objects.
-Canonical chat messages remain the supporting evidence. SQLite owns record
-state; retrieval never establishes acceptance or updates confirmations.
+Canonical chat messages remain the supporting evidence. PostgreSQL owns record
+state, and retrieval never establishes acceptance or updates confirmations.
 
 Each record has an opaque stable ID and an authoritative owner. Ownership is
 independent of the physical database identity and survives identity-preserving
-restoration. Only that owner's local database mutates a record. Shared reads
+restoration. Authenticated service mutations enforce the owning machine. Group reads
 aggregate records without choosing a winner by timestamp. Different owners may
 hold contradictory records. Supersession and resolution initially require the
 same owner and scope.
@@ -60,19 +60,10 @@ candidates. Decisions/preferences presented as established need human support.
 A citation names a retained message, or a session plus a quote. A session
 citation resolves inside the mutation transaction to the latest retained
 message containing the quote; an endorsement matches only visible user dialogue
-(`COALESCE(search_projection, content)`). When retained history lacks the
-quote, `records::live` reads that session's provider source without writing
-silver, because a silver write for one chat would leave local views uncertified
-until the next index. It selects the source as indexing does (Claude Code
-`<session>.jsonl` under the configured roots; Codex through the thread store's
-own metadata), so the cited message ID and content fingerprint are the ones
-indexing will retain.
-
-Such evidence counts as current while retained history for its chat ends before
-the record was written, judged by the chat's `updated_at` against the
-revision's `recorded_at`, and while the chat is not tombstoned. Once history is
-retained past that point, the usual rule applies: a missing or changed message
-is stale evidence.
+(`COALESCE(search_projection, content)`). Citations resolve against retained PostgreSQL messages inside the mutation
+transaction. A session must identify one retained chat, and its quote must
+match eligible canonical evidence. Missing history requires native ingestion
+before the citation can be saved.
 
 Ordinary source replacement preserves records and exposes changed/missing
 evidence as stale. Evidence therefore has no cascading foreign key to messages.
@@ -96,31 +87,19 @@ Old material imported later cannot supersede newer choices through ingestion ord
 
 ## Storage and transport
 
-The common local/shared schema contains records, typed revision documents,
-evidence, links, confirmations, operation receipts, extraction checkpoints and a
-record publication journal. Record-only edits do not advance the chat projection
-certificate or require Qdrant embeddings. Shared uploads must explicitly carry
-record-only changes, snapshots, and deletion intent under the existing publication
-revision guards. References are checked against the final transaction state.
+PostgreSQL stores records, typed revision documents, evidence, links,
+confirmations, operation receipts and extraction checkpoints. Record-only
+changes preserve the chat search certificate and its existing vectors.
+References are checked against the final transaction state.
 
-Shared record reads select eligible IDs in SQLite before decoding their history;
-incremental uploads select from the record journal. They never visit owner-local
-operation receipts, extraction receipts or checkpoints. Canonical fingerprints
-also exclude those tables at query time; portable archives retain them. These
-paths preserve the same canonical table ordering and row encoding.
+Reads select eligible owned records before decoding bounded history. Mutation
+receipts and extraction checkpoints remain internal to the owner. Archives
+retain the canonical memory state and remap ownership and links when importing
+into a new machine.
 
-Archive import validates and remaps record ownership, citation identities and
-links. A normal copy import gets new ownership; identity-preserving restoration
-retains ownership. Import cannot claim successful portability while silently
-dropping records. Payload sizes and history walks are bounded.
-
-Migration baseline is schema 62; schema 54 and other older layouts remain
-unsupported. `rusqlite_migration` 2.6 is compatible with Rusqlite 0.40 and owns
-the numbered upgrade sequence. Its first 62 entries reserve existing version
-numbers, not legacy upgrade paths. The initializer rejects unsupported versions
-before invoking it. Upgrade runs under writer admission and a SQLite transaction;
-read-only opens never migrate. Qdrant schema and existing chat certificates stay
-unchanged by this additive migration.
+The [PostgreSQL migration contract](database-migrations.md) defines schema
+upgrades. Memory mutations and their receipts commit atomically under the same
+machine transaction boundary as other canonical mutations.
 
 ## Agent interface and recall
 
@@ -146,7 +125,7 @@ Detail kept out of the user guide (`docs/records.md`):
 - File recall matches the exact relative path in record text or retained
   quotes: `src/main.rs` does not match `other/src/main.rs` or
   `src/main.rs.bak`. Personal scope expansion is disabled for file requests.
-- Plugin hooks call the same local recall API with a short deadline and
+- Plugin hooks call the same service recall API with a short deadline and
   continue without record context if it fails. The safety-net reminder rides
   on the next prompt; the agent never takes a turn only to report that there
   was nothing to save.
@@ -156,7 +135,7 @@ Detail kept out of the user guide (`docs/records.md`):
   separately in 128s: `next_link_offset` is passed back as `link_offset`.
 - Link and list offsets describe current data; a traversal restarts if
   concurrent edits change relationships or list order. Pages also have size
-  limits, locally and shared, so a short page is not necessarily the last.
+  limits, so a short page is not necessarily the last.
   Shared list pages visit nodes in order and can be empty when a node's
   records are inactive.
 - Each revision's `confirmation_history` lists distinct supporting message IDs
@@ -180,10 +159,10 @@ Detail kept out of the user guide (`docs/records.md`):
 
 ## Acceptance evidence
 
-Required tests cover all four kinds and illegal states; scope/owner rejection;
+Required tests cover supported record kinds and illegal states; scope/owner rejection;
 quotes, stale evidence and short approval context; confirmation replay; competing
 supersessions; correction versus changed choice; A to B to A; forget across all
-revisions; record-only shared publication and snapshots; portable archives;
+revisions; record-only service mutations; portable archives;
 migration rollback and retained identities; stale runtime rejection; file recall
 bounds and private spans. A bounded protocol model covers receipt atomicity,
 competing revisions and publication of deletion, with source mappings and explicit

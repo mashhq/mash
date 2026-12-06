@@ -12,7 +12,6 @@ import FileTextIcon from "phosphor-svelte/lib/FileTextIcon";
 import HardDrivesIcon from "phosphor-svelte/lib/HardDrivesIcon";
 import LaptopIcon from "phosphor-svelte/lib/LaptopIcon";
 import ListChecksIcon from "phosphor-svelte/lib/ListChecksIcon";
-import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 import StopIcon from "phosphor-svelte/lib/StopIcon";
 import Icon from "$lib/components/Icon.svelte";
@@ -59,7 +58,7 @@ const groups: readonly {
 }[] = [
   { name: "Check", icon: ListChecksIcon, actions: ["status", "preflight", "watch-status"] },
   { name: "Update", icon: DownloadSimpleIcon, actions: ["deploy"] },
-  { name: "Index", icon: ArrowsClockwiseIcon, actions: ["sync", "local-views", "replay-views"] },
+  { name: "History and search", icon: ArrowsClockwiseIcon, actions: ["sync", "replay-views"] },
   { name: "Watchers", icon: EyeIcon, actions: ["watch-start", "watch-stop", "watch-logs"] },
 ];
 const blurb: Record<FleetAction, string> = {
@@ -67,9 +66,8 @@ const blurb: Record<FleetAction, string> = {
   preflight: "Checks that a deployment could run. Changes nothing.",
   "watch-status": "Reads whether each machine's watcher is running. Changes nothing.",
   deploy: "Builds and installs Mash. Services can be interrupted while it runs.",
-  sync: "Indexes new history and publishes it. Can take several minutes.",
-  "local-views": "Rebuilds local search from stored history. Can take several minutes.",
-  "replay-views": "Rebuilds shared search on the server. Can take several minutes.",
+  sync: "Uploads new agent history to the Mash server. Can take several minutes.",
+  "replay-views": "Rebuilds the search index on the server. Can take several minutes.",
   "watch-start": "Installs the configured supervisor job and starts the watcher.",
   "watch-stop": "Stops the watcher. New chats stop appearing until it is started again.",
   "watch-logs": "Saves recent watcher logs privately on the controller.",
@@ -82,7 +80,6 @@ const icons = {
   "watch-status": EyeIcon,
   deploy: DownloadSimpleIcon,
   sync: CloudArrowUpIcon,
-  "local-views": MagnifyingGlassIcon,
   "replay-views": HardDrivesIcon,
   "watch-start": PlayIcon,
   "watch-stop": StopIcon,
@@ -92,7 +89,7 @@ const readOnly: readonly FleetAction[] = ["status", "preflight", "watch-status"]
 
 const allowed = $derived(catalog.data?.actions ?? []);
 const current = $derived(allowed.find((item) => item.action === action));
-// A target is a machine unless the inventory lists it as a shared server.
+// A target is a machine unless the inventory lists it as a Mash server.
 const services = $derived(catalog.data?.services ?? []);
 const machineTargets = $derived(
   (current?.targets ?? []).filter((id) => !services.some((service) => service.id === id)),
@@ -237,7 +234,7 @@ function percent(target: FleetJob["targets"][number]): number | null {
 {/snippet}
 
 {#snippet turnOn(name: string)}
-  <p>Fleet operations are turned on in the fleet inventory, the private file this dashboard was started with. To turn this one on, add <code class="i">"{name}"</code> to <code class="i">allow_actions</code> in its <code class="i">[controller]</code> section, then reload this page. {#if name === "deploy"}Deploying also needs build, install and preflight commands in the inventory.{:else if name === "replay-views"}It also needs a shared server whose <code class="i">deployment</code> lists <code class="i">replay_views</code> commands.{/if}</p>
+  <p>Fleet operations are turned on in the fleet inventory, the private file this dashboard was started with. To turn this one on, add <code class="i">"{name}"</code> to <code class="i">allow_actions</code> in its <code class="i">[controller]</code> section, then reload this page. {#if name === "deploy"}Deploying also needs build, install and preflight commands in the inventory.{:else if name === "replay-views"}It also needs a Mash server whose <code class="i">deployment</code> lists <code class="i">replay_views</code> commands.{/if}</p>
   <p><a class="a" href={fleetDocs} target="_blank" rel="noreferrer">Read how to run fleet operations</a></p>
 {/snippet}
 

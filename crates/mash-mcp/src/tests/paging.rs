@@ -1,10 +1,8 @@
 use super::*;
 
-fn seed(database: &std::path::Path) {
-    let mut writer = crate::storage::Storage::open_writer(database).unwrap();
-    writer.begin_silver_scan(Provider::Codex).unwrap();
-    writer
-        .replace_chat(&crate::silver::Chat {
+async fn seed(backend: &mash_server::test_support::Service) {
+    backend
+        .seed(&crate::silver::Chat {
             id: "thread".into(),
             provider: Provider::Codex,
             source: crate::silver::SourceIdentity::file("fixture"),
@@ -35,10 +33,7 @@ fn seed(database: &std::path::Path) {
                 .collect::<Vec<_>>()
                 .into(),
         })
-        .unwrap();
-    writer.finish_silver_scan(Provider::Codex, true).unwrap();
-    writer.finish_silver_ingestion().unwrap();
-    writer.commit_writer().unwrap();
+        .await;
 }
 
 fn ids(page: &serde_json::Value) -> Vec<String> {
@@ -53,20 +48,21 @@ fn ids(page: &serde_json::Value) -> Vec<String> {
 #[tokio::test]
 async fn sdk_search_pages_continue_from_next_offset() {
     let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join("silver.sqlite3");
+    let backend = mash_server::test_support::Service::start(directory.path()).await;
     let config = directory.path().join("config.toml");
     std::fs::write(
         &config,
-        "version=1\nproviders={}\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\nunit='messages'\n",
+        format!(
+            "{}\n[views.query]\nintent='exact-mention'\nunit='messages'\n",
+            backend.configuration()
+        ),
     )
     .unwrap();
-    seed(&database);
-    let (gold, url) = crate::views::local::test_support::lexical(&database, &config).await;
+    seed(&backend).await;
     let server = Mash {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(database),
             models_dir: Some(directory.path().join("missing-models")),
         }),
         gate: Arc::default(),
@@ -77,7 +73,7 @@ async fn sdk_search_pages_continue_from_next_offset() {
     let client = ().serve(client_io).await.unwrap();
     let service = serving.await.unwrap();
     let search = |arguments: serde_json::Value| {
-        let mut request = json!({"query":"needle","local":true,"diagnostics":true});
+        let mut request = json!({"query":"needle","diagnostics":true});
         request
             .as_object_mut()
             .unwrap()
@@ -127,5 +123,5 @@ async fn sdk_search_pages_continue_from_next_offset() {
     }
     client.cancel().await.unwrap();
     service.cancel().await.unwrap();
-    crate::views::local::test_support::cleanup(&gold, &url).await;
+    backend.cleanup().await;
 }

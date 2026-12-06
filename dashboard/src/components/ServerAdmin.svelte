@@ -8,15 +8,15 @@ import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { read } from "../lib/api";
-import { type Change, changeMachine, lastPublish, machineState, type NewJoin } from "../lib/shared";
+import { type Change, changeMachine, lastPublish, machineState, type NewJoin } from "../lib/server";
 
 // Managing the server's machines with the admin key saved on this machine.
 // A join string is shown once, after it is made, and never stored.
 const client = useQueryClient();
 const overview = createQuery(() => ({
-  queryKey: ["shared-admin"],
+  queryKey: ["server-admin"],
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    read("/api/shared/admin", new URLSearchParams(), signal),
+    read("/api/server/admin", new URLSearchParams(), signal),
 }));
 const groups = $derived([
   ...new Set(overview.data?.machines.map((machine) => machine.group_id) ?? []),
@@ -41,8 +41,8 @@ async function act(change: Change, group: string, node: string, confirm?: string
     if (change === "add") name = "";
     deleting = null;
     typed = "";
-    await client.invalidateQueries({ queryKey: ["shared-admin"] });
-    await client.invalidateQueries({ queryKey: ["shared-server"] });
+    await client.invalidateQueries({ queryKey: ["server-admin"] });
+    await client.invalidateQueries({ queryKey: ["server"] });
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
   } finally {
@@ -78,8 +78,8 @@ async function copy(text: string): Promise<void> {
         <p class="adm-t">Join string for {fresh.node}</p>
         <code class="adm-join">{fresh.join.join}</code>
         <button class="btn" type="button" onclick={() => fresh && void copy(fresh.join.join)}><Icon icon={CopyIcon} size={15} />{copied ? "Copied" : "Copy join string"}</button>
-        <p class="meta">This string contains {fresh.node}’s credential. Send it privately: anyone who has it can publish as {fresh.node} and read every chat shared in this group. It works once, within 24 hours, and is shown only now.</p>
-        <p class="meta">On {fresh.node}: open Mash, choose Join a shared index in Settings, and paste it. Or in a terminal there: <code class="i">mash init --join '…' --no-index --no-agents</code>.</p>
+        <p class="meta">This string contains {fresh.node}’s credential. Send it privately: anyone who has it can publish as {fresh.node} and read every chat stored in this group. It works once, within 24 hours, and is shown only now.</p>
+        <p class="meta">On {fresh.node}: open Mash, choose Connect to a Mash server in Setup, and paste it. Or in a terminal there: <code class="i">mash init --join '…' --no-index --no-agents</code>.</p>
         {#if fresh.join.restart_needed}<p class="warn">This group is new to the server: restart mash-server so it accepts the machine.</p>{/if}
       </div>
     {/if}
@@ -94,7 +94,7 @@ async function copy(text: string): Promise<void> {
             <span class="adm-acts">
             <button class="btn sm" type="button" disabled={busy} onclick={() => act("replace", machine.group_id, machine.node_id)}><Icon icon={KeyIcon} size={14} />Replace credential</button>
             {#if machine.state === "removed"}
-              <button class="btn sm danger" type="button" disabled={busy || machine.delete_requested} onclick={() => { deleting = { group: machine.group_id, node: machine.node_id }; typed = ""; }}><Icon icon={TrashIcon} size={14} />Delete what it published</button>
+              <button class="btn sm danger" type="button" disabled={busy || machine.delete_requested} onclick={() => { deleting = { group: machine.group_id, node: machine.node_id }; typed = ""; }}><Icon icon={TrashIcon} size={14} />Delete its history</button>
             {:else}
               <button class="btn sm danger" type="button" disabled={busy} onclick={() => act("remove", machine.group_id, machine.node_id)}><Icon icon={MinusCircleIcon} size={14} />Remove</button>
             {/if}
@@ -105,17 +105,17 @@ async function copy(text: string): Promise<void> {
     </ul>
     {#if deleting}
       {@const target = deleting}
-      <form class="card adm-del" aria-label="Delete what {target.node} published" onsubmit={(event) => { event.preventDefault(); void act("delete", target.group, target.node, typed); }}>
-        <p class="adm-warn"><Icon icon={WarningIcon} size={15} state="strong" /><span><strong>This permanently deletes everything {target.node} published</strong>: its chats, messages, memories and attachments, from the server and from search. It can’t be undone. {target.node}’s own copy is not touched.</span></p>
+      <form class="card adm-del" aria-label="Delete history from {target.node}" onsubmit={(event) => { event.preventDefault(); void act("delete", target.group, target.node, typed); }}>
+        <p class="adm-warn"><Icon icon={WarningIcon} size={15} state="strong" /><span><strong>This permanently deletes all history uploaded by {target.node}</strong>, including its chats, messages, memories and attachments, from the server and search. It can’t be undone. The agents’ original histories stay on {target.node}.</span></p>
         <label class="adm-l" for="confirm-delete">Type {target.node} to confirm</label>
         <input id="confirm-delete" class="field" autocomplete="off" spellcheck="false" bind:value={typed} />
         <div class="adm-acts">
-          <button class="btn p danger" type="submit" disabled={typed !== target.node || busy}><Icon icon={TrashIcon} size={14} state="strong" />Delete what {target.node} published</button>
+          <button class="btn p danger" type="submit" disabled={typed !== target.node || busy}><Icon icon={TrashIcon} size={14} state="strong" />Delete history from {target.node}</button>
           <button class="btn" type="button" onclick={() => (deleting = null)}>Cancel</button>
         </div>
       </form>
     {/if}
-    <p class="meta">Removing a machine stops its credential at once. What it published stays on the server, and searchable, until you delete it.</p>
+    <p class="meta">Removing a machine stops its credential at once. Its uploaded history stays searchable until you delete it.</p>
     {#if data.actions.length}
       <h2 class="adm-h">Recent admin actions</h2>
       <ul class="card pad0 adm-log" aria-label="Recent admin actions">

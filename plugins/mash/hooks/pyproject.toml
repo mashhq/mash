@@ -8,3 +8,4 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ty.environment]
 python-version = "3.9"
+extra-paths = ["../../../.github/scripts"]

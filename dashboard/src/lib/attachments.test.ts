@@ -13,15 +13,15 @@ const kept = {
 
 describe("message attachments", () => {
   it("reads a kept picture from where its page was read", () => {
-    const [local] = attachments("m1", [kept], { node: "laptop", shared: true });
+    const [local] = attachments("m1", [kept], { node: "laptop" });
     expect(local).toMatchObject({ image: true, mediaType: "image/png", bytes: 2048 });
     expect(local?.url).toBe(
-      `/api/attachment?message=m1&attachment=${kept.id}&digest=${kept.digest}&node=laptop&shared=true`,
+      `/api/attachment?message=m1&attachment=${kept.id}&digest=${kept.digest}&node=laptop`,
     );
     // Its Download asks the server for a download, which every webview saves.
     expect(local?.downloadUrl).toBe(`${local?.url}&download=true`);
-    expect(attachmentUrl("m1", kept.id, kept.digest, { peer: "desk top" })).toBe(
-      `/api/peer/desk%20top/api/attachment?message=m1&attachment=${kept.id}&digest=${kept.digest}`,
+    expect(attachmentUrl("m1", kept.id, kept.digest, { node: "desk top" })).toBe(
+      `/api/attachment?message=m1&attachment=${kept.id}&digest=${kept.digest}&node=desk+top`,
     );
   });
 
@@ -40,7 +40,7 @@ describe("message attachments", () => {
     expect(notes?.url).toContain("/api/attachment?");
     // SVG can carry script, so it is a download like any other file.
     expect(svg).toMatchObject({ image: false });
-    expect(away).toMatchObject({ image: false, missing: "Its machine has not shared the file" });
+    expect(away).toMatchObject({ image: false, missing: "Its machine has not uploaded the file" });
     expect(away?.url).toBeUndefined();
     expect(gone).toMatchObject({ image: false, missing: "The file could not be found" });
   });

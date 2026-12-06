@@ -64,7 +64,7 @@ impl Service {
     }
     pub fn configuration(&self) -> String {
         format!(
-            "version=1\nproviders={{}}\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n[shared]\ngroup_id='transport'\nnode_id='node'\napi_url='{}'\ntoken_env='PATH'\n",
+            "version=1\nproviders={{}}\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n[server]\ngroup_id='transport'\nnode_id='node'\napi_url='{}'\ntoken_env='MASH_TEST_API_TOKEN'\n",
             self.url
         )
     }

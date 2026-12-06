@@ -101,11 +101,14 @@ memories before relying on them. Mash stops after 100 chats or an unfinished
 review, with up to ten minutes per chat. Run the command again to continue.
 Mash skips completed reviews unless the chat changed.
 
-### Shared records
+<span id="shared-records"></span>
+### Records across machines
 
-If you publish history to a [shared Mash server](shared-index.md), you can
-read published records in the dashboard. Records tied to a local project
-path stay on that machine. [Read a shared record's source](dashboard.md#inspect-conversation-records)
+The configured service retains each machine's records. Choose a machine in the
+dashboard to inspect its memory and supporting chats. Project paths keep their
+own machine identity. [Read a record's source](dashboard.md#inspect-conversation-records)
+
+In the terminal, run `mash memory --all-machines` to include the service group.
 
 ## Back up records
 

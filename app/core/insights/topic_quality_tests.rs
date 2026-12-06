@@ -11,7 +11,7 @@ fn coverage() -> Value {
 
 fn provenance() -> Value {
     json!({
-        "operation":"topics", "snapshot_id":"snapshot", "sources":[],
+        "operation":"topics", "source_revision":"snapshot", "sources":[],
         "executed_at":"2026-12-05T00:00:00Z", "run_id":"derived-run",
         "request":{"action":"topics"}, "input_fingerprint":"input",
         "algorithm":"nmf", "software":{}, "recipe":"recipe", "device":"cpu",
@@ -189,7 +189,7 @@ fn analytics_topic_quality_prepared_exclusion_evidence_roundtrip() {
         "timestamps":[], "context_refs":[]
     });
     let prepared = json!({
-        "kind":"prepare", "snapshot_id":"snapshot", "unit":"turn", "text":"user",
+        "kind":"prepare", "source_revision":"snapshot", "unit":"turn", "text":"user",
         "coverage":coverage(), "sources":[], "units":[], "acknowledgement_excluded":[excluded]
     });
     let parsed: analysis::Result = serde_json::from_value(prepared).unwrap();

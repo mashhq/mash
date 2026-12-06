@@ -1,16 +1,20 @@
+from datetime import date, timedelta
 from xml.etree import ElementTree
 
 import pytest
 from vl_convert import vl_convert
 
-from mash.insights import AnalyticsError, connect
+from mash.insights import AnalyticsError
 
 
-def test_chart_exports_and_notebook(snapshot, tmp_path):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql("SELECT agent, count(*) AS n FROM chats GROUP BY agent")
+def test_chart_exports_and_notebook(result_fixture, tmp_path):
+    result = result_fixture(
+        [("agent", "VARCHAR"), ("n", "BIGINT")], [["codex", 1], ["claude-code", 1]]
+    )
     chart = result.chart(kind="bar", x="agent", y="n", title="Agent activity")
-    assert chart.to_dict()["usermeta"]["mash.insights"]["snapshot_id"] == "fixture-v1"
+    assert (
+        chart.to_dict()["usermeta"]["mash.insights"]["source_revision"] == "fixture-v1"
+    )
     for extension in ("svg", "png", "html"):
         path = tmp_path / f"chart.{extension}"
         chart.save(path)
@@ -25,21 +29,21 @@ def test_chart_exports_and_notebook(snapshot, tmp_path):
     assert len(result.to_pandas()) == 2
 
 
-def test_chart_rejects_bad_columns(snapshot):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql("SELECT agent, count(*) AS n FROM chats GROUP BY agent")
+def test_chart_rejects_bad_columns(result_fixture):
+    result = result_fixture(
+        [("agent", "VARCHAR"), ("n", "BIGINT")], [["codex", 1], ["claude-code", 1]]
+    )
     with pytest.raises(AnalyticsError):
         result.chart(kind="bar", x="missing", y="n")
     with pytest.raises(AnalyticsError):
         result.chart(kind="line", x="n", y="agent")
 
 
-def test_untrusted_labels_are_escaped(snapshot):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql(
-            "SELECT $label AS category, 1 AS n",
-            {"label": "</script><img src=x onerror=alert(1)>"},
-        )
+def test_untrusted_labels_are_escaped(result_fixture):
+    result = result_fixture(
+        [("category", "VARCHAR"), ("n", "INTEGER")],
+        [["</script><img src=x onerror=alert(1)>", 1]],
+    )
     chart = result.chart(kind="bar", x="category", y="n")
     assert "<img src=x" not in chart.to_svg()
     assert "</script><img" not in chart.to_html()
@@ -48,18 +52,20 @@ def test_untrusted_labels_are_escaped(snapshot):
 @pytest.mark.parametrize(
     "kind", ["bar", "line", "scatter", "heatmap", "stacked_bar", "stacked_area"]
 )
-def test_all_supported_charts_render(snapshot, kind):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql(
-            "SELECT range AS x, range + 1 AS y, range % 2 AS series FROM range(4)"
-        )
+def test_all_supported_charts_render(result_fixture, kind):
+    result = result_fixture(
+        [("x", "BIGINT"), ("y", "BIGINT"), ("series", "BIGINT")],
+        [[index, index + 1, index % 2] for index in range(4)],
+    )
     chart = result.chart(kind=kind, x="x", y="y", color="series")
     assert "<svg" in chart.to_svg()
 
 
-def test_grouped_bars_use_distinct_offsets(snapshot):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql("SELECT 'mash' AS project, 'Codex' AS agent, 4 AS chats")
+def test_grouped_bars_use_distinct_offsets(result_fixture):
+    result = result_fixture(
+        [("project", "VARCHAR"), ("agent", "VARCHAR"), ("chats", "INTEGER")],
+        [["mash", "Codex", 4]],
+    )
     chart = result.chart(kind="bar", x="project", y="chats", color="agent")
     assert chart.to_dict()["encoding"]["xOffset"] == {"field": "agent"}
     single = result.chart(kind="bar", x="agent", y="chats", color="agent").to_dict()
@@ -67,12 +73,11 @@ def test_grouped_bars_use_distinct_offsets(snapshot):
     assert single["encoding"]["color"]["legend"] is None
 
 
-def test_nominal_axes_preserve_query_order(snapshot):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql(
-            "SELECT * FROM (VALUES ('Sep', 'Tuesday', 3), "
-            "('Oct', 'Monday', 4), ('Nov', 'Friday', 5)) AS data(month, day, n)"
-        )
+def test_nominal_axes_preserve_query_order(result_fixture):
+    result = result_fixture(
+        [("month", "VARCHAR"), ("day", "VARCHAR"), ("n", "INTEGER")],
+        [["Sep", "Tuesday", 3], ["Oct", "Monday", 4], ["Nov", "Friday", 5]],
+    )
     chart = result.chart(kind="heatmap", x="month", y="day", color="n").to_dict()
     assert chart["encoding"]["x"]["sort"] is None
     assert chart["encoding"]["x"]["axis"] == {
@@ -87,13 +92,20 @@ def test_nominal_axes_preserve_query_order(snapshot):
 
 @pytest.mark.parametrize("kind", ["bar", "stacked_bar"])
 @pytest.mark.parametrize("sql_type", ["DATE", "TIMESTAMP", "TIMESTAMPTZ"])
-def test_temporal_bars_label_each_actual_week(snapshot, kind, sql_type):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql(
-            f"SELECT CAST(DATE '2026-09-07' + i * INTERVAL '7 days' "
-            f"AS {sql_type}) AS week, 'Codex' AS agent, i + 1 AS n "
-            "FROM range(12) AS weeks(i) ORDER BY i"
-        )
+def test_temporal_bars_label_each_actual_week(result_fixture, kind, sql_type):
+    suffix = {"DATE": "", "TIMESTAMP": "T00:00:00", "TIMESTAMPTZ": "T00:00:00+00:00"}
+    result = result_fixture(
+        [("week", sql_type), ("agent", "VARCHAR"), ("n", "BIGINT")],
+        [
+            [
+                (date(2026, 9, 7) + timedelta(weeks=index)).isoformat()
+                + suffix[sql_type],
+                "Codex",
+                index + 1,
+            ]
+            for index in range(12)
+        ],
+    )
     chart = result.chart(kind=kind, x="week", y="n", color="agent")
     spec = chart.to_dict()
     assert spec["encoding"]["x"]["type"] == "ordinal"
@@ -115,12 +127,11 @@ def test_temporal_bars_label_each_actual_week(snapshot, kind, sql_type):
         assert [row[0][5:10], "2026"] in labels
 
 
-def test_temporal_bar_groups_preserve_years_nulls_and_query_order(snapshot):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql(
-            "SELECT * FROM (VALUES (DATE '2027-01-04', 1), "
-            "(NULL, 2), (DATE '2026-01-04', 3)) AS data(day, n)"
-        )
+def test_temporal_bar_groups_preserve_years_nulls_and_query_order(result_fixture):
+    result = result_fixture(
+        [("day", "DATE"), ("n", "INTEGER")],
+        [["2027-01-04", 1], [None, 2], ["2026-01-04", 3]],
+    )
     chart = result.chart(kind="bar", x="day", y="n")
     assert [row["day"] for row in chart.to_dict()["data"]["values"]] == [
         "2027-01-04",
@@ -139,12 +150,11 @@ def test_temporal_bar_groups_preserve_years_nulls_and_query_order(snapshot):
 
 
 @pytest.mark.parametrize("color", [None, "instant"])
-def test_temporal_bar_groups_keep_submillisecond_precision(snapshot, color):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql(
-            "SELECT * FROM (VALUES (TIMESTAMP '2026-09-07 12:34:56.123456', 1), "
-            "(TIMESTAMP '2026-09-07 12:34:56.123457', 2)) AS data(instant, n)"
-        )
+def test_temporal_bar_groups_keep_submillisecond_precision(result_fixture, color):
+    result = result_fixture(
+        [("instant", "TIMESTAMP"), ("n", "INTEGER")],
+        [["2026-09-07T12:34:56.123456", 1], ["2026-09-07T12:34:56.123457", 2]],
+    )
     chart = result.chart(kind="bar", x="instant", y="n", color=color)
     assert [row["instant"] for row in chart.to_dict()["data"]["values"]] == [
         row[0] for row in result.rows
@@ -161,12 +171,11 @@ def test_temporal_bar_groups_keep_submillisecond_precision(snapshot, color):
     assert any("12:34:56.123457" in label for label in marks)
 
 
-def test_temporal_line_uses_true_utc_time_spacing(snapshot):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql(
-            "SELECT * FROM (VALUES (DATE '2026-09-07', 1), "
-            "(DATE '2026-09-08', 2), (DATE '2026-10-01', 3)) AS data(day, n)"
-        )
+def test_temporal_line_uses_true_utc_time_spacing(result_fixture):
+    result = result_fixture(
+        [("day", "DATE"), ("n", "INTEGER")],
+        [["2026-09-07", 1], ["2026-09-08", 2], ["2026-10-01", 3]],
+    )
     spec = result.chart(kind="line", x="day", y="n").to_dict()
     assert spec["encoding"]["x"]["type"] == "temporal"
     assert spec["encoding"]["x"]["scale"] == {"type": "utc"}
@@ -178,10 +187,14 @@ def test_temporal_line_uses_true_utc_time_spacing(snapshot):
     assert "point" not in spec["mark"]
 
 
-@pytest.mark.parametrize("x", ["'2026-12-03'", "DATE '2026-12-03'", "3"])
-def test_single_observation_line_has_visible_point_and_tooltip(snapshot, x):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql(f"SELECT {x} AS day, 1 AS prompts")
+@pytest.mark.parametrize(
+    ("x", "sql_type"),
+    [("2026-12-03", "VARCHAR"), ("2026-12-03", "DATE"), (3, "INTEGER")],
+)
+def test_single_observation_line_has_visible_point_and_tooltip(
+    result_fixture, x, sql_type
+):
+    result = result_fixture([("day", sql_type), ("prompts", "INTEGER")], [[x, 1]])
     chart = result.chart(kind="line", x="day", y="prompts")
     specification = chart.to_dict()
     assert specification["mark"]["point"]["filled"] is True
@@ -198,13 +211,20 @@ def test_single_observation_line_has_visible_point_and_tooltip(snapshot, x):
     assert "prompts: 1" in points[0].get("aria-label", "")
 
 
-def test_line_points_only_highlight_singleton_series_with_valid_coordinates(snapshot):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql(
-            "SELECT * FROM (VALUES (1, 2, 'regular'), (2, 3, 'regular'), "
-            "(1, NULL, 'sparse'), (2, 4, 'sparse'), (NULL, 5, 'sparse'), "
-            "(1, NULL, 'missing')) AS data(x, y, agent)"
-        )
+def test_line_points_only_highlight_singleton_series_with_valid_coordinates(
+    result_fixture,
+):
+    result = result_fixture(
+        [("x", "INTEGER"), ("y", "INTEGER"), ("agent", "VARCHAR")],
+        [
+            [1, 2, "regular"],
+            [2, 3, "regular"],
+            [1, None, "sparse"],
+            [2, 4, "sparse"],
+            [None, 5, "sparse"],
+            [1, None, "missing"],
+        ],
+    )
     chart = result.chart(kind="line", x="x", y="y", color="agent")
     assert chart.to_dict()["mark"]["point"]["size"] == {
         "expr": "indexof([3], datum.__mash_row) >= 0 ? 64 : 0"
@@ -219,8 +239,7 @@ def test_line_points_only_highlight_singleton_series_with_valid_coordinates(snap
     assert points[0].get("aria-label") == "x: 2; y: 4; agent: sparse"
 
 
-@pytest.mark.parametrize("rows", ["(1, NULL)", "(NULL, 1)"])
-def test_missing_line_coordinates_do_not_create_points(snapshot, rows):
-    with connect(snapshot=snapshot) as session:
-        result = session.sql(f"SELECT * FROM (VALUES {rows}) AS data(x, y)")
+@pytest.mark.parametrize("rows", [[[1, None]], [[None, 1]]])
+def test_missing_line_coordinates_do_not_create_points(result_fixture, rows):
+    result = result_fixture([("x", "INTEGER"), ("y", "INTEGER")], rows)
     assert "point" not in result.chart(kind="line", x="x", y="y").to_dict()["mark"]

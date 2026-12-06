@@ -12,15 +12,15 @@ from mash.insights.reports.models import Definition, SavedReport
 from mash.insights.reports.store import ReportStore
 
 
-def fit_topics(snapshot, content):
-    snapshot.messages[0].content = content
+def fit_topics(dataset, content):
+    dataset.messages[0].content = content
     options = AnalysisOptions(action="topics", topic_count=1, seed=42)
-    return topics(prepare(snapshot, options), options)
+    return topics(prepare(dataset, options), options)
 
 
-def test_terms_normalize_against_full_component_and_preserve_keywords(snapshot):
+def test_terms_normalize_against_full_component_and_preserve_keywords(dataset):
     content = " ".join(f"orchard{index:02}" for index in range(40))
-    result = fit_topics(snapshot, content)
+    result = fit_topics(dataset, content)
     topic = result.topics[0]
     assert len(topic.terms) == 25
     assert [term.term for term in topic.terms[:6]] == topic.keywords
@@ -36,13 +36,13 @@ def test_terms_normalize_against_full_component_and_preserve_keywords(snapshot):
     assert [term.weight for term in topic.terms] == pytest.approx(
         [expected[term.term] for term in topic.terms]
     )
-    again = fit_topics(snapshot, content)
+    again = fit_topics(dataset, content)
     assert again.topics == result.topics
     assert again.topic_weights == result.topic_weights
 
 
-def test_small_vocabulary_has_only_measured_terms(snapshot):
-    result = fit_topics(snapshot, "orchard")
+def test_small_vocabulary_has_only_measured_terms(dataset):
+    result = fit_topics(dataset, "orchard")
     assert result.topics[0].terms == [TopicTerm(term="orchard", weight=1.0)]
     assert result.topics[0].keywords == ["orchard"]
 
@@ -53,17 +53,17 @@ def test_term_weight_boundary_rejects_invalid_values(weight):
         TopicTerm(term="orchard", weight=weight)
 
 
-def test_term_boundary_rejects_empty_text_and_excess_terms(snapshot):
+def test_term_boundary_rejects_empty_text_and_excess_terms(dataset):
     with pytest.raises(ValidationError):
         TopicTerm(term="", weight=0.1)
-    topic = fit_topics(snapshot, "orchard").topics[0].model_dump()
+    topic = fit_topics(dataset, "orchard").topics[0].model_dump()
     topic["terms"] = [TopicTerm(term="orchard", weight=0.01).model_dump()] * 26
     with pytest.raises(ValidationError):
         Topic.model_validate(topic)
 
 
-def test_older_materialized_results_leave_term_weights_absent(snapshot):
-    original = fit_topics(snapshot, "orchard apple fruit")
+def test_older_materialized_results_leave_term_weights_absent(dataset):
+    original = fit_topics(dataset, "orchard apple fruit")
     payload = original.model_dump(mode="json")
     for topic in payload["topics"]:
         del topic["terms"]
@@ -73,15 +73,15 @@ def test_older_materialized_results_leave_term_weights_absent(snapshot):
     assert restored.topic_weights == original.topic_weights
 
 
-def test_saved_definition_get_and_refreshed_result_preserve_terms(snapshot, tmp_path):
-    result = fit_topics(snapshot, "orchard apple fruit")
+def test_saved_definition_get_and_refreshed_result_preserve_terms(dataset, tmp_path):
+    result = fit_topics(dataset, "orchard apple fruit")
     store = ReportStore(tmp_path)
     saved = store.save(Definition(name="Themes", analysis=result.provenance.request))
     fetched = store.get(saved.id)
     assert fetched.definition == saved.definition
     assert fetched.definition.analysis is not None
     refreshed_result = topics(
-        prepare(snapshot, fetched.definition.analysis), fetched.definition.analysis
+        prepare(dataset, fetched.definition.analysis), fetched.definition.analysis
     )
     refreshed = store.complete_refresh(fetched.id, fetched.revision, refreshed_result)
     restored = SavedReport.model_validate_json(refreshed.model_dump_json())

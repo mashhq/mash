@@ -5,10 +5,11 @@
     - name: Validate targets and refresh scope
       ansible.builtin.assert:
         that:
+          - mash_operation in ['preflight', 'deploy', 'check', 'doctor', 'sync', 'replay-views', 'watch-start', 'watch-stop', 'watch-status', 'watch-logs']
           - mash_selected_nodes | length > 0
           - mash_selected_nodes | unique | length == mash_selected_nodes | length
           - mash_selected_nodes | difference((groups['mash_api'] | default([])) + (groups['mash_history'] | default([]))) | length == 0
-          - mash_operation not in ['sync', 'local-views'] or mash_selected_nodes | difference(groups['mash_history'] | default([])) | length == 0
+          - mash_operation != 'sync' or mash_selected_nodes | difference(groups['mash_history'] | default([])) | length == 0
           - mash_operation != 'replay-views' or mash_selected_nodes | difference(groups['mash_api'] | default([])) | length == 0
           - not mash_operation.startswith('watch-') or mash_selected_nodes | difference(groups['mash_history'] | default([])) | length == 0
         quiet: true

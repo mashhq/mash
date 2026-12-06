@@ -47,8 +47,8 @@ const READS: [&str; 8] = [
 
 /// Actions whose body is a credential, recorded without it.
 const SECRET_BODIES: [&str; 3] = [
-    "/api/shared/join",
-    "/api/shared/admin/key",
+    "/api/server/join",
+    "/api/server/admin/key",
     "/api/services/assistant",
 ];
 
@@ -114,12 +114,9 @@ pub(crate) async fn record(
         call.outcome = Outcome::Error;
         call.error_message = Some(format!("HTTP {}", status.as_u16()));
     }
-    let database = state
-        .paths
-        .db
-        .clone()
-        .unwrap_or_else(core::default_database_path);
-    usage::record(&database, call);
+    if let Ok(configuration) = state.paths.configuration() {
+        usage::record(&configuration, call);
+    }
     response
 }
 

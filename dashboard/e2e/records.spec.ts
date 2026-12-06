@@ -156,11 +156,11 @@ test("records filter on submission, expose history and safe citations, and navig
 });
 
 for (const sourceNode of ["remote/one", "local"]) {
-  test(`shared records on ${sourceNode} step past machines with none, retain node identity, and never refresh unasked`, async ({
+  test(`records on ${sourceNode} retain node identity and never refresh unasked`, async ({
     page,
   }) => {
     let calls = 0,
-      title = "Shared preference";
+      title = "Saved preference";
     const requests: URL[] = [];
     // This machine reads a shared index, so a link to its records can name it.
     await page.route("**/api/chats**", (route) =>
@@ -170,10 +170,6 @@ for (const sourceNode of ["remote/one", "local"]) {
       calls++;
       const url = new URL(route.request().url());
       requests.push(url);
-      if (!url.searchParams.has("cursor_node"))
-        return route.fulfill({
-          json: { records: [], next_offset: null, next_cursor: { node_id: sourceNode, offset: 0 } },
-        });
       const fixture = recordFixture();
       return route.fulfill({
         json: {
@@ -201,35 +197,32 @@ for (const sourceNode of ["remote/one", "local"]) {
     await page.route("**/api/view?**", (route) => {
       const params = new URL(route.request().url()).searchParams;
       expect(params.get("node")).toBe(sourceNode);
-      expect(params.get("shared")).toBe("true");
+      expect(params.has("shared")).toBe(false);
       return route.fulfill({
         json: {
-          messages: [{ id: "message-1", role: "user", content: "Shared source reply", ordinal: 0 }],
+          messages: [{ id: "message-1", role: "user", content: "Source reply", ordinal: 0 }],
         },
       });
     });
     await page.route("**/api/chat?**", (route) => {
       const params = new URL(route.request().url()).searchParams;
       expect(params.get("node")).toBe(sourceNode);
-      expect(params.get("shared")).toBe("true");
+      expect(params.has("shared")).toBe(false);
       return route.fulfill({
         json: {
           messages:
             params.get("offset") === "0"
-              ? [{ id: "message-1", role: "user", content: "Shared source reply", ordinal: 0 }]
+              ? [{ id: "message-1", role: "user", content: "Source reply", ordinal: 0 }]
               : [],
         },
       });
     });
     await page.clock.install();
-    await page.goto("/#/records?shared=true");
-    // The first machine has none, so the page steps on to the next one by
-    // itself instead of saying nothing is saved.
-    const shared = records(page).getByRole("link", { name: "Shared preference" });
+    await page.goto("/#/records?scope=all");
+    const shared = records(page).getByRole("link", { name: "Saved preference" });
     await expect(page.getByText(/No matching records on this page/)).toHaveCount(0);
     await expect(shared).toBeVisible();
-    expect(requests.at(-1)?.searchParams.get("shared")).toBe("true");
-    expect(requests.at(-1)?.searchParams.get("cursor_node")).toBe(sourceNode);
+    expect(requests.at(-1)?.searchParams.has("shared")).toBe(false);
     title = "Changed remotely";
     const before = calls;
     await page.clock.fastForward(31_000);
@@ -242,7 +235,7 @@ for (const sourceNode of ["remote/one", "local"]) {
     );
     await page.getByRole("link", { name: /Open the message/ }).click();
     await expect(
-      page.locator("#message-message-1").getByText("Shared source reply", { exact: true }),
+      page.locator("#message-message-1").getByText("Source reply", { exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Export", exact: true }).click();
     const download = page.waitForEvent("download");
@@ -254,11 +247,8 @@ for (const sourceNode of ["remote/one", "local"]) {
     const sent = requests.length;
     await page.getByRole("link", { name: "Memory from this chat" }).click();
     await expect.poll(() => requests.length).toBeGreaterThan(sent);
-    // Another machine's memories are its published copy; this machine's own
-    // published copy is shown as this machine's own index instead.
-    const local = sourceNode === "local";
-    expect(requests.at(-1)?.searchParams.get("node")).toBe(local ? null : sourceNode);
-    expect(requests.at(-1)?.searchParams.get("shared")).toBe(local ? null : "true");
+    expect(requests.at(-1)?.searchParams.get("node")).toBe(sourceNode);
+    expect(requests.at(-1)?.searchParams.get("shared")).toBeNull();
   });
 }
 
@@ -321,9 +311,7 @@ test("the memory list can be refreshed on request without reloading", async ({ p
   expect(documents()).toBe(1);
 });
 
-test("a shared-only dashboard names the shared machines and never calls one this machine", async ({
-  page,
-}) => {
+test("the dashboard shows source machine names alongside memory filters", async ({ page }) => {
   const chat = (node: string) => ({
     chat_id: `chat-${node}`,
     node_id: node,
@@ -334,7 +322,6 @@ test("a shared-only dashboard names the shared machines and never calls one this
     route.fulfill({
       json: {
         local_node: "phone",
-        shared_only: true,
         truncated: false,
         chats: [chat("phone"), chat("desk")],
       },
@@ -345,87 +332,50 @@ test("a shared-only dashboard names the shared machines and never calls one this
   );
   await page.goto("/#/records?");
   await page.locator("#top .vw-b").click();
-  const options = page
-    .getByRole("menu", { name: "Show chats and memory from" })
-    .getByRole("menuitemradio");
+  const options = page.getByRole("menu", { name: "Show history from" }).getByRole("menuitemradio");
   await expect(options).toHaveText([/^\s*All machines/, /^\s*desk/, /^\s*phone/]);
   await expect(page.getByText(/This machine/)).toHaveCount(0);
 });
 
-/** A machine that reads a shared index and has saved nothing of its own. */
-async function joinedWithSharedMemory(page: Page): Promise<URLSearchParams[]> {
+/** Memories are ordered and paginated across all permitted machines by the service. */
+async function serverMemories(page: Page): Promise<URLSearchParams[]> {
   await page.route("**/api/chats**", (route) =>
-    route.fulfill({ json: { local_node: "laptop", truncated: false, joined: true, chats: [] } }),
+    route.fulfill({ json: { local_node: "laptop", truncated: false, chats: [] } }),
   );
   const asked: URLSearchParams[] = [];
   await page.route("**/api/records?**", (route) => {
     const params = new URL(route.request().url()).searchParams;
     asked.push(params);
-    if (params.get("shared") !== "true")
+    if (params.get("offset") === "20" || params.get("node") === "laptop")
       return route.fulfill({ json: { records: [], next_offset: null } });
-    // The first machine in the shared listing has none of its own.
-    if (!params.has("cursor_node"))
-      return route.fulfill({
-        json: { records: [], next_offset: null, next_cursor: { node_id: "xenia", offset: 0 } },
-      });
-    if (params.get("cursor_offset") === "0")
-      return route.fulfill({
-        json: {
-          records: [{ ...recordFixture(), node_id: "xenia" }],
-          next_offset: null,
-          next_cursor: { node_id: "xenia", offset: 20 },
-        },
-      });
-    return route.fulfill({ json: { records: [], next_offset: null } });
+    return route.fulfill({
+      json: { records: [{ ...recordFixture(), node_id: "xenia" }], next_offset: 20 },
+    });
   });
   return asked;
 }
 
-test("once joined, the overview shows every machine's memories and says whose", async ({
-  page,
-}) => {
-  await joinedWithSharedMemory(page);
+test("the overview shows memories from every permitted machine", async ({ page }) => {
+  await serverMemories(page);
   await page.goto("/#/");
   const section = page.locator("section").filter({ hasText: "Recent memories" });
   await expect(section.locator("a").nth(1)).toBeVisible();
   await expect(section.getByText(/Nothing saved yet/)).toHaveCount(0);
-  await expect(page.getByRole("main").getByText("All machines")).toBeVisible();
 });
 
-test("the memory page reads the scope's index on every page", async ({ page }) => {
-  const asked = await joinedWithSharedMemory(page);
-  await page.goto("/#/records?");
+test("memory pagination retains its machine filter", async ({ page }) => {
+  const asked = await serverMemories(page);
+  await page.goto("/#/records?scope=node%3Axenia");
   await expect(page.getByRole("region", { name: "Memory" }).locator("a").first()).toBeVisible();
   await page.getByRole("button", { name: /next/i }).click();
-  await expect(page).toHaveURL(/cursor_offset=20/);
-  await expect.poll(() => asked.at(-1)?.get("cursor_offset")).toBe("20");
-  expect(asked.at(-1)?.get("shared")).toBe("true");
-  // Choosing this machine reads only what it saved: nothing, and it says so.
-  await page.locator("#top .vw-b").click();
-  await page
-    .getByRole("menu", { name: "Show chats and memory from" })
-    .getByRole("menuitemradio", { name: /^\s*This machine/ })
-    .click();
+  await expect(page).toHaveURL(/offset=20/);
+  await expect.poll(() => asked.at(-1)?.get("offset")).toBe("20");
+  expect(asked.at(-1)?.get("node")).toBe("xenia");
+  expect(asked.at(-1)?.has("shared")).toBe(false);
+  expect(asked.at(-1)?.has("cursor_node")).toBe(false);
+  await page.goto("/#/records?scope=node%3Alaptop");
   await expect(page.getByText(/No memory matches these filters/)).toBeVisible();
-  expect(asked.at(-1)?.get("shared")).toBeNull();
-});
-
-test("a chosen source never falls back to another one", async ({ page }) => {
-  await page.route("**/api/chats**", (route) =>
-    route.fulfill({ json: { local_node: "laptop", truncated: false, chats: [] } }),
-  );
-  await page.route("**/api/records?**", (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    if (params.get("shared") === "true")
-      return route.fulfill({
-        json: { records: [{ ...recordFixture(), node_id: "xenia" }], next_offset: null },
-      });
-    return route.fulfill({ json: { records: [], next_offset: null } });
-  });
-  // A search names what it wants; an empty answer stays empty.
-  await page.goto("/#/records?q=nothing");
-  await expect(page.getByText(/No memory matches these filters/)).toBeVisible();
-  await expect(page.getByText("From your other machines")).toHaveCount(0);
+  expect(asked.at(-1)?.get("node")).toBe("laptop");
 });
 
 test("the memory kinds' highlight slides from the last kind to the one chosen", async ({

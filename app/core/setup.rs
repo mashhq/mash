@@ -2,22 +2,24 @@
 //! register Mash with installed agents through their own CLIs (for Cursor,
 //! whose CLI cannot, by writing Mash's entries in its files), then index.
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde::Serialize;
 
 use super::installation::Agent;
-use super::models::{IndexMode, IndexRequest, Operation, Paths, Response};
+use super::models::{IndexRequest, Operation, Paths, Response};
 use crate::AppError;
 mod agents;
 mod antigravity;
 pub(super) mod bundle;
+mod configuration;
 mod connect;
+use configuration::write_configuration;
 pub(super) mod cursor;
 mod guidance;
 mod marketplace;
 mod opencode;
-use guidance::{BROWSE_NOW, CONNECT_NOW, agent_next_steps, index_later};
+use guidance::{CONNECT_NOW, agent_next_steps, index_later};
 pub(super) mod backfill;
 mod join;
 mod terminal;
@@ -130,47 +132,31 @@ impl InitResponse {
     }
 }
 
-/// Indexing needs Qdrant, so check it before `init` changes anything: a
-/// refused check leaves configuration and agent settings as they were.
+/// Verify the service before saving setup or connecting agents. Join strings
+/// are checked separately before their credential is redeemed.
 pub(super) async fn preflight(paths: &Paths, request: &InitRequest) -> Result<(), AppError> {
-    if !request.index {
+    if !request.index || request.join.is_some() {
         return Ok(());
     }
-    let config_path = match &paths.config {
-        Some(path) => path.clone(),
-        None => crate::config::default_path()?,
-    };
-    // A kept or reviewed configuration keeps its Qdrant settings; a newly
-    // written one uses the defaults.
-    let kept = config_path.exists()
-        && request
-            .plan
-            .as_ref()
-            .map_or(!request.force, |plan| plan.previous.is_some());
-    let qdrant = if kept {
-        crate::blocking(move || crate::config::load(Some(&config_path)))
-            .await?
-            .qdrant
+    let server = if let Some(plan) = &request.plan {
+        plan.choices.shared.clone()
     } else {
-        crate::config::QdrantConfig::default()
+        let config_path = paths.config.clone();
+        crate::blocking(move || crate::config::load(config_path.as_deref()))
+            .await?
+            .shared
     };
-    crate::views::qdrant::check(&qdrant).await.map_err(|mut error| {
-        let rerun = "rerun `mash init`";
-        let unavailable = (error.error.kind == crate::ErrorKind::QdrantUnavailable)
-            .then(|| {
-                crate::views::qdrant::unavailable_message(&qdrant.url, Some(BROWSE_NOW), rerun)
-            })
-            .flatten();
-        error.error.message = match unavailable {
-            Some(message) => {
-                error.error.recommended_action = Some(crate::Action::StartQdrant);
-                format!("`mash init` changed nothing. {CONNECT_NOW} {message}")
-            }
-            None => format!(
-                "`mash init` changed nothing: indexing needs the local Qdrant service. {} Then {rerun}.",
-                error.error.message
-            ),
-        };
+    let result = match server {
+        Some(server) => crate::shared::freshness(&server).await.map(|_| ()),
+        None => Err(AppError::configuration(
+            "Start Mash with Docker Compose and connect using `mash init --join <join string>`. See https://getmash.io/installation/",
+        )),
+    };
+    result.map_err(|mut error| {
+        error.error.message = format!(
+            "`mash init` changed nothing. {CONNECT_NOW} {}",
+            error.error.message
+        );
         error
     })
 }
@@ -288,7 +274,6 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
         let mut command = vec![exe.into_os_string()];
         for (flag, value) in [
             ("--config", &paths.config),
-            ("--db", &paths.db),
             ("--models-dir", &paths.models_dir),
         ] {
             if let Some(value) = value {
@@ -317,13 +302,7 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
         .unwrap_or_default();
     next.extend(retention.clone());
     if !request.index {
-        // Indexing reports an unreadable configuration itself.
-        let path = config.path.clone();
-        let observed = match crate::blocking(move || crate::config::load(Some(&path))).await {
-            Ok(loaded) => Some(crate::views::qdrant::reachability(&loaded.qdrant).await),
-            Err(_) => None,
-        };
-        next.push(index_later(observed));
+        next.push(index_later());
     }
     Ok(InitResponse {
         config,
@@ -376,95 +355,13 @@ async fn record_agents(
     }
 }
 
-fn write_configuration(
-    path: &Path,
-    semantic: bool,
-    plan: Option<&InitPlan>,
-) -> Result<(crate::provider::ProviderRoots, Option<PathBuf>), AppError> {
-    let providers = match plan {
-        Some(plan) => plan.choices.providers.clone(),
-        None => crate::config::init::detect()?,
-    };
-    if providers.is_empty() {
-        return Err(AppError::configuration(
-            "no supported agent history was found in its default location. Save a chat with a supported agent, then run `mash init` again. If your chats are stored elsewhere, choose their folder in interactive setup. See https://getmash.io/troubleshooting/#nothing-is-indexed-yet",
-        ));
-    }
-    let text = if let Some(plan) = plan {
-        let current = match std::fs::read_to_string(path) {
-            Ok(text) => Some(text),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => return Err(AppError::io(error)),
-        };
-        if current != plan.previous {
-            return Err(AppError::configuration(
-                "configuration changed during setup; run `mash init` again",
-            ));
-        }
-        let base = match &plan.previous {
-            Some(text) => text.clone(),
-            None => crate::config::init::render(&providers, semantic)?,
-        };
-        crate::config::init::configure(&base, &plan.choices)?
-    } else {
-        crate::config::init::render(&providers, semantic)?
-    };
-    let previous = crate::config::init::write(path, &text)?;
-    Ok((providers, previous))
-}
-
 /// The first index: `mash index` with the configured defaults.
 pub(super) fn first_index() -> Operation {
     Operation::Index(IndexRequest {
-        mode: IndexMode::from_rebuild_flag(false),
         full: false,
         provider: Vec::new(),
         since_days: None,
         all_history: false,
         reading: crate::core::Reading::Changed,
-        defer_publication: false,
-        backfill: None,
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::provider::{Provider, ProviderRoots};
-
-    #[test]
-    fn setup_wizard_refuses_changed_config_and_preserves_backup() {
-        let root = tempfile::tempdir().unwrap();
-        let path = root.path().join("config.toml");
-        let providers = ProviderRoots::from([(Provider::Codex, vec![root.path().to_owned()])]);
-        let original = crate::config::init::render(&providers, false).unwrap();
-        std::fs::write(&path, &original).unwrap();
-        let plan = InitPlan {
-            choices: crate::config::init::Choices {
-                records: crate::records::capture::Policy::default(),
-                providers,
-                since_days: Some(14),
-                shared: None,
-                hold_publication: false,
-            },
-            previous: Some(original.clone()),
-        };
-        std::fs::write(&path, "# concurrent edit\n").unwrap();
-        assert!(write_configuration(&path, false, Some(&plan)).is_err());
-        assert_eq!(
-            std::fs::read_to_string(&path).unwrap(),
-            "# concurrent edit\n"
-        );
-        assert!(!root.path().join("config.toml.previous").exists());
-        std::fs::write(&path, &original).unwrap();
-        write_configuration(&path, false, Some(&plan)).unwrap();
-        assert_eq!(
-            std::fs::read_to_string(root.path().join("config.toml.previous")).unwrap(),
-            original
-        );
-        assert_eq!(
-            crate::config::load(Some(&path)).unwrap().since_days,
-            Some(14)
-        );
-    }
 }

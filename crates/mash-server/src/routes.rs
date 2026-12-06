@@ -2,20 +2,21 @@
 use super::chats::{catalog, list_chats};
 use super::{
     App, admin, attachments, chat_page, contexts, events, fingerprints, freshness, get_record,
-    group_status, join, list_records, presence, query, search, sync, view,
+    group_status, ingestion, join, list_records, presence, query, search, view,
 };
 use axum::Router;
 
 /// Every route, and the `OpenAPI` document `aide` derives from the handlers'
-/// own request and answer types. The synchronization route upgrades to a
-/// WebSocket; its frames are outside what the document describes.
+/// own request and answer types.
 pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
-    use aide::axum::routing::{get, post};
+    use aide::axum::routing::{get, post, post_with};
+    use axum::Json;
+    use mash_app::{records, shared::protocol};
     let mut document = aide::openapi::OpenApi {
         info: aide::openapi::Info {
             title: "mash-server".into(),
             description: Some(
-                "The shared index's API. Every request carries a node's bearer token. Generated from the server's routes; do not edit."
+                "The Mash service API. Every history request carries a machine's bearer token. Generated from the server's routes."
                     .into(),
             ),
             version: "1".into(),
@@ -25,31 +26,50 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
     };
     let router = aide::axum::ApiRouter::new()
         .api_route("/v1/freshness", get(freshness))
-        .api_route("/v1/search", post(search))
+        .api_route("/v1/coverage", post(super::coverage::read))
+        .api_route("/v1/search", post(search::search))
+        .api_route("/v1/search/typing", post(search::typing))
         .api_route("/v1/chats", post(list_chats))
         .api_route("/v1/records", post(list_records))
         .api_route("/v1/record", post(get_record))
+        .api_route(
+            "/v1/records/mutate",
+            post_with(super::memory::mutate, |operation| {
+                operation.input::<Json<records::Mutation>>()
+            }),
+        )
+        .api_route("/v1/records/capture", post(super::memory::capture))
+        .api_route("/v1/records/matches", post(super::memory::matches))
+        .api_route("/v1/records/extraction", post(super::memory::extraction))
+        .api_route(
+            "/v1/records/extract",
+            post_with(super::memory::extract, |operation| {
+                operation.input::<Json<records::extraction::Request>>()
+            }),
+        )
+        .api_route("/v1/records/recall", post(super::memory::recall))
+        .api_route(
+            "/v1/forget",
+            post_with(super::mutations::forget, |operation| {
+                operation.input::<Json<protocol::Forget>>()
+            }),
+        )
         .api_route("/v1/catalog", get(catalog))
         .api_route("/v1/chat", post(chat_page))
         .api_route("/v1/view", post(view))
         .api_route("/v1/contexts", post(contexts::read))
         .api_route("/v1/query", post(query))
-        .api_route(
-            "/v1/analytics/source",
-            get(super::analytics::source).post(super::analytics::selected),
-        )
+        .api_route("/v1/analytics/source", post(super::analytics::source))
+        .api_route("/v1/analytics/revision", post(super::analytics::revision))
+        .api_route("/v1/analytics/catalog", post(super::analytics::catalog))
+        .api_route("/v1/analytics/schema", get(super::analytics::schema))
+        .api_route("/v1/analytics/query", post(super::analytics::query))
         .api_route("/v1/fingerprints", get(fingerprints))
-        .api_route(
-            "/v1/analytics/source/scoped",
-            post(super::analytics::scoped),
-        )
-        .api_route(
-            "/v1/analytics/source/planned",
-            post(super::analytics::planned),
-        )
         .api_route("/v1/attachments", post(attachments::list))
         .api_route("/v1/attachment", post(attachments::get))
-        .api_route("/v1/sync", get(sync::upgrade))
+        .api_route("/v1/ingestion", post(ingestion::receive))
+        .api_route("/v1/archive", get(super::archive::export))
+        .api_route("/v1/archive/import", post(super::archive::import))
         .api_route("/v1/events", get(events::listen))
         .api_route("/v1/join/check", post(join::check))
         .api_route("/v1/join", post(join::redeem))

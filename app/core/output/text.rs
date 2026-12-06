@@ -10,7 +10,7 @@ use status::{coverage, freshness};
 
 mod formatting;
 pub(in crate::core) use formatting::safe;
-use formatting::{exact, json, line, plain, time, title, warning};
+use formatting::{exact, json, line, time, title, warning};
 
 /// Where and when a chat happened, and what started it. Its title is the result's heading.
 fn metadata(out: &mut String, value: &ChatMetadata) {
@@ -65,21 +65,13 @@ fn anchors(
 }
 
 fn origin(node: Option<&str>, lookup: Option<&Lookup>) -> String {
-    match lookup {
-        Some(lookup) => lookup.view.shared.as_deref().map_or_else(
-            || {
-                format!(
-                    "local{}",
-                    node.map_or_else(String::new, |node| format!(" / {}", safe(node)))
-                )
-            },
-            |node| format!("shared / {}", safe(node)),
-        ),
-        None => node.map_or_else(
-            || "index unspecified".into(),
-            |node| format!("node {} (index unspecified)", safe(node)),
-        ),
-    }
+    lookup
+        .and_then(|lookup| lookup.view.shared.as_deref())
+        .or(node)
+        .map_or_else(
+            || "machine unspecified".into(),
+            |node| format!("machine {}", safe(node)),
+        )
 }
 
 fn thread(out: &mut String, number: usize, value: &Chat<'_>) -> Result<(), serde_json::Error> {
@@ -134,11 +126,10 @@ fn search(out: &mut String, value: &Search<'_>) -> Result<(), serde_json::Error>
     json(out, "Intent", &value.intent)?;
     json(out, "Mode", value.realized_mode)?;
     json(out, "Unit", &value.unit)?;
-    line(out, &format!("Shared results included: {}", value.shared));
-    warning(out, "shared search", value.shared_error);
-    warning(out, "shared context", value.shared_context_error);
+    warning(out, "search", value.shared_error);
+    warning(out, "context", value.shared_context_error);
     for message in value.freshness_warnings {
-        warning(out, "local indexing", Some(message));
+        warning(out, "indexing", Some(message));
     }
     if let Some(notice) = value.notice {
         line(out, &safe(notice));
@@ -210,7 +201,6 @@ pub fn render(
         Response::ExtractRecords(value) => json(&mut out, "Extracted records", value)?,
         Response::Search(value) => search(&mut out, &Search::from(value))?,
         Response::Query(value) => json(&mut out, "Query", value)?,
-        Response::AnalyticsSource(value) => json(&mut out, "Analytics source", value)?,
         Response::Analytics(value) => json(&mut out, "Analytics", value)?,
         Response::ListChats(value) => list(&mut out, value)?,
         Response::DashboardCatalog(value) => json(&mut out, "Dashboard catalogue", value)?,
@@ -229,15 +219,6 @@ pub fn render(
                     value.forgotten
                 ),
             );
-            if let Some(error) = &value.local_views_error {
-                line(
-                    &mut out,
-                    &format!("Local search refresh pending: {}", safe(error)),
-                );
-            }
-            if let Some(shared) = &value.shared {
-                operations::publication(&mut out, shared)?;
-            }
         }
         Response::ModelsInstall(value) => {
             line(
@@ -260,7 +241,6 @@ pub fn render(
         }
         Response::QdrantInstall(value) => json(&mut out, "Qdrant install", value)?,
         Response::QdrantUninstall(value) => json(&mut out, "Qdrant uninstall", value)?,
-        Response::QdrantPrune(value) => json(&mut out, "Qdrant prune", value)?,
         Response::Uninstall(value) => json(&mut out, "Uninstall", value)?,
         Response::ExportSilver(value) => operations::exported(&mut out, value)?,
         Response::ImportSilver(value) => operations::imported(&mut out, value)?,
@@ -388,15 +368,7 @@ fn records(out: &mut String, value: &Memories<'_>) -> Result<(), serde_json::Err
 }
 
 fn list(out: &mut String, value: &crate::core::chats::Response) -> Result<(), serde_json::Error> {
-    line(
-        out,
-        &format!(
-            "Mash chats — {} results · shared included: {}",
-            value.chats.len(),
-            value.shared
-        ),
-    );
-    warning(out, "shared listing", value.shared_error.as_deref());
+    line(out, &format!("Mash chats — {} results", value.chats.len()));
     for (index, row) in value.chats.iter().enumerate() {
         thread(out, index + 1, &Chat::from(row))?;
     }
@@ -448,11 +420,10 @@ mod tests {
         let value = crate::core::coverage::Report {
             scope: crate::core::coverage::Scope::default(),
             absence_proven: false,
-            limitations: vec![crate::core::coverage::Limitation::SharedProviderScanStateUnreported],
+            limitations: vec![crate::core::coverage::Limitation::ProviderScanStateUnreported],
             unavailable_nodes: vec!["unavailable".into()],
             members: vec![crate::core::coverage::Member {
                 node_id: "peer".into(),
-                index: crate::core::coverage::Index::Shared,
                 source_silver: None,
                 retained: None,
                 providers: None,
@@ -478,8 +449,8 @@ mod tests {
                 shared: None,
             },
         };
-        assert_eq!(origin(Some("own-node"), Some(&lookup)), "local / own-node");
-        assert_eq!(origin(Some("peer"), None), "node peer (index unspecified)");
-        assert_eq!(origin(None, None), "index unspecified");
+        assert_eq!(origin(Some("own-node"), Some(&lookup)), "machine own-node");
+        assert_eq!(origin(Some("peer"), None), "machine peer");
+        assert_eq!(origin(None, None), "machine unspecified");
     }
 }

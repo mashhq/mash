@@ -76,10 +76,6 @@ pub(super) fn document(api: &aide::openapi::OpenApi) -> Value {
             "/paths/~1api~1assistant/post/responses/200/content",
             "text/event-stream",
         ),
-        (
-            "/paths/~1api~1search~1stream/get/responses/200/content",
-            "application/x-ndjson",
-        ),
     ] {
         if let Some(Value::Object(content)) = document.pointer_mut(stream)
             && let Some(event) = content.remove("application/json")

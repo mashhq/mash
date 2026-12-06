@@ -105,27 +105,16 @@ The left rail is the way around. On a phone it opens from the menu button.
   parameters. Run a read-only tool to see the reply as an agent receives it.
   Tools that change data are listed but cannot be run here.
 - **settings:** check whether search is ready, choose which histories Mash
-  reads, and control sharing, privacy, and Mashy on this machine.
+  reads, and control privacy and Mashy on this machine.
   [Change dashboard settings](dashboard-settings.md).
 
 ### Choose whose history you see
 
-The **viewing** switcher in the rail's bottom corner chooses whose history
-the overview, chats, search, memory, projects and agents show. On a phone it
-is in the menu.
-
-- **This machine:** only what this machine indexed, including chats it has
-  not published.
-- **All machines:** this machine's own chats and everything your other
-  machines published to the shared index. A chat this machine published is
-  listed once. This is the default once the machine joins a shared index.
-- **One machine:** another machine on its own. If its dashboard is set up in
-  your [services configuration](services.md) with its access token, Mash reads
-  it live, including work it has not published, and labels it **live**.
-  Otherwise you see what it published, labelled **published copy**. When a
-  machine's dashboard does not answer, its published copy is shown instead,
-  and the page says so. A copy older than two days is marked with its age;
-  point at the mark to see when the machine last published.
+The machine selector chooses whose retained history the overview, chats,
+search, memory, projects and agents show. Select **All machines** for your
+authorized group or a machine to focus on its history. Every selection reads
+the same Mash service. A machine can be asleep while its retained chats
+remain available.
 
 Each page names the choice under its title. The desktop app's menu-bar panel
 follows the same choice. Services and Machines always
@@ -138,10 +127,10 @@ A dot beside each machine's name says how it is doing; point at the dot to
 see why.
 
 - **Green:** the machine is running. Either this dashboard's health check
-  found it healthy, or its Mash checked in with the shared server in the last
+  found it healthy, or its Mash checked in with the service in the last
   three minutes. Each machine's watcher checks in every minute.
 - **Amber:** something needs attention, such as a stopped service, or a
-  published copy older than two days from a machine that does not check in.
+  older retained history from a machine that does not check in.
 - **Red:** a service failed.
 - **Hollow ring:** nothing recent was heard from it. The machine may be asleep
   or switched off, or its Mash may be older than the version that checks in.
@@ -161,13 +150,15 @@ The dashboard saves these choices, so they are the same in every browser you
 open it in. They can be changed on the machine running the dashboard, or on
 a dashboard set up to manage services.
 
-### Check if local search is ready
+<span id="check-if-local-search-is-ready"></span>
+
+### Check if search is ready
 
 Open **settings** and look at the search status at the top. The message counts
-under **storage** describe the history Mash has saved. Local search also
-needs a running search service and an up-to-date search index.
+under **storage** describe retained service history. Search needs a reachable
+Mash service and Qdrant data certified against that history.
 
-If Mash cannot use the local search service, [check what went wrong](troubleshooting.md#qdrant-connection-failed)
+If Mash cannot use the service, [check what went wrong](troubleshooting.md#qdrant-connection-failed)
 before indexing again. Word search works without models. Install models only
 if you want to [search by meaning](indexing.md#enable-semantic-search).
 
@@ -272,14 +263,14 @@ beneath it.
 Lists include candidates and retired records. Check the status, expiry dates,
 evidence warnings and declared conflicts before relying on a record. Reading
 never confirms or changes one; ask your agent to make changes through Mash's
-[record tools](records.md). If a shared record's source is unavailable, its
-link produces an error rather than opening a local copy.
+[record tools](records.md). A record's source link identifies its owning machine
+and reports an error if that retained source is unavailable.
 
 ## Keep your place
 
-The dashboard follows history as Mash updates it, on this machine and on the
-machines that publish to your shared index; what you are reading never moves
-by itself.
+The dashboard follows accepted history changes announced by the Mash service.
+Each event identifies affected machines and revisions. The dashboard rereads
+through the ordinary authenticated history routes.
 
 - **Lists of chats and memories** (the overview, the rail, recent chats, the
   session list beside a transcript, the agent, machine and project pages, and
@@ -295,14 +286,13 @@ by itself.
 - **An open memory record** changes only when you choose **Check for
   updates**.
 
-Chats and memories from other machines arrive as each machine publishes them.
-That needs a shared server at least as new as this dashboard. With an older
-one, or with more than 16 dashboard tabs open at once, load them yourself:
+Chats and memories from other machines arrive as the service accepts changes.
+With more than 16 dashboard tabs open at once, load updates yourself using
 **Check for updates** at the foot of the rail. It reads again everything the
 page shows, including an open transcript.
 
 If the connection drops, in the browser or between the dashboard and the
-shared server, it reconnects by itself and then catches up.
+service, it reconnects by itself and then catches up.
 
 To show new conversations, [refresh your chat history](synchronization.md#refresh-now).
 The dashboard follows the index as it updates.
@@ -348,7 +338,7 @@ the chats in full, including anything sensitive said in them.
 These exports and saved transcripts cannot be brought back into Mash. For a
 copy Mash can restore, use
 [a portable backup](backup.md#make-a-portable-backup). Chats from your other
-machines appear in the dashboard through [sharing](shared-index.md).
+machines appear through the [configured service](shared-index.md).
 
 ## Open it from your phone or another computer
 
