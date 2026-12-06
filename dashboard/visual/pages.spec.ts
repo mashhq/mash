@@ -57,6 +57,7 @@ const shots: readonly Shot[] = [
   { name: "overview", route: "#/", shows: "Good evening" },
   { name: "insights", route: "#/insights", shows: "Conversations by week" },
   { name: "insights-explore", route: "#/insights?tab=explore", shows: "Build a query" },
+  { name: "insights-usage", route: "#/insights?tab=usage", shows: "Prompts over time" },
   { name: "themes", route: "#/insights?tab=themes", shows: "What have I been working on?" },
   { name: "project-timeline", route: "#/insights?tab=timeline", shows: "Build timeline" },
   {

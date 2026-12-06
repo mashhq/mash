@@ -33,6 +33,7 @@ import InsightSave from "./InsightSave.svelte";
 import InsightTable from "./InsightTable.svelte";
 import QueryError from "./QueryError.svelte";
 import Themes from "./Themes.svelte";
+import Usage from "./Usage.svelte";
 
 let { params }: { params: string } = $props();
 const client = useQueryClient();
@@ -170,12 +171,13 @@ function showEvidence(row: number): void {
 
 <div class="insights">
   {#if tab !== "themes" && tab !== "timeline"}<header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div></header>{/if}
-  <nav aria-label="Insights pages"><a href="#/insights" aria-current={tab === "overview" ? "page" : undefined}>Overview</a><a href="#/insights?tab=explore" aria-current={tab === "explore" ? "page" : undefined}>Explore</a><a href="#/insights?tab=themes" aria-current={tab === "themes" ? "page" : undefined}>Themes</a><a href="#/insights?tab=timeline" aria-current={tab === "timeline" ? "page" : undefined}>Project timeline</a><a href="#/insights?tab=saved" aria-current={tab === "saved" ? "page" : undefined}>Saved reports</a></nav>
+  <nav aria-label="Insights pages"><a href="#/insights" aria-current={tab === "overview" ? "page" : undefined}>Overview</a><a href="#/insights?tab=usage" aria-current={tab === "usage" ? "page" : undefined}>Usage</a><a href="#/insights?tab=explore" aria-current={tab === "explore" ? "page" : undefined}>Explore</a><a href="#/insights?tab=themes" aria-current={tab === "themes" ? "page" : undefined}>Themes</a><a href="#/insights?tab=timeline" aria-current={tab === "timeline" ? "page" : undefined}>Project timeline</a><a href="#/insights?tab=saved" aria-current={tab === "saved" ? "page" : undefined}>Saved reports</a></nav>
   <QueryError title="Could not check Mash Insights" query={status} />
   {#if status.isPending}<p role="status">Checking Mash Insights…</p>
   {:else if status.data && !status.data.available}<section class="unavailable"><Icon icon={ChartBarIcon} size={36} /><h2>Insights is unavailable</h2><p>{status.data.message}</p><p><a href="#/settings">Check your Mash server connection</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
   {:else if status.data?.available}
-    {#if tab === "themes" || tab === "timeline"}{#key tab}<Themes timeline={tab === "timeline"} />{/key}
+    {#if tab === "usage"}<Usage />
+    {:else if tab === "themes" || tab === "timeline"}{#key tab}<Themes timeline={tab === "timeline"} />{/key}
     {:else if tab === "saved"}<InsightReports />
     {:else}
       <InsightFilters value={filters} onchange={(value) => filters = value} />

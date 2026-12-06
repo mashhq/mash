@@ -26,6 +26,7 @@ const blocks = [
   "KindIcon",
   "InsightActions",
   "InsightChart",
+  "UsagePanels",
   "InsightResult",
   "ThemeCard",
   "ThemeResult",
@@ -52,6 +53,8 @@ const blocks = [
   "ServerConnection",
   "JoinServer",
   "ServerHelp",
+  "UsageFilters",
+  "UsageEvidence",
 ];
 
 /** Composed pieces, whose stories live under src/stories/composed. */

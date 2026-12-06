@@ -2,6 +2,7 @@
 import { loader } from "vega";
 import embed, { type Result } from "vega-embed";
 import { expressionInterpreter } from "vega-interpreter";
+import { chartBrushRange } from "../lib/chartBrush";
 import { type ChartKind, type ChartPoint, chartValues } from "../lib/insightChart";
 import { parseVegaChart, pointSpec, themedSpec, type VegaChartSpec } from "../lib/vegaChart";
 
@@ -14,6 +15,8 @@ let {
   spec = null,
   height = 280,
   accentIndex,
+  brushSignal,
+  onbrush,
 }: {
   points?: readonly ChartPoint[];
   kind?: ChartKind;
@@ -23,6 +26,8 @@ let {
   spec?: VegaChartSpec | null;
   height?: number;
   accentIndex?: number;
+  brushSignal?: string;
+  onbrush?: (range: readonly [number, number] | null) => void;
 } = $props();
 let host = $state<HTMLDivElement>();
 let width = $state(600);
@@ -39,6 +44,8 @@ $effect(() => {
   const select = onselect;
   const accent = accentIndex;
   const currentKind = kind;
+  const rangeSignal = brushSignal;
+  const selectRange = onbrush;
   if (!container) return;
   if (!chart || (!spec && points.length === 0)) {
     container.replaceChildren();
@@ -47,6 +54,8 @@ $effect(() => {
   }
   let disposed = false;
   let rendered: Result | undefined;
+  let brushFrame: number | undefined;
+  let removeBrushListeners: (() => void) | undefined;
   error = "";
   selectedValues = [];
   const localLoader = loader();
@@ -87,7 +96,40 @@ $effect(() => {
       }
       container.replaceChildren(target);
       rendered = result;
+      let pointerStart: { id: number; x: number; y: number } | undefined;
+      let dragged = false;
+      if (rangeSignal && selectRange) {
+        // Commit a range when the gesture ends, keeping requests out of pointer moves.
+        result.view.addEventListener("pointerdown", (event) => {
+          if (event instanceof PointerEvent)
+            pointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+          dragged = false;
+        });
+        const finishBrush = (event: PointerEvent): void => {
+          if (!pointerStart || event.pointerId !== pointerStart.id) return;
+          dragged = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 4;
+          pointerStart = undefined;
+          if (!dragged) return;
+          if (brushFrame !== undefined) cancelAnimationFrame(brushFrame);
+          brushFrame = requestAnimationFrame(() => {
+            if (!disposed) selectRange(chartBrushRange(result.view.signal(rangeSignal)));
+          });
+        };
+        const cancelBrush = (): void => {
+          pointerStart = undefined;
+          dragged = false;
+        };
+        // A gesture still completes when its pointer has left the SVG.
+        window.addEventListener("pointerup", finishBrush, true);
+        window.addEventListener("pointercancel", cancelBrush, true);
+        removeBrushListeners = () => {
+          window.removeEventListener("pointerup", finishBrush, true);
+          window.removeEventListener("pointercancel", cancelBrush, true);
+        };
+        result.view.addEventListener("dblclick", () => selectRange(null));
+      }
       result.view.addEventListener("click", (_event, item) => {
+        if (dragged) return;
         selectedValues = chartValues(item && "tooltip" in item ? item.tooltip : null);
         if (currentKind === "histogram") return;
         const row = item?.datum?.row ?? item?.datum?.__mash_row;
@@ -106,6 +148,8 @@ $effect(() => {
   return () => {
     disposed = true;
     cancelAnimationFrame(frame);
+    if (brushFrame !== undefined) cancelAnimationFrame(brushFrame);
+    removeBrushListeners?.();
     rendered?.finalize();
   };
 });

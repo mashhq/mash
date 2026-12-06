@@ -4,6 +4,7 @@
 import { respond } from "../demo/backend";
 import { insightFixture } from "../demo/insights";
 import { themeFixture } from "../demo/themes";
+import { usageDemo, usageFixture } from "../demo/usage";
 import { type Catalog, parseCatalog } from "../lib/api";
 import { activityQuery, defaultInsightFilters } from "../lib/insightQueries";
 import { parseResult } from "../lib/insights";
@@ -14,6 +15,8 @@ import { defaultThemeControls } from "../lib/themeControls";
 import { defaultThemeOptions } from "../lib/themeScope";
 import { parseThemeResult } from "../lib/themes";
 import type { ChatSummary } from "../lib/types";
+import { usageEvidenceQuery } from "../lib/usageQueries";
+import { defaultUsageFilters } from "../lib/usageState";
 import distributions from "./insightDistributions.json";
 
 /** Synthetic results produced through the Python chart API. */
@@ -105,6 +108,18 @@ export const insightResult = {
   visualization: insightQuery.chart ?? null,
   warnings: [],
 };
+export const usageResults = {
+  usage: usageFixture("usage", defaultUsageFilters(), now),
+  models: usageFixture("models", defaultUsageFilters(), now),
+  responses: usageFixture("responses", defaultUsageFilters(), now),
+  turns: usageFixture("turns", defaultUsageFilters(), now),
+  sessions: usageFixture("sessions", defaultUsageFilters(), now),
+  tools: usageFixture("tools", defaultUsageFilters(), now),
+};
+export const usageEvidenceResult = required(
+  usageDemo({ ...usageEvidenceQuery("usage", defaultUsageFilters()) }, now) ?? undefined,
+  "usage evidence",
+);
 export const instructionFinding = {
   title: "Check the focused tests",
   instruction: "Run the focused tests before committing the change.",

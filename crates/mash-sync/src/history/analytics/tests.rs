@@ -227,7 +227,17 @@ async fn postgres_analytics_typed_queries_and_tool_endpoint_scope() {
         .bind(sqlx::types::Json(serde_json::json!({"duration_ms":100,"duration_source":"provider"})))
         .bind(sqlx::types::Json(serde_json::json!({"duration_ms":200,"duration_source":"provider"})))
         .execute(&store.pool).await.unwrap();
-    let mut request = query("SELECT duration_ms,pairing_status,tool_name FROM tool_calls");
+    let turns = store
+        .analyze(
+            &identity,
+            &allowed,
+            &query("SELECT turn_id FROM messages WHERE id='message-0'"),
+        )
+        .await
+        .unwrap();
+    let mut request = query(
+        "SELECT duration_ms,pairing_status,tool_name,turn_id,call_message_id,result_message_id FROM tool_calls",
+    );
     for (start, end, duration, pairing, name) in [
         (None, None, "200", "paired", Scalar::Text("shell".into())),
         (
@@ -253,9 +263,137 @@ async fn postgres_analytics_typed_queries_and_tool_endpoint_scope() {
             vec![vec![
                 Scalar::Text(duration.into()),
                 Scalar::Text(pairing.into()),
-                name
+                name,
+                turns.rows[0][0].clone(),
+                if start.is_none() {
+                    Scalar::Text("message-0".into())
+                } else {
+                    Scalar::Null
+                },
+                if end.is_none() {
+                    Scalar::Text("message-1".into())
+                } else {
+                    Scalar::Null
+                },
             ]]
         );
     }
+    for selection in [
+        QueryScope {
+            start: Some(3000),
+            ..Default::default()
+        },
+        QueryScope {
+            projects: Some(vec!["another-project".into()]),
+            ..Default::default()
+        },
+        QueryScope {
+            turns: Some(Vec::new()),
+            ..Default::default()
+        },
+    ] {
+        request.selection = Some(selection);
+        assert_eq!(
+            store
+                .analyze(&identity, &allowed, &request)
+                .await
+                .unwrap()
+                .rows,
+            Vec::<Vec<Scalar>>::new()
+        );
+    }
     store.retire(&identity).await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL owner and analytical reader URLs"]
+async fn postgres_analytics_tool_membership_preserves_source_and_selected_turn() {
+    let (store, identity) = fixture().await;
+    let peer = Identity {
+        node_id: "peer".into(),
+        ..identity.clone()
+    };
+    store.admit(&peer).await.unwrap();
+    let chat = store.chat(&identity, "chat").await.unwrap().unwrap();
+    let mut messages = store.chat_messages(&identity, "chat").await.unwrap();
+    messages[1].role = crate::role::Role::Assistant;
+    messages[2].created_at = Some(3000);
+    for (target, duration) in [(&identity, 200), (&peer, 400)] {
+        let mut transaction = store.write(target).await.unwrap();
+        crate::history::replace_chat(&mut transaction, target, &chat, &messages)
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+        sqlx::query("INSERT INTO mash.tool_activity(group_id,node_id,id,chat_id,tool_name,call_message_id,result_message_id,pairing_status,duration_status,call_execution,result_execution) VALUES($1,$2,'tool','chat','shell','message-0','message-2','paired','measured',$3,$4)")
+            .bind(&target.group_id).bind(&target.node_id)
+            .bind(sqlx::types::Json(serde_json::json!({"duration_ms":100})))
+            .bind(sqlx::types::Json(serde_json::json!({"duration_ms":duration})))
+            .execute(&store.pool).await.unwrap();
+    }
+    let allowed = [identity.node_id.clone(), peer.node_id.clone()];
+    let turns = store.analyze(&identity, &allowed, &query(
+        "SELECT source_id,id,turn_id FROM messages WHERE node='analytics' AND id IN ('message-0','message-2') ORDER BY id"
+    )).await.unwrap();
+    let Scalar::Text(source) = &turns.rows[0][0] else {
+        panic!("the fixture has a source identity")
+    };
+    let selected = turns
+        .rows
+        .iter()
+        .map(|row| {
+            let Scalar::Text(turn_id) = &row[2] else {
+                panic!("each fixture prompt starts a turn")
+            };
+            TurnRef {
+                source_id: source.clone(),
+                chat_id: "chat".into(),
+                turn_id: turn_id.clone(),
+            }
+        })
+        .collect::<Vec<_>>();
+    assert_ne!(selected[0].turn_id, selected[1].turn_id);
+    let mut request = query("SELECT source_id,turn_id,duration_ms,pairing_status FROM tool_calls");
+    for (turn, duration, pairing) in [
+        (None, "200", "paired"),
+        (Some(0), "100", "call_only"),
+        (Some(1), "200", "result_only"),
+    ] {
+        request.selection = Some(QueryScope {
+            sources: Some(vec![source.clone()]),
+            turns: turn.map(|index| vec![selected[index].clone()]),
+            ..Default::default()
+        });
+        let result = store.analyze(&identity, &allowed, &request).await.unwrap();
+        assert_eq!(
+            result.rows,
+            vec![vec![
+                Scalar::Text(source.clone()),
+                Scalar::Text(selected[turn.unwrap_or(0)].turn_id.clone()),
+                Scalar::Text(duration.into()),
+                Scalar::Text(pairing.into()),
+            ]]
+        );
+    }
+    request.selection = Some(QueryScope {
+        start: Some(3000),
+        ..Default::default()
+    });
+    let result = store.analyze(&identity, &allowed, &request).await.unwrap();
+    assert_eq!(result.rows.len(), 2);
+    assert_ne!(result.rows[0][0], result.rows[1][0]);
+    assert!(
+        result
+            .rows
+            .iter()
+            .all(|row| row[3] == Scalar::Text("result_only".into()))
+    );
+    let primary = result
+        .rows
+        .iter()
+        .find(|row| row[0] == Scalar::Text(source.clone()))
+        .unwrap();
+    assert_eq!(primary[1], Scalar::Text(selected[1].turn_id.clone()));
+    for target in [&identity, &peer] {
+        store.retire(target).await.unwrap();
+    }
 }
