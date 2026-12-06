@@ -76,9 +76,9 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
   await expect(privacy.locator("a.more")).toHaveAttribute("href", "/privacy/");
   // The windows are drawn in HTML, each one image named for what it shows.
   const illustrations = page.locator(".mash-welcome [role=img]");
-  // Five of them are the showcase's surfaces and five the Insights charts, of
-  // which one of each shows at a time.
-  await expect(illustrations).toHaveCount(16);
+  // Five of them are the showcase's surfaces, of which one shows at a time,
+  // and seven the pictures in the Insights rail.
+  await expect(illustrations).toHaveCount(17);
   for (const illustration of await illustrations.all()) {
     await expect(illustration).toHaveAttribute("aria-label", /\w/);
   }
@@ -615,11 +615,10 @@ test("the welcome page shows everything without scripting", async ({ browser }) 
   const page = await context.newPage();
   await page.goto("/");
   const welcome = page.locator(".mash-welcome");
-  // The showcase's surfaces and the Insights charts aside (surfaces.spec.ts,
-  // insights.spec.ts): one of each shows at a time.
-  const windows = welcome.locator("[role=img]:not(.picture, .chart-box)");
-  await expect(windows).toHaveCount(6);
-  await expect(windows.nth(4)).toHaveAccessibleName(/Three example questions/);
+  // The showcase's surfaces aside (surfaces.spec.ts): one of those shows at a time.
+  const windows = welcome.locator("[role=img]:not(.picture)");
+  await expect(windows).toHaveCount(12);
+  await expect(windows.nth(10)).toHaveAccessibleName(/Three example questions/);
   await expect(welcome.locator(".ico svg").first()).toBeVisible();
   for (const picture of await windows.all()) await expect(picture).toBeVisible();
   const mashy = welcome.locator("img.mashy-face");

@@ -2,19 +2,20 @@
 // One of the charts Mash Insights draws, as the landing page shows it: drawn
 // in HTML and a little SVG at build time from the made-up history in
 // src/insightData.ts, in the theme's chart colours, so it needs no script and
-// keeps its labels readable at any width. Each kind is one the dashboard
-// really offers: stacked bars, a stacked area, range bars, a donut and a
-// heatmap. With a `label` the chart is one image to assistive technology;
-// without one it is part of a window that is already an image.
+// keeps its words readable at any width. Each kind is one the dashboard
+// really offers: stacked bars, a stacked area, a donut, a heatmap and a word
+// cloud. The map of related chats and the project timeline have components of
+// their own (ClusterMap.astro, PhaseTimeline.astro). With a `label` the chart
+// is one image to assistive technology; without one it is part of a picture
+// that is already an image.
 import {
   agentSeries,
   byAgent,
   ceiling,
+  cloud,
   conversations,
   days,
   hours,
-  months,
-  phases,
   themeSeries,
   themes,
   total,
@@ -22,7 +23,7 @@ import {
 } from "../insightData.ts";
 
 interface Props {
-  kind: "activity" | "themes" | "timeline" | "agents" | "hours";
+  kind: "activity" | "themes" | "agents" | "hours" | "cloud";
   label?: string;
 }
 const { kind, label } = Astro.props;
@@ -54,7 +55,6 @@ function areas(rows: readonly (readonly number[])[], max: number): string[] {
 /** The donut's slices, largest first: each a share of the ring, which is 100 units round. */
 const shares = agentSeries
   .map((series, index) => ({ ...series, count: byAgent[index] ?? 0 }))
-  .sort((a, b) => b.count - a.count)
   .map((slice, index, all) => {
     const before = all.slice(0, index).reduce((sum, other) => sum + other.count, 0);
     return { ...slice, share: (slice.count / total) * 100, start: (before / total) * 100 };
@@ -98,27 +98,13 @@ const marks = weeks.flatMap((week, index) =>
       <ul class="legend" aria-hidden="true">{themeSeries.map(({ name, colour }) => <li><i class={`c${colour}`} />{name}</li>)}</ul>
     </>
   )}
-  {kind === "timeline" && (
-    <>
-      <ol class="phases" aria-hidden="true">
-        {phases.map(({ name, from, to, chats, colour }, index) => (
-          <li>
-            <span class="phase">{name}</span>
-            <span class="track"><i class={`c${colour}`} style={`--from: ${from}; --to: ${to}; --i: ${index}`} /></span>
-            <span class="count">{chats} chats</span>
-          </li>
-        ))}
-      </ol>
-      <ol class="months" aria-hidden="true">{months.map(({ name, at }) => <li style={`--at: ${at}`}>{name}</li>)}</ol>
-    </>
-  )}
   {kind === "agents" && (
     <div class="donut" aria-hidden="true">
       <div class="ring">
         <svg viewBox="0 0 42 42" focusable="false">
           {shares.map(({ colour, share, start }) => (
             <circle class={`c${colour}`} cx="21" cy="21" r="15.915" pathLength="100"
-              stroke-dasharray={`${Math.max(0, share - 0.7).toFixed(2)} ${(100 - Math.max(0, share - 0.7)).toFixed(2)}`} stroke-dashoffset={(25 - start).toFixed(2)} />
+              stroke-dasharray={`${Math.max(0, share - 1).toFixed(2)} ${(100 - Math.max(0, share - 1)).toFixed(2)}`} stroke-dashoffset={(25 - start).toFixed(2)} />
           ))}
         </svg>
         <p><b>{total}</b><span>conversations</span></p>
@@ -144,6 +130,11 @@ const marks = weeks.flatMap((week, index) =>
       <p class="scale" aria-hidden="true">Fewer{[0.1, 0.35, 0.6, 0.85, 1].map((busy) => <i style={`--a: ${busy}`} />)}More</p>
     </>
   )}
+  {kind === "cloud" && (
+    <p class="cloud" aria-hidden="true">
+      {cloud.map(([word, weight], index) => <span style={`--w: ${weight}; order: ${index % 2 ? index : -index}`}>{word}</span>)}
+    </p>
+  )}
 </div>
 </div>
 
@@ -153,16 +144,15 @@ const marks = weeks.flatMap((week, index) =>
     min-width: 0;
     container-type: inline-size;
   }
-  /* A window may set `--plot-h` for a taller or shorter plot. */
+  /* A card may set `--plot-h` for a taller or shorter plot. */
   .chart {
     --gutter: 1.75rem;
     /* What the markup sets on each mark: its value, its place and its turn. */
     --max: 1;
     --v: 0;
     --i: 0;
-    --from: 0;
-    --to: 0;
     --a: 0;
+    --w: 0;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -177,7 +167,10 @@ const marks = weeks.flatMap((week, index) =>
     padding: 0;
     list-style: none;
   }
-  /* The series' colours: the dashboard's chart palette. */
+  /* The series' colours, and the quiet one for what is counted together. */
+  .c0 {
+    --c: var(--chart-other);
+  }
   .c1 {
     --c: var(--chart-1);
   }
@@ -193,14 +186,11 @@ const marks = weeks.flatMap((week, index) =>
   .c5 {
     --c: var(--chart-5);
   }
-  .c6 {
-    --c: var(--chart-6);
-  }
 
   /* The plot: value lines across it, their figures in the gutter to its left. */
   .plot {
     position: relative;
-    height: var(--plot-h, 15rem);
+    height: var(--plot-h, 14rem);
     margin-inline-start: var(--gutter);
   }
   .grid li {
@@ -216,7 +206,8 @@ const marks = weeks.flatMap((week, index) =>
     translate: 0 -50%;
   }
 
-  /* Stacked bars: a column a week, as tall as its conversations. */
+  /* Stacked bars: a slim column a week, as tall as its conversations, its
+     parts set apart by a sliver of the card behind them. */
   .cols {
     position: absolute;
     inset: 0;
@@ -234,11 +225,10 @@ const marks = weeks.flatMap((week, index) =>
   .bar {
     display: flex;
     flex: none;
-    width: 70%;
     flex-direction: column-reverse;
+    gap: 2px;
+    width: min(1.5rem, 62%);
     height: calc(var(--v) / var(--max) * 100%);
-    overflow: hidden;
-    border-radius: var(--radius-1) var(--radius-1) 0 0;
     transform-origin: bottom;
     transition: scale 0.7s cubic-bezier(0.23, 1, 0.32, 1) calc(0.15s + var(--i) * 0.03s);
   }
@@ -246,13 +236,12 @@ const marks = weeks.flatMap((week, index) =>
     flex: var(--v);
     background: var(--c);
   }
-  /* The bars grow from the axis, and the timeline's from their start, as the band arrives. */
+  .bar i:last-child {
+    border-radius: var(--radius-1) var(--radius-1) 0 0;
+  }
+  /* The bars grow from the axis as the band arrives. */
   :global(.mash-welcome.reveal [data-reveal]:not(.shown)) .bar {
     scale: 1 0;
-    transition: none;
-  }
-  :global(.mash-welcome.reveal [data-reveal]:not(.shown)) .track i {
-    scale: 0 1;
     transition: none;
   }
 
@@ -266,17 +255,18 @@ const marks = weeks.flatMap((week, index) =>
   .area path {
     fill: var(--c);
     stroke: var(--surface-raised);
-    stroke-width: 1;
+    stroke-width: 2;
+    stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
   }
 
-  /* The weeks under the plot: one under each column, or from edge to edge of an area. */
+  /* The weeks under the plot: one under each column, or from edge to edge of an area.
+     A name wider than its column spills evenly to both sides. */
   .x {
     display: flex;
     margin-inline-start: var(--gutter);
     color: var(--text-faint);
   }
-  /* A name wider than its column spills evenly to both sides. */
   .x li {
     display: flex;
     flex: 1;
@@ -313,70 +303,18 @@ const marks = weeks.flatMap((week, index) =>
   .legend i,
   .shares i {
     flex: none;
-    width: 0.625rem;
-    height: 0.625rem;
-    border-radius: var(--radius-1);
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: var(--radius-round);
     background: var(--c);
-  }
-
-  /* Range bars: a phase of work on each line, from when it began to when it ended. */
-  .phases {
-    display: grid;
-    gap: 0.875rem;
-    padding-block: 0.5rem 0.25rem;
-  }
-  .phases li,
-  .months {
-    display: grid;
-    grid-template-columns: 9rem minmax(0, 1fr) 3.75rem;
-    gap: 0.25rem 0.875rem;
-    align-items: center;
-  }
-  .phase {
-    color: var(--text-strong);
-    font-size: 0.8125rem;
-    font-weight: 500;
-  }
-  .track {
-    position: relative;
-    height: 1.375rem;
-    border-radius: var(--radius-2);
-    background: var(--surface-hover);
-  }
-  .track i {
-    position: absolute;
-    inset-block: 0;
-    left: calc(var(--from) * 100%);
-    width: calc((var(--to) - var(--from)) * 100%);
-    border-radius: var(--radius-2);
-    background: var(--c);
-    transform-origin: left;
-    transition: scale 0.7s cubic-bezier(0.23, 1, 0.32, 1) calc(0.15s + var(--i) * 0.08s);
-  }
-  .count {
-    color: var(--text-faint);
-    font-size: 0.75rem;
-    text-align: end;
-  }
-  .months {
-    position: relative;
-    height: 1rem;
-    color: var(--text-faint);
-  }
-  .months li {
-    position: absolute;
-    left: calc(9.875rem + (100% - 14.5rem) * var(--at));
-    padding-inline-start: 0.375rem;
-    border-inline-start: var(--border-strong);
   }
 
   /* The donut: each agent's share of the ring, the total in its middle. */
   .donut {
     display: grid;
-    grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
-    gap: 1.5rem 2.5rem;
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+    gap: 1.5rem 2rem;
     align-items: center;
-    padding-block: 0.5rem;
   }
   .ring {
     position: relative;
@@ -391,7 +329,7 @@ const marks = weeks.flatMap((week, index) =>
   .ring circle {
     fill: none;
     stroke: var(--c);
-    stroke-width: 5.5;
+    stroke-width: 4.5;
   }
   .ring p {
     display: flex;
@@ -408,7 +346,6 @@ const marks = weeks.flatMap((week, index) =>
   }
   .shares {
     display: grid;
-    gap: 0.125rem;
     font-size: 0.8125rem;
   }
   .shares li {
@@ -416,7 +353,7 @@ const marks = weeks.flatMap((week, index) =>
     grid-template-columns: auto minmax(0, 1fr) auto 2.25rem;
     gap: 0.625rem;
     align-items: center;
-    padding-block: 0.4375rem;
+    padding-block: 0.5rem;
     box-shadow: var(--shadow-menubar);
   }
   .shares li:last-child {
@@ -439,10 +376,9 @@ const marks = weeks.flatMap((week, index) =>
   .heat {
     display: grid;
     grid-template-columns: 2rem repeat(24, minmax(0, 1fr));
-    grid-auto-rows: 1.75rem;
-    gap: 3px;
+    grid-auto-rows: 1.5rem;
+    gap: 2px;
     align-items: center;
-    padding-block-start: 0.5rem;
   }
   .heat i,
   .scale i {
@@ -474,23 +410,31 @@ const marks = weeks.flatMap((week, index) =>
     margin-inline-end: 0.25rem;
   }
 
+  /* The word cloud: a theme's words, each as large as its weight in the theme,
+     the weightiest in the middle. */
+  .cloud {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem 0.875rem;
+    height: var(--plot-h, 14rem);
+    padding-inline: 4%;
+  }
+  .cloud span {
+    color: color-mix(in srgb, var(--chart-1) calc(45% + var(--w) * 55%), var(--surface-muted));
+    font-size: calc(0.8125rem + var(--w) * 2rem);
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+
   /* A narrow chart names every third week and stacks what stood side by side. */
-  @container (width < 34rem) {
+  @container (width < 30rem) {
     .x:not(.edges) li:not(:nth-child(3n + 1)) {
       visibility: hidden;
-    }
-    .bar {
-      width: 78%;
-    }
-    .phases li {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-    .phases .track {
-      grid-row: 2;
-      grid-column: 1 / -1;
-    }
-    .months {
-      display: none;
     }
     .donut {
       grid-template-columns: 6.5rem minmax(0, 1fr);
@@ -510,8 +454,10 @@ const marks = weeks.flatMap((week, index) =>
     }
     .heat {
       grid-template-columns: 1.75rem repeat(24, minmax(0, 1fr));
-      grid-auto-rows: 1.375rem;
-      gap: 2px;
+      grid-auto-rows: 1.25rem;
+    }
+    .cloud span {
+      font-size: calc(0.75rem + var(--w) * 1.375rem);
     }
   }
 </style>

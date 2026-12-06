@@ -1,7 +1,6 @@
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 import { docsLocales } from "./scripts/locales.ts";
-import { systemMarks } from "./scripts/systems.ts";
 import { agentationReview } from "./src/agentation.ts";
 
 export default defineConfig({
@@ -52,54 +51,8 @@ export default defineConfig({
         "./src/styles/custom.css",
         "./src/styles/docs.css",
       ],
-      // Code blocks are raised windows: a hairline ring and a soft shadow, a
-      // bar with the systems' marks beside the title (scripts/systems.ts), and
-      // a quiet copy button. docs.css draws the rest.
-      expressiveCode: {
-        plugins: [systemMarks()],
-        // Long commands wrap inside the window instead of scrolling sideways.
-        defaultProps: { wrap: true, preserveIndent: true },
-        styleOverrides: {
-          borderRadius: "var(--radius-7)",
-          borderWidth: "0",
-          borderColor: "transparent",
-          codeBackground: "var(--surface-code)",
-          codeFontFamily: "var(--type-mono)",
-          codeFontSize: "0.8125rem",
-          codeLineHeight: "1.8",
-          codePaddingBlock: "1rem",
-          codePaddingInline: "1.125rem",
-          uiFontFamily: "var(--type-sans)",
-          uiFontWeight: "500",
-          uiFontSize: "0.8125rem",
-          frames: {
-            shadowColor: "transparent",
-            frameBoxShadowCssValue: "var(--shadow-float)",
-            editorBackground: "var(--surface-code)",
-            editorTabBarBackground: "var(--surface-code)",
-            editorTabBarBorderColor: "transparent",
-            editorTabBarBorderBottomColor: "var(--line-divider)",
-            editorActiveTabBackground: "var(--surface-code)",
-            editorActiveTabForeground: "var(--text-strong)",
-            editorActiveTabBorderColor: "transparent",
-            editorActiveTabIndicatorTopColor: "transparent",
-            editorActiveTabIndicatorBottomColor: "transparent",
-            terminalBackground: "var(--surface-code)",
-            terminalTitlebarBackground: "var(--surface-code)",
-            terminalTitlebarForeground: "var(--text-strong)",
-            terminalTitlebarBorderBottomColor: "var(--line-divider)",
-            terminalTitlebarDotsOpacity: "0",
-            inlineButtonBackground: "var(--surface-code)",
-            inlineButtonBackgroundIdleOpacity: "1",
-            inlineButtonBackgroundHoverOrFocusOpacity: "1",
-            inlineButtonBorder: "var(--line-outline)",
-            inlineButtonBorderOpacity: "1",
-            inlineButtonForeground: "var(--text-secondary)",
-            tooltipSuccessBackground: "var(--action-bg)",
-            tooltipSuccessForeground: "var(--action-text)",
-          },
-        },
-      },
+      // Code blocks are styled in ec.config.mjs, which the guides and the
+      // landing page's <Code> blocks both read.
       components: {
         Footer: "./src/components/Footer.astro",
         Head: "./src/components/Head.astro",

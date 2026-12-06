@@ -111,13 +111,13 @@
   --agent-antigravity: #3b6fe0;
   --agent-on: #ffffff;
   --agent-on-neutral: #1a1915;
-  /* Charts: the series colours Mash Insights draws with, as the dashboard has them. */
-  --chart-1: #f0be3c;
-  --chart-2: #85b8cc;
-  --chart-3: #bb9ad7;
-  --chart-4: #83b398;
-  --chart-5: #df9b7c;
-  --chart-6: #cf9ab6;
+  /* Charts: butter leads, then four hues any eye tells apart here, and a quiet "other". */
+  --chart-1: #e3aa26;
+  --chart-2: #3f86dc;
+  --chart-3: #dc6243;
+  --chart-4: #27a27a;
+  --chart-5: #8f7fe6;
+  --chart-other: #6f6a61;
   /* Brand colours of the projects Mash is built with. */
   --stack-tauri: #24c8d8;
   --stack-qdrant: #dc244c;
