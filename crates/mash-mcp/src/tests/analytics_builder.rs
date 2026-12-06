@@ -1,0 +1,90 @@
+//! The MCP builder uses the real authenticated service and SQL boundary.
+use super::*;
+
+async fn call(
+    client: &rmcp::service::RunningService<rmcp::RoleClient, ()>,
+    tool: &'static str,
+    arguments: serde_json::Value,
+) -> rmcp::model::CallToolResult {
+    client
+        .call_tool(
+            CallToolRequestParams::new(tool).with_arguments(arguments.as_object().unwrap().clone()),
+        )
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn analytics_builder_mcp_discovers_inspects_executes_and_enforces_scope() {
+    let directory = tempfile::tempdir().unwrap();
+    let backend = mash_server::test_support::Service::start(directory.path()).await;
+    let config = directory.path().join("node.toml");
+    std::fs::write(&config, backend.configuration()).unwrap();
+    let server = Mash {
+        runtime: None,
+        paths: Arc::new(Paths {
+            config: Some(config),
+            models_dir: Some(directory.path().join("models")),
+        }),
+        gate: Arc::default(),
+        model_work: Arc::new(tokio::sync::Semaphore::new(0)),
+    };
+    let (server_io, client_io) = tokio::io::duplex(64 * 1024);
+    let task = tokio::spawn(async move { server.serve(server_io).await.unwrap().waiting().await });
+    let client = ().serve(client_io).await.unwrap();
+
+    let catalogue = call(&client, "describe_analytics_builder", json!({})).await;
+    assert_ne!(catalogue.is_error, Some(true), "{catalogue:?}");
+    let catalogue = catalogue.structured_content.unwrap();
+    assert_eq!(catalogue["version"], 1);
+    assert_ne!(
+        catalogue["examples"].as_array().unwrap(),
+        &Vec::<serde_json::Value>::new()
+    );
+
+    let request = json!({"version":1,"measures":[{"name":"prompts"}]});
+    let inspection = call(&client, "inspect_analytics_query", request.clone()).await;
+    assert_ne!(inspection.is_error, Some(true), "{inspection:?}");
+    let inspection = inspection.structured_content.unwrap();
+    assert_eq!(inspection["grain"], "messages");
+    let answer = call(
+        &client,
+        "query_analytics_builder",
+        json!({"request":request}),
+    )
+    .await;
+    assert_ne!(answer.is_error, Some(true), "{answer:?}");
+    let answer = answer.structured_content.unwrap();
+    assert_eq!(answer["version"], 1);
+    assert_eq!(answer["result"]["rows"], json!([[0]]));
+    assert!(!answer["result"]["truncated"].as_bool().unwrap());
+    assert!(answer["timing_ms"]["total"].as_f64().unwrap() >= 0.0);
+
+    let mut sql = inspection["query"].clone();
+    sql["chart"] = serde_json::Value::Null;
+    let sql = call(&client, "query_analytics", sql).await;
+    assert_ne!(sql.is_error, Some(true), "{sql:?}");
+    let sql = sql.structured_content.unwrap();
+    assert_eq!(answer["result"]["rows"], sql["rows"]);
+    assert_eq!(
+        answer["result"]["provenance"]["source_revision"],
+        sql["provenance"]["source_revision"]
+    );
+
+    for request in [
+        json!({"version":1,"measures":[{"name":"prompts"}],"nodes":["unauthorized-machine"]}),
+        json!({"version":1,"measures":[{"name":"invented_measure"}]}),
+        json!({"version":1,"measures":[{"name":"prompts"}],"sql":"DELETE FROM messages"}),
+    ] {
+        let rejected = call(
+            &client,
+            "query_analytics_builder",
+            json!({"request":request}),
+        )
+        .await;
+        assert_eq!(rejected.is_error, Some(true), "{rejected:?}");
+    }
+    client.cancel().await.unwrap();
+    task.await.unwrap().unwrap();
+    backend.cleanup().await;
+}

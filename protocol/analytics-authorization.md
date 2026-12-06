@@ -59,6 +59,13 @@ multi-statement operation. A later statement receives an empty authorized
 scope after expiry. Deleting the owner context does not revoke a context
 already visible in the reader's repeatable-read snapshot.
 
+Structured builder requests compile in
+`crates/mash-sync/src/history/analytics/builder_execution.rs` before entering
+the same analytical executor. Their outer request deadline includes compilation
+admission. Expiry after a reader session begins uses the existing `Cancel`
+action. Expiry during compilation creates no reader authorization context. The
+model's actions and assumptions also cover this entry point.
+
 ## Checked properties
 
 - `NoScopeLeak` requires every returned scope to match the admitted request,

@@ -3,6 +3,7 @@ use crate::test_support::create_valid_model_marker as install_test_marker;
 use rmcp::model::CallToolRequestParams;
 use serde_json::json;
 
+mod analytics_builder;
 mod attachments;
 mod chats;
 mod coverage;

@@ -83,6 +83,24 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             .is_some()
     );
     assert!(analytics.input_schema["properties"].get("scope").is_none());
+    let builder = tools
+        .iter()
+        .find(|tool| tool.name == "query_analytics_builder")
+        .unwrap();
+    assert!(builder.input_schema["properties"].get("request").is_some());
+    assert!(builder.input_schema["properties"].get("chart").is_some());
+    let schema = serde_json::to_string(&builder.input_schema).unwrap();
+    for field in [
+        "measures",
+        "aggregates",
+        "selection",
+        "group_by",
+        "having",
+        "calculations",
+        "evidence",
+    ] {
+        assert!(schema.contains(&format!("\"{field}\"")), "{field}");
+    }
     let analysis = tools
         .iter()
         .find(|tool| tool.name == "analyze_history")
@@ -115,6 +133,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         [
             "analyze_history",
             "describe_analytics",
+            "describe_analytics_builder",
             "doctor",
             "export_silver",
             "extract_records",
@@ -127,11 +146,13 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             "help",
             "import_silver",
             "index",
+            "inspect_analytics_query",
             "list_attachments",
             "list_chats",
             "list_records",
             "models_install",
             "query_analytics",
+            "query_analytics_builder",
             "query_silver",
             "recall_records",
             "record",

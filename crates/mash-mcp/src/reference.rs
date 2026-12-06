@@ -21,7 +21,14 @@ const GROUPS: &[(&str, &[&str])] = &[
     ),
     (
         "Analyze history",
-        &["describe_analytics", "query_analytics", "analyze_history"],
+        &[
+            "describe_analytics_builder",
+            "inspect_analytics_query",
+            "query_analytics_builder",
+            "describe_analytics",
+            "query_analytics",
+            "analyze_history",
+        ],
     ),
     (
         "Save and recall records",
