@@ -46,7 +46,6 @@ impl Cli {
     pub(super) fn paths(&self) -> Paths {
         Paths {
             config: self.config.clone(),
-            db: self.db.clone(),
             models_dir: self.models_dir.clone(),
         }
     }
@@ -88,26 +87,29 @@ impl Cli {
             Command::ListChats {
                 input,
                 local,
-                shared,
+                shared: _,
                 diagnostics,
-            } => Operation::ListChats {
-                input,
-                local,
-                shared,
-                diagnostics,
-            },
+            } => {
+                input.validate()?;
+                let mut input = input;
+                if local {
+                    let config = crate::config::load(paths.config.as_deref())?;
+                    let server = config.shared.ok_or_else(|| {
+                        AppError::configuration("configure a Mash service in [server]")
+                    })?;
+                    input.node = vec![server.node_id];
+                }
+                Operation::ListChats { input, diagnostics }
+            }
             Command::Memory(arguments) => Operation::Records(arguments.into_list()?),
             Command::Index {
-                rebuild_local_views,
                 full,
                 provider,
                 since_days,
                 all_history,
                 reread,
-                backfill,
                 ..
             } => Operation::Index(IndexRequest {
-                mode: crate::core::IndexMode::from_rebuild_flag(rebuild_local_views),
                 full,
                 provider,
                 since_days,
@@ -117,8 +119,6 @@ impl Cli {
                 } else {
                     crate::core::Reading::Changed
                 },
-                defer_publication: false,
-                backfill,
             }),
             Command::Search {
                 query,
@@ -132,8 +132,6 @@ impl Cli {
                 filters: Box::new(filters.into_selection()?),
             },
             Command::Search {
-                shared_vector_search,
-                shared_hnsw_ef,
                 query,
                 intent,
                 limit,
@@ -144,32 +142,43 @@ impl Cli {
                 semantic_weight,
                 recency_weight,
                 ranking,
+                vector_search,
+                hnsw_ef,
                 diagnostics,
                 filters,
                 shared,
                 local,
                 ..
-            } => Operation::Search {
-                shared_vector_search: shared_vector_search
-                    .map(|algorithm| algorithm.request(shared_hnsw_ef))
-                    .transpose()?,
-                ranking,
-                query,
-                intent,
-                limit,
-                offset,
-                unit,
-                diagnostics,
-                fusion: crate::views::config::FusionOverrides {
-                    rank_constant: fusion_rank_constant,
-                    lexical_weight,
-                    semantic_weight,
-                    recency_weight,
-                },
-                filters: Box::new(filters.into_selection()?),
-                shared,
-                local,
-            },
+            } => {
+                let mut selection = filters.into_selection()?;
+                if local {
+                    let config = crate::config::load(paths.config.as_deref())?;
+                    let server = config.shared.ok_or_else(|| {
+                        AppError::configuration("configure a Mash service in [server]")
+                    })?;
+                    selection.node = vec![server.node_id];
+                }
+                let _ = shared;
+                Operation::Search {
+                    ranking,
+                    vector_search: vector_search
+                        .map(|policy| policy.request(hnsw_ef))
+                        .transpose()?,
+                    query,
+                    intent,
+                    limit,
+                    offset,
+                    unit,
+                    diagnostics,
+                    fusion: crate::views::config::FusionOverrides {
+                        rank_constant: fusion_rank_constant,
+                        lexical_weight,
+                        semantic_weight,
+                        recency_weight,
+                    },
+                    filters: Box::new(selection),
+                }
+            }
             Command::View {
                 id,
                 context,
@@ -177,13 +186,13 @@ impl Cli {
             } => Operation::View {
                 id,
                 context,
-                shared,
+                node: shared,
             },
             Command::Status {
                 installation,
                 agent,
                 probe,
-                shared,
+                shared: _,
                 coverage,
                 scope,
             } => {
@@ -200,7 +209,6 @@ impl Cli {
                     }
                 } else {
                     Operation::Status {
-                        shared,
                         coverage: coverage.then_some(*scope),
                     }
                 }
@@ -209,84 +217,40 @@ impl Cli {
             Command::Forget { id } => Operation::Forget { id },
             Command::Query(super::analytics::Query {
                 sql,
-                analytics_source,
-                analytics_embeddings,
-                analytics_selection,
-                analytics_scope,
-                analytics_plan,
+                insights_request,
                 request,
                 limit,
-                shared,
                 node,
                 timeout_seconds,
             }) => {
-                let parsed = |request: String| {
-                    serde_json::from_str(&request)
-                        .map_err(|error| AppError::usage(format!("invalid query request: {error}")))
-                };
-                if analytics_plan {
-                    Operation::AnalyticsSource {
-                        shared,
-                        selection: None,
-                        scope: None,
-                        plan: Some(super::analytics::plan()?),
-                    }
-                } else if analytics_scope {
-                    Operation::AnalyticsSource {
-                        shared,
-                        selection: None,
-                        scope: Some(super::analytics::scope()?),
-                        plan: None,
-                    }
-                } else if analytics_selection {
-                    Operation::AnalyticsSource {
-                        shared,
-                        selection: Some(super::analytics::selection()?),
-                        scope: None,
-                        plan: None,
-                    }
-                } else if analytics_embeddings {
-                    Operation::Analytics(crate::core::insights::Request::Embeddings(
-                        super::analytics::embeddings()?,
-                    ))
-                } else if analytics_source {
-                    Operation::AnalyticsSource {
-                        shared,
-                        selection: None,
-                        scope: None,
-                        plan: None,
-                    }
-                } else if shared {
-                    let Some(request) = request else {
-                        return Err(AppError::usage("--shared requires --request"));
-                    };
-                    Operation::QueryShared {
-                        request: parsed(request)?,
+                if insights_request {
+                    Operation::Analytics(super::analytics::input()?)
+                } else if let Some(request) = request {
+                    Operation::Query {
+                        request: serde_json::from_str(&request).map_err(|error| {
+                            AppError::usage(format!("invalid query request: {error}"))
+                        })?,
                         node,
                     }
-                } else if let Some(request) = request {
-                    Operation::QueryStructured {
-                        request: parsed(request)?,
-                        timeout_seconds,
-                    }
                 } else {
-                    Operation::QuerySilver {
-                        sql: sql.unwrap_or_default(),
-                        limit: limit.unwrap_or(200),
-                        timeout_seconds,
-                    }
+                    Operation::Analytics(crate::core::insights::Request::Query(
+                        crate::core::insights::Query {
+                            nodes: node.map(|node| vec![node]),
+                            selection: None,
+                            sql: sql.unwrap_or_default(),
+                            parameters: std::collections::BTreeMap::default(),
+                            limits: crate::core::insights::Limits {
+                                max_rows: limit.unwrap_or(200),
+                                timeout_ms: timeout_seconds * 1000,
+                                ..Default::default()
+                            },
+                            chart: None,
+                        },
+                    ))
                 }
             }
             Command::Export { directory } => Operation::ExportSilver { directory },
-            Command::Import {
-                directory,
-                into,
-                keep_identity,
-            } => Operation::ImportSilver {
-                directory,
-                database: into,
-                keep_identity,
-            },
+            Command::Import { directory } => Operation::ImportSilver { directory },
             Command::Models {
                 command: ModelsCommand::Install,
             } => Operation::ModelsInstall,
@@ -296,23 +260,8 @@ impl Cli {
             Command::Qdrant {
                 command: QdrantCommand::Uninstall { delete_storage },
             } => Operation::QdrantUninstall { delete_storage },
-            Command::Qdrant {
-                command:
-                    QdrantCommand::Prune {
-                        indexes,
-                        unknown,
-                        yes,
-                    },
-            } => Operation::QdrantPrune(crate::core::qdrant_prune::Request {
-                apply: yes,
-                databases: indexes,
-                unknown,
-            }),
-            Command::Uninstall { yes, keep_history } => {
-                Operation::Uninstall(crate::core::uninstall::Request {
-                    apply: yes,
-                    keep_history,
-                })
+            Command::Uninstall { yes } => {
+                Operation::Uninstall(crate::core::uninstall::Request { apply: yes })
             }
             Command::Mcp { .. } | Command::Dash { .. } | Command::Usage { .. } => {
                 return Err(AppError::usage(
@@ -341,11 +290,10 @@ pub(super) struct MemoryArguments {
     limit: Option<usize>,
     #[arg(long, default_value_t = 0)]
     offset: usize,
-    /// Every machine's records, from the shared index, a machine at a time.
-    #[arg(long)]
+    /// Include records from every authorized machine, a machine at a time.
+    #[arg(long = "all-machines", alias = "shared")]
     shared: bool,
-    /// With --shared, where to go on: the `next_cursor` of the page before,
-    /// as NODE:OFFSET.
+    /// With --all-machines, continue from the previous page's `next_cursor`.
     #[arg(long, requires = "shared", conflicts_with = "offset")]
     cursor: Option<String>,
 }
@@ -398,7 +346,7 @@ pub(super) struct SearchArguments {
     #[arg(long)]
     days: Option<u32>,
     #[arg(long)]
-    node: Vec<String>,
+    pub(super) node: Vec<String>,
     #[arg(long)]
     role: Vec<crate::role::Role>,
     #[arg(long = "chat")]

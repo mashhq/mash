@@ -25,8 +25,8 @@ const REST_FACTOR: u32 = 4;
 
 /// Observe the leader lock without creating files or registering a watcher.
 /// A held lock is evidence of leadership, not successful indexing or freshness.
-pub fn active(database: &Path) -> std::io::Result<bool> {
-    let mut path = std::fs::canonicalize(database)?.into_os_string();
+pub fn active(queue: &Path) -> std::io::Result<bool> {
+    let mut path = std::fs::canonicalize(queue)?.into_os_string();
     path.push(".watch-lock");
     let file = match std::fs::File::open(path) {
         Ok(file) => file,
@@ -42,7 +42,7 @@ pub fn active(database: &Path) -> std::io::Result<bool> {
 pub(crate) struct Service {
     /// The service definition: a launchd agent on macOS, a systemd user unit on Linux.
     pub(crate) definition: PathBuf,
-    /// Whether an `index --watch` process is running for this database, as
+    /// Whether an `index --watch` process is running for this configuration, as
     /// leader or standby; null when that cannot be checked. Running is not
     /// evidence that indexing succeeds.
     pub(crate) running: Option<bool>,
@@ -65,26 +65,25 @@ pub(crate) fn installed_definition() -> Option<PathBuf> {
     service_definition(&home).filter(|definition| definition.is_file())
 }
 
-/// The installed watcher service, if any, and whether a watcher runs for
-/// `database`. A definition for another database's watcher also counts.
-pub(crate) fn service(database: &Path) -> Option<Service> {
+/// The installed watcher service and whether this configuration has a watcher.
+pub(crate) fn service(configuration: &Path) -> Option<Service> {
     let home = directories::BaseDirs::new()?.home_dir().to_path_buf();
-    service_at(service_definition(&home)?, database)
+    service_at(service_definition(&home)?, configuration)
 }
 
-fn service_at(definition: PathBuf, database: &Path) -> Option<Service> {
+fn service_at(definition: PathBuf, configuration: &Path) -> Option<Service> {
     if !definition.is_file() {
         return None;
     }
     let paths = crate::core::Paths {
-        db: Some(database.to_path_buf()),
+        config: Some(configuration.to_path_buf()),
         ..crate::core::Paths::default()
     };
     let registered = crate::runtime::inspect(&paths)
         .processes
         .iter()
         .any(|process| matches!(process.kind, crate::runtime::Kind::IndexWatch));
-    let running = match active(database) {
+    let running = match active(&configuration.with_file_name("ingestion")) {
         _ if registered => Some(true),
         Ok(leading) => Some(leading),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(false),
@@ -99,26 +98,27 @@ fn service_at(definition: PathBuf, database: &Path) -> Option<Service> {
 #[test]
 fn an_installed_watcher_service_reports_whether_a_watcher_runs() {
     let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join("silver.sqlite3");
+    let config = directory.path().join("config.toml");
+    let queue = directory.path().join("ingestion");
     let definition = directory.path().join("dev.mash.index-watch.plist");
-    assert!(service_at(definition.clone(), &database).is_none());
+    assert!(service_at(definition.clone(), &config).is_none());
     std::fs::write(&definition, "<plist/>").unwrap();
-    let stopped = service_at(definition.clone(), &database).unwrap();
+    let stopped = service_at(definition.clone(), &config).unwrap();
     assert_eq!(stopped.running, Some(false), "no index yet, no watcher");
-    std::fs::write(&database, []).unwrap();
+    std::fs::create_dir(&queue).unwrap();
     assert_eq!(
-        service_at(definition.clone(), &database).unwrap().running,
+        service_at(definition.clone(), &config).unwrap().running,
         Some(false)
     );
-    let leader = try_lead(&directory.path().join("silver.sqlite3.watch-lock"))
+    let leader = try_lead(&directory.path().join("ingestion.watch-lock"))
         .unwrap()
         .unwrap();
-    let running = service_at(definition.clone(), &database).unwrap();
+    let running = service_at(definition.clone(), &config).unwrap();
     assert_eq!(running.running, Some(true));
     assert_eq!(running.definition, definition);
     drop(leader);
     assert_eq!(
-        service_at(definition, &database).unwrap().running,
+        service_at(definition, &config).unwrap().running,
         Some(false)
     );
 }
@@ -126,10 +126,10 @@ fn an_installed_watcher_service_reports_whether_a_watcher_runs() {
 #[test]
 fn freshness_probe_observes_lock_ownership_not_file_existence() {
     let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join("silver.sqlite3");
-    std::fs::write(&database, []).unwrap();
+    let database = directory.path().join("ingestion");
+    std::fs::create_dir(&database).unwrap();
     assert!(!active(&database).unwrap());
-    let path = directory.path().join("silver.sqlite3.watch-lock");
+    let path = directory.path().join("ingestion.watch-lock");
     assert!(!path.exists());
     let leader = try_lead(&path).unwrap().unwrap();
     assert!(active(&database).unwrap());
@@ -142,7 +142,7 @@ fn freshness_probe_observes_lock_ownership_not_file_existence() {
     assert!(active(&directory.path().join("missing")).is_err());
 }
 
-/// Whether this process indexes for its database or waits for the leader to exit.
+/// Whether this process indexes its configured histories or waits for the leader to exit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
@@ -150,37 +150,22 @@ pub enum Role {
     Standby,
 }
 
-/// One watcher per database across processes: the leader holds an exclusive
-/// advisory lock beside the database for as long as it watches. The operating
+/// One watcher per client directory across processes. The leader holds an
+/// exclusive advisory lock beside its upload queue for as long as it watches. The operating
 /// system releases it when the holder exits or crashes.
 fn lock_path(request: &Request) -> Result<PathBuf, AppError> {
-    let database = request
-        .paths
-        .db
-        .clone()
-        .unwrap_or_else(crate::core::default_database_path);
-    let database = if database.is_relative() {
-        std::env::current_dir()
-            .map_err(|_| AppError::internal("resolve watch database path"))?
-            .join(database)
-    } else {
-        database
-    };
-    let name = database
-        .file_name()
-        .ok_or_else(|| AppError::configuration("database path has no file name"))?
-        .to_os_string();
-    let canonical = std::fs::canonicalize(&database).or_else(|_| {
-        let parent = database.parent().unwrap_or(Path::new("/"));
-        std::fs::create_dir_all(parent)
-            .and_then(|()| std::fs::canonicalize(parent))
-            .map(|parent| parent.join(&name))
-    });
-    let mut lock = canonical
-        .map_err(|_| AppError::configuration("cannot resolve the watched database directory"))?
+    let configuration = crate::config::load(request.paths.config.as_deref())?;
+    let directory = configuration
+        .path
+        .parent()
+        .ok_or_else(|| AppError::configuration("configuration path has no parent directory"))?
+        .join("ingestion");
+    crate::platform::durable::directory(&directory).map_err(AppError::io)?;
+    let mut path = std::fs::canonicalize(directory)
+        .map_err(AppError::io)?
         .into_os_string();
-    lock.push(".watch-lock");
-    Ok(lock.into())
+    path.push(".watch-lock");
+    Ok(path.into())
 }
 
 fn try_lead(path: &Path) -> Result<Option<FileLock>, AppError> {
@@ -546,13 +531,12 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let config = root.path().join("config.toml");
         std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
-        let database = root.path().join("index.sqlite3");
+        let completion = root.path().join("completed");
         let executable = root.path().join("mash");
         std::fs::write(&executable, "running").unwrap();
         let request = Request {
             paths: crate::core::Paths {
                 config: Some(config),
-                db: Some(database.clone()),
                 models_dir: None,
             },
             operation: crate::core::Operation::Index(crate::core::IndexRequest::default()),
@@ -564,24 +548,31 @@ mod tests {
         let release = std::sync::Arc::new(tokio::sync::Notify::new());
         let entered_pass = entered.clone();
         let release_pass = release.clone();
-        let output = database.clone();
+        let output = completion.clone();
         let task = tokio::spawn(async move {
-            run(request, 50, shutdown, |_| {}, || {
-                lease.ensure_current().unwrap();
-                let entered = entered_pass.clone();
-                let release = release_pass.clone();
-                let output = output.clone();
-                async move {
-                    entered.notify_one();
-                    release.notified().await;
-                    crate::blocking(move || {
-                        let connection = rusqlite::Connection::open(output).unwrap();
-                        connection.execute_batch("CREATE TABLE completed(value INTEGER); INSERT INTO completed VALUES(1);").unwrap();
-                        Ok(())
-                    }).await?;
-                    Ok(false)
-                }
-            }).await
+            run(
+                request,
+                50,
+                shutdown,
+                |_| {},
+                || {
+                    lease.ensure_current().unwrap();
+                    let entered = entered_pass.clone();
+                    let release = release_pass.clone();
+                    let output = output.clone();
+                    async move {
+                        entered.notify_one();
+                        release.notified().await;
+                        crate::blocking(move || {
+                            std::fs::write(output, "completed").unwrap();
+                            Ok(())
+                        })
+                        .await?;
+                        Ok(false)
+                    }
+                },
+            )
+            .await
         });
         tokio::time::timeout(crate::test_support::HANG_GUARD, entered.notified())
             .await
@@ -597,14 +588,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(try_lead(&lock).unwrap().is_some());
-        let connection = rusqlite::Connection::open(database).unwrap();
-        assert_eq!(
-            connection
-                .query_row("SELECT value FROM completed", [], |row| row
-                    .get::<_, i32>(0))
-                .unwrap(),
-            1
-        );
+        assert_eq!(std::fs::read_to_string(completion).unwrap(), "completed");
     }
 
     #[tokio::test]
@@ -615,7 +599,6 @@ mod tests {
         let request = Request {
             paths: crate::core::Paths {
                 config: Some(config),
-                db: None,
                 models_dir: Some(dir.path().join("models")),
             },
             operation: crate::core::Operation::Index(crate::core::IndexRequest::default()),
@@ -670,7 +653,6 @@ mod tests {
         let request = Request {
             paths: crate::core::Paths {
                 config: Some(config),
-                db: None,
                 models_dir: Some(dir.path().join("models")),
             },
             operation: crate::core::Operation::Index(crate::core::IndexRequest::default()),
@@ -721,12 +703,11 @@ mod tests {
         assert!(second - first >= Duration::from_millis(900));
     }
 
-    fn election_request(dir: &Path, db: &str) -> Request {
-        let config = dir.join("config.toml");
+    fn election_request(dir: &Path, instance: &str) -> Request {
+        let config = dir.join(instance).join("config.toml");
         Request {
             paths: crate::core::Paths {
                 config: Some(config),
-                db: Some(dir.join(db)),
                 models_dir: Some(dir.join("models")),
             },
             operation: crate::core::Operation::Index(crate::core::IndexRequest::default()),
@@ -775,16 +756,20 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn one_watcher_indexes_per_database_and_a_standby_takes_over_with_a_pass() {
+    async fn one_watcher_indexes_per_client_directory_and_a_standby_takes_over_with_a_pass() {
         let dir = tempfile::tempdir().unwrap();
         // Prepare the shared configuration before any watcher starts. Rewriting it
         // for another candidate would legitimately trigger the existing leader.
-        std::fs::write(dir.path().join("config.toml"), "version = 1\n[providers]\n").unwrap();
+        for instance in ["primary", "other"] {
+            let directory = dir.path().join(instance);
+            std::fs::create_dir_all(&directory).unwrap();
+            std::fs::write(directory.join("config.toml"), "version = 1\n[providers]\n").unwrap();
+        }
         let (sender, mut events) = tokio::sync::mpsc::unbounded_channel();
         let mut candidates = Vec::new();
         for id in 0..3 {
             candidates.push(candidate(
-                election_request(dir.path(), "index.sqlite3"),
+                election_request(dir.path(), "primary"),
                 id,
                 sender.clone(),
             ));
@@ -805,12 +790,8 @@ mod tests {
         assert_eq!(passes[leader], 1);
         assert_eq!(passes.iter().sum::<usize>(), 1, "standbys never index");
 
-        // Another database elects independently while this leader holds its lock.
-        let other = candidate(
-            election_request(dir.path(), "other.sqlite3"),
-            3,
-            sender.clone(),
-        );
+        // Another client directory elects independently while this leader holds its lock.
+        let other = candidate(election_request(dir.path(), "other"), 3, sender.clone());
         assert_eq!(next(&mut events).await, (3, Some(Role::Leader)));
         assert_eq!(next(&mut events).await, (3, None));
         other.0.send(true).unwrap();

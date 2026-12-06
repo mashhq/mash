@@ -13,7 +13,7 @@ from .models import (
 )
 
 TABLES: dict[str, tuple[type[Record], str]] = {
-    "sources": (Source, "Snapshot source revisions and known coverage."),
+    "sources": (Source, "Dataset source revisions and known coverage."),
     "chats": (Chat, "One conversation per source_id and id."),
     "messages": (
         Message,
@@ -55,9 +55,18 @@ def describe_schema() -> Schema:
             elif field in INTEGERS:
                 sql_type = "BIGINT"
             elif field == "duration_ms":
-                sql_type = "UBIGINT"
+                sql_type = "NUMERIC"
             elif field in {"closed", "is_subagent"}:
                 sql_type = "BOOLEAN"
             columns.append(Column(name=field, type=sql_type))
+        if name == "messages":
+            columns.extend(
+                [
+                    Column(name="dialogue_characters", type="BIGINT"),
+                    Column(name="has_dialogue", type="BOOLEAN"),
+                ]
+            )
+        if name in {"chats", "messages"}:
+            columns.append(Column(name="node", type="TEXT"))
         tables.append(Table(name=name, description=description, columns=columns))
     return Schema(tables=tables)

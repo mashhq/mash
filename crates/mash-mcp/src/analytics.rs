@@ -1,27 +1,25 @@
 //! Analytical tools share the application's typed source and execution boundary.
 use super::{Mash, Operation, core};
 use rmcp::schemars;
-use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
+use rmcp::{
+    handler::server::wrapper::Parameters,
+    model::{CallToolResult, ContentBlock},
+    tool, tool_router,
+};
 use serde::Deserialize;
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct QuerySilver {
-    /// Typed, declarative query. Preferred over sql: it cannot name tables,
-    /// columns or SQL fragments and works the same way for shared silver.
+    /// Declarative query over one machine's canonical history.
     pub(super) request: Option<crate::silver_query::Request>,
-    /// One read-only SQL statement over local silver. Local diagnostics only.
+    /// PostgreSQL SELECT over the documented Insights views.
     pub(super) sql: Option<String>,
-    /// Query the configured shared index instead of local silver. Requires
-    /// request; SQL is never sent to another machine.
-    #[serde(default)]
-    pub(super) shared: bool,
-    /// Shared node to read; defaults to this node and must belong to the
-    /// token's group. Requires shared.
+    /// Authorized machine. Typed requests default to this machine, SQL to all machines.
     #[serde(default)]
     pub(super) node: Option<String>,
     /// Maximum rows in sql mode; request carries its own limit.
-    pub(super) limit: Option<usize>,
+    pub(super) limit: Option<u32>,
 }
 
 #[derive(Deserialize, serde::Serialize, schemars::JsonSchema)]
@@ -31,13 +29,47 @@ pub(super) struct View {
     pub(super) id: String,
     /// Number of adjacent messages on each side (default 0); message bodies are never truncated.
     pub(super) context: Option<u32>,
-    /// Publishing node ID only for evidence retrieved from the shared index.
-    /// Omit for local evidence, even when it includes this machine's `node_id`.
+    /// Machine ID copied from the result's lookup.view.
     pub(super) shared: Option<String>,
 }
 
 #[tool_router(router = analytics_router, vis = "pub(super)")]
 impl Mash {
+    #[tool(
+        annotations(read_only_hint = true, destructive_hint = false),
+        description = "Count or list canonical history with a typed request targeting messages, chats or turns, or run PostgreSQL SELECT over the documented Insights views. Filters include agent, chat, role and time. Give exactly one of request or sql. Use node to select one authorized machine."
+    )]
+    async fn query_silver(&self, Parameters(input): Parameters<QuerySilver>) -> CallToolResult {
+        match (input.request, input.sql) {
+            (Some(request), None) => {
+                self.execute(Operation::Query {
+                    request,
+                    node: input.node,
+                })
+                .await
+            }
+            (None, Some(sql)) => {
+                self.execute(Operation::Analytics(core::insights::Request::Query(
+                    core::insights::Query {
+                        nodes: input.node.map(|node| vec![node]),
+                        selection: None,
+                        sql,
+                        parameters: std::collections::BTreeMap::default(),
+                        limits: core::insights::Limits {
+                            max_rows: input.limit.unwrap_or(200),
+                            ..Default::default()
+                        },
+                        chart: None,
+                    },
+                )))
+                .await
+            }
+            _ => CallToolResult::error(vec![ContentBlock::text(
+                "provide exactly one of request or sql",
+            )]),
+        }
+    }
+
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
         description = "Describe Mash Insights analytical views and their columns. Use these documented views for read-only analytical SQL over canonical silver history."

@@ -105,7 +105,7 @@ def test_style_inherits_after_roundtrip_and_explicit_defaults_reset(themes):
     )
 
 
-def test_exact_case_matching_and_generic_color_columns(themes, snapshot):
+def test_exact_case_matching_and_generic_color_columns(themes, result_fixture):
     topic = themes.topics[0]
     presentation = insights.AnalysisPresentation(
         word_colors=[
@@ -116,8 +116,10 @@ def test_exact_case_matching_and_generic_color_columns(themes, snapshot):
         "values"
     ]
     assert all("__mash_color" not in value for value in values)
-    with insights.connect(snapshot=snapshot) as session:
-        query = session.sql("SELECT 'apple' AS term, 2 AS weight, 'fruit' AS category")
+    query = result_fixture(
+        [("term", "VARCHAR"), ("weight", "BIGINT"), ("category", "VARCHAR")],
+        [["apple", 2, "fruit"]],
+    )
     generic = query.chart(kind="wordcloud", x="term", y="weight", color="category")
     specification = generic.to_dict()
     theme_scale = next(
@@ -150,7 +152,9 @@ def test_literal_color_fields_survive_native_rendering(themes, field):
     assert words == {"apple": COLORS[0], "database": COLORS[1]}
 
 
-def test_saved_refresh_retains_color_presentation(themes, snapshot, tmp_path):
+def test_saved_refresh_retains_color_presentation(
+    themes, dataset, tmp_path, analysis_session
+):
     presentation = insights.AnalysisPresentation(
         wordcloud_color_mode="multicolor",
         word_colors=[insights.WordColor(term="apple", color="#CCaAff")],
@@ -163,7 +167,7 @@ def test_saved_refresh_retains_color_presentation(themes, snapshot, tmp_path):
             analysis_presentation=presentation,
         )
     )
-    with insights.connect(snapshot=snapshot) as session:
+    with analysis_session(dataset=dataset) as session:
         refreshed = refresh_report(store, saved, session)
     assert isinstance(refreshed.result, insights.TopicResult)
     assert store.get(saved.id).definition.analysis_presentation == presentation

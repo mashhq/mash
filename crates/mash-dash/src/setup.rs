@@ -11,9 +11,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use mash_app::config;
 use mash_app::core::installation::Agent;
 use mash_app::core::{self, InitPlan, InitRequest, Operation, Request};
-use mash_app::{config, semantic, views};
 use mash_model::AppError;
 use mash_model::provider::Provider;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt};
@@ -30,8 +30,7 @@ struct Setup {
     /// Whether this dashboard accepts setup, as for settings.
     editable: bool,
     integrations: Vec<Integration>,
-    qdrant: Qdrant,
-    models_installed: bool,
+    server: Option<config::ServerConnection>,
     index: IndexRun,
 }
 
@@ -44,16 +43,6 @@ struct Integration {
     installed: bool,
     /// Whether the configuration records Mash as connected to it.
     connected: bool,
-}
-
-#[derive(serde::Serialize, schemars::JsonSchema)]
-#[schemars(rename = "FirstRunQdrant")]
-struct Qdrant {
-    url: String,
-    state: views::qdrant::Reachability,
-    reachable: bool,
-    /// Why Mash could not use the configured search service.
-    message: Option<String>,
 }
 
 /// The `mash index` this dashboard started after setup, if any.
@@ -70,9 +59,9 @@ enum IndexRun {
     },
     Finished {
         ok: bool,
-        chats: Option<u64>,
-        messages: Option<u64>,
-        /// What went wrong, or why search by meaning is not current.
+        uploaded_sources: Option<u64>,
+        unchanged_sources: Option<u64>,
+        /// What prevented the first index from completing.
         message: Option<String>,
     },
 }
@@ -152,21 +141,13 @@ fn editable(state: &Dash) -> bool {
 
 async fn describe(state: &Dash) -> Result<Setup, AppError> {
     let paths = state.paths.clone();
-    let (file, current, models_installed) = tokio::task::spawn_blocking(move || {
+    let (file, current) = tokio::task::spawn_blocking(move || {
         let path = super::settings::configuration_path(&paths)?;
-        let models = paths
-            .models_dir
-            .clone()
-            .unwrap_or_else(core::default_models_path);
-        Ok::<_, AppError>((
-            config::setup::view(&path)?,
-            config::setup::current(&path)?,
-            semantic::Models::new(models).is_installed(),
-        ))
+        Ok::<_, AppError>((config::setup::view(&path)?, config::setup::current(&path)?))
     })
     .await
     .unwrap_or_else(|_| Err(AppError::internal("read setup")))?;
-    let observed = views::qdrant::reachability(&current.qdrant).await;
+    let server = super::server::connection(&current).await;
     let integrations = Agent::ALL
         .into_iter()
         .map(|agent| Integration {
@@ -179,13 +160,7 @@ async fn describe(state: &Dash) -> Result<Setup, AppError> {
         file,
         editable: editable(state),
         integrations,
-        qdrant: Qdrant {
-            url: observed.url,
-            state: observed.state,
-            reachable: observed.state == views::qdrant::Reachability::Reachable,
-            message: observed.message,
-        },
-        models_installed,
+        server,
         index: index_state(),
     })
 }
@@ -268,32 +243,35 @@ async fn run(state: &Dash, choice: Choice) -> Result<Done, AppError> {
 }
 
 /// Starts `mash index` from this executable, unless one started here is
-/// still running or Qdrant does not answer.
+/// still running or the configured service does not answer.
 async fn start_index(state: &Dash) {
     if matches!(index_state(), IndexRun::Running) {
         return;
     }
     let paths = state.paths.clone();
-    let qdrant = tokio::task::spawn_blocking(move || {
+    let current = tokio::task::spawn_blocking(move || {
         config::setup::current(&super::settings::configuration_path(&paths)?)
-            .map(|current| current.qdrant)
     })
     .await
     .unwrap_or_else(|_| Err(AppError::internal("read setup")));
-    let observed = match qdrant {
-        Ok(qdrant) => views::qdrant::reachability(&qdrant).await,
+    let connection = match current {
+        Ok(current) => super::server::connection(&current).await,
         Err(error) => {
             return set_index(IndexRun::Skipped {
                 reason: error.error.message,
             });
         }
     };
-    if observed.state != views::qdrant::Reachability::Reachable {
+    if connection
+        .as_ref()
+        .is_none_or(|server| server.state != config::ConnectionState::Ready)
+    {
         return set_index(IndexRun::Skipped {
-            reason: observed.message.unwrap_or_else(|| {
-                "the local Qdrant service did not answer; start it, then run `mash index`"
-                    .to_owned()
-            }),
+            reason: connection
+                .and_then(|server| server.message)
+                .unwrap_or_else(|| {
+                    "connect this machine to a Mash server before uploading history".to_owned()
+                }),
         });
     }
     let Ok(executable) = std::env::current_exe() else {
@@ -304,7 +282,6 @@ async fn start_index(state: &Dash) {
     let mut command = tokio::process::Command::new(executable);
     for (flag, value) in [
         ("--config", &state.paths.config),
-        ("--db", &state.paths.db),
         ("--models-dir", &state.paths.models_dir),
     ] {
         if let Some(value) = value {
@@ -351,21 +328,71 @@ async fn finished(mut child: tokio::process::Child) -> IndexRun {
         Some(errors) => errors.await.ok().flatten(),
         None => None,
     };
-    let report = serde_json::from_str::<serde_json::Value>(&output).unwrap_or_default();
-    let message = |value: &serde_json::Value| {
-        value["error"]["message"]
-            .as_str()
-            .or_else(|| value["embedding_error"].as_str())
-            .map(str::to_owned)
-    };
+    completed(ok, &output, error.as_deref())
+}
+
+fn completed(ok: bool, output: &str, error: Option<&str>) -> IndexRun {
+    #[derive(serde::Deserialize)]
+    struct Summary {
+        uploaded_sources: u64,
+        unchanged_sources: u64,
+    }
+    #[derive(serde::Deserialize)]
+    struct Failure {
+        error: Reason,
+    }
+    #[derive(serde::Deserialize)]
+    struct Reason {
+        message: String,
+    }
+    let report = serde_json::from_str::<Summary>(output).ok();
+    let message = std::iter::once(output)
+        .chain(error)
+        .find_map(|value| serde_json::from_str::<Failure>(value).ok())
+        .map(|failure| failure.error.message)
+        .or_else(|| {
+            (ok && report.is_none())
+                .then(|| "The index finished without a readable source summary. Run `mash status` to check history.".into())
+        });
     IndexRun::Finished {
-        ok,
-        chats: report["indexed_chats"].as_u64(),
-        messages: report["indexed_messages"].as_u64(),
-        message: message(&report).or_else(|| {
-            error
-                .and_then(|line| serde_json::from_str::<serde_json::Value>(&line).ok())
-                .and_then(|value| message(&value))
-        }),
+        ok: ok && report.is_some(),
+        uploaded_sources: report.as_ref().map(|report| report.uploaded_sources),
+        unchanged_sources: report.as_ref().map(|report| report.unchanged_sources),
+        message,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_index_reports_native_source_counts_and_rejects_unknown_output() {
+        assert!(matches!(
+            completed(
+                true,
+                r#"{"uploaded_sources":2,"unchanged_sources":3,"history_revision":7}"#,
+                None
+            ),
+            IndexRun::Finished {
+                ok: true,
+                uploaded_sources: Some(2),
+                unchanged_sources: Some(3),
+                message: None
+            }
+        ));
+        assert!(matches!(
+            completed(true, "{}", None),
+            IndexRun::Finished {
+                ok: false,
+                uploaded_sources: None,
+                unchanged_sources: None,
+                message: Some(_)
+            }
+        ));
+        assert!(matches!(
+            completed(false, "", Some(r#"{"error":{"message":"server unavailable"}}"#)),
+            IndexRun::Finished { ok: false, message: Some(message), .. } if message == "server unavailable"
+        ));
     }
 }

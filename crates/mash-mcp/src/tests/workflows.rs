@@ -1,16 +1,12 @@
 //! Scripted agent workflows: discovery, scoped search, canonical follow-ups.
 use super::*;
 
-pub(super) fn decision_history(root: &std::path::Path) -> Paths {
-    let database = root.join("silver.sqlite3");
+pub(super) async fn decision_history(
+    root: &std::path::Path,
+) -> (mash_server::test_support::Service, Paths) {
+    let backend = mash_server::test_support::Service::start(root).await;
     let config = root.join("config.toml");
-    std::fs::write(
-        &config,
-        "version=1\nproviders={}\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n",
-    )
-    .unwrap();
-    let mut writer = crate::storage::Storage::open_writer(&database).unwrap();
-    writer.begin_silver_scan(Provider::Codex).unwrap();
+    std::fs::write(&config, backend.configuration()).unwrap();
     let messages = [
         (
             crate::role::Role::User,
@@ -42,8 +38,8 @@ pub(super) fn decision_history(root: &std::path::Path) -> Paths {
         },
     )
     .collect::<Vec<_>>();
-    writer
-        .replace_chat(&crate::silver::Chat {
+    backend
+        .seed(&crate::silver::Chat {
             id: "decision-thread".into(),
             provider: Provider::Codex,
             source: crate::silver::SourceIdentity::file("fixture"),
@@ -58,28 +54,24 @@ pub(super) fn decision_history(root: &std::path::Path) -> Paths {
             updated_at: Some(1000),
             messages: messages.into(),
         })
-        .unwrap();
-    writer.finish_silver_scan(Provider::Codex, true).unwrap();
-    writer.finish_silver_ingestion().unwrap();
-    writer.commit_writer().unwrap();
-    Paths {
-        config: Some(config),
-        db: Some(database),
-        models_dir: Some(root.join("missing-models")),
-    }
+        .await;
+    (
+        backend,
+        Paths {
+            config: Some(config),
+            models_dir: Some(root.join("missing-models")),
+        },
+    )
 }
 
 #[tokio::test]
 async fn sdk_decision_workflow_discovers_scopes_and_reads_user_approval_in_four_calls() {
     let root = tempfile::tempdir().unwrap();
-    let paths = decision_history(root.path());
-    let database = paths.db.clone().unwrap();
-    let (gold, url) =
-        crate::views::local::test_support::lexical(&database, paths.config.as_deref().unwrap())
-            .await;
-    let before = crate::storage::Storage::open_silver(&database)
-        .unwrap()
-        .silver_certificate()
+    let (backend, paths) = decision_history(root.path()).await;
+    let before = backend
+        .store
+        .head_revision(&backend.identity)
+        .await
         .unwrap();
     let server = Mash {
         paths: Arc::new(paths),
@@ -99,7 +91,7 @@ async fn sdk_decision_workflow_discovers_scopes_and_reads_user_approval_in_four_
     let mut responses = Vec::new();
     let threads = call(
         "list_chats",
-        json!({"title_contains":"backend choice", "local":true, "limit":5}),
+        json!({"title_contains":"backend choice", "limit":5}),
     )
     .await
     .unwrap();
@@ -110,7 +102,7 @@ async fn sdk_decision_workflow_discovers_scopes_and_reads_user_approval_in_four_
     let found = call(
         "search",
         json!({"query":"Qdrant", "intent":"exact-mention", "match_mode":"strict",
-        "unit":"messages", "chat":[thread], "role":["user"], "local":true, "limit":5}),
+        "unit":"messages", "chat":[thread], "role":["user"], "limit":5}),
     )
     .await
     .unwrap();
@@ -150,12 +142,13 @@ async fn sdk_decision_workflow_discovers_scopes_and_reads_user_approval_in_four_
         bytes < 14_000,
         "bounded discovery and evidence: {bytes} bytes"
     );
-    let after = crate::storage::Storage::open_silver(&database)
-        .unwrap()
-        .silver_certificate()
+    let after = backend
+        .store
+        .head_revision(&backend.identity)
+        .await
         .unwrap();
     assert_eq!(before, after, "read workflows must not ingest");
     client.cancel().await.unwrap();
     service.cancel().await.unwrap();
-    crate::views::local::test_support::cleanup(&gold, &url).await;
+    backend.cleanup().await;
 }

@@ -1,27 +1,44 @@
 # How Mash works
 
 Mash reads the history you choose from [supported agents](supported-agents.md)
-and makes it searchable on your machine. The agents keep their original chats.
+and sends it to your authenticated Mash service. The agents keep their original
+chats. You can run the service on the same computer or on another computer
+you control.
 
-![Local Mash indexing reads agent histories and builds a SQLite chat copy and a Qdrant search index. The dashboard, CLI, and agents connected via MCP read and search that history. Optional local embeddings add search by meaning, and multiple machines can publish to an authenticated Mash server you run.](../assets/mash-architecture.svg)
+## One history service
 
-## On each machine
+The service stores canonical chats, messages, turns, tool activity and memories
+in PostgreSQL. It builds its Qdrant search index from that history. The
+[dashboard](dashboard.md), [terminal commands](search.md) and
+[agents connected through MCP](mcp.md) all read the same service.
 
-Indexing keeps a copy of your chats in SQLite and builds a Qdrant search
-index from that copy. The [dashboard](dashboard.md), [terminal commands](search.md), and
-[agents you connect via MCP](mcp.md) use the same underlying history and search.
-You can use the dashboard or terminal without connecting an agent.
+On each computer, Mash's history adapters read the selected agent files.
+A persistent upload queue keeps unfinished ingestion available for retry.
+The service commits accepted history before updating search views, and reports
+when those views need to catch up.
 
-Word and phrase search works without models. To [search by meaning](indexing.md#enable-semantic-search),
-you can install a model that turns dialogue into embeddings for the Qdrant
-index. Mash can build the embeddings on your own computer using a supported
-GPU or other accelerator, or on the CPU. [How Mash chooses an embedding engine](configuration.md#embedding-inference)
+Search covers user and assistant dialogue. Tool calls and their outputs remain
+available when reading or exporting a chat. Word search works without models.
+Optional embeddings add [search by meaning](indexing.md#enable-semantic-search).
 
-## Share across machines if you choose
+## Connect your computers
 
-With [sharing enabled](shared-index.md), each computer keeps its own local
-index and publishes its indexed history to an authenticated `mash-server`
-you run. That server keeps chat copies in its own SQLite storage and has its
-own Qdrant search index. Machines authorized for the same group can search
-that shared history, and each machine can keep searching its own copy offline.
-[Review what you share before publishing](shared-index.md#before-sharing)
+Each computer uses a machine identity and bearer token. Machines in the same
+configured group can search their combined histories. The dashboard can show
+every connected machine or one selected machine.
+
+The [Docker Compose setup](../deployment/compose/README.md) runs PostgreSQL,
+Qdrant and Mash together. Only the authenticated Mash HTTP service is exposed
+to clients. Search, transcripts and analytical queries require that service
+to be reachable.
+
+Read [how to connect machines](shared-index.md) and
+[how Mash handles your history](privacy.md) before uploading sensitive chats.
+
+## Analyze stored history
+
+Insights queries versioned logical views of the PostgreSQL history.
+The server applies machine authorization and masking before returning data.
+The dashboard and Python SDK use the same analytical contract, including
+source identities, revisions and coverage. Saved reports are tied to the
+history they analyzed.

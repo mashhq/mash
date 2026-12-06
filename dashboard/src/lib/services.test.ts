@@ -50,13 +50,13 @@ describe("fleet answers", () => {
         enabled: true,
         revision: "revision",
         actions: [{ action: "deploy", targets: ["shared", "xenia"] }],
-        services: [{ id: "shared", name: "Shared server", machine: "xenia" }],
+        services: [{ id: "shared", name: "Mash server", machine: "xenia" }],
       }),
     ).toEqual({
       enabled: true,
       revision: "revision",
       actions: [{ action: "deploy", targets: ["shared", "xenia"] }],
-      services: [{ id: "shared", name: "Shared server", machine: "xenia" }],
+      services: [{ id: "shared", name: "Mash server", machine: "xenia" }],
     });
   });
 
@@ -189,7 +189,7 @@ describe("machine health", () => {
   });
 
   it("does not count outdated agent sessions or an unsupervised idle watcher against the machine", () => {
-    expect(machineState(machine([service("sqlite", "healthy"), service("mcp", "degraded")]))).toBe(
+    expect(machineState(machine([service("server", "healthy"), service("mcp", "degraded")]))).toBe(
       "healthy",
     );
     expect(machineState(machine([service("server", "degraded"), service("mcp", "degraded")]))).toBe(
@@ -198,7 +198,7 @@ describe("machine health", () => {
     // Nothing supervises a watcher here, so one not running is a choice.
     const idle = { ...service("watcher", "healthy"), state: "stopped" as const };
     const unwatched = { ...idle, id: "watcher-leadership" };
-    expect(machineState(machine([service("sqlite", "healthy"), unwatched]))).toBe("healthy");
+    expect(machineState(machine([service("server", "healthy"), unwatched]))).toBe("healthy");
     expect(machineState(machine([{ ...idle, id: "managed-watcher" }]))).toBe("stopped");
   });
 
@@ -212,7 +212,7 @@ describe("machine health", () => {
     const running = { ...service("server", "degraded"), actions: ["stop" as const] };
     const away = { ...machine([]), id: "macbook", reachable: false };
     const found = problems([
-      machine([service("sqlite", "healthy"), service("mcp", "degraded"), stopped, running]),
+      machine([service("server", "healthy"), service("mcp", "degraded"), stopped, running]),
       away,
     ]);
     expect(

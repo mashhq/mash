@@ -35,7 +35,6 @@ pub enum Action {
     Preflight,
     Deploy,
     Sync,
-    LocalViews,
     ReplayViews,
     WatchStart,
     WatchStop,
@@ -51,7 +50,6 @@ impl Action {
             Self::Preflight => "preflight",
             Self::Deploy => "deploy",
             Self::Sync => "sync",
-            Self::LocalViews => "local-views",
             Self::ReplayViews => "replay-views",
             Self::WatchStart => "watch-start",
             Self::WatchStop => "watch-stop",
@@ -67,7 +65,6 @@ impl Action {
             Self::Preflight,
             Self::Deploy,
             Self::Sync,
-            Self::LocalViews,
             Self::ReplayViews,
             Self::WatchStart,
             Self::WatchStop,
@@ -143,12 +140,10 @@ pub enum Transport {
 #[serde(default, deny_unknown_fields)]
 pub struct Deployment {
     pub requires: Vec<String>,
-    pub shared: bool,
     pub connection_check: Vec<String>,
     pub preflight: Commands,
     pub install: Commands,
     pub mcp: Vec<String>,
-    pub node_configs: Vec<PathBuf>,
     pub build_root: Option<PathBuf>,
     pub refresh_all_history: bool,
 }
@@ -294,9 +289,7 @@ impl Inventory {
                 .map(|(_, service, _)| service.id.as_str())
                 .chain(history.map(|machine| machine.id.as_str()))
                 .collect(),
-            Action::Sync | Action::LocalViews => {
-                history.map(|machine| machine.id.as_str()).collect()
-            }
+            Action::Sync => history.map(|machine| machine.id.as_str()).collect(),
             Action::ReplayViews => self
                 .servers()
                 .map(|(_, service, _)| service.id.as_str())
@@ -334,7 +327,7 @@ impl Inventory {
                         .any(|id| !selected.contains(id))
                 })
         {
-            return Err("include required shared servers in the deployment selection".into());
+            return Err("include required Mash servers in the deployment selection".into());
         }
         Ok(selected)
     }
@@ -386,15 +379,6 @@ impl Inventory {
                 return Err("fleet machines require unique identifiers".into());
             }
             validate_machine_inputs(machine)?;
-            // A deploy rewrites these files on the machine with modules that
-            // need a POSIX system there; every other step is run from here.
-            if machine.platform == Platform::Windows && !machine.deployment.node_configs.is_empty()
-            {
-                return Err(
-                    "fleet cannot edit node configuration files on a Windows machine; leave node_configs empty"
-                        .into(),
-                );
-            }
             if machine.managed_services().len() > 16 || machine.databases.len() > 64 {
                 return Err("fleet service or database limit exceeded".into());
             }
@@ -432,7 +416,7 @@ impl Inventory {
         let mut servers = HashSet::new();
         for (_, service, _) in self.servers() {
             if ids.contains(service.id.as_str()) || !servers.insert(service.id.as_str()) {
-                return Err("fleet shared servers require IDs unique among all targets".into());
+                return Err("fleet Mash servers require IDs unique among all targets".into());
             }
         }
         if self.machines.iter().any(|machine| {
@@ -442,7 +426,7 @@ impl Inventory {
                 .iter()
                 .any(|id| !servers.contains(id.as_str()))
         }) {
-            return Err("fleet dependency names an unknown shared server".into());
+            return Err("fleet dependency names an unknown Mash server".into());
         }
         Ok(())
     }
@@ -569,6 +553,13 @@ allow_control = true
     }
 
     #[test]
+    fn deployment_rejects_retired_configuration_edit_paths() {
+        let error =
+            toml::from_str::<Deployment>("node_configs = ['/private/config.toml']").unwrap_err();
+        assert!(error.message().contains("unknown field `node_configs`"));
+    }
+
+    #[test]
     fn inventory_binds_confirmations_to_commands_and_control_permissions() {
         let mut inventory = fixture();
         inventory.validate().unwrap();
@@ -666,23 +657,7 @@ allow_control = true
         );
         let ansible = String::from_utf8(crate::ansible::encode(&inventory).unwrap()).unwrap();
         assert!(ansible.contains("ares"));
-
-        // Its configuration files cannot be edited from the controller.
-        inventory
-            .machines
-            .last_mut()
-            .unwrap()
-            .deployment
-            .node_configs = vec![r"C:\Users\me\config.toml".into()];
-        assert!(inventory.validate().is_err());
-        inventory
-            .machines
-            .last_mut()
-            .unwrap()
-            .deployment
-            .node_configs
-            .clear();
-        inventory.validate().unwrap();
+        assert!(!ansible.contains("mash_node_configs"));
 
         // Its watcher is a scheduled task the fleet installs from a
         // drive-letter launcher, and the dashboard lists it as a service.

@@ -28,6 +28,7 @@
     "vite.config.ts",
     "knip.ts",
     "playwright.config.ts",
+    "playwright.service.config.ts",
     "playwright.visual.config.ts"
   ]
 }

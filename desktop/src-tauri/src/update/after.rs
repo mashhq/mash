@@ -1,16 +1,7 @@
-//! What an update needs besides new files, done by the new version the first
-//! time it starts: bring the index up to the new schema before the engine
-//! opens it, and afterwards restart Mash's background services that run the
-//! app's own `mash`, so nothing keeps running the version that was replaced.
-//!
-//! The app decides nothing about schemas or services itself. The index is
-//! upgraded by the bundled `mash index`, when the bundled `mash status` says
-//! the schema needs it, exactly as a deployment does. A service is restarted
-//! only when its definition names the app's `mash` or the command that runs
-//! it; a service that runs a separate copy of Mash is left alone. Dashboards
-//! someone started by hand are never stopped, only listed.
+//! Restart Mash-managed background services after the app updates.
+//! Services are selected by the executable paths in their definitions.
+//! Dashboards started by hand are listed for the user to restart.
 
-use crate::engine::{self, Log};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -20,43 +11,6 @@ const SERVICES: [(&str, &str); 2] = [
     ("dev.mash.index-watch", "mash-index-watch.service"),
     ("dev.mash.dash", "mash-dash.service"),
 ];
-
-/// Upgrade the index in place when this version's schema is newer than the
-/// one on disk. `mash status` refuses such an index and says whether indexing
-/// with this version upgrades it; any other answer is left to the engine,
-/// which reports it on its own page.
-pub fn upgrade_index(program: &Path, log: &Log) {
-    let Ok(status) = quiet(program).arg("status").output() else {
-        return;
-    };
-    let said = String::from_utf8_lossy(&status.stderr);
-    if status.status.success() || !needs_upgrade_in_place(&said) {
-        return;
-    }
-    engine::remember(log, "Upgrading the index for this version of Mash…");
-    match quiet(program).arg("index").output() {
-        Ok(output) if output.status.success() => engine::remember(log, "The index is upgraded."),
-        Ok(output) => {
-            engine::remember(log, "Upgrading the index did not finish:");
-            for line in String::from_utf8_lossy(&output.stderr)
-                .lines()
-                .rev()
-                .take(5)
-            {
-                engine::remember(log, line);
-            }
-        }
-        Err(error) => engine::remember(log, &format!("Couldn’t run mash index: {error}")),
-    }
-}
-
-/// Whether `mash status` refused the index for a schema that `mash index`
-/// upgrades in place (the wording of mash-storage's schema check, which
-/// tools/upgrade-local-index.sh reads the same way).
-fn needs_upgrade_in_place(status_error: &str) -> bool {
-    status_error.contains(r#""kind":"schema-incompatible""#)
-        && status_error.contains("requires an in-place upgrade")
-}
 
 /// A `mash` command that opens no window and reads nothing from the app.
 pub fn quiet(program: &Path) -> Command {
@@ -241,21 +195,8 @@ fn dashboards_in(listing: &str, programs: &[PathBuf], supervised: &[u32], app: u
 
 #[cfg(test)]
 mod tests {
-    use super::{dashboards_in, needs_upgrade_in_place, runs_one_of};
+    use super::{dashboards_in, runs_one_of};
     use std::path::PathBuf;
-
-    #[test]
-    fn only_an_in_place_schema_upgrade_runs_the_index() {
-        let refused = r#"{"error":{"kind":"schema-incompatible","message":"local index schema 70 requires an in-place upgrade to 71; run `mash index` with this release, then reconnect Mash MCP"}}"#;
-        assert!(needs_upgrade_in_place(refused));
-        for other in [
-            "",
-            r#"{"error":{"kind":"schema-incompatible","message":"local index schema 99 is newer than this release"}}"#,
-            r#"{"error":{"kind":"configuration","message":"requires an in-place upgrade"}}"#,
-        ] {
-            assert!(!needs_upgrade_in_place(other), "{other}");
-        }
-    }
 
     #[test]
     fn a_service_is_ours_only_when_it_names_the_apps_mash() {

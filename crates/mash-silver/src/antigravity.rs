@@ -4,6 +4,10 @@ use super::{Chat, HistorySource, ParsedFile, SourceIdentity, diagnostics::Record
 use crate::{AppError, dialogue, provider::Provider, role::Role};
 use std::path::Path;
 
+#[cfg(test)]
+mod app_tests;
+#[cfg(test)]
+mod contracts;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixture;
 pub mod history;

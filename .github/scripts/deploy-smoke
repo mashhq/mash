@@ -13,6 +13,5 @@ CONFIG
 
 "$binary" \
   --config "$scratch/config.toml" \
-  --db "$scratch/mash.sqlite3" \
   --models-dir "$scratch/models" \
   status | grep -q '"ready":false'

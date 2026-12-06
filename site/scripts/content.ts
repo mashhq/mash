@@ -3,11 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { docsLocales } from "./locales.ts";
 import { readmeQuickStart, renderMarkdown, spaceFrenchPunctuation } from "./markdown.ts";
-import {
-  isTranslationPage,
-  readTranslationSource,
-  recordedTranslationRevision,
-} from "./translation.ts";
+import { isTranslationPage, readTranslationSource, translationStatus } from "./translation.ts";
 
 const repo = new URL("../../", import.meta.url);
 const output = new URL("../src/content/docs/", import.meta.url);
@@ -67,14 +63,17 @@ const pages = new Map<string, string>();
 for (const [source, route] of routes) {
   if (source === "docs/home.mdx") continue;
   let body = await readFile(new URL(source, repo), "utf8");
-  const revision = recordedTranslationRevision(body);
   const page = route.split("/").at(-2);
+  const locale = route.split("/")[1];
   if (
-    revision &&
-    isTranslationPage(page) &&
-    revision !== (await readTranslationSource(page)).revision
+    locales.has(locale ?? "") &&
+    (!isTranslationPage(page) ||
+      translationStatus((await readTranslationSource(page)).revision, body) !== "current")
   ) {
-    console.warn(`${source} needs review because its English source changed.`);
+    // Starlight retains this URL with the current English page and its fallback
+    // notice. Keep the translation source for review before publishing it again.
+    console.warn(`${source} uses the English fallback until its source revision is reviewed.`);
+    continue;
   }
   const heading = source === "README.md" ? "Quick start" : body.match(/^# (.+)$/m)?.[1];
   if (!heading) throw new Error(`Missing title in ${source}`);
@@ -86,7 +85,6 @@ for (const [source, route] of routes) {
   // The guides directory is a page of cards across the full width.
   const template = page === "guides" ? "template: splash\n" : "";
   const frontmatter = `---\ntitle: ${JSON.stringify(title)}\neditUrl: ${JSON.stringify(`https://github.com/mashhq/mash/edit/main/${source}`)}\n${template}---\n`;
-  const locale = route.split("/")[1];
   const layout = {
     page: page ?? "",
     strings: await layoutStrings(locales.has(locale ?? "") ? locale : undefined),

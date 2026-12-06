@@ -58,7 +58,7 @@
     "project": ["src/components/BrowseDetail.svelte"],
     "agents": ["src/components/BrowseTiles.svelte"],
     "agent": ["src/components/BrowseDetail.svelte", "src/components/AgentMark.svelte"],
-    "machines": ["src/components/BrowseTiles.svelte", "src/components/SharedServer.svelte"],
+    "machines": ["src/components/BrowseTiles.svelte", "src/components/ServerConnection.svelte"],
     "machine": [
       "src/components/BrowseDetail.svelte",
       "src/components/MachineExtras.svelte",
@@ -102,7 +102,6 @@
       "records",
       "chat"
     ],
-    "federated.spec.ts": ["overview", "search", "quick"],
     "fleet.spec.ts": ["fleet"],
     "floating.spec.ts": ["chat", "assistant"],
     "frame.spec.ts": ["overview", "chat"],
@@ -134,12 +133,11 @@
     "reading.spec.ts": ["chat"],
     "records.spec.ts": ["overview", "records", "record", "chat"],
     "recovery.spec.ts": ["overview", "services"],
+    "server.spec.ts": ["machines"],
     "services-map.spec.ts": ["services"],
     "services.spec.ts": ["services"],
     "settings.spec.ts": ["settings"],
     "setup.spec.ts": ["overview", "setup"],
-    "shared-server.spec.ts": ["machines"],
-    "sharing.spec.ts": ["machines", "setup"],
     "shell-keyboard.spec.ts": ["overview", "search", "projects", "agents", "settings"],
     "shell-layout.spec.ts": [
       "overview",

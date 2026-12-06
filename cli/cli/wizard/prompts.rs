@@ -7,8 +7,6 @@ use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Choice {
-    Local,
-    Shared,
     Keep,
     Review,
     Cancel,
@@ -24,8 +22,6 @@ enum Choice {
 impl std::fmt::Display for Choice {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::Local => "Just this computer (recommended)",
-            Self::Shared => "Connect to an existing shared server",
             Self::Keep => "Use existing settings",
             Self::Review => "Customize setup",
             Self::Cancel => "Cancel",
@@ -114,17 +110,15 @@ fn collect_inner(paths: &Paths, mut init: InitRequest, customize: bool) -> Resul
             config::init::detect()?
         },
         since_days: current.since_days,
-        shared: if current.destination == config::IndexDestination::Both {
-            current.shared.clone()
-        } else {
-            None
-        },
-        hold_publication: false,
+        shared: current.shared.clone(),
     };
     let quick = !customize
         && !current.loaded
         && !choices.providers.is_empty()
         && init.backfill_memory.is_none();
+    if choices.shared.is_none() {
+        choices.shared = Some(service(None)?);
+    }
     if !current.loaded && choices.providers.is_empty() {
         eprintln!(
             "Mash did not find any coding-agent chats. Choose a history folder, or cancel and run `mash init` after saving a chat."
@@ -136,7 +130,9 @@ fn collect_inner(paths: &Paths, mut init: InitRequest, customize: bool) -> Resul
         }
     } else {
         if review {
-            choices.shared = sharing(choices.shared.as_ref())?;
+            if current.shared.is_some() {
+                choices.shared = Some(service(choices.shared.as_ref())?);
+            }
             choices.providers = histories(choices.providers)?;
             choices.since_days = coverage(choices.since_days)?;
         }
@@ -158,7 +154,6 @@ fn collect_inner(paths: &Paths, mut init: InitRequest, customize: bool) -> Resul
     let summary = setup_summary(&current.path, &choices, &init);
     Ok(Draft {
         init,
-        qdrant: current.qdrant,
         shared: choices.shared,
         summary,
         quick,
@@ -177,11 +172,7 @@ fn setup_summary(
             "Memory: review indexed chats now with {agent:?}, after indexing. Uses agent tokens; older chats are never assigned to later conversations."
         );
     }
-    summary.push_str(if choices.shared.is_some() {
-        "Mash will keep a local index and publish history to your server.\n"
-    } else {
-        "Mash will keep the index on this computer. No sharing is configured.\n"
-    });
+    summary.push_str("Mash will send the selected histories to your self-hosted service.\n");
     if let Some(shared) = &choices.shared {
         let _ = writeln!(
             summary,
@@ -300,22 +291,15 @@ fn available_agents() -> Vec<Agent> {
         .collect()
 }
 
-fn sharing(
-    existing: Option<&config::SharedConfig>,
-) -> Result<Option<config::SharedConfig>, Failure> {
-    let options = vec![Choice::Local, Choice::Shared];
-    let selection = Select::new("Where do you want to search your history?", options)
-        .with_starting_cursor(usize::from(existing.is_some()))
-        .prompt()?;
-    if selection != Choice::Shared {
-        return Ok(None);
-    }
+fn service(existing: Option<&config::SharedConfig>) -> Result<config::SharedConfig, Failure> {
     eprintln!(
-        "Each computer keeps a local index and publishes history to the shared server.\nAsk its administrator for these settings and a token for this computer. Hosting guide: https://getmash.io/shared-index/"
+        "Use the connection settings from your Mash installation. A service on this computer uses http://127.0.0.1:8787."
     );
     let api_url = text(
-        "Shared server URL",
-        existing.as_ref().map_or("https://", |s| s.api_url.as_str()),
+        "Mash service address",
+        existing
+            .as_ref()
+            .map_or("http://127.0.0.1:8787", |s| s.api_url.as_str()),
     )?;
     let group_id = text(
         "Group ID",
@@ -325,7 +309,7 @@ fn sharing(
     )?;
     let node_id = text(
         "Unique ID for this computer",
-        existing.as_ref().map_or("", |s| s.node_id.as_str()),
+        existing.as_ref().map_or("desktop", |s| s.node_id.as_str()),
     )?;
     eprintln!(
         "Keep the token in an environment variable available to Mash and your agent clients. Enter its NAME below, not the token itself; setup never stores tokens in TOML."
@@ -334,17 +318,15 @@ fn sharing(
         "Token environment variable name",
         existing
             .as_ref()
-            .map_or("MASH_SHARED_TOKEN", |s| s.token_env.as_str()),
+            .map_or("MASH_NODE_TOKEN", |s| s.token_env.as_str()),
     )?;
-    Ok(Some(config::SharedConfig {
+    Ok(config::SharedConfig {
         api_url,
         group_id,
         node_id,
         token_env,
         publication_redaction: crate::redaction::Policy::default(),
-        // Re-entering the server keeps which agents stay on this machine.
-        unshared: existing.map_or_else(Vec::new, |s| s.unshared.clone()),
-    }))
+    })
 }
 
 fn text(message: &str, default: &str) -> Result<String, Failure> {

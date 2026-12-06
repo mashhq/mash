@@ -328,17 +328,17 @@ fn insert_results(
     Ok(())
 }
 
-/// Whether the log beside `database` records calls. On unless turned off.
-pub fn enabled(database: &Path) -> Result<bool, AppError> {
-    match existing(&super::path_for(database))? {
+/// Whether the log beside `configuration` records calls. On unless turned off.
+pub fn enabled(configuration: &Path) -> Result<bool, AppError> {
+    match existing(&super::path_for(configuration))? {
         Some(connection) => setting_enabled(&connection),
         None => Ok(true),
     }
 }
 
-/// Turn recording on or off for the log beside `database`.
-pub fn set_enabled(database: &Path, on: bool) -> Result<(), AppError> {
-    let connection = open(&super::path_for(database))?;
+/// Turn recording on or off for the log beside `configuration`.
+pub fn set_enabled(configuration: &Path, on: bool) -> Result<(), AppError> {
+    let connection = open(&super::path_for(configuration))?;
     connection
         .execute(
             "INSERT INTO settings (key, value) VALUES ('enabled', ?1)
@@ -351,8 +351,8 @@ pub fn set_enabled(database: &Path, on: bool) -> Result<(), AppError> {
 
 /// Delete every recorded call and the drop count; returns how many calls were
 /// deleted. The on/off setting is kept.
-pub fn clear(database: &Path) -> Result<u64, AppError> {
-    let Some(connection) = existing(&super::path_for(database))? else {
+pub fn clear(configuration: &Path) -> Result<u64, AppError> {
+    let Some(connection) = existing(&super::path_for(configuration))? else {
         return Ok(0);
     };
     connection

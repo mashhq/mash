@@ -16,16 +16,6 @@ pub(super) struct Configuration {
     pub services: Vec<Service>,
     #[serde(default)]
     pub machines: Vec<Machine>,
-    #[serde(default)]
-    pub databases: Vec<Database>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Database {
-    pub id: String,
-    pub name: String,
-    pub path: PathBuf,
 }
 
 #[derive(Debug, Deserialize)]
@@ -65,7 +55,6 @@ pub(super) enum Kind {
     Mcp,
     Server,
     Dashboard,
-    Sqlite,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
@@ -139,15 +128,6 @@ impl Configuration {
                 .into_iter()
                 .map(Service::from)
                 .collect(),
-            databases: machine
-                .databases
-                .iter()
-                .map(|database| Database {
-                    id: database.id.clone(),
-                    name: database.name.clone(),
-                    path: database.path.clone(),
-                })
-                .collect(),
             machines: inventory
                 .machines
                 .iter()
@@ -187,11 +167,7 @@ impl Configuration {
                 "invalid services inventory: use unique identifiers, explicit manager units and absolute file paths",
             )
         };
-        if !identifier(&self.node)
-            || self.services.len() > 16
-            || self.machines.len() > 32
-            || self.databases.len() > 64
-        {
+        if !identifier(&self.node) || self.services.len() > 16 || self.machines.len() > 32 {
             return Err(invalid());
         }
         let mut ids = HashSet::new();
@@ -201,7 +177,7 @@ impl Configuration {
                 || service.name.trim().is_empty()
                 || service.name.len() > 128
                 || !identifier(&service.unit)
-                || matches!(service.kind, Kind::Mcp | Kind::Sqlite)
+                || matches!(service.kind, Kind::Mcp)
                 || service
                     .plist
                     .as_ref()
@@ -215,17 +191,6 @@ impl Configuration {
             }
         }
         let mut machines = HashSet::from([self.node.as_str()]);
-        let mut databases = HashSet::new();
-        for database in &self.databases {
-            if !identifier(&database.id)
-                || !databases.insert(&database.id)
-                || database.name.trim().is_empty()
-                || database.name.len() > 128
-                || !database.path.is_absolute()
-            {
-                return Err(invalid());
-            }
-        }
         for machine in &self.machines {
             if !identifier(&machine.id) || !machines.insert(machine.id.as_str()) {
                 return Err(invalid());
@@ -365,9 +330,7 @@ allow_control = true
             let value = input.replace("kind = \"watcher\"", &format!("kind = \"{kind}\""));
             assert!(
                 toml::from_str::<Configuration>(&value)
-                    .unwrap()
-                    .validate()
-                    .is_err()
+                    .map_or(true, |configuration| configuration.validate().is_err())
             );
         }
     }

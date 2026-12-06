@@ -55,7 +55,6 @@ const { Story } = defineMeta({
   component: ThemeResult,
   args: {
     result: themeTopicResult,
-    scope: "local",
     busy: false,
     onback: () => {},
     onrefresh: () => {},

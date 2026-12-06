@@ -1,0 +1,330 @@
+use super::tests::{begin, message, start, upload};
+use super::{HistoryStore, Identity};
+use crate::{message_context::MessageContext, provider::Provider, role::Role};
+use mash_silver::ingestion::Command;
+
+async fn fixture(node: &str) -> (HistoryStore, Identity) {
+    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+        .await
+        .unwrap();
+    let identity = Identity {
+        group_id: crate::history::token().unwrap(),
+        node_id: node.into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    store.admit(&identity).await.unwrap();
+    (store, identity)
+}
+
+async fn apply(store: &HistoryStore, identity: &Identity, sequence: &mut u64, command: Command) {
+    *sequence += 1;
+    let receipt = store
+        .ingest(identity, &upload(*sequence, command))
+        .await
+        .unwrap();
+    assert_eq!(receipt.outcome, mash_silver::ingestion::Outcome::Applied);
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_ingestion_large_source_spools_canonical_payloads() {
+    let (store, identity) = fixture("large-source").await;
+    let mut sequence = 0;
+    apply(&store, &identity, &mut sequence, start("scan")).await;
+    apply(&store, &identity, &mut sequence, begin("scan", "attempt")).await;
+    let messages = (0..4)
+        .map(|index| {
+            let mut row = message(&"x".repeat(5 * 1024 * 1024));
+            row.id = format!("message-{index}");
+            row.ordinal = index;
+            row.context = MessageContext::Linear;
+            row.dialogue_text = Some(format!("visible {index}"));
+            row
+        })
+        .collect();
+    apply(
+        &store,
+        &identity,
+        &mut sequence,
+        Command::AppendMessages {
+            attempt: "attempt".into(),
+            offset: 0,
+            messages,
+        },
+    )
+    .await;
+    apply(
+        &store,
+        &identity,
+        &mut sequence,
+        Command::CommitSource {
+            attempt: "attempt".into(),
+            messages: 4,
+        },
+    )
+    .await;
+    let(count,bytes,visible):(i64,i64,i64)=sqlx::query_as("SELECT count(*),sum(octet_length(content))::bigint,sum(octet_length(projection))::bigint FROM mash.message_details WHERE group_id=$1")
+        .bind(&identity.group_id).fetch_one(&store.pool).await.unwrap();
+    assert_eq!((count, bytes, visible), (4, 20 * 1024 * 1024, 36));
+    assert_eq!(
+        store
+            .search_messages(&identity, "chat")
+            .await
+            .unwrap()
+            .len(),
+        4
+    );
+    sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+}
+
+fn claude_begin(attempt: &str, key: char) -> Command {
+    let mut command = begin("scan", attempt);
+    if let Command::BeginSource { source, .. } = &mut command {
+        source.provider = Provider::ClaudeCode;
+        source.key = key.to_string().repeat(64);
+    }
+    command
+}
+
+async fn stage_claude(
+    store: &HistoryStore,
+    identity: &Identity,
+    sequence: &mut u64,
+    attempt: &str,
+    key: char,
+    text: &str,
+) {
+    apply(store, identity, sequence, claude_begin(attempt, key)).await;
+    let parents = mash_silver::claude::Lineage::from([
+        ("root".into(), None),
+        ("child".into(), Some("root".into())),
+        ("parent-only".into(), None),
+    ]);
+    apply(
+        store,
+        identity,
+        sequence,
+        Command::AppendLineage {
+            attempt: attempt.into(),
+            parents,
+        },
+    )
+    .await;
+    let mut root = message("prompt");
+    root.id = "root".into();
+    let mut child = message(text);
+    child.id = "child".into();
+    child.ordinal = 1;
+    child.role = Role::Assistant;
+    child.context = MessageContext::Parent { id: "root".into() };
+    child.created_at = Some(2000);
+    apply(
+        store,
+        identity,
+        sequence,
+        Command::AppendMessages {
+            attempt: attempt.into(),
+            offset: 0,
+            messages: vec![root, child],
+        },
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one multi-source sequence verifies version precedence, ancestry and atomic conflict rejection"
+)]
+async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects_conflict() {
+    let (store, identity) = fixture("claude").await;
+    let mut sequence = 0;
+    let mut scan = start("scan");
+    if let Command::StartScan { provider, .. } = &mut scan {
+        *provider = Provider::ClaudeCode;
+    }
+    apply(&store, &identity, &mut sequence, scan).await;
+    stage_claude(
+        &store,
+        &identity,
+        &mut sequence,
+        "old",
+        'a',
+        "earlier reading",
+    )
+    .await;
+    apply(
+        &store,
+        &identity,
+        &mut sequence,
+        Command::CommitSource {
+            attempt: "old".into(),
+            messages: 2,
+        },
+    )
+    .await;
+    // Represents a contribution committed by the previous parser release.
+    sqlx::query("UPDATE mash.source_contributions SET interpretation_version=$2 WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .bind(i64::from(
+            mash_silver::certificate::INTERPRETATION_VERSION - 1,
+        ))
+        .execute(&store.pool)
+        .await
+        .unwrap();
+    stage_claude(
+        &store,
+        &identity,
+        &mut sequence,
+        "new",
+        'b',
+        "current reading",
+    )
+    .await;
+    apply(
+        &store,
+        &identity,
+        &mut sequence,
+        Command::CommitSource {
+            attempt: "new".into(),
+            messages: 2,
+        },
+    )
+    .await;
+    let rows = store.chat_messages(&identity, "chat").await.unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[1].content, "current reading");
+    assert_eq!(
+        rows[1].context,
+        MessageContext::Parent { id: "root".into() }
+    );
+    let parents: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM mash.source_lineage WHERE group_id=$1 AND message_id='parent-only'",
+    )
+    .bind(&identity.group_id)
+    .fetch_one(&store.pool)
+    .await
+    .unwrap();
+    assert_eq!(parents, 2);
+    stage_claude(
+        &store,
+        &identity,
+        &mut sequence,
+        "conflict",
+        'c',
+        "conflicting current reading",
+    )
+    .await;
+    let command = upload(
+        sequence + 1,
+        Command::CommitSource {
+            attempt: "conflict".into(),
+            messages: 2,
+        },
+    );
+    // Interrupt after accepting the rejection but before the encompassing
+    // transaction commits. Reopening must still expose the previous state.
+    let before = store.head(&identity).await.unwrap().unwrap();
+    let mut transaction = store.write(&identity).await.unwrap();
+    let interrupted = super::accept(&mut transaction, &identity, &command)
+        .await
+        .unwrap();
+    assert!(matches!(
+        interrupted.outcome,
+        mash_silver::ingestion::Outcome::Rejected { .. }
+    ));
+    transaction.rollback().await.unwrap();
+    assert_eq!(
+        store.head(&identity).await.unwrap().unwrap().revision,
+        before.revision
+    );
+    let receipt = store.ingest(&identity, &command).await.unwrap();
+    assert!(matches!(
+        receipt.outcome,
+        mash_silver::ingestion::Outcome::Rejected { .. }
+    ));
+    assert_eq!(
+        receipt.history_revision,
+        u64::try_from(before.revision).unwrap()
+    );
+    sequence += 1;
+    let reopened = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+        .await
+        .unwrap();
+    assert_eq!(reopened.ingest(&identity, &command).await.unwrap(), receipt);
+    let changed = upload(
+        sequence,
+        Command::CommitSource {
+            attempt: "conflict".into(),
+            messages: 1,
+        },
+    );
+    assert!(reopened.ingest(&identity, &changed).await.is_err());
+    assert_eq!(
+        store.chat_messages(&identity, "chat").await.unwrap()[1].content,
+        "current reading"
+    );
+    let staged: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM mash.ingestion_attempts WHERE group_id=$1")
+            .bind(&identity.group_id)
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+    assert_eq!(staged, 0);
+    assert_eq!(
+        store
+            .head(&identity)
+            .await
+            .unwrap()
+            .unwrap()
+            .source_silver
+            .unwrap()
+            .rejected_sources,
+        1
+    );
+    stage_claude(
+        &store,
+        &identity,
+        &mut sequence,
+        "repaired",
+        'c',
+        "current reading",
+    )
+    .await;
+    apply(
+        &store,
+        &identity,
+        &mut sequence,
+        Command::CommitSource {
+            attempt: "repaired".into(),
+            messages: 2,
+        },
+    )
+    .await;
+    assert_eq!(
+        store
+            .head(&identity)
+            .await
+            .unwrap()
+            .unwrap()
+            .source_silver
+            .unwrap()
+            .rejected_sources,
+        0
+    );
+    assert_eq!(
+        store.chat_messages(&identity, "chat").await.unwrap()[1].content,
+        "current reading"
+    );
+    sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+}

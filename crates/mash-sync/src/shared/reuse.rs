@@ -1,53 +1,12 @@
-//! Publication plans and the silver dependency fingerprint of each thread.
+//! Canonical dependency fingerprint of each thread.
 use super::protocol::{ChatRecord, MessageRecord};
-use crate::{AppError, message_context::MessageContext, role::Role, views::config::Build};
+use crate::{AppError, message_context::MessageContext, role::Role};
 use serde::Serialize;
 use std::io::Write;
 
-/// What a node publishes against: the group's views settings and the node's
-/// accepted head, both read from the group's freshness.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Target {
-    pub(super) build: Build,
-    pub(super) generation: String,
-    pub(super) dimensions: usize,
-    pub(super) instance: Option<String>,
-    pub(super) publication_revision: i64,
-    /// The node's publication masking, applied as uploads are written.
-    pub(super) redaction: crate::redaction::Policy,
-    /// Agents whose chats, and the memories citing them, are never uploaded.
-    pub(super) unshared: Vec<crate::provider::Provider>,
-}
-
-impl Target {
-    pub(super) fn from_freshness(
-        freshness: &super::Freshness,
-        config: &crate::config::SharedConfig,
-    ) -> Result<Self, AppError> {
-        let group = freshness
-            .group_views
-            .as_ref()
-            .filter(|_| freshness.group_id == config.group_id)
-            .ok_or_else(|| AppError::shared("shared group views settings are unavailable"))?;
-        let node = freshness
-            .nodes
-            .iter()
-            .find(|node| node.node_id == config.node_id);
-        Ok(Self {
-            build: group.build.clone(),
-            generation: group.generation.clone(),
-            dimensions: group.dimensions,
-            instance: node.map(|node| node.instance.clone()),
-            publication_revision: node.map_or(0, |node| node.revision),
-            redaction: config.publication_redaction,
-            unshared: config.unshared.clone(),
-        })
-    }
-}
-
 /// One thread's ordered canonical dependency stream. No vectors, model identity,
 /// checkpoint stamps or retrieval policy enter this digest.
-pub(super) struct Fingerprint {
+pub(crate) struct Fingerprint {
     digest: blake3::Hasher,
     chat_id: String,
     ordinal: Option<i64>,
@@ -65,7 +24,7 @@ impl Write for Digest<'_> {
 }
 
 impl Fingerprint {
-    pub(super) fn new(chat: &ChatRecord) -> Result<Self, AppError> {
+    pub(crate) fn new(chat: &ChatRecord) -> Result<Self, AppError> {
         let mut digest = blake3::Hasher::new();
         digest.update(b"mash-shared-thread-dependencies-v1\0");
         serde_json::to_writer(Digest(&mut digest), chat)
@@ -78,7 +37,7 @@ impl Fingerprint {
         })
     }
 
-    pub(super) fn push(&mut self, message: &MessageRecord) -> Result<(), AppError> {
+    pub(crate) fn push(&mut self, message: &MessageRecord) -> Result<(), AppError> {
         if message.chat_id != self.chat_id
             || message.ordinal < 0
             || self
@@ -94,7 +53,7 @@ impl Fingerprint {
         Ok(())
     }
 
-    pub(super) fn finish(self) -> String {
+    pub(crate) fn finish(self) -> String {
         self.digest.finalize().to_hex().to_string()
     }
 }

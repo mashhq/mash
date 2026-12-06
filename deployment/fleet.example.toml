@@ -27,28 +27,25 @@ home = "/home/operator"
 launcher = "/home/operator/bin/mash-watch"
 allow_control = true
 
-# A shared server is a service of the machine that runs it. With a
+# The Mash server is a service of the machine that runs it. With a
 # `deployment` table it is also a fleet target named by its id, so
 # `mash-fleet deploy shared-server workstation` installs it before the
 # machines that require it. Without one it is only shown and controlled.
 [[machines.services]]
 id = "shared-server"
-name = "Shared Mash server"
+name = "Mash service"
 kind = "server"
 manager = "systemd_user"
+# An explicitly installed user unit can supervise the Compose stack.
 unit = "mash-shared.service"
 allow_control = true
 
 [machines.services.deployment]
+# These operator-owned helpers validate, update and check that Compose project.
 preflight = [["/home/operator/bin/mash-server-release", "preflight"]]
 install = [["/home/operator/bin/mash-server-release", "install"]]
 verify = [["/home/operator/bin/mash-server-release", "check"]]
 replay_views = [["/home/operator/bin/mash-server-release", "replay-views"]]
-
-[[machines.databases]]
-id = "history"
-name = "Agent history"
-path = "/home/operator/.mash/silver.sqlite3"
 
 [[machines]]
 id = "macbook"

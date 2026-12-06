@@ -103,14 +103,11 @@ fn compact_listing_keeps_pagination_and_view_never_truncates() {
             }),
         }],
         next_offset: Some(50),
-        shared: true,
-        shared_error: Some("offline peer".into()),
         diagnostics: None,
     });
     let compact = serialize(&response, Detail::Compact).unwrap();
     assert_eq!(compact["next_offset"], 50);
     assert_eq!(compact["chats"][0]["node_id"], "peer");
-    assert_eq!(compact["shared_error"], "offline peer");
     assert_eq!(
         compact["chats"][0]["lookup"],
         serde_json::json!({"view": {"id": "first", "shared": "peer"}})
@@ -119,7 +116,6 @@ fn compact_listing_keeps_pagination_and_view_never_truncates() {
     assert!(readable.contains("Next offset: 50"));
     assert!(readable.contains(r#"First message view: {"id":"first","shared":"peer"}"#));
     assert!(readable.contains("same filters/order"));
-    assert!(readable.contains("offline peer"));
     let view = Response::View(
         serde_json::from_value(json!({"id":"message","messages":[{
             "id":"message","ordinal":0,"role":"user","content":"界".repeat(1500),"created_at":null
@@ -153,7 +149,7 @@ fn readable_evidence_cannot_forge_metadata_and_lookup_stays_exact() {
     })).unwrap());
     let structured = serialize(&response, Detail::Compact).unwrap();
     let readable = text::render(&response, Detail::Compact, &structured).unwrap();
-    assert!(readable.contains("shared / own-node"));
+    assert!(readable.contains("machine own-node"));
     assert!(
         !readable
             .lines()
@@ -208,8 +204,7 @@ fn readable_model_installation_and_forget_preserve_typed_results() {
         Response::Forget(crate::core::models::ForgetResponse {
             id: "thread".into(),
             forgotten: true,
-            local_views_error: None,
-            shared: None,
+            revision: 1,
         }),
     ];
     for response in responses {

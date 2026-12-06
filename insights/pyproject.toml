@@ -5,7 +5,6 @@ description = "Read-only analytics over Mash's canonical silver history"
 requires-python = ">=3.12"
 dependencies = [
     "altair>=6.3,<7",
-    "duckdb>=1.4.3,<2",
     "pydantic>=2.12,<3",
     "orjson>=3.11,<4",
     "vl-convert-python==2.0.0rc7",

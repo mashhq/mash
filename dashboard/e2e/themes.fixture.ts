@@ -30,7 +30,7 @@ export async function fixture(
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/insights/status")
       return route.fulfill({
-        json: { available: true, message: "Ready", default_scope: "local", shared_available: true },
+        json: { available: true, message: "Ready" },
       });
     if (["/api/insights/chats", "/api/insights/analysis", "/api/insights/reports"].includes(path)) {
       const body: unknown = route.request().postDataJSON();

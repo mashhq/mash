@@ -296,7 +296,6 @@ version = 1 # node configuration
 roots = ['/missing/codex']
 [index]
 all_history = true
-destination = 'local'
 ";
     let parsed = parse_document(document.as_bytes()).expect("TOML tables");
     assert_eq!(parsed.since_days, None);
@@ -311,65 +310,41 @@ destination = 'local'
     assert_configuration_error(&parse_document(b"\xff").unwrap_err());
 }
 
-/// Both mode publishes exactly the local index; per-destination provider
-/// filters were retired and are rejected like any unknown setting.
 #[test]
-fn destinations_are_validated_and_retired_provider_filters_are_rejected() {
-    let shared = toml::toml! {
+fn server_configuration_rejects_retired_storage_modes() {
+    let server = toml::toml! {
         group_id = "test"
         node_id = "node"
         api_url = "http://127.0.0.1:8787"
         token_env = "URL"
     };
-    for (mode, expected) in [
-        ("local", IndexDestination::Local),
-        ("both", IndexDestination::Both),
-    ] {
-        let document = toml::toml! {
-            version = 1
-            providers = {codex = {roots = ["/codex"]}}
-            shared = (shared.clone())
-            index = {destination = (mode)}
-        };
-        let parsed = parse_document(&toml::to_string(&document).unwrap().into_bytes()).unwrap();
-        assert_eq!(parsed.destination, expected);
+    let document = toml::toml! {
+        version = 1
+        providers = {codex = {roots = ["/codex"]}}
+        server = (server.clone())
+    };
+    let parsed = parse_document(toml::to_string(&document).unwrap().as_bytes()).unwrap();
+    assert_eq!(parsed.shared.unwrap().node_id, "node");
+    for mode in ["local", "both", "shared"] {
+        let mut retired = document.clone();
+        retired.insert(
+            "index".into(),
+            toml::Value::Table(toml::toml! {
+                destination = (mode)
+            }),
+        );
+        assert!(parse_document(toml::to_string(&retired).unwrap().as_bytes()).is_err());
     }
-    for index in [
-        toml::toml! {
-            destination = "unsupported"
-        },
-        toml::toml! {
-            destination = false
-        },
-        toml::toml! {
-            local = false
-        },
-        toml::toml! {
-            shared = { providers = ["other"] }
-        },
-        toml::toml! {
-            local = { providers = ["codex", "codex"] }
-        },
-        toml::toml! {
-            local = { providers = ["claude-code"] }
-        },
-    ] {
-        let document = toml::toml! {
-            version = 1
-            providers = {codex = {roots = ["/codex"]}}
-            index = (index.clone())
-            shared = (shared.clone())
-        };
-        assert!(parse_document(&toml::to_string(&document).unwrap().into_bytes()).is_err());
-    }
-    for mode in ["shared", "both"] {
-        let document = toml::toml! {
-            version = 1
-            providers = {}
-            index = {destination = (mode)}
-        };
-        assert!(parse_document(&toml::to_string(&document).unwrap().into_bytes()).is_err());
-    }
+    let mut retired = document.clone();
+    retired.remove("server");
+    retired.insert("shared".into(), toml::Value::Table(server));
+    assert!(parse_document(toml::to_string(&retired).unwrap().as_bytes()).is_err());
+    let mut retired = document;
+    retired["server"].as_table_mut().unwrap().insert(
+        "unshared".into(),
+        toml::Value::Array(vec![toml::Value::String("codex".into())]),
+    );
+    assert!(parse_document(toml::to_string(&retired).unwrap().as_bytes()).is_err());
 }
 
 fn write_config(directory: &TempDir, contents: &str) -> PathBuf {
@@ -395,7 +370,7 @@ fn assert_configuration_error_message(error: &crate::AppError, fragment: &str) {
 }
 
 #[test]
-fn local_and_shared_configuration_is_strict() {
+fn server_configuration_is_strict() {
     let parsed = parse_document(VALID.as_bytes()).expect("local config");
     assert_eq!(parsed.since_days, Some(90));
     assert!(parsed.shared.is_none());
@@ -409,7 +384,7 @@ fn local_and_shared_configuration_is_strict() {
     let valid = r#""version" = 1
 "providers" = {}
 "index" = {"all_history" = true}
-"shared" = {"group_id" = "test", "node_id" = "laptop", "api_url" = "http://127.0.0.1:8787", "token_env" = "MASH_DATABASE_URL"}
+"server" = {"group_id" = "test", "node_id" = "laptop", "api_url" = "http://127.0.0.1:8787", "token_env" = "MASH_DATABASE_URL"}
 "#;
     let parsed = parse_document(valid.as_bytes()).expect("shared config");
     assert_eq!(parsed.since_days, None);
@@ -448,15 +423,15 @@ fn local_and_shared_configuration_is_strict() {
 "#,
         r#""version" = 1
 "providers" = {}
-"shared" = {"group_id" = "test", "node_id" = "bad name", "api_url" = "http://127.0.0.1:8787", "token_env" = "URL"}
+"server" = {"group_id" = "test", "node_id" = "bad name", "api_url" = "http://127.0.0.1:8787", "token_env" = "URL"}
 "#,
         r#""version" = 1
 "providers" = {}
-"shared" = {"group_id" = "test", "node_id" = "ok", "api_url" = "http://127.0.0.1:8787", "token_env" = "1URL"}
+"server" = {"group_id" = "test", "node_id" = "ok", "api_url" = "http://127.0.0.1:8787", "token_env" = "1URL"}
 "#,
         r#""version" = 1
 "providers" = {}
-"shared" = {"group_id" = "test", "node_id" = "ok", "api_url" = "http://127.0.0.1:8787", "token_env" = "URL", "password" = "secret"}
+"server" = {"group_id" = "test", "node_id" = "ok", "api_url" = "http://127.0.0.1:8787", "token_env" = "URL", "password" = "secret"}
 "#,
     ] {
         assert_configuration_error(
@@ -466,7 +441,7 @@ fn local_and_shared_configuration_is_strict() {
 }
 
 #[test]
-fn shared_http_configuration_rejects_credentials_and_old_database_access() {
+fn server_http_configuration_rejects_credentials_and_old_database_access() {
     let shared = toml::toml! {
         group_id = "test"
         node_id = "laptop"
@@ -476,7 +451,7 @@ fn shared_http_configuration_rejects_credentials_and_old_database_access() {
     let mut document = toml::toml! {
         version = 1
         providers = {}
-        shared = (shared.clone())
+        server = (shared.clone())
     };
     assert!(parse_document(&toml::to_string(&document).unwrap().into_bytes()).is_ok());
     for url in [
@@ -486,12 +461,12 @@ fn shared_http_configuration_rejects_credentials_and_old_database_access() {
         "https://host/#fragment",
         "invalid",
     ] {
-        document["shared"]["api_url"] = toml::Value::String(url.into());
+        document["server"]["api_url"] = toml::Value::String(url.into());
         assert_configuration_error(
             &parse_document(&toml::to_string(&document).unwrap().into_bytes()).unwrap_err(),
         );
     }
-    document["shared"] = toml::Value::Table(toml::toml! {
+    document["server"] = toml::Value::Table(toml::toml! {
         group_id = "test"
         node_id = "laptop"
         database_url_env = "MASH_DATABASE_URL"
@@ -653,7 +628,7 @@ fn legacy_remote_embeddings_settings_are_rejected() {
 }
 
 #[test]
-fn redaction_switches_default_on_and_reach_each_destination() {
+fn redaction_switches_default_on_and_reach_the_service() {
     let directory = TempDir::new().unwrap();
     let defaults = load(Some(&write_config(&directory, VALID))).unwrap();
     assert_eq!(defaults.redaction, crate::redaction::Settings::default());
@@ -661,7 +636,7 @@ fn redaction_switches_default_on_and_reach_each_destination() {
     let path = write_config(
         &directory,
         &format!(
-            "{VALID}\n[shared]\ngroup_id='g'\nnode_id='n'\napi_url='https://mash.example'\ntoken_env='T'\n\
+            "{VALID}\n[server]\ngroup_id='g'\nnode_id='n'\napi_url='https://mash.example'\ntoken_env='T'\n\
              [redaction]\noutput=false\npublication=false\n"
         ),
     );
@@ -753,7 +728,6 @@ fn a_missing_node_token_names_the_saved_copy_apps_and_services_read() {
         api_url: "https://example.com".into(),
         token_env: "MASH_TEST_TOKEN_THAT_IS_NEVER_SET".into(),
         publication_redaction: crate::redaction::Policy::default(),
-        unshared: Vec::new(),
     };
     let message = config.required_token().unwrap_err().error.message;
     assert!(

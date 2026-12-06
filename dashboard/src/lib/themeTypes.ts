@@ -70,7 +70,7 @@ export interface ThemeSource {
 export interface ThemePreview {
   readonly preparation_changes: PreparationChanges;
   readonly kind: "preview";
-  readonly snapshot_id: string;
+  readonly source_revision: string;
   readonly unit: "chat" | "turn";
   readonly text: "user" | "dialogue";
   readonly coverage: ThemeCoverage;
@@ -115,7 +115,7 @@ export interface ThemeProvenance {
   readonly precision: string;
   readonly presentation: ThemePresentation;
   readonly operation: "topics" | "clusters";
-  readonly snapshot_id: string;
+  readonly source_revision: string;
   readonly sources: readonly ThemeSource[];
   readonly executed_at: string;
   readonly run_id: string;

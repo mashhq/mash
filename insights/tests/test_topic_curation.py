@@ -19,7 +19,7 @@ from mash.insights.errors import AnalyticsError
 
 
 @pytest.fixture
-def result(snapshot):
+def result(dataset):
     options = AnalysisOptions(
         action="topics",
         controls=AnalysisControls(
@@ -73,8 +73,8 @@ def result(snapshot):
         ),
         provenance=AnalysisProvenance(
             operation="topics",
-            snapshot_id=snapshot.snapshot_id,
-            sources=snapshot.sources,
+            source_revision=dataset.source_revision,
+            sources=dataset.sources,
             executed_at="2026-12-05T00:00:00Z",
             run_id="original",
             request=options,
@@ -304,14 +304,14 @@ def test_minimum_units_qualifies_turn_topics_within_one_chat(result):
     assert merged.other_summary().below_support_units == 1
 
 
-def test_member_metadata_and_context_survive_fit_and_merge(snapshot):
+def test_member_metadata_and_context_survive_fit_and_merge(dataset):
     from mash.insights.analysis.selection import prepare
     from mash.insights.analysis.semantic import member
     from mash.insights.analysis.topic_fit import topics
 
-    snapshot.messages[0].content = "apple orchard orchard banana citrus"
+    dataset.messages[0].content = "apple orchard orchard banana citrus"
     options = AnalysisOptions(action="topics", topic_count=2)
-    prepared = prepare(snapshot, options)
+    prepared = prepare(dataset, options)
     context_ref = UnitRef(source_id="laptop", chat_id="same-chat", turn_id="context")
     prepared.units[0].context_refs = [context_ref]
     evidence = member(prepared.units[0])

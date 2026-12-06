@@ -11,12 +11,10 @@ import type { PlaceId } from "../lib/topology";
 export const placeIcon: Record<PlaceId, typeof DatabaseIcon> = {
   histories: FileTextIcon,
   indexing: EyeIcon,
-  sqlite: DatabaseIcon,
   search: MagnifyingGlassIcon,
   mcp: PlugIcon,
   dashboard: LayoutIcon,
   server: HardDrivesIcon,
-  serverSearch: MagnifyingGlassIcon,
 };
 </script>
 
@@ -29,9 +27,9 @@ import ToneIcon from "./ToneIcon.svelte";
 import { type Edge, type MachineMap, type Place, placeHref, placeLabel } from "../lib/topology";
 
 // Every machine's services as one picture: the chosen machine's pipeline in
-// full, the shared server above it, and the other machines as small cards
-// that open their own map. Each place is a link to its details. The shared
-// server's own report adds its address, its machines and when each published;
+// full, the Mash server above it, and the other machines as small cards
+// that open their own map. Each place is a link to its details. The server
+// report adds its address, its machines and when each uploaded;
 // a machine only the server knows of has a card but no map to open.
 let {
   map,
@@ -49,11 +47,11 @@ const id = $derived(map.machine.id);
 const places = $derived(map.places);
 const server = $derived(places.get("server"));
 const readers = $derived((["mcp", "dashboard"] as const).filter((reader) => places.has(reader)));
-const serverSearch = $derived(places.get("serverSearch"));
+const serverSearch = $derived(places.get("search"));
 const now = $derived(report.kind === "reported" ? report.now : Math.floor(Date.now() / 1000));
 
 const cards = $derived(bandCards(others, report, id));
-const shared = $derived(bandWords(report));
+const serverSummary = $derived(bandWords(report));
 const ownPublish = $derived(reported(report, id));
 
 // The desktop map is laid out on a fixed grid, in pixels of a 600-wide
@@ -71,20 +69,16 @@ const at = $derived.by(() => {
   const below = row + H + 56;
   const spots: Partial<Record<PlaceId, Spot>> = {
     server: { x: 218, y: 40, w: 164, h: H },
-    serverSearch: { x: 436, y: 40, w: 164, h: H },
+    search: { x: 436, y: 40, w: 164, h: H },
     histories: { x: 0, y: row, w: 164, h: H },
     indexing: { x: 218, y: row, w: 164, h: H },
-    sqlite: { x: 436, y: row, w: 164, h: H },
-    search: { x: 436, y: below, w: 164, h: Math.max(1, readers.length) * (H + gap) - gap },
   };
   readers.forEach((reader, index) => {
     spots[reader] = { x: 0, y: below + index * (H + gap), w: 164, h: H };
   });
   return spots;
 });
-const height = $derived(
-  (at.search ? at.search.y + at.search.h : (at.sqlite?.y ?? top) + H) + (band ? 16 : 0),
-);
+const height = $derived(Math.max(0, ...Object.values(at).map((spot) => spot.y + spot.h)) + 16);
 const other = (index: number): Spot => ({ x: 0, y: 40 + index * (H + 14), w: 164, h: H });
 
 type Point = [number, number];
@@ -95,6 +89,15 @@ function route(edge: Edge): { points: Point[]; label: Point; middle?: boolean } 
     b = at[edge.to];
   if (!a || !b) return null;
   if (edge.to === "server") {
+    if (edge.from === "mcp" || edge.from === "dashboard") {
+      const gutter = 190;
+      const from: Point = [a.x + a.w, a.y + a.h / 2];
+      const to: Point = [b.x + b.w / 2, b.y + b.h];
+      return {
+        points: [from, [gutter, from[1]], [gutter, to[1] + 20], [to[0], to[1] + 20], to],
+        label: [gutter + 8, from[1] - 12],
+      };
+    }
     const from: Point = [a.x + a.w / 2, a.y],
       to: Point = [b.x + b.w / 2, b.y + b.h],
       mid = (from[1] + to[1]) / 2;
@@ -136,7 +139,7 @@ function edgeWords(edge: Edge): string {
   return `${placeLabel[edge.from]} ${edge.verb} ${placeLabel[edge.to]}: ${state}`;
 }
 const verbText = (edge: Edge) =>
-  edge.to === "server" ? publishVerb(edge.verb, ownPublish, now) : edge.verb;
+  edge.verb === "uploads" ? publishVerb(edge.verb, ownPublish, now) : edge.verb;
 </script>
 
 
@@ -146,7 +149,7 @@ const verbText = (edge: Edge) =>
   <div class="canvas-wrap">
     <div class="canvas" style:height="{height}px">
       {#if band}
-        <div class="band" style:top="0px" style:height="{band}px"><span class="band-l">{server ? "Machines sharing history" : "Other machines"}{#if server}<span class="meta">&nbsp;· {shared}</span>{/if}</span></div>
+        <div class="band" style:top="0px" style:height="{band}px"><span class="band-l">{server ? "Connected machines" : "Other machines"}{#if server}<span class="meta">&nbsp;· {serverSummary}</span>{/if}</span></div>
       {/if}
       {#if band}<div class="band" style:top="{top}px" style:height="{height - top - 8}px"><span class="band-l">This machine<span class="meta">&nbsp;· {id}</span></span></div>{/if}
       <svg class="edges" width="600" height={height} aria-hidden="true">
@@ -178,22 +181,22 @@ const verbText = (edge: Edge) =>
   </div>
   <!-- Phone: the same places as one flow, top to bottom. -->
   <ol class="flow-list">
-    {#if server || cards.length}
+    {#if server || serverSearch || cards.length}
       <li class="flow-group">
-        <span class="band-l">{server ? "Machines sharing history" : "Other machines"}{#if server}<span class="meta">&nbsp;· {shared}</span>{/if}</span>
+        <span class="band-l">{server ? "Connected machines" : serverSearch ? "Server services" : "Other machines"}{#if server}<span class="meta">&nbsp;· {serverSummary}</span>{/if}</span>
         {#if server}<MapNode place={server} href={placeHref(id, "server")} selected={selected === "server"} status={statusText(server)} {now} />{/if}
         {#if serverSearch}
-          <span class="link {map.edges.find((edge) => edge.to === 'serverSearch')?.state ?? 'ok'}">builds</span>
-          <MapNode place={serverSearch} href={placeHref(id, "serverSearch")} selected={selected === "serverSearch"} status={statusText(serverSearch)} {now} />
+          {#if server}<span class="link {map.edges.find((edge) => edge.to === 'search')?.state ?? 'ok'}">builds</span>{/if}
+          <MapNode place={serverSearch} href={placeHref(id, "search")} selected={selected === "search"} status={statusText(serverSearch)} {now} />
         {/if}
-        {#if cards.length}<p class="also">Also publishing here</p><div class="flow-pair">{#each cards as entry (entry.id)}<MapNode card={entry} {now} />{/each}</div>{/if}
+        {#if cards.length}<p class="also">Also connected</p><div class="flow-pair">{#each cards as entry (entry.id)}<MapNode card={entry} {now} />{/each}</div>{/if}
       </li>
-      {#if server}{@const publish = map.edges.find((edge) => edge.to === "server")}<li class="link {publish?.state ?? 'ok'}">{id} {publish ? verbText(publish) : "publishes"} ↑</li>{/if}
+      {#if server}{@const publish = map.edges.find((edge) => edge.to === "server")}<li class="link {publish?.state ?? 'ok'}">{id} {publish ? verbText(publish) : "uploads"} ↑</li>{/if}
     {/if}
     <!-- Alone, this machine needs no band: the header already names it. -->
     <li class="flow-group" class:plain={!server && !cards.length}>
       {#if server || cards.length}<span class="band-l">This machine<span class="meta">&nbsp;· {id}</span></span>{/if}
-      {#each (["histories", "indexing", "sqlite", "search"] as const).filter((step) => places.has(step)) as step, index (step)}
+      {#each (["histories", "indexing"] as const).filter((step) => places.has(step)) as step, index (step)}
         {@const into = map.edges.find((edge) => edge.to === step && edge.from !== "mcp" && edge.from !== "dashboard")}
         {#if index && into}<span class="link {into.state}">{into.verb}</span>{/if}
         {@const place = places.get(step)}
@@ -201,7 +204,7 @@ const verbText = (edge: Edge) =>
       {/each}
       {#if readers.length}
         {@const reads = map.edges.find((edge) => edge.from === readers[0])}
-        <span class="link up {reads?.state ?? 'ok'}">searched by</span>
+        <span class="link up {reads?.state ?? 'ok'}">queried by</span>
         <div class="flow-pair">{#each readers as reader (reader)}{@const place = places.get(reader)}{#if place}<MapNode {place} href={placeHref(id, place.id)} selected={selected === place.id} status={statusText(place)} {now} />{/if}{/each}</div>
       {/if}
     </li>

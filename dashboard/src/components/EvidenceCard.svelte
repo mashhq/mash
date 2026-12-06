@@ -18,7 +18,7 @@ let {
   chat,
   brief = false,
 }: { source: Evidence; node: string; chat?: ChatSummary | undefined; brief?: boolean } = $props();
-const href = $derived(chatHref(source.chatId, node, source.messageId, Boolean(node)));
+const href = $derived(chatHref(source.chatId, node, source.messageId));
 const who = $derived(speaker(source.sourceRole));
 const mine = $derived(source.sourceRole === "user");
 </script>

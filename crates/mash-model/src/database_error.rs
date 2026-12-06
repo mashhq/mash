@@ -22,7 +22,7 @@ impl Operation {
             Self::Unspecified => "database operation",
             Self::OpenCatalog => "open read-only history database",
             Self::InspectCatalog => "inspect history catalog",
-            Self::InspectStatus => "inspect local index status",
+            Self::InspectStatus => "inspect database status",
             Self::ConfigureWriter => "configure database writer",
             Self::BeginWriter => "begin index writer transaction",
         }

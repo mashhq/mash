@@ -2,8 +2,7 @@
 //!
 //! Prefix and typo matching read every distinct indexed word. That is megabytes
 //! of terms and the slowest read of a word search, so a store keeps the list
-//! for a bounded time. A local index also keeps it in a small file beside its
-//! database, so one-shot searches in separate processes share it.
+//! for a bounded time in memory.
 //!
 //! A kept list only proposes alternatives. The words as typed are always
 //! queried live, and every alternative is matched against the current
@@ -11,20 +10,13 @@
 //! adds a result the current views lack.
 use super::{Scope, Store, api, collection, views::views_id};
 use crate::AppError;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::collections::BTreeSet;
-use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Distinct filters whose vocabularies are kept, most recently loaded last.
 const ENTRIES: usize = 4;
-/// One-shot searches mostly share one filter; the file keeps the newest few.
-const FILE_ENTRIES: usize = 2;
-const FILE_VERSION: u32 = 1;
-/// Room for the kept vocabularies at their size limit; a larger file is ignored.
-const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 /// Words added since a vocabulary was read are not offered as alternatives,
 /// and removed words are offered but match nothing, until it is read again.
 /// A watcher certifies a new revision every minute or two, so a new revision
@@ -36,13 +28,6 @@ pub(super) const MAX_AGE: Duration = Duration::from_secs(300);
 /// read get no prefix or typo alternatives while typing, though the words as
 /// typed still match, and the next submitted search reads it again.
 pub(super) const TYPING_MAX_AGE: Duration = Duration::from_hours(24);
-
-/// The file a local index keeps its matching vocabulary in.
-pub fn file_beside(database: &Path) -> PathBuf {
-    let mut name = database.as_os_str().to_owned();
-    name.push(".vocabulary.json");
-    PathBuf::from(name)
-}
 
 /// A node's views state, as far as a kept vocabulary depends on it.
 #[derive(Deserialize)]
@@ -59,15 +44,13 @@ struct Basis {
 }
 
 /// Which node, built how: a kept vocabulary is reused only while these match.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, PartialEq, Eq)]
 struct Built {
     node_id: String,
     build: crate::views::config::Build,
     generation: String,
 }
 
-#[derive(Clone)]
 struct Entry {
     scope: String,
     nodes: Vec<Built>,
@@ -83,52 +66,15 @@ impl Entry {
     }
 }
 
-#[derive(Serialize)]
-struct FileOut<'a> {
-    version: u32,
-    entries: Vec<EntryOut<'a>>,
-}
-#[derive(Serialize)]
-struct EntryOut<'a> {
-    scope: &'a str,
-    nodes: &'a [Built],
-    loaded: u64,
-    terms: &'a [String],
-}
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct FileIn {
-    version: u32,
-    entries: Vec<EntryIn>,
-}
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct EntryIn {
-    scope: String,
-    nodes: Vec<Built>,
-    loaded: u64,
-    terms: Vec<String>,
-}
-
 #[derive(Default)]
 struct Kept {
     entries: Vec<Entry>,
-    file: Option<PathBuf>,
-    /// The file has been merged in (or there is none to read).
-    read: bool,
 }
 
 #[derive(Clone, Default)]
 pub(super) struct Vocabulary(Arc<Mutex<Kept>>);
 
 impl Vocabulary {
-    pub(super) fn persisted(file: PathBuf) -> Self {
-        Self(Arc::new(Mutex::new(Kept {
-            file: Some(file),
-            ..Kept::default()
-        })))
-    }
-
     fn get(
         &self,
         scope: &str,
@@ -154,68 +100,11 @@ impl Vocabulary {
         kept.entries.push(entry);
     }
 
-    /// Whether an entry for this filter was dropped.
-    fn discard(&self, scope: &str) -> bool {
-        let Ok(mut kept) = self.0.lock() else {
-            return false;
-        };
-        let before = kept.entries.len();
-        kept.entries.retain(|entry| entry.scope != scope);
-        kept.entries.len() != before
-    }
-
-    /// The file to merge, the first time only.
-    fn unread(&self) -> Option<PathBuf> {
-        let mut kept = self.0.lock().ok()?;
-        if kept.read {
-            return None;
-        }
-        kept.read = true;
-        kept.file.clone()
-    }
-
-    /// Add file entries for filters this process has not read itself.
-    fn merge(&self, entries: Vec<Entry>) {
+    fn discard(&self, scope: &str) {
         let Ok(mut kept) = self.0.lock() else {
             return;
         };
-        for entry in entries {
-            if !kept.entries.iter().any(|kept| kept.scope == entry.scope) {
-                kept.entries.push(entry);
-            }
-        }
-        kept.entries.sort_by_key(|entry| entry.loaded);
-        let excess = kept.entries.len().saturating_sub(ENTRIES);
-        kept.entries.drain(..excess);
-    }
-
-    /// The newest entries any search may still use, for writing to the file.
-    fn snapshot(&self, now: u64) -> Option<(PathBuf, Vec<Entry>)> {
-        let kept = self.0.lock().ok()?;
-        let file = kept.file.clone()?;
-        let fresh = kept
-            .entries
-            .iter()
-            .filter(|entry| entry.fresh(now, TYPING_MAX_AGE))
-            .cloned()
-            .collect::<Vec<_>>();
-        let skip = fresh.len().saturating_sub(FILE_ENTRIES);
-        Some((file, fresh.into_iter().skip(skip).collect()))
-    }
-
-    async fn load(&self) {
-        if let Some(file) = self.unread()
-            && let Ok(entries) = crate::blocking(move || Ok(read_file(&file))).await
-        {
-            self.merge(entries);
-        }
-    }
-
-    /// Best effort: a search never fails because its cache cannot be written.
-    async fn save(&self) {
-        if let Some((file, entries)) = self.snapshot(now()) {
-            let _ = crate::blocking(move || write_file(&file, &entries)).await;
-        }
+        kept.entries.retain(|entry| entry.scope != scope);
     }
 }
 
@@ -227,78 +116,7 @@ fn now() -> u64 {
         })
 }
 
-/// Entries from a well-formed file of this version; anything else is ignored.
-fn read_file(path: &Path) -> Vec<Entry> {
-    let Ok(file) = std::fs::File::open(path) else {
-        return Vec::new();
-    };
-    let mut bytes = Vec::new();
-    if file
-        .take(MAX_FILE_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .is_err()
-        || bytes.len() as u64 > MAX_FILE_BYTES
-    {
-        return Vec::new();
-    }
-    let Ok(stored) = serde_json::from_slice::<FileIn>(&bytes) else {
-        return Vec::new();
-    };
-    if stored.version != FILE_VERSION {
-        return Vec::new();
-    }
-    stored
-        .entries
-        .into_iter()
-        .filter(|entry| {
-            !entry.scope.is_empty()
-                && !entry.nodes.is_empty()
-                && entry.terms.len() <= crate::views::matching::VOCABULARY_LIMIT
-                && entry.terms.iter().all(|term| !term.is_empty())
-        })
-        .map(|entry| Entry {
-            scope: entry.scope,
-            nodes: entry.nodes,
-            loaded: entry.loaded,
-            terms: Arc::new(entry.terms),
-        })
-        .collect()
-}
-
-/// Replace the file in one rename, readable only by its owner.
-fn write_file(path: &Path, entries: &[Entry]) -> Result<(), AppError> {
-    let bytes = serde_json::to_vec(&FileOut {
-        version: FILE_VERSION,
-        entries: entries
-            .iter()
-            .map(|entry| EntryOut {
-                scope: &entry.scope,
-                nodes: &entry.nodes,
-                loaded: entry.loaded,
-                terms: &entry.terms,
-            })
-            .collect(),
-    })
-    .map_err(|_| AppError::internal("cannot encode matching vocabulary"))?;
-    if bytes.len() as u64 > MAX_FILE_BYTES {
-        return Ok(());
-    }
-    let parent = path
-        .parent()
-        .ok_or_else(|| AppError::internal("matching vocabulary has no directory"))?;
-    let mut file = tempfile::NamedTempFile::new_in(parent).map_err(AppError::io)?;
-    file.write_all(&bytes).map_err(AppError::io)?;
-    file.persist(path).map_err(|e| AppError::io(e.error))?;
-    Ok(())
-}
-
 impl Store {
-    /// Use and keep the matching vocabulary in this file, beside a local index.
-    pub fn with_vocabulary_file(mut self, file: PathBuf) -> Self {
-        self.vocabulary = Vocabulary::persisted(file);
-        self
-    }
-
     /// Every distinct indexed word the filter admits, or a list of them read
     /// less than `max_age` ago (`MAX_AGE`, or `TYPING_MAX_AGE` while typing).
     pub(super) async fn vocabulary(
@@ -316,13 +134,10 @@ impl Store {
             serde_json::to_string(filter)
                 .map_err(|_| AppError::internal("cannot encode vocabulary filter"))?
         );
-        let ((), nodes) = tokio::join!(self.vocabulary.load(), self.certified(identity, active));
-        let Some(nodes) = nodes? else {
+        let Some(nodes) = self.certified(identity, active).await? else {
             // Its documents can change without notice: read the words for
             // this search alone, and read them again once it is certified.
-            if self.vocabulary.discard(&scope) {
-                self.vocabulary.save().await;
-            }
+            self.vocabulary.discard(&scope);
             return Ok(Arc::new(self.api.terms(&name, filter).await?));
         };
         if let Some(terms) = self.vocabulary.get(&scope, &nodes, started, max_age) {
@@ -335,7 +150,6 @@ impl Store {
             loaded: started,
             terms: Arc::clone(&terms),
         });
-        self.vocabulary.save().await;
         Ok(terms)
     }
 
@@ -449,13 +263,10 @@ mod tests {
         url
     }
 
-    fn open(url: &str, file: Option<&Path>) -> Store {
+    fn open(url: &str) -> Store {
         let mut store = Store::unavailable();
         store.api = api::Client::new(url, None, 64 * 1024).unwrap();
-        match file {
-            Some(file) => store.with_vocabulary_file(file.to_path_buf()),
-            None => store,
-        }
+        store
     }
 
     async fn read(store: &Store, active: &[&str], filter: &api::Filter) -> Arc<Vec<String>> {
@@ -490,60 +301,43 @@ mod tests {
     async fn a_typing_search_uses_an_older_list_that_a_full_search_rereads() {
         let backend = Arc::new(Backend::default());
         backend.revision.store(7, Ordering::SeqCst);
-        let url = serve(&backend).await;
-        let directory = tempfile::tempdir().unwrap();
-        let file = file_beside(&directory.path().join("mash.sqlite3"));
+        let store = open(&serve(&backend).await);
         let all = api::Filter::default();
-        read(&open(&url, Some(&file)), &["node"], &all).await;
+        read(&store, &["node"], &all).await;
         assert_eq!(backend.reads(), 1);
 
-        // Ten minutes on, a keystroke in a new process still uses the file.
-        let mut stored: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-        stored["entries"][0]["loaded"] = serde_json::json!(now() - 600_000);
-        std::fs::write(&file, serde_json::to_vec(&stored).unwrap()).unwrap();
-        assert_eq!(*read_typing(&open(&url, Some(&file)), &all).await, ["bun"]);
+        // Ten minutes on, a keystroke still uses the kept list.
+        age(&store, Duration::from_secs(600));
+        assert_eq!(*read_typing(&store, &all).await, ["bun"]);
         assert_eq!(backend.reads(), 1);
 
         // A submitted search reads the words again, and a later keystroke
         // uses that newer list.
-        read(&open(&url, Some(&file)), &["node"], &all).await;
+        read(&store, &["node"], &all).await;
         assert_eq!(backend.reads(), 2);
-        read_typing(&open(&url, Some(&file)), &all).await;
+        read_typing(&store, &all).await;
         assert_eq!(backend.reads(), 2);
 
-        // Saving keeps an older list for typing: here a search with another
-        // filter writes the file, and the aged unfiltered list survives it.
-        let store = open(&url, Some(&file));
-        read(&store, &["node"], &all).await;
-        for entry in &mut store.vocabulary.0.lock().unwrap().entries {
-            entry.loaded -= 600_000;
-        }
+        // Another filter keeps its own list alongside the aged typing list.
+        age(&store, Duration::from_secs(600));
         let mut narrowed = all.clone();
         narrowed
             .must
             .push(api::matches("tokens", vec!["bun".into()]));
         read(&store, &["node"], &narrowed).await;
-        let reads = backend.reads();
-        read_typing(&open(&url, Some(&file)), &all).await;
-        assert_eq!(backend.reads(), reads);
+        assert_eq!(backend.reads(), 3);
+        read_typing(&store, &all).await;
+        assert_eq!(backend.reads(), 3);
 
         // A list past the typing bound is never used.
-        let mut stored: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-        let day = u64::try_from(TYPING_MAX_AGE.as_millis()).unwrap();
-        for entry in stored["entries"].as_array_mut().unwrap() {
-            entry["loaded"] = serde_json::json!(now() - day - 1_000);
-        }
-        std::fs::write(&file, serde_json::to_vec(&stored).unwrap()).unwrap();
-        read_typing(&open(&url, Some(&file)), &all).await;
-        assert_eq!(backend.reads(), reads + 1);
+        age(&store, TYPING_MAX_AGE);
+        read_typing(&store, &all).await;
+        assert_eq!(backend.reads(), 4);
     }
 
-    /// Make every kept vocabulary as old as the reuse bound.
-    fn age(store: &Store) {
+    fn age(store: &Store, elapsed: Duration) {
         for entry in &mut store.vocabulary.0.lock().unwrap().entries {
-            entry.loaded -= u64::try_from(MAX_AGE.as_millis()).unwrap();
+            entry.loaded -= u64::try_from(elapsed.as_millis()).unwrap();
         }
     }
 
@@ -551,7 +345,7 @@ mod tests {
     async fn vocabulary_is_kept_across_revisions_until_it_ages() {
         let backend = Arc::new(Backend::default());
         backend.revision.store(7, Ordering::SeqCst);
-        let store = open(&serve(&backend).await, None);
+        let store = open(&serve(&backend).await);
         let all = api::Filter::default();
         assert_eq!(*read(&store, &["node"], &all).await, ["bun"]);
         // The watcher certifies a later revision; the kept words still serve.
@@ -559,7 +353,7 @@ mod tests {
         assert_eq!(*read(&store, &["node"], &all).await, ["bun"]);
         assert_eq!(backend.reads(), 1);
 
-        age(&store);
+        age(&store, MAX_AGE);
         read(&store, &["node"], &all).await;
         read(&store, &["node"], &all).await;
         assert_eq!(backend.reads(), 2);
@@ -569,7 +363,7 @@ mod tests {
     async fn vocabulary_is_reread_when_filter_nodes_settings_or_certification_change() {
         let backend = Arc::new(Backend::default());
         backend.revision.store(7, Ordering::SeqCst);
-        let store = open(&serve(&backend).await, None);
+        let store = open(&serve(&backend).await);
         let all = api::Filter::default();
         read(&store, &["node"], &all).await;
         assert_eq!(backend.reads(), 1);
@@ -607,58 +401,5 @@ mod tests {
         read(&store, &["node"], &all).await;
         read(&store, &["node"], &all).await;
         assert_eq!(backend.reads(), 8);
-    }
-
-    #[tokio::test]
-    async fn vocabulary_file_serves_later_processes_and_is_ignored_when_unusable() {
-        let backend = Arc::new(Backend::default());
-        backend.revision.store(7, Ordering::SeqCst);
-        let url = serve(&backend).await;
-        let directory = tempfile::tempdir().unwrap();
-        let file = file_beside(&directory.path().join("mash.sqlite3"));
-        let all = api::Filter::default();
-
-        read(&open(&url, Some(&file)), &["node"], &all).await;
-        assert_eq!(backend.reads(), 1);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode = std::fs::metadata(&file).unwrap().permissions().mode();
-            assert_eq!(mode & 0o077, 0, "the kept words are private");
-        }
-        // A new store, as a new process opens it, after a new certification.
-        backend.revision.store(8, Ordering::SeqCst);
-        assert_eq!(
-            *read(&open(&url, Some(&file)), &["node"], &all).await,
-            ["bun"]
-        );
-        assert_eq!(backend.reads(), 1);
-
-        // An aged file is not reused, and is replaced.
-        let mut stored: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-        stored["entries"][0]["loaded"] = serde_json::json!(now() - 301_000);
-        std::fs::write(&file, serde_json::to_vec(&stored).unwrap()).unwrap();
-        read(&open(&url, Some(&file)), &["node"], &all).await;
-        read(&open(&url, Some(&file)), &["node"], &all).await;
-        assert_eq!(backend.reads(), 2);
-
-        // Unreadable, foreign or future-version files are ignored and replaced.
-        let mut reads = 2;
-        for unusable in [
-            b"not json".as_slice(),
-            br#"{"version":999,"entries":[]}"#,
-            br#"{"version":1,"entries":[{"scope":"x"}]}"#,
-        ] {
-            std::fs::write(&file, unusable).unwrap();
-            assert_eq!(
-                *read(&open(&url, Some(&file)), &["node"], &all).await,
-                ["bun"]
-            );
-            reads += 1;
-            assert_eq!(backend.reads(), reads);
-            read(&open(&url, Some(&file)), &["node"], &all).await;
-            assert_eq!(backend.reads(), reads);
-        }
     }
 }

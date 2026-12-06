@@ -117,26 +117,23 @@ impl StartedExecutable {
     }
 }
 
-fn directory(paths: &Paths) -> Result<PathBuf, AppError> {
-    let database = paths
-        .db
-        .clone()
-        .unwrap_or_else(crate::core::default_database_path);
-    let database = if database.is_absolute() {
-        database
+pub(crate) fn directory(paths: &Paths) -> Result<PathBuf, AppError> {
+    let configuration = paths.configuration()?;
+    let configuration = if configuration.is_absolute() {
+        configuration
     } else {
         std::env::current_dir()
             .map_err(|_| superseded())?
-            .join(database)
+            .join(configuration)
     };
-    let database = std::fs::canonicalize(&database).unwrap_or_else(|_| {
-        database
+    let configuration = std::fs::canonicalize(&configuration).unwrap_or_else(|_| {
+        configuration
             .parent()
             .and_then(|parent| std::fs::canonicalize(parent).ok())
-            .zip(database.file_name())
-            .map_or_else(|| database.clone(), |(parent, name)| parent.join(name))
+            .zip(configuration.file_name())
+            .map_or_else(|| configuration.clone(), |(parent, name)| parent.join(name))
     });
-    let mut name = database.into_os_string();
+    let mut name = configuration.into_os_string();
     name.push(".runtimes");
     Ok(name.into())
 }
@@ -148,9 +145,6 @@ struct Record {
     pid: u32,
     kind: Kind,
     build_revision: String,
-    /// Older runtime records cannot establish schema compatibility.
-    #[serde(default)]
-    schema_version: Option<i64>,
     executable: PathBuf,
     identity: Identity,
 }
@@ -202,7 +196,6 @@ impl Lease {
             pid: std::process::id(),
             kind,
             build_revision: crate::build_revision().into(),
-            schema_version: Some(crate::storage::schema::SCHEMA_VERSION),
             identity,
             executable,
         };
@@ -324,7 +317,6 @@ pub struct Process {
     pub pid: u32,
     pub kind: Kind,
     pub build_revision: String,
-    pub schema_version: Option<i64>,
     executable: PathBuf,
     pub state: State,
 }
@@ -352,7 +344,7 @@ fn empty_inventory() -> Inventory {
         observer_revision: crate::build_revision(),
         processes: vec![],
         complete: true,
-        scope: "Registered live MCP and index-watch processes for this database only. Releases predating runtime registration and processes using other databases are not inventoried. A fresh probe does not verify existing sessions.",
+        scope: "Registered live MCP and index-watch processes using this configuration file. A fresh probe checks its own connection separately from existing sessions.",
     }
 }
 
@@ -397,7 +389,6 @@ fn inspect_directory(directory: &Path) -> Inventory {
             pid: record.pid,
             kind: record.kind,
             build_revision: record.build_revision,
-            schema_version: record.schema_version,
             executable: record.executable,
             state,
         });
@@ -412,16 +403,7 @@ fn read_live(path: &Path) -> Result<Option<Record>, ()> {
         return Err(());
     }
     let mut file = File::open(path).map_err(|_| ())?;
-    // The lease holds a sibling `.lock`; records from builds before that
-    // split hold the lock on the record itself.
-    let lock = path.with_extension("lock");
-    let lock = match File::open(&lock) {
-        Ok(lock) => lock,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            file.try_clone().map_err(|_| ())?
-        }
-        Err(_) => return Err(()),
-    };
+    let lock = File::open(path.with_extension("lock")).map_err(|_| ())?;
     if !file_lock::held(&lock).map_err(|_| ())? {
         return Ok(None); // Abandoned record, not a live process.
     }

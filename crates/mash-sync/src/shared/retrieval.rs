@@ -1,11 +1,10 @@
-//! Concurrent local/shared candidate retrieval, fusion and contextual ranking.
+//! Service candidate retrieval, fusion and contextual ranking.
 use super::client::{Endpoint, get, post};
 use super::protocol;
 use crate::semantic::{self, Models};
-use crate::storage::{SearchHit, Storage};
+use crate::storage::SearchHit;
 use crate::views::config::Options;
 use crate::{AppError, config::SharedConfig};
-use futures_util::FutureExt;
 use std::{collections::HashMap, path::Path, time::Duration};
 
 /// Masks and compacts search candidates before the shared server sends them:
@@ -51,23 +50,8 @@ mod tests;
 
 pub const CONTEXT_DEADLINE: Duration = Duration::from_secs(1);
 
-pub enum SharedRetrieval {
-    Available,
-    LocalFallback { error: String },
-}
-
-impl SharedRetrieval {
-    pub fn into_error(self) -> Option<String> {
-        match self {
-            Self::Available => None,
-            Self::LocalFallback { error } => Some(error),
-        }
-    }
-}
-
 pub struct SearchOutcome {
     pub hits: Vec<SearchHit>,
-    pub retrieval: SharedRetrieval,
     pub context_error: Option<String>,
 }
 
@@ -83,7 +67,6 @@ pub async fn require_dense(config: &SharedConfig) -> Result<(), AppError> {
 #[tracing::instrument(name = "combined_search", skip_all)]
 pub async fn search(
     config: &SharedConfig,
-    local_database: Option<(&Path, &crate::config::ResolvedConfig)>,
     reranking: &crate::config::Reranking,
     models_dir: &Path,
     query: &str,
@@ -92,37 +75,18 @@ pub async fn search(
 ) -> Result<SearchOutcome, AppError> {
     filters.filter.validate()?;
     crate::search_query::validate(query)?;
-    let prepared = prepare_search(
-        local_database,
-        reranking,
-        models_dir,
-        query,
-        options.ranking,
-    )
-    .boxed()
-    .await?;
-    search_prepared(
-        config,
-        local_database.map(|(path, _)| path),
-        query,
-        options,
-        filters,
-        prepared,
-    )
-    .boxed()
-    .await
+    let prepared = prepare_search(reranking, models_dir, query, options.ranking).await?;
+    search_prepared(config, query, options, filters, prepared).await
 }
 
 pub struct PreparedSearch {
     backend: semantic::LoadedBackend,
     vector: Vec<f64>,
-    local: Option<crate::views::local::Local>,
     generation: String,
 }
 
 #[tracing::instrument(name = "prepare_search", skip_all)]
 pub async fn prepare_search(
-    local_database: Option<(&Path, &crate::config::ResolvedConfig)>,
     reranking: &crate::config::Reranking,
     models_dir: &Path,
     query: &str,
@@ -131,12 +95,6 @@ pub async fn prepare_search(
     let root = models_dir.to_path_buf();
     let reranking = reranking.clone();
     let text = query.to_owned();
-    let local = match local_database {
-        Some((path, configuration)) => {
-            Some(crate::views::local::Local::open_current(path, configuration).await?)
-        }
-        None => None,
-    };
     let generation = semantic::SHARED_EMBEDDING_GENERATION.to_owned();
     crate::blocking(move || {
         let models = Models::new(root).with_reranking(reranking);
@@ -148,7 +106,6 @@ pub async fn prepare_search(
         Ok(PreparedSearch {
             backend,
             vector,
-            local,
             generation,
         })
     })
@@ -158,7 +115,6 @@ pub async fn prepare_search(
 #[tracing::instrument(name = "retrieve_and_rank", skip_all)]
 pub async fn search_prepared(
     config: &SharedConfig,
-    local_database: Option<&Path>,
     query: &str,
     options: Options,
     filters: &crate::search_filter::Scope,
@@ -167,35 +123,18 @@ pub async fn search_prepared(
     let PreparedSearch {
         backend,
         vector,
-        local,
         generation,
     } = prepared;
     let Options {
         unit,
         fusion: _,
         ranking,
-        shared_vector_search,
+        vector_search,
         output_redaction: _,
     } = options;
-    let local_filters = filters.clone();
-    let local_database = local_database.map(Path::to_path_buf);
-    let context_database = local_database.clone();
-    let exclude_self = local_database.is_some();
-    let local_query = query.to_owned();
-    let local_vector = vector.clone();
-    let local = async move {
-        retrieve_local_candidates(
-            local.as_ref(),
-            &local_query,
-            &local_vector,
-            &local_filters,
-            options,
-        )
-        .await
-    };
     let request = protocol::Search {
         match_mode: filters.match_mode,
-        vector_policy: shared_vector_search,
+        vector_policy: vector_search,
         intent: crate::views::exact::Intent::RelatedDiscussion,
         query: query.to_owned(),
         unit,
@@ -204,28 +143,21 @@ pub async fn search_prepared(
         provider: None,
         days: None,
         filter: Some(filters.filter.clone()),
-        exclude_self,
+        exclude_self: false,
     };
-    // Keep HTTP errors as values until local retrieval finishes; a local error
-    // still cancels HTTP, while merged searches may fall back locally.
-    let remote = request_candidates(config, &request).map(Ok::<_, AppError>);
-    let ((local_hits, local_documents), candidates) = tokio::try_join!(local, remote)?;
-    let (candidates, retrieval) = received_candidates(candidates, exclude_self)?;
+    let candidates = request_candidates(config, &request).await?;
     let protocol::Candidates {
         mut lexical,
         mut semantic,
         documents,
     } = candidates;
     let mut documents = projected_documents(documents);
-    for (hit, projection) in local_hits.iter().zip(local_documents) {
-        documents.insert((String::new(), hit.id.clone()), projection);
-    }
     // Older servers returned canonical history in hits. Always search and
     // display their projection, which also omits embedded tool results.
     apply_projections(lexical.iter_mut().chain(&mut semantic), &documents);
     let query = query.to_owned();
     let (backend, selection) = crate::blocking(move || {
-        let fused = combine_candidates(lexical, semantic, local_hits, options);
+        let fused = combine_candidates(lexical, semantic, options);
         let selection = if ranking == crate::views::config::Ranking::Fusion {
             crate::search_ranking::Selection {
                 hits: fused,
@@ -238,15 +170,10 @@ pub async fn search_prepared(
     })
     .await?;
     if ranking == crate::views::config::Ranking::Fusion {
-        return finish_fused(backend, selection.hits, retrieval, options).await;
+        return finish_fused(backend, selection.hits, options).await;
     }
-    let (context, context_error) = measured_context_documents(
-        config,
-        context_database,
-        &query,
-        &selection.hits[..selection.count],
-    )
-    .await?;
+    let (context, context_error) =
+        measured_context_documents(config, &query, &selection.hits[..selection.count]).await?;
     documents.extend(context);
     let pending = rerank_combined(&query, selection, &documents, options)?;
     let hits =
@@ -254,7 +181,6 @@ pub async fn search_prepared(
             .await?;
     Ok(SearchOutcome {
         hits,
-        retrieval,
         context_error,
     })
 }
@@ -262,11 +188,9 @@ pub async fn search_prepared(
 fn combine_candidates(
     lexical: Vec<SearchHit>,
     semantic: Vec<SearchHit>,
-    local: Vec<SearchHit>,
     options: Options,
 ) -> Vec<SearchHit> {
     let mut fused = semantic::fuse(lexical, semantic, options.unit, options.fusion);
-    fused.extend(local);
     fused.sort_by(|a, b| {
         b.fusion_score
             .total_cmp(&a.fusion_score)
@@ -279,7 +203,6 @@ fn combine_candidates(
 async fn finish_fused(
     backend: semantic::LoadedBackend,
     hits: Vec<SearchHit>,
-    retrieval: SharedRetrieval,
     options: Options,
 ) -> Result<SearchOutcome, AppError> {
     crate::blocking(move || {
@@ -287,7 +210,6 @@ async fn finish_fused(
         drop(backend);
         Ok(SearchOutcome {
             hits: crate::search_ranking::finish_fusion(hits, options.fusion),
-            retrieval,
             context_error: None,
         })
     })
@@ -296,14 +218,13 @@ async fn finish_fused(
 
 async fn measured_context_documents(
     config: &SharedConfig,
-    database: Option<std::path::PathBuf>,
     query: &str,
     hits: &[SearchHit],
 ) -> Result<(HashMap<(String, String), String>, Option<String>), AppError> {
     let mut stage = crate::observability::retrieval::Guard::begin(
         crate::observability::retrieval::Stage::Context,
     );
-    let result = context_documents(config, database, query, hits).await?;
+    let result = context_documents(config, query, hits).await?;
     if result.1.is_none() {
         stage.complete(Some(hits.len()), Some(result.0.len()));
     }
@@ -328,26 +249,6 @@ pub(super) async fn request_candidates(
         ),
     );
     Ok(candidates)
-}
-
-pub(super) fn received_candidates(
-    candidates: Result<protocol::Candidates, AppError>,
-    merged: bool,
-) -> Result<(protocol::Candidates, SharedRetrieval), AppError> {
-    match candidates {
-        Ok(candidates) => Ok((candidates, SharedRetrieval::Available)),
-        Err(error) if merged => Ok((
-            protocol::Candidates {
-                lexical: Vec::new(),
-                semantic: Vec::new(),
-                documents: Vec::new(),
-            },
-            SharedRetrieval::LocalFallback {
-                error: error.error.message,
-            },
-        )),
-        Err(error) => Err(error),
-    }
 }
 
 pub(super) fn projected_documents(
@@ -380,39 +281,15 @@ pub(super) fn apply_projections<'a>(
 
 pub async fn context_documents(
     config: &SharedConfig,
-    database: Option<std::path::PathBuf>,
     query: &str,
     hits: &[SearchHit],
 ) -> Result<(HashMap<(String, String), String>, Option<String>), AppError> {
-    let local_ids = hits
-        .iter()
-        .filter(|hit| hit.node_id.is_none())
-        .map(|hit| hit.id.clone())
-        .collect::<Vec<_>>();
-    let local = crate::blocking(move || {
-        let mut contexts = HashMap::new();
-        if let Some(database) = database.filter(|_| !local_ids.is_empty()) {
-            let storage = Storage::open_silver(&database)?;
-            for id in local_ids {
-                contexts.insert(
-                    (String::new(), id.clone()),
-                    storage.view_content(
-                        &id,
-                        2,
-                        crate::storage::MessageContent::SearchProjection,
-                    )?,
-                );
-            }
-        }
-        Ok(contexts)
-    });
     let anchors = hits
         .iter()
         .filter_map(|hit| hit.node_id.clone().map(|node| (node, hit.id.clone())))
         .collect::<Vec<_>>();
-    let remote = super::client::context_batch(config, anchors);
-    let (contexts, (remote, mut error)) = tokio::join!(local, remote);
-    let mut contexts = contexts?;
+    let (remote, mut error) = super::client::context_batch(config, anchors).await;
+    let mut contexts = HashMap::new();
     for (key, result) in remote {
         match result {
             Ok(messages) => {
@@ -436,49 +313,6 @@ pub async fn context_documents(
         })
         .collect();
     Ok((documents, error))
-}
-
-#[tracing::instrument(name = "local_candidates", skip_all)]
-async fn retrieve_local_candidates(
-    local: Option<&crate::views::local::Local>,
-    query: &str,
-    vector: &[f64],
-    filters: &crate::search_filter::Scope,
-    options: Options,
-) -> Result<(Vec<SearchHit>, Vec<String>), AppError> {
-    let Some(local) = local else {
-        return Ok((Vec::new(), Vec::new()));
-    };
-    let mut candidates = local
-        .candidates(protocol::Search {
-            match_mode: filters.match_mode,
-            vector_policy: None,
-            intent: crate::views::exact::Intent::RelatedDiscussion,
-            query: query.into(),
-            unit: options.unit,
-            generation: local.scope.generation.clone(),
-            vector: vector.to_vec(),
-            provider: None,
-            days: None,
-            exclude_self: false,
-            filter: Some(filters.filter.clone()),
-        })
-        .await?;
-    for hit in candidates
-        .lexical
-        .iter_mut()
-        .chain(&mut candidates.semantic)
-    {
-        hit.node_id = None;
-    }
-    let hits = semantic::fuse(
-        candidates.lexical,
-        candidates.semantic,
-        options.unit,
-        options.fusion,
-    );
-    let documents = hits.iter().map(|hit| hit.content.clone()).collect();
-    Ok((hits, documents))
 }
 
 #[tracing::instrument(name = "rerank", skip_all)]

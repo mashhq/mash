@@ -43,12 +43,7 @@ import SubagentList from "./SubagentList.svelte";
 import SubagentSpawns from "./SubagentSpawns.svelte";
 import ToolStep from "./ToolStep.svelte";
 
-let {
-  id,
-  node,
-  messageId,
-  shared = false,
-}: { id: string; node: string; messageId: string; shared?: boolean } = $props();
+let { id, node, messageId }: { id: string; node: string; messageId: string } = $props();
 const catalogue = createQuery(() => catalogOptions);
 const machine = $derived(node || "");
 const displayMachine = $derived(machine || catalogue.data?.localNode || "Local");
@@ -111,9 +106,7 @@ let currentMessage = $state("");
 const memoryParams = $derived(
   new URLSearchParams({
     chat: id,
-    ...(shared || (machine && machine !== catalogue.data?.localNode)
-      ? { shared: "true", node: machine }
-      : {}),
+    node: machine,
   }),
 );
 const memories = createQuery(() => ({
@@ -131,7 +124,7 @@ function remember(): void {
   const first = elements.find((element) => element.getBoundingClientRect().bottom > 90);
   if (first?.dataset.message) {
     currentMessage = first.dataset.message;
-    reading.remember({ id, node: displayMachine, message: first.dataset.message, shared });
+    reading.remember({ id, node: displayMachine, message: first.dataset.message });
   }
 }
 function jump(message: string): void {
@@ -141,7 +134,7 @@ function jump(message: string): void {
 
 let transcriptPane: HTMLElement | undefined = $state();
 const reader = new ChatReading(
-  () => ({ id, machine, shared }),
+  () => ({ id, machine }),
   untrack(() => (messageId ? { at: "message", message: messageId } : { at: "end" })),
   { pane: () => transcriptPane, covered: () => sessionsOpen },
 );
@@ -152,7 +145,7 @@ updates.offer({
   owns: ([kind]) => kind === "transcript",
 });
 const readPage: ReadPage = (id, node, offset, signal, limit) =>
-  transcript(id, node, offset, signal, shared, limit);
+  transcript(id, node, offset, signal, limit);
 
 // Find in chat reads the whole chat, every page, so matches on pages not
 // shown yet still count; going to one loads its page and opens any
@@ -165,7 +158,7 @@ let findProgress = $state(0);
 let findInput = $state<HTMLInputElement>();
 let pendingFind: FindMatch | undefined;
 const whole = createQuery(() => ({
-  queryKey: ["find-chat", id, machine, shared],
+  queryKey: ["find-chat", id, machine],
   enabled: findOpen,
   staleTime: 60_000,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -248,7 +241,7 @@ let exportController: AbortController | undefined;
 // Keep the sidebar mounted across chat navigation. Only explicit navigation
 // resets where the reader is; catalogue updates never touch it.
 $effect(() => {
-  const route = [id, node, messageId, shared] as const;
+  const route = [id, node, messageId] as const;
   reader.restart(route[2] ? { at: "message", message: route[2] } : { at: "end" });
   notice = "";
   exportOpen = false;
@@ -269,7 +262,7 @@ $effect(() => {
   const linked = place.at === "message" ? place.message : "";
   if (first && catalogue.data) {
     currentMessage = linked || first.id;
-    const position = { id, node: displayMachine, message: first.id, shared };
+    const position = { id, node: displayMachine, message: first.id };
     untrack(() => reading.remember(position));
   }
   void tick().then(async () => {
@@ -293,9 +286,8 @@ $effect(followTopBar);
 $effect(() => {
   const chatId = id;
   const from = displayMachine;
-  const local = !shared && (!machine || machine === catalogue.data?.localNode);
   return onChange((change) => {
-    if (concerns(change, chatId, from, local)) void reader.checkForUpdates();
+    if (concerns(change, chatId, from)) void reader.checkForUpdates();
   });
 });
 
@@ -359,7 +351,7 @@ const prompts = $derived(
 <div class="chat" class:nosess={!showSessions} class:sessopen={sessionsOpen}>
   <ChatSidebar {id} machine={displayMachine} {chat} sessions={catalogue.data?.chats ?? []} {prompts} {currentMessage} records={memories.data?.records} recordsError={memories.error} {memoryParams} closable={phone && sessionsOpen} onclose={() => closeSessions(true)} onprompt={async (message) => { await closeSessions(false); jump(message); }} />
   <article class="log" bind:this={transcriptPane}>
-    <ChatHeader {id} href={chatHref(id, machine, "", shared)} {chat} {all} machine={displayMachine} total={reader.total} local={chat ? onThisMachine(chat, catalogue.data?.localNode, shared) : false} {phone} {sessionsShown} {findOpen} bind:exportOpen canExport={!exporting && !!reader.loaded} ontogglesessions={toggleSessions} onfind={openFind} oncopy={copySession} onexport={startExport} onnotice={(text) => (notice = text)} />
+    <ChatHeader {id} href={chatHref(id, machine, "")} {chat} {all} machine={displayMachine} total={reader.total} local={chat ? onThisMachine(chat, catalogue.data?.localNode) : false} {phone} {sessionsShown} {findOpen} bind:exportOpen canExport={!exporting && !!reader.loaded} ontogglesessions={toggleSessions} onfind={openFind} oncopy={copySession} onexport={startExport} onnotice={(text) => (notice = text)} />
     {#if findOpen}<FindBar bind:query={findQuery} bind:input={findInput} status={findStatus} matches={matches.length} onstep={go} onclose={closeFind} />{/if}
     {#if exporting}<p class="card tight cream" style:display="flex" style:font-size="12.5px"><button class="a sp" type="button" onclick={() => exportController?.abort()}>Cancel export</button></p>{/if}
     <QueryError title="Couldn’t load the chat list" query={catalogue} retryLabel="Retry catalogue" />
@@ -397,7 +389,7 @@ const prompts = $derived(
         {#if message.attachments?.length}<Attachments attachments={message.attachments} />{/if}
       {/snippet}
       {#snippet actions(message: Message)}
-        <MessageActions {message} href={chatHref(id, machine, message.id, shared)} />
+        <MessageActions {message} href={chatHref(id, machine, message.id)} />
       {/snippet}
       <!-- Who speaks: the agent's name at the start of each of its turns. -->
       {#snippet who()}

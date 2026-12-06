@@ -1,4 +1,4 @@
-"""Deterministic analytics over Mash silver snapshots."""
+"""Deterministic analytics over Mash silver datasets."""
 
 from .analysis.controls import (
     AnalysisCategory,
@@ -22,7 +22,7 @@ from .analysis.project_timeline import ProjectPhase, ProjectTimeline, TimelineDa
 from .analysis.results import ClusterResult, TopicResult
 from .analysis.topic_other import TopicFiltering, TopicOtherSummary
 from .errors import AnalyticsError
-from .models import ChartSpec, Limits, Snapshot
+from .models import ChartSpec, Dataset, Limits
 from .result import QueryResult
 from .sdk import Session, connect
 
@@ -32,7 +32,7 @@ __all__ = [
     "Limits",
     "QueryResult",
     "Session",
-    "Snapshot",
+    "Dataset",
     "connect",
     "AnalysisLimits",
     "AnalysisOptions",

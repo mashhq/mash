@@ -29,10 +29,6 @@ pub(super) async fn app_signed(
 ) -> (String, tokio::task::JoinHandle<()>) {
     let config: config::Configuration =
         toml::from_str(&format!("node='{name}'\ntoken_env='UNUSED'\n")).unwrap();
-    let database = root.join("silver.sqlite3");
-    let connection = rusqlite::Connection::open(&database).unwrap();
-    connection.pragma_update(None, "user_version", 999).unwrap();
-    drop(connection);
     let node_config = root.join("config.toml");
     std::fs::write(
         &node_config,
@@ -44,15 +40,13 @@ pub(super) async fn app_signed(
     let state = Arc::new(super::super::Dash {
         console: crate::mcp::console::Console::new(crate::core::Paths::default()),
         paths: Paths {
-            db: Some(database),
             config: Some(node_config),
             ..Paths::default()
         },
         hosts: super::super::allowed_hosts(address),
         loopback: true,
         access: super::super::access::Access::new(access),
-        shared_only: false,
-        live: super::super::live::Live::new(None, None),
+        live: super::super::live::Live::new(None),
         questions: Arc::new(tokio::sync::Semaphore::new(2)),
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
         services: Services {
@@ -370,18 +364,11 @@ async fn services_http_requires_auth_rejects_cross_origin_and_reports_schema() {
         .await
         .unwrap();
     assert_eq!(machine.id, "test-node");
-    let database = machine.services.iter().find(|s| s.id == "sqlite").unwrap();
-    assert_eq!(database.state, model::State::Failed);
-    assert_eq!(database.actions, []);
-    assert_eq!(
-        database.compatibility.as_ref().unwrap().database_schema,
-        Some(999)
-    );
-    let db = rusqlite::Connection::open(root.path().join("silver.sqlite3")).unwrap();
-    assert_eq!(
-        db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
-            .unwrap(),
-        999
+    assert!(
+        machine
+            .services
+            .iter()
+            .all(|service| service.id != "sqlite")
     );
     server.abort();
 }
@@ -527,10 +514,10 @@ async fn services_remote_reports_keep_identity_and_private_credentials() {
     assert_eq!(
         peer.services
             .iter()
-            .find(|s| s.id == "sqlite")
+            .find(|s| s.id == "dashboard")
             .unwrap()
             .state,
-        model::State::Failed
+        model::State::Healthy
     );
     let history: Vec<operations::Operation> = reqwest::Client::new()
         .get(format!("{url}/api/services/operations?machine=remote-node"))

@@ -96,13 +96,10 @@ $effect(() => {
 });
 const scopeLabel = $derived.by(() => {
   const data = catalogue.data;
-  if (!data || (!data.reach.joined && data.reach.live.length === 0)) return "";
-  return scopeName(data.scope, data.reach);
+  if (!data) return "";
+  return scopeName(data.scope);
 });
-const local = $derived(
-  !!chosenRow &&
-    onThisMachine(chosenRow.chat, catalogue.data?.localNode, catalogue.data?.sharedOnly ?? false),
-);
+const local = $derived(!!chosenRow && onThisMachine(chosenRow.chat, catalogue.data?.localNode));
 // Memory has something to show for a chat only when it is turned on.
 const memoryOn = $derived(status.data?.configuration.recordsEnabled ?? false);
 let width = $state(0);
@@ -216,7 +213,6 @@ function keydown(event: KeyboardEvent): void {
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
     // Moving to a result keeps the list where it is while more results arrive.
-    live.interact();
     const step = event.key === "ArrowDown" ? 1 : -1;
     selected = moveSelection(selected, step, chatCount + commands.length);
   } else if (event.key === "Enter") {
@@ -239,7 +235,6 @@ function keydown(event: KeyboardEvent): void {
 
 function hover(index: number): void {
   selected = index;
-  live.interact();
 }
 </script>
 

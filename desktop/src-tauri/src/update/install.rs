@@ -101,16 +101,6 @@ pub(super) fn apply(app: &AppHandle) {
     app.restart();
 }
 
-/// Before the engine starts: the first start after an update brings the
-/// index up to this version.
-pub fn before_engine(app: &AppHandle, log: &engine::Log) {
-    if lock(app).arrived.is_some()
-        && let Ok(program) = engine::locate()
-    {
-        after::upgrade_index(&program, log);
-    }
-}
-
 /// The engine is up. After an update that settles it: the kept copy goes,
 /// the services that run the app's mash restart, and whatever still runs the
 /// earlier version is named. On an ordinary start, look for another mash.

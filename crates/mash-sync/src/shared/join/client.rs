@@ -33,7 +33,7 @@ pub struct CheckAnswer {
 /// History the server already holds under a name.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Published {
-    /// The local index that published it; only that index may publish more.
+    /// The durable upload identity that owns this machine's history.
     pub instance: String,
     pub chats: u64,
 }
@@ -118,7 +118,6 @@ pub async fn check(join: &Join) -> Result<CheckAnswer, AppError> {
                 api_url: join.api_url.clone(),
                 token_env: String::new(),
                 publication_redaction: crate::redaction::Policy::default(),
-                unshared: Vec::new(),
             };
             let freshness = crate::shared::client::freshness_with_token(&config, token).await;
             match freshness {
@@ -205,8 +204,7 @@ pub fn refusal(status: JoinStatus) -> AppError {
     AppError::usage(message)
 }
 
-/// The local index that would publish under the name, compared with the
-/// one the server already holds history from.
+/// Compare the upload identity with the owner of the machine's history.
 pub fn conflicting_owner(
     join: &Join,
     published: Option<&Published>,
@@ -217,41 +215,9 @@ pub fn conflicting_owner(
         return None;
     }
     Some(AppError::conflict(format!(
-        "another computer already publishes as {}: the server holds {} chats from another index under that name. Each join string is for one computer; ask the server's operator for a join string with a new name. If this computer is {} reinstalled, restore its index from a backup to keep the name, or ask the operator to delete {}'s published chats first. Nothing was saved",
+        "another computer already publishes as {}. The server holds {} chats under that name. Ask the server's operator for a join string with a new name. If this computer is {} reinstalled, restore its ingestion directory from a backup to keep its upload identity, or ask the operator to remove {}'s history first. Nothing was saved",
         join.node_id, published.chats, join.node_id, join.node_id
     )))
-}
-
-/// The instance of the local index at `silver`, which the server ties a
-/// name's history to. None when there is no index yet.
-pub fn local_instance(silver: &std::path::Path) -> Result<Option<String>, AppError> {
-    if !silver.exists() {
-        return Ok(None);
-    }
-    let connection =
-        rusqlite::Connection::open_with_flags(silver, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-            .map_err(AppError::database)?;
-    let exists: bool = connection
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name = 'shared_publication')",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(AppError::database)?;
-    if !exists {
-        return Ok(None);
-    }
-    connection
-        .query_row(
-            "SELECT instance FROM shared_publication WHERE singleton = 1",
-            [],
-            |row| row.get(0),
-        )
-        .map(Some)
-        .or_else(|error| match error {
-            rusqlite::Error::QueryReturnedNoRows => Ok(None),
-            error => Err(AppError::database(error)),
-        })
 }
 
 /// Check a join string, then redeem it: refused strings, and names whose

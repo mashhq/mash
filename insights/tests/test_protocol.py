@@ -37,12 +37,14 @@ def test_schema_needs_no_history():
     }
 
 
-def test_query_protocol(snapshot):
+def test_chart_protocol(result_fixture):
     response = run(
         {
-            "operation": "query",
-            "snapshot": snapshot.model_dump(),
-            "sql": "SELECT agent, count(*) AS n FROM chats GROUP BY agent",
+            "operation": "chart",
+            "result": result_fixture(
+                [("agent", "VARCHAR"), ("n", "BIGINT")],
+                [["codex", 1], ["claude-code", 1]],
+            ).model_dump(),
             "chart": {"type": "bar", "x": "agent", "y": "n"},
         }
     )
@@ -65,12 +67,13 @@ def test_invalid_requests_are_structured(payload):
     assert response["error"]["code"] == "invalid_request"
 
 
-def test_full_response_byte_limit(snapshot):
+def test_full_response_byte_limit(result_fixture):
     request = REQUEST.validate_python(
         {
-            "operation": "query",
-            "snapshot": snapshot.model_dump(),
-            "sql": "SELECT range AS x, range AS y FROM range(1000)",
+            "operation": "chart",
+            "result": result_fixture(
+                [("x", "BIGINT"), ("y", "BIGINT")], [[i, i] for i in range(1000)]
+            ).model_dump(),
             "limits": {"max_bytes": 1024},
             "chart": {"type": "line", "x": "x", "y": "y"},
         }
@@ -84,13 +87,13 @@ def test_full_response_byte_limit(snapshot):
 
 def test_protocol_schemas_generated_from_models():
     schema = schemas()
-    assert "Snapshot" in schema["request"]["$defs"]
+    assert "Dataset" in schema["request"]["$defs"]
     assert "QueryResult" in schema["response"]["$defs"]
     assert "ReportRequest" in schema["request"]["$defs"]
 
 
-def test_report_process_round_trip(tmp_path, snapshot):
-    base = {"operation": "report", "snapshot": snapshot.model_dump()}
+def test_report_process_round_trip(tmp_path, dataset, result_fixture):
+    base = {"operation": "report", "dataset": dataset.model_dump()}
     save = {
         **base,
         "request": {
@@ -105,14 +108,25 @@ def test_report_process_round_trip(tmp_path, snapshot):
     response = run(save, tmp_path)
     assert response["ok"]
     report = response["result"]["reports"][0]
+    action = {
+        "action": "refresh",
+        "id": report["id"],
+        "expected_revision": report["revision"],
+    }
+    inspected = run({"operation": "report_inspect", "request": action}, tmp_path)[
+        "result"
+    ]
+    query = inspected["resolved_query"]
+    result = result_fixture(
+        [("n", "BIGINT")], [[2]], sql=query["sql"], parameters=query["parameters"]
+    )
     refreshed = run(
         {
-            **base,
-            "request": {
-                "action": "refresh",
-                "id": report["id"],
-                "expected_revision": report["revision"],
-            },
+            "operation": "report",
+            "request": action,
+            "resolved_revision": inspected["resolved_revision"],
+            "resolved_query": query,
+            "query_result": result.model_dump(),
         },
         tmp_path,
     )
@@ -120,3 +134,11 @@ def test_report_process_round_trip(tmp_path, snapshot):
     assert refreshed["result"]["reports"][0]["result"]["rows"] == [[2]]
     stored = orjson.loads((tmp_path / f"{report['id']}.json").read_bytes())
     assert "result" not in stored
+
+
+def test_python_process_rejects_sql_and_planning_even_with_dataset(dataset):
+    for operation in ("query", "plan"):
+        response = run(
+            {"operation": operation, "dataset": dataset.model_dump(), "sql": "SELECT 1"}
+        )
+        assert response["error"]["code"] == "invalid_request"

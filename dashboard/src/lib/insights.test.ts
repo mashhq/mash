@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { insightFixture } from "../demo/insights";
+import { insightFixture, insightReads } from "../demo/insights";
 import distributions from "../stories/insightDistributions.json";
 import { chartDomain, chartPoints, chartValues, csv } from "./insightChart";
 import { parseInterpretation } from "./insightInterpret";
@@ -27,6 +27,19 @@ const query = activityQuery(filters);
 const result = insightFixture(query.sql, query.parameters, Date.UTC(2026, 10, 20));
 
 describe("Insights analytical boundary", () => {
+  it("appends machine identity to the demo chat and message discovery columns", () => {
+    const schema = insightReads["/api/insights/schema"]();
+    for (const name of ["chats", "messages"]) {
+      const table = schema.tables.find((table) => table.name === name);
+      expect(table?.columns.at(-1)).toMatchObject({ name: "node", type: "TEXT" });
+      expect(table?.columns[0]?.name).toBe("source_id");
+    }
+    expect(schema.tables.find((table) => table.name === "messages")?.columns.slice(-3)).toEqual([
+      { name: "dialogue_characters", type: "BIGINT", description: "" },
+      { name: "has_dialogue", type: "BOOLEAN", description: "" },
+      { name: "node", type: "TEXT", description: "" },
+    ]);
+  });
   it("preserves distribution chart definitions through the response boundary", () => {
     for (const result of Object.values(distributions)) {
       expect(parseResult(result).visualization).toMatchObject(
@@ -78,7 +91,25 @@ describe("Insights analytical boundary", () => {
     expect(activityQuery(filters, "agent", "messages").sql).toContain(
       "m.source_id = c.source_id AND m.chat_id = c.id",
     );
-    expect(evidenceQuery(filters).sql).toContain("s.node AS node_id");
+    expect(evidenceQuery(filters).sql).toContain("c.node AS node_id");
+  });
+  it("uses chat machine identity in activity and evidence queries", () => {
+    const activity = activityQuery(filters, "machine", "messages");
+    expect(activity.sql).toContain("SELECT c.node AS machine");
+    expect(activity.sql).toContain("count(*) AS messages");
+    expect(activity.sql).not.toContain("has_dialogue");
+    for (const query of [activity, evidenceQuery(filters)]) {
+      expect(query.sql).toContain("c.node = $machine");
+      expect(query.sql).not.toContain("JOIN sources");
+    }
+  });
+  it("retains source machine identity for memories with optional chat evidence", () => {
+    const query = builtInQuery("open-questions", filters);
+    expect(query?.sql).toContain("s.node AS node_id");
+    expect(query?.sql).toContain("s.node = $machine");
+    expect(query?.sql).toContain("JOIN sources s ON s.id = m.source_id");
+    expect(query?.sql).toContain("LEFT JOIN chats c");
+    expect(query?.sql).not.toContain("c.node");
   });
   it("accepts canonical result records and rejects malformed rows", () => {
     expect(parseResult(result)).toEqual(result);
@@ -112,9 +143,16 @@ describe("Insights analytical boundary", () => {
     expect(query?.sql).toContain(
       "length(trim(coalesce(m.dialogue_text, m.content))) BETWEEN 10 AND 2000",
     );
+    expect(query?.sql).toContain("c.node = $machine");
+    expect(query?.sql).not.toContain("JOIN sources");
+    expect(query?.sql).not.toContain("has_dialogue");
     const evidence = repeatedEvidenceQuery(filters, "Use focused tests");
     expect(evidence.sql).toContain("nullif(coalesce(m.dialogue_text, m.content), '') IS NOT NULL");
     expect(evidence.sql).toContain("coalesce(m.dialogue_text, m.content) = $instruction");
+    expect(evidence.sql).toContain("c.node AS node_id");
+    expect(evidence.sql).toContain("c.node = $machine");
+    expect(evidence.sql).not.toContain("JOIN sources");
+    expect(evidence.sql).not.toContain("has_dialogue");
     expect(evidence.parameters.instruction).toBe("Use focused tests");
   });
   it("recognizes Insights navigation and deep links", () => {
@@ -131,7 +169,7 @@ describe("Insights analytical boundary", () => {
     const model = {
       kind: "experiments",
       model: "fixture",
-      snapshot_id: "1",
+      source_revision: "1",
       sources: [{ id: "local", node: "laptop" }],
       analyzed_messages: 1,
       matched_messages: 1,

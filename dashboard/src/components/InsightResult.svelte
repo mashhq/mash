@@ -12,13 +12,11 @@ let {
   result,
   onevidence,
   onsave,
-  shared = false,
   showLegend = true,
 }: {
   result: InsightResult;
   onevidence?: (row: number) => void;
   onsave?: (settings: ChartSettings) => void;
-  shared?: boolean;
   showLegend?: boolean;
 } = $props();
 let view = $state("chart");
@@ -216,11 +214,11 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
     </div></details>
     {/if}
     <div bind:this={chartHost}><InsightChart {points} {kind} {showLegend} spec={sharedSpec ?? null} title={result.visualization?.title ?? "Analysis results"} {...onevidence ? { onselect: onevidence } : {}} /></div>
-  {:else if view === "table"}<InsightTable {result} {shared} {...onevidence ? { onselect: onevidence } : {}} />
+  {:else if view === "table"}<InsightTable {result} {...onevidence ? { onselect: onevidence } : {}} />
   {:else if view === "query"}<pre>{result.provenance.sql}</pre><h3>Bound parameters</h3><pre>{JSON.stringify(result.provenance.parameters, null, 2)}</pre>
   {:else}
     <p>Run {new Date(result.provenance.executed_at).toLocaleString()}</p>
-    <p class="snapshot">Snapshot <code>{result.provenance.snapshot_id}</code></p>
+    <p class="revision">History revision <code>{result.provenance.source_revision}</code></p>
     <ul>{#each result.provenance.sources as source (source.id)}<li><strong>{source.node}</strong><span>Revision {source.revision} · {source.coverage} coverage</span></li>{/each}</ul>
   {/if}
   {#if downloadError}<p role="alert">{downloadError}</p>{/if}
@@ -243,6 +241,6 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
   footer { margin-top: 20px; border-top: var(--border-divider); padding-top: 12px; }
   ul { list-style: none; padding: 0; }
   li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: var(--border-divider); }
-  .snapshot { overflow-wrap: anywhere; }
+  .revision { overflow-wrap: anywhere; }
   @media (max-width: 600px) { .result { padding: 12px; } .chart-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

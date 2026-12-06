@@ -321,8 +321,9 @@ recompiles everything once.
 Each provider-format fixture in `fixtures/` (synthetic, never real history)
 is read by its reader in a snapshot test, and the chat and messages it
 yields are recorded as JSON with [insta](https://insta.rs): Claude and Codex
-in `app/silver/tests/snapshots.rs`, Cursor in `app/silver/cursor`, and
-Antigravity in `crates/mash-silver/src/antigravity`. Message IDs appear as
+in `crates/mash-silver/src/claude` and `crates/mash-silver/src/codex`,
+Cursor in `crates/mash-silver/src/cursor`, and Antigravity in
+`crates/mash-silver/src/antigravity`. Message IDs appear as
 their position (`#0`, `#1`, ...), because some providers derive them from the
 file's location. When a reader's output changes on purpose, rerun the test
 with `INSTA_UPDATE=always` (or `cargo insta review`, after
@@ -370,7 +371,7 @@ the reason under `growth` in the budget file for review.
 ### Rust checks
 
 [Correctness checks](verification.md) describes generated Proptest
-sequences against real SQLite, disposable-backend replay interruptions and
+sequences against real PostgreSQL, disposable-backend replay interruptions and
 focused cargo-mutants audits. Property tests run with ordinary nextest tests;
 mutation audits run explicitly with `just mutation-tools` and `just mutation-check`.
 Bounded TLA+ checks for publication, tombstones and shared
@@ -423,11 +424,11 @@ and the crates under `crates/`. These default commands cover all of them.
 | `mash-fleet` | Fleet CLI and readiness probe | nothing of ours |
 | `mash-model` | Vocabulary every layer shares: roles, providers, tool activity, attachments, credential masking, platform helpers, the typed error | nothing of ours |
 | `mash-silver` | The provider-independent chat model and the native history adapters: discovery, parsing, reconciliation inputs. Never opens the index | `mash-model` |
-| `mash-storage` | The silver SQLite index and its migrations, memory records, portable export, and the search filter, result and catalogue types the layers above share. Deploy tooling reads `crates/mash-storage/src/storage/schema.rs` by path | `mash-query`, `mash-model`, `mash-silver` |
-| `mash-search` | Configuration, the embedding and reranking models, local and shared Qdrant views, ranking, tracing, and `blocking`. | `mash-model`, `mash-storage` |
-| `mash-sync` | The shared index: the node-side client, sync and publication, shared retrieval, and the server's silver store and view synchronization. | `mash-model`, `mash-silver`, `mash-storage`, `mash-search` |
+| `mash-storage` | Common memory models and the search filter, result and catalog types shared by the layers above | `mash-query`, `mash-model`, `mash-silver` |
+| `mash-search` | Configuration, the embedding and reranking models, service Qdrant views, ranking, tracing, and `blocking`. | `mash-model`, `mash-storage` |
+| `mash-sync` | Service clients, durable native delivery, canonical PostgreSQL history, archives, analytics and search synchronization. | `mash-model`, `mash-silver`, `mash-storage`, `mash-search` |
 | `mash-app` (`app/`) | The application library: the indexing pipeline, the typed core the CLI, MCP and dashboard call, watching, runtime leases and service setup | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-sync` |
-| `mash-server` | The authenticated HTTP service for the shared index: routes, authorization, the sync protocol's endpoints and service setup. Its store is in `mash-sync` (`shared::server`) | `mash-app`, `mash-model` |
+| `mash-server` | The authenticated HTTP service, typed routes, authorization, native ingestion and service setup. Its store is in `mash-sync` (`shared::server`) | `mash-app`, `mash-model` |
 | `mash-mcp` | The stdio MCP server, its tool contract, the dashboard's console and the generated history skill | `mash-app`, `mash-model`, `mash-silver` |
 | `mash-dash` | The local web dashboard served by `mash dash`, and the build script that embeds its front end | `mash-app`, `mash-mcp`, `mash-fleet`, `mash-model`, `mash-silver` |
 | `mash-cli` (`cli/`) | Both command lines: argument parsing and output | `mash-app`, `mash-mcp`, `mash-server`, `mash-dash`, `mash-model` |
@@ -448,9 +449,8 @@ and the like still resolve, through imports in `app/lib.rs`, and
 `crate::silver` re-exports `mash-silver` beside the indexing pipeline.
 
 A test belongs to the highest crate it touches. Adapter tests that index
-through storage therefore stay in `mash-app` under `app/silver/`, in modules that
-mirror the adapter (`silver::copilot::tests`), and reach it through its public
-items; tests of an adapter's internals stay in `mash-silver`. Fixtures another
+through the service stay in `mash-app` under `app/core/indexing/tests/` and use
+public operations. Pure parser and discovery tests stay in `mash-silver`. Fixtures another
 crate's tests need sit behind a `test-support` feature (`mash-model`,
 `mash-silver`, `mash-app`), which the crates above enable as a development
 dependency; an item gated that way is `pub`, since the library is also built
@@ -568,15 +568,12 @@ and does not run CLI integration contracts. Keep the full suite, real-model and
 shared-backend checks as completion gates. See the
 [measured workflow](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/benchmarks/2026-09-30-test-turnaround.md) for scope and limits.
 
-CI also runs the [labeled hybrid relevance matrix](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/benchmarks/2026-10-01-shared-relevance.md)
-with explicitly installed models against local and shared Qdrant. The
-report retains historical measurements of the removed backends.
-The shared tests require their disposable backend endpoint and
-`MASH_TEST_MODELS_DIR`. To run these checks together with those variables set:
-
-```bash
-cargo test-clif --lib --run-ignored only -j 1 -E 'test(labeled)' --success-output immediate
-```
+The [labeled hybrid relevance matrix](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/benchmarks/2026-10-01-shared-relevance.md)
+retains historical measurements of the former local and shared backends.
+Current real-model service tests require disposable PostgreSQL and Qdrant
+endpoints plus `MASH_TEST_MODELS_DIR`. See
+[service acceptance](verification.md#postgresql-and-qdrant-service-acceptance)
+for the current fixture setup.
 
 The August 2026 nightly could hit a [Clippy compiler crash](https://github.com/rust-lang/rust/issues/161495)
 when checking async code, so `just iterate` and `just validate-dev` still run
@@ -661,24 +658,12 @@ coverage, so assess uncovered behavior as well as the aggregate percentage.
 Coverage needs LLVM instrumentation; regular development continues to use
 Cranelift.
 
-For bounded local build and CLI search measurements, use installed models and
-a dedicated disposable Qdrant instance. The script copies a bounded sample of
-provider histories; captures contain private history and must stay outside Git:
-
-```bash
-agent-test uv run --no-project python tools/benchmark-views.py \
-  --binary /path/to/mash --models /path/to/installed/models \
-  --qdrant-url http://127.0.0.1:6333 \
-  --qdrant-grpc-url http://127.0.0.1:6334 \
-  --output /home/james/scratch/mash-artifacts/local-views-measurement
-```
-
-The script compares lexical/dense replay and search timings while checking that
-replay preserves canonical silver. Timings include CLI startup. Process memory
-and CPU exclude the Qdrant server; SQLite size reports cover silver only.
-Missing memory measurements fail the capture. These measurements do not establish
-relevance or fleet performance. The former SQLite scan and ANN replay benchmarks
-were removed with SQLite gold.
+For indexing, search and analytical measurements, use a dedicated Mash server
+with disposable PostgreSQL and Qdrant instances and installed models. Measure
+the client and both database processes separately, including request latency,
+memory, CPU and stored bytes. Keep source revisions and query parameters with
+each result so repeated measurements can use the same history. Captures contain
+private history and belong under `/home/james/scratch/mash-artifacts`, outside Git.
 
 CPU indexing reserves two workers for long embedding batches and allows short
 batches to use all eight workers. It preserves the dynamically quantized model's
@@ -1553,16 +1538,14 @@ When one appears, update the crate if a fixed release exists. Add it to
 `ignore` in `deny.toml` only with the reason written beside it, and only when
 no fix exists or the affected code is not reachable from Mash.
 
-## Generated SQLite queries
+## PostgreSQL history queries
 
-SQLite query models are generated with sqlc 1.31.1 / sqlc-gen-rust 0.1.12.
-Generated output is checked in; normal Cargo builds require no generator.
-To regenerate as part of a build, install these versions and run
-`just CODEGEN=1 build` (add `--release --locked` for release).
-`just generate-queries` regenerates without compiling; `just check-generated`
-checks for stale output. Generation reads the same SQLite schema SQL used at runtime.
-CI checks regeneration against committed output. Dynamic canonical predicates
-reuse the generated projection and decoder; schema initialization and writes remain explicit.
+Canonical history uses SQLx with bound parameters and typed Rust rows in
+`crates/mash-sync/src/history`. SQLx applies the embedded migrations in
+`crates/mash-sync/migrations` during server initialization. Exercise query and migration
+changes against disposable PostgreSQL through the focused history tests.
+The service architecture and analytical authorization contract are described in
+[PostgreSQL service](postgres-service.md).
 
 ## Using Mash in Codex during development
 
@@ -1584,16 +1567,16 @@ startup_timeout_sec = 30
 tool_timeout_sec = 120
 ```
 
-Mash uses its normal node configuration, SQLite index and model directory.
-To override those paths, put `--config PATH`, `--db PATH` and
-`--models-dir PATH` before `mcp` in `args`. Forward the configured token
+Mash uses its normal node configuration, service connection and model directory.
+To override client paths, put `--config PATH` and `--models-dir PATH` before
+`mcp` in `args`. Forward the configured token
 environment variable using Codex's `env_vars`, or use a local launcher that
 loads your private node environment before executing the same build output.
 Keep credentials and machine-specific launchers outside Git.
 
 `mash mcp` runs in one process. Restart it after installing a new binary or
 changing startup settings, and reload updated plugin instructions. Accepted
-mutations are never replayed. Opted-in watching lasts for the process lifetime.
+mutations are never replayed. The separate CLI watcher owns continuous indexing.
 
 MCP `help` provides live schemas and typed examples without an index or models.
 Help/status report the running build revision and contract fingerprint; supply
@@ -1615,15 +1598,15 @@ for identical source/toolchain/build inputs while still stamping the release
 binary for the current commit. Source changes invalidate the gate receipt, and
 changes during validation or compilation fail the rollout. The API helper locks
 concurrent rollouts and skips restarting an identical healthy release.
-Ansible owns fleet selection, builds, API-first rollout, offline skips and
-required schema migrations. `mash-fleet probe` verifies the installed build,
-contract, query readiness and shared publication over MCP. Ordinary deployment
-never ingests history or installs models. A silver upgrade runs one explicit sync
-to re-ingest stale interpretation, rebuild local views and publish.
+Ansible owns fleet selection, builds, API-first rollout and offline skips.
+The Mash service applies PostgreSQL migrations at startup. `mash-fleet probe`
+verifies the installed build, contract, service connection, upload completion
+and search readiness over MCP. Ingestion and model installation remain explicit.
 
 Use `bash tools/fleet.sh deploy shared-api xenia` with a private inventory.
-Refresh remains explicit: `bash tools/fleet.sh sync xenia` or
-`bash tools/fleet.sh local-views xenia`. See [deployment setup](../../deployment/README.md).
+Refresh histories with `bash tools/fleet.sh sync xenia`. Rebuild service-owned
+search views with `bash tools/fleet.sh replay-views shared-api` when needed.
+See [deployment setup](../../deployment/README.md).
 Runner logs and reports stay private. Skipped targets are not installed or ready.
 
 ## Work tracking

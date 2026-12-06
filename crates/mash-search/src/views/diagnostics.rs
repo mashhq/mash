@@ -50,9 +50,9 @@ pub struct Diagnostics {
     pub fusion: Option<Fusion>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ranking: Option<Ranking>,
-    /// Requested shared override, not a claim that remote retrieval completed.
+    /// Vector retrieval override requested for this search.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub shared_vector_override: Option<super::vector::Search>,
+    pub vector_override: Option<super::vector::Search>,
     pub returned_results: usize,
     /// Core time includes configuration and model admission, excludes CLI startup.
     pub elapsed_ms: u64,
@@ -93,7 +93,7 @@ impl Diagnostics {
             shared_fallback: fallback,
             fusion: hybrid.then_some(fusion),
             ranking: hybrid.then_some(ranking),
-            shared_vector_override: None,
+            vector_override: None,
             returned_results: match &response.results {
                 Results::Chats(hits) => hits.len(),
                 Results::Messages(hits) => hits.len(),

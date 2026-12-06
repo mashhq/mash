@@ -1,12 +1,12 @@
-"""Resolve every analytical selection against one validated silver snapshot."""
+"""Resolve every analytical selection against one validated silver dataset."""
 
 import hashlib
 
 import orjson
 
+from ..dataset import validate_identity
 from ..errors import AnalyticsError
-from ..models import ALL_TABLES, Chat, Message, Snapshot
-from ..snapshot import validate_identity
+from ..models import Chat, Dataset, Message
 from . import acknowledgements
 from .cleaning import Identity, clean
 from .models import (
@@ -19,15 +19,11 @@ from .models import (
 )
 
 
-def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
-    validate_identity(snapshot)
-    if snapshot.available_tables() != ALL_TABLES:
-        raise AnalyticsError(
-            "unloaded_table", "Topic and cluster analysis requires a complete snapshot."
-        )
+def prepare(dataset: Dataset, options: AnalysisOptions) -> PreparedAnalysis:
+    validate_identity(dataset)
     scope = options.selection
-    chats = {(chat.source_id, chat.id): chat for chat in snapshot.chats}
-    turns = {(turn.source_id, turn.chat_id, turn.id) for turn in snapshot.turns}
+    chats = {(chat.source_id, chat.id): chat for chat in dataset.chats}
+    turns = {(turn.source_id, turn.chat_id, turn.id) for turn in dataset.turns}
     selected_chats = (
         {(ref.source_id, ref.chat_id) for ref in scope.chats}
         if scope.chats is not None
@@ -43,7 +39,7 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
             "unknown_selection", "A selected chat or turn is unavailable."
         )
     if scope.sources is not None and not set(scope.sources) <= {
-        source.id for source in snapshot.sources
+        source.id for source in dataset.sources
     }:
         raise AnalyticsError("unknown_selection", "A selected source is unavailable.")
     chosen_chats = {
@@ -67,7 +63,7 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
     dated = start is not None or end is not None
     unknown_time = 0
     date_matched: set[tuple[str, str, str | None]] = set()
-    for message in snapshot.messages:
+    for message in dataset.messages:
         key = (
             message.source_id,
             message.chat_id,
@@ -97,7 +93,7 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
         }
     selected_count = len(messages)
     subagent_excluded = 0
-    if options.controls.exclude_subagents:
+    if scope.exclude_subagents or options.controls.exclude_subagents:
         filtered = {
             key: items
             for key, items in messages.items()
@@ -200,13 +196,14 @@ def prepare(snapshot: Snapshot, options: AnalysisOptions) -> PreparedAnalysis:
         acknowledgement_excluded_units=len(acknowledgement_excluded),
     )
     return PreparedAnalysis(
-        snapshot_id=snapshot.snapshot_id,
-        scope=snapshot.scope,
-        excluded_undated_messages=snapshot.excluded_undated_messages,
+        source_revision=dataset.source_revision,
+        scope=dataset.scope,
+        excluded_undated_messages=dataset.excluded_undated_messages,
         unit=options.unit,
         text=options.text,
         coverage=coverage,
-        sources=snapshot.sources,
+        sources=dataset.sources,
+        warnings=list(dataset.warnings),
         units=units,
         preparation_changes=changes,
         guidance=guidance(options),

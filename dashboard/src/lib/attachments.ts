@@ -1,12 +1,9 @@
 import type { Wire } from "./routes";
 import type { Attachment } from "./types";
 
-/** Where a page of messages was read: another machine's own dashboard, or
- * this one with the node and `shared` flag the page was asked for. */
+/** The machine whose history contains the attachment. */
 export interface Source {
-  readonly peer?: string;
   readonly node?: string;
-  readonly shared?: boolean;
 }
 
 /** The pictures the server shows inline; every other file is a download. */
@@ -14,7 +11,7 @@ const PICTURES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 /** Why no copy of a file was kept, in the reader's words. */
 const MISSING: Record<Exclude<Wire["Availability"], "retained">, string> = {
-  not_uploaded: "Its machine has not shared the file",
+  not_uploaded: "Its machine has not uploaded the file",
   missing: "The file could not be found",
   not_allowed: "It was outside the folders Mash may keep files from",
   too_large: "It was larger than the 4 MiB Mash keeps",
@@ -30,9 +27,7 @@ export function attachmentUrl(
   source: Source,
 ): string {
   const params = new URLSearchParams({ message, attachment, digest });
-  if (source.peer) return `/api/peer/${encodeURIComponent(source.peer)}/api/attachment?${params}`;
   if (source.node) params.set("node", source.node);
-  if (source.shared) params.set("shared", "true");
   return `/api/attachment?${params}`;
 }
 

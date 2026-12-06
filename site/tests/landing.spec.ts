@@ -301,11 +301,15 @@ test("the quick start offers a prompt that hands setup to a coding agent", async
   expect(instructions).toContain("https://getmash.io/install-methods/#include-the-web-dashboard");
   expect(instructions).toContain("With only the terminal and agent tools, show them");
   expect(instructions).toContain("unless the person asked you to run their");
-  expect(instructions).toContain("`configuration.index.destination` set to `both`");
-  expect(instructions).toMatch(
-    /Proceed with\s+indexing only if they choose to use that destination/,
+  expect(instructions).toContain("Start or connect the Mash service");
+  expect(instructions).toContain("Docker with Compose");
+  expect(instructions).toContain(
+    "Check Compose health on its host and `mash status` on the client",
   );
-  expect(instructions).toContain("If it is `rejected`, use `local_qdrant.message`");
+  expect(instructions).toMatch(
+    /Resolve any\s+connection, authorization or schema error before starting native ingestion/,
+  );
+  expect(instructions).toContain("Preserve pending delivery state and service volumes");
 });
 
 test("visitors can inspect the installer and read about privacy before setup", async ({ page }) => {
@@ -325,14 +329,17 @@ test("visitors can inspect the installer and read about privacy before setup", a
   await expect(range.getByText("7", { exact: true })).toBeVisible();
   await expect(range).toContainText("can contain older messages");
   await expect(page.getByText("no agents", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "quick start installer" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Compose service" })).toHaveAttribute(
     "href",
-    "/quick-start/#install-it-yourself",
+    "/local-search/",
   );
   await page.getByRole("link", { name: "See what uninstall removes", exact: true }).last().click();
   await expect(page).toHaveURL(/\/uninstall\/$/);
   await expect(page.getByRole("heading", { name: "Uninstall Mash", exact: true })).toBeInViewport();
-  await expect(page.getByRole("link", { name: "Keep Mash’s copy in place" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Preserve your service connection" })).toBeVisible();
+  await expect(page.locator(".sl-markdown-content")).toContainText(
+    "Retained service history belongs to the Compose deployment",
+  );
 });
 
 test("each welcome band comes in as it scrolls into view, whatever the motion preference", async ({

@@ -12,12 +12,12 @@ fn fixture(plugin: i32) -> (tempfile::TempDir, Vec<(&'static str, String)>) {
     let home = root.path();
     let mash = home.join(".mash");
     std::fs::create_dir_all(mash.join("models/embedding")).unwrap();
-    std::fs::create_dir_all(mash.join("mash.sqlite3.attachments")).unwrap();
+    std::fs::create_dir_all(mash.join("ingestion/pending")).unwrap();
     for (name, text) in [
         // A configuration that no longer loads must not block removing it.
         (".mash/config.toml", "not = [valid"),
-        (".mash/mash.sqlite3", "index"),
-        (".mash/mash.sqlite3-wal", "log"),
+        (".mash/ingestion/state.json", "index"),
+        (".mash/ingestion/pending/upload.json", "log"),
         (".mash/models/embedding/model.onnx", "model"),
         (".mash/node.env", "MASH_NODE_TOKEN=secret\n"),
         (
@@ -110,7 +110,7 @@ fn uninstall_plans_first_then_removes_what_mash_created() {
         [
             ("models", "planned"),
             ("configuration", "planned"),
-            ("index", "planned"),
+            ("client-state", "planned"),
             ("tokens", "planned")
         ],
         "{plan}"
@@ -134,10 +134,13 @@ fn uninstall_plans_first_then_removes_what_mash_created() {
         "{plan}"
     );
     assert!(plan["kept"].as_array().unwrap().iter().any(|entry| {
-        entry["reason"] == "Any search data in a Qdrant service you run yourself is kept."
+        entry["reason"]
+            .as_str()
+            .unwrap()
+            .contains("managed with Docker Compose")
     }));
     // A plan changes nothing and asks the agents nothing.
-    assert!(home.join(".mash/mash.sqlite3").exists());
+    assert!(home.join(".mash/ingestion/state.json").exists());
     assert!(!home.join("calls.log").exists());
 
     let (code, done) = uninstall(&env, &["--yes"]);
@@ -171,61 +174,60 @@ fn uninstall_plans_first_then_removes_what_mash_created() {
 }
 
 #[test]
-fn uninstall_keeps_history_on_request_and_exits_1_when_a_step_fails() {
+fn uninstall_exits_1_and_preserves_retry_guidance_when_an_agent_step_fails() {
     let (root, env) = fixture(1);
     let home = root.path();
-    let (code, plan) = uninstall(&env, &["--keep-history"]);
+    let (code, plan) = uninstall(&env, &[]);
     assert_eq!(code, Some(0), "{plan}");
     assert_eq!(plan["applied"], false);
     assert_eq!(
         plan["next"][0],
-        "Nothing was changed. Run `mash uninstall --yes --keep-history` to remove what is listed."
+        "Nothing was changed. Run `mash uninstall --yes` to remove what is listed."
     );
-    let (code, done) = uninstall(&env, &["--yes", "--keep-history"]);
+    let (code, done) = uninstall(&env, &["--yes"]);
     assert_eq!(code, Some(1), "{done}");
     assert_eq!(done["agents"][0]["mcp"]["outcome"]["state"], "removed");
     assert_eq!(done["agents"][0]["plugin"]["outcome"]["state"], "failed");
     assert_eq!(done["agents"][0]["plugin"]["outcome"]["message"], "offline");
-    for kept in [
-        "config.toml",
-        "mash.sqlite3",
-        "mash.sqlite3-wal",
-        "node.env",
-    ] {
-        assert!(home.join(".mash").join(kept).exists(), "{kept}");
-    }
-    assert!(!home.join(".mash/models").exists());
+    assert!(!home.join(".mash").exists());
     assert!(
         done["next"][0]
             .as_str()
             .unwrap()
-            .contains("`mash uninstall --yes --keep-history`"),
+            .contains("`mash uninstall --yes`"),
         "{done}"
     );
 }
 
 #[test]
-fn uninstall_guidance_preserves_an_explicit_index_path() {
+fn uninstall_uses_client_state_beside_an_explicit_configuration() {
     let (root, env) = fixture(1);
-    let alternate = root.path().join("alternate index.sqlite3");
-    std::fs::write(&alternate, "alternate index").unwrap();
-    let path = alternate.to_str().unwrap();
+    let alternate = root.path().join("alternate installation");
+    std::fs::create_dir_all(alternate.join("ingestion")).unwrap();
+    let config = alternate.join("config.toml");
+    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
+    std::fs::write(alternate.join("ingestion/state.json"), "pending").unwrap();
+    std::fs::write(alternate.join("usage.sqlite3"), "owned log").unwrap();
+    std::fs::write(alternate.join("notes.txt"), "keep").unwrap();
+    let path = config.to_str().unwrap();
 
-    let (code, plan) = uninstall(&env, &["--db", path, "--keep-history"]);
+    let (code, plan) = uninstall(&env, &["--config", path]);
     assert_eq!(code, Some(0), "{plan}");
     assert!(
-        plan["kept"]
+        plan["paths"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|entry| { entry["path"] == path && entry["reason"] == "Kept by --keep-history." })
+            .any(|entry| { entry["path"] == alternate.join("ingestion").to_str().unwrap() }),
+        "{plan}"
     );
     assert_eq!(
         plan["next"][0],
         "Nothing was changed. Add `--yes` to the command you just ran to remove what is listed."
     );
+    assert!(config.exists());
 
-    let (code, done) = uninstall(&env, &["--db", path, "--keep-history", "--yes"]);
+    let (code, done) = uninstall(&env, &["--config", path, "--yes"]);
     assert_eq!(code, Some(1), "{done}");
     assert!(
         done["next"][0]
@@ -233,11 +235,15 @@ fn uninstall_guidance_preserves_an_explicit_index_path() {
             .unwrap()
             .contains("rerun the command with the same paths and options")
     );
+    assert!(!config.exists());
+    assert!(!alternate.join("ingestion").exists());
+    assert!(!alternate.join("usage.sqlite3").exists());
     assert_eq!(
-        std::fs::read_to_string(alternate).unwrap(),
-        "alternate index"
+        std::fs::read_to_string(alternate.join("notes.txt")).unwrap(),
+        "keep"
     );
-    assert!(root.path().join(".mash/mash.sqlite3").is_file());
+    assert!(root.path().join(".mash/config.toml").exists());
+    assert!(root.path().join(".mash/ingestion/state.json").exists());
 }
 
 #[test]

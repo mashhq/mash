@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
 
-from ..models import ChatRef, Record, Snapshot, SnapshotScope, Source, TurnRef
+from ..models import ChatRef, Dataset, QueryScope, Record, Source, TurnRef
 from .controls import AnalysisControls, AnalysisPresentation, TimelineOptions
 
 
@@ -23,6 +23,7 @@ class AnalysisScope(Record):
     projects: tuple[str, ...] | None = None
     agents: tuple[str, ...] | None = None
     sources: tuple[str, ...] | None = None
+    exclude_subagents: bool = False
 
     @field_validator("chats", "turns", "projects", "agents", "sources", mode="before")
     @classmethod
@@ -150,12 +151,13 @@ class PreparationChanges(Record):
 
 
 class PreviewFields(Record):
-    snapshot_id: str
+    source_revision: str
     unit: Literal["chat", "turn"]
     text: Literal["user", "dialogue"]
     coverage: AnalysisCoverage
     sources: list[Source]
-    scope: SnapshotScope | None = None
+    warnings: list[str] = Field(default_factory=list)
+    scope: QueryScope | None = None
     excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
     preparation_changes: PreparationChanges = Field(default_factory=PreparationChanges)
 
@@ -203,7 +205,7 @@ class EmbeddingBatch(Record):
 
 class AnalysisRequest(Record):
     operation: Literal["analysis"]
-    snapshot: Snapshot
+    dataset: Dataset
     request: AnalysisOptions
     embedding_batch: EmbeddingBatch | None = None
 
@@ -221,9 +223,9 @@ class TopicMerge(Record):
 
 class AnalysisProvenance(Record):
     operation: Literal["topics", "clusters"]
-    snapshot_id: str
+    source_revision: str
     sources: list[Source]
-    scope: SnapshotScope | None = None
+    scope: QueryScope | None = None
     excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
     executed_at: str
     run_id: str

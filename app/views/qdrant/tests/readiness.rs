@@ -80,7 +80,11 @@ async fn qdrant_publication_searches_applied_data_while_optimizer_stays_busy() {
     for (revision, marker) in [(1, "initial"), (2, "replacement")] {
         tokio::time::timeout(
             Duration::from_secs(20),
-            server.index(&fixture.identity, fixture.file(revision, marker)),
+            ingest(
+                &server,
+                &fixture.identity,
+                fixture.uploads(revision, marker),
+            ),
         )
         .await
         .expect("must not wait for the perpetually yellow collection")
@@ -116,7 +120,7 @@ async fn qdrant_publication_searches_applied_data_while_optimizer_stays_busy() {
         );
     }
     server
-        .index(&fixture.identity, Fixture::forget(3, &["thread"]))
+        .forget(&fixture.identity, ingestion::forget())
         .await
         .unwrap();
     assert!(server.freshness(&fixture.identity).await.unwrap().nodes[0].views_current);
@@ -142,15 +146,15 @@ async fn qdrant_search_remains_available_during_other_node_publication() {
     let mut other = fixture.identity.clone();
     other.node_id = "other-node".into();
     fixture.store.select_views(&other, false).await.unwrap();
-    let directory = tempfile::tempdir().unwrap();
-    let silver = SilverStore::open(
-        &directory.path().join("silver"),
-        [&fixture.identity, &other],
+    fixture.history.admit(&other).await.unwrap();
+    let server = Server::new(
+        fixture.history.clone(),
+        fixture.store.clone(),
+        64 * 1024 * 1024,
+        &[fixture.identity.clone(), other.clone()],
     )
-    .unwrap();
-    let server = Server::new(silver, fixture.store.clone(), 64 * 1024 * 1024);
-    server
-        .index(&fixture.identity, fixture.file(1, "retained"))
+    .with_models(fixture.models.path().to_owned());
+    ingest(&server, &fixture.identity, fixture.uploads(1, "retained"))
         .await
         .unwrap();
     // Force the small synthetic fixture over the indexing threshold. These
@@ -178,19 +182,7 @@ async fn qdrant_search_remains_available_during_other_node_publication() {
             message
         })
         .collect();
-    let mut events = vec![
-        Event::Start(Fixture::start(1)),
-        Event::Batch(Batch::Chats {
-            records: vec![Fixture::chat()],
-        }),
-    ];
-    events.extend(messages.chunks(128).map(|records| {
-        Event::Batch(Batch::Messages {
-            records: records.to_vec(),
-        })
-    }));
-    events.push(Event::Finish);
-    let file = Fixture::upload(&events);
+    let uploads = ingestion::source_uploads(1, "background", Fixture::chat(), &messages);
     let reader = async {
         let mut latencies = Vec::new();
         let mut query = fixture.query();
@@ -222,7 +214,7 @@ async fn qdrant_search_remains_available_during_other_node_publication() {
     };
     let write = async {
         let start = Instant::now();
-        server.index(&other, file).await.unwrap();
+        ingest(&server, &other, uploads).await.unwrap();
         eprintln!("4096-message concurrent publication: {:?}", start.elapsed());
     };
     tokio::join!(reader, write);
@@ -248,21 +240,20 @@ async fn qdrant_search_of_one_node_ignores_another_node_with_uncertified_views()
     let mut other = fixture.identity.clone();
     other.node_id = "other-node".into();
     fixture.store.select_views(&other, false).await.unwrap();
-    let directory = tempfile::tempdir().unwrap();
-    let silver = SilverStore::open(
-        &directory.path().join("silver"),
-        [&fixture.identity, &other],
+    fixture.history.admit(&other).await.unwrap();
+    let server = Server::new(
+        fixture.history.clone(),
+        fixture.store.clone(),
+        64 * 1024 * 1024,
+        &[fixture.identity.clone(), other.clone()],
     )
-    .unwrap();
-    let server = Server::new(silver.clone(), fixture.store.clone(), 64 * 1024 * 1024);
-    server
-        .index(&fixture.identity, fixture.file(1, "retained"))
+    .with_models(fixture.models.path().to_owned());
+    ingest(&server, &fixture.identity, fixture.uploads(1, "retained"))
         .await
         .unwrap();
     // Silver commits and documents are written; certification never runs.
-    Server::new(silver, fixture.store.clone(), 64 * 1024 * 1024)
-        .with_views_partial_interruption()
-        .index(&other, fixture.file(1, "unfinished"))
+    let interrupted = server.clone().with_views_partial_interruption();
+    ingest(&interrupted, &other, fixture.uploads(1, "unfinished"))
         .await
         .unwrap_err();
     let search = |filter| {

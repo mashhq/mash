@@ -35,8 +35,6 @@ enum Command {
     Deploy(Targets),
     /// Index and publish configured history.
     Sync(Targets),
-    /// Rebuild local search views from stored history.
-    LocalViews(Targets),
     /// Replay shared search views from stored history.
     ReplayViews(Targets),
     /// Internal typed MCP check used by Ansible.
@@ -187,7 +185,6 @@ async fn main() -> ExitCode {
         Command::Preflight(targets) => ("preflight", targets),
         Command::Deploy(targets) => ("deploy", targets),
         Command::Sync(targets) => ("sync", targets),
-        Command::LocalViews(targets) => ("local-views", targets),
         Command::ReplayViews(targets) => ("replay-views", targets),
         Command::Probe(arguments) => {
             probe::run_probe(arguments).await;

@@ -1,126 +1,75 @@
-# Database migration policy and implementation plan
+# PostgreSQL migrations
 
-Decision: prefer upgrading existing SQLite databases over routine export/import
-and full search rebuilds. Use the same migration definitions for local silver
-and each node's shared silver database. Export/import remains for portability,
-recovery and legacy transitions that do not have a tested migration.
+The Mash service owns one canonical PostgreSQL schema. Embedded SQLx migrations
+live in `crates/mash-sync/migrations/`. `HistoryStore::open` applies them
+during explicit service startup. Health checks and ordinary reads inspect
+readiness without running migrations.
 
-`crates/mash-storage/src/storage/schema.rs` supports upgrades from versions 62 through 70 to 71.
-These are the supported older starting versions. The same initializer creates
-and upgrades local and shared silver. Read-only commands do not migrate.
+## Migration ledger and compatibility
 
-## Library evaluation
+SQLx records applied versions and checksums in `public._sqlx_migrations` and
+serializes migration execution with its PostgreSQL lock. Writer connections
+pin `search_path = public` before the migrator runs, including when the login
+name is `mash`. This keeps repeat starts on the same ledger.
 
-The selected [rusqlite_migration](https://docs.rs/rusqlite_migration/2.6.0/rusqlite_migration/)
-runner executes SQL migrations atomically and uses SQLite `user_version` rather
-than a migration-history table. Its 2.6.0 manifest depends on Rusqlite 0.40.0,
-compatible with Mash's 0.40.2 requirement. Cargo resolves 2.6.0 without changing
-Rusqlite. No migration-history database is needed for this additive baseline.
+Keep released migrations immutable. Add a new monotonic version for each schema
+change. `HistoryStore::schema_version` reports the latest embedded version,
+which both binaries expose as `postgres_schema` in version information.
+Migration failure prevents listener startup.
 
-Its version is the count of applied migrations. Mash's value 62 is a historical
-schema number, not evidence that 62 library migrations ran. The library warns
-against independently changing `user_version`. The runner reserves the first 62
-entries with empty steps and rejects all versions 1 through 61 before running.
-Step 63 creates the record tables. Step 64 adds the retained evidence purpose
-and source role; older evidence keeps these fields unknown rather than inferring
-historical intent. Step 65 adds owner-local extraction batch receipts. Step 66
-retires open questions: it deletes records of that kind and the links that
-resolved them, and adds triggers that refuse the retired kind and relation,
-because SQLite cannot change the checks on those columns in place. It is the
-first step that removes rows. Step 67 journals published messages. Step 68
-adds the local `chat_subagents` and `chat_ssh_copies` tables and marks Codex
-source checkpoints, and Claude Code ones under an `ssh-` folder, as read by an
-earlier release, so the next index reads their markers. Step 69 changes no
-schema: it journals every chat already marked as a subagent, so the next
-publication delta amends those chats with their markers. Step 70 retires facts
-the same way step 66 retired open questions: it deletes records of that kind,
-which takes their revisions, evidence, confirmations and links with them, and
-adds triggers that refuse the kind. Step 71 adds notes as a kind of record. It
-widens the check on `records.kind` by editing the stored table definition with
-`writable_schema`, which SQLite documents as safe for a CHECK change: no row
-changes, and rebuilding the table instead would cascade its drop into every
-revision, quote and link. It then rebuilds `records_scope` so the schema cookie
-changes and other connections reload the widened check. Fresh creation directly creates the same
-schema and sets the current version in its creation transaction. Do not reset a
-live database to zero, silently renumber it, or let placeholder migrations make
-unsupported old schemas appear valid. Fresh creation and upgraded databases must
-produce the same schema. Preserve monotonic versions so old binaries continue
-to reject databases written by newer ones.
-
-[Refinery](https://github.com/rust-db/refinery) is the alternative to evaluate if
-stored migration history and checks for edited migrations justify the extra
-machinery. Compare its Rusqlite integration and version tracking before choosing;
-do not add both libraries. Keep released migrations immutable whichever runner
-is selected.
-
-## Supported starting versions
-
-Start by validating schema 62 as a baseline for future migrations. Support for
-54 through 61 needs a separate audit and historical fixtures; it is not implied
-by accepting this policy. The 54 to 62 history includes connector removal,
-replacement of the generic storage model, derived turns, local Qdrant adoption
-and chat terminology changes. This is more than renaming one table.
-
-For each proposed starting version, record the exact input schema, required
-data transformations, expected retained fields and a recovery procedure. Test
-native message IDs, ancestry, content, attachments, privacy decisions, source
-coverage, publication identity/revisions, tombstones and shared transfer state.
-Resolve retention of removed connector data explicitly; do not silently discard
-it or reintroduce connectors into the product. Leave unverified versions
-unsupported and untouched.
+Validate existing data preservation, repeated opens, rejected incompatible
+schemas and concurrent migration attempts. Use disposable PostgreSQL with
+bounded resources. Tests must inspect persisted history, ownership, ancestry,
+coverage, receipts and tombstones after recovery.
 
 ## Writer coordination and failure tests
 
-Migration must acquire the same exclusive writer admission used by ordinary
-writes before inspecting the version, then recheck the version under that lock.
-All processes that can write the same database must participate. A SQLite
-transaction alone does not keep an already-running old MCP, watcher or server
-from attempting later writes: review their schema and runtime freshness checks.
-Do not migrate from a read-only query or bypass a live rollout recovery marker.
+Canonical writes lock the authenticated machine's PostgreSQL row. An ingestion
+command's effects and receipt commit together. Separate machines can progress
+concurrently, while same-machine mutations serialize.
 
-Keep SQL changes and the version update in one transaction where SQLite allows
-it. For steps outside a transaction, specify interruption and recovery behavior
-before implementation. Use existing blocking workers for SQLite work.
+Review transaction boundaries when adding a migration or changing durable
+protocol state. SQLx migration locking and ordinary machine row locks have
+different lifetimes. Long-running API processes must use compatible schemas
+and settings throughout a rollout.
 
-Required evidence includes failure halfway through a migration, process
-termination and reopen, concurrent upgrade attempts, stale writers, repeat opens,
-newer-schema rejection without writes, and preservation of existing history.
-Run the same tests against local and per-node shared databases. Use independent
-expected records and bounded property tests, not only schema snapshots. Update
-the relevant protocol models for lock and durable-write ordering; distinguish
-process-crash recovery from power-loss durability.
+Failure tests should distinguish rollback before commit, process termination
+after commit and recovery after reopen. A passing process-crash test establishes
+that scenario's observed behavior. Keep the corresponding bounded
+[protocol models](../../protocol/README.md) synchronized when ordering changes.
+
+## Analytical reader privileges
+
+The service uses a separate restricted login named `mash_analytics_reader`.
+Its credential is supplied by `analytics_database_url_env`. Startup validates
+the reader's role attributes and privileges before opening its bounded pool.
+
+The reader has no role memberships and cannot own or mutate canonical tables.
+The owner inherits the reader role with `SET FALSE` so it can inspect that
+reader's transaction/session metadata for protected authorization context.
+Security-barrier analytical views expose the scoped masked contract.
+Compose initializes the roles before SQLx applies the schema migrations.
 
 ## Qdrant changes are independent
 
-A SQLite version change alone must not trigger Qdrant rebuilds or republishing.
-Preserve search data when message identities, searchable input and retrieval
-semantics remain valid. Use targeted payload updates, filter indexes and
-[supported collection settings changes](https://qdrant.tech/documentation/manage-data/collections/).
-Some settings may cause Qdrant to rebuild its internal indexes; that does not
-mean Mash must regenerate embeddings or republish all history.
+A PostgreSQL schema change preserves valid Qdrant search data when message
+identities, prepared dialogue and retrieval semantics remain compatible.
+Update payloads, filter indexes or supported settings only where needed.
+Recompute vectors when their actual input or embedding recipe changes.
 
-Recompute vectors only when the embedding model or relevant input changes.
-Account separately for dense vectors, the lexical text index, payload fields,
-filter indexes and freshness certification. Never certify stale results as
-current merely because the SQLite migration succeeded. Search must remain
-replayable from canonical silver after a failure.
-
-Start without a separate Qdrant migration framework. Building a replacement
-collection while the old one serves searches is a possible later option, not
-an implementation requirement. Qdrant's
-[model migration guide](https://qdrant.tech/documentation/tutorials-operations/embedding-model-migration/)
-describes options for model changes; it does not make collection replacement
-necessary for every SQLite change.
+Canonical commit precedes search mutation and certification. A failed refresh
+leaves retained history readable and views unready. Service replay rebuilds
+those views from PostgreSQL. Views activation and query-policy activation have
+their own revision checks.
 
 ## Deployment transition
 
-Before changing an active rollout, inspect installed binaries, retained backups,
-service state and recovery markers. Do not replace a partially executed recovery
-plan with an untested migration. Versions 62 through 65 upgrade in place to 66;
-the deployment checks accept this interval without retiring shared history.
-Both binaries report `silver_schema_min` and `silver_schema` for installers.
-Unsupported older schemas still require a separately verified export/import or
-retirement procedure. Process interruption tests cover both an uncommitted
-migration and termination immediately after commit; they do not establish
-power-loss durability. After candidate activation, deployment failures require
-forward recovery because the candidate may already have migrated SQLite.
+Back up PostgreSQL and the service configuration/state before an upgrade.
+Retain client ingestion identities and pending queues across client upgrades.
+After starting the matching service build, verify readiness before resuming
+uploads. Follow the [operator upgrade procedure](upgrades.md).
+
+Legacy canonical SQLite files require an explicitly verified transition using
+the older release and preserved backups. Current SQLx migrations operate on
+PostgreSQL. Native provider SQLite databases remain read-only inputs and retain
+their provider's own schemas.

@@ -19,7 +19,6 @@
 #                    it is installed (Xenia), nothing elsewhere. `DEV_RUN=`
 #                    turns it off, as CI does.
 #   CARGO_ARGS       extra Cargo arguments for `build`, `dev-build`, `coverage`.
-#   CODEGEN          1 makes `build` regenerate the SQLite queries first.
 #   COVERAGE_OUTPUT  where `coverage` writes its JSON report.
 #   FOCUS, PACKAGE, TARGETS   `iterate`'s filter, crate and `all`; also its arguments.
 #   OWNER            the one test run `test-cleanup` removes containers for.
@@ -32,7 +31,6 @@ DEV_TARGET_DIR := env('DEV_TARGET_DIR', '/home/james/scratch/achi-targets/integr
 agent_test := '/home/james/.local/bin/agent-test'
 DEV_RUN := env('DEV_RUN', if path_exists(agent_test) == 'true' { agent_test } else { '' })
 CARGO_ARGS := env('CARGO_ARGS', '')
-CODEGEN := env('CODEGEN', '0')
 COVERAGE_OUTPUT := env('COVERAGE_OUTPUT', 'target/llvm-cov/coverage.json')
 FOCUS := env('FOCUS', '')
 PACKAGE := env('PACKAGE', '')
@@ -70,10 +68,9 @@ dev-build *cargo_args=CARGO_ARGS:
 validate-dev:
     {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=0 bash tools/build-dev-linux.sh --validate-only
 
-# Check the history skill, then build the workspace (CODEGEN=1 regenerates queries first)
+# Check the history skill, then build the workspace
 [group('develop')]
 build *cargo_args=CARGO_ARGS: check-skills
-    @if [[ "{{ CODEGEN }}" == 1 ]]; then {{ just }} generate-queries; fi
     cargo build-clif {{ cargo_args }}
 
 # The dashboard's dev server against a running `mash dash` (dashboard/README.md)
@@ -153,6 +150,52 @@ worktree-previews:
 test crate='mash-app' *nextest_args:
     {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo test-clif --locked -p "$1" "${@:2}"
 
+# Exercise fleet checks and explicit refresh against a disposable service
+[group('test')]
+[positional-arguments]
+fleet-probe-check binary:
+    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} uv run --no-project python .github/scripts/fleet-probe-smoke.py "$1" cargo test-clif --locked -p mash-fleet --profile ci --run-ignored only --no-tests fail -E 'test(probe_checks_without_ingestion_and_refreshes_only_when_requested)'
+
+# The dashboard's formatting, dependencies, types, unit tests and production build
+[group('test')]
+dashboard-check:
+    pnpm --dir dashboard lint
+    pnpm --dir dashboard knip
+    {{ DEV_RUN }} pnpm --dir dashboard check
+    {{ DEV_RUN }} pnpm --dir dashboard test
+    {{ DEV_RUN }} pnpm --dir dashboard build
+
+# Real server/client processes, PostgreSQL and Qdrant in Chromium and phone WebKit
+[group('test')]
+[positional-arguments]
+dashboard-service-browser *args:
+    {{ DEV_RUN }} pnpm --dir dashboard test:browser --config playwright.service.config.ts "$@"
+
+# Documentation content, site types, rendering tests and production output
+[group('test')]
+docs-check:
+    pnpm --dir site lint
+    pnpm --dir site knip
+    {{ DEV_RUN }} pnpm --dir site check
+    {{ DEV_RUN }} pnpm --dir site test
+    {{ DEV_RUN }} pnpm --dir site build
+
+# Documentation navigation through the built site
+[group('test')]
+[positional-arguments]
+docs-browser *args: docs-demo
+    {{ DEV_RUN }} pnpm --dir site test:browser "$@"
+
+[private]
+docs-demo:
+    {{ DEV_RUN }} pnpm --dir dashboard build:demo
+    pnpm --dir site add-demo
+
+# Production HTTP contracts against an explicitly configured disposable backend
+[group('test')]
+test-service:
+    {{ just }} test mash-server --test service_contract --run-ignored ignored-only
+
 # The dashboard's unit tests that import what changed since origin/main
 [group('test')]
 [positional-arguments]
@@ -176,6 +219,14 @@ visual package='all' *args:
 [positional-arguments]
 visual-update package='all' *args:
     bash tools/visual.sh "$1" --update "${@:2}"
+
+# Hook checks; MASH_RECALL_TEST_BINARY enables the real-service regression
+[group('test')]
+hook-tests:
+    cd plugins/mash/hooks && uv tool run --from ruff==0.15.20 ruff check .
+    cd plugins/mash/hooks && uv tool run --from ruff==0.15.20 ruff format --check .
+    cd plugins/mash/hooks && uv tool run --from ty==0.0.38 ty check .
+    cd plugins/mash/hooks && {{ DEV_RUN }} env TMPDIR="{{ DEV_TMPDIR }}" uv run --no-project python -m unittest discover -s tests
 
 # The tests of the scripts in tools/, or only those named (justfile, worktree, pre-push, ...)
 [group('test')]
@@ -245,8 +296,9 @@ lint-raycast:
 
 # Clippy over the whole workspace with warnings as errors
 [group('quality')]
-clippy:
-    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=0 cargo clippy --all-targets -- -D warnings
+[positional-arguments]
+clippy *args='--all-targets':
+    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=0 cargo clippy "$@" -- -D warnings
 
 # Rewrite formatting: rustfmt for the workspace and the desktop app, Biome in dashboard/
 [group('quality')]
@@ -290,7 +342,7 @@ file-lines *args:
 analytics-install:
     uv tool install --force ./insights
 
-# Check the complete Mash Insights Python package, including real DuckDB queries
+# Check the complete Mash Insights Python SDK and analytical response handling
 [group('test')]
 analytics-check:
     uv sync --project insights --frozen --all-extras
@@ -324,16 +376,6 @@ generate-skills:
 [group('quality')]
 generate-docs:
     MASH_WRITE_TOOL_REFERENCE=1 cargo test-clif --locked --lib -E 'test(tool_reference_is_current)' --no-tests fail
-
-# Regenerate the SQLite query models (pinned sqlc and sqlc-gen-rust)
-[group('quality')]
-generate-queries:
-    bash queries/generate.sh
-
-# Regenerate the SQLite query models and fail when the committed ones differ
-[group('quality')]
-check-generated: generate-queries
-    git diff --exit-code -- crates/mash-storage/src/storage/generated crates/mash-sync/src/shared/silver_store/generated
 
 # Install the pinned cargo-mutants for the mutation audits
 [group('quality')]
@@ -391,11 +433,22 @@ deploy-release version +targets:
 check +targets:
     cd "$(bash tools/worktree.sh deploy-tree)" && bash tools/fleet.sh check "$@"
 
-# Another fleet operation from the deploy tree: doctor, sync, local-views, watch-status, ...
+# Another fleet operation from the deploy tree: doctor, sync, replay-views, watch-status, ...
 [group('deploy')]
 [positional-arguments]
 fleet operation +targets:
     cd "$(bash tools/worktree.sh deploy-tree)" && bash tools/fleet.sh "$@"
+
+# Validate the local PostgreSQL, Qdrant and Mash Compose configuration
+[group('deploy')]
+compose-check:
+    uv run --no-project python deployment/compose/test_compose.py
+
+# Boot and restart a disposable Compose stack using an explicitly built Linux binary
+[group('deploy')]
+[positional-arguments]
+compose-smoke binary:
+    {{ DEV_RUN }} bash deployment/compose/smoke.sh "$1"
 
 # ---- release ----------------------------------------------------------------
 

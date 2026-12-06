@@ -51,7 +51,7 @@ impl Response {
         for item in &self.paths {
             let label = match item.content {
                 Content::Configuration => "Mash settings",
-                Content::Index => "Mash's copy of your chats",
+                Content::ClientState => "pending uploads and client state",
                 Content::Models => "downloaded models",
                 Content::SearchData => "local search service data",
                 Content::Tokens => "saved tokens",
@@ -161,11 +161,7 @@ pub(super) fn next(
     custom_paths: bool,
     running: usize,
 ) -> Vec<String> {
-    let command = if request.keep_history {
-        "mash uninstall --yes --keep-history"
-    } else {
-        "mash uninstall --yes"
-    };
+    let command = "mash uninstall --yes";
     let mut next = Vec::new();
     if !request.apply {
         let confirmation = if custom_paths {
@@ -176,18 +172,6 @@ pub(super) fn next(
         next.push(format!(
             "Nothing was changed. {confirmation} to remove what is listed."
         ));
-        if !request.keep_history
-            && response
-                .paths
-                .iter()
-                .any(|item| item.content == Content::Index)
-        {
-            next.push(if custom_paths {
-                "To keep Mash's copy of your chats in place, preview again with `--keep-history`.".to_owned()
-            } else {
-                "To keep a copy of your indexed history first, run `mash export DIRECTORY`. To keep it in place, preview with `mash uninstall --keep-history`.".to_owned()
-            });
-        }
         return next;
     }
     let incomplete = response.incomplete();
@@ -232,7 +216,7 @@ mod tests {
         } else {
             Outcome::Planned
         };
-        let path = PathBuf::from("/example/history.sqlite3");
+        let path = PathBuf::from("/example/ingestion");
         let mut response = Response {
             applied,
             services: vec![Service {
@@ -255,9 +239,9 @@ mod tests {
                 }),
             }],
             paths: vec![Item {
-                content: Content::Index,
+                content: Content::ClientState,
                 path: path.clone(),
-                members: vec![path, PathBuf::from("/example/history.sqlite3-wal")],
+                members: vec![path, PathBuf::from("/example/ingestion/state.json")],
                 bytes: 2_475_000,
                 outcome: complete,
             }],
@@ -271,15 +255,7 @@ mod tests {
             },
             next: Vec::new(),
         };
-        response.next = next(
-            &response,
-            Request {
-                apply: applied,
-                keep_history: false,
-            },
-            true,
-            0,
-        );
+        response.next = next(&response, Request { apply: applied }, true, 0);
         response
     }
 
@@ -290,8 +266,8 @@ mod tests {
             "Mash uninstall preview",
             "Would remove the local search service (mash-qdrant.service)",
             "Would remove the Mash plugin from Codex",
-            "Would remove Mash's copy of your chats (2.4 MB)",
-            "  /example/history.sqlite3-wal",
+            "Would remove pending uploads and client state (2.4 MB)",
+            "  /example/ingestion/state.json",
             "  /example/backup (Not created by Mash's local commands.)",
             "Nothing was changed. Add `--yes` to the command you just ran",
         ] {

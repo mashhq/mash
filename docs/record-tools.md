@@ -49,18 +49,17 @@ replacement records, following the returned cursors until they are null.
 Confirmation dates are when each confirmation was recorded, not when the
 original message was sent.
 
-### Shared records
+### Records across machines
 
-To read published records, call `list_records` with `shared: true`. Results
+`list_records` reads authorized service history. Results
 include `node_id`, and `owner` with `detail: "extended"`; identical statements
 from different owners stay separate. Select one node with `node_id`, and pass `next_cursor` back as
 `cursor` with the same filters until no cursor remains. Pass a result's
-`node_id` alongside its `id` to `get_record` to read that shared copy.
+`node_id` alongside its `id` to `get_record` to select the owning machine.
 
-Shared reads use your configured group's authentication and need no models.
-They do not fall back to local records when the server is unavailable. Edits
-happen on the owning node and reach the shared copy through normal publication.
-Records scoped to a local project path stay local.
+Reads and edits use your configured group's authentication and need no models.
+The service persists mutations transactionally for the authenticated owner.
+A project-path scope describes where a record applies within that history.
 
 ## Save a conclusion
 
@@ -69,12 +68,12 @@ tool with an operation ID and an action. Every field sits at the top level:
 
 ```json
 {
-  "operation_id": "choose-local-qdrant-1",
+  "operation_id": "choose-service-qdrant-1",
   "action": "create",
   "scope": {"kind": "chat", "id": "RETURNED_CHAT_ID"},
   "kind": "decision",
   "state": "accepted",
-  "statement": "Use Qdrant for local search.",
+  "statement": "Use Qdrant for service search.",
   "recorded_by": "My coding agent",
   "review": "established",
   "evidence": [{
@@ -188,7 +187,7 @@ To record that two records agree or disagree, use `record` with a new
 ```
 
 `relation` is `supports` or `contradicts`. Both records must be established,
-current, backed by matching evidence, and owned locally in the same scope. Mash
+current, backed by matching evidence, and owned by the authenticated machine in the same scope. Mash
 does not infer contradictions from wording or choose a winner.
 
 A correction does not erase a disagreement. Retire or supersede a changed

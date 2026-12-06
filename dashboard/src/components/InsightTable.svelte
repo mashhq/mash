@@ -2,11 +2,7 @@
 import type { InsightResult, Scalar } from "../lib/insights";
 import { chatHref } from "../lib/route.svelte";
 
-let {
-  result,
-  onselect,
-  shared = false,
-}: { result: InsightResult; onselect?: (row: number) => void; shared?: boolean } = $props();
+let { result, onselect }: { result: InsightResult; onselect?: (row: number) => void } = $props();
 let sort = $state<{ column: number; descending: boolean } | null>(null);
 const columns = $derived(result.columns.map((column) => column.name));
 const rows = $derived.by(() => {
@@ -34,7 +30,6 @@ function href(row: readonly Scalar[]): string | null {
     id,
     typeof node === "string" ? node : "",
     typeof message === "string" ? message : "",
-    shared,
   );
 }
 </script>

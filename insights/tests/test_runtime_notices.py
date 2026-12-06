@@ -88,7 +88,7 @@ def test_normal_preparation_default_compatibility_and_empty_units(corpus):
     assert corpus.model_dump_json() == before
 
 
-def test_saved_refresh_retains_cleanup_and_counts(corpus, tmp_path):
+def test_saved_refresh_retains_cleanup_and_counts(corpus, tmp_path, analysis_session):
     corpus.messages[0].content += "\n" + NOTICE
     options = AnalysisOptions(
         action="topics",
@@ -97,7 +97,7 @@ def test_saved_refresh_retains_cleanup_and_counts(corpus, tmp_path):
     )
     store = ReportStore(tmp_path)
     report = store.save(Definition(name="Clean themes", analysis=options))
-    with insights.connect(snapshot=corpus) as session:
+    with analysis_session(dataset=corpus) as session:
         refreshed = refresh_report(store, report, session)
     assert isinstance(refreshed.result, insights.TopicResult)
     assert refreshed.result.preparation_changes.runtime_notices == 1

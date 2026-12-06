@@ -23,7 +23,7 @@ async fn malformed_catalog_json_falls_back_without_forwarding_response_contents(
         .unwrap();
     assert_eq!(response.chats.len(), 1);
     let error = response.shared_error.unwrap();
-    assert!(error.contains("invalid shared index HTTP response"));
+    assert!(error.contains("invalid Mash service HTTP response"));
     assert!(!error.contains("private-response-canary"));
     assert!(
         run(&config, &database, Request::default(), false, true, false)

@@ -16,7 +16,7 @@ import { stableRead } from "../lib/queries";
 import { kindIcons } from "../lib/recordIcons";
 import { kinds, label, scopedRecordPage, states } from "../lib/records";
 import { recordHref, recordsHref } from "../lib/route.svelte";
-import { readingScope, scope, scopeText } from "../lib/scope.svelte";
+import { scope, scopeText } from "../lib/scope.svelte";
 import { createScoped } from "../lib/scoped.svelte";
 import FilterMenu from "./FilterMenu.svelte";
 import MemoryItem from "./MemoryItem.svelte";
@@ -36,28 +36,17 @@ let review = $state(initial.get("review") ?? "");
 const chat = initial.get("chat") ?? "";
 // Whose memories: the viewing scope chosen in the sidebar, the same as every page.
 const scoped = createScoped();
-// Older links named a source here; the scope has replaced it, so a link's
-// source becomes the scope, as a link's scope= does.
-if (initial.get("shared") === "true") {
-  const node = initial.get("node");
-  scope.choose(node ? { kind: "node", node } : { kind: "all" });
-}
-const own = $derived.by(() => {
-  const next = new URLSearchParams(params);
-  next.delete("shared");
-  next.delete("node");
-  return next.toString();
-});
-// Memory still shows when the chat list cannot be read (see readingScope).
-const reading = $derived(readingScope(scoped.data, scoped.isError, scope.chosen));
+const own = $derived(params);
+// A catalogue failure still permits a memory request to the same server.
+const reading = $derived(scoped.data?.scope ?? (scoped.isError ? scope.resolve() : undefined));
 const result = createQuery(() => ({
   ...stableRead,
   // Its own key: the decisions list caches plain pages under ["records", …].
-  queryKey: ["records", "view", reading ? scopeText(reading.scope) : "", own],
+  queryKey: ["records", "view", reading ? scopeText(reading) : "", own],
   enabled: reading !== undefined,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
     reading
-      ? scopedRecordPage(own, reading.scope, reading.reach, signal)
+      ? scopedRecordPage(own, reading, signal)
       : Promise.reject(new Error("The viewing scope is not known yet.")),
 }));
 const page = $derived({
@@ -65,9 +54,7 @@ const page = $derived({
   error: result.error,
   isPending: result.isPending,
 });
-const hasNext = $derived(
-  page.data && (page.data.nextCursor !== null || page.data.nextOffset !== null),
-);
+const hasNext = $derived(page.data && page.data.nextOffset !== null);
 function submit(event: SubmitEvent): void {
   event.preventDefault();
   const next = new URLSearchParams();
@@ -82,26 +69,17 @@ function nextPage(): void {
   if (!page.data) return;
   const next = new URLSearchParams(own);
   next.delete("offset");
-  next.delete("cursor_node");
-  next.delete("cursor_offset");
-  if (page.data.nextCursor) {
-    next.set("cursor_node", page.data.nextCursor.node);
-    next.set("cursor_offset", String(page.data.nextCursor.offset));
-  } else if (page.data.nextOffset !== null) next.set("offset", String(page.data.nextOffset));
+  if (page.data.nextOffset !== null) next.set("offset", String(page.data.nextOffset));
   navigate(recordsHref(next));
 }
 function firstPage(): void {
   const next = new URLSearchParams(params);
   next.delete("offset");
-  next.delete("cursor_node");
-  next.delete("cursor_offset");
   navigate(recordsHref(next));
 }
 function kindHref(value: string): string {
   const next = new URLSearchParams(params);
   next.delete("offset");
-  next.delete("cursor_node");
-  next.delete("cursor_offset");
   if (value) next.set("kind", value);
   else next.delete("kind");
   return recordsHref(next);
@@ -120,7 +98,7 @@ let chosen = $state("");
 const previewed = $derived(
   page.data?.records.find((record) => recordKey(record) === chosen) ?? page.data?.records[0],
 );
-const localNode = $derived(scoped.data?.reach.localNode ?? "");
+const localNode = $derived(scoped.data?.localNode ?? "");
 
 // The kinds are links, and each choice draws this page again: the highlight
 // slides from where it stood on the page before.
@@ -139,7 +117,7 @@ $effect(() => {
 <div class="mem-page">
 <div class="mem-main">
 <header class="mem-h">
-  <div class="mem-t"><h1 class="h1">Memory</h1><p class="meta">What your agents saved, with the messages behind it<ScopeNote scoped={scoped.data} fallback={result.data?.fallback} /></p></div>
+  <div class="mem-t"><h1 class="h1">Memory</h1><p class="meta">What your agents saved, with the messages behind it<ScopeNote scoped={scoped.data} /></p></div>
 </header>
 <div class="mem-bar">
   <nav class="mem-seg" aria-label="Memory kind" bind:this={kindTrack}>
@@ -181,11 +159,11 @@ $effect(() => {
       </section>
     </div>
   {/if}
-  {#if initial.has("offset") || initial.has("cursor_node") || hasNext}
+  {#if initial.has("offset") || hasNext}
     <nav aria-label="Record pages" class="hd">
       <span class="meta">{page.data.records.length} on this page</span>
       <span class="acts">
-        <button class="btn sm" type="button" disabled={!(initial.has("offset") || initial.has("cursor_node"))} onclick={firstPage}><Icon icon={CaretDoubleLeftIcon} size={14} />First page</button>
+        <button class="btn sm" type="button" disabled={!(initial.has("offset"))} onclick={firstPage}><Icon icon={CaretDoubleLeftIcon} size={14} />First page</button>
         <button class="btn sm" type="button" disabled={!hasNext} onclick={nextPage}>Next page<Icon icon={CaretRightIcon} size={14} /></button>
       </span>
     </nav>

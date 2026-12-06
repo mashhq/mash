@@ -1,0 +1,46 @@
+//! Service-side analytical SQL over scoped canonical logical views.
+#[cfg(test)]
+mod continuity_tests;
+mod dataset;
+pub mod declarative;
+mod execution;
+#[cfg(test)]
+mod hypercore_tests;
+#[cfg(test)]
+mod node_tests;
+mod output;
+mod parameters;
+#[cfg(test)]
+mod payload_lookup_tests;
+#[cfg(test)]
+mod payload_tests;
+#[cfg(test)]
+mod plan_cache_tests;
+#[cfg(test)]
+mod planning_tests;
+mod provenance;
+mod schema;
+mod security;
+#[cfg(test)]
+mod security_tests;
+mod selection;
+pub use security::AnalyticsSession;
+mod source;
+#[cfg(test)]
+mod source_tests;
+mod source_types;
+pub mod sql;
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod turn_scope_tests;
+mod types;
+pub use dataset::*;
+pub use mash_silver::tool_activity::{DurationStatus, PairingStatus, ToolCall};
+pub use schema::schema;
+pub use selection::{ChatRef, QueryScope, Selection, Text, TurnRef};
+pub use source_types::*;
+pub use types::{Column, Limits, Provenance, Query, ResultSet, Scalar};
+
+const SCOPE: &str = include_str!("analytics/scope.sql");
+const TOOLS: &str = include_str!("analytics/tools.sql");

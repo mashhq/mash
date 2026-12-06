@@ -132,7 +132,7 @@ test("the sample handoff opens the Claude Code decision and its later Codex chat
 
   const followUp = demo.getByRole("link", { name: "See the Codex follow-up", exact: true });
   const followUpHash =
-    "#/chat/mobile-keychain-follow-up?node=workstation&message=mobile-keychain-follow-up-1&shared=true";
+    "#/chat/mobile-keychain-follow-up?node=workstation&message=mobile-keychain-follow-up-1";
   await expect(followUp).toHaveAttribute("href", followUpHash);
   await followUp.click();
   await expect(page).toHaveURL(`/demo/${followUpHash}`);
@@ -149,15 +149,17 @@ test("the sample handoff opens the Claude Code decision and its later Codex chat
   await expect(page.locator("#message-sign-in-tokens-2")).toHaveClass(/\bhit\b/);
 });
 
-test("the Japanese guide leads to the same sample handoff", async ({ page }) => {
+test("the Japanese guide fallback leads to the same sample handoff", async ({ page }) => {
   const guide = page.locator(".sl-markdown-content");
   await page.goto("/ja/guides/");
-  await guide.locator('a[href="/ja/pick-up-work/"]').click();
-  await expect(page).toHaveURL("/ja/pick-up-work/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("作業を再開する");
+  await guide.getByRole("link", { name: "Pick up where you left off or leave a handoff" }).click();
+  await expect(page).toHaveURL("/pick-up-work/");
+  await page.goto("/ja/pick-up-work/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pick up where you left off");
   await expect(page.locator("#follow-a-sample-handoff")).toBeAttached();
   await expect(
-    guide.getByRole("link", { name: "デモで保存済みのログイン方針を開く" }),
+    guide.getByRole("link", { name: "Open the saved sign-in decision in the demo" }),
   ).toHaveAttribute("href", "https://getmash.io/demo/#/record/record-sign-in-tokens?node=laptop");
 });
 
@@ -209,16 +211,22 @@ for (const [language, query, title, message, guide = "/search-languages/"] of [
   });
 }
 
-test("the Japanese dashboard guide leads to a downloadable sample chat", async ({ page }) => {
+test("the Japanese guides retain current dashboard help and a downloadable sample chat", async ({
+  page,
+}) => {
   await page.goto("/ja/quick-start/");
   await page
     .locator(".sl-markdown-content")
-    .getByRole("link", { name: "ダッシュボードで検索する", exact: true })
+    .getByRole("link", { name: "Find and read a chat", exact: true })
     .click();
-  await expect(page).toHaveURL("/ja/dashboard/#find-and-read-a-chat");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mash のダッシュボードを使う");
-  await expect(page.getByText("Export to Markdown", { exact: true })).toBeVisible();
-  const example = page.getByRole("link", { name: "日本語のサンプルチャットをデモで検索" });
+  await expect(page).toHaveURL("/dashboard/#find-and-read-a-chat");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Use the dashboard");
+  await expect(page.getByRole("heading", { name: "Save a transcript", exact: true })).toBeVisible();
+  await expect(page.locator(".sl-markdown-content")).toContainText(
+    "download the whole chat as Markdown",
+  );
+  await page.goto("/ja/search-languages/");
+  const example = page.getByRole("link", { name: "日本語", exact: true });
   const target = new URL((await example.getAttribute("href")) ?? "");
   await page.goto(target.pathname + target.hash);
   await page
@@ -241,7 +249,7 @@ test("the old shared search bookmark leads to remote access and a chat from anot
   await page.goto("/shared-index/#search");
   const guide = page.locator(".sl-markdown-content");
   await expect(guide.locator("#search")).toBeAttached();
-  await guide.getByRole("link", { name: "Join the existing server" }).click();
+  await guide.getByRole("link", { name: "Join and review this computer" }).click();
   await expect(page).toHaveURL("/shared-index/#join-and-review-each-computer");
   await expect(guide.locator("pre").filter({ hasText: "JOIN_STRING_FROM_SERVER" })).toBeVisible();
   await page.goBack();
@@ -251,7 +259,7 @@ test("the old shared search bookmark leads to remote access and a chat from anot
   await expect(page.locator('nav.sidebar [aria-current="page"]')).toHaveText(
     "Search across your machines",
   );
-  await page.getByRole("link", { name: /Open that computer.s dashboard remotely/ }).click();
+  await page.getByRole("link", { name: "Open the dashboard remotely", exact: true }).click();
   await expect(page).toHaveURL("/dashboard-access/");
   await page.goBack();
   const demo = page.getByRole("link", { name: "Try the sample search", exact: true });

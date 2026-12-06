@@ -1,23 +1,12 @@
-//! Local and combined retrieval; validation precedes inference and HTTP.
-pub mod federated;
-mod freshness;
-mod notice;
-use notice::empty_notice;
-mod offline;
-mod words;
-
-pub(super) use words::{lexical, live};
-
+//! Search one canonical service with explicit machine filters.
 use super::{SearchMode, SearchResponse, required_shared};
-use crate::AppError;
-use crate::config::ResolvedConfig;
-use crate::semantic::{self, Models};
-use crate::shared;
-use crate::storage::Storage;
+use crate::{AppError, config::ResolvedConfig, shared};
 use std::path::Path;
 
+mod notice;
+mod warnings;
+
 pub(super) struct Input {
-    pub(super) shared_vector_search: Option<crate::views::vector::Search>,
     pub(super) query: String,
     pub(super) intent: Option<crate::views::exact::Intent>,
     pub(super) limit: Option<usize>,
@@ -25,17 +14,16 @@ pub(super) struct Input {
     pub(super) unit: Option<crate::search_results::SearchUnit>,
     pub(super) fusion: crate::views::config::FusionOverrides,
     pub(super) ranking: Option<crate::views::config::Ranking>,
+    pub(super) vector_search: Option<crate::views::vector::Search>,
     pub(super) diagnostics: bool,
     pub(super) filters: crate::search_filter::Selection,
-    pub(super) shared: bool,
-    pub(super) local: bool,
 }
 
 pub(super) async fn preflight(
     configuration: &ResolvedConfig,
     operation: &super::Operation,
 ) -> Result<(), AppError> {
-    let super::Operation::Search {
+    if let super::Operation::Search {
         query,
         intent,
         limit,
@@ -43,56 +31,20 @@ pub(super) async fn preflight(
         unit,
         fusion,
         ranking,
-        shared_vector_search,
+        vector_search,
         filters,
-        shared,
-        local,
         ..
     } = operation
-    else {
-        return Ok(());
-    };
-    let intent = intent.unwrap_or(configuration.views.query.intent);
-    configuration.views.query.resolve(*limit, *offset, *unit)?;
-    resolve(
-        query,
-        intent,
-        (**filters).clone(),
-        *shared,
-        *local,
-        node(configuration),
-    )?;
-    if !shared {
-        configuration.views.build.require_intent(intent)?;
-    }
-    resolve_fusion(*fusion, intent, configuration.views.query.fusion)?;
-    resolve_ranking(*ranking, intent, configuration.views.query.ranking)?;
-    validate_vector(
-        *shared_vector_search,
-        intent,
-        *local,
-        configuration.shared.is_some(),
-    )?;
-    if (*shared || shared_vector_search.is_some())
-        && intent == crate::views::exact::Intent::RelatedDiscussion
     {
-        shared::require_dense(required_shared(configuration)?).await?;
-    }
-    Ok(())
-}
-
-pub(super) fn validate_vector(
-    policy: Option<crate::views::vector::Search>,
-    intent: crate::views::exact::Intent,
-    local: bool,
-    configured: bool,
-) -> Result<(), AppError> {
-    if let Some(policy) = policy {
-        policy.validate_request()?;
-        if !intent.semantic() || local || !configured {
-            return Err(AppError::usage(
-                "shared vector overrides require related-discussion search against a configured shared index",
-            ));
+        let server = required_shared(configuration)?;
+        let intent = intent.unwrap_or(configuration.views.query.intent);
+        configuration.views.query.resolve(*limit, *offset, *unit)?;
+        resolve(query, intent, (**filters).clone(), &server.node_id)?;
+        resolve_fusion(*fusion, intent, configuration.views.query.fusion)?;
+        resolve_ranking(*ranking, intent, configuration.views.query.ranking)?;
+        validate_vector_search(*vector_search, intent)?;
+        if intent.semantic() {
+            shared::require_dense(server).await?;
         }
     }
     Ok(())
@@ -124,19 +76,27 @@ pub(super) fn resolve_ranking(
     Ok(ranking.unwrap_or(default))
 }
 
+fn validate_vector_search(
+    policy: Option<crate::views::vector::Search>,
+    intent: crate::views::exact::Intent,
+) -> Result<(), AppError> {
+    if let Some(policy) = policy {
+        if !intent.semantic() {
+            return Err(AppError::usage(
+                "vector search overrides require related-discussion intent",
+            ));
+        }
+        policy.validate_request()?;
+    }
+    Ok(())
+}
+
 pub(super) fn resolve(
     query: &str,
     intent: crate::views::exact::Intent,
     filters: crate::search_filter::Selection,
-    shared: bool,
-    local: bool,
     node: &str,
 ) -> Result<crate::search_filter::Scope, AppError> {
-    if shared && local {
-        return Err(AppError::usage(
-            "local and shared search are mutually exclusive",
-        ));
-    }
     match intent {
         crate::views::exact::Intent::RelatedDiscussion => crate::search_query::validate(query)?,
         crate::views::exact::Intent::ExactMention if crate::views::exact::literal(query) => {
@@ -147,472 +107,165 @@ pub(super) fn resolve(
     filters.resolve(node)
 }
 
+#[tracing::instrument(name = "search", skip_all)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one search pipeline with shared paging and output policy"
+)]
 pub(super) async fn run(
     configuration: &ResolvedConfig,
-    database: &Path,
     models: &Path,
     input: Input,
 ) -> Result<SearchResponse, AppError> {
-    let vector_override = input.shared_vector_search;
-    let shared_only = input.shared;
-    let local = !shared_only
-        && (input.filters.node.is_empty()
-            || input
-                .filters
-                .node
-                .iter()
-                .any(|id| id == node(configuration)));
-    let providers = configuration
-        .providers
-        .keys()
-        .copied()
-        .filter(|provider| {
-            input.filters.provider.is_empty() || input.filters.provider.contains(provider)
-        })
-        .collect::<Vec<_>>();
-    let sort = input.filters.sort;
-    let (page, _) = configuration
+    let server = required_shared(configuration)?;
+    let intent = input.intent.unwrap_or(configuration.views.query.intent);
+    let (page, unit) = configuration
         .views
         .query
         .resolve(input.limit, input.offset, input.unit)?;
-    let policy = if input.diagnostics {
-        let fusion = resolve_fusion(
-            input.fusion,
-            input.intent.unwrap_or(configuration.views.query.intent),
-            configuration.views.query.fusion,
-        )?;
-        let scope = if input.shared {
-            crate::views::diagnostics::Scope::Shared
-        } else if input.local || configuration.shared.is_none() {
-            crate::views::diagnostics::Scope::Local
-        } else {
-            crate::views::diagnostics::Scope::Combined
-        };
-        let ranking = resolve_ranking(
-            input.ranking,
-            input.intent.unwrap_or(configuration.views.query.intent),
-            configuration.views.query.ranking,
-        )?;
-        Some((fusion, scope, ranking, input.filters.fields()))
-    } else {
-        None
-    };
-    let retry = offline::Retry::new(&input, configuration);
-    let mut response = match run_inner(configuration, database, models, input).await {
-        Err(error) if !shared_only && error.error.kind == crate::ErrorKind::QdrantUnavailable => {
-            // A word search scans the saved history instead; search by
-            // meaning still fails closed, and says what stays readable.
-            match retry {
-                Some(retry) => offline::search(configuration, database, retry).await?,
-                None => {
-                    return Err(super::inspection::qdrant_unavailable(
-                        configuration,
-                        database,
-                        error,
-                        "search again",
-                    )
-                    .await);
-                }
-            }
+    let mut options = crate::views::config::Options::new(unit);
+    options.fusion = resolve_fusion(input.fusion, intent, configuration.views.query.fusion)?;
+    options.ranking = resolve_ranking(input.ranking, intent, configuration.views.query.ranking)?;
+    validate_vector_search(input.vector_search, intent)?;
+    options.vector_search = input.vector_search;
+    options.output_redaction = configuration.redaction.output();
+    let fields = input.filters.fields();
+    let sort = input.filters.sort;
+    let filters = resolve(&input.query, intent, input.filters, &server.node_id)?;
+    let literal = (intent == crate::views::exact::Intent::ExactMention
+        && crate::views::exact::literal(&input.query))
+    .then(|| crate::views::exact::Literal::with_mode(&input.query, filters.match_mode))
+    .transpose()?;
+    let (hits, context_error) = match intent {
+        crate::views::exact::Intent::RelatedDiscussion => {
+            let outcome = shared::search(
+                server,
+                &configuration.reranking,
+                models,
+                &input.query,
+                options,
+                &filters,
+            )
+            .await?;
+            (outcome.hits, outcome.context_error)
         }
-        result => result?,
+        crate::views::exact::Intent::ExactMention if literal.is_some() => {
+            let hits = shared::search_exact(
+                server,
+                &input.query,
+                unit,
+                &filters,
+                options.output_redaction,
+            )
+            .await?;
+            (hits, None)
+        }
+        crate::views::exact::Intent::ExactMention => {
+            let hits = shared::search_lexical(server, &input.query, options, &filters).await?;
+            (hits, None)
+        }
     };
-    if local && configuration.views.query.freshness_warnings {
-        let database = database.to_path_buf();
-        response.freshness_warnings =
-            crate::blocking(move || Ok(freshness::scan_warnings(&database, &providers))).await?;
+    let collected = match literal {
+        Some(literal) => crate::search_results::collect_exact(
+            hits,
+            unit,
+            filters.subagents,
+            page,
+            &literal,
+            options.output_redaction,
+        ),
+        None => crate::search_results::collect(
+            hits,
+            unit,
+            filters.subagents,
+            page,
+            &input.query,
+            options.output_redaction,
+        ),
+    };
+    let mut response = SearchResponse {
+        query: input.query,
+        intent,
+        realized_mode: if intent.semantic() {
+            SearchMode::Hybrid
+        } else {
+            SearchMode::Lexical
+        },
+        unit,
+        results: collected.results,
+        next_offset: collected.next_offset,
+        shared: true,
+        shared_error: None,
+        shared_context_error: context_error,
+        diagnostics: None,
+        notice: None,
+        freshness_warnings: warnings::read(configuration, &filters.filter).await,
+    };
+    if page.offset == 0 {
+        response.notice = notice::empty_notice(&response);
     }
-    if page.offset == 0 && response.notice.is_none() {
-        response.notice = empty_notice(&response, configuration, local);
-    }
-    // Only the page's results are reordered: pages still partition the
-    // relevance ranking, so paging never skips or repeats a result.
     if sort == crate::search_filter::Sort::Recent {
         response.results.newest_first();
     }
-    crate::search_results::lookup::attach(
-        &mut response.results,
-        node(configuration),
-        response.shared,
-        shared_only,
-    );
-    if let Some((fusion, scope, ranking, filter_fields)) = policy {
-        response.diagnostics = Some(crate::views::diagnostics::Diagnostics::new(
-            &response, scope, page, fusion, ranking,
-        ));
-        if let Some(diagnostics) = &mut response.diagnostics {
-            diagnostics.shared_vector_override = vector_override;
-            diagnostics.filter_fields = filter_fields;
-        }
+    crate::search_results::lookup::attach(&mut response.results, &server.node_id, true, true);
+    if input.diagnostics {
+        let mut diagnostics = crate::views::diagnostics::Diagnostics::new(
+            &response,
+            crate::views::diagnostics::Scope::Shared,
+            page,
+            options.fusion,
+            options.ranking,
+        );
+        diagnostics.filter_fields = fields;
+        diagnostics.vector_override = input.vector_search;
+        response.diagnostics = Some(diagnostics);
     }
     Ok(response)
 }
 
-#[tracing::instrument(name = "search", skip_all)]
-async fn run_inner(
+pub(super) async fn live(
     configuration: &ResolvedConfig,
-    database: &Path,
-    models: &Path,
-    input: Input,
+    query: String,
+    limit: Option<usize>,
+    selection: crate::search_filter::Selection,
 ) -> Result<SearchResponse, AppError> {
-    let Input {
-        shared_vector_search,
-        query,
-        intent,
-        limit,
-        offset,
-        unit,
-        fusion,
-        ranking,
-        diagnostics: _,
-        filters,
-        shared: use_shared,
-        local: use_local,
-    } = input;
-    let (page, unit) = configuration.views.query.resolve(limit, offset, unit)?;
+    let server = required_shared(configuration)?;
+    let limit = limit.unwrap_or(8);
+    if !(1..=20).contains(&limit) {
+        return Err(AppError::usage("live search returns 1 to 20 results"));
+    }
+    let (page, unit) = configuration.views.query.resolve(
+        Some(limit),
+        0,
+        Some(crate::search_results::SearchUnit::Chats),
+    )?;
     let mut options = crate::views::config::Options::new(unit);
-    let intent = intent.unwrap_or(configuration.views.query.intent);
-    validate_vector(
-        shared_vector_search,
-        intent,
-        use_local,
-        configuration.shared.is_some(),
-    )?;
-    options.shared_vector_search = shared_vector_search;
-    if !use_shared {
-        configuration.views.build.require_intent(intent)?;
-    }
-    options.fusion = resolve_fusion(fusion, intent, configuration.views.query.fusion)?;
-    options.ranking = resolve_ranking(ranking, intent, configuration.views.query.ranking)?;
     options.output_redaction = configuration.redaction.output();
-    let filters = resolve(
-        &query,
-        intent,
-        filters,
-        use_shared,
-        use_local,
-        node(configuration),
-    )?;
-    let output = options.output_redaction;
-    if intent == crate::views::exact::Intent::ExactMention && !crate::views::exact::literal(&query)
-    {
-        let scope = (configuration, database, use_shared, use_local);
-        return lexical(scope, query, (options, page), &filters).await;
-    }
-    if intent == crate::views::exact::Intent::ExactMention {
-        let literal = crate::views::exact::Literal::with_mode(&query, filters.match_mode)?;
-        if use_shared || (!use_local && configuration.shared.is_some()) {
-            return shared_exact(
-                configuration,
-                (!use_shared).then_some(database),
-                &literal,
-                query,
-                (page, unit),
-                &filters,
-                output,
-            )
-            .await;
-        }
-        return local_exact(
-            database,
-            configuration,
-            &literal,
-            query,
-            (page, unit),
-            &filters,
-            output,
-        )
-        .await;
-    }
-    if use_shared || (!use_local && configuration.shared.is_some()) {
-        shared_hybrid(
-            configuration,
-            (!use_shared).then_some(database),
-            models,
-            query,
-            (options, page),
-            &filters,
-            use_shared,
-        )
-        .await
-    } else {
-        local_search(
-            database,
-            models,
-            configuration,
-            query,
-            (options, page),
-            &filters,
-        )
-        .await
-    }
-}
-
-async fn shared_hybrid(
-    configuration: &ResolvedConfig,
-    database: Option<&Path>,
-    models: &Path,
-    query: String,
-    (options, page): (crate::views::config::Options, crate::search_results::Page),
-    filters: &crate::search_filter::Scope,
-    shared_only: bool,
-) -> Result<SearchResponse, AppError> {
-    let unit = options.unit;
-    let shared::SearchOutcome {
-        hits: results,
-        retrieval,
-        context_error,
-    } = shared::search(
-        required_shared(configuration)?,
-        database.map(|database| (database, configuration)),
-        &configuration.reranking,
-        models,
-        &query,
-        options,
-        filters,
-    )
-    .await?;
-    let shared_error = retrieval.into_error();
-    let (subagents, output) = (filters.subagents, options.output_redaction);
-    let collected = crate::search_results::collect(results, unit, subagents, page, &query, output);
-    Ok(SearchResponse {
-        freshness_warnings: Vec::new(),
-        notice: None,
-        diagnostics: None,
-        intent: crate::views::exact::Intent::RelatedDiscussion,
-        realized_mode: search_mode(shared_error.is_some(), shared_only),
+    options.fusion = configuration.views.query.fusion;
+    let filters = selection.resolve(&server.node_id)?;
+    let hits = shared::search_typing(server, &query, options, &filters).await?;
+    let collected = crate::search_results::collect(
+        hits,
         unit,
-        results: collected.results,
-        next_offset: collected.next_offset,
-        query,
-        shared: shared_error.is_none(),
-        shared_error,
-        shared_context_error: context_error,
-    })
-}
-
-/// Shared, or combined when `database` is local, model-free literal search.
-async fn shared_exact(
-    configuration: &ResolvedConfig,
-    database: Option<&Path>,
-    literal: &crate::views::exact::Literal,
-    query: String,
-    (page, unit): (
-        crate::search_results::Page,
-        crate::search_results::SearchUnit,
-    ),
-    filters: &crate::search_filter::Scope,
-    output: crate::redaction::Policy,
-) -> Result<SearchResponse, AppError> {
-    let (hits, shared_error) = shared::search_exact(
-        required_shared(configuration)?,
-        database.map(|database| (database, configuration)),
+        filters.subagents,
+        page,
         &query,
-        unit,
-        filters,
-        output,
-    )
-    .await?;
-    let collected =
-        crate::search_results::collect_exact(hits, unit, filters.subagents, page, literal, output);
-    Ok(SearchResponse {
-        notice: None,
-        freshness_warnings: Vec::new(),
-        diagnostics: None,
-        intent: crate::views::exact::Intent::ExactMention,
-        realized_mode: exact_mode(shared_error.is_some(), database.is_none()),
-        unit,
-        results: collected.results,
-        next_offset: collected.next_offset,
-        query,
-        shared: shared_error.is_none(),
-        shared_error,
-        shared_context_error: None,
-    })
-}
-
-async fn local_exact(
-    database: &Path,
-    configuration: &ResolvedConfig,
-    literal: &crate::views::exact::Literal,
-    query: String,
-    (page, unit): (
-        crate::search_results::Page,
-        crate::search_results::SearchUnit,
-    ),
-    filters: &crate::search_filter::Scope,
-    output: crate::redaction::Policy,
-) -> Result<SearchResponse, AppError> {
-    let local = crate::views::local::Local::open_words_current(database, configuration).await?;
-    let input = local_request(
-        &local,
-        &query,
-        unit,
-        filters,
-        crate::views::exact::Intent::ExactMention,
-        vec![],
+        options.output_redaction,
     );
-    let mut hits = local.candidates(input).await?.lexical;
-    for hit in &mut hits {
-        hit.node_id = None;
-    }
-    let hits = crate::views::exact::rank(hits, unit);
-    let collected =
-        crate::search_results::collect_exact(hits, unit, filters.subagents, page, literal, output);
-    Ok(SearchResponse {
-        notice: None,
-        freshness_warnings: Vec::new(),
-        diagnostics: None,
+    let mut response = SearchResponse {
+        query,
         intent: crate::views::exact::Intent::ExactMention,
         realized_mode: SearchMode::Lexical,
         unit,
         results: collected.results,
         next_offset: collected.next_offset,
-        query,
-        shared: false,
+        shared: true,
         shared_error: None,
         shared_context_error: None,
-    })
-}
-
-#[tracing::instrument(name = "local_search", skip_all)]
-async fn local_search(
-    database_path: &Path,
-    models_dir: &Path,
-    configuration: &ResolvedConfig,
-    query: String,
-    (options, page): (crate::views::config::Options, crate::search_results::Page),
-    filters: &crate::search_filter::Scope,
-) -> Result<SearchResponse, AppError> {
-    let models =
-        Models::new(models_dir.to_path_buf()).with_reranking(configuration.reranking.clone());
-    // Check assets/configuration before database or backend access, but defer
-    // loading models and inference until gold has passed its freshness guard.
-    let models = crate::blocking(move || {
-        models.require_installed()?;
-        Ok(models)
-    })
-    .await?;
-    let local = crate::views::local::Local::open_current(database_path, configuration).await?;
-    let text = query.clone();
-    // A fresh process spends this time loading models; the matching
-    // vocabulary is the other slow read, and needs no model.
-    let probe = local_request(
-        &local,
-        &query,
-        options.unit,
-        filters,
-        crate::views::exact::Intent::RelatedDiscussion,
-        Vec::new(),
-    );
-    let (loaded, ()) = tokio::join!(
-        crate::blocking(move || {
-            let mut backend = models
-                .load_search(options.ranking)?
-                .ok_or_else(AppError::models_missing)?;
-            let vector = semantic::shared_query_vector(&mut backend, &text)?;
-            Ok((backend, vector))
-        }),
-        local.warm_matching(&probe),
-    );
-    let (backend, vector) = loaded?;
-    let input = local_request(
-        &local,
-        &query,
-        options.unit,
-        filters,
-        crate::views::exact::Intent::RelatedDiscussion,
-        vector,
-    );
-    let mut candidates = local.candidates(input).await?;
-    for hit in candidates
-        .lexical
-        .iter_mut()
-        .chain(&mut candidates.semantic)
-    {
-        hit.node_id = None;
-    }
-    let database = database_path.to_path_buf();
-    let text = query.clone();
-    let (backend, ranked) = crate::blocking(move || {
-        let storage =
-            Storage::open_silver(&database)?.with_output_redaction(options.output_redaction);
-        let ranked = semantic::finish_hybrid(
-            &storage,
-            &text,
-            options,
-            candidates.lexical,
-            candidates.semantic,
-        )?;
-        Ok((backend, ranked))
-    })
-    .await?;
-    let results = crate::search_ranking::finish(backend, ranked).await?;
-    let (unit, subagents, output) = (options.unit, filters.subagents, options.output_redaction);
-    let collected = crate::search_results::collect(results, unit, subagents, page, &query, output);
-    Ok(SearchResponse {
-        notice: None,
-        freshness_warnings: Vec::new(),
         diagnostics: None,
-        intent: crate::views::exact::Intent::RelatedDiscussion,
-        realized_mode: SearchMode::Hybrid,
-        unit: options.unit,
-        results: collected.results,
-        next_offset: collected.next_offset,
-        query,
-        shared: false,
-        shared_error: None,
-        shared_context_error: None,
-    })
-}
-
-fn local_request(
-    local: &crate::views::local::Local,
-    query: &str,
-    unit: crate::search_results::SearchUnit,
-    filters: &crate::search_filter::Scope,
-    intent: crate::views::exact::Intent,
-    vector: Vec<f64>,
-) -> crate::views::retrieval::Search {
-    crate::views::retrieval::Search {
-        query: query.into(),
-        unit,
-        intent,
-        vector,
-        generation: local.scope.generation.clone(),
-        match_mode: filters.match_mode,
-        vector_policy: None,
-        provider: None,
-        days: None,
-        exclude_self: false,
-        filter: Some(filters.filter.clone()),
-    }
-}
-
-/// This node's ID, or `local` without a shared configuration.
-fn node(configuration: &ResolvedConfig) -> &str {
-    configuration
-        .shared
-        .as_ref()
-        .map_or("local", |c| c.node_id.as_str())
-}
-
-fn exact_mode(failed: bool, shared_only: bool) -> SearchMode {
-    if failed {
-        SearchMode::LocalLexical
-    } else if shared_only {
-        SearchMode::Lexical
-    } else {
-        SearchMode::MergedLexical
-    }
-}
-
-fn search_mode(failed: bool, shared_only: bool) -> SearchMode {
-    if failed {
-        SearchMode::LocalHybrid
-    } else if shared_only {
-        SearchMode::Hybrid
-    } else {
-        SearchMode::MergedHybrid
-    }
+        notice: None,
+        freshness_warnings: warnings::read(configuration, &filters.filter).await,
+    };
+    crate::search_results::lookup::attach(&mut response.results, &server.node_id, true, true);
+    Ok(response)
 }

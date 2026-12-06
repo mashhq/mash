@@ -1,39 +1,30 @@
 use super::*;
 
 #[test]
-fn runtime_schema_evidence_is_optional_for_old_records() {
+fn runtime_inventory_is_scoped_by_configuration_path() {
     let root = tempfile::tempdir().unwrap();
     let executable = root.path().join("mash");
     std::fs::write(&executable, "fixture").unwrap();
     let paths = Paths {
-        db: Some(root.path().join("index.sqlite3")),
+        config: Some(root.path().join("node.toml")),
         ..Paths::default()
     };
     let _lease = Lease::fixture(&paths, &executable);
-    assert_eq!(
-        inspect(&paths).processes[0].schema_version,
-        Some(crate::storage::schema::SCHEMA_VERSION)
-    );
-    let path = std::fs::read_dir(directory(&paths).unwrap())
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .find(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "json")
-        })
-        .unwrap();
-    let mut record: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    record.as_object_mut().unwrap().remove("schema_version");
-    std::fs::write(&path, serde_json::to_vec(&record).unwrap()).unwrap();
     let inventory = inspect(&paths);
     assert!(inventory.complete);
-    assert_eq!(inventory.processes[0].schema_version, None);
+    assert_eq!(inventory.processes.len(), 1);
+    let other = Paths {
+        config: Some(root.path().join("other.toml")),
+        ..Paths::default()
+    };
+    assert!(inspect(&other).processes.is_empty());
+    let encoded = serde_json::to_value(inventory).unwrap();
+    assert!(encoded["processes"][0].get("schema_version").is_none());
 }
 
 #[cfg(unix)]
 #[test]
-fn runtime_inventory_is_unverified_when_its_relative_database_cannot_be_resolved() {
+fn runtime_inventory_is_unverified_when_its_relative_configuration_cannot_be_resolved() {
     const CHILD: &str = "MASH_TEST_RUNTIME_DELETED_CWD";
     if std::env::var_os(CHILD).is_some() {
         let root = tempfile::tempdir().unwrap();
@@ -42,7 +33,7 @@ fn runtime_inventory_is_unverified_when_its_relative_database_cannot_be_resolved
         std::env::set_current_dir(&cwd).unwrap();
         std::fs::remove_dir(cwd).unwrap();
         let report = inspect(&Paths {
-            db: Some("relative.sqlite3".into()),
+            config: Some("relative.toml".into()),
             ..Paths::default()
         });
         std::env::set_current_dir(root.path()).unwrap();
@@ -51,7 +42,7 @@ fn runtime_inventory_is_unverified_when_its_relative_database_cannot_be_resolved
         return;
     }
     let output = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "runtime::tests::runtime_inventory_is_unverified_when_its_relative_database_cannot_be_resolved", "--nocapture"])
+        .args(["--exact", "runtime::tests::runtime_inventory_is_unverified_when_its_relative_configuration_cannot_be_resolved", "--nocapture"])
         .env(CHILD, "1")
         .output().unwrap();
     assert!(
@@ -67,7 +58,7 @@ fn runtime_admission_and_inventory_follow_executable_replacement() {
     let executable = root.path().join("mash");
     std::fs::write(&executable, "old").unwrap();
     let paths = Paths {
-        db: Some(root.path().join("index.sqlite3")),
+        config: Some(root.path().join("node.toml")),
         ..Paths::default()
     };
     let lease = Lease::fixture(&paths, &executable);
@@ -101,7 +92,7 @@ fn runtime_checks_invocation_symlink_and_in_place_changes() {
     std::fs::write(&new, "replacement").unwrap();
     std::os::unix::fs::symlink(&old, &executable).unwrap();
     let paths = Paths {
-        db: Some(root.path().join("index.sqlite3")),
+        config: Some(root.path().join("node.toml")),
         ..Paths::default()
     };
     let lease = Lease::fixture(&paths, &executable);
@@ -119,7 +110,7 @@ fn runtime_checks_invocation_symlink_and_in_place_changes() {
 fn runtime_inventory_ignores_abandoned_records_and_reports_unverifiable_evidence() {
     let root = tempfile::tempdir().unwrap();
     let paths = Paths {
-        db: Some(root.path().join("absent/index.sqlite3")),
+        config: Some(root.path().join("absent/node.toml")),
         ..Paths::default()
     };
     assert!(inspect(&paths).complete);
@@ -128,8 +119,9 @@ fn runtime_inventory_ignores_abandoned_records_and_reports_unverifiable_evidence
     std::fs::create_dir(&directory).unwrap();
     let malformed = directory.join("malformed");
     std::fs::write(&malformed, "not-json").unwrap();
+    assert!(!inspect_directory(&directory).complete);
+    let locked = File::create(malformed.with_extension("lock")).unwrap();
     assert!(inspect_directory(&directory).complete);
-    let locked = File::open(&malformed).unwrap();
     locked.try_lock().unwrap();
     assert!(!inspect_directory(&directory).complete);
     drop(locked);
@@ -154,7 +146,7 @@ fn runtime_inventory_distinguishes_a_different_unchanged_build_from_replacement(
     let executable = root.path().join("old-release");
     std::fs::write(&executable, "running").unwrap();
     let paths = Paths {
-        db: Some(root.path().join("index.sqlite3")),
+        config: Some(root.path().join("node.toml")),
         ..Paths::default()
     };
     let mut lease = Lease::fixture(&paths, &executable);

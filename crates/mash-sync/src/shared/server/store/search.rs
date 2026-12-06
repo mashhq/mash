@@ -4,8 +4,8 @@
 //! when the query could read its documents.
 use super::{Identity, Store, fan_out};
 use crate::AppError;
+use crate::history;
 use crate::shared::protocol;
-use crate::shared::silver_store;
 use crate::views::qdrant as qdrant_index;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,6 +16,27 @@ struct Searchable {
 }
 
 impl Store {
+    pub async fn search_typing(
+        &self,
+        identity: &Identity,
+        input: protocol::Search,
+    ) -> Result<protocol::Candidates, AppError> {
+        qdrant_index::validate_search(&input, identity)?;
+        self.views.views_configuration(identity).await?;
+        let searchable = self.searchable_nodes(identity, &input, false).await?;
+        if !searchable.initialized && !input.exclude_self {
+            return Err(AppError::shared(
+                "search index has not been initialized; run mash index",
+            ));
+        }
+        let mut candidates = self
+            .views
+            .search_typing(identity, &input, &searchable.nodes)
+            .await?;
+        self.hydrate(identity, &mut candidates).await?;
+        Ok(candidates)
+    }
+
     /// Searchable nodes. Lexical documents survive recipe and model changes;
     /// related-discussion search fails closed while any searched node's dense
     /// views are incompatible, instead of silently omitting that node. A node
@@ -37,6 +58,9 @@ impl Store {
             .into_keys()
             .filter(|node_id| !(input.exclude_self && node_id == &identity.node_id))
             .collect::<Vec<_>>();
+        // A compatible collection can answer an empty canonical history before
+        // this group has committed its first source.
+        let empty_history = nodes.is_empty();
         let checked = fan_out(nodes, |node_id| {
             let node = Identity {
                 node_id: node_id.clone(),
@@ -52,14 +76,14 @@ impl Store {
                 };
                 if dense && searched && !views.searchable(&self.views, &node) {
                     return Err(AppError::shared(
-                        "shared views are stale, incomplete or incompatible; republish from nodes or restart the API with --replay-views",
+                        "the search index is stale, incomplete or incompatible; restart mash-server with --replay-views to rebuild it from retained history",
                     ));
                 }
                 Ok(Some((node_id, searched)))
             }
         })
         .await?;
-        let initialized = checked.iter().any(Option::is_some);
+        let initialized = empty_history || checked.iter().any(Option::is_some);
         Ok(Searchable {
             nodes: checked
                 .into_iter()
@@ -81,7 +105,7 @@ impl Store {
         let searchable = self.searchable_nodes(identity, &input, !exact).await?;
         if !searchable.initialized && exact && !input.exclude_self {
             return Err(AppError::shared(
-                "shared lexical index has not been initialized; run mash index",
+                "the word-search index has not been initialized; run mash index",
             ));
         }
         let mut candidates = self
@@ -99,7 +123,6 @@ impl Store {
         identity: &Identity,
         candidates: &mut protocol::Candidates,
     ) -> Result<(), AppError> {
-        use crate::storage::{chat_facts, turns};
         let mut wanted = BTreeMap::<String, BTreeSet<_>>::new();
         for hit in candidates.lexical.iter().chain(&candidates.semantic) {
             if let Some(node) = &hit.node_id {
@@ -111,23 +134,32 @@ impl Store {
             }
         }
         let found = fan_out(wanted, |(node, messages)| async move {
-            let scope = silver_store::node_identity(&identity.group_id, &node);
-            let rows = self
-                .read(&scope, move |connection| {
-                    let mut chats = BTreeMap::new();
-                    messages
-                        .into_iter()
-                        .map(|(id, provider, chat)| {
-                            let turn = turns::message_turn(connection, provider, &chat, &id)?;
-                            if !chats.contains_key(&chat) {
-                                let facts = chat_facts::read(connection, provider, &chat)?;
-                                chats.insert(chat.clone(), facts);
-                            }
-                            Ok((id, (turn, chats.get(&chat).cloned().flatten())))
-                        })
-                        .collect::<Result<BTreeMap<_, _>, AppError>>()
-                })
-                .await?;
+            let scope = history::node_identity(&identity.group_id, &node);
+            let indexed = self.views.node_views(&scope).await?;
+            let ids = messages
+                .iter()
+                .map(|(id, _, _)| id.clone())
+                .collect::<Vec<_>>();
+            let mut facts = self.history.search_facts(&scope, &ids).await?;
+            let mut rows = BTreeMap::new();
+            for (id, provider, chat) in messages {
+                let Some(fact) = facts.remove(&id) else {
+                    continue;
+                };
+                let current = indexed
+                    .as_ref()
+                    .and_then(|views| views.projections.get(&chat))
+                    .is_some_and(|projection| projection.fingerprint == fact.fingerprint);
+                if !current {
+                    continue;
+                }
+                if fact.chat.provider != provider || fact.chat.chat_id != chat {
+                    return Err(AppError::database_data(
+                        "search identity disagrees with history",
+                    ));
+                }
+                rows.insert(id, (fact.turn_id, fact.chat.metadata));
+            }
             Ok::<_, AppError>((node, rows))
         })
         .await?
@@ -137,22 +169,22 @@ impl Store {
                 .map(move |(id, row)| ((node.clone(), id), row))
         })
         .collect::<BTreeMap<_, _>>();
-        for hit in candidates
-            .lexical
-            .iter_mut()
-            .chain(&mut candidates.semantic)
-        {
-            if let Some(node) = &hit.node_id {
-                let (turn, facts) = found
-                    .get(&(node.clone(), hit.id.clone()))
-                    .cloned()
-                    .unwrap_or_default();
-                hit.turn_id = turn;
-                if let Some(facts) = facts {
-                    facts.apply(hit);
-                }
-            }
+        for hits in [&mut candidates.lexical, &mut candidates.semantic] {
+            hits.retain_mut(|hit| {
+                let Some(node) = &hit.node_id else {
+                    return false;
+                };
+                let Some((turn, facts)) = found.get(&(node.clone(), hit.id.clone())) else {
+                    return false;
+                };
+                hit.turn_id.clone_from(turn);
+                hit.metadata.clone_from(facts);
+                true
+            });
         }
+        candidates.documents.retain(|document| {
+            found.contains_key(&(document.node_id.clone(), document.id.clone()))
+        });
         Ok(())
     }
 }

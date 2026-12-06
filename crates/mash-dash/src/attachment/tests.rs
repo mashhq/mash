@@ -1,3 +1,4 @@
+use axum::response::IntoResponse;
 use mash_app::attachments::{Availability, Metadata};
 
 const PNG: &[u8] = &[137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13];
@@ -30,13 +31,9 @@ fn kept(n: u8, name: &str, media_type: &str, bytes: &[u8]) -> Metadata {
 /// One message with a retained image, text file, SVG and PDF, attachments
 /// the configuration did not allow or found too large, and one whose
 /// retained file has gone.
-fn fixture() -> (tempfile::TempDir, crate::core::Paths) {
+async fn fixture() -> (tempfile::TempDir, crate::core::Paths) {
     let directory = tempfile::tempdir().unwrap();
-    let config = directory.path().join("config.toml");
-    std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
-    let database = directory.path().join("index.sqlite3");
-    drop(crate::storage::Storage::open(&database).unwrap());
-    let attachments = vec![
+    let attachments = [
         kept(1, "screenshot.png", "image/png", PNG),
         kept(2, "notes \u{e9}t\u{e9}.txt", "text/plain", NOTES),
         kept(3, "drawing.svg", "image/svg+xml", SVG),
@@ -61,28 +58,22 @@ fn fixture() -> (tempfile::TempDir, crate::core::Paths) {
             redacted: false,
         },
     ];
-    let root = mash_app::attachments::directory(&database);
-    std::fs::create_dir_all(&root).unwrap();
-    for bytes in [PNG, NOTES, SVG, PDF] {
-        std::fs::write(root.join(digest(bytes)), bytes).unwrap();
-    }
-    let connection = rusqlite::Connection::open(&database).unwrap();
-    crate::storage::packed::register(&connection).unwrap();
-    connection
-        .execute_batch("INSERT INTO chats(id,provider) VALUES('chat','claude-code');")
-        .unwrap();
-    connection
-        .execute(
-            "INSERT INTO messages(id,chat_id,ordinal,role,content_packed,attachments) VALUES('message','chat',0,'user','Look at these',?1)",
-            [serde_json::to_string(&attachments).unwrap()],
-        )
-        .unwrap();
-    drop(connection);
-    let paths = crate::core::Paths {
-        config: Some(config),
-        db: Some(database),
-        models_dir: None,
-    };
+    let service = axum::Router::new().route("/v1/attachment", axum::routing::post(
+        move |axum::Json(input): axum::Json<mash_app::attachments::Request>| {
+            let attachment = attachments.iter().find(|attachment| Some(&attachment.id) == input.attachment_id.as_ref()).cloned();
+            async move {
+                let content = [(1, PNG), (2, NOTES), (3, SVG), (6, PDF)].into_iter().find(|(number, _)| Some(id(*number)) == input.attachment_id);
+                if input.node_id != "local" || input.message_id != "message" || content.is_none() {
+                    return (axum::http::StatusCode::NOT_FOUND, axum::Json(serde_json::json!({"error":{"kind":"not-found","message":"Attachment bytes unavailable","retryable":false}}))).into_response();
+                }
+                let (_, bytes) = content.unwrap();
+                let attachment = attachment.unwrap();
+                let data = mash_app::attachments::encode_retained(&attachment, bytes.to_vec()).unwrap();
+                axum::Json(mash_app::attachments::Retrieved { message_id: input.message_id, attachment, data }).into_response()
+            }
+        }
+    ));
+    let paths = crate::tests::service::serve(directory.path(), service).await;
     (directory, paths)
 }
 
@@ -98,10 +89,9 @@ async fn serve(
         hosts: crate::allowed_hosts(address),
         loopback: true,
         access: crate::access::Access::new(token),
-        shared_only: false,
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
         services: crate::services::Services::load(None).unwrap(),
-        live: crate::live::Live::new(None, None),
+        live: crate::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -117,7 +107,7 @@ fn header<'r>(response: &'r reqwest::Response, name: &str) -> &'r str {
 
 #[tokio::test]
 async fn an_image_is_served_inline_and_kept_by_its_digest() {
-    let (_directory, paths) = fixture();
+    let (_directory, paths) = fixture().await;
     let (address, server) = serve(paths, None).await;
     let client = reqwest::Client::new();
     let url = format!(
@@ -180,7 +170,7 @@ async fn an_image_is_served_inline_and_kept_by_its_digest() {
 
 #[tokio::test]
 async fn other_files_are_downloads_with_their_text_redacted() {
-    let (_directory, paths) = fixture();
+    let (_directory, paths) = fixture().await;
     let (address, server) = serve(paths, None).await;
     let client = reqwest::Client::new();
     let get = |n: u8| {
@@ -229,7 +219,7 @@ async fn other_files_are_downloads_with_their_text_redacted() {
 
 #[tokio::test]
 async fn attachments_without_bytes_are_refused_as_errors() {
-    let (_directory, paths) = fixture();
+    let (_directory, paths) = fixture().await;
     let (address, server) = serve(paths, None).await;
     let client = reqwest::Client::new();
     for (message, attachment) in [
@@ -261,7 +251,7 @@ async fn attachments_without_bytes_are_refused_as_errors() {
 
 #[tokio::test]
 async fn attachments_need_the_same_sign_in_as_the_chat() {
-    let (_directory, paths) = fixture();
+    let (_directory, paths) = fixture().await;
     let (address, server) = serve(paths, Some("0123456789abcdef0123456789abcdef")).await;
     let response = reqwest::Client::new()
         .get(format!(
@@ -273,41 +263,4 @@ async fn attachments_need_the_same_sign_in_as_the_chat() {
         .unwrap();
     assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
     server.abort();
-}
-
-#[test]
-fn a_peer_answer_keeps_only_headers_this_dashboard_would_send() {
-    let mut from = reqwest::header::HeaderMap::new();
-    from.insert("content-type", "text/html".parse().unwrap());
-    from.insert("content-disposition", "inline".parse().unwrap());
-    from.insert("cache-control", "public, max-age=99".parse().unwrap());
-    from.insert("etag", "\"not a digest\"".parse().unwrap());
-    let page = super::relay(&from, b"<script>".to_vec());
-    assert_eq!(page.headers()["content-type"], "text/html");
-    assert_eq!(page.headers()["content-disposition"], "attachment");
-    assert_eq!(page.headers()["cache-control"], "private, no-cache");
-    assert!(page.headers().get("etag").is_none());
-
-    let tag = format!("\"{}\"", digest(PNG));
-    from.insert("content-type", "image/png".parse().unwrap());
-    from.insert("cache-control", super::KEPT.parse().unwrap());
-    from.insert("etag", tag.parse().unwrap());
-    let image = super::relay(&from, PNG.to_vec());
-    assert_eq!(image.headers()["content-disposition"], "inline");
-    assert_eq!(image.headers()["cache-control"], super::KEPT);
-    assert_eq!(image.headers()["etag"], tag.as_str());
-
-    // A peer that served the picture as a download keeps it one, under the
-    // name the peer gave it, sanitised again here.
-    let named = "attachment; filename=\"r_sum_.png\"; filename*=UTF-8''r%C3%A9sum%C3%A9.png";
-    from.insert("content-disposition", named.parse().unwrap());
-    let saved = super::relay(&from, PNG.to_vec());
-    assert_eq!(saved.headers()["content-disposition"], named);
-    // A malformed name gives none rather than a wrong one.
-    from.insert(
-        "content-disposition",
-        "attachment; filename*=UTF-8''bad%G1".parse().unwrap(),
-    );
-    let unnamed = super::relay(&from, PNG.to_vec());
-    assert_eq!(unnamed.headers()["content-disposition"], "attachment");
 }

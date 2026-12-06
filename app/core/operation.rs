@@ -23,15 +23,10 @@ impl Operation {
             Self::Status { .. } | Self::Installation { .. } => "status",
             Self::Doctor => "doctor",
             Self::Forget { .. } => "forget",
-            Self::AnalyticsSource { .. }
-            | Self::Analytics(_)
-            | Self::QuerySilver { .. }
-            | Self::QueryStructured { .. }
-            | Self::QueryShared { .. } => "query",
+            Self::Analytics(_) | Self::Query { .. } => "query",
             Self::ModelsInstall => "models_install",
             Self::QdrantInstall => "qdrant_install",
             Self::QdrantUninstall { .. } => "qdrant_uninstall",
-            Self::QdrantPrune(_) => "qdrant_prune",
             Self::Uninstall(_) => "uninstall",
             Self::ExportSilver { .. } => "export_silver",
             Self::ImportSilver { .. } => "import_silver",
@@ -70,9 +65,7 @@ impl Operation {
             | Self::ImportSilver { .. }
             | Self::Init(_)
             | Self::Uninstall(_) => true,
-            // It deletes Qdrant collections but never writes the index.
-            Self::QdrantPrune(_)
-            | Self::Records(_)
+            Self::Records(_)
             | Self::Record(_)
             | Self::RecallRecords(_)
             | Self::RecordCapture(_)
@@ -88,11 +81,8 @@ impl Operation {
             | Self::Status { .. }
             | Self::Doctor
             | Self::Installation { .. }
-            | Self::QuerySilver { .. }
-            | Self::AnalyticsSource { .. }
             | Self::Analytics(_)
-            | Self::QueryStructured { .. }
-            | Self::QueryShared { .. }
+            | Self::Query { .. }
             | Self::ListAttachments { .. }
             | Self::GetAttachment { .. }
             | Self::ChatAttachment(_) => false,

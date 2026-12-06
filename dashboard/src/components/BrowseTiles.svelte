@@ -4,23 +4,18 @@ import ArrowsClockwiseIcon from "phosphor-svelte/lib/ArrowsClockwiseIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { isAgent } from "../lib/api";
-import { asset } from "../lib/asset";
 import { groupChats } from "../lib/browse";
 import { catalogOptions } from "../lib/queries";
 import { createScoped } from "../lib/scoped.svelte";
-import { serverViewOptions } from "../lib/serverStatus";
 import { serviceAccessOptions, serviceOptions } from "../lib/services.svelte";
 import { draftOf, problem, saveSettings, settingsOptions } from "../lib/settings";
-import { sharingLeads } from "../lib/shared";
-import { statusOptions } from "../lib/status";
 import type { Agent } from "../lib/types";
 import AgentCard from "./AgentCard.svelte";
 import AgentSetupList from "./AgentSetupList.svelte";
 import MachineCard from "./MachineCard.svelte";
-import MachinesServer from "./MachinesServer.svelte";
 import QueryError from "./QueryError.svelte";
 import ScopeNote from "./ScopeNote.svelte";
-import SharedServer from "./SharedServer.svelte";
+import ServerConnection from "./ServerConnection.svelte";
 import Skeleton from "./Skeleton.svelte";
 
 // The agents or machines that have chats, one card each.
@@ -36,11 +31,6 @@ const groups = $derived(
   groupChats(chats, (chat) => (field === "agent" ? chat.agent : chat.machine)),
 );
 const local = $derived(catalogue.data?.localNode ?? "");
-// Machines other than this one reach the page through the shared server, so
-// the note names the server only when this machine is configured to use one.
-const status = createQuery(() => ({ ...statusOptions, enabled: field === "machine" }));
-const server = $derived(status.data?.configuration.shared?.url ?? "");
-const others = $derived(groups.map((group) => group.key).filter((key) => key !== local));
 // This machine's settings say which agents it indexes and where it finds
 // their history; an agent set up here with no chats yet still gets a card.
 const settings = createQuery(() => settingsOptions);
@@ -63,10 +53,6 @@ const agentCards = $derived.by(() => {
     .map((row) => ({ agent: row.agent, chats: 0, latestMs: undefined, machines: [] }));
   return [...seen, ...idle];
 });
-// What this machine shares leads the Machines page, as in the wireframes; its
-// card then names the server, so the summary strip is left out.
-const serverView = createQuery(() => ({ ...serverViewOptions, enabled: field === "machine" }));
-const sharing = $derived(field === "machine" && sharingLeads(serverView.data, !!settings.data));
 const machineCount = $derived(new Set(chats.map((chat) => chat.machine)).size);
 // The setup list is this machine's own, read from its service check.
 const access = createQuery(() => ({ ...serviceAccessOptions, enabled: field === "agent" }));
@@ -117,13 +103,6 @@ async function checkAgain(): Promise<void> {
 function plural(count: number, word: string): string {
   return `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
 }
-function host(url: string): string {
-  try {
-    return new URL(url).host || url;
-  } catch {
-    return url;
-  }
-}
 </script>
 
 {#if field === "agent"}
@@ -166,15 +145,8 @@ function host(url: string): string {
       </div>
     {/if}
   {/snippet}
-  {#if sharing}
-    <SharedServer joinable placement="lead" below={machineGrid} />
-  {:else}
-    <MachinesServer />
-    {@render machineGrid()}
-  {/if}
-  {#if server && others.length}
-    <p class="card tight note"><img src={asset("mashy.png")} alt="" /><span>Chats from {#each others as name, index (name)}{index ? (index === others.length - 1 ? " and " : ", ") : ""}<b>{name}</b>{/each} arrive through your shared server, <code>{host(server)}</code>.</span></p>
-  {/if}
+  <ServerConnection joinable />
+  {@render machineGrid()}
 {/if}
 
 <style>

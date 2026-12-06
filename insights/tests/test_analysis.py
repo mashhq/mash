@@ -20,7 +20,7 @@ from mash.insights.analysis.models import (
 from mash.insights.analysis.runtime import invoke
 from mash.insights.analysis.selection import prepare
 from mash.insights.analysis.worker import execute
-from mash.insights.models import Chat, Message, Snapshot, Source, Turn
+from mash.insights.models import Chat, Dataset, Message, Source, Turn
 from mash.insights.reports.models import (
     Definition,
     GetReport,
@@ -54,8 +54,8 @@ def corpus():
         "jazz music piano melody song concert",
         "music piano jazz rhythm melody instrument",
     ]
-    return Snapshot(
-        snapshot_id="topics-fixture",
+    return Dataset(
+        source_revision="topics-fixture",
         sources=[source],
         chats=[
             Chat(
@@ -138,13 +138,13 @@ def test_canonical_dialogue_projection_matches_selected_reader(corpus):
     corpus.messages[1].dialogue_text = ""
     corpus.messages[1].content = "TOOL OUTPUT ONLY"
     corpus.messages[1].created_at = None
-    selected_snapshot = corpus.model_copy(deep=True)
-    selected_snapshot.messages = [
+    selected_dataset = corpus.model_copy(deep=True)
+    selected_dataset.messages = [
         message.model_copy(update={"content": message.dialogue_text or message.content})
         for message in corpus.messages
         if message.dialogue_text != ""
     ]
-    for message in selected_snapshot.messages:
+    for message in selected_dataset.messages:
         message.dialogue_text = None
     for selection in (
         insights.AnalysisScope(),
@@ -152,7 +152,7 @@ def test_canonical_dialogue_projection_matches_selected_reader(corpus):
     ):
         options = AnalysisOptions(action="prepare", selection=selection)
         full = prepare(corpus, options)
-        pushed_down = prepare(selected_snapshot, options)
+        pushed_down = prepare(selected_dataset, options)
         assert full == pushed_down
         assert full.units[0].content == "actual user question"
         assert full.coverage.unknown_time_messages == 0
@@ -295,6 +295,25 @@ def test_clusters_semantic_vectors_noise_and_identity(corpus):
         clusters(prepared, options, batch)
 
 
+@pytest.mark.parametrize("action", ["prepare", "preview", "topics", "clusters"])
+def test_source_warnings_survive_analysis(corpus, action):
+    warning = "Selected text represents NUL characters with ␀."
+    corpus.warnings = [warning]
+    options = AnalysisOptions(action=action, topic_count=3, group_count=3)
+    prepared = prepare(corpus, options)
+    result = execute(
+        AnalysisRequest(
+            operation="analysis",
+            dataset=corpus,
+            request=options,
+            embedding_batch=embeddings(prepared) if action == "clusters" else None,
+        )
+    )
+    assert result.warnings.count(warning) == 1
+    result.warnings.append("Changed result")
+    assert corpus.warnings == [warning]
+
+
 def test_automatic_group_count_is_bounded(corpus, monkeypatch):
     options = AnalysisOptions(action="clusters")
     prepared = prepare(corpus, options)
@@ -322,10 +341,10 @@ def test_automatic_group_count_is_bounded(corpus, monkeypatch):
         clusters(prepared, options, batch)
 
 
-def test_sdk_native_work_is_cancellable_and_times_out(corpus):
+def test_sdk_native_work_is_cancellable_and_times_out(corpus, analysis_session):
     cancelled = threading.Event()
     cancelled.set()
-    with insights.connect(snapshot=corpus) as session:
+    with analysis_session(dataset=corpus) as session:
         with pytest.raises(insights.AnalyticsError, match="cancelled"):
             session.topics(topic_count=3, cancel_event=cancelled)
         with pytest.raises(insights.AnalyticsError, match="time limit"):
@@ -371,24 +390,25 @@ def test_sdk_native_work_is_cancellable_and_times_out(corpus):
         )
 
 
-def test_lazy_sdk_pins_revisions_across_changed_selections(corpus, monkeypatch):
+def test_sdk_analysis_uses_current_service_result(corpus, monkeypatch):
     calls = []
 
-    def read(*args, **kwargs):
-        calls.append(kwargs.get("analysis"))
-        return corpus.model_copy(deep=True)
+    def respond(payload, response, **bounds):
+        calls.append(payload.request)
+        return execute(
+            AnalysisRequest(
+                operation="analysis", dataset=corpus, request=payload.request
+            )
+        )
 
-    monkeypatch.setattr("mash.insights.sdk.read_snapshot", read)
+    monkeypatch.setattr("mash.insights.source.request", respond)
     with insights.connect() as session:
         assert calls == []
-        assert session.preview_analysis(text="user").coverage.eligible_units == 9
-        assert session.preview_analysis(text="dialogue").coverage.eligible_units == 9
+        first = session.preview_analysis(text="user")
+        corpus.source_revision = "new-revision"
+        second = session.preview_analysis(text="dialogue")
+        assert first.source_revision != second.source_revision
         assert len(calls) == 2
-        corpus.sources[0].revision += 1
-        with pytest.raises(insights.AnalyticsError, match="History changed"):
-            session.preview_analysis()
-        with pytest.raises(insights.AnalyticsError, match="History changed"):
-            session.sql("SELECT 1")
 
 
 def test_analysis_process_and_saved_definitions_do_not_persist_results(
@@ -396,7 +416,7 @@ def test_analysis_process_and_saved_definitions_do_not_persist_results(
 ):
     options = AnalysisOptions(action="topics", topic_count=3)
     response = execute(
-        AnalysisRequest(operation="analysis", snapshot=corpus, request=options)
+        AnalysisRequest(operation="analysis", dataset=corpus, request=options)
     )
     assert response.kind == "topics"
     store = ReportStore(tmp_path)
@@ -410,7 +430,7 @@ def test_analysis_process_and_saved_definitions_do_not_persist_results(
     refreshed = report_execute(
         ReportRequest(
             operation="report",
-            snapshot=corpus,
+            dataset=corpus,
             request=action,
             resolved_analysis=inspected.resolved_analysis,
             resolved_revision=inspected.resolved_revision,
@@ -448,7 +468,7 @@ def test_inspected_analysis_cannot_turn_into_sql_before_refresh(corpus, tmp_path
         report_execute(
             ReportRequest(
                 operation="report",
-                snapshot=corpus,
+                dataset=corpus,
                 request=action,
                 resolved_analysis=inspected.resolved_analysis,
                 resolved_revision=inspected.resolved_revision,
@@ -457,11 +477,10 @@ def test_inspected_analysis_cannot_turn_into_sql_before_refresh(corpus, tmp_path
         )
 
 
-def test_chart_reserved_row_identity_and_readable_agent_labels(corpus):
-    with insights.connect(snapshot=corpus) as session:
-        reserved = session.sql("SELECT 1 AS __mash_row, 2 AS y")
-        with pytest.raises(insights.AnalyticsError, match="reserved"):
-            reserved.chart(kind="bar", x="__mash_row", y="y")
-        agents = session.sql("SELECT agent, count(*) AS n FROM chats GROUP BY agent")
+def test_chart_reserved_row_identity_and_readable_agent_labels(result_fixture):
+    reserved = result_fixture([("__mash_row", "BIGINT"), ("y", "BIGINT")], [[1, 2]])
+    with pytest.raises(insights.AnalyticsError, match="reserved"):
+        reserved.chart(kind="bar", x="__mash_row", y="y")
+    agents = result_fixture([("agent", "VARCHAR"), ("n", "BIGINT")], [["codex", 9]])
     chart = agents.chart(kind="bar", x="agent", y="n").to_dict()
     assert '"codex":"Codex"' in chart["config"]["axis"]["labelExpr"]

@@ -3,7 +3,7 @@ use super::*;
 
 /// Delete this group's Qdrant collections, as if the views backend were lost.
 async fn lose_views(fixture: &Fixture) {
-    fixture.cleanup().await;
+    fixture.drop_views().await;
 }
 
 async fn reconnect(fixture: &Fixture) -> Server {
@@ -23,19 +23,21 @@ async fn reconnect(fixture: &Fixture) -> Server {
 }
 
 #[tokio::test]
-async fn qdrant_lost_views_is_reported_and_a_resent_snapshot_rebuilds_it() {
+async fn qdrant_lost_views_is_reported_and_an_ingestion_retry_rebuilds_it() {
     let fixture = Fixture::new(VectorIndex::default()).await;
-    fixture
-        .server
-        .index(&fixture.identity, fixture.file(1, "durable"))
-        .await
-        .unwrap();
-    let silver = fixture.retained();
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "durable"),
+    )
+    .await
+    .unwrap();
+    let silver = fixture.retained().await;
     let state = fixture.server.state(&fixture.identity).await.unwrap();
     lose_views(&fixture).await;
     let server = reconnect(&fixture).await;
     // Silver, revisions and metadata survive; views are reported missing.
-    assert_eq!(fixture.retained(), silver);
+    assert_eq!(fixture.retained().await, silver);
     assert_eq!(server.state(&fixture.identity).await.unwrap().revision, 1);
     let freshness = server.freshness(&fixture.identity).await.unwrap();
     assert!(!freshness.nodes[0].lexical_current);
@@ -54,12 +56,11 @@ async fn qdrant_lost_views_is_reported_and_a_resent_snapshot_rebuilds_it() {
             .documents
             .is_empty()
     );
-    // A node resending the same snapshot (unacknowledged publication) repairs views.
-    server
-        .index(&fixture.identity, fixture.file(1, "durable"))
+    // Replaying a durable receipt repairs missing views.
+    ingest(&server, &fixture.identity, fixture.uploads(1, "durable"))
         .await
         .unwrap();
-    assert_eq!(fixture.retained(), silver);
+    assert_eq!(fixture.retained().await, silver);
     assert!(server.freshness(&fixture.identity).await.unwrap().nodes[0].views_current);
     assert_eq!(
         server
@@ -74,44 +75,62 @@ async fn qdrant_lost_views_is_reported_and_a_resent_snapshot_rebuilds_it() {
 }
 
 #[tokio::test]
-async fn qdrant_publication_commits_silver_before_views_and_stale_views_is_never_current() {
+async fn qdrant_ingestion_commits_history_before_views_and_retry_repairs() {
     let fixture = Fixture::new(VectorIndex::default()).await;
-    fixture
-        .server
-        .index(&fixture.identity, fixture.file(1, "first"))
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "first"),
+    )
+    .await
+    .unwrap();
+    let uploads = fixture.uploads(2, "second");
+    // Stage without canonical changes before injecting the post-commit failure.
+    ingest(&fixture.server, &fixture.identity, uploads[..3].to_vec())
         .await
         .unwrap();
-    // View becomes unreachable after the configuration check: silver still commits.
-    lose_views(&fixture).await;
+    let interrupted = fixture
+        .serve(fixture.store.clone())
+        .with_views_interruption();
     assert!(
-        fixture
-            .server
-            .index(&fixture.identity, fixture.file(2, "second"))
+        interrupted
+            .ingest(&fixture.identity, &uploads[3])
             .await
             .is_err()
     );
-    let server = reconnect(&fixture).await;
-    let state = server.state(&fixture.identity).await.unwrap();
-    assert!(
-        state.revision == 1 || state.revision == 2,
-        "the rejected upload either committed completely or not at all"
+    assert_eq!(
+        fixture
+            .history
+            .head(&fixture.identity)
+            .await
+            .unwrap()
+            .unwrap()
+            .revision,
+        2
     );
+    assert!(
+        fixture
+            .history
+            .chat_messages(&fixture.identity, "thread")
+            .await
+            .unwrap()
+            .iter()
+            .all(|message| message.content.contains("second"))
+    );
+    let server = reconnect(&fixture).await;
     assert!(!server.freshness(&fixture.identity).await.unwrap().nodes[0].views_current);
-    server
-        .index(&fixture.identity, fixture.file(3, "third"))
-        .await
-        .unwrap();
-    let freshness = server.freshness(&fixture.identity).await.unwrap();
-    assert!(freshness.nodes[0].views_current);
+    ingest(&server, &fixture.identity, uploads).await.unwrap();
+    assert!(server.freshness(&fixture.identity).await.unwrap().nodes[0].views_current);
     let results = server
         .search(&fixture.identity, fixture.query())
         .await
         .unwrap();
+    assert_eq!(results.semantic.len(), 2);
     assert!(
         results
             .documents
             .iter()
-            .all(|d| d.projection.contains("third"))
+            .all(|message| message.projection.contains("second"))
     );
     fixture.cleanup().await;
 }
@@ -123,12 +142,14 @@ async fn qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repa
     let fixture = Fixture::new(VectorIndex::default()).await;
     let models = crate::semantic::test_embeddings::Fixture::new(4);
     for fault in [ReplayFault::AfterDeletion, ReplayFault::AfterInvalidation] {
-        fixture
-            .server
-            .index(&fixture.identity, fixture.file(1, "durable"))
-            .await
-            .unwrap();
-        let silver = fixture.retained();
+        ingest(
+            &fixture.server,
+            &fixture.identity,
+            fixture.uploads(1, "durable"),
+        )
+        .await
+        .unwrap();
+        let silver = fixture.retained().await;
         let head = fixture.server.state(&fixture.identity).await.unwrap();
         assert!(
             fixture
@@ -156,7 +177,7 @@ async fn qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repa
         assert!(!freshness.nodes[0].views_current);
         assert!(!freshness.nodes[0].lexical_current);
         assert_eq!(freshness.nodes[0].silver_revision, head.silver_revision);
-        assert_eq!(fixture.retained(), silver);
+        assert_eq!(fixture.retained().await, silver);
         assert!(
             reopened
                 .search(&fixture.identity, fixture.query())
@@ -169,7 +190,7 @@ async fn qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repa
             .await
             .unwrap();
         assert!(reopened.freshness(&fixture.identity).await.unwrap().nodes[0].views_current);
-        assert_eq!(fixture.retained(), silver);
+        assert_eq!(fixture.retained().await, silver);
         let results = reopened
             .search(&fixture.identity, fixture.query())
             .await
@@ -183,12 +204,14 @@ async fn qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repa
 #[tokio::test(flavor = "multi_thread")]
 async fn qdrant_replay_reconstructs_all_views_from_shared_silver() {
     let fixture = Fixture::new(VectorIndex::default()).await;
-    fixture
-        .server
-        .index(&fixture.identity, fixture.file(1, "replayed"))
-        .await
-        .unwrap();
-    let silver = fixture.retained();
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "replayed"),
+    )
+    .await
+    .unwrap();
+    let silver = fixture.retained().await;
     lose_views(&fixture).await;
     let server = reconnect(&fixture).await;
     let models = crate::semantic::test_embeddings::Fixture::new(4);
@@ -199,7 +222,7 @@ async fn qdrant_replay_reconstructs_all_views_from_shared_silver() {
     assert_eq!(replayed.chats, 1);
     assert_eq!(replayed.messages, 2);
     assert_eq!(replayed.embeddings, 2);
-    assert_eq!(fixture.retained(), silver);
+    assert_eq!(fixture.retained().await, silver);
     let freshness = server.freshness(&fixture.identity).await.unwrap();
     assert!(freshness.nodes[0].lexical_current);
     assert!(freshness.nodes[0].views_current);
@@ -221,87 +244,63 @@ async fn qdrant_replay_reconstructs_all_views_from_shared_silver() {
         )
         .await
         .unwrap();
-    assert_eq!(view.len(), 2);
+    assert_eq!(view.messages.len(), 2);
     fixture.cleanup().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn qdrant_retire_removes_a_node_and_another_database_can_publish_under_its_name() {
+async fn qdrant_retire_removes_history_and_accepts_a_new_installation() {
     use crate::shared::server::store::RetireFault;
 
-    let fixture = Fixture::new(VectorIndex::default()).await;
-    // The same node name published from a different local database.
-    let rebuilt = |marker: &str| {
-        Fixture::upload(&[
-            Event::Start(Start {
-                instance: "rebuilt".into(),
-                ..Fixture::start(1)
-            }),
-            Event::Batch(Batch::Chats {
-                records: vec![Fixture::chat()],
-            }),
-            Event::Batch(Batch::Messages {
-                records: fixture.messages(marker),
-            }),
-            Event::Finish,
-        ])
-    };
-    let mut server = reconnect(&fixture).await;
-    for (round, fault) in [RetireFault::AfterDocuments, RetireFault::AfterInvalidation]
-        .into_iter()
-        .enumerate()
-    {
-        // Whichever database holds the name now publishes its next revision.
-        let upload = if round == 0 {
-            fixture.file(1, "durable")
-        } else {
-            let mut next = Fixture::start(2);
-            next.instance = "rebuilt".into();
-            Fixture::upload(&[
-                Event::Start(next),
-                Event::Batch(Batch::Chats {
-                    records: vec![Fixture::chat()],
-                }),
-                Event::Batch(Batch::Messages {
-                    records: fixture.messages("durable"),
-                }),
-                Event::Finish,
-            ])
-        };
-        server.index(&fixture.identity, upload).await.unwrap();
-        // Another database is refused while the name is held.
-        let other = if round == 0 { "rebuilt" } else { "third" };
-        let mut claim = Fixture::start(9);
-        claim.instance = other.into();
-        let refused = Fixture::upload(&[Event::Start(claim), Event::Finish]);
-        assert!(server.index(&fixture.identity, refused).await.is_err());
-        let silver = fixture.retained();
-
+    for fault in [RetireFault::AfterDocuments, RetireFault::AfterInvalidation] {
+        let fixture = Fixture::new(VectorIndex::default()).await;
+        ingest(
+            &fixture.server,
+            &fixture.identity,
+            fixture.uploads(1, "durable"),
+        )
+        .await
+        .unwrap();
+        let mut replacement = fixture.uploads(1, "fresh");
+        for upload in &mut replacement {
+            upload.instance = "replacement-installation".into();
+        }
+        assert!(
+            fixture
+                .server
+                .ingest(&fixture.identity, &replacement[0])
+                .await
+                .is_err()
+        );
+        let retained = fixture.retained().await;
         let interrupted = fixture
             .serve(fixture.store.clone())
             .with_retire_fault(fault);
-        let error = interrupted.retire(&fixture.identity).await.unwrap_err();
-        assert_eq!(error.error.message, "injected retire interruption");
+        assert_eq!(
+            interrupted
+                .retire(&fixture.identity)
+                .await
+                .unwrap_err()
+                .error
+                .message,
+            "injected retire interruption"
+        );
         drop(interrupted);
-
-        // Interrupted, the history is whole and its views are reported stale:
-        // never search documents for history that is gone.
         let reopened = reconnect(&fixture).await;
-        assert_eq!(fixture.retained(), silver);
+        assert_eq!(fixture.retained().await, retained);
         assert!(!reopened.freshness(&fixture.identity).await.unwrap().nodes[0].views_current);
-
         let retired = reopened.retire(&fixture.identity).await.unwrap();
         assert_eq!((retired.chats, retired.messages), (1, 2));
         assert_eq!(reopened.state(&fixture.identity).await.unwrap().revision, 0);
-        let listed = reopened
-            .list_chats(&fixture.identity, crate::chat_catalog::Request::default())
-            .await
-            .unwrap();
-        assert!(listed.chats.is_empty());
-
-        // The name is free: a rebuilt database publishes from its first revision.
-        reopened
-            .index(&fixture.identity, rebuilt("fresh"))
+        assert!(
+            reopened
+                .list_chats(&fixture.identity, crate::chat_catalog::Request::default())
+                .await
+                .unwrap()
+                .chats
+                .is_empty()
+        );
+        ingest(&reopened, &fixture.identity, replacement)
             .await
             .unwrap();
         let freshness = reopened.freshness(&fixture.identity).await.unwrap();
@@ -310,14 +309,13 @@ async fn qdrant_retire_removes_a_node_and_another_database_can_publish_under_its
             .search(&fixture.identity, fixture.query())
             .await
             .unwrap();
-        assert!(!results.documents.is_empty());
+        assert_eq!(results.semantic.len(), 2);
         assert!(
             results
                 .documents
                 .iter()
                 .all(|document| document.projection.contains("fresh"))
         );
-        server = reopened;
+        fixture.cleanup().await;
     }
-    fixture.cleanup().await;
 }

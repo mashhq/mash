@@ -6,7 +6,6 @@ use crate::AppError;
 pub mod capture;
 mod details;
 pub mod extraction;
-pub mod live;
 pub mod matches;
 pub mod recall;
 pub mod transfer;
@@ -73,8 +72,8 @@ impl Body {
     }
 
     pub fn validate(&self) -> Result<(), AppError> {
-        bounded(&self.statement, 4096, "statement")?;
-        bounded(&self.recorded_by, 256, "recorded_by")?;
+        bounded_text(&self.statement, 4096, "statement")?;
+        bounded_text(&self.recorded_by, 256, "recorded_by")?;
         // Notes exist only because the person asked for one, so nothing
         // proposes them for review: a candidate note would be an agent's guess.
         if matches!(self.details, Details::Note { .. }) && self.review != Review::Established {
@@ -106,28 +105,6 @@ pub enum EvidenceUse {
     /// Caller asserts this is the person's endorsement, not an injected report.
     Endorsement,
     Report,
-}
-
-impl rusqlite::types::ToSql for EvidenceUse {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-        Ok(match self {
-            Self::Context => "context",
-            Self::Endorsement => "endorsement",
-            Self::Report => "report",
-        }
-        .into())
-    }
-}
-
-impl rusqlite::types::FromSql for EvidenceUse {
-    fn column_result(value: rusqlite::types::ValueRef<'_>) -> rusqlite::types::FromSqlResult<Self> {
-        match value.as_str()? {
-            "context" => Ok(Self::Context),
-            "endorsement" => Ok(Self::Endorsement),
-            "report" => Ok(Self::Report),
-            _ => Err(rusqlite::types::FromSqlError::InvalidType),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -210,7 +187,7 @@ pub struct Mutation {
     pub change: Change,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Receipt {
     pub record_id: String,
     pub revision: i64,
@@ -276,21 +253,17 @@ impl Change {
         }
     }
 
-    /// Quotes cited by session, to look up in that session's live transcript.
-    pub fn session_quotes(&self) -> Vec<live::Quote> {
-        let mut change = self.clone();
-        change
-            .citations_mut()
-            .into_iter()
-            .flatten()
-            .filter_map(|citation| {
-                Some(live::Quote {
-                    session_id: citation.session_id.clone()?,
-                    text: citation.quote.clone(),
-                    user_only: citation.purpose == EvidenceUse::Endorsement,
-                })
-            })
-            .collect()
+    /// Session citations require ingestion to acknowledge current history first.
+    pub fn has_session_citations(&self) -> bool {
+        match self {
+            Self::Create { evidence, .. }
+            | Self::Revise { evidence, .. }
+            | Self::Supersede { evidence, .. }
+            | Self::Confirm { evidence, .. } => evidence
+                .iter()
+                .any(|citation| citation.session_id.is_some()),
+            Self::Link { .. } | Self::Forget { .. } => false,
+        }
     }
 }
 
@@ -415,6 +388,16 @@ pub fn bounded(value: &str, max: usize, field: &str) -> Result<(), AppError> {
     if value.trim().is_empty() || value.len() > max || value.contains('\0') {
         return Err(AppError::usage(format!(
             "{field} must contain 1 to {max} bytes and no NUL"
+        )));
+    }
+    Ok(())
+}
+
+/// Canonical memory text may contain every Unicode scalar, including NUL.
+pub fn bounded_text(value: &str, max: usize, field: &str) -> Result<(), AppError> {
+    if value.trim().is_empty() || value.len() > max {
+        return Err(AppError::usage(format!(
+            "{field} must contain 1 to {max} bytes"
         )));
     }
     Ok(())

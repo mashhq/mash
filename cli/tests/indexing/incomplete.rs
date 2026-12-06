@@ -1,157 +1,47 @@
 use super::*;
-use serde::Deserialize;
 
-#[derive(Debug, Deserialize, PartialEq)]
-#[serde(rename_all = "kebab-case")]
-enum Phase {
-    Complete,
-    Incomplete,
-    #[serde(other)]
-    Other,
+fn output(fixture: &Fixture) -> std::process::Output {
+    fixture
+        .command(&["index"])
+        .timeout(HANG_GUARD)
+        .output()
+        .unwrap()
 }
 
-#[derive(Deserialize)]
-struct Progress {
-    phase: Phase,
-    malformed_records: Option<u64>,
-    eta_seconds: Option<u64>,
-    record_diagnostics: Option<Diagnostics>,
+fn certificate(status: &Value) -> &Value {
+    &status["history"]["nodes"][0]["source_silver"]
 }
 
-#[derive(Deserialize)]
-struct Summary {
-    silver: Certificate,
-    malformed_records: u64,
-    record_diagnostics: Diagnostics,
-}
-
-#[derive(Deserialize)]
-struct Diagnostics {
-    samples: Vec<RecordIssue>,
-}
-
-impl Diagnostics {
-    fn assert_source(&self, source: &std::path::Path, malformed: u64) {
-        assert_eq!(u64::try_from(self.samples.len()).unwrap(), malformed);
-        if malformed > 0 {
-            let issue = &self.samples[0];
-            assert_eq!(issue.source, source);
-            assert_eq!(issue.provider, Provider::ClaudeCode);
-            assert_eq!(issue.line, 2);
-            assert_eq!(issue.category, Category::Data);
-        }
-    }
-}
-
-#[derive(Deserialize)]
-struct RecordIssue {
-    provider: Provider,
-    source: std::path::PathBuf,
-    line: usize,
-    category: Category,
-}
-
-#[derive(Debug, Deserialize, PartialEq)]
-#[serde(rename_all = "kebab-case")]
-enum Provider {
-    ClaudeCode,
-    #[serde(other)]
-    Other,
-}
-
-#[derive(Debug, Deserialize, PartialEq)]
-#[serde(rename_all = "kebab-case")]
-enum Category {
-    Data,
-    #[serde(other)]
-    Other,
-}
-
-#[derive(Deserialize)]
-struct Status {
-    ready: bool,
-    silver: Certificate,
-}
-
-#[derive(Debug, Deserialize, PartialEq)]
-struct Certificate {
-    revision: u64,
-    interpretation_version: u32,
-    completeness: Completeness,
-    rejected_sources: u64,
-}
-
-#[derive(Debug, Deserialize, PartialEq)]
-#[serde(rename_all = "kebab-case")]
-enum Completeness {
-    Complete,
-    Incomplete,
-}
-
-#[test]
-fn incomplete_index_progress_matches_exit_status_and_recovers_after_source_repair() {
-    let directory = tempfile::tempdir().unwrap();
-    let config = directory.path().join("config.toml");
-    let claude = directory.path().join("claude");
-    let codex = directory.path().join("codex");
-    std::fs::create_dir_all(&claude).unwrap();
-    std::fs::create_dir_all(&codex).unwrap();
-    let malformed = claude.join("broken.jsonl");
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn incomplete_index_progress_matches_exit_status_and_recovers_after_source_repair() {
+    let fixture = Fixture::new().await;
+    let root = fixture.path().join("claude");
+    std::fs::create_dir(&root).unwrap();
+    let malformed = root.join("broken.jsonl");
     let corrupt = "\n{\"sessionId\":[\"PRIVATE-CLI-RECORD-CANARY\"]}\n";
     std::fs::write(&malformed, corrupt).unwrap();
-    write_config(&config, &claude, &codex);
-    configure_qdrant(&config);
-    let models = directory.path().join("models");
-    create_valid_model_marker(&models);
-    let database = directory.path().join("index.sqlite3");
-    for (expected_phase, exit_code, malformed_records, ready) in [
-        (Phase::Incomplete, 9, 1, true),
-        (Phase::Complete, 0, 0, true),
-        (Phase::Incomplete, 9, 1, true),
+    fixture.provider(Provider::ClaudeCode, &root);
+    for (phase, exit_code, malformed_records) in [
+        ("incomplete", 9, 1),
+        ("complete", 0, 0),
+        ("incomplete", 9, 1),
     ] {
-        let output = Command::cargo_bin("mash")
-            .unwrap()
-            .args([
-                "--config",
-                config.to_str().unwrap(),
-                "--db",
-                database.to_str().unwrap(),
-                "--models-dir",
-                models.to_str().unwrap(),
-                "index",
-            ])
-            .env_remove("MASH_TRACE")
-            // Each run ends on its own; the guard only kills a hung index.
-            .timeout(HANG_GUARD)
-            .output()
-            .unwrap();
+        let result = output(&fixture);
+        assert_eq!(result.status.code(), Some(exit_code), "{result:?}");
+        let summary: Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(summary["malformed_records"], malformed_records);
+        assert_eq!(summary["rejected_sources"], malformed_records);
+        let status = fixture.json(&["status"]);
+        let certificate = certificate(&status);
         assert_eq!(
-            output.status.code(),
-            Some(exit_code),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let summary: Summary = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(summary.malformed_records, malformed_records);
-        assert_eq!(
-            summary.silver.interpretation_version,
+            certificate["interpretation_version"],
             mash_silver::certificate::INTERPRETATION_VERSION
         );
-        assert_eq!(summary.silver.rejected_sources, malformed_records);
-        assert_eq!(
-            summary.silver.completeness,
-            if malformed_records == 0 {
-                Completeness::Complete
-            } else {
-                Completeness::Incomplete
-            }
-        );
-        assert!(!String::from_utf8_lossy(&output.stdout).contains("PRIVATE-CLI-RECORD-CANARY"));
-        assert!(!String::from_utf8_lossy(&output.stderr).contains("PRIVATE-CLI-RECORD-CANARY"));
-        summary
-            .record_diagnostics
-            .assert_source(&malformed, malformed_records);
-        let events: Vec<Progress> = output
+        assert_eq!(certificate["rejected_sources"], malformed_records);
+        assert_eq!(certificate["completeness"], phase);
+        assert!(!String::from_utf8_lossy(&result.stdout).contains("PRIVATE-CLI-RECORD-CANARY"));
+        assert!(!String::from_utf8_lossy(&result.stderr).contains("PRIVATE-CLI-RECORD-CANARY"));
+        let events: Vec<Value> = result
             .stderr
             .split(|byte| *byte == b'\n')
             .filter(|line| !line.is_empty())
@@ -159,123 +49,77 @@ fn incomplete_index_progress_matches_exit_status_and_recovers_after_source_repai
             .collect();
         let terminal: Vec<_> = events
             .iter()
-            .filter(|event| event.phase != Phase::Other)
+            .filter(|event| matches!(event["phase"].as_str(), Some("complete" | "incomplete")))
             .collect();
         assert_eq!(terminal.len(), 1);
-        assert_eq!(terminal[0].phase, expected_phase);
-        assert_eq!(terminal[0].malformed_records, Some(malformed_records));
-        assert_eq!(terminal[0].eta_seconds, (exit_code == 0).then_some(0));
-        terminal[0]
-            .record_diagnostics
-            .as_ref()
-            .unwrap()
-            .assert_source(&malformed, malformed_records);
-        assert_readiness(&config, &database, &models, ready, &summary.silver);
+        assert_eq!(terminal[0]["phase"], phase);
+        assert_eq!(terminal[0]["malformed_records"], malformed_records);
+        assert_eq!(
+            terminal[0]["eta_seconds"],
+            if exit_code == 0 {
+                serde_json::json!(0)
+            } else {
+                Value::Null
+            }
+        );
+        assert_eq!(
+            terminal[0]["record_diagnostics"],
+            summary["record_diagnostics"]
+        );
+        let samples = summary["record_diagnostics"]["samples"].as_array().unwrap();
+        assert_eq!(samples.len(), usize::try_from(malformed_records).unwrap());
         if malformed_records > 0 {
+            assert_eq!(samples[0]["source"], serde_json::json!(malformed));
+            assert_eq!(samples[0]["provider"], "claude-code");
+            assert_eq!(samples[0]["line"], 2);
+            assert_eq!(samples[0]["category"], "data");
             std::fs::remove_file(&malformed).unwrap();
         } else {
             std::fs::write(&malformed, corrupt).unwrap();
         }
     }
-    cleanup_local_gold(&database, "local");
+    fixture.cleanup().await;
 }
 
-fn assert_readiness(
-    config: &Path,
-    database: &Path,
-    models: &Path,
-    ready: bool,
-    certificate: &Certificate,
-) {
-    let paths = [
-        "--config",
-        config.to_str().unwrap(),
-        "--db",
-        database.to_str().unwrap(),
-        "--models-dir",
-        models.to_str().unwrap(),
-    ];
-    let status: Status =
-        serde_json::from_value(run_json(&[paths.as_slice(), &["status"]].concat())).unwrap();
-    assert_eq!(status.ready, ready);
-    assert_eq!(&status.silver, certificate);
-    if !ready {
-        let search = Command::cargo_bin("mash")
-            .unwrap()
-            .args([paths.as_slice(), &["search", "cbioportal", "--local"]].concat())
-            .output()
-            .unwrap();
-        assert_eq!(search.status.code(), Some(8));
-        assert_eq!(search.stdout, [] as [u8; 0]);
-    }
-}
-
-#[test]
-fn rejected_source_preserves_cli_search_and_offline_views_rebuild() {
-    let directory = tempfile::tempdir().unwrap();
-    let root = directory.path().join("provider");
-    std::fs::create_dir(&root).unwrap();
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rejected_source_preserves_cli_search_and_reports_incomplete_coverage() {
+    let fixture = Fixture::new().await;
+    let root = source(&fixture);
     let broken = root.join("broken.jsonl");
     let corrupt = b"{\"type\":\"response_item\",\"payload\":";
     std::fs::write(&broken, corrupt).unwrap();
-    let healthy = root.join("healthy.jsonl");
-    std::fs::write(&healthy, concat!(
-        "{\"type\":\"session_meta\",\"payload\":{\"id\":\"healthy-thread\"}}\n",
-        "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"id\":\"request\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"retainedneedle history\"}]}}\n",
-    )).unwrap();
-    let config = directory.path().join("config.toml");
-    std::fs::write(&config, format!(
-        "version=1\n[providers]\ncodex={{roots=[{}]}}\n[views.build]\nrepresentations='lexical-only'\n[views.query]\nintent='exact-mention'\n",
-        toml::Value::String(root.to_str().unwrap().into()),
-    )).unwrap();
-    let database = directory.path().join("index.sqlite3");
-    configure_qdrant(&config);
-    let models = directory.path().join("absent-models");
-    let base = [
-        "--config",
-        config.to_str().unwrap(),
-        "--db",
-        database.to_str().unwrap(),
-        "--models-dir",
-        models.to_str().unwrap(),
-    ];
-    for operation in [
-        vec!["index"],
-        vec!["index", "--rebuild-local-views", "--full"],
-    ] {
-        let result = Command::cargo_bin("mash")
-            .unwrap()
-            .args(base)
-            .args(operation)
-            .output()
-            .unwrap();
-        assert_eq!(
-            result.status.code(),
-            Some(9),
-            "{}",
-            String::from_utf8_lossy(&result.stderr)
-        );
-        let indexed: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
-        assert_eq!(indexed["silver"]["completeness"], "incomplete");
-        assert_eq!(indexed["silver"]["rejected_sources"], 1);
-        let status = run_json(&[base.as_slice(), &["status"]].concat());
+    for _ in 0..2 {
+        let result = output(&fixture);
+        assert_eq!(result.status.code(), Some(9), "{result:?}");
+        let indexed: Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(indexed["rejected_sources"], 1);
+        let status = fixture.json(&["status"]);
+        assert_eq!(certificate(&status)["completeness"], "incomplete");
+        assert_eq!(certificate(&status)["rejected_sources"], 1);
         assert_eq!(status["ready"], true);
-        let results = run_json(
-            &[
-                base.as_slice(),
-                &["search", "retainedneedle", "--local", "--unit", "messages"],
-            ]
-            .concat(),
-        );
+        let results = fixture.json(&["search", "needle", "--unit", "messages"]);
         assert_eq!(results["results"].as_array().unwrap().len(), 1);
         let warnings = results["freshness_warnings"].as_array().unwrap();
         assert_eq!(warnings.len(), 1);
         let warning = warnings[0].as_str().unwrap();
-        assert!(warning.contains("1 rejected sources") && warning.contains("mash index"));
+        assert!(
+            warning.contains("1 rejected sources") && warning.contains("mash index"),
+            "{warning}"
+        );
         assert_eq!(std::fs::read(&broken).unwrap(), corrupt);
-        // The second operation must use stored silver, without provider files.
-        std::fs::remove_file(&healthy).ok();
     }
-    assert!(!models.exists());
-    cleanup_local_gold(&database, "local");
+    fixture.configure(|configuration| {
+        configuration["views"]["query"]
+            .as_table_mut()
+            .unwrap()
+            .insert("freshness_warnings".into(), false.into());
+    });
+    assert!(
+        fixture
+            .json(&["search", "needle"])
+            .get("freshness_warnings")
+            .is_none()
+    );
+    assert!(!fixture.path().join("absent-models").exists());
+    fixture.cleanup().await;
 }

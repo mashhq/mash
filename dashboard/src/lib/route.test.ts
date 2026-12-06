@@ -44,9 +44,8 @@ describe("routes", () => {
       new URLSearchParams({
         q: "port & timeout",
         kind: "preference",
-        shared: "true",
-        cursor_node: "node/a",
-        cursor_offset: "20",
+        node: "node/a",
+        offset: "20",
       }),
     );
     expect(parseRoute(back)).toEqual({
@@ -74,17 +73,15 @@ describe("routes", () => {
         id,
         node: "machine & one",
         message: "message/2",
-        shared: false,
       });
     }
   });
-  it("retains explicit shared source identity even for this machine's node", () => {
-    expect(parseRoute(chatHref("chat", "local", "source", true))).toEqual({
+  it("retains machine identity through an earlier shared link", () => {
+    expect(parseRoute("#/chat/chat?node=local&message=source&shared=true")).toEqual({
       page: "chat",
       id: "chat",
       node: "local",
       message: "source",
-      shared: true,
     });
   });
 

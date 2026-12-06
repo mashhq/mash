@@ -1,7 +1,7 @@
 # Search from the terminal
 
-Mash searches your [saved coding-agent conversations](supported-agents.md) on
-this machine and on other machines you connect through a [shared index](shared-index.md).
+Mash searches your [saved coding-agent conversations](supported-agents.md) in
+the configured service, across the machines in your group.
 Search covers what you and your agent wrote. Open the transcript to read tool
 calls and their output.
 
@@ -11,7 +11,7 @@ terminal.
 
 ## Your first search
 
-After [setting up local search](installation.md#connect-your-histories), try a
+After [connecting your histories](installation.md#connect-your-histories), try a
 distinctive word, filename, or identifier from a chat. This example limits the
 output to three results.
 
@@ -63,16 +63,16 @@ Search uses the last index. If a conversation you expected is missing,
 matches no message fails with `not-found`. A chat ID is not accepted either;
 that error names the chat's first message ID to use instead.
 
-For local history, the output gives the message's `chat_id`, the chat's
+The output gives the message's `chat_id`, the chat's
 `message_count`, the `messages` themselves, and how many messages come before
 and after them (`omitted_before`, `omitted_after`). When some are left out, a
 `notice` says so; raise `--context` to read more.
 
 A result from another machine also has `lookup.view.shared`, the ID of the
-node (machine) that published it. Pass it with `--shared`:
+source machine. Pass it with `--node` to identify that machine in the service.
 
 ```bash
-mash view MESSAGE_ID --shared NODE_ID --context 3
+mash view MESSAGE_ID --node NODE_ID --context 3
 ```
 
 ## Search in other languages
@@ -135,9 +135,9 @@ timestamp. `--after` includes the boundary; `--before` excludes it. On
 `list-chats`, the same two flags filter by chat activity and also take an age,
 such as `3d` or `12h`.
 
-If the local search service is not running, word search still works: it reads
-the saved messages on this machine directly, newest first, and says so. Start
-the service for ranked results and the other machines in a shared index.
+Search requires a reachable Mash service and ready Qdrant search data.
+`mash status` reports readiness and `mash doctor` names a failing dependency
+and its repair.
 
 ## Search by meaning
 
@@ -179,7 +179,9 @@ mash search '"rotate the logs"'
 A quoted query matches as one phrase with exact spelling, not as independent
 words scattered through a message. If it finds nothing, remove the quotes.
 
-## More results and local-only searches
+<span id="more-results-and-local-only-searches"></span>
+
+## More results and machine filters
 
 A page holds 20 results unless you set `--limit`. For the next page, repeat the
 same command with `--offset` set to the returned `next_offset`; stop when it is
@@ -188,9 +190,9 @@ null.
 `--sort recent` puts the newest results first within each page of relevant
 results. For a chronological list of chats, use `list-chats` instead.
 
-Use `--local` to search only this computer. If you share history, see
-[which machines a search covers](search-across-machines.md#search-from-the-terminal)
-for options to search published chats or narrow results to one machine.
+Use `--node MACHINE` to search one machine's retained history.
+`--local` selects this computer's machine identity in the same service.
+[Search across your machines](search-across-machines.md#search-from-the-terminal)
 
 `--live` is for tools that search as you type, such as the dashboard's search
 box and launchers: it answers in a fraction of a second, searches only this
@@ -198,20 +200,15 @@ computer, matches by words (each also as the start of a longer word) and
 returns at most 20 chats. Run the search without it to match an identifier as
 written, include other machines or page through more results.
 
-`--stream` asks every source at once and prints one line of JSON each time one
-answers: this computer by words, this computer by meaning (when it is set up),
-and your other machines. Each line holds the results so far as one list, best
-first, and says which sources are still searching, done, skipped or failed.
-A chat found by several sources appears once, with `matched_by` naming them.
+`--stream` prints the completed service search as a JSON-lines update.
 Choose whose history with `--scope local`, `--scope all` (the default) or
-`--scope node:<machine>`, and add `--live` for quick answers while typing:
+`--scope node:<machine>`. Add `--live` for quick word matches while typing.
 
 ```sh
 mash search "invoice exports" --live --stream
 ```
 
-A source that takes too long is reported as not answering, and the others are
-not held back.
+The service reports connection or readiness failures explicitly.
 
 If results are missing or stale, start with [troubleshooting](troubleshooting.md).
 For other commands, see [useful commands](cli.md).

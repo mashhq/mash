@@ -297,10 +297,3 @@ pub(crate) async fn delete(
     .await?;
     Ok(Json(Done { done: true }))
 }
-
-#[cfg(test)]
-pub(crate) fn reset_failures() {
-    *FAILURES
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = (0, 0);
-}

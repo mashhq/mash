@@ -7,8 +7,7 @@ import { insightDemo, insightReads } from "./insights";
 import { record, recordList } from "./memory";
 import { records } from "./records";
 import { messageMatcher, searchSnippet, terms } from "./search";
-import { streamed } from "./stream";
-import { firstRun, fleet, fleetJobs, machine, settings, status } from "./system";
+import { firstRun, fleet, fleetJobs, machine, server, settings, status } from "./system";
 import tools from "./tools.json";
 
 export { terms };
@@ -154,8 +153,8 @@ function search(params: URLSearchParams, now: number): Answer<"/api/search"> | R
     query,
     intent: "exact-mention",
     realized_mode: "lexical",
-    unit: "chats",
     shared: true,
+    unit: "chats",
     results,
     next_offset: null,
     notice:
@@ -191,26 +190,18 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
   "/api/chats": (_, now) => ({
     local_node: localMachine,
     truncated: false,
-    shared_error: null,
-    shared_only: false,
-    joined: true,
     chats: chats.map((chat) => row(chat, now)),
   }),
   "/api/search": search,
-  "/api/search/live": search, // the demo's search is already instant
   "/api/chat": transcript,
   "/api/view": view,
   "/api/open-in": () => ({ link: null }), // the demo opens no agent apps
-  // The demo's laptop shares nothing, so it has no shared server to read or manage.
-  "/api/shared/server": () => ({ admin_key: false, may_change: false }),
-  "/api/shared/admin": () => refuse(404, "The demo has no shared server."),
-  "/api/viewing": () => ({ machines: [] }), // the demo's machines are published copies
+  "/api/server": (_, now) => server(now),
+  "/api/server/admin": () => refuse(403, "Server administration is read-only in the demo."),
   "/api/records": recordList,
   "/api/record": (params, now) => {
     const entry = records.find((candidate) => candidate.id === params.get("id"));
-    return entry
-      ? record(entry, now, params.has("node"))
-      : refuse(404, "That memory is not in the demo.");
+    return entry ? record(entry, now) : refuse(404, "That memory is not in the demo.");
   },
   "/api/status": status,
   "/api/console/tools": () => tools,
@@ -258,14 +249,6 @@ export function respond(url: string, method: string, now: number): Reply {
     : { status: 200, body: answer };
 }
 
-/** The demo's federated search: its one search, as a single finished update. */
-function stream(params: URLSearchParams, now: number): Reply {
-  const found = search(params, now);
-  return found instanceof Refusal
-    ? { status: found.status, body: { error: { message: found.message } } }
-    : { status: 200, body: streamed(found, params, localMachine) };
-}
-
 /** Installed by the demo's entry point in place of requests to `mash dash`. */
 export const transport: Transport = (path, init) => {
   const url = new URL(path, "http://demo.invalid");
@@ -276,9 +259,7 @@ export const transport: Transport = (path, init) => {
           typeof init.body === "string" ? JSON.parse(init.body) : null,
           Date.now(),
         )
-      : url.pathname === "/api/search/stream" && (init.method ?? "GET") === "GET"
-        ? stream(url.searchParams, Date.now())
-        : respond(path, init.method ?? "GET", Date.now());
+      : respond(path, init.method ?? "GET", Date.now());
   return Promise.resolve(
     new Response(JSON.stringify(answer.body), {
       status: answer.status,

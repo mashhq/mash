@@ -1,6 +1,4 @@
-//! HTTP transport, publication coordination and shared storage. The server keeps
-//! silver in SQLite (`silver_store`) and derived, replayable views in Qdrant
-//! (`views::qdrant`); views builders live in `views/shared.rs`.
+//! Authenticated service transport and replayable search views.
 use serde::{Deserialize, Serialize};
 
 // Full-history upload, validation and staging share one bounded request budget.
@@ -19,16 +17,11 @@ mod lexical_manifest;
 pub mod manage;
 mod output;
 pub mod protocol;
-pub mod publication;
-#[cfg(test)]
-use crate::views::qdrant as qdrant_index;
 use crate::views::qdrant::Settings as GroupView;
 pub mod retrieval;
-mod reuse;
+pub(crate) mod reuse;
 pub mod server;
 use crate::silver::revision as silver_revision;
-pub mod silver_store;
-pub mod sync;
 mod words;
 pub use mash_storage::shared::validation;
 mod views_manifest;
@@ -41,54 +34,10 @@ pub use client::{
     catalog, chat_page, fingerprints, get_record, list_chats, list_records, query, view,
 };
 pub use exact::search as search_exact;
-pub use output::{FreshnessSummary, PublicationSummary};
-pub use publication::Inference;
-pub use publication::publish;
-pub use publication::status;
-pub use publication::write_event;
+pub use output::FreshnessSummary;
 pub use retrieval::prepare_candidates;
 pub use retrieval::{SearchOutcome, require_dense, search};
 pub use words::{search_lexical, search_typing};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum PublicationState {
-    Pending,
-    Published,
-}
-
-#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
-pub struct Publication {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub preparation: Option<publication::SnapshotWork>,
-    state: PublicationState,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-}
-
-impl Publication {
-    pub fn attachment_failure(&mut self, error: crate::AppError) {
-        self.state = PublicationState::Pending;
-        self.error = Some(error.error.message);
-    }
-    pub fn is_pending(&self) -> bool {
-        self.state == PublicationState::Pending
-    }
-    pub const fn published() -> Self {
-        Self {
-            preparation: None,
-            state: PublicationState::Published,
-            error: None,
-        }
-    }
-    pub const fn pending() -> Self {
-        Self {
-            preparation: None,
-            state: PublicationState::Pending,
-            error: None,
-        }
-    }
-}
 
 /// Duplicate-history report across the group, keyed by canonical chat
 /// fingerprint. Fingerprints are content hashes; no plaintext is exposed.
@@ -159,7 +108,7 @@ pub struct NodeFreshness {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_silver: Option<crate::silver::certificate::Certificate>,
     pub node_id: String,
-    /// The local database that owns this node's publications.
+    /// The durable upload identity that owns this machine's history.
     pub instance: String,
     pub revision: i64,
     pub last_synced_at: Option<String>,
@@ -168,7 +117,5 @@ pub struct NodeFreshness {
     pub messages: i64,
 }
 
-#[cfg(any(test, feature = "test-support"))]
-pub mod test_support;
 #[cfg(test)]
 mod tests;

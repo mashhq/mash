@@ -66,6 +66,7 @@ mash-cli = { path = "cli" }
 cc = "1.2"
 
 [dev-dependencies]
+mash-server = { path = "crates/mash-server", features = ["test-support"] }
 mash-app = { path = "app" }
 mash-dash = { path = "crates/mash-dash" }
 serde = { version = "1.0.228", features = ["derive"] }

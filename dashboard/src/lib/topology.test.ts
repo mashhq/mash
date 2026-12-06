@@ -24,7 +24,7 @@ function machine(services: Service[], reachable = true): Machine {
 }
 const pipeline = [
   service("watcher-leadership", "watcher"),
-  service("sqlite", "sqlite"),
+  service("server", "server"),
   service("qdrant", "qdrant"),
   service("runtime-1", "mcp"),
   service("runtime-2", "mcp"),
@@ -34,48 +34,53 @@ describe("the services map", () => {
   it("places each reported service and connects only places that are present", () => {
     const map = machineMap(machine(pipeline));
     expect([...map.places.keys()].sort()).toEqual(
-      ["histories", "indexing", "mcp", "search", "sqlite"].sort(),
+      ["histories", "indexing", "mcp", "search", "server"].sort(),
     );
     expect(map.places.get("mcp")?.summary).toBe("2 sessions");
     expect(map.edges.map((edge) => `${edge.from}>${edge.to}:${edge.verb}`)).toEqual([
       "histories>indexing:reads",
-      "indexing>sqlite:writes",
-      "sqlite>search:builds",
-      "mcp>search:searches",
+      "indexing>server:uploads",
+      "mcp>server:queries",
+      "server>search:builds",
     ]);
     expect(map.edges.every((edge) => edge.state === "ok")).toBe(true);
   });
 
-  it("draws publishing only for a machine that reports the shared server", () => {
-    const sharing = machineMap(machine([...pipeline, service("shared-server", "server")]));
-    expect(sharing.edges.some((edge) => edge.to === "server" && edge.verb === "publishes")).toBe(
+  it("draws uploads only for a machine that reports the server", () => {
+    const sharing = machineMap(machine([...pipeline, service("server", "server")]));
+    expect(sharing.edges.some((edge) => edge.to === "server" && edge.verb === "uploads")).toBe(
       true,
     );
-    const alone = machineMap(machine(pipeline));
+    const alone = machineMap(machine(pipeline.filter((entry) => entry.kind !== "server")));
     expect(alone.places.has("server")).toBe(false);
     expect(alone.edges.some((edge) => edge.to === "server")).toBe(false);
   });
 
-  it("marks what a stopped search breaks, without blaming the readers", () => {
+  it("marks readers affected by an unavailable server", () => {
     const map = machineMap(
       machine([
-        ...pipeline.filter((entry) => entry.kind !== "qdrant"),
-        service("qdrant", "qdrant", "stopped"),
+        ...pipeline.filter((entry) => entry.kind !== "server"),
+        service("server", "server", "stopped"),
       ]),
     );
     expect(map.edges.filter((edge) => edge.state === "broken").map((edge) => edge.from)).toEqual([
-      "sqlite",
+      "indexing",
       "mcp",
     ]);
     expect(map.places.get("mcp")?.state).toBe("healthy");
-    expect(map.places.get("mcp")?.affectedBy).toBe("search");
-    expect(dependents(map, "search").map((place) => place.id)).toEqual(["mcp"]);
+    expect(map.places.get("mcp")?.affectedBy).toBe("server");
+    expect(dependents(map, "server").map((place) => place.id)).toEqual(["mcp"]);
     // A fault upstream of search leaves the readers' connection alone.
     expect(map.places.get("indexing")?.affectedBy).toBeNull();
   });
 
   it("does not call a connection broken when the far end's state is unknown", () => {
-    const map = machineMap(machine([...pipeline, service("shared-server", "server", "unknown")]));
+    const map = machineMap(
+      machine([
+        ...pipeline.filter((entry) => entry.kind !== "server"),
+        service("server", "server", "unknown"),
+      ]),
+    );
     expect(map.edges.find((edge) => edge.to === "server")?.state).toBe("unconfirmed");
   });
 
@@ -88,7 +93,7 @@ describe("the services map", () => {
 
   it("gives no verdict for a place whose only row is not a fault", () => {
     const optional = service("watcher-leadership", "watcher", "stopped");
-    const map = machineMap(machine([optional, service("sqlite", "sqlite")]));
+    const map = machineMap(machine([optional, service("server", "server")]));
     expect(map.places.get("indexing")?.state).toBeNull();
     expect(map.edges.find((edge) => edge.to === "indexing")?.state).toBe("ok");
   });
@@ -105,39 +110,48 @@ describe("the services map", () => {
   });
 });
 
-describe("the shared server's search index on the map", () => {
-  it("is drawn only beside a shared server, with no state, and its connection is not confirmed", () => {
-    const withServer = [...pipeline, service("shared-server", "server")];
+describe("the server's search index on the map", () => {
+  it("is drawn only beside a server, with no state, and its connection is not confirmed", () => {
+    const withServer = pipeline;
     const map = machineMap(machine(withServer), null);
-    const search = map.places.get("serverSearch");
+    const search = map.places.get("search");
     expect(search?.state).toBeNull();
     expect(search?.summary).toBe("State not reported");
-    expect(map.edges.find((edge) => edge.to === "serverSearch")).toMatchObject({
+    expect(map.edges.find((edge) => edge.to === "search")).toMatchObject({
       from: "server",
       verb: "builds",
       state: "unconfirmed",
     });
-    // Asked for without a shared server on the machine, it is not drawn.
-    expect(machineMap(machine(pipeline), null).places.has("serverSearch")).toBe(false);
+    // Asked for without a server on the machine, it is not drawn.
+    expect(
+      machineMap(
+        machine(pipeline.filter((entry) => entry.kind !== "server" && entry.kind !== "qdrant")),
+        null,
+      ).places.has("search"),
+    ).toBe(false);
     // And not drawn when the server reported nothing.
-    expect(machineMap(machine(withServer)).places.has("serverSearch")).toBe(false);
+    expect(
+      machineMap(machine(withServer.filter((entry) => entry.kind !== "qdrant"))).places.has(
+        "search",
+      ),
+    ).toBe(false);
   });
 });
 
-describe("the shared server's search index once the server reports it", () => {
-  const withServer = [...pipeline, service("shared-server", "server")];
+describe("the server's search index once the server reports it", () => {
+  const withServer = pipeline;
   it("is healthy and confirmed when every machine is ready", () => {
     const map = machineMap(machine(withServer), {
       state: "ready",
       machines: [],
       summary: "Ready · 3 machines",
     });
-    expect(map.places.get("serverSearch")).toMatchObject({
+    expect(map.places.get("search")).toMatchObject({
       state: "healthy",
       summary: "Ready · 3 machines",
     });
-    expect(map.places.get("serverSearch")?.unreported).toBeUndefined();
-    expect(map.edges.find((edge) => edge.to === "serverSearch")?.state).toBe("ok");
+    expect(map.places.get("search")?.unreported).toBeUndefined();
+    expect(map.edges.find((edge) => edge.to === "search")?.state).toBe("ok");
   });
   it("is degraded, not broken, while it catches up", () => {
     const map = machineMap(machine(withServer), {
@@ -145,7 +159,7 @@ describe("the shared server's search index once the server reports it", () => {
       machines: ["workstation"],
       summary: "Catching up with workstation",
     });
-    expect(map.places.get("serverSearch")?.state).toBe("degraded");
-    expect(map.edges.find((edge) => edge.to === "serverSearch")?.state).toBe("unconfirmed");
+    expect(map.places.get("search")?.state).toBe("degraded");
+    expect(map.edges.find((edge) => edge.to === "search")?.state).toBe("unconfirmed");
   });
 });

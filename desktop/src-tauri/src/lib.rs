@@ -319,7 +319,6 @@ fn start_engine(app: AppHandle, state: State) {
         Some(folder.join("engine.pid"))
     });
     std::thread::spawn(move || {
-        update::before_engine(&app, &log);
         engine_thread(&app, &state, &log, pid_file);
     });
 }

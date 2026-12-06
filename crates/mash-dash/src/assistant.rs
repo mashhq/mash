@@ -82,8 +82,6 @@ struct OpenChat {
     #[serde(default)]
     node: Option<String>,
     #[serde(default)]
-    shared: bool,
-    #[serde(default)]
     title: Option<String>,
 }
 
@@ -454,9 +452,6 @@ fn instructions(
         if let Some(node) = open.node.as_deref().filter(|node| !node.is_empty()) {
             text.push_str(", node ");
             text.push_str(&quoted(node));
-        }
-        if open.shared {
-            text.push_str(", shared true");
         }
         text.push_str(". Read it with read_chat, passing those values, when a question is about it. If read_chat says there is no such chat, say it could not be found.");
     }

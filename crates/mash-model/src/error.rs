@@ -8,6 +8,15 @@ pub struct AppError {
     pub error: ErrorBody,
     #[serde(skip)]
     pub code: i32,
+    /// Trusted in-process database classification. Remote error JSON cannot
+    /// authorize a native transaction retry.
+    #[serde(skip)]
+    transaction_abort: Option<TransactionAbort>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransactionAbort {
+    Deadlock,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
@@ -80,6 +89,15 @@ pub enum Action {
 }
 
 impl AppError {
+    pub fn with_transaction_abort(mut self, abort: TransactionAbort) -> Self {
+        self.transaction_abort = Some(abort);
+        self
+    }
+
+    pub fn transaction_abort(&self) -> Option<TransactionAbort> {
+        self.transaction_abort
+    }
+
     pub fn source_changed() -> Self {
         Self::with_action(
             9,
@@ -258,6 +276,7 @@ impl AppError {
                 database: None,
             },
             code,
+            transaction_abort: None,
         }
     }
 
@@ -271,5 +290,28 @@ impl AppError {
         let mut error = Self::new(code, kind, message, retryable);
         error.error.recommended_action = Some(recommended_action);
         error
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_transaction_abort_never_survives_error_json() {
+        let ordinary = AppError::new(5, ErrorKind::Database, "database failed", true);
+        let wire = serde_json::to_value(&ordinary).unwrap();
+        let aborted = ordinary.with_transaction_abort(TransactionAbort::Deadlock);
+        assert_eq!(
+            aborted.transaction_abort(),
+            Some(TransactionAbort::Deadlock)
+        );
+        assert_eq!(serde_json::to_value(&aborted).unwrap(), wire);
+        let decoded: AppError = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(decoded.transaction_abort(), None);
+        let mut forged = wire;
+        forged["transaction_abort"] = serde_json::json!("Deadlock");
+        let decoded: AppError = serde_json::from_value(forged).unwrap();
+        assert_eq!(decoded.transaction_abort(), None);
     }
 }

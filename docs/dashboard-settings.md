@@ -1,7 +1,7 @@
 # Change dashboard settings
 
 Open **settings** in the dashboard to change which chats Mash reads and
-where it keeps new history. These settings belong to the computer running
+how far back it reads. These settings belong to the computer running
 the dashboard. If you haven’t set up Mash yet, [choose your first
 histories](installation.md#connect-your-histories).
 
@@ -32,15 +32,14 @@ specific chat from Mash, [remove the indexed chat](privacy.md#remove-a-chat).
 
 ## Stop sharing new history
 
-Under **indexing**, find **index into** and choose **this machine only**.
-If you already see **this machine only · no shared server is configured**,
-indexing is local.
+Stop the computer's watcher and disable the plugin's automatic catch-up
+with `MASH_AUTO_INDEX=off` to pause all new uploads. Provider switches let
+you exclude particular histories from future scans. A run already in
+progress can finish with its admitted settings.
 
-After you save, new index runs keep this machine’s history local. A run
-already in progress can finish with the previous setting. Published copies
-stay on the server, and this machine can still read shared history if its
-shared connection works. [Remove this machine’s published
-history or revoke access](shared-index.md#remove-a-machine-or-let-a-rebuilt-one-publish-again).
+History already accepted by the service stays available. To remove it,
+use the supported chat-forgetting or machine-retirement operation.
+[Remove retained machine history](shared-index.md#remove-a-machine-or-let-a-rebuilt-one-publish-again)
 
 ## Save and apply changes
 
@@ -70,9 +69,8 @@ agent session after adding or removing its Mash connection.
   memories available. [Memory capture settings](configuration.md#memory-capture).
 - Under **privacy**, **hide credentials in results** masks recognizable
   credentials in replies. **hide credentials when publishing** masks them in
-  history sent to your shared server. With sharing on, the next publication
-  after changing this switch replaces this machine’s shared copy using the
-  new choice. [Sensitive information](privacy.md#sensitive-information).
+  history sent to your Mash service. The next index rereads sources whose
+  capture policy changed. [Sensitive information](privacy.md#sensitive-information).
 - Under **assistant**, you can switch **Mashy** on or off and choose a model if
   you’ve already set it up. The next question uses the saved choices.
   [Set up Mashy](mashy.md#set-up-mashy) or [see what it sends](mashy.md#what-mashy-sends).

@@ -21,6 +21,9 @@ import tempfile
 import time
 from pathlib import Path
 
+from smoke_service import command as mash
+from smoke_service import running
+
 # Required columns from upstream OpenCode core/session/sql.ts, as in the
 # adapter's own tests.
 SCHEMA = """
@@ -74,31 +77,6 @@ connection.close()
 """
 
 
-def mash(binary: Path, root: Path, *arguments: str) -> dict:
-    result = subprocess.run(
-        [
-            str(binary),
-            "--config",
-            str(root / "config.toml"),
-            "--db",
-            str(root / "index.sqlite3"),
-            "--models-dir",
-            str(root / "models"),
-            *arguments,
-        ],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        timeout=300,
-    )
-    if result.returncode != 0:
-        raise SystemExit(
-            f"mash {' '.join(arguments)} failed ({result.returncode}):\n{result.stdout}\n{result.stderr}"
-        )
-    lines = [line for line in result.stdout.splitlines() if line.strip()]
-    return json.loads(lines[-1])
-
-
 def written(control: Path) -> int:
     """The last step the writer finished; it rewrites the file in place, so a
     read can catch it empty and simply retries."""
@@ -135,7 +113,10 @@ def upstream_rows(database: Path) -> list:
 
 def main() -> int:
     binary = Path(sys.argv[1]).resolve()
-    with tempfile.TemporaryDirectory() as directory:
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        running(binary, Path(directory) / "service") as service,
+    ):
         root = Path(directory)
         control = root / "control"
         control.mkdir()
@@ -152,8 +133,8 @@ def main() -> int:
             f"[providers.opencode]\nroots = [{json.dumps(str(database))}]\n"
             f"[providers.claude-code]\nroots = [{json.dumps(str(claude.parent))}]\n"
             # No models: words match exactly, as `mash init` configures it.
-            '[views.build]\nrepresentations = "lexical-only"\n'
-            '[views.query]\nintent = "exact-mention"\n',
+            '[views.query]\nintent = "exact-mention"\n'
+            + service.client_configuration(),
             encoding="utf-8",
         )
         writer = subprocess.Popen(

@@ -1,8 +1,5 @@
-//! Joining a shared index from a join string during `mash init`: the plan it
-//! writes, then the order that keeps a refused join harmless. The string is
-//! checked first, then the usual Qdrant preflight runs, and only then is the
-//! one-time string redeemed and the token saved, so a failed check or
-//! preflight leaves the string unused and nothing written.
+//! Connecting a machine from a join string during `mash init`. Check the
+//! credential and durable upload identity before redeeming and saving a token.
 use super::{InitPlan, InitRequest};
 use crate::AppError;
 use crate::core::models::Paths;
@@ -39,9 +36,7 @@ pub fn join_plan(paths: &Paths, join: &crate::shared::join::Join) -> Result<Init
                 api_url: join.api_url.clone(),
                 token_env,
                 publication_redaction: crate::redaction::Policy::default(),
-                unshared: Vec::new(),
             }),
-            hold_publication: false,
         },
         previous,
     })
@@ -50,17 +45,26 @@ pub fn join_plan(paths: &Paths, join: &crate::shared::join::Join) -> Result<Init
 /// Check a join string before anything changes: a refused, expired or used
 /// string, or a name whose history another index published, stops `init`
 /// here with nothing saved and the string not used up.
-async fn check_join(paths: &Paths, join: &crate::shared::join::Join) -> Result<(), AppError> {
+async fn check_join(
+    paths: &Paths,
+    join: &crate::shared::join::Join,
+    server: &crate::config::SharedConfig,
+) -> Result<(), AppError> {
     use crate::shared::join;
     let answer = join::check(join).await?;
     if answer.status != crate::shared::server::enrollment::JoinStatus::Ready {
         return Err(join::refusal(answer.status));
     }
-    let database = paths
-        .db
+    let path = paths
+        .config
         .clone()
-        .unwrap_or_else(super::super::default_database_path);
-    let local = crate::blocking(move || join::local_instance(&database)).await?;
+        .map_or_else(crate::config::default_path, Ok)?;
+    let directory = path
+        .parent()
+        .ok_or_else(|| AppError::configuration("configuration path has no parent directory"))?
+        .join("ingestion");
+    let target = mash_sync::delivery::target(server);
+    let local = crate::blocking(move || mash_sync::delivery::instance(&directory, &target)).await?;
     match join::conflicting_owner(join, answer.published.as_ref(), local.as_deref()) {
         Some(error) => Err(error),
         None => Ok(()),
@@ -79,7 +83,7 @@ async fn redeem_join(join: &crate::shared::join::Join, plan: &InitPlan) -> Resul
         .shared
         .as_ref()
         .map(|shared| shared.token_env.clone())
-        .ok_or_else(|| AppError::internal("a join plan names its shared index"))?;
+        .ok_or_else(|| AppError::internal("a join plan names its Mash service"))?;
     crate::blocking(move || {
         let tokens = crate::config::saved_tokens()
             .ok_or_else(|| AppError::configuration("cannot find the home directory"))?;
@@ -94,7 +98,14 @@ pub(in crate::core) async fn preflight_with_join(
     init: &InitRequest,
 ) -> Result<(), AppError> {
     if let Some(join) = &init.join {
-        check_join(paths, join).await?;
+        let server = init
+            .plan
+            .as_ref()
+            .and_then(|plan| plan.choices.shared.as_ref())
+            .ok_or_else(|| {
+                AppError::internal("a join request requires its service configuration")
+            })?;
+        check_join(paths, join, server).await?;
     }
     super::preflight(paths, init).await?;
     if let (Some(join), Some(plan)) = (&init.join, &init.plan) {

@@ -1,237 +1,133 @@
-# Shared index API and operations reference
+# Mash service API and operations reference
 
 [Documentation](../README.md) · [Project home](../../README.md)
 
-Nodes access the shared index through an authenticated Axum HTTP service. That
-service owns access to shared Qdrant; local CLI/MCP accesses its local Qdrant directly. There is one
-joint index per group, with node ownership enforced by the service.
+All clients reach one authenticated Axum service. It owns PostgreSQL canonical
+history and Qdrant search for each configured group. Machine tokens authorize
+group reads and machine-owned mutations. Database credentials remain on the
+service host. Node HTTP clients disable redirects.
 
-`POST /v1/chats` lists chat metadata without model inference, message bodies
-or vectors. Use the same bearer token as other shared API calls. Its typed JSON
-request accepts `provider` and `node` arrays, literal ASCII-case-insensitive
-`title_contains`, inclusive `after` and exclusive `before` activity bounds in
-Unix seconds, and `exclude_self`. Activity refers to recorded chat `updated_at`;
-unknown activity does not match a time bound. Omitted or empty arrays impose no
-restriction. Sort by `updated_at` (default), `created_at` or `title`, with
-`direction` set to `asc` or `desc` (default). Title ordering uses binary string
-order. Missing sort values always come last; provider, chat ID and node break
-ties deterministically.
+The maintained route table is `crates/mash-server/src/routes.rs`. Its typed
+handlers generate the OpenAPI contract. The following groups describe the
+surface without duplicating every request schema.
 
-The response contains `chats` with canonical `chat_id`, `provider`,
-representative `node_id`, title/project/repository and timestamps in Unix
-milliseconds, plus `next_offset`. Copies with the same provider/chat ID are
-deduplicated before paging; the best matching copy for the requested sort order
-supplies metadata. `limit` defaults to 50 (1–100); `offset` defaults to 0
-(0–10000). Pagination stops before advertising an offset beyond 10000; narrow
-filters to browse larger collections. Pages are stable while the index is unchanged; updates between page
-requests can shift boundaries.
+| Route group | Purpose |
+| --- | --- |
+| `/v1/ingestion` | Bounded native-history commands and durable receipts |
+| `/v1/chats`, `/v1/catalog`, `/v1/chat`, `/v1/view`, `/v1/contexts` | Canonical metadata and transcript reads |
+| `/v1/search`, `/v1/search/typing`, `/v1/freshness` | Certified dialogue search and readiness |
+| `/v1/query`, `/v1/analytics/*` | Typed queries, logical schema, bounded analytical SQL and datasets |
+| `/v1/records/*`, `/v1/record` | Memory reads, extraction and owned mutations |
+| `/v1/attachments`, `/v1/attachment` | Owned canonical attachment metadata and bytes |
+| `/v1/forget` | Owned deletion with persistent tombstones |
+| `/v1/archive`, `/v1/archive/import` | Portable canonical export and transactional import |
+| `/v1/events`, `/v1/status`, `/v1/heartbeat` | Bounded change notifications and service state |
+| `/v1/join/*`, `/v1/admin/*` | Machine enrollment and separately authorized administration |
 
-Use `mash list-chats` or the MCP `list_chats` tool for the same metadata
-discovery. These thin wrappers call the shared application core. The default
-scope combines local SQLite and other nodes in the configured shared index;
-`--local`/`local=true` stays offline, and `--shared`/`shared=true` reads only the
-shared index including this node. Local and remote reads run concurrently, with
-deduplication and ordering applied before the final page. A shared read has a
-two-second total deadline; combined discovery returns local metadata with
-`shared_error` on failure, while shared-only discovery fails. `shared` in the
-response indicates a successful shared read.
+## Ingestion and recovery
 
-Use `list-chats --diagnostics` or MCP `list_chats` with `diagnostics=true`
-to include metadata-only artifact selection, requested/completed sources,
-shared fallback and listing/merge counts and timings. Diagnostics make no extra
-HTTP calls and require no models. `local-metadata` and `shared-metadata` measure
-the complete source listing (including pagination); `metadata-merge` measures
-deduplication, ordering and final paging. Candidate counts reflect the filtered
-source windows, not the entire corpus. Concurrent timings overlap and must not
-be summed as wall time. Listing elapsed time excludes startup/configuration
-loading. Ordinary responses omit this optional report.
+`POST /v1/ingestion` accepts typed `Upload` envelopes from
+`mash_silver::ingestion`. An envelope binds an instance, sequence and command
+digest. The client seals immutable commands in its durable queue before
+sending them. Acknowledged state advances before pending command files are
+removed, so reopening can reconcile a completed delivery.
 
-SQLite metadata reads require an existing current schema and never create or
-migrate the database. They require no installed models or completed embedding
-generation, so metadata already recorded during indexing can be inspected.
-This does not make semantic search ready. MCP sort values use `updated_at` and
-`created_at`; CLI values use `updated-at` and `created-at`.
+Commands start scans, begin source attempts, append messages, attachments or
+lineage, commit/abort a source, observe/reject/remove sources and finish scans.
+Partial source attempts remain separate from visible history. PostgreSQL
+validates each command and commits its effect with a replayable receipt.
+A retry with the same identity and bytes recovers that receipt. Conflicting
+bytes or sequence ordering are rejected.
 
-For example, orient first and then search within a returned chat:
+Source contributions remain distinct when physical files describe one chat.
+Stable native identities and ancestry determine their canonical result.
+Authoritative scan completion can reconcile missing contributions. Incomplete
+scans and rejected sources preserve previous retained history and report
+coverage separately from search readiness.
 
-```bash
-mash list-chats --provider codex --title-contains cbioportal --limit 10
-mash search 'database migration' --unit messages --provider codex --chat CHAT_ID
-```
+Authentication and mutation admission precede body buffering. Admitted work
+holds its capacity and machine guard through completion, including after a
+requester disconnects. Waiting work has its own bounded queue and deadline.
+Disconnecting leaves an outcome to reconcile through its durable receipt.
+
+A visible canonical change commits before Qdrant synchronization.
+Certification names the exact canonical revision and selected view settings.
+Failures leave canonical reads available and search explicitly unready.
+Service replay rebuilds views from retained PostgreSQL data with compatible
+model assets. The bounded models and their implementation mappings live in
+[protocol/README.md](../../protocol/README.md).
+
+## Canonical reads and machine selection
+
+`POST /v1/chats` lists metadata without inference, message bodies or vectors.
+Its typed filters select providers, nodes, title text and activity bounds.
+Results are deduplicated and sorted before paging. Missing sort values follow
+known values, with deterministic identity tie-breakers. Pages are stable while
+the retained history is unchanged.
+
+CLI and MCP use this same service through the application core. Default reads
+cover the authorized group. `--local` selects the authenticated machine's
+retained history. `--node` selects a named machine. Historical `shared`
+response fields remain where required by the Raycast compatibility contract.
+
+Canonical reads require neither completed search views nor inference assets.
+Metadata, transcript, attachment and archive reads use PostgreSQL. Readiness
+checks keep canonical schema state distinct from Qdrant certification.
 
 ### Tool calls and results
 
-Claude Code and Codex messages record their tool activity as structured silver
-metadata beside the unchanged flattened text. `view` (CLI and MCP, local and
-shared) returns it as each message's `tools`; messages without activity omit it:
+Canonical messages retain structured tool calls, results and available model
+and execution metadata. Input remains typed opaque provider JSON, with
+credential masking applied at the configured boundaries. Transcript views
+return this context. Search projections exclude tool commands and outputs.
 
-```json
-{"tool_calls":[{"name":"Bash","call_id":"toolu_01A","input":{"command":"ls fixtures","description":"List fixtures"}}]}
-{"tool_results":[{"call_id":"toolu_01A","is_error":false},{"call_id":"toolu_01B","is_error":true}]}
-```
-
-A message can carry several calls or results. `input` is the provider's arguments
-kept verbatim as JSON: Claude `tool_use.input`, or Codex `arguments`/`input`,
-which Codex records as a string. Results link to calls by `call_id` within the
-chat and keep their output in the message text. `is_error` is present only where
-the provider records it (Claude `tool_result.is_error`); Codex results carry
-none. Other providers' tool activity is not yet structured. Tool text and
-metadata stay out of search projections and embeddings, and output and
-publication redaction mask credentials in every string of tool inputs.
-
-Provider interpretation changes require an explicit refresh to capture newly
-supported tool activity. History whose source files are gone keeps its retained
-text without newly reconstructed metadata. Follow the
-[upgrade guide](../upgrades.md) before crossing incompatible database schemas.
-
-The HTTP service stores shared silver in SQLite and shared views in
-[Qdrant](#qdrant-shared-storage). Configure `qdrant_url_env` and `qdrant_grpc_url_env`; there is no backend
-selector. See [shared storage](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/docs/shared-storage.md)
-for the publication sequence, recovery and cutover from Qdrant-only servers.
-
-Each node has a different randomly generated token (at least 32 printable ASCII
-bytes), supplied through its configured `shared.token_env`. Server group membership
-comes from the `nodes` list; restart to change membership or rotate tokens.
-A node can search its whole group and can only publish or forget its own data.
-Database credentials belong on the HTTP server, supplied through environment variables.
-Use an HTTPS reverse proxy for remote access or HTTP on a trusted private network.
-The service binds to `127.0.0.1:8787` by default. Node clients disable redirects.
-
-The API exposes `/v1/sync` (authenticated WebSocket mutation transport),
-`/v1/freshness`, `/v1/search`, `/v1/contexts`, `/v1/chats`, `/v1/view` and the
-attachment read routes. Nodes plan publication from their `/v1/freshness` entry
-and forget through delta uploads. Requests use bearer credentials. `/v1/sync`
-carries typed Protobuf envelopes with zstd publication data, durable piece
-checkpoints and resume; a first publication of a large history is planned into
-independently committed batches, so recent chats become searchable
-while the rest uploads; publication, attachment-upload and
-progressive-backfill operations share one transfer protocol. The former
-`POST /v1/index` (NDJSON) and `/v1/attachment-upload` routes and handlers were
-removed in the protocol-matched release. Search carries a query
-embedding and returns candidates for node-side fusion and reranking. The HTTP
-server needs no model assets. Interrupted or invalid uploads leave the visible
-revision and freshness unchanged. Uploads are bounded by 128 records per batch,
-64 MiB per event, 8 GiB per request, and the configured `max_upload_mib` (64 MiB
-default, range 1–4,096). Ordinary JSON requests are limited to 64 KiB.
-Node/revision checks reject stale uploads; full snapshot retries are idempotent.
-
-Set `max_concurrent_uploads` (default 4, range 1–16) to bound concurrent publication
-work; large histories should use 1. The same capacity also covers `forget`
-mutations. A complete upload or accepted forget operation
-keeps its slot until the work succeeds or fails, including if the requester
-disconnects or times out. Cancellation does not imply rollback: retry using the
-existing node/revision checks. Busy mutations return a retryable HTTP 503;
-search and metadata reads do not consume mutation slots. This bounds the number
-of mutations, not their total RAM.
-
-Shared silver is the source of truth. A publication is validated and committed
-to the silver SQLite database in one transaction, and only then synchronized into
-Qdrant: documents are replaced in place per message and the node's views record
-is certified for the new silver revision when every chat is written. A delta
-that adds, edits or removes some messages of a chat the server already holds
-amends that chat: it sends the chat record, the IDs of the changed and removed
-messages, the chat's resulting message count and the changed messages, and the
-server keeps the chat's other messages and documents. It rejects the whole
-upload if the result would differ in message count or in the provider,
-project or repository its documents carry; the node then resends every chat.
-New, removed or tombstoned chats, chats whose provider, project or repository
-changed, chats with more than 1,024 changed messages, and every changed chat
-under a recipe whose dense input spans messages (`title-and-dialogue` text or
-`parent-and-message` units) are resent whole. Servers older than this
-amendment reject such deltas, so upgrade the server before its nodes. Until
-then the node's views are reported stale and excluded from dense search; there is
-no Qdrant staging or conditional head protocol. A node that sees stale views
-resends a complete snapshot, which repairs views without changing silver.
-Chat lists, `view` and context reads come from shared silver.
+The provider evidence and analytical pairing rules are maintained in
+[agent history architecture](agent-history.md). A parser interpretation change
+requires a new native scan to recover fields absent from retained history.
 
 #### Published subagent markers
 
-A chat record carries the chat's subagent marker (`subagent`: parent chat ID,
-label, role, depth, finished state and spawning call), read with the record
-from the node's `chat_subagents` row. It is an optional Protobuf field (tag 9
-of `Chat`), so servers older than it decode records and drop the marker. The
-server keeps it in the node's own `chat_subagents`: a snapshot replaces every
-row, and a replaced or amended chat takes the marker its record carries or
-none. A record is read from the node's whole silver chat, so one without a
-marker means the chat is not a subagent; older nodes never published markers,
-and a silver that has published them is refused by older releases, so no
-older node can clear one. No search document, thread fingerprint, silver
-revision or backfill member digest includes the marker: marking a chat never
-makes views stale or a baseline incomplete.
+Canonical chats retain their subagent marker, including available parent chat,
+label, role, depth, completion and spawning-call evidence. Service chat catalogs
+and search results carry that metadata. Source replacement reconciles the
+marker together with its chat. Native source replay is required to recover a
+marker discarded by an earlier parser.
 
-The node journals `chat_subagents` like the chat's other fields, as an
-amendment (no whole resend). Schema 69 journals every chat already marked when
-a node upgrades, so its next delta amends each with its record and marker and
-resends no messages; a recipe that cannot amend resends those chats whole
-once. Publish to an upgraded server: an older server drops the markers, and
-chats published to it gain theirs only when they next change or with a full
-snapshot.
+## Analytical queries
 
-Shared `list_chats` and the dashboard catalogue carry each node's markers and
-parents' `subagents` counts, and `exclude_subagents` applies to them, for
-clients that send `x-mash-subagent-markers: 1`, as this release does. Older
-clients reject unknown catalogue fields, so they get rows without markers or
-counts (the exclusion still applies). Search results carry `subagent`
-whatever the client, because older search hits ignore unknown fields.
+The service exposes schema, catalog, source, revision and query operations.
+SQL executes through a separate restricted reader pool over versioned masked
+logical views. Authorization is bound to protected backend context before
+execution. Parameterized queries are read-only and have bounded execution,
+rows and output bytes.
 
-If Qdrant data is lost or damaged, start the service with `--replay-views` to
-rebuild every configured node's documents and vectors from shared silver before
-serving. Replay uses local embedding model assets from `--models-dir`, in the
-same 384-dimensional space as publishers and search clients. Replay is the only shared views rebuild; nodes never re-embed
-shared history.
-Benchmark actual search latency, update cost, memory use, and retrieval
-quality for a group. See [the measured comparison](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/benchmarks/2026-09-30-shared-index.md).
+Results include selected source identities, revisions and coverage. The Python
+SDK requests bounded canonical datasets for numerical work and rendering.
+Its public contract is maintained in [insights/README.md](../../insights/README.md).
 
-In both mode without destination filters, local indexing commits first. Changes
-mark a durable local publication revision;
-the service commits a changed node's upload to shared silver and then synchronizes its views. Raw tool outputs are uploaded
-for context but remain excluded from search. Unchanged revisions are acknowledged
-without replacing shared records. A failed upload returns local success with
-`shared.state: "pending"`; subsequent `index` runs retry even with no new history.
-`status` checks publication state locally; `status --shared` contacts the API.
+## Search and result context
 
-`forget` deletes a locally owned chat and publishes a persistent
-shared tombstone. Check its `shared.state`: an offline deletion remains pending
-until a later successful `index` or `forget`. Copies owned by other nodes remain.
-In local/both modes, node identity is tied to the local database instance; a
-recreated database must use a new node ID. Stale snapshots cannot replace newer
-accepted revisions.
-
-
-Default search queries local Qdrant and shared records belonging to other nodes. The
-shared service excludes the authenticated node before candidate limits and
-embedding-readiness checks. After computing one query embedding, local candidate
-retrieval and the shared HTTP request run concurrently. Both sources use independent
-lexical/semantic reciprocal-rank fusion, followed by bounded combined reranking.
-Local message hits have no `node_id`; shared hits include their
-publishing node for `view --shared NODE_ID`. Plain `view` always reads SQLite.
-Shared candidate searches have a five-second HTTP deadline; metadata and context
-reads retain a two-second deadline. Fetching nearby shared
-context has a one-second total budget, preserving completed responses and using
-available message evidence for the rest. Transport failures appear in shared
-search status; combined search retains local results. Bulk publication and
-retained-history operations have a separate thirty-minute budget, covering
-upload, validation and views synchronization. The service uses the same bulk budget. A timed-out
-or disconnected requester does not cancel an already admitted mutation: it keeps
-its capacity until completion, and views are not reported current until synchronization completes.
+Search carries client-computed query embeddings where needed and returns
+candidates for bounded fusion and reranking. All selected machines use the same
+service path. Semantic search requires a compatible service recipe and query
+model. Context reads carry the machine-qualified message anchor.
 
 Search defaults to `unit = "chats"` in CLI and MCP. Each chat result includes
 its chat ID, provider, representative node, available title/project/repository
 and chat timestamps, a ranking score, and up to three distinct matching
 excerpts in relevance order. Each excerpt has a `message_id`, its own `node_id`,
-role, timestamp, and relevance scores. Open an excerpt with `view MESSAGE_ID
---context N`, supplying `--shared NODE_ID` for a shared excerpt. Timestamps are
+role, timestamp, and relevance scores. Open an excerpt with `view MESSAGE_ID --context N --node NODE_ID`. Timestamps are
 Unix milliseconds; unknown metadata is null. Search never returns an entire
-chat automatically. A local `view` response also names `chat_id`,
+chat automatically. A `view` response also names `chat_id`,
 `message_count`, `omitted_before` and `omitted_after` (messages ordered before the
 first or after the last returned one; other branches inside the window count in
-neither), with a `notice` when either is non-zero; shared views omit them.
+neither), with a `notice` when either is non-zero.
 Every returned message `id` in a `view` response is
 itself a view anchor: to keep reading, view the first or last returned message
-with the same `--shared` value. `--context` has no upper bound and bodies are
+with the same machine selection. `--context` has no upper bound and bodies are
 never truncated.
 
-Local lexical search treats query text as literal words, including URLs, dotted
+Lexical search treats query text as literal words, including URLs, dotted
 names and hyphenated identifiers; double quotes require contiguous literal words
 in each returned message or excerpt. Punctuation
 is treated as literal input. Queries must contain a letter or number and
@@ -282,11 +178,8 @@ error. Responses include `next_offset`, the offset of the following page, or
 null on the last page. Repeat the same search with that offset to continue.
 Candidate retrieval, fusion and both reranking passes use fixed budgets that do
 not depend on `limit` or `offset`, and qualification filters apply before the
-page is cut, so for an unchanged index the pages of local, shared, combined and
-exact-mention searches partition the same ranking that one large page returns.
-Boundaries are best effort when the index changes between requests, or when a
-combined search's shared source or shared context fetch fails for some pages
-and not others (reported by `shared_error` and `shared_context_error`). Chat excerpts are bounded to 800 characters
+page is cut, so for an unchanged index the pages of searches with the same filters partition the same ranking that one large page returns.
+Boundaries are best effort when the index changes between requests, or when a context fetch fails between requests. Chat excerpts are bounded to 800 characters
 plus ellipses, with a window around a query term when present. Results describe
 the bounded candidate pool, not an exhaustive count of matches in each chat.
 Unknown upstream metadata remains null.
@@ -301,18 +194,14 @@ Search projections exclude system/developer/tool messages, dedicated skill bodie
 and known injected instruction/context blocks. Ordinary Markdown examples remain
 searchable. `view` retains canonical provider history. Existing candidates are
 also filtered at query time; the next explicit `mash index` rescans source files
-to refresh stored projections and titles. Shared-only indexing similarly refreshes
-its source checkpoints once. Search never performs that refresh itself.
+to refresh stored projections and titles. Native ingestion refreshes affected source checkpoints. Search never performs that refresh itself.
 
-Use `search --local` to avoid the shared API, or `search --shared` for the complete
-shared index, including this node. MCP search exposes equivalent `local` and
-`shared` booleans. A candidate API failure during default search returns local results
-with `realized_mode = "local-hybrid"` and `shared_error`; explicit shared search
-returns an error. Later context failures retain the retrieved shared evidence,
-`shared = true`, and the merged/shared mode, and report `shared_context_error`
-separately. These source flags work independently of opt-in diagnostics.
-Incomplete local embeddings still require `mash index`.
-Models remain local and are installed only by `models install`.
+Use `search --local` to select this machine and `--node NODE_ID` for another
+machine in the group. A failed service candidate request returns an error.
+A later context failure preserves already retrieved evidence and reports its
+partial context outcome. Models are installed explicitly with
+`mash models install` on each host that performs inference.
+
 Installation metadata is checked before loading models: the marker is limited to
 1 MiB and 4,096 asset entries, revisions to 128 bytes, and each tokenizer/config
 file to 16 MiB. Invalid paths, duplicate entries, wrong local dimensions and
@@ -341,60 +230,30 @@ durability is unconfirmed. Both generations are retained; retry `models install`
 Activation errors also retain prepared assets until a later confirmed cleanup.
 Other platforms retain atomic activation without these Unix flush barriers.
 
-For unfiltered both mode, full snapshot replacement favors correctness and
-simplicity over upload throughput. Large histories incur a full transfer on each changed revision, and
-Qdrant uses HNSW retrieval by default, with explicit exact vector search available.
-The API spools each upload to a private temporary file and applies it to shared
-silver in one SQLite transaction; temporary disk must hold concurrent uploads.
-View synchronization then reads the committed upload and writes Qdrant documents
-per chat. Account for concurrent uploads when provisioning the API.
-Shared-service provisioning remains explicit. Measure corpus size, latency and
-recall tradeoffs before choosing approximate retrieval.
-
 ### Qdrant shared storage
 
-Configure `qdrant_url_env` and `qdrant_grpc_url_env` on the HTTP service. Point
-publication uses gRPC; reads and collection setup use REST. Both endpoints must
-address the same Qdrant instance. Nodes continue using the same
-API URL, bearer token, CLI and MCP tools. Qdrant **1.20+ in the 1.x series** is
-required; older versions are rejected before creating collections. Shared
-silver lives on the API host under `silver_dir` (absolute path; default
-`~/.mash/shared-silver`), one SQLite database per
-configured node at `<silver_dir>/<group_id>/<node_id>.sqlite3`, using the same
-silver schema as local indexes. Back it up: Qdrant can be rebuilt from it, but
-not the reverse. One `mash-server` process owns a `silver_dir`; a second one using
-the same directory fails at startup. `mash-server --retire-node GROUP/NODE` takes
-that same ownership for a one-off deletion of a node's silver, documents,
-transfer receipts and attachments, and exits; see
-[Search across your machines](../shared-index.md#remove-a-machine-or-let-a-rebuilt-one-publish-again). Filtered HNSW vector retrieval is the default, with
-`ef_runtime = 200`; exact vector retrieval remains an explicit option.
+Compose provisions PostgreSQL and Qdrant on a private storage network.
+Server TOML names `database_url_env`, `analytics_database_url_env`,
+`qdrant_url_env` and `qdrant_grpc_url_env`. An optional
+`qdrant_api_key_env` supplies Qdrant authentication. Service configuration
+and administration state live in `data_dir`.
+
+Each group owns isolated Qdrant message and state collections. PostgreSQL owns
+its machines, source contributions, canonical history, coverage, tombstones and
+receipts. Back up PostgreSQL and the service state. Qdrant views can be replayed
+from canonical history.
+
+The [Compose guide](../../deployment/compose/README.md) contains the maintained
+startup configuration and model mount example. Typical query policy is
 
 ```toml
-version = 1
-listen = "127.0.0.1:8787"
-qdrant_url_env = "MASH_QDRANT_URL"
-qdrant_grpc_url_env = "MASH_QDRANT_GRPC_URL"
-# Optional for an authenticated Qdrant service:
-# qdrant_api_key_env = "MASH_QDRANT_API_KEY"
-# silver_dir = "/var/lib/mash/shared-silver"
-max_upload_mib = 64
-qdrant_memory = "durable" # Default: pinned HNSW/text indexes, cached dense vectors, cold payloads.
-
-[[nodes]]
-group_id = "personal"
-node_id = "xenia"
-token_env = "MASH_XENIA_TOKEN"
-
 [views.query.vector_search]
 algorithm = "hnsw"
 ef_runtime = 200
-# To request exhaustive vector retrieval instead:
-# algorithm = "exact" # Omit ef_runtime with exact.
 
-# Optional default for a configured group:
-# [views.query.groups.personal]
-# algorithm = "hnsw"
-# ef_runtime = 80
+[views.query.groups.personal]
+algorithm = "hnsw"
+ef_runtime = 80
 ```
 
 The server's `views.query.vector_search` controls retrieval from the existing
@@ -408,27 +267,17 @@ Groups inherit the server default unless named in `views.query.groups.GROUP`.
 Status exposes the selected policy in `group_views.vector_search`. Node-side
 `views.query` still controls intent, fusion and result shape independently.
 
-For a single hybrid search, use `--shared-vector-search exact`, or
-`--shared-vector-search hnsw --shared-hnsw-ef 80` (effort 1..4096, default 200).
-MCP accepts `shared_vector_search: {"algorithm":"hnsw","ef_runtime":80}`.
-Overrides affect only shared dense candidates and do not persist or rebuild
-views. They require related-discussion intent and configured dense shared views;
-local-only and exact-mention requests reject them. Omitting the override uses
+For a single hybrid search, use `--vector-search exact`, or
+`--vector-search hnsw --hnsw-ef 80` (effort 1..4096, default 200).
+MCP accepts `vector_search: {"algorithm":"hnsw","ef_runtime":80}`.
+Overrides affect dense candidates and do not persist or rebuild
+views. They require related-discussion intent and configured dense views. Omitting the override uses
 the current persisted group default.
-
-```bash
-docker run --name mash-qdrant --memory 2g -p 127.0.0.1:6333:6333 -p 127.0.0.1:6334:6334 \
-  -v mash-qdrant-data:/qdrant/storage qdrant/qdrant:v1.20.0
-export MASH_QDRANT_URL='http://127.0.0.1:6333/'
-export MASH_QDRANT_GRPC_URL='http://127.0.0.1:6334/'
-# Set MASH_XENIA_TOKEN to the node's existing API token.
-mash-server --server-config /absolute/path/to/qdrant-server.toml
-```
 
 Shared views settings are persisted per group. Startup with conflicting build/model
 settings fails. To deliberately replace the selected settings, update the server
 TOML and start with `--activate-views --replay-views`, which re-embeds every node's
-shared silver on the API host. Old API settings fail closed, and dense search
+canonical PostgreSQL history on the API host. Old API settings fail closed, and dense search
 requires compatible manifests across the group. This preserves canonical history
 but interrupts dense search during replacement. See
 [the activation contract](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/docs/silver-gold-configuration.md#durable-shared-group-configuration)
@@ -442,9 +291,8 @@ switch, while compatible metadata and lexical queries remain available.
 
 Use an HTTPS origin and `qdrant_api_key_env` for hosted Qdrant. Endpoints cannot
 contain credentials, paths, queries or fragments; redirects are disabled so keys
-are not forwarded elsewhere. Shared Qdrant credentials belong on the HTTP server;
-local Qdrant credentials are resolved from the node's `qdrant.api_key_env`.
-Populating a new shared group requires an explicit `mash index` from each publishing node.
+are not forwarded elsewhere. Qdrant credentials belong on the HTTP server.
+Populating a group requires native ingestion or an archive import for each machine.
 `qdrant_memory` selects a durable Qdrant 1.20+ storage profile. The default,
 `durable`, pins the HNSW and word-search text indexes in RAM, preloads dense vectors into the
 OS cache and keeps payloads cold on disk; search reads payloads only for returned
@@ -480,18 +328,17 @@ need workload-specific measurement.
 Each group has an isolated message collection with named cosine dense vectors
 and a BM25-scored full-text index on `unit.text`, plus a state collection for the group's
 views configuration and each node's views certificate. Canonical history,
-checkpoints, tombstones and chat catalogs live in shared silver. Lexical retrieval is
+checkpoints, tombstones and chat catalogs live in PostgreSQL. Lexical retrieval is
 a Qdrant `text` query on that index (`word` tokenizer, lowercased; k=1.2, b=0.75),
 so document frequencies and the average length come from the collection rather
 than a fixed 256-word reference. A `text_any` condition per query word requires
 the word or one of its accepted prefix/typo alternatives; metadata filters do
 not change the statistics. Deleted or rewritten points stay in the statistics
 until Qdrant optimizes their segment. The `tokens` keyword field remains the
-prefix/typo vocabulary and literal-verification evidence. Local and shared
-retrieval use this same lexical ranking function.
+prefix/typo vocabulary and literal-verification evidence. All service retrieval uses this lexical ranking function.
 
 Views schema 13 marks a group whose collection has the text index. Explicit
-setup (`mash index`, `mash-server` startup) builds the index from stored
+service setup builds the index from stored
 payloads and upgrades a schema-12 group in place, keeping its views version and
 certificates; readers fail closed until then. Collections created under schema
 12 keep an unused `lexical` sparse vector configuration, and their old sparse
@@ -504,11 +351,10 @@ or payload index types are rejected without deleting data. Dimension-specific
 fields are prepared without changing the original vector space.
 
 Each node's views record names the silver revision it was certified against.
-Publication clears the certificate, replaces changed documents in place, deletes
+A canonical update clears the certificate, replaces changed documents in place, deletes
 removed chats, and then recertifies; a crash between those steps leaves views
 stale rather than wrong-and-current. Activation replaces the group configuration
-point; API processes with superseded settings fail closed. The 64 MiB upload
-limit is configurable. Keep the silver database on persistent, backed-up storage.
+point; API processes with superseded settings fail closed. Keep PostgreSQL on persistent, backed-up storage.
 
 ## Status and admin routes
 
@@ -531,8 +377,7 @@ the request names, action, target). Wrong keys are counted server-wide: after
 10 in a minute every admin request gets 429 until the minute ends. `delete`
 needs `confirm` equal to the node name and a machine already removed.
 
-Dashboards reach these through `/api/shared/server`, `/api/shared/admin`,
-`/api/shared/admin/key`, `/api/shared/admin/change` and `/api/shared/join`.
+Dashboards reach these through their typed service-management routes.
 The admin key is kept in `~/.mash/admin.env` and is used only by a dashboard
 on its own machine or one every visitor signs in to; the three POST routes
 also check the request's origin.

@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::IndexDestination;
 use super::init::{self, Choices};
 use crate::AppError;
 use crate::provider::{Provider, ProviderRoots};
@@ -24,8 +23,6 @@ pub struct View {
     /// The histories found on this machine or named by the file.
     histories: BTreeMap<Provider, History>,
     since_days: Option<u32>,
-    /// Whether the file publishes to a shared server, which setup keeps.
-    shared: bool,
 }
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
@@ -108,7 +105,6 @@ fn describe(
         configured,
         histories,
         since_days: current.since_days,
-        shared: configured && current.destination == IndexDestination::Both,
     }
 }
 
@@ -159,11 +155,9 @@ fn choose(
     let choices = Choices {
         providers,
         since_days: choice.since_days,
-        // Setup here never starts or stops publishing to a shared server: a
-        // joined server is kept, and so is a join still held for review.
+        // Preserve the configured service connection.
         shared: configured.then(|| current.shared.clone()).flatten(),
         records: current.records.clone(),
-        hold_publication: current.destination == IndexDestination::Local,
     };
     // Validate now, as the terminal wizard does before it confirms.
     let base = match text {
@@ -205,7 +199,7 @@ mod tests {
     fn a_first_setup_offers_what_was_found_and_indexes_only_what_was_chosen() {
         let current = fresh();
         let view = describe(&home("config.toml"), None, &current, &detected());
-        assert!(!view.configured && view.revision.is_empty() && !view.shared);
+        assert!(!view.configured && view.revision.is_empty());
         assert!(view.histories.values().all(|history| history.indexed));
         assert_eq!(view.histories.len(), 2);
 
@@ -279,7 +273,7 @@ mod tests {
     }
 
     #[test]
-    fn setup_keeps_a_joined_server_and_a_join_still_held_for_review() {
+    fn setup_keeps_the_service_connection() {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("config.toml");
         let base = init::render(
@@ -287,40 +281,31 @@ mod tests {
             false,
         )
         .unwrap();
-        for hold in [true, false] {
-            let joined = init::configure(
-                &base,
-                &Choices {
-                    providers: ProviderRoots::from([(Provider::Codex, vec![home("codex")])]),
-                    since_days: None,
-                    shared: Some(super::super::SharedConfig {
-                        group_id: "g".into(),
-                        node_id: "n".into(),
-                        api_url: "https://example.com".into(),
-                        token_env: "TOKEN".into(),
-                        publication_redaction: crate::redaction::Policy::default(),
-                        unshared: vec![Provider::Cursor],
-                    }),
-                    records: crate::records::capture::Policy::default(),
-                    hold_publication: hold,
-                },
-            )
-            .unwrap();
-            std::fs::write(&path, &joined).unwrap();
-            let current = current(&path).unwrap();
-            let chosen = choose(
-                Some(&joined),
-                &current,
-                &detected(),
-                &choice(Some(&joined), &[]),
-            )
-            .unwrap();
-            let shared = chosen.shared.expect("setup must keep the joined server");
-            assert_eq!(shared.unshared, vec![Provider::Cursor]);
-            assert_eq!(
-                chosen.hold_publication, hold,
-                "setup neither starts nor stops publishing"
-            );
-        }
+        let joined = init::configure(
+            &base,
+            &Choices {
+                providers: ProviderRoots::from([(Provider::Codex, vec![home("codex")])]),
+                since_days: None,
+                shared: Some(super::super::SharedConfig {
+                    group_id: "g".into(),
+                    node_id: "n".into(),
+                    api_url: "https://example.com".into(),
+                    token_env: "TOKEN".into(),
+                    publication_redaction: crate::redaction::Policy::default(),
+                }),
+                records: crate::records::capture::Policy::default(),
+            },
+        )
+        .unwrap();
+        std::fs::write(&path, &joined).unwrap();
+        let current = current(&path).unwrap();
+        let chosen = choose(
+            Some(&joined),
+            &current,
+            &detected(),
+            &choice(Some(&joined), &[(Provider::Codex, true)]),
+        )
+        .unwrap();
+        assert_eq!(chosen.shared, current.shared);
     }
 }

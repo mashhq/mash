@@ -39,7 +39,7 @@ import { statusOptions } from "../lib/status";
 import type { Agent } from "../lib/types";
 import AgentMark from "./AgentMark.svelte";
 import CommandLine from "./CommandLine.svelte";
-import SharedServer from "./SharedServer.svelte";
+import ServerConnection from "./ServerConnection.svelte";
 import Skeleton from "./Skeleton.svelte";
 
 // Open on the detected choices. The guided steps are available for editing.
@@ -51,7 +51,7 @@ const queryClient = useQueryClient();
 const desktop = inDesktopApp();
 const setup = createQuery(() => firstRunOptions);
 const file = $derived(setup.data);
-const searchServiceReady = $derived(file?.qdrant.state === "reachable");
+const serverReady = $derived(file?.server?.state === "ready");
 const names = Object.fromEntries(
   Object.entries(agentInfo).map(([agent, info]) => [agent, info.name]),
 ) as Record<Agent, string>;
@@ -71,9 +71,6 @@ function stepHint(name: (typeof steps)[number]): string {
   if (name === "agents") return answers.connect.length ? `${answers.connect.length} chosen` : "";
   return "";
 }
-// Where this computer's chats are searched: here only, or also on a shared
-// index this computer joins with a join string.
-let reach = $state<"local" | "join">("local");
 const titles = {
   histories: "Which histories should Mash index?",
   range: "How far back?",
@@ -126,7 +123,7 @@ const indexRun = $derived(savedIndex === "requested" ? file?.index : undefined);
 const indexed = $derived(indexRun?.state === "finished" && indexRun.ok);
 const openChats = $derived(indexed || savedIndex === "kept");
 async function run(index: boolean): Promise<void> {
-  if (!file?.editable || !answers || running || blocked || (index && !searchServiceReady)) return;
+  if (!file?.editable || !answers || running || blocked || (index && !serverReady)) return;
   const indexChoice = index ? "requested" : canKeepIndex ? "kept" : "deferred";
   running = true;
   failure = "";
@@ -169,17 +166,10 @@ function toggleConnect(agent: Integration): void {
 {#snippet command(text: string)}
   <div style:margin-top="6px"><CommandLine {text} /></div>
 {/snippet}
-{#snippet searchServiceProblem(service: FirstRun["qdrant"])}
-  <div class="card warn">
-    <p style:display="flex" style:gap="7px" style:align-items="flex-start" style:font-weight="var(--weight-strong)"><Icon icon={WarningIcon} size={16} style="flex:none;margin-top:2px" state="strong" /><span>{service.state === "rejected" ? "Mash could not use the configured search service." : "Start the search service (Qdrant) before indexing. Run this in a terminal on this machine, then check again."}</span></p>
-    {#if service.state === "rejected"}
-      {#if service.message}<p class="meta" style:overflow-wrap="anywhere">{service.message}</p>{/if}
-      <a class="a" href="https://getmash.io/troubleshooting/#qdrant-connection-failed">Check the search service</a>
-    {:else}
-      {@render command(mashCommand("qdrant install"))}
-    {/if}
-    <div><button class="btn" type="button" style:margin-top="8px" disabled={setup.isFetching || running} onclick={() => setup.refetch()}><Icon icon={ArrowsClockwiseIcon} size={14} />{setup.isFetching ? "Checking…" : "Check search service again"}</button></div>
-    <p class="meta" style:margin-top="6px" style:overflow-wrap="anywhere">Search service address <code>{service.url}</code></p>
+{#snippet connectionProblem(server: FirstRun["server"])}
+  <div class="card tight warn" role="alert">
+    <p>{server?.message ?? (server ? "The Mash server is unavailable. Check that it is running and this machine can reach it." : "Connect this machine to your Mash server to upload its history.")}</p>
+    <button class="btn sm" type="button" onclick={() => void setup.refetch()}>Check again</button>
   </div>
 {/snippet}
 {#snippet toggle(label: string, on: boolean, flip: () => void, disabled = false)}
@@ -301,29 +291,20 @@ function toggleConnect(agent: Integration): void {
         {#if answers.connect.length && file.editable}
           <p class="meta">Mash uses each selected agent's own commands to add Mash tools and try to install the plugin.</p>
         {/if}
-        {#if file.shared}
-          <p class="card tight cream">This machine is already set to send indexed chats to your shared server.</p>
-        {:else if file.editable && at === null}
-          <fieldset class="card tight setup-reach">
-            <legend class="set-l">Where should this computer’s chats be searched?</legend>
-            <label><input type="radio" name="reach" value="local" bind:group={reach} /> <span><strong>On this computer only</strong><br /><span class="meta">Mash indexes chats here. Nothing leaves this computer.</span></span></label>
-            <label><input type="radio" name="reach" value="join" bind:group={reach} /> <span><strong>Join a shared index</strong><br /><span class="meta">You have a join string from the machine that runs your Mash server.</span></span></label>
-          </fieldset>
-          {#if reach === "join"}<SharedServer joinable notes={false} />{/if}
-        {/if}
+        <ServerConnection joinable notes={false} />
         {#if !file.configured && file.editable}
           <p class="card tight mashy-card note"><img src={asset("mashy.png")} alt="" /><span>Want to ask questions about your chats? <a class="a" href="https://getmash.io/configuration/#the-dashboard-assistant" target="_blank" rel="noreferrer">Set up Mashy</a> with your own model service and API key.</span></p>
         {/if}
-        {#if !searchServiceReady}
-          {@render searchServiceProblem(file.qdrant)}
+        {#if !serverReady}
+          {@render connectionProblem(file.server)}
         {/if}
       {/if}
 
       {#if blocked && step !== "agents"}<p class="card tight warn" role="alert">{blocked}</p>{/if}
       {#if failure}<p class="fail" role="alert">{failure}</p>{/if}
       <div class="setup-acts">
-        {#if step === "review" && searchServiceReady}
-          <p class="ok setup-ready"><Icon icon={CheckIcon} size={16} />The search service is ready.</p>
+        {#if step === "review" && serverReady}
+          <p class="ok setup-ready"><Icon icon={CheckIcon} size={16} />Your Mash server is ready.</p>
         {/if}
         <span class="sp"></span>
         {#if at !== null}
@@ -336,10 +317,10 @@ function toggleConnect(agent: Integration): void {
           {@const next = at + 1}
           <button class="btn p" type="button" disabled={step !== "agents" && !!blocked} onclick={() => goToStep(next)}>{step === "agents" ? "Review setup" : "Next"}<Icon icon={ArrowRightIcon} size={15} state="strong" /></button>
         {:else if file.editable}
-          {#if !searchServiceReady || at !== null || file.configured}
-            <button class="btn" class:p={!searchServiceReady || canKeepIndex} type="button" disabled={running || !!blocked || setup.isFetching} onclick={() => run(false)}><Icon icon={CheckIcon} size={14} />Set up without indexing</button>
+          {#if !serverReady || at !== null || file.configured}
+            <button class="btn" class:p={!serverReady || canKeepIndex} type="button" disabled={running || !!blocked || setup.isFetching} onclick={() => run(false)}><Icon icon={CheckIcon} size={14} />Set up without indexing</button>
           {/if}
-          {#if searchServiceReady}
+          {#if serverReady}
             <button class="btn" class:p={!canKeepIndex} type="button" disabled={running || !!blocked || setup.isFetching} onclick={() => run(true)}><Icon icon={PlayIcon} size={14} />Set up and index</button>
           {/if}
         {/if}
@@ -359,7 +340,7 @@ function toggleConnect(agent: Integration): void {
               <p class="meta" role="status">Indexing your history in the background. This screen follows it; you can also open the dashboard now, and chats appear as they are saved.</p>
             {:else if indexRun?.state === "finished"}
               {#if indexRun.ok}
-                <p class="ok" role="status" style:display="flex" style:gap="7px" style:align-items="center"><Icon icon={CheckIcon} size={16} />Indexed {(indexRun.chats ?? 0).toLocaleString()} chats and {(indexRun.messages ?? 0).toLocaleString()} messages.</p>
+                <p class="ok" role="status" style:display="flex" style:gap="7px" style:align-items="center"><Icon icon={CheckIcon} size={16} />{#if indexRun.uploadedSources !== null && indexRun.unchangedSources !== null}Uploaded {indexRun.uploadedSources.toLocaleString()} history {indexRun.uploadedSources === 1 ? "source" : "sources"}. {indexRun.unchangedSources.toLocaleString()} {indexRun.unchangedSources === 1 ? "source was" : "sources were"} already current.{:else}History indexing finished.{/if}</p>
                 {#if indexRun.message}<p class="meta warn" style:overflow-wrap="anywhere">{indexRun.message}</p>{/if}
               {:else}
                 <p class="warn" role="alert" style:overflow-wrap="anywhere">Indexing stopped: {indexRun.message ?? "it did not say why."}</p>
@@ -370,28 +351,17 @@ function toggleConnect(agent: Integration): void {
               <p class="meta">Indexing was skipped.</p>
             {/if}
             {#if !indexed && indexRun?.state !== "running"}
-              {#if searchServiceReady && desktop}
+              {#if serverReady && desktop}
                 <div><button class="btn p" type="button" disabled={running || !file.editable} onclick={() => run(true)}><Icon icon={PlayIcon} size={14} state="strong" />{running ? "Starting…" : "Index now"}</button></div>
-              {:else if searchServiceReady}
+              {:else if serverReady}
                 <p class="meta">Run this in a terminal on this machine to index your history.</p>
                 {@render command("mash index")}
               {:else}
-                {@render searchServiceProblem(file.qdrant)}
+                {@render connectionProblem(file.server)}
               {/if}
             {/if}
           </div>
         </section>
-      {/if}
-
-      {#if indexed}
-        <details class="fold">
-          <summary>Search by meaning</summary>
-          {#if !file.modelsInstalled}
-            <p class="meta">Start by installing the optional local models in your terminal.</p>
-            {@render command(mashCommand("models install"))}
-          {/if}
-          <p class="meta"><a class="a" href="https://getmash.io/indexing/#enable-semantic-search" target="_blank" rel="noreferrer">Configure and index for search by meaning</a>. You can choose which search the dashboard uses.</p>
-        </details>
       {/if}
 
       {#if outcome.agents.length}
@@ -436,7 +406,7 @@ function toggleConnect(agent: Integration): void {
         <span class="sp"></span>
         <a class="btn p" href={openChats ? "#/search" : "#/"} onclick={skipSetup}><Icon icon={ArrowRightIcon} size={14} state="strong" />{openChats ? "Open your chats" : "Open the dashboard"}</a>
       </div>
-      <p class="meta setup-help">Sharing with other machines and backfilling memory are set up from the terminal with <code class="i">{mashCommand("init")}</code>.</p>
+      <p class="meta setup-help">Memory backfill can be set up from the terminal with <code class="i">{mashCommand("init")}</code>.</p>
     {/if}
   </div>
   </div>

@@ -14,8 +14,12 @@ copy: `site/scripts/content.ts` prepares ignored build inputs and rewrites
 relative Markdown links for the website. Links to repository source stay on
 GitHub. Each generated guide has an edit link to its original file.
 The English docs directory at `/guides/` comes from `docs/README.md`.
-Each translated directory comes from `docs/<locale>/guides.md`. Its welcome
-page comes from that locale's `index.md`.
+Reviewed translated directories come from `docs/<locale>/guides.md`.
+The build publishes a translation when its recorded English source revision
+matches the current guide. Changed and untracked translations use Starlight's
+current English fallback at the existing locale URL, with its translated notice.
+Their source files remain available for review. Untracked locale welcome pages
+also use the English homepage during the PostgreSQL service transition.
 The directory is a splash page of cards across the full width, with no
 sidebar column. On a phone its menu button still opens Starlight's sidebar,
 as on every guide: `site/src/routeData.ts` gives the page its sidebar and
@@ -70,9 +74,8 @@ copy and keep reviewed wording where it still fits. Keep the section aliases
 and record the new source marker only after checking the translation against
 that English source.
 
-To publish a language, add it to `site/scripts/locales.ts`. Add a welcome
-page at `docs/<locale>/index.md` and a guide directory at
-`docs/<locale>/guides.md`. For an example, see the [Japanese welcome page](../ja/index.md).
+To publish a language, add it to `site/scripts/locales.ts`. Add a reviewed
+guide directory at `docs/<locale>/guides.md` with its English source marker.
 Add sidebar labels in `site/astro.config.mjs` and header labels in
 `site/src/content/i18n/` using Starlight's language code. Mark links to
 untranslated guides as English. The language picker and sidebar can open

@@ -8,7 +8,6 @@ use crate::{
     AppError,
     core::{Paths, installation::Agent},
     records::{capture, extraction},
-    storage::Storage,
 };
 
 const TOOLS: &[&str] = &[
@@ -61,6 +60,10 @@ pub(in crate::core) fn supported(agent: Agent) -> Result<(), AppError> {
 
 pub(in crate::core) async fn run(paths: Paths, agent: Agent) -> Result<Outcome, AppError> {
     supported(agent)?;
+    let config_path = paths.config.clone();
+    let configuration =
+        crate::blocking(move || crate::config::load(config_path.as_deref())).await?;
+    let server = super::super::required_shared(&configuration)?;
     let policy = policy(paths.config.clone()).await?;
     if !policy.enabled {
         return Ok(outcome(
@@ -69,10 +72,6 @@ pub(in crate::core) async fn run(paths: Paths, agent: Agent) -> Result<Outcome, 
             "Memory capture is disabled in configuration.",
         ));
     }
-    let database = paths
-        .db
-        .clone()
-        .unwrap_or_else(crate::core::default_database_path);
     let directory = tempfile::tempdir().map_err(AppError::io)?;
     let mut reviewed = 0;
     let mut offset = 0;
@@ -80,18 +79,15 @@ pub(in crate::core) async fn run(paths: Paths, agent: Agent) -> Result<Outcome, 
         "Backfilling memory now with {agent:?}. Uses your signed-in agent and its tokens. Ctrl-C stops; completed reviews are retained."
     );
     loop {
-        let path = database.clone();
-        let discovery_policy = policy.clone();
-        let page = crate::blocking(move || {
-            Storage::open_silver(&path)?.record_capture(
-                &discovery_policy,
-                &capture::Request {
-                    backfill: true,
-                    offset,
-                    ..Default::default()
-                },
-            )
-        })
+        let page = crate::shared::client::records::capture(
+            server,
+            &policy,
+            &capture::Request {
+                backfill: true,
+                offset,
+                ..Default::default()
+            },
+        )
         .await?;
         if let Some(task) = page.backfill {
             if reviewed == MAX_CHATS {
@@ -115,15 +111,11 @@ pub(in crate::core) async fn run(paths: Paths, agent: Agent) -> Result<Outcome, 
             let status = tokio::time::timeout(Duration::from_secs(600), command.status()).await;
             // Process success is not a review receipt. Only an existing atomic
             // extraction checkpoint matching the current source establishes it.
-            let path = database.clone();
             let inspected = extraction::Inspect {
                 scope: task.scope,
                 chat_id: task.chat_id,
             };
-            let done = crate::blocking(move || {
-                Storage::open_silver(&path)?.extraction_checkpoint(&inspected)
-            })
-            .await?;
+            let done = crate::shared::client::records::extraction(server, &inspected).await?;
             if !done.up_to_date {
                 let message = match status {
                     Ok(Ok(status)) if status.success() => {
@@ -224,7 +216,6 @@ fn command(agent: Agent, directory: &Path, paths: &Paths) -> Result<Command, App
     let mut args = Vec::<String>::new();
     for (flag, path) in [
         ("--config", &paths.config),
-        ("--db", &paths.db),
         ("--models-dir", &paths.models_dir),
     ] {
         if let Some(path) = path {

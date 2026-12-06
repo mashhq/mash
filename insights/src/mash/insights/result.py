@@ -76,6 +76,9 @@ class QueryResult(Record):
         observations. Pie and donut charts accept one nonnegative y weight per x.
         Horizontal bars use numeric x and categorical y. Tooltip fields name result
         columns; histograms generate count, denominator and missing-value tooltips.
+        Exact decimal strings use floating-point values in charts. Query rows and
+        CSV exports retain their exact values. Values outside the renderer's
+        finite numeric range raise an error.
         """
         from .chart import Chart
 

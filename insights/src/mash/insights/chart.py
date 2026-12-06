@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .chart_html import chart_html
-from .chart_validation import validate_chart
+from .chart_validation import prepare_chart
 from .distributions import distribution_spec, histogram_rows, pie_rows
 from .errors import AnalyticsError
 from .export import png_metadata, svg_metadata
@@ -24,7 +24,7 @@ class Chart:
     def __init__(self, result: QueryResult, specification: ChartSpec):
         self.result = result
         self.specification = specification
-        validate_chart(result, specification)
+        result = prepare_chart(result, specification)
         if specification.type == "histogram":
             histogram_rows(result, specification)
         if specification.type in {"pie", "donut"}:
@@ -32,13 +32,14 @@ class Chart:
 
     def to_dict(self) -> dict:
         """Return a Vega or Vega-Lite specification with inline result data."""
+        result = prepare_chart(self.result, self.specification)
         if self.specification.type in {"histogram", "pie", "donut"}:
-            return distribution_spec(self.result, self.specification)
+            return distribution_spec(result, self.specification)
         if self.specification.type == "wordcloud":
-            return wordcloud_spec(self.result, self.specification)
+            return wordcloud_spec(result, self.specification)
         if self.specification.layout == "regions":
-            return region_spec(self.result, self.specification)
-        return chart_spec(self.result, self.specification)
+            return region_spec(result, self.specification)
+        return chart_spec(result, self.specification)
 
     def _repr_mimebundle_(self, include=None, exclude=None) -> dict:
         return {"image/svg+xml": self.to_svg()}

@@ -10,7 +10,6 @@ const { Story } = defineMeta({
   args: {
     result: themeTopicResult,
     previous: null,
-    scope: "local",
     presentation: defaultThemePresentation(),
     onclose: () => {},
   },

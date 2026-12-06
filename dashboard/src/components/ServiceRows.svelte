@@ -1,5 +1,4 @@
 <script module lang="ts">
-import DatabaseIcon from "phosphor-svelte/lib/DatabaseIcon";
 import EyeIcon from "phosphor-svelte/lib/EyeIcon";
 import HardDrivesIcon from "phosphor-svelte/lib/HardDrivesIcon";
 import LayoutIcon from "phosphor-svelte/lib/LayoutIcon";
@@ -9,7 +8,6 @@ import type { Service } from "../lib/services.svelte";
 
 /** The icon for each kind of service, shared with a service's own page. */
 export const kindIcon = {
-  sqlite: DatabaseIcon,
   qdrant: MagnifyingGlassIcon,
   server: HardDrivesIcon,
   watcher: EyeIcon,

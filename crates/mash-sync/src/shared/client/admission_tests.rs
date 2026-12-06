@@ -84,7 +84,7 @@ async fn admission_deadline_expires_without_sending_or_exposing_request_metadata
         error
             .error
             .message
-            .starts_with("the shared index at 127.0.0.1:"),
+            .starts_with("the Mash service at 127.0.0.1:"),
         "{}",
         error.error.message
     );
@@ -96,7 +96,12 @@ async fn admission_deadline_expires_without_sending_or_exposing_request_metadata
 async fn exhausted_bulk_admission_does_not_delay_interactive_reads() {
     static CAPACITY: Admission = Admission::new(1, 0);
     let server = server().await;
-    assert!(Endpoint::Index.capacity(&CAPACITY).try_acquire().is_err());
+    assert!(
+        Endpoint::Ingestion
+            .capacity(&CAPACITY)
+            .try_acquire()
+            .is_err()
+    );
     let result = tokio::time::timeout(
         HANG_GUARD,
         response_admitted::<bool>(

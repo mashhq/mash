@@ -23,7 +23,7 @@ impl State {
                 .bytes()
                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
         {
-            return Err(AppError::shared("invalid shared silver revision"));
+            return Err(AppError::shared("invalid history revision"));
         }
         Ok(())
     }
@@ -37,7 +37,7 @@ impl State {
                 previous
                     .revision
                     .checked_add(1)
-                    .ok_or_else(|| AppError::shared("shared silver revision exhausted"))?
+                    .ok_or_else(|| AppError::shared("history revision exhausted"))?
             }
         } else {
             1

@@ -45,7 +45,7 @@ const around = createQuery(() => ({
     context(row.messageId, row.chat.machine, signal),
 }));
 // The chat page's own query for what was saved from the chat, so the two share it.
-const memoryParams = $derived(chatMemoryParams(row.chat, local));
+const memoryParams = $derived(chatMemoryParams(row.chat));
 const saved = createQuery(() => ({
   ...stableRead,
   enabled: memory,

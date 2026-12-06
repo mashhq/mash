@@ -33,13 +33,13 @@ async fn reserve_with_timeout(
         // Tokio's semaphore respects already queued acquisitions, including
         // try_acquire. The waiter permit bounds handlers, not active workers.
         let _waiting = waiters.clone().try_acquire_owned().map_err(|_| {
-            AppError::shared("shared index mutation capacity wait queue is full; retry later")
+            AppError::shared("Mash service mutation capacity wait queue is full; retry later")
         })?;
         progress.phase(Phase::WaitingForCapacity, Unit::Records);
         tokio::time::timeout(timeout, capacity.clone().acquire_owned())
             .await
-            .map_err(|_| AppError::shared("shared index mutation capacity wait timed out; inspect shared activity before retrying"))?
-            .map_err(|_| AppError::shared("shared index mutation admission is closed"))?
+            .map_err(|_| AppError::shared("Mash service mutation capacity wait timed out; inspect service activity before retrying"))?
+            .map_err(|_| AppError::shared("Mash service mutation admission is closed"))?
     };
     progress.phase(Phase::Receiving, Unit::Bytes);
     Ok(permit)
@@ -50,7 +50,7 @@ fn try_reserve(capacity: &Arc<Semaphore>) -> Result<OwnedSemaphorePermit, AppErr
     capacity
         .clone()
         .try_acquire_owned()
-        .map_err(|_| AppError::shared("shared index mutation capacity is busy; retry later"))
+        .map_err(|_| AppError::shared("Mash service mutation capacity is busy; retry later"))
 }
 
 #[tracing::instrument(name = "shared_mutation", skip_all, fields(outcome = tracing::field::Empty, error_kind = tracing::field::Empty))]
@@ -75,7 +75,7 @@ pub(super) async fn run<T: Send + 'static>(
         .with_current_subscriber(),
     )
     .await
-    .map_err(|_| AppError::internal("shared index mutation worker failed"))?
+    .map_err(|_| AppError::internal("Mash service mutation worker failed"))?
 }
 
 #[cfg(test)]
@@ -162,7 +162,7 @@ mod tests {
             publish_gate.await.unwrap();
             Ok(())
         }));
-        tokio::time::timeout(crate::test_support::HANG_GUARD, started)
+        tokio::time::timeout(mash_model::test_support::HANG_GUARD, started)
             .await
             .unwrap()
             .unwrap();
@@ -174,7 +174,7 @@ mod tests {
         let report = serde_json::to_value(activity.snapshot("group", 1, 0)).unwrap();
         assert_eq!(report["active"].as_array().unwrap().len(), 1);
         release_cpu.send(()).unwrap();
-        tokio::time::timeout(crate::test_support::HANG_GUARD, cpu_finished)
+        tokio::time::timeout(mash_model::test_support::HANG_GUARD, cpu_finished)
             .await
             .unwrap()
             .unwrap();
@@ -184,7 +184,7 @@ mod tests {
         );
         release_publish.send(()).unwrap();
         let permit = tokio::time::timeout(
-            crate::test_support::HANG_GUARD,
+            mash_model::test_support::HANG_GUARD,
             capacity.clone().acquire_owned(),
         )
         .await

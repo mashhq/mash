@@ -171,7 +171,6 @@ mod tests {
         std::fs::write(&config, "version = 1\nproviders = {}\n").unwrap();
         Console::new(Paths {
             config: Some(config),
-            db: Some(directory.join("missing.sqlite3")),
             models_dir: Some(directory.join("models")),
         })
     }

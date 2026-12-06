@@ -13,7 +13,7 @@ from .selection import prepare
 
 
 def execute(request: AnalysisRequest) -> AnalysisResult:
-    prepared = prepare(request.snapshot, request.request)
+    prepared = prepare(request.dataset, request.request)
     if request.request.action == "prepare":
         return prepared
     if request.request.action == "preview":

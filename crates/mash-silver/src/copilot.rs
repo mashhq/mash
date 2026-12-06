@@ -441,3 +441,6 @@ fn tool_text(name: &str, arguments: Option<serde_json::Value>) -> String {
 
 mod reading;
 pub use reading::parse;
+
+#[cfg(test)]
+mod tests;

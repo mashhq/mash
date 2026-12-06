@@ -24,26 +24,26 @@ fn assert_diagnostics(
 }
 
 #[tokio::test]
-async fn qdrant_unavailable_shared_publication_is_a_retryable_mcp_result_with_pending_progress() {
+async fn unavailable_service_refuses_index_without_claiming_completion() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("config.toml");
+    let source = dir.path().join("session.jsonl");
+    let native_history = "{\"type\":\"user\",\"sessionId\":\"session\",\"uuid\":\"message\",\"message\":{\"role\":\"user\",\"content\":\"keep this native history\"}}\n";
+    std::fs::write(&source, native_history).unwrap();
     std::fs::write(
         &config,
-        concat!(
-            "version = 1\nproviders = {}\n[index]\ndestination = 'both'\n",
-            "[shared]\ngroup_id = 'group'\nnode_id = 'node'\n",
-            "api_url = 'http://127.0.0.1:9'\ntoken_env = 'HOME'\n",
+        format!(
+            "version = 1\n[providers.claude-code]\nroots = [{:?}]\n[server]\ngroup_id = 'group'\nnode_id = 'node'\napi_url = 'http://127.0.0.1:9'\ntoken_env = 'MASH_TEST_API_TOKEN'\n",
+            dir.path()
         ),
     )
     .unwrap();
-    crate::views::local::test_support::configure(&config);
     let models = dir.path().join("models");
     install_test_marker(&models);
     let server = Mash {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(dir.path().join("index.sqlite3")),
             models_dir: Some(models),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -57,21 +57,17 @@ async fn qdrant_unavailable_shared_publication_is_a_retryable_mcp_result_with_pe
     .await;
     assert_eq!(result.is_error, Some(true));
     let text = &result.content[0].as_text().unwrap().text;
-    assert!(text.contains("retry required: true"));
-    assert!(text.contains("Shared publication: pending"));
-    let summary: Summary = serde_json::from_value(result.structured_content.unwrap()).unwrap();
-    assert_eq!(summary.malformed_records, 0);
-    let mut last = None;
+    assert!(text.contains("127.0.0.1:9"), "{text}");
+    assert!(text.contains("Retryable: true"), "{text}");
+    assert_eq!(
+        result.structured_content.unwrap()["error"]["retryable"],
+        true
+    );
     while let Ok(event) = events.try_recv() {
         assert_ne!(event.phase, Phase::Complete);
-        last = Some(event);
     }
-    let last = last.unwrap();
-    assert_eq!(last.phase, Phase::SharedPending);
-    assert_eq!(last.eta_seconds, None);
-    assert_eq!(last.malformed_records, Some(0));
-    assert!(crate::progress::display(&last).contains("retry required"));
-    cleanup(dir.path()).await;
+    assert!(!dir.path().join("index.sqlite3").exists());
+    assert_eq!(std::fs::read_to_string(source).unwrap(), native_history);
 }
 
 #[tokio::test]
@@ -84,22 +80,22 @@ async fn qdrant_partial_indexing_streams_retry_status_before_mcp_error_and_recov
     )
     .unwrap();
     let config = dir.path().join("config.toml");
+    let backend = mash_server::test_support::Service::start(dir.path()).await;
     std::fs::write(
         &config,
         format!(
-            "version = 1\n[providers.claude-code]\nroots = [{:?}]\n",
+            "{}\n[providers.claude-code]\nroots = [{:?}]\n",
+            backend.configuration().replace("providers={}\n", ""),
             dir.path()
         ),
     )
     .unwrap();
     let models = dir.path().join("models");
-    crate::views::local::test_support::configure(&config);
     install_test_marker(&models);
     let server = Mash {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(dir.path().join("index.sqlite3")),
             models_dir: Some(models),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -173,19 +169,11 @@ async fn qdrant_partial_indexing_streams_retry_status_before_mcp_error_and_recov
     drop(write);
     drop(read);
     server.waiting().await.unwrap();
-    cleanup(dir.path()).await;
-}
-
-async fn cleanup(root: &std::path::Path) {
-    let configuration = crate::config::load(Some(&root.join("config.toml"))).unwrap();
-    let local = crate::views::local::Local::open(&root.join("index.sqlite3"), &configuration)
-        .await
-        .unwrap();
-    crate::views::local::test_support::cleanup(&local, &configuration.qdrant.url).await;
+    backend.cleanup().await;
 }
 
 #[tokio::test]
-async fn mcp_status_reports_unreachable_qdrant_and_recommends_starting_it() {
+async fn mcp_status_reports_unreachable_service() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("config.toml");
     std::fs::write(
@@ -194,7 +182,7 @@ async fn mcp_status_reports_unreachable_qdrant_and_recommends_starting_it() {
             "version = 1\nproviders = {}\n",
             "[views.build]\nrepresentations = 'lexical-only'\n",
             "[views.query]\nintent = 'exact-mention'\n",
-            "[qdrant]\nurl = 'http://127.0.0.1:9'\ngrpc_url = 'http://127.0.0.1:9'\n",
+            "[server]\napi_url = 'http://127.0.0.1:9'\ngroup_id='group'\nnode_id='machine'\ntoken_env='MASH_TEST_API_TOKEN'\n",
         ),
     )
     .unwrap();
@@ -202,31 +190,19 @@ async fn mcp_status_reports_unreachable_qdrant_and_recommends_starting_it() {
         runtime: None,
         paths: Arc::new(Paths {
             config: Some(config),
-            db: Some(dir.path().join("index.sqlite3")),
             models_dir: Some(dir.path().join("models")),
         }),
         gate: Arc::new(tokio::sync::Mutex::new(())),
         model_work: Arc::new(tokio::sync::Semaphore::new(1)),
     };
-    let result = server
-        .perform(Operation::Status {
-            shared: false,
-            coverage: None,
-        })
-        .await;
+    let result = server.perform(Operation::Status { coverage: None }).await;
     assert_ne!(result.is_error, Some(true));
     let status = result.structured_content.unwrap();
     assert_eq!(status["ready"], false);
-    assert_eq!(status["local_qdrant"]["state"], "unreachable", "{status}");
-    assert_eq!(status["local_qdrant"]["url"], "http://127.0.0.1:9");
-    assert_eq!(status["recommended_action"], "start-qdrant");
+    assert_eq!(status["server"]["state"], "unavailable", "{status}");
+    assert_eq!(status["server"]["url"], "http://127.0.0.1:9");
+    assert!(status["history"].is_null());
     let text = &result.content[0].as_text().unwrap().text;
-    assert!(
-        text.contains("Local Qdrant: unreachable at http://127.0.0.1:9"),
-        "{text}"
-    );
-    assert!(
-        text.contains("Start the configured Qdrant service"),
-        "{text}"
-    );
+    assert!(text.contains("Mash server: http://127.0.0.1:9"), "{text}");
+    assert!(text.contains("unavailable"), "{text}");
 }

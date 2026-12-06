@@ -48,6 +48,10 @@ const blocks = [
   "StatusBadge",
   "ToneIcon",
   "UpdateBanner",
+  "MachineFilter",
+  "ServerConnection",
+  "JoinServer",
+  "ServerHelp",
 ];
 
 /** Composed pieces, whose stories live under src/stories/composed. */

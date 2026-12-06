@@ -1,0 +1,226 @@
+//! Validate SQL syntax before introducing authenticated logical relations.
+//!
+//! The executor must also set `search_path` to `pg_catalog`, use a read-only
+//! transaction, bind its own group/machine filters, and impose execution limits.
+use crate::AppError;
+use sqlparser::{
+    ast::{
+        Ident, ObjectName, Query, Select, SetExpr, Statement, TableFactor, VisitMut, VisitorMut,
+    },
+    dialect::PostgreSqlDialect,
+    parser::Parser,
+    tokenizer::Tokenizer,
+};
+use std::{collections::BTreeMap, ops::ControlFlow};
+
+mod expressions;
+#[cfg(test)]
+mod tests;
+
+pub const TABLES: [&str; 7] = [
+    "sources",
+    "chats",
+    "messages",
+    "turns",
+    "tool_calls",
+    "memories",
+    "evidence",
+];
+
+/// A checked query whose relation names refer exclusively to generated CTEs.
+/// This value must be wrapped with service-owned scoped CTE definitions.
+pub struct CheckedQuery {
+    pub sql: String,
+    pub parameters: Vec<String>,
+}
+
+pub fn check(sql: &str, parameter_names: &[String]) -> Result<CheckedQuery, AppError> {
+    if sql.len() > 100_000 {
+        return Err(invalid("analytical SQL exceeds 100,000 bytes"));
+    }
+    let tokens = Tokenizer::new(&PostgreSqlDialect {}, sql)
+        .tokenize()
+        .map_err(|_| invalid("invalid analytical SQL syntax"))?;
+    if tokens.len() > 2048 {
+        return Err(invalid(
+            "analytical SQL exceeds the statement complexity limit",
+        ));
+    }
+    let mut statements = Parser::new(&PostgreSqlDialect {})
+        .with_recursion_limit(32)
+        .with_tokens(tokens)
+        .parse_statements()
+        .map_err(|_| invalid("invalid or excessively nested analytical SQL"))?;
+    if statements.len() != 1 || !matches!(statements[0], Statement::Query(_)) {
+        return Err(invalid("provide one read-only SELECT query"));
+    }
+    let mut guard = Guard {
+        ctes: BTreeMap::new(),
+        parameters: parameter_names,
+        used_parameters: Vec::new(),
+    };
+    if let ControlFlow::Break(error) = statements.visit(&mut guard) {
+        return Err(error);
+    }
+    if guard.used_parameters.len() != parameter_names.len() {
+        return Err(invalid("every supplied SQL parameter must be used"));
+    }
+    Ok(CheckedQuery {
+        sql: statements[0].to_string(),
+        parameters: guard.used_parameters,
+    })
+}
+
+fn invalid(message: &str) -> AppError {
+    AppError::usage(message)
+}
+
+fn identifier(name: &ObjectName) -> Result<String, AppError> {
+    let [part] = name.0.as_slice() else {
+        return Err(invalid(
+            "qualified database objects are unavailable in analytics",
+        ));
+    };
+    let Some(ident) = part.as_ident() else {
+        return Err(invalid(
+            "dynamic database objects are unavailable in analytics",
+        ));
+    };
+    Ok(normalized(ident))
+}
+
+fn normalized(ident: &Ident) -> String {
+    if ident.quote_style.is_some() {
+        ident.value.clone()
+    } else {
+        ident.value.to_ascii_lowercase()
+    }
+}
+
+struct Guard<'a> {
+    ctes: BTreeMap<String, String>,
+    parameters: &'a [String],
+    used_parameters: Vec<String>,
+}
+
+impl VisitorMut for Guard<'_> {
+    type Break = AppError;
+
+    fn pre_visit_statement(&mut self, statement: &mut Statement) -> ControlFlow<AppError> {
+        if matches!(statement, Statement::Query(_)) {
+            ControlFlow::Continue(())
+        } else {
+            ControlFlow::Break(invalid("analytics permits SELECT statements only"))
+        }
+    }
+
+    fn pre_visit_query(&mut self, query: &mut Query) -> ControlFlow<AppError> {
+        if !query.locks.is_empty()
+            || query.for_clause.is_some()
+            || query.settings.is_some()
+            || query.format_clause.is_some()
+            || !query.pipe_operators.is_empty()
+            || !select_body(&query.body)
+        {
+            return ControlFlow::Break(invalid("unsupported analytical query clause"));
+        }
+        if let Some(with) = &mut query.with {
+            if with.recursive {
+                return ControlFlow::Break(invalid("recursive analytical queries are unavailable"));
+            }
+            for cte in &mut with.cte_tables {
+                let name = normalized(&cte.alias.name);
+                if TABLES.contains(&name.as_str()) {
+                    return ControlFlow::Break(invalid(
+                        "CTEs cannot shadow logical history tables",
+                    ));
+                }
+                let next = format!("mash_query_cte_{}", self.ctes.len());
+                let mapped = self.ctes.entry(name).or_insert(next);
+                cte.alias.name = Ident::new(mapped.as_str());
+            }
+        }
+        ControlFlow::Continue(())
+    }
+
+    fn pre_visit_select(&mut self, select: &mut Select) -> ControlFlow<AppError> {
+        if select.into.is_some() || !select.lateral_views.is_empty() {
+            return ControlFlow::Break(invalid(
+                "analytical SELECT cannot create tables or lateral views",
+            ));
+        }
+        ControlFlow::Continue(())
+    }
+
+    fn pre_visit_table_factor(&mut self, table: &mut TableFactor) -> ControlFlow<AppError> {
+        match table {
+            TableFactor::Table {
+                name,
+                alias,
+                args,
+                with_hints,
+                version,
+                with_ordinality,
+                partitions,
+                json_path,
+                sample,
+                index_directives,
+                inheritance,
+            } if args.is_none()
+                && with_hints.is_empty()
+                && version.is_none()
+                && !*with_ordinality
+                && partitions.is_empty()
+                && json_path.is_none()
+                && sample.is_none()
+                && index_directives.is_empty()
+                && inheritance.is_none() =>
+            {
+                let original = match identifier(name) {
+                    Ok(value) => value,
+                    Err(error) => return ControlFlow::Break(error),
+                };
+                let mapped = if TABLES.contains(&original.as_str()) {
+                    format!("mash_query_data_{original}")
+                } else if let Some(mapped) = self.ctes.get(&original) {
+                    mapped.clone()
+                } else {
+                    return ControlFlow::Break(invalid(
+                        "query references an unknown logical table",
+                    ));
+                };
+                if alias.is_none() {
+                    *alias = Some(sqlparser::ast::TableAlias {
+                        name: Ident::with_quote('"', original),
+                        columns: Vec::new(),
+                        at: None,
+                        explicit: true,
+                    });
+                }
+                *name = ObjectName::from(vec![Ident::new(mapped)]);
+            }
+            TableFactor::Derived { sample: None, .. } | TableFactor::NestedJoin { .. } => {}
+            _ => {
+                return ControlFlow::Break(invalid(
+                    "table functions and external relations are unavailable",
+                ));
+            }
+        }
+        ControlFlow::Continue(())
+    }
+
+    fn pre_visit_expr(&mut self, expression: &mut sqlparser::ast::Expr) -> ControlFlow<AppError> {
+        match expressions::check(expression, self.parameters, &mut self.used_parameters) {
+            Ok(()) => ControlFlow::Continue(()),
+            Err(error) => ControlFlow::Break(error),
+        }
+    }
+}
+
+fn select_body(body: &SetExpr) -> bool {
+    match body {
+        SetExpr::Select(_) | SetExpr::Query(_) | SetExpr::Values(_) => true,
+        SetExpr::SetOperation { left, right, .. } => select_body(left) && select_body(right),
+        _ => false,
+    }
+}

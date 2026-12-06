@@ -6,7 +6,7 @@
 //! views, so neither is claimed here.
 use super::{Identity, Store};
 use crate::AppError;
-use crate::shared::silver_store::Head;
+use crate::history::Head;
 use crate::views::qdrant::NodeViews;
 use crate::views::readiness::{Artifacts, State};
 use std::collections::BTreeMap;
@@ -27,9 +27,14 @@ impl Store {
         head: &Head,
     ) -> Readiness {
         let silver = head.silver_revision.as_ref();
-        let lexical_current =
-            views.is_some_and(|views| silver.is_some() && views.silver.as_ref() == silver);
-        let views_current = views.is_some_and(|views| views.current(&self.views, node, silver));
+        let eligible = head
+            .source_silver
+            .as_ref()
+            .is_some_and(mash_silver::certificate::Certificate::permits_views);
+        let lexical_current = eligible
+            && views.is_some_and(|views| silver.is_some() && views.silver.as_ref() == silver);
+        let views_current =
+            eligible && views.is_some_and(|views| views.current(&self.views, node, silver));
         let dense = if self.views.build().dense_enabled() {
             State::publication(views.is_some(), views_current)
         } else {

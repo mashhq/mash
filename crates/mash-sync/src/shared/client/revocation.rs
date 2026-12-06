@@ -20,19 +20,26 @@ pub async fn freshness_with_token(
 
 /// Whether a refusal says the server once accepted this credential and no
 /// longer does. Only the kind is read; the server's words are not repeated.
-pub(super) async fn revoked(response: reqwest::Response) -> bool {
-    let Ok(bytes) = response.bytes().await else {
-        return false;
-    };
-    bytes.len() <= 64 * 1024
-        && serde_json::from_slice::<AppError>(&bytes)
-            .is_ok_and(|error| error.error.kind == crate::ErrorKind::CredentialRevoked)
+pub(super) async fn revoked(mut response: reqwest::Response) -> bool {
+    const MAX_BYTES: usize = 64 * 1024;
+    let mut bytes = Vec::new();
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) if chunk.len() <= MAX_BYTES - bytes.len() => {
+                bytes.extend_from_slice(&chunk);
+            }
+            Ok(None) => break,
+            _ => return false,
+        }
+    }
+    serde_json::from_slice::<AppError>(&bytes)
+        .is_ok_and(|error| error.error.kind == crate::ErrorKind::CredentialRevoked)
 }
 
 /// What a machine whose credential was removed or replaced is told.
 pub fn revoked_credential() -> AppError {
     AppError::credential_revoked(
-        "the shared server no longer accepts this machine's credential: its operator removed this machine or replaced its credential. Join again with a new join string, or stop sharing",
+        "the Mash service no longer accepts this machine's credential. Its operator removed this machine or replaced its credential. Reconnect with a new join string",
     )
 }
 
@@ -43,7 +50,7 @@ pub(crate) async fn unauthorized(response: reqwest::Response) -> AppError {
         return revoked_credential();
     }
     let mut error = AppError::shared(
-        "shared index authorization failed; check node token and group configuration",
+        "Mash service authorization failed; check node token and group configuration",
     );
     error.error.retryable = false;
     error

@@ -1,8 +1,7 @@
-//! Reconstruct shared views from shared silver alone, e.g. after losing Qdrant data.
+//! Reconstruct the search index from canonical history after losing Qdrant data.
 use super::{Identity, Store};
 use crate::AppError;
-use crate::shared::silver_store;
-use crate::views::bulk::{BulkPolicy, BulkViews};
+use crate::views::bulk::BulkViews;
 use crate::views::documents::{ChatRecord, SearchMessage};
 use crate::views::qdrant::{NodeViews, ProjectionEvidence};
 use std::path::Path;
@@ -72,23 +71,19 @@ pub struct Replayed {
 
 impl Store {
     /// Read one materialization window of chats and their search inputs.
-    async fn read_chat_window(
+    pub(super) async fn read_chat_window(
         &self,
         identity: &Identity,
         ids: &[String],
     ) -> Result<Vec<(ChatRecord, Vec<SearchMessage>)>, AppError> {
         let mut chats = Vec::with_capacity(ids.len());
         for id in ids {
-            let chat = id.clone();
-            let (chat, messages) = self
-                .read(identity, move |connection| {
-                    Ok((
-                        silver_store::chat(connection, &chat)?
-                            .ok_or_else(|| AppError::internal("silver chat disappeared"))?,
-                        crate::storage::search_input::chat_messages(connection, &chat)?,
-                    ))
-                })
-                .await?;
+            let chat = self
+                .history
+                .chat(identity, id)
+                .await?
+                .ok_or_else(|| AppError::internal("history chat disappeared"))?;
+            let messages = self.history.search_messages(identity, id).await?;
             chats.push((chat, messages));
         }
         Ok(chats)
@@ -102,87 +97,80 @@ impl Store {
         let _replay = self.replay_lock(&identity.group_id).await?;
         let lock_ms = millis(lock_started);
         let begin_started = Instant::now();
-        let bulk = BulkViews::begin(&self.views, identity, BulkPolicy::shared_replay()).await?;
+        let bulk = BulkViews::begin(&self.views, identity).await?;
         let begin_ms = millis(begin_started);
         let mut replayed = bulk
-            .run(
-                || async {
-                    let mut timings = Timings::default();
-                    let phase = Instant::now();
-                    let fingerprints = self
-                        .read(identity, |connection| {
-                            silver_store::fingerprints(connection)
-                        })
-                        .await?;
-                    timings.fingerprints_ms = millis(phase);
-                    // Metadata and documents live in separate collections. Persist
-                    // stale certification before destructive writes so interruption
-                    // fails closed.
-                    let mut node = NodeViews::empty(&self.views, identity);
-                    let phase = Instant::now();
-                    bulk.invalidate(&node).await?;
-                    timings.invalidate_ms = millis(phase);
-                    #[cfg(any(test, feature = "test-support"))]
-                    self.interrupt_replay(ReplayFault::AfterInvalidation)?;
-                    let phase = Instant::now();
-                    bulk.delete_documents().await?;
-                    timings.delete_ms = millis(phase);
-                    #[cfg(any(test, feature = "test-support"))]
-                    self.interrupt_replay(ReplayFault::AfterDeletion)?;
-                    let mut replayed = Replayed {
-                        group_id: identity.group_id.clone(),
-                        node_id: identity.node_id.clone(),
-                        chats: 0,
-                        messages: 0,
-                        embeddings: 0,
-                        timings,
-                    };
-                    let materialize_started = Instant::now();
-                    let mut writer = bulk
-                        .writer(models)
-                        .with_execution(self.embeddings.clone())
-                        .without_reuse();
-                    let ids = fingerprints.keys().cloned().collect::<Vec<_>>();
-                    for window in ids.chunks(CHAT_WINDOW) {
-                        let chats = self.read_chat_window(identity, window).await?;
-                        let built = writer.write_chats(&chats).await?;
-                        for (id, build) in built {
-                            let fingerprint = fingerprints.get(&id).cloned().ok_or_else(|| {
-                                AppError::internal("replayed chat has no fingerprint")
-                            })?;
-                            node.projections.insert(
-                                id.clone(),
-                                ProjectionEvidence {
-                                    fingerprint,
-                                    embeddings: build.embeddings,
-                                    complete: build.complete,
-                                },
-                            );
-                            replayed.chats += 1;
-                            replayed.embeddings += build.embeddings;
-                            replayed.messages += build.messages;
-                        }
+            .run(|| async {
+                let mut timings = Timings::default();
+                let phase = Instant::now();
+                let fingerprints = self.history.fingerprints(identity).await?;
+                timings.fingerprints_ms = millis(phase);
+                // Metadata and documents live in separate collections. Persist
+                // stale certification before destructive writes so interruption
+                // fails closed.
+                let mut node = NodeViews::empty(&self.views, identity);
+                let phase = Instant::now();
+                bulk.invalidate(&node).await?;
+                timings.invalidate_ms = millis(phase);
+                #[cfg(any(test, feature = "test-support"))]
+                self.interrupt_replay(ReplayFault::AfterInvalidation)?;
+                let phase = Instant::now();
+                bulk.delete_documents().await?;
+                timings.delete_ms = millis(phase);
+                #[cfg(any(test, feature = "test-support"))]
+                self.interrupt_replay(ReplayFault::AfterDeletion)?;
+                let mut replayed = Replayed {
+                    group_id: identity.group_id.clone(),
+                    node_id: identity.node_id.clone(),
+                    chats: 0,
+                    messages: 0,
+                    embeddings: 0,
+                    timings,
+                };
+                let materialize_started = Instant::now();
+                let mut writer = bulk
+                    .writer(models)
+                    .with_execution(self.embeddings.clone())
+                    .without_reuse();
+                let ids = fingerprints.keys().cloned().collect::<Vec<_>>();
+                for window in ids.chunks(CHAT_WINDOW) {
+                    let chats = self.read_chat_window(identity, window).await?;
+                    let built = writer.write_chats(&chats).await?;
+                    for (id, build) in built {
+                        let fingerprint = fingerprints.get(&id).cloned().ok_or_else(|| {
+                            AppError::internal("replayed chat has no fingerprint")
+                        })?;
+                        node.projections.insert(
+                            id.clone(),
+                            ProjectionEvidence {
+                                fingerprint,
+                                embeddings: build.embeddings,
+                                complete: build.complete,
+                            },
+                        );
+                        replayed.chats += 1;
+                        replayed.embeddings += build.embeddings;
+                        replayed.messages += build.messages;
                     }
-                    replayed.timings.materialize_ms = millis(materialize_started);
-                    let phase = Instant::now();
-                    let work = bulk.finish(writer).await?;
-                    replayed.timings.finish_ms = millis(phase);
-                    replayed.timings.embedding_ms = work.embedding_milliseconds;
-                    // Every chat was rebuilt from the silver read above, so these
-                    // views reflect the head the lock protects.
-                    node.input = Some(self.head_revision(identity).await?);
-                    let phase = Instant::now();
-                    self.certify_bulk(
-                        identity,
-                        node,
-                        &crate::shared::activity::Progress::default(),
-                    )
-                    .await?;
-                    replayed.timings.certify_ms = millis(phase);
-                    Ok(replayed)
-                },
-                |_| {},
-            )
+                }
+                replayed.timings.materialize_ms = millis(materialize_started);
+                let phase = Instant::now();
+                let work = bulk.finish(writer).await?;
+                replayed.timings.finish_ms = millis(phase);
+                replayed.timings.embedding_ms = work.embedding_milliseconds;
+                // Every chat was rebuilt from the silver read above, so these
+                // views reflect the head the lock protects.
+                node.input = Some(self.head_revision(identity).await?);
+                let phase = Instant::now();
+                self.certify_bulk(
+                    identity,
+                    node,
+                    &crate::shared::activity::Progress::default(),
+                )
+                .await?;
+                replayed.timings.certify_ms = millis(phase);
+                Ok(replayed)
+            })
             .await?;
         replayed.timings.lock_ms = lock_ms;
         replayed.timings.begin_ms = begin_ms;

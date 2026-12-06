@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{DEFAULT_SINCE_DAYS, IndexDestination, MAX_SINCE_DAYS, SharedConfig};
+use super::{DEFAULT_SINCE_DAYS, MAX_SINCE_DAYS, SharedConfig};
 use crate::AppError;
 use crate::config::Agent;
 use crate::provider::{Provider, ProviderRoots};
@@ -23,7 +23,6 @@ pub(super) struct ParsedDocument {
     pub(super) since_days: Option<u32>,
     pub(super) shared: Option<SharedConfig>,
     pub(super) views: crate::views::config::Configuration,
-    pub(super) destination: IndexDestination,
     pub(super) connected_agents: Vec<Agent>,
 }
 
@@ -50,6 +49,7 @@ struct RawDocument {
     providers: RawProviders,
     #[serde(default)]
     index: RawIndex,
+    #[serde(rename = "server")]
     shared: Option<SharedConfig>,
     #[serde(default)]
     views: crate::views::config::Configuration,
@@ -78,7 +78,6 @@ struct RawIndex {
     since_days: Option<u32>,
     #[serde(default)]
     all_history: bool,
-    destination: Option<IndexDestination>,
 }
 
 /// Change only the settings offered by setup, preserving all other typed fields.
@@ -100,11 +99,6 @@ pub(super) fn configure(text: &str, choices: &super::init::Choices) -> Result<St
         .collect();
     document.index.since_days = choices.since_days;
     document.index.all_history = choices.since_days.is_none();
-    document.index.destination = Some(if choices.shared.is_some() && !choices.hold_publication {
-        IndexDestination::Both
-    } else {
-        IndexDestination::Local
-    });
     document.shared.clone_from(&choices.shared);
     document.records.clone_from(&choices.records);
     let text = toml::to_string_pretty(&document)
@@ -117,11 +111,8 @@ pub(super) fn configure(text: &str, choices: &super::init::Choices) -> Result<St
 pub(super) struct Edit<'a> {
     pub(super) providers: &'a ProviderRoots,
     pub(super) since_days: Option<u32>,
-    pub(super) destination: IndexDestination,
     pub(super) memory_capture: bool,
     pub(super) redaction: crate::redaction::Settings,
-    /// The agents kept off the shared server, when the request says.
-    pub(super) unshared: Option<&'a [crate::provider::Provider]>,
     /// Whether the assistant is on and which model it uses, when the request
     /// says. Its service and key are never set here.
     pub(super) assistant: Option<(bool, &'a str)>,
@@ -147,18 +138,8 @@ pub(super) fn edit(text: &str, edit: &Edit) -> Result<String, AppError> {
         .collect();
     document.index.since_days = edit.since_days;
     document.index.all_history = edit.since_days.is_none();
-    document.index.destination = Some(edit.destination);
     document.records.enabled = edit.memory_capture;
     document.redaction = edit.redaction;
-    if let Some(unshared) = edit.unshared {
-        let shared = document.shared.as_mut().ok_or_else(|| {
-            AppError::configuration("join a shared index before choosing what it receives")
-        })?;
-        let mut unshared = unshared.to_vec();
-        unshared.sort_unstable();
-        unshared.dedup();
-        shared.unshared = unshared;
-    }
     if let Some((enabled, model)) = edit.assistant {
         let assistant = document.assistant.as_mut().ok_or_else(|| {
             AppError::configuration(
@@ -244,7 +225,7 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
             return Err(AppError::configuration("invalid token_env"));
         }
         let url = reqwest::Url::parse(&shared.api_url)
-            .map_err(|_| AppError::configuration("invalid shared api_url"))?;
+            .map_err(|_| AppError::configuration("invalid server api_url"))?;
         if !matches!(url.scheme(), "http" | "https")
             || url.host_str().is_none()
             || !url.username().is_empty()
@@ -253,7 +234,7 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
             || url.fragment().is_some()
         {
             return Err(AppError::configuration(
-                "shared api_url must be HTTP(S), without credentials, query, or fragment",
+                "server api_url must be HTTP(S), without credentials, query, or fragment",
             ));
         }
     }
@@ -265,16 +246,6 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
     {
         return Err(AppError::configuration(
             "agents connected must not repeat an agent",
-        ));
-    }
-    let destination = raw.index.destination.unwrap_or(if raw.shared.is_some() {
-        IndexDestination::Both
-    } else {
-        IndexDestination::Local
-    });
-    if destination != IndexDestination::Local && raw.shared.is_none() {
-        return Err(AppError::configuration(
-            "both indexing destinations require shared configuration",
         ));
     }
     Ok(ParsedDocument {
@@ -294,7 +265,6 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
         since_days,
         shared: raw.shared,
         views: raw.views,
-        destination,
         connected_agents,
     })
 }

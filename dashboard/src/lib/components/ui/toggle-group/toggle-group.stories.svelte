@@ -36,15 +36,15 @@ const { Story } = defineMeta({ title: "Kit/ToggleGroup", component: ToggleGroup.
       </ToggleGroup.Root>
     </Case>
     <Case label="disabled">
-      <ToggleGroup.Root type="single" aria-label="Index into, disabled" value="both" disabled>
-        <ToggleGroup.Item value="both">this machine and the shared server</ToggleGroup.Item>
-        <ToggleGroup.Item value="local">this machine only</ToggleGroup.Item>
+      <ToggleGroup.Root type="single" aria-label="History range, disabled" value="recent" disabled>
+        <ToggleGroup.Item value="recent">history updated in the last ninety days</ToggleGroup.Item>
+        <ToggleGroup.Item value="all">all available history</ToggleGroup.Item>
       </ToggleGroup.Root>
     </Case>
     <Case label="one segment disabled">
-      <ToggleGroup.Root type="single" aria-label="Index into, one disabled" value="local">
-        <ToggleGroup.Item value="both" disabled>this machine and the shared server</ToggleGroup.Item>
-        <ToggleGroup.Item value="local">this machine only</ToggleGroup.Item>
+      <ToggleGroup.Root type="single" aria-label="History range, one disabled" value="all">
+        <ToggleGroup.Item value="recent" disabled>history updated in the last ninety days</ToggleGroup.Item>
+        <ToggleGroup.Item value="all">all available history</ToggleGroup.Item>
       </ToggleGroup.Root>
     </Case>
   </Cases>
@@ -85,9 +85,9 @@ const { Story } = defineMeta({ title: "Kit/ToggleGroup", component: ToggleGroup.
     </Case>
     <Case label="wrapped onto rows" note="no slide: each segment draws its own highlight">
       <div class="narrow">
-        <ToggleGroup.Root type="single" aria-label="Index into, wrapped" value="local">
-          <ToggleGroup.Item value="both">this machine and the shared server</ToggleGroup.Item>
-          <ToggleGroup.Item value="local">this machine only</ToggleGroup.Item>
+        <ToggleGroup.Root type="single" aria-label="History range, wrapped" value="all">
+          <ToggleGroup.Item value="recent">history updated in the last ninety days</ToggleGroup.Item>
+          <ToggleGroup.Item value="all">all available history</ToggleGroup.Item>
         </ToggleGroup.Root>
       </div>
     </Case>

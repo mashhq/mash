@@ -8,7 +8,7 @@ export type ServiceAction = "start" | "stop" | "restart";
 export interface Service {
   id: string;
   name: string;
-  kind: "qdrant" | "watcher" | "mcp" | "server" | "dashboard" | "sqlite";
+  kind: "qdrant" | "watcher" | "mcp" | "server" | "dashboard";
   state: ServiceState;
   summary: string;
   checked_at: number;
@@ -19,8 +19,6 @@ export interface Service {
   logs_available: boolean;
   control_revision: string | null;
   compatibility: {
-    database_schema: number | null;
-    supported_schema: number | null;
     running_build: string;
     observer_build: string;
     state: ServiceState;
@@ -60,8 +58,6 @@ function service(row: Wire["Service"]): Service {
     compatibility: row.compatibility
       ? {
           ...row.compatibility,
-          database_schema: row.compatibility.database_schema ?? null,
-          supported_schema: row.compatibility.supported_schema ?? null,
         }
       : null,
   };
@@ -429,9 +425,8 @@ export const fleetActionLabel: Record<FleetAction, string> = {
   status: "Check machines",
   preflight: "Check deployment readiness",
   deploy: "Deploy Mash",
-  sync: "Index and publish",
-  "local-views": "Rebuild local search",
-  "replay-views": "Rebuild shared search",
+  sync: "Upload histories",
+  "replay-views": "Rebuild search index",
   "watch-start": "Set up and start watchers",
   "watch-stop": "Stop watchers",
   "watch-status": "Check watchers",
@@ -440,7 +435,7 @@ export const fleetActionLabel: Record<FleetAction, string> = {
 export function parseFleetCatalog(row: Answer<"/api/services/fleet">) {
   const revision = row.revision ?? null;
   if (row.enabled && !revision) throw new Error("Fleet configuration revision is missing.");
-  // `services` are targets that are a shared server on a machine; every other target is a machine.
+  // `services` are targets that are a Mash server on a machine; every other target is a machine.
   return {
     enabled: row.enabled,
     revision,

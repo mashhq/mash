@@ -5,9 +5,8 @@
 Seeds Claude Code and Codex histories where those agents keep them, then
 follows what a new user does: runs `mash index` before setting anything up
 (which must point at `mash init`), runs `mash init`, searches, and checks
-`mash status`. Prints the time to the first successful search. Unix only:
-Windows resolves profile folders through the shell rather than HOME, so the
-Windows workflow runs init and search in its runner's real profile instead.
+`mash status`. Prints the time to the first successful search. Windows runs this in its disposable CI profile because profile folders are
+resolved through the shell. Unix runs with an isolated home directory.
 Standard library only.
 """
 
@@ -21,6 +20,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from smoke_service import TOKEN, running
+
 CLAUDE = "firstrunclaude"
 CODEX = "firstruncodex"
 
@@ -32,6 +33,8 @@ def run(binary: Path, home: Path, *arguments: str) -> subprocess.CompletedProces
         if not key.startswith(("XDG_", "MASH_", "CODEX_", "CLAUDE_"))
     }
     environment["HOME"] = str(home)
+    environment["MASH_SMOKE_TOKEN"] = TOKEN
+    environment["MASH_USAGE"] = "0"
     return subprocess.run(
         [str(binary), *arguments],
         capture_output=True,
@@ -106,8 +109,11 @@ def seed(home: Path) -> None:
 
 def main() -> int:
     binary = Path(sys.argv[1]).resolve()
-    with tempfile.TemporaryDirectory() as directory:
-        home = Path(directory)
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        running(binary, Path(directory) / "service") as service,
+    ):
+        home = Path.home() if os.name == "nt" else Path(directory)
         seed(home)
         started = time.monotonic()
         # 1. Indexing before setup never looks finished: it stops with an
@@ -120,10 +126,16 @@ def main() -> int:
             assert isinstance(message, str), early.stdout
         else:
             message = reply_from(early.stderr)["error"]["message"]
-        assert "mash init" in message, message
-        print(f"index before init points at setup: {message}")
+        assert "service" in message.lower(), message
+        print(f"index before init points at the service configuration: {message}")
         # 2. Setup finds both agents' histories without being told where.
-        init = run(binary, home, "init", "--no-agents")
+        configuration = home / ".mash" / "config.toml"
+        configuration.parent.mkdir(parents=True, exist_ok=True)
+        configuration.write_text(
+            "version=1\nproviders={}\n" + service.client_configuration(),
+            encoding="utf-8",
+        )
+        init = run(binary, home, "init", "--force", "--yes", "--no-agents")
         assert init.returncode == 0, init
         providers = reply(init)["config"]["providers"]
         assert {"claude-code", "codex"} <= providers.keys(), providers

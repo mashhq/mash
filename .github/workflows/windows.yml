@@ -69,6 +69,7 @@ jobs:
       - name: Check the Copilot plugin's PowerShell hook commands
         working-directory: plugins/mash/hooks
         run: python -m unittest discover -s tests -p "test_powershell.py" -v
+      - uses: ./.github/actions/test-postgres
       - uses: ./.github/actions/rust-toolchain
       # The compiled dependencies, saved by the `warm` job on main; see there.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -94,14 +95,7 @@ jobs:
       # The runner is disposable, so its real profile stands in for a user's:
       # Windows resolves profile folders through the shell, not environment.
       - name: Init and search
-        run: |
-          projects="$(cygpath -u "$USERPROFILE")/.claude/projects/p"
-          mkdir -p "$projects"
-          printf '%s\n' '{"type":"user","sessionId":"s1","uuid":"m1","cwd":"C:/work","timestamp":"2026-10-28T09:00:00Z","message":{"role":"user","content":"windowsneedle schema"}}' \
-            > "$projects/s1.jsonl"
-          target/debug/mash.exe init --no-agents | tee init.json
-          target/debug/mash.exe search windowsneedle --local | tee search.json
-          grep -q '"chat_id":"s1"' search.json
+        run: python .github/scripts/first-run-smoke.py target/debug/mash.exe
       - name: MCP, upgrade while running, and hooks
         run: python .github/scripts/windows-smoke.py target/debug/mash.exe
       # Windows file sharing and SQLite locking differ most from Unix here.
@@ -112,7 +106,9 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: windows-export
-          path: ${{ runner.temp }}/portable
+          path: |
+            ${{ runner.temp }}/portable/export
+            ${{ runner.temp }}/portable/expected.json
           retention-days: 3
       - name: Show disposable Qdrant state after a failure
         if: failure()
@@ -142,6 +138,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - uses: ./.github/actions/test-postgres
       - uses: ./.github/actions/rust-toolchain
       # The compiled dependencies, saved by the `warm` job on main; see there.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -163,9 +160,8 @@ jobs:
       - name: Library tests
         env:
           MASH_KEEP_EXECUTABLE: "1"
-          # Linux CI runs proptest's full 256 cases. Here each SQLite-backed
-          # case is several times slower on NTFS, so a smaller sample checks
-          # the platform without exceeding nextest's timeout.
+          # Linux CI runs proptest's full 256 cases. A bounded Windows sample
+          # also exercises provider files and process behavior on NTFS.
           PROPTEST_CASES: "32"
         run: cargo nextest run --profile ci --locked --lib --partition count:${{ matrix.half }}/2
       - name: Show disposable Qdrant state after a failure
@@ -190,6 +186,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - uses: ./.github/actions/test-postgres
       - uses: ./.github/actions/rust-toolchain
       # The compiled dependencies, saved by the `warm` job on main; see there.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -280,14 +277,19 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      MASH_TEST_QDRANT_URL: http://127.0.0.1:6333
+      MASH_TEST_QDRANT_GRPC_URL: http://127.0.0.1:6334
     services:
       qdrant:
         image: qdrant/qdrant:v1.20.0
+        options: --memory 1g --cpus 2
         ports:
           - 6333:6333
           - 6334:6334
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - uses: ./.github/actions/test-postgres
       - uses: ./.github/actions/rust-toolchain
       # Nothing is cached here: from nothing this build takes two minutes on
       # Linux, and restoring 450 MB of compiled dependencies saved half a
