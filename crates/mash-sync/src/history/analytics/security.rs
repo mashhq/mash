@@ -3,8 +3,12 @@ use crate::{
     AppError,
     history::{HistoryStore, connection_options, database, token},
 };
-use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection, postgres::PgPoolOptions};
+use sqlx::{
+    Connection, PgConnection, PgPool, Postgres, pool::PoolConnection, postgres::PgPoolOptions,
+};
 use std::time::Duration;
+
+const PRIVILEGE_GUIDANCE: &str = "analytics login privileges do not match the restricted TimescaleDB contract. Apply deployment/compose/timescaledb-init.sql as the database administrator";
 
 const RESTRICTED_LOGIN: &str = "
 SELECT current_user='mash_analytics_reader' AND session_user=current_user
@@ -12,6 +16,14 @@ SELECT current_user='mash_analytics_reader' AND session_user=current_user
    AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_auth_members WHERE member=r.oid)
    AND NOT pg_catalog.has_schema_privilege(current_user,'mash','USAGE')
    AND NOT pg_catalog.has_schema_privilege(current_user,'mash_analytics_v1','CREATE')
+   AND NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc p
+       JOIN pg_catalog.pg_depend d ON d.classid='pg_catalog.pg_proc'::regclass
+            AND d.objid=p.oid AND d.deptype='e'
+       JOIN pg_catalog.pg_extension e ON e.oid=d.refobjid
+            AND d.refclassid='pg_catalog.pg_extension'::regclass
+       WHERE e.extname='timescaledb'
+         AND pg_catalog.has_function_privilege(current_user,p.oid,'EXECUTE'))
 FROM pg_catalog.pg_roles r WHERE rolname=current_user";
 
 const AUTHORIZE: &str = "
@@ -86,6 +98,22 @@ impl HistoryStore {
                 "analytics database must authenticate as mash_analytics_reader",
             ));
         }
+        // Pool after-connect failures are retried and eventually become a generic
+        // timeout. Check once directly so invalid grants give actionable guidance.
+        tokio::time::timeout(Duration::from_secs(10), async {
+            let mut connection = PgConnection::connect_with(&options).await?;
+            configure_reader(&mut connection).await?;
+            connection.close().await
+        })
+        .await
+        .unwrap_or(Err(sqlx::Error::PoolTimedOut))
+        .map_err(|error| {
+            if matches!(&error, sqlx::Error::Protocol(message) if message == PRIVILEGE_GUIDANCE) {
+                AppError::configuration(PRIVILEGE_GUIDANCE)
+            } else {
+                database(error)
+            }
+        })?;
         let pool = PgPoolOptions::new()
             .max_connections(2)
             .acquire_timeout(Duration::from_secs(10))
@@ -162,7 +190,9 @@ impl HistoryStore {
         }
         // Scope parameters can select one turn or the entire history. A generic
         // prepared plan cannot specialize those membership and date predicates.
-        sqlx::query("SELECT set_config('statement_timeout',$1,true),set_config('search_path','pg_catalog',true),set_config('TimeZone','UTC',true),set_config('work_mem','4MB',true),set_config('jit','off',true),set_config('plan_cache_mode','force_custom_plan',true)")
+        // Sparse bloom predicates call extension hash routines unavailable to
+        // this reader. Columnar scans and partition/min-max pruning remain on.
+        sqlx::query("SELECT set_config('statement_timeout',$1,true),set_config('search_path','pg_catalog',true),set_config('TimeZone','UTC',true),set_config('work_mem','4MB',true),set_config('jit','off',true),set_config('plan_cache_mode','force_custom_plan',true),set_config('timescaledb.enable_sparse_index_bloom','off',true)")
             .bind(format!("{timeout_ms}ms")).execute(session.connection()).await.map_err(database)?;
         Ok(session)
     }
@@ -173,9 +203,7 @@ async fn configure_reader(connection: &mut PgConnection) -> Result<(), sqlx::Err
         .fetch_one(&mut *connection)
         .await?;
     if !restricted {
-        return Err(sqlx::Error::Protocol(
-            "analytics login has excessive privileges".into(),
-        ));
+        return Err(sqlx::Error::Protocol(PRIVILEGE_GUIDANCE.into()));
     }
     sqlx::query("SET statement_timeout='120s'")
         .execute(&mut *connection)

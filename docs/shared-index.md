@@ -22,7 +22,7 @@ masking before the first index. [History and privacy](privacy.md)
 
 | Where | What runs |
 | --- | --- |
-| The service host | Mash, PostgreSQL and Qdrant with persistent storage |
+| The service host | Mash, PostgreSQL with TimescaleDB, and Qdrant with persistent storage |
 | Each computer with agent histories | The Mash ingestion client and its durable pending-upload queue |
 | A computer used only to search | Mash CLI, MCP, dashboard or desktop connected to the service |
 

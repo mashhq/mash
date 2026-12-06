@@ -1,9 +1,18 @@
 # Run Mash with Docker Compose
 
-This stack runs the Mash server, PostgreSQL 17 and Qdrant on one computer.
+This stack runs the Mash server, PostgreSQL 17 with TimescaleDB 2.32.2, and
+Qdrant on one computer.
 Mash stores history in PostgreSQL and builds its search index in Qdrant.
+TimescaleDB's Hypercore stores older analytical metadata in column storage.
+PostgreSQL transactions update history and its analytical data
+together.
 The starter configuration enables word search. You can connect the dashboard,
 CLI and agents to the same server.
+
+The pinned database image supports Linux x86-64 and ARM64. Hypercore uses the
+source-available Timescale License, which permits self-hosted internal use
+without a license fee and places conditions on redistribution and hosted
+database services. [Timescale License](https://github.com/timescale/timescaledb/blob/main/tsl/LICENSE-TIMESCALE)
 
 ## Prepare the server
 
@@ -31,10 +40,18 @@ Keep the PostgreSQL passwords hexadecimal so they work in the connection URLs.
 The initial machine is named `desktop` in the `personal` group.
 
 PostgreSQL creates a separate `mash_analytics_reader` login when it initializes
-the history volume. Mash grants that login access to the authorized analytical
-views during its schema setup. Keep its password distinct from the main
-database password. Changing either password in `.env` for an existing volume
-also requires updating that PostgreSQL login's password.
+the history volume. The administrator installs TimescaleDB and restricts its
+administrative routines to the writer. Mash grants the reader access to the
+authorized analytical views during its schema setup. Keep its password
+distinct from the main database password. Changing either password in `.env`
+for an existing volume also requires updating that PostgreSQL login's password.
+
+Move an existing PostgreSQL installation through a logical backup and restore
+into a fresh TimescaleDB volume. This image uses Alpine Linux, and a logical
+restore recreates indexes with the destination's collation libraries. The
+initialization script runs when a volume is first created. On an existing
+TimescaleDB installation, run `timescaledb-init.sql` as its administrator
+after creating the analytical reader.
 
 ## Start Mash
 
@@ -95,9 +112,57 @@ Startup copies that configuration into the service-state volume, beside the
 enrollment and status files. Added machines and service state survive restarts.
 
 Use `docker compose ps` for health and `docker compose logs mash` for errors.
-For upgrades, back up PostgreSQL and the Mash state volume, replace the binary
-with the intended Linux build, then run `docker compose up --build --wait`.
+For Mash upgrades, back up PostgreSQL and the Mash state volume, replace the
+binary with the intended Linux build, then run `docker compose up --build --wait`.
 Keep database major-version upgrades as a separate, planned operation.
+
+The database image is pinned by digest. For a TimescaleDB upgrade, stop Mash,
+back up the database, follow the extension's supported upgrade path, and start
+PostgreSQL with the intended image. Run `ALTER EXTENSION timescaledb UPDATE`
+as the database administrator, then reapply `timescaledb-init.sql` to restrict
+newly installed extension routines before starting Mash. Record the PostgreSQL
+and TimescaleDB versions with each backup.
+[TimescaleDB upgrades](https://www.tigerdata.com/docs/deploy/self-hosted/upgrades/)
+
+### Back up and restore PostgreSQL
+
+Stop Mash while making a backup of the database and service-state volume.
+Keep the backup files private because they contain your indexed history.
+
+```bash
+docker compose stop mash
+docker compose exec -T postgres pg_dump -U mash -d mash -Fc > mash.dump
+docker compose start mash
+```
+
+Restore into a fresh database using the same PostgreSQL and TimescaleDB
+versions as the backup. The commands below create `mash_restore` in the
+running stack. Leave Mash stopped until you have selected and verified the
+restored database and restored its matching service state.
+
+```bash
+docker compose stop mash
+docker compose exec -T postgres createdb -U mash mash_restore
+docker compose exec -T postgres psql -U mash -d mash_restore -v ON_ERROR_STOP=1 \
+  -c "CREATE EXTENSION IF NOT EXISTS timescaledb VERSION '2.32.2'"
+docker compose exec -T postgres psql -U mash -d mash_restore -v ON_ERROR_STOP=1 \
+  -c 'SELECT timescaledb_pre_restore()'
+docker compose exec -T postgres pg_restore -U mash -d mash_restore \
+  --exit-on-error < mash.dump
+docker compose exec -T postgres psql -U mash -d mash_restore -v ON_ERROR_STOP=1 \
+  -c 'SELECT timescaledb_post_restore()'
+```
+
+Set both database connection URLs in the Compose `mash` service to use
+`/mash_restore?sslmode=disable`, retaining their respective writer and reader
+credentials. Start Mash with `docker compose up --wait` after restoring its
+matching service state.
+
+Run the restore serially. TimescaleDB's restore hooks suspend and resume its
+background work around restoration of its catalogs. The database backup
+includes compressed analytical chunks. Follow Mash's backup guide for the
+service state and rebuilding search from restored history.
+[Mash backup guide](../../docs/backup.md) · [TimescaleDB logical backups](https://www.tigerdata.com/docs/deploy/self-hosted/backup-and-restore/logical-backup)
 
 ## Semantic search
 

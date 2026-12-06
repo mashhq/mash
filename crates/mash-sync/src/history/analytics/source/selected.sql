@@ -13,6 +13,10 @@
            OR (created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL))
       AND ($2->'selection'->>'end' IS NULL OR created_at_ms<($2->'selection'->>'end')::bigint
            OR (created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL))
+      AND ($2->'selection'->>'start' IS NULL OR partition_key>=($2->'selection'->>'start')::bigint
+           OR (partition_key=0 AND created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL))
+      AND ($2->'selection'->>'end' IS NULL OR partition_key<($2->'selection'->>'end')::bigint
+           OR (partition_key=0 AND created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL))
 ), mash_source_evidence AS NOT MATERIALIZED (
     SELECT e.* FROM mash_query_data_evidence e JOIN mash_source_messages m
       ON (m.source_id,m.chat_id,m.id)=(e.source_id,e.chat_id,e.message_id)

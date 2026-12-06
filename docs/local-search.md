@@ -1,9 +1,9 @@
 # Run the Mash service
 
 Start the Mash service before connecting your histories. The supported local
-setup runs Mash, PostgreSQL and Qdrant together with Docker Compose. It works
-on a single computer, and the same service can accept histories from other
-computers on your private network.
+setup runs Mash, PostgreSQL with TimescaleDB, and Qdrant together with Docker
+Compose. It works on a single computer, and the same service can accept
+histories from other computers on your private network.
 
 Follow the [Compose setup](../deployment/compose/README.md) to prepare the
 server binary, generate credentials and start the three containers.

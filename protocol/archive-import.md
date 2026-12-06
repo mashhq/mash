@@ -13,7 +13,7 @@ and at most one imported history.
 | `Acquire` | `HistoryStore::write` obtains the machine row lock. |
 | `Inspect` | `archive/importing.rs` checks the stored operation receipt and then the untouched-machine predicate within that transaction. |
 | Staged phase | The importer reads bounded typed rows into the still-uncommitted transaction and validates the footer and whole-file digest. |
-| `Commit` | Canonical rows, recalculated history head and `archive_imports` receipt commit together. |
+| `Commit` | Canonical rows, the Hypercore message metadata projection, recalculated history head and `archive_imports` receipt commit together. |
 | `Upload` | The first ingestion transaction obtains the same machine row lock and advances its ingestion sequence. |
 | `Abort` | Malformed input, a failed database operation or dropped transaction rolls back every imported row. |
 | `LoseResponse` | A committed response is lost while the durable receipt remains available. |
@@ -36,6 +36,12 @@ unchanged state after rollback, exact replay, changed digest rejection,
 concurrent identical imports, and import racing the first upload. They also
 exercise source contributions, source coverage, retained files, branch identity,
 and memory history through actual export/import calls.
+
+The importer calls `history/writing.rs::finish_chat` on its transaction connection
+to derive turns, tool activity and the analytical metadata projection. Migration
+18's projection adds writes inside the existing `Commit` boundary. The model's
+actions and atomicity assumptions remain unchanged. Import regressions compare
+the projection with canonical metadata after success and after rollback.
 
 The CLI also holds the local upload-queue writer lock while importing and
 requires that queue to be unused. `cli_archive_roundtrip_preserves_history_and_replays_import_receipt`

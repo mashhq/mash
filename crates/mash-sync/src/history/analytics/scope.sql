@@ -20,7 +20,7 @@ WITH mash_query_nodes AS MATERIALIZED (
            OR EXISTS (SELECT 1 FROM jsonb_array_elements($2->'selection'->'turns') ref
                       WHERE ref->>'source_id'=c.source_id AND ref->>'chat_id'=c.id))
 ), mash_query_candidate_messages AS NOT MATERIALIZED (
-    SELECT m.* FROM mash_analytics_v1.messages m
+    SELECT m.* FROM mash_analytics_v1.message_analytics m
     WHERE m.group_id=$1 AND EXISTS (SELECT 1 FROM mash_query_candidate_chats c
                   WHERE (c.group_id,c.node_id,c.id)=(m.group_id,m.node_id,m.chat_id))
       AND ($2->'selection'->'turns' IS NULL OR $2->'selection'->'turns'='null'::jsonb
@@ -31,6 +31,8 @@ WITH mash_query_nodes AS MATERIALIZED (
     SELECT * FROM mash_query_candidate_messages
     WHERE ($2->'selection'->>'start' IS NULL OR created_at_ms>=($2->'selection'->>'start')::bigint)
       AND ($2->'selection'->>'end' IS NULL OR created_at_ms<($2->'selection'->>'end')::bigint)
+      AND ($2->'selection'->>'start' IS NULL OR partition_key>=($2->'selection'->>'start')::bigint)
+      AND ($2->'selection'->>'end' IS NULL OR partition_key<($2->'selection'->>'end')::bigint)
 ), mash_query_data_messages AS NOT MATERIALIZED (
     SELECT source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node_id AS node
     FROM mash_query_selected_messages

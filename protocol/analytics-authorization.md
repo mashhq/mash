@@ -23,6 +23,15 @@ deadline with that statement's start time. Prepared statements recheck it on
 every execution. This lets PostgreSQL prune unused text columns and inline the
 read-only analytical CTEs.
 
+Migration 18's Hypercore projection view uses the same authorization function,
+group and machine filters, and tombstone exclusion. It participates in the
+reader's existing repeatable-read transaction. Startup also verifies that the
+restricted reader has no execution privileges on TimescaleDB extension routines.
+Its connections disable sparse bloom-index planning, whose generated predicates
+call extension helpers. Columnar scans and partition pruning remain available.
+These additions preserve the modeled `Read` and privilege boundaries. The model
+requires no new action or assumption for the alternative physical storage.
+
 | Model action | Application or PostgreSQL boundary |
 | --- | --- |
 | `Begin` | `analytics_session` acquires a restricted reader connection, reads its PID before the transaction and issues `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY`. |

@@ -2,16 +2,20 @@ name: mash
 
 services:
   postgres:
-    image: postgres:17-bookworm
+    image: timescale/timescaledb:2.32.2-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc
     restart: unless-stopped
     environment:
       POSTGRES_DB: mash
       POSTGRES_USER: mash
       POSTGRES_PASSWORD: ${MASH_POSTGRES_PASSWORD:?Set MASH_POSTGRES_PASSWORD in .env}
       MASH_ANALYTICS_POSTGRES_PASSWORD: ${MASH_ANALYTICS_POSTGRES_PASSWORD:?Set MASH_ANALYTICS_POSTGRES_PASSWORD in .env}
+      TIMESCALEDB_TELEMETRY: 'off'
+      NO_TS_TUNE: 'true'
+    command: [postgres, -c, shared_buffers=256MB, -c, max_worker_processes=16, -c, timescaledb.max_background_workers=4]
     volumes:
       - postgres:/var/lib/postgresql/data
       - ./postgres-init.sh:/docker-entrypoint-initdb.d/mash-analytics.sh:ro
+      - ./timescaledb-init.sql:/etc/mash/timescaledb-init.sql:ro
     networks: [storage]
     mem_limit: 2g
     cpus: 2

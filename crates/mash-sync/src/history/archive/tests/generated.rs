@@ -21,6 +21,7 @@ proptest! {
             let path=dir.path().join("source.ndjson");
             let manifest=store.export_archive(&source,&path).await.unwrap();
             store.import_archive(&target,&protocol::Import { operation_id:"restore".into(),digest:manifest.digest },&path).await.unwrap();
+            crate::history::tests::hypercore::assert_projection(&store, &target).await;
             let restored=store.chat_messages(&target,"chat").await.unwrap();
             prop_assert_eq!(restored.iter().map(|message|message.content.clone()).collect::<Vec<_>>(),texts);
             prop_assert!(store.head(&target).await.unwrap().unwrap().source_silver.is_none());

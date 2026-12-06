@@ -5,6 +5,8 @@ mod dataset;
 pub mod declarative;
 mod execution;
 #[cfg(test)]
+mod hypercore_tests;
+#[cfg(test)]
 mod node_tests;
 mod output;
 mod parameters;

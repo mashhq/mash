@@ -31,7 +31,7 @@ pub(super) async fn undated(
 ) -> Result<u64, AppError> {
     if scope.is_some_and(|scope| scope.start.is_some() || scope.end.is_some()) {
         let sql = format!(
-            "{SCOPE} SELECT count(*) FROM mash_query_candidate_messages WHERE created_at_ms IS NULL"
+            "{SCOPE} SELECT count(*) FROM mash_query_candidate_messages WHERE created_at_ms IS NULL AND partition_key=0"
         );
         let count: i64 = sqlx::query_scalar(AssertSqlSafe(sql))
             .bind(group)
@@ -79,7 +79,9 @@ pub(super) async fn warnings(
         "{SCOPE} SELECT EXISTS(SELECT 1 FROM mash_query_candidate_messages WHERE analytical_nul
          AND ($2->'selection'->>'text' IS NULL OR ((role='user' OR ($2->'selection'->>'text'='dialogue' AND role='assistant')) AND coalesce(dialogue_text,content)<>''))
          AND ($2->'selection'->>'start' IS NULL OR created_at_ms>=($2->'selection'->>'start')::bigint OR (created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL))
-         AND ($2->'selection'->>'end' IS NULL OR created_at_ms<($2->'selection'->>'end')::bigint OR (created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL)))
+         AND ($2->'selection'->>'end' IS NULL OR created_at_ms<($2->'selection'->>'end')::bigint OR (created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL))
+         AND ($2->'selection'->>'start' IS NULL OR partition_key>=($2->'selection'->>'start')::bigint OR (partition_key=0 AND created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL))
+         AND ($2->'selection'->>'end' IS NULL OR partition_key<($2->'selection'->>'end')::bigint OR (partition_key=0 AND created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL)))
          OR EXISTS(SELECT 1 FROM mash_query_data_memories selected
              JOIN mash_analytics_v1.memories memory USING(source_id,id,revision)
              WHERE memory.analytical_nul)"

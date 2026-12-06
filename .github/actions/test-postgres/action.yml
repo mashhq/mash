@@ -1,5 +1,5 @@
-name: Disposable PostgreSQL
-description: Prepare the PostgreSQL writer and restricted analytics reader for acceptance tests
+name: Disposable PostgreSQL with TimescaleDB
+description: Prepare the Hypercore database, writer and restricted analytics reader for acceptance tests
 runs:
   using: composite
   steps:
@@ -12,8 +12,12 @@ runs:
           --memory 1g --cpus 2 \
           --publish 127.0.0.1:5432:5432 \
           --env POSTGRES_PASSWORD=mash-test-only --env POSTGRES_DB=mash_test \
+          --env TIMESCALEDB_TELEMETRY=off --env NO_TS_TUNE=true \
           --volume "$RUNNER_TEMP/mash-test-postgres:/var/lib/postgresql/data" \
-          postgres:17-alpine
+          --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+          timescale/timescaledb:2.32.2-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc \
+          postgres -c shared_buffers=128MB -c max_worker_processes=16 \
+          -c timescaledb.max_background_workers=4
         for attempt in {1..60}; do
           # The image starts a temporary socket-only server before creating
           # POSTGRES_DB. Wait for the final TCP server and the actual database.
@@ -27,36 +31,14 @@ runs:
           fi
           sleep 1
         done
-        docker exec -i -e PGPASSWORD=mash-test-only mash-test-postgres \
-          psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U postgres -d mash_test <<'SQL'
-        CREATE ROLE mash_analytics_reader LOGIN PASSWORD 'mash-reader-test-only'
-          NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-        GRANT mash_analytics_reader TO postgres WITH INHERIT TRUE, SET FALSE;
-        CREATE ROLE mash LOGIN PASSWORD 'mash-owner-test-only'
-          NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-        GRANT mash_analytics_reader TO mash WITH INHERIT TRUE, SET FALSE;
-        CREATE DATABASE mash_owner_test OWNER mash;
-        SQL
+        docker exec -e PGPASSWORD=mash-test-only mash-test-postgres \
+          psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U postgres -d mash_test \
+          -f /workspace/.github/actions/test-postgres/bootstrap.sql
         echo 'MASH_TEST_POSTGRES_URL=postgresql://postgres:mash-test-only@127.0.0.1:5432/mash_test' >> "$GITHUB_ENV"
+        echo 'MASH_TEST_POSTGRES_ADMIN_URL=postgresql://postgres:mash-test-only@127.0.0.1:5432/mash_test' >> "$GITHUB_ENV"
         echo 'MASH_TEST_ANALYTICS_POSTGRES_URL=postgresql://mash_analytics_reader:mash-reader-test-only@127.0.0.1:5432/mash_test' >> "$GITHUB_ENV"
         echo 'MASH_TEST_SCHEMA_OWNER_URL=postgresql://mash:mash-owner-test-only@127.0.0.1:5432/mash_owner_test' >> "$GITHUB_ENV"
     - name: Start PostgreSQL on Windows
       if: runner.os == 'Windows'
       shell: pwsh
-      run: |
-        # GitHub's Windows image provides PostgreSQL and PGBIN.
-        # https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md
-        $service = @(Get-Service 'postgresql-*')
-        if ($service.Count -ne 1) { throw 'Expected one runner PostgreSQL service' }
-        Set-Service $service[0].Name -StartupType Manual
-        Start-Service $service[0].Name
-        $env:PGPASSWORD = 'root'
-        & "$env:PGBIN/psql.exe" -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c "ALTER USER postgres PASSWORD 'mash-test-only'"
-        if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL runner initialization failed' }
-        $env:PGPASSWORD = 'mash-test-only'
-        & "$env:PGBIN/createdb.exe" -h 127.0.0.1 -U postgres mash_test
-        if ($LASTEXITCODE -ne 0) { throw 'Cannot create disposable test database' }
-        & "$env:PGBIN/psql.exe" -h 127.0.0.1 -U postgres -d mash_test -v ON_ERROR_STOP=1 -c "CREATE ROLE mash_analytics_reader LOGIN PASSWORD 'mash-reader-test-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; GRANT mash_analytics_reader TO postgres WITH INHERIT TRUE, SET FALSE"
-        if ($LASTEXITCODE -ne 0) { throw 'Cannot create restricted analytics reader' }
-        'MASH_TEST_POSTGRES_URL=postgresql://postgres:mash-test-only@127.0.0.1:5432/mash_test' >> $env:GITHUB_ENV
-        'MASH_TEST_ANALYTICS_POSTGRES_URL=postgresql://mash_analytics_reader:mash-reader-test-only@127.0.0.1:5432/mash_test' >> $env:GITHUB_ENV
+      run: ./.github/actions/test-postgres/windows.ps1

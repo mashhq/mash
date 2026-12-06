@@ -11,6 +11,7 @@ mod coverage;
 pub use catalog::SearchFact;
 mod forget;
 mod head;
+mod hypercore;
 pub use head::{Head, node_identity, now, token};
 mod ingestion;
 mod reading;
@@ -78,6 +79,11 @@ pub(super) fn database(error: sqlx::Error) -> AppError {
     let message = error
         .as_database_error()
         .and_then(sqlx::error::DatabaseError::code);
+    if message.as_deref() == Some("MSH01") {
+        return AppError::schema(
+            "history writer is superseded. Restart Mash with the current build",
+        );
+    }
     let retryable = matches!(
         error,
         sqlx::Error::Io(_) | sqlx::Error::PoolTimedOut | sqlx::Error::PoolClosed
@@ -133,6 +139,12 @@ impl HistoryStore {
             .acquire_timeout(Duration::from_secs(10))
             .after_connect(|connection, _| {
                 Box::pin(async move {
+                    // This is the build's embedded version, never a value read
+                    // from the database. Migration guards fence older pools.
+                    sqlx::query("SELECT set_config('mash.writer_schema',$1,false)")
+                        .bind(schema_version().to_string())
+                        .execute(&mut *connection)
+                        .await?;
                     // SQLx's ledger is unqualified. Keep it in public even
                     // when the login itself is named like the mash schema.
                     sqlx::query("SET search_path = public")
@@ -150,6 +162,7 @@ impl HistoryStore {
             .connect_with(options)
             .await
             .map_err(database)?;
+        hypercore::check(&pool).await?;
         migrate(&pool, &MIGRATIONS).await?;
         Ok(Self {
             pool,

@@ -112,7 +112,22 @@ class ComposeContract(unittest.TestCase):
         )
         self.assertEqual(Path(bootstrap["source"]), ROOT / "postgres-init.sh")
         self.assertTrue(bootstrap["read_only"])
-        self.assertEqual(services["postgres"]["image"], "postgres:17-bookworm")
+        self.assertEqual(
+            services["postgres"]["image"],
+            "timescale/timescaledb:2.32.2-pg17@sha256:"
+            "844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc",
+        )
+        self.assertEqual(
+            services["postgres"]["environment"]["TIMESCALEDB_TELEMETRY"], "off"
+        )
+        self.assertEqual(services["postgres"]["environment"]["NO_TS_TUNE"], "true")
+        extension = next(
+            volume
+            for volume in services["postgres"]["volumes"]
+            if volume["target"] == "/etc/mash/timescaledb-init.sql"
+        )
+        self.assertEqual(Path(extension["source"]), ROOT / "timescaledb-init.sql")
+        self.assertTrue(extension["read_only"])
         self.assertEqual(services["qdrant"]["image"], "qdrant/qdrant:v1.20.0")
         self.assertEqual(
             self.config["views"]["build"]["representations"], "lexical-only"

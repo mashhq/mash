@@ -6,17 +6,17 @@ Native query simplification has improved machine aggregates through the existing
 protected views and reduced turn-selection cost. The combined implementation has
 passed functional, browser, operational and bounded concurrent-load checks.
 The final load measurement records substantial tail latency under four readers.
-The user prioritizes a PostgreSQL HTAP deployment and has reopened
-analytical-extension selection. The implementation merge is held while that
-evaluation proceeds. Production cutover requires the source inventory and
+The user has selected PostgreSQL with TimescaleDB for the HTAP deployment.
+The implementation merge is held during full-workload performance and acceptance
+testing. Production cutover requires the source inventory and
 rollback procedure below.
 The user's December 5 requirement makes
 database-managed multi-table transactions mandatory.
 
 ## Decision and scope
 
-Mash will use one service-owned PostgreSQL history database and one derived
-Qdrant search index. Every client uses the authenticated Mash HTTP API. The
+Mash will use one service-owned PostgreSQL history database with TimescaleDB
+and one derived Qdrant search index. Every client uses the authenticated Mash HTTP API. The
 service can run on loopback for one machine or on another machine for several
 clients. A loopback installation works without external networking after its
 dependencies and any selected models are installed.
@@ -56,12 +56,12 @@ continues to reside in PostgreSQL. Read performance still depends on the physica
 tables, query shape and extension support. The extension's native DuckDB table
 features are outside this proposed deployment. [Official project](https://github.com/duckdb/pg_duckdb)
 
-### Active extension evaluation
+### Extension evaluation results
 
-The December 6 review broadens candidate selection beyond the tested
-`pg_duckdb` release. Native PostgreSQL is the measured baseline. Its completed
-functional and operational checks remain evidence for the service foundation.
-The analytical executor remains under evaluation in `mash-27aq`.
+The December 6 review evaluated alternatives to the tested `pg_duckdb` release.
+Native PostgreSQL is the measured baseline. Its completed functional and
+operational checks remain evidence for the service foundation. TimescaleDB
+performance qualification continues in `mash-27aq`.
 
 ParadeDB's current `pg_search` adds columnar index execution for supported SQL
 aggregates and joins. Index changes participate in PostgreSQL transactions.
@@ -83,13 +83,15 @@ pushdown restored native values. Further protected COUNT/SUM formulations remain
 untested. These results cover the pinned release and compact metadata fixture.
 [Aggregate precision issue](https://github.com/paradedb/paradedb/issues/7235)
 
-The broader review also covers current PostgreSQL columnar extensions and
-database-managed analytical mirrors. Evaluate their SQL coverage, transaction
-and freshness semantics, update/delete behavior, supported packages and recovery
-procedures against the same service requirements. Existing `pg_duckdb` results
+The broader review considered PostgreSQL columnar extensions and
+database-managed analytical mirrors against the service's SQL, transaction,
+freshness, mutation and recovery requirements. Existing `pg_duckdb` results
 apply to their recorded version, layout and query shapes.
 
-TimescaleDB Hypercore 2.32.2 is the user's preferred active candidate. Its hybrid
+On December 6, the user chose PostgreSQL with TimescaleDB as the implementation
+direction, prioritizing a manageable deployment alongside analytical performance.
+Remaining slow queries will be profiled and tuned within this architecture.
+TimescaleDB Hypercore 2.32.2 is the pinned implementation. Its hybrid
 row and columnar storage supports PostgreSQL transactions and mutable compressed data.
 The bounded fixture uses a compact message-metadata projection inside the same
 database. The canonical heap schema stores identities, nullable provider
@@ -140,22 +142,182 @@ comparison. Both arms maintained the projection and therefore measured equal
 write work. Additional maintenance cost against the shipped heap-only writer
 still requires measurement.
 
-Full SDK requests, real text, turns/tools, long-chat replacement and recovery
-require verification. The projection adds duplicate metadata and maintenance
-work. The source review identifies one set-based insertion after turn/tool
-derivation in `finish_chat`, within the existing PostgreSQL transaction, as the
-smallest integration candidate. A foreign key to canonical chats could supply
-deletion cascades for replacement and forgetting. Compressed-chunk cascade
-behavior and every production mutation entry point require regression checks.
+That bounded result left full SDK requests, real text, turns/tools, long-chat
+replacement and recovery for subsequent verification. The projection adds
+duplicate metadata and maintenance work. The implementation uses one set-based
+insertion after turn/tool derivation in `finish_chat`, within the existing
+PostgreSQL transaction. A foreign key to canonical chats supplies deletion
+cascades for replacement and forgetting. The disposable adoption check
+subsequently verified compressed chat and machine cascades, replacement,
+rollback, old/fresh snapshot visibility and cross-scope identity collisions. It
+also preserved null, negative and signed-bigint boundary timestamps through
+native chunk conversion.
 
-Evaluate credible PostgreSQL HTAP layouts and query adaptations against exact
-answers, database-enforced authorization, ordinary transaction behavior and the
-complete analytical catalogue under concurrent ingestion. The user's December 6
-fallback is PostgreSQL plus PeerDB replication into ClickHouse, conditional on
-analytical extensions failing to deliver acceptable performance. PostgreSQL
-would retain canonical transactions in that design. Its asynchronous replica
-would require an explicit freshness and deletion-visibility contract. ClickHouse
-publishes a reference stack for this arrangement. [Reference stack](https://github.com/ClickHouse/postgres-clickhouse-stack)
+Three paired synthetic replacement rounds measured 100, 1,000 and 10,000-message
+chats. Heap/projection median totals were 75.8/72.9 ms, 587.6/548.2 ms and
+7.25/9.47 seconds. The 10,000-message projection insertion itself took 430 ms
+median and generated 19.4% more median WAL across the whole replacement. These
+SQL approximations use sequential writes and synthetic derivation readbacks.
+The small sample makes the apparent smaller-case gains uncertain. Actual Rust
+ingestion and concurrent analytical requests remain acceptance requirements.
+
+Qualify TimescaleDB query adaptations against exact answers, database-enforced
+authorization, ordinary transaction behavior and the complete analytical
+catalogue under concurrent ingestion. PostgreSQL plus PeerDB replication into
+ClickHouse was considered during the review. The user's later December 6
+instruction favors retaining TimescaleDB and simplifying deployment. Further
+work will address measured bottlenecks within that selected architecture.
+
+### Full-workload Hypercore qualification
+
+Migration 18 and its normal ingestion path are implemented. The current build
+passed 75 disposable PostgreSQL contracts, including compressed replacement,
+cascading deletion, rollback, migration fencing and protected analytical reads.
+The protocol gate passed 20 positive models and 41 deliberately broken variants.
+The owned lifecycle test passed graceful restart, process termination, compressed
+history backup/restore and search replay with forgotten history still absent.
+These are Linux tests. The updated Windows extension setup still needs CI evidence.
+
+The analytical role has no permission to execute TimescaleDB extension routines.
+Its transactions disable `timescaledb.enable_sparse_index_bloom` because generated
+Bloom expressions otherwise invoke denied helpers. The protected production path
+still uses native columnar scans and chunk exclusion. The complete performance
+measurement uses this exact setting.
+
+The full real-history rehearsal migrated in 59.2 seconds. Its native conversion
+policy converted 47 of 49 chunks, retaining two recent rowstore chunks. PostgreSQL
+17.12 and TimescaleDB 2.32.2 ran with a 4 GiB, two-CPU limit, 128 MiB shared buffers
+and 4 MiB query workspace. The matched native control used PostgreSQL 17.12 on
+the same fixture before migration. Each arm ran a 27-query warmup followed by
+540 SDK requests, four readers, two admitted queries and concurrent CLI ingestion
+plus memory mutations in a separate synthetic group.
+
+Both arms matched every frozen answer and supporting metadata exactly. Each
+query/window has 20 observations. The approved one-cell floating-point tolerance
+was unused. Every read overlapped an ingestion or memory request. Latency includes
+the SDK, CLI/HTTP transport, admission waiting and validated result transfer.
+
+| Scope | Query | Native median / p95 | Hypercore median / p95 |
+| --- | --- | --- | --- |
+| Week | Prompts by agent | 1.76 / 3.37 s | 1.79 / 3.90 s |
+| Week | Agent and machine | 1.36 / 2.65 s | 0.96 / 5.57 s |
+| Week | Response verbosity | 1.01 / 2.11 s | 1.21 / 11.74 s |
+| Week | Model usage | 1.06 / 3.95 s | 1.26 / 2.46 s |
+| Week | Session duration | 1.34 / 2.75 s | 0.84 / 2.21 s |
+| Week | Turn duration | 1.57 / 3.67 s | 0.99 / 5.22 s |
+| Week | Tool duration | 1.92 / 2.71 s | 1.64 / 8.60 s |
+| Week | PostgreSQL mentions | 1.21 / 2.77 s | 1.27 / 6.76 s |
+| Week | Daily prompting | 1.27 / 1.81 s | 1.11 / 5.54 s |
+| Month | Prompts by agent | 1.91 / 5.19 s | 1.19 / 2.30 s |
+| Month | Agent and machine | 1.79 / 3.67 s | 1.47 / 3.25 s |
+| Month | Response verbosity | 1.82 / 4.58 s | 1.52 / 2.18 s |
+| Month | Model usage | 1.51 / 2.80 s | 1.44 / 5.48 s |
+| Month | Session duration | 1.01 / 2.79 s | 1.71 / 8.15 s |
+| Month | Turn duration | 1.81 / 2.92 s | 2.31 / 4.55 s |
+| Month | Tool duration | 3.89 / 6.78 s | 3.79 / 9.74 s |
+| Month | PostgreSQL mentions | 2.52 / 3.85 s | 13.40 / 17.69 s |
+| Month | Daily prompting | 1.88 / 3.48 s | 2.29 / 5.84 s |
+| Full history | Prompts by agent | 1.64 / 2.86 s | 2.85 / 6.86 s |
+| Full history | Agent and machine | 1.49 / 3.93 s | 3.01 / 8.04 s |
+| Full history | Response verbosity | 2.57 / 4.53 s | 2.73 / 8.08 s |
+| Full history | Model usage | 2.62 / 4.07 s | 2.35 / 11.89 s |
+| Full history | Session duration | 2.16 / 3.11 s | 3.19 / 8.02 s |
+| Full history | Turn duration | 1.51 / 3.73 s | 6.84 / 10.35 s |
+| Full history | Tool duration | 6.90 / 8.34 s | 6.08 / 10.59 s |
+| Full history | PostgreSQL mentions | 7.09 / 8.34 s | 16.46 / 20.80 s |
+| Full history | Daily prompting | 1.22 / 1.91 s | 2.64 / 7.22 s |
+
+Native throughput was 1.652 requests/s over 326.8 seconds. Hypercore throughput
+was 0.988 requests/s over 546.6 seconds. Overall median/p95 rose from 1.860/6.785
+seconds to 2.208/14.613 seconds. The candidate therefore needs further query and
+layout tuning. Several month metadata medians improved, while text predicates
+and full-history turn duration regressed substantially.
+
+The native writer completed 20 indexing requests at 14.16/31.70 seconds
+median/p95. Hypercore completed 25 at 23.62/42.14 seconds. All writes succeeded.
+Memory create/revise/forget medians remained between 19 and 27 ms across arms.
+The longer Hypercore read window allowed additional growing-history writer
+cycles, so these write distributions include different cycle counts.
+
+PostgreSQL's sampled memory peak rose from 3.72 GB to its 4 GiB cap, with memory
+reclaim events and zero OOM events. Measured physical reads rose from 0.31 to
+77.88 GB and temporary-file output from 6.92 to 13.40 GB. No deadlocks occurred.
+One-second memory samples are lower bounds on run peaks. The harness cgroup's
+I/O counter was unavailable and is recorded as an observational limitation.
+This is one full run per arm in native-then-Hypercore order on a shared host.
+Both arms warmed up, but order, cache state and the migration's layout/statistics
+changes remain comparison limitations.
+
+Private evidence is under `postgres-hypercore-full-20261206`, with native run
+`6b7025e8a7a646a4a73c350769b1fdd6` and Hypercore run
+`cad28b1115c245d7b2ba8bfec8816bbe`. Binaries, source changes, input hashes, exact
+comparisons and resource observations are retained. Local Optuna and MLflow
+records contain provenance hashes and aggregate measurements.
+
+A subsequent serial protected-path probe passed 18 exact answer/envelope
+comparisons and six execution-plan metadata checks. Answer execution dominated
+the measured stages. Authorization, revision, undated counts, warnings and
+cleanup together generally took 50–100 ms. The month text plan selected 55,612
+metadata rows in 65 ms, then scanned all 1,618,862 group payload rows in 7.85
+seconds, reading 3.30 GB. Its hash join spilled approximately 144 MB each way.
+The full-history text plan also scanned the entire payload table and spilled.
+
+Turn and tool plans expose additional costs. Full-history turn membership
+visited the canonical message set twice, with one scan estimated at 29,277 rows
+and returning 1,618,862. Tool selection scanned projected endpoint membership
+twice and substantially underestimated intermediate hashes. Compressed chunks
+already had automatic statistics after conversion. These findings support
+targeted payload access and membership-query improvements. The fixed source
+and plans are retained under `hypercore-stage-probe-20261206-HjQLplWs`.
+The next comparison evaluates selective payload lookups while preserving the
+protected views, masks, missing-payload behavior and exact SQL results.
+
+### Hypercore integration sequence
+
+Implement TimescaleDB on the PostgreSQL service branch, then qualify
+it against the complete service workload before merging. PostgreSQL transactions
+commit canonical history, the analytical projection, revisions and receipts
+together. The physical projection is rebuildable from canonical metadata.
+
+1. Verify the proposed hypertable's composite chat foreign key on TimescaleDB
+   2.32.2, including compressed deletion, machine cascades, replacement, rollback
+   and group/machine collisions. Measure whole-chat replacements at bounded
+   synthetic sizes. Preserve the frozen month benchmark for comparison.
+2. Add migration 18 with the compact projection, a chat deletion index, its
+   foreign key and protected analytical view. A concrete bigint partition key
+   preserves the nullable canonical millisecond field and avoids timestamp
+   conversion during ingestion. Verify signed boundary values before adopting
+   that representation. Backfill inside the migration transaction and retain
+   the canonical heap's identity and ordinal constraints. Drain admitted writers
+   with the native machine-table lock and install statement guards against each
+   connection's compiled schema marker. Retained older pools must fail subsequent
+   canonical mutations atomically.
+3. Populate final projected metadata with one set-based insertion in
+   `finish_chat`, after turn/tool derivation. Test replacement, reconciliation,
+   import, source removal, forgetting and retirement through their normal entry
+   points. Failure during projection work must roll back the entire native
+   transaction, including its acknowledgement receipt.
+4. Route analytical candidate-message scans through the protected projection.
+   Preserve heap-backed chat/turn membership lookups and all logical view
+   columns, authorization, masking, provenance and output limits. Exercise the
+   existing restricted reader against the new view and compare exact answers.
+   Supplement timestamp filters with partition-key bounds so PostgreSQL can
+   prune older chunks while preserving null-date semantics.
+5. Package pinned PostgreSQL 17 with TimescaleDB in Compose and disposable test
+   services. Enable the extension through administrative initialization and
+   retain separate application and analytical credentials. Document extension
+   installation, its license, native conversion policy, backup/restore and
+   upgrade procedures. Verify the image on supported host architectures.
+6. Configure native conversion of eligible older chunks after validating its
+   integer-time policy. Test conversion overlapping writes, historical
+   corrections, cancellation, crash/restart and restore. Measure storage, WAL,
+   memory, lock waits and ingestion latency alongside analytical performance.
+7. Run the nine-query week/month/full-history catalogue through the SDK with
+   concurrent ingestion. Compare exact results and supporting metadata with the
+   frozen PostgreSQL baseline. Inspect query and admission time separately.
+   Update the existing acceptance tasks with per-query median/p95 and remaining
+   limitations, then run the stable release gates and complete the storage
+   cleanup audit before merge.
 
 ### Completed pg_duckdb feasibility checkpoint
 
@@ -182,11 +344,10 @@ timestamp representations. These results prevent transparent integration into
 Mash's accepted PostgreSQL SQL contract. Ordinary forced execution can still fall
 back to PostgreSQL. [Planner implementation](https://github.com/duckdb/pg_duckdb/blob/v1.2.2/src/pgduckdb_hooks.cpp), [arithmetic issue](https://github.com/duckdb/pg_duckdb/issues/1098)
 
-The current implementation uses native PostgreSQL execution. Its query
-comparisons use the real schema-17 rehearsal database and retain the existing
-restricted reader and authorization views. Measure provenance, warnings and
-query execution separately. Verify exact results before extending a successful
-change to the full catalogue.
+The subsequent native PostgreSQL query comparisons used the real schema-17
+rehearsal database and retained the existing restricted reader and authorization
+views. They measured provenance, warnings and query execution separately and
+verified exact results before extending a successful change to the full catalogue.
 The 51 ms fixture result establishes performance only for its measured selective
 aggregate.
 
@@ -276,7 +437,7 @@ runtime also passed all 27 week/month/full-history catalogue comparisons exactly
 Each comparison includes answers, column types, scope, source revisions, warnings
 and coverage. The approved single-cell FLOAT8 interpolation exception was unused.
 
-### Final concurrent-load measurement
+### Earlier native PostgreSQL concurrent-load measurement
 
 Four independent SDK readers completed five rotated passes over nine queries and
 three history windows while a synthetic writer ingested native history and
@@ -367,21 +528,19 @@ Retain the six-agent ingestion contracts and independently verify query results
 through concurrent changes. The proposed interaction target is a month-query p95
 below 500 ms, subject to review against the complete measured workload.
 
-### 3. Integration after the measured decision
+### 3. Integration and query tuning
 
-If the extension passes compatibility and performance review, provision it with
-PostgreSQL and select its executor inside the existing bounded analytical
+Provision TimescaleDB with PostgreSQL and use it inside the existing bounded analytical
 transaction. Preserve SQLx/Tokio writes, logical schema, typed API, Python entry
 points, saved reports and visualization contracts. Expose useful executor
 diagnostics for unsupported query shapes. Keep extension configuration and memory
 limits owned by the service installation.
 
-If the results require another candidate, compare PostgreSQL columnar extensions
-or persistent DuckDB against the same transactional and analytical workload.
-Evaluate storage duplication, update/delete propagation, query freshness, reader
-authorization and backup/restore before choosing one. Persistent DuckDB requires
-a service-owned database and validation of its write conflicts and constraint
-behavior. Every candidate must provide native atomic multi-table transactions.
+Profile remaining slow requests by authorization, scope preparation, provenance,
+answer execution and service queueing. Inspect protected query plans before
+changing indexes, physical projections or query formulations. Require exact
+result parity and measured benefit for each optimization, including its effect
+on ingestion, updates, deletion and recovery.
 
 ### 4. Operations, migration and completion
 

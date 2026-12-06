@@ -1,9 +1,9 @@
 # Mash fleet deployment
 
 Start the history service with the [Docker Compose stack](compose/README.md).
-It runs Mash, PostgreSQL and Qdrant with separate credentials, health checks and
-persistent volumes. Fleet operations manage the clients that upload history
-and the explicitly configured server targets.
+It runs Mash, PostgreSQL with TimescaleDB, and Qdrant with separate credentials,
+health checks and persistent volumes. Fleet operations manage the clients that
+upload history and the explicitly configured server targets.
 
 Ansible owns fleet selection, platform builds, API-first installation, required
 service updates and readiness checks. `mash-fleet` is the Rust command-line

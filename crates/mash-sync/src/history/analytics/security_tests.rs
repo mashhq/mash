@@ -9,6 +9,32 @@ async fn count(connection: &mut PgConnection) -> i64 {
         .unwrap()
 }
 
+async fn assert_forbidden_sql(store: &HistoryStore, group: &str, nodes: &[String]) {
+    for sql in [
+        "SELECT content FROM mash.messages",
+        "SELECT * FROM mash.message_analytics",
+        "SELECT mash.analytics_now()",
+        "SELECT public.show_chunks('mash.message_analytics'::regclass)",
+        "SELECT public.timescaledb_pre_restore()",
+        "SELECT _timescaledb_functions.bloom1_hash('untrusted'::text)",
+        "SELECT _timescaledb_functions.bloom1_contains_any_hashes(NULL,ARRAY[1::bigint])",
+        "SELECT * FROM mash.analytics_context",
+        "SELECT * FROM mash.analytics_identity",
+        "UPDATE mash.analytics_context SET nodes=ARRAY['analytics']",
+        "CREATE FUNCTION mash_analytics_v1.escape() RETURNS text LANGUAGE sql AS 'SELECT current_user::text'",
+    ] {
+        let mut session = store.analytics_session(group, nodes, 10_000).await.unwrap();
+        assert!(
+            sqlx::query(AssertSqlSafe(sql))
+                .execute(session.connection())
+                .await
+                .is_err(),
+            "restricted reader accepted {sql}"
+        );
+        session.finish().await.unwrap();
+    }
+}
+
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
 async fn postgres_analytics_database_privileges_enforce_scope_without_query_guard() {
@@ -42,12 +68,16 @@ async fn postgres_analytics_database_privileges_enforce_scope_without_query_guar
         .await
         .unwrap();
     assert_eq!(count(session.connection()).await, 1);
-    let visible: Vec<String> =
-        sqlx::query_scalar("SELECT DISTINCT group_id FROM mash_analytics_v1.messages")
-            .fetch_all(session.connection())
-            .await
-            .unwrap();
-    assert_eq!(visible, vec![identity.group_id.clone()]);
+    let visible: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT group_id||'/'||node_id FROM mash_analytics_v1.message_analytics",
+    )
+    .fetch_all(session.connection())
+    .await
+    .unwrap();
+    assert_eq!(
+        visible,
+        vec![format!("{}/{}", identity.group_id, identity.node_id)]
+    );
     session.finish().await.unwrap();
     let mut session = store
         .analytics_session(
@@ -60,26 +90,7 @@ async fn postgres_analytics_database_privileges_enforce_scope_without_query_guar
     assert_eq!(count(session.connection()).await, 2);
     session.finish().await.unwrap();
 
-    for sql in [
-        "SELECT content FROM mash.messages",
-        "SELECT * FROM mash.analytics_context",
-        "SELECT * FROM mash.analytics_identity",
-        "UPDATE mash.analytics_context SET nodes=ARRAY['analytics']",
-        "CREATE FUNCTION mash_analytics_v1.escape() RETURNS text LANGUAGE sql AS 'SELECT current_user::text'",
-    ] {
-        let mut session = store
-            .analytics_session(&identity.group_id, &allowed, 10_000)
-            .await
-            .unwrap();
-        assert!(
-            sqlx::query(AssertSqlSafe(sql))
-                .execute(session.connection())
-                .await
-                .is_err(),
-            "restricted reader accepted {sql}"
-        );
-        session.finish().await.unwrap();
-    }
+    assert_forbidden_sql(&store, &identity.group_id, &allowed).await;
     let mut session = store
         .analytics_session(&identity.group_id, &allowed, 10_000)
         .await

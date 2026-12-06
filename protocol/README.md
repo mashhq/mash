@@ -15,6 +15,13 @@ mapping, assumptions and expected counterexamples are documented in
 the race with a machine's first ingestion. Its source mapping and bounds are in
 [Archive import](archive-import.md).
 
+`RuntimeMigration` checks native PostgreSQL writer compatibility across migration
+18. The migration drains admitted writes before publishing its backfill and
+statement guards. Retained old connections and earlier transactions that have
+yet to acquire admission must fail later guarded writes. Its source mappings,
+bounded assumptions and deliberate counterexamples are documented in
+[Runtime migration](runtime-migration.md).
+
 ## Run
 
 Requires Bash, Java 11+, GNU `timeout`, `sha256sum`, and `curl` for installation.
@@ -83,6 +90,16 @@ before removing command files. `Apply` maps to the transaction in
 and delivery sequence together. `Replay` returns the stored receipt for matching
 bytes. Staged messages become canonical through `ingestion/commit.rs` only after
 the source's final count and active scan have been checked.
+
+Migration 18 adds the Hypercore message metadata projection. `finish_chat` in
+`history/writing.rs` populates it after deriving turns and tool activity, through
+the same transaction connection. The projection's chat foreign key cascades
+deletions within that transaction. These writes belong to the existing `Apply`
+action. Projection failure therefore rolls back canonical changes and the
+receipt together. The model's actions and commit assumptions remain unchanged.
+Native columnstore conversion changes physical storage while PostgreSQL retains
+transactional visibility. Disposable database tests cover compressed replacement,
+cascading deletion and failed projection population at this boundary.
 
 The model assumes exclusive admission of one client instance and sequence,
 immutable sealed job contents, and successful file/directory persistence before

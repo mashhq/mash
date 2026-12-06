@@ -4,6 +4,12 @@ Use a portable backup to move retained history to another Mash service or
 restore a separate copy. To save a conversation for reading or sharing, use
 [transcript export](dashboard.md#save-a-transcript).
 
+For a complete service backup, save its PostgreSQL database and Mash service
+state together. The database uses TimescaleDB Hypercore. A database restore
+requires the matching extension and its `timescaledb_pre_restore()` and
+`timescaledb_post_restore()` steps around `pg_restore`. Follow the tested
+[Compose backup and restore procedure](../deployment/compose/README.md#back-up-and-restore-postgresql).
+
 ## Make a portable backup
 
 Choose a new directory in a private location. Keep quotes around paths with

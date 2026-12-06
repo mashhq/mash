@@ -117,6 +117,13 @@ Keep PostgreSQL major-version upgrades separate from a Mash binary update.
 Back up its persistent volume and follow PostgreSQL's supported migration
 procedure for the chosen versions.
 
+The service also requires TimescaleDB 2.32.2 or newer. The Compose stack pins
+a tested extension image. Database administrators install or upgrade the
+extension before starting Mash, then reapply its restricted-reader permissions.
+Mash startup checks this dependency before applying its schema migrations.
+Follow the [Compose database upgrade procedure](../deployment/compose/README.md#data-and-maintenance)
+when changing an existing deployment.
+
 <span id="upgrade-a-shared-index"></span>
 
 ### Upgrade the Mash service

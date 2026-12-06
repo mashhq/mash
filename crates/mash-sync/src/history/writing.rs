@@ -183,6 +183,13 @@ pub(super) async fn finish_chat(
 ) -> Result<(), AppError> {
     super::turns::derive(connection, identity, &chat.id).await?;
     super::tool_activity::derive(connection, identity, &chat.id, chat.provider).await?;
+    sqlx::query(include_str!("writing_analytics.sql"))
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(&chat.id)
+        .execute(&mut *connection)
+        .await
+        .map_err(database)?;
     sqlx::query("UPDATE mash.chats SET fingerprint=$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)
         .bind(&identity.node_id)

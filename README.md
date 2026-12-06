@@ -85,9 +85,9 @@ in one searchable place, and an agent that remembers your decisions.
 ### Start the Mash service
 
 Install Docker with Compose, then follow the
-[Compose setup](deployment/compose/README.md) to start Mash, PostgreSQL and
-Qdrant together. It requires a Linux `mash-server` binary matching the Docker
-host. The guide covers the binary, credentials, persistent volumes and health
+[Compose setup](deployment/compose/README.md) to start Mash, PostgreSQL with
+TimescaleDB, and Qdrant together. It requires a Linux `mash-server` binary
+matching the Docker host. The guide covers credentials, persistent volumes and health
 checks. You can also use an existing Mash service on your private network.
 
 Add the service address, machine identity and token to your

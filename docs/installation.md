@@ -15,8 +15,8 @@
 ## Start the Mash service
 
 Run the [Docker Compose stack](../deployment/compose/README.md) on this computer
-or connect to an existing Mash service. The stack starts Mash, PostgreSQL and
-Qdrant together and keeps their data on persistent disk volumes.
+or connect to an existing Mash service. The stack starts Mash, PostgreSQL with
+TimescaleDB, and Qdrant together and keeps their data on persistent disk volumes.
 
 Add the service connection and token to this computer's configuration as
 described in [connect this computer](local-search.md#connect-this-computer).

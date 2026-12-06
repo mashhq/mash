@@ -12,7 +12,7 @@ run_dir=$(mktemp -d "$artifact_root/smoke.XXXXXXXX")
 project="mash-smoke-$(date +%s)-$$"
 cp "$source_dir/compose.yaml" "$source_dir/Dockerfile" "$source_dir/entrypoint.sh" \
     "$source_dir/server.toml" "$source_dir/.dockerignore" \
-    "$source_dir/postgres-init.sh" "$run_dir/"
+    "$source_dir/postgres-init.sh" "$source_dir/timescaledb-init.sql" "$run_dir/"
 mkdir "$run_dir/bin"
 cp "$1" "$run_dir/bin/mash-server"
 umask 077

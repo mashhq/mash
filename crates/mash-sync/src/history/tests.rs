@@ -152,6 +152,8 @@ pub(super) fn message(id: &str, ordinal: i64, role: Role) -> MessageRecord {
     }
 }
 
+pub(super) mod hypercore;
+mod hypercore_migrations;
 mod metadata;
 mod migrations;
 mod transcript;

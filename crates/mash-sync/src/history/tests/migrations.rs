@@ -5,25 +5,44 @@ use std::panic::AssertUnwindSafe;
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL with CREATEDB via MASH_TEST_POSTGRES_URL"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one populated migration and isolated database lifecycle"
+)]
 async fn postgres_history_populated_schema16_upgrades_with_deferred_turn_references() {
     let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
     let options = connection_options(&url).unwrap();
+    let admin_url = std::env::var("MASH_TEST_POSTGRES_ADMIN_URL").unwrap_or(url);
+    let admin_options = connection_options(&admin_url).unwrap();
     let admin = PgPoolOptions::new()
         .max_connections(1)
-        .connect_with(options.clone())
+        .connect_with(admin_options.clone())
         .await
         .unwrap();
     let name = format!("mash_migration_{}", &token().unwrap()[..24]);
-    sqlx::query(AssertSqlSafe(format!("CREATE DATABASE {name}")))
-        .execute(&admin)
+    let owner: String = sqlx::query_scalar("SELECT quote_ident($1)")
+        .bind(options.get_username())
+        .fetch_one(&admin)
         .await
         .unwrap();
+    sqlx::query(AssertSqlSafe(format!(
+        "CREATE DATABASE {name} OWNER {owner}"
+    )))
+    .execute(&admin)
+    .await
+    .unwrap();
     let pool = PgPoolOptions::new()
         .max_connections(1)
-        .connect_with(options.database(&name))
+        .connect_with(options.clone().database(&name))
+        .await
+        .unwrap();
+    let administrator = PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(admin_options.database(&name))
         .await
         .unwrap();
     let outcome = AssertUnwindSafe(async {
+        super::hypercore_migrations::install(&administrator, options.get_username()).await;
         let previous = Migrator::with_migrations(
             MIGRATIONS
                 .iter()
@@ -85,7 +104,8 @@ async fn postgres_history_populated_schema16_upgrades_with_deferred_turn_referen
     .catch_unwind()
     .await;
     pool.close().await;
-    sqlx::query(AssertSqlSafe(format!("DROP DATABASE {name}")))
+    administrator.close().await;
+    sqlx::query(AssertSqlSafe(format!("DROP DATABASE {name} WITH (FORCE)")))
         .execute(&admin)
         .await
         .unwrap();
