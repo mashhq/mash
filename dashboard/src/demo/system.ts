@@ -56,7 +56,7 @@ export function status(): Answer<"/api/status"> {
       loaded: true,
       providers: perAgent((paths) => ({ roots: paths })),
       attachments: { share_files: false, allowed_roots: [] },
-      analytics: { executable: "mash-insights" },
+      analytics: {},
       index: { since_days: 90 },
       embeddings: { backend: "local" },
       reranking: { backend: "local" },

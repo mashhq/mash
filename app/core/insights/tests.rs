@@ -200,12 +200,28 @@ fn analytics_query_preserves_machine_selection_and_rejects_invalid_limits() {
     );
 }
 
+/// A configuration whose runtime is the local `executable`.
+pub(super) fn local_runtime(
+    directory: &std::path::Path,
+    executable: &std::path::Path,
+) -> crate::config::ResolvedConfig {
+    let path = directory.join("node.toml");
+    std::fs::write(
+        &path,
+        format!(
+            "version=1\nproviders={{}}\n[analytics]\nexecutable='{}'\n",
+            executable.display()
+        ),
+    )
+    .unwrap();
+    crate::config::load(Some(&path)).unwrap()
+}
+
 #[tokio::test]
 async fn analytics_unavailable_runtime_is_explicit() {
     let directory = tempfile::tempdir().unwrap();
     let result = runtime::invoke::<Schema>(
-        &directory.path().join("missing"),
-        directory.path(),
+        &local_runtime(directory.path(), &directory.path().join("missing")),
         types::ProcessRequest::ReportInspect {
             request: reports::Action::List,
         },
@@ -213,7 +229,7 @@ async fn analytics_unavailable_runtime_is_explicit() {
     )
     .await
     .unwrap_err();
-    assert!(result.error.message.contains("optional Mash Insights"));
+    assert!(result.error.message.contains("[analytics].executable"));
 }
 
 #[cfg(unix)]
@@ -229,8 +245,7 @@ async fn analytics_runtime_validates_process_success_marker() {
         std::fs::write(&executable, script).unwrap();
         std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
         let result = runtime::invoke::<Schema>(
-            &executable,
-            directory.path(),
+            &local_runtime(directory.path(), &executable),
             types::ProcessRequest::ReportInspect {
                 request: reports::Action::List,
             },

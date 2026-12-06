@@ -4,26 +4,50 @@ Open **Insights** in the Mash dashboard to chart activity across agents,
 projects and machines. Use **Explore** to ask a quantitative question with
 SQL, choose a chart and save the query as a report. **Themes** finds recurring
 subjects and groups related chats. SQL executes in the Mash service against
-PostgreSQL logical views. The optional Python runtime renders charts and runs
-numerical analysis on bounded selections returned by that service.
+PostgreSQL logical views. A Python runtime beside the service renders charts
+and runs numerical analysis on bounded selections returned by that service.
 
-## Install Insights
+## Where Insights runs
 
-The Insights runtime currently installs from a source checkout of Mash. It requires
-Python 3.12 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/).
-From the checkout's root, run the following command and restart the dashboard.
+Insights is part of the Mash service. The [Docker Compose stack](../deployment/compose/README.md)
+runs its Python runtime in its own container beside the Mash server, so the
+dashboard, the CLI and connected agents need nothing extra installed. Each
+computer keeps computing embeddings with its own installed model and sends its
+requests through the Mash server, which signs the machine in and passes them to
+the runtime. The runtime is reachable only inside the stack.
+
+Saved reports are kept on the service, one set for each group, so every
+computer in the group sees the same reports.
+
+If the dashboard says the server has no Insights runtime, update the Compose
+stack and start it again with `docker compose up --build --wait`. A Mash
+server run without Compose needs the runtime's address in its configuration.
+[Run the Insights runtime](../deployment/compose/README.md#the-insights-runtime)
+
+### Use a local runtime instead
+
+To work on Insights itself, or to use BERTopic theme discovery, install the
+runtime on your computer from a source checkout of Mash. It requires Python
+3.12 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```sh
 just analytics-install
 ```
 
-This installs the `mash-insights` executable and its Python dependencies in a
-uv-managed environment. Your Mash binary must come from the same checkout so
-it provides the analytical data interface. Follow the [source build
-instructions](install-methods.md#build-from-source) if needed.
+Then name the executable in your node's TOML configuration and restart the
+dashboard. Use the path shown by `uv tool dir --bin`, or the bare name when it
+is on your `PATH`.
 
-To enable optional BERTopic theme discovery, install its extra from the same
-checkout root and restart the dashboard.
+```toml
+[analytics]
+executable = "/home/you/.local/bin/mash-insights"
+```
+
+With this setting Mash runs that program for charts and analysis and leaves
+the service's runtime alone. Its saved reports are files beside your
+configuration, separate from the service's. Remove the setting to go back.
+
+For BERTopic, install its extra from the same checkout root.
 
 ```sh
 uv tool install --force './insights[bertopic]'
@@ -32,14 +56,6 @@ uv tool install --force './insights[bertopic]'
 BERTopic uses Mash's installed local embedding model. Install missing model
 assets with `mash models install`. The [Themes guide](themes.md#use-bertopic-from-python)
 shows how to run it from Python.
-
-If Mash cannot find the executable, set its full path in your node's TOML
-configuration. Use the actual path shown by `uv tool dir --bin`.
-
-```toml
-[analytics]
-executable = "/home/you/.local/bin/mash-insights"
-```
 
 Ordinary activity charts and SQL need no model service or API key. Optional
 model-assisted interpretation uses the service configured for [Mashy](mashy.md)
@@ -374,18 +390,19 @@ when their interpretation needs updating.
 
 ## Ask an agent
 
-With Insights installed and the [Mash plugin](plugin.md) connected, ask
+With the [Mash plugin](plugin.md) connected, ask
 “Chart my conversations by agent this month” or use `/mash:analyze`. The agent
 can discover the schema and run bounded queries through `describe_analytics`
 and `query_analytics`, or find themes and related chats with `analyze_history`.
 It returns data and a chart specification. Display depends on the agent's
 host. Open Insights to explore the chart interactively.
 
-## Remove the optional runtime
+## Remove a local runtime
 
 ```sh
 uv tool uninstall mash-insights
 ```
 
-Your indexed conversations remain available through Mash's history features.
-Saved report definitions remain available if you reinstall Insights.
+Remove `[analytics].executable` from your configuration as well, so Mash uses
+the service's runtime again. Your indexed conversations and the reports saved
+on the service are unaffected.

@@ -65,8 +65,8 @@ test("the Insights band follows the prompts: a rail of seven pictures, each name
   await expect(cards.nth(0).getByRole("img")).toHaveAccessibleName(/^A map of 140 chats/);
   await expect(cards.nth(1).locator(".bands li")).toHaveCount(5);
   await expect(cards.nth(1).locator(".changes i")).toHaveCount(4);
-  // Insights is not in the downloads yet, and the band says so; its link is under the rail.
-  await expect(band.locator(".head .small")).toContainText("installed from a source checkout");
+  // Insights comes with the Mash service, so the band names no extra step; its link is under the rail.
+  await expect(band.locator(".head")).not.toContainText("source checkout");
   await expect(band.locator(".rail-foot a")).toHaveAttribute("href", "/insights/");
 });
 

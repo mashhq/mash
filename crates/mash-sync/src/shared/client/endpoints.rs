@@ -27,6 +27,7 @@ pub enum Endpoint {
     AnalyticsCatalog,
     AnalyticsSchema,
     AnalyticsQuery,
+    AnalyticsRuntime,
     Events,
     Ingestion,
     Forget,
@@ -74,6 +75,7 @@ impl Endpoint {
             Self::AnalyticsCatalog => "analytics/catalog",
             Self::AnalyticsSchema => "analytics/schema",
             Self::AnalyticsQuery => "analytics/query",
+            Self::AnalyticsRuntime => "analytics/runtime",
             Self::Events => "events",
             Self::Ingestion => "ingestion",
             Self::Forget => "forget",
@@ -99,6 +101,9 @@ impl Endpoint {
             Self::AnalyticsSource | Self::AnalyticsCatalog | Self::AnalyticsQuery
         ) {
             Duration::from_secs(125)
+        } else if matches!(self, Self::AnalyticsRuntime) {
+            // The longest analysis the runtime accepts, and room to answer.
+            Duration::from_secs(185)
         } else if matches!(self, Self::AnalyticsRevision | Self::AnalyticsSchema) {
             Duration::from_secs(10)
         } else if matches!(

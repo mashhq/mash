@@ -55,8 +55,8 @@ class ComposeContract(unittest.TestCase):
 
     def test_only_authenticated_mash_http_is_published(self) -> None:
         services = self.model["services"]
-        self.assertEqual(set(services), {"postgres", "qdrant", "mash"})
-        for name in ("postgres", "qdrant"):
+        self.assertEqual(set(services), {"postgres", "qdrant", "insights", "mash"})
+        for name in ("postgres", "qdrant", "insights"):
             self.assertFalse(services[name].get("ports"))
             self.assertEqual(set(services[name]["networks"]), {"storage"})
         self.assertTrue(self.model["networks"]["storage"]["internal"])
@@ -78,7 +78,9 @@ class ComposeContract(unittest.TestCase):
             self.assertTrue(service["healthcheck"]["test"])
             self.assertTrue(any(v["type"] == "volume" for v in service["volumes"]))
             self.assertFalse(service.get("tmpfs"))
-        self.assertEqual(set(self.model["volumes"]), {"postgres", "qdrant", "mash"})
+        self.assertEqual(
+            set(self.model["volumes"]), {"postgres", "qdrant", "mash", "insights"}
+        )
 
     def test_server_uses_configured_dependencies_and_explicit_tls_mode(self) -> None:
         services = self.model["services"]
@@ -131,6 +133,18 @@ class ComposeContract(unittest.TestCase):
         self.assertEqual(services["qdrant"]["image"], "qdrant/qdrant:v1.20.0")
         self.assertEqual(
             self.config["views"]["build"]["representations"], "lexical-only"
+        )
+        # The server reaches its own Insights runtime by name, inside the
+        # internal network, and waits for it like its other dependencies.
+        self.assertEqual(
+            environment[self.config["insights_url_env"]], "http://insights:8790"
+        )
+        self.assertIn("insights", services["mash"]["depends_on"])
+        build = services["insights"]["build"]
+        self.assertEqual(Path(build["dockerfile"]).name, "insights.Dockerfile")
+        self.assertEqual(
+            Path(build["additional_contexts"]["insights"]).resolve(),
+            (ROOT / "../../insights").resolve(),
         )
         self.assertEqual(services["mash"]["stop_signal"], "SIGINT")
         for dependency in services["mash"]["depends_on"].values():

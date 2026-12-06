@@ -143,8 +143,7 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   then four hues checked for colour-blind separation on this ground with the
   dataviz skill's validator, and `--chart-other` for what is counted
   together. A chart names at most four series and folds the rest into
-  "Other". The band says that Insights installs from a source checkout for
-  now; drop that line when it ships with the downloads. `RepeatsBand.astro`
+  "Other". `RepeatsBand.astro`
   shows the Repeated instructions report put to use (a memory or a skill),
   and `InsightsWays.astro` the three ways to ask: an agent, SQL in Explore,
   and Python, with the guide's own examples highlighted by Starlight's

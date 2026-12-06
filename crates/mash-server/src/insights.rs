@@ -1,0 +1,224 @@
+//! The server's own Mash Insights runtime: a private worker beside the server
+//! that draws charts and runs numerical analysis for machines that have no
+//! local runtime. The server authenticates the machine, names the group whose
+//! saved reports the request may touch, and passes the request through
+//! unread; the worker's answer goes back the same way.
+use super::{ApiError, App, Identity};
+use axum::{
+    extract::{Extension, Request, State},
+    http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
+    response::{IntoResponse, Response},
+};
+use mash_app::shared::client::analytics::{RUNTIME_RESPONSE_BYTES, RUNTIME_TIMEOUT_HEADER};
+use mash_model::AppError;
+use std::time::Duration;
+
+/// The largest request a runtime accepts, as for a local runtime's input.
+const REQUEST_BYTES: usize = 257 * 1024 * 1024;
+/// The longest a request may ask the runtime to work.
+const MAX_TIMEOUT_MS: u32 = 150_000;
+const DEFAULT_TIMEOUT_MS: u32 = 30_000;
+/// Requests held in the server's memory at once on their way to the runtime.
+const CONCURRENT: usize = 2;
+
+/// The worker's address and the bounded way to it.
+pub(super) struct Runtime {
+    url: String,
+    client: reqwest::Client,
+    capacity: tokio::sync::Semaphore,
+}
+
+impl Runtime {
+    pub(super) fn new(url: String) -> Result<Self, AppError> {
+        let client = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(5))
+            .build()
+            .map_err(|_| AppError::internal("could not configure the Insights client"))?;
+        Ok(Self {
+            url,
+            client,
+            capacity: tokio::sync::Semaphore::new(CONCURRENT),
+        })
+    }
+
+    /// Sends one encoded request for `group` and returns the encoded answer.
+    async fn forward(
+        &self,
+        group: &str,
+        timeout_ms: u32,
+        body: axum::body::Bytes,
+    ) -> Result<Vec<u8>, ApiError> {
+        let mut response = self
+            .client
+            .post(format!("{}/run", self.url))
+            .header(CONTENT_TYPE, "application/json")
+            .header(RUNTIME_TIMEOUT_HEADER, timeout_ms)
+            // A group's saved reports are kept under a name that is no path.
+            .header(
+                "x-mash-reports",
+                blake3::hash(group.as_bytes()).to_hex().as_str(),
+            )
+            .timeout(Duration::from_millis(u64::from(timeout_ms)) + Duration::from_secs(45))
+            .body(body)
+            .send()
+            .await
+            .map_err(|_| unavailable())?;
+        if response.status() != StatusCode::OK {
+            return Err(AppError::shared("the Mash Insights runtime refused the request").into());
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|_| AppError::shared("the Mash Insights runtime's answer was interrupted"))?
+        {
+            if chunk.len() > RUNTIME_RESPONSE_BYTES.saturating_sub(bytes.len()) {
+                return Err(AppError::shared(
+                    "the Mash Insights runtime's answer exceeds its byte limit",
+                )
+                .into());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        Ok(bytes)
+    }
+}
+
+/// A server with no runtime, or one that does not answer, says so with a
+/// status its clients tell apart from a refused request.
+fn unavailable() -> ApiError {
+    ApiError(
+        StatusCode::SERVICE_UNAVAILABLE,
+        AppError::configuration("this Mash server has no Mash Insights runtime running"),
+    )
+}
+
+fn timeout(headers: &HeaderMap) -> Result<u32, ApiError> {
+    let Some(value) = headers.get(RUNTIME_TIMEOUT_HEADER) else {
+        return Ok(DEFAULT_TIMEOUT_MS);
+    };
+    value
+        .to_str()
+        .ok()
+        .and_then(|text| text.parse::<u32>().ok())
+        .filter(|timeout| (1..=MAX_TIMEOUT_MS).contains(timeout))
+        .ok_or_else(|| {
+            ApiError(
+                StatusCode::BAD_REQUEST,
+                AppError::usage("invalid Mash Insights deadline"),
+            )
+        })
+}
+
+pub(super) async fn run(
+    State(app): State<App>,
+    Extension(identity): Extension<Identity>,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let runtime = app.insights.as_ref().ok_or_else(unavailable)?;
+    let timeout_ms = timeout(request.headers())?;
+    // Capacity precedes buffering, so waiting requests hold no memory here.
+    let _permit = runtime
+        .capacity
+        .acquire()
+        .await
+        .map_err(|_| AppError::internal("Insights capacity unavailable"))?;
+    let body = tokio::time::timeout(
+        Duration::from_mins(2),
+        axum::body::to_bytes(request.into_body(), REQUEST_BYTES),
+    )
+    .await
+    .map_err(|_| AppError::usage("Mash Insights request timed out"))?
+    .map_err(|_| {
+        AppError::usage("Mash Insights request exceeds its body limit or could not be read")
+    })?;
+    let answer = runtime
+        .forward(&identity.group_id, timeout_ms, body)
+        .await?;
+    Ok(([(CONTENT_TYPE, "application/json")], answer).into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{Router, routing::post};
+    use std::sync::{Arc, Mutex};
+
+    type Seen = Arc<Mutex<Vec<(String, String, String)>>>;
+
+    async fn worker(State(seen): State<Seen>, headers: HeaderMap, body: String) -> Response {
+        let header = |name: &str| headers[name].to_str().unwrap().to_owned();
+        seen.lock().unwrap().push((
+            header("x-mash-reports"),
+            header(RUNTIME_TIMEOUT_HEADER),
+            body.clone(),
+        ));
+        if body == "refuse" {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+        r#"{"ok":true,"result":1}"#.into_response()
+    }
+
+    async fn served() -> (Runtime, Seen, tokio::task::JoinHandle<()>) {
+        let seen = Seen::default();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let runtime = Runtime::new(format!("http://{}", listener.local_addr().unwrap())).unwrap();
+        let app = Router::new()
+            .route("/run", post(worker))
+            .with_state(seen.clone());
+        let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (runtime, seen, task)
+    }
+
+    #[tokio::test]
+    async fn insights_request_reaches_the_worker_unread_with_its_groups_reports() {
+        let (runtime, seen, task) = served().await;
+        let answer = runtime
+            .forward("personal", 31_000, "request".into())
+            .await
+            .ok()
+            .unwrap();
+        assert_eq!(answer, br#"{"ok":true,"result":1}"#);
+        let other = runtime.forward("work", 1, "request".into()).await;
+        assert!(other.is_ok());
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen[0].1, "31000");
+        assert_eq!(seen[0].2, "request");
+        // The name is the group's hash: the same for one group, never a path,
+        // and another group's is another directory.
+        assert_eq!(seen[0].0, blake3::hash(b"personal").to_hex().as_str());
+        assert_ne!(seen[0].0, seen[1].0);
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn insights_worker_that_refuses_or_is_absent_is_told_apart() {
+        let (runtime, _seen, task) = served().await;
+        let Err(refused) = runtime.forward("personal", 1000, "refuse".into()).await else {
+            panic!("a refused request has no answer")
+        };
+        assert_ne!(refused.1.error.kind, mash_model::ErrorKind::Configuration);
+        task.abort();
+        let _ = task.await;
+        let Err(absent) = runtime.forward("personal", 1000, "request".into()).await else {
+            panic!("an absent worker has no answer")
+        };
+        assert_eq!(absent.0, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(absent.1.error.kind, mash_model::ErrorKind::Configuration);
+    }
+
+    #[test]
+    fn insights_deadline_is_bounded() {
+        let with = |value: &str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(RUNTIME_TIMEOUT_HEADER, value.parse().unwrap());
+            timeout(&headers).ok()
+        };
+        assert_eq!(timeout(&HeaderMap::new()).ok(), Some(DEFAULT_TIMEOUT_MS));
+        assert_eq!(with("150000"), Some(150_000));
+        for invalid in ["0", "150001", "-1", "soon", ""] {
+            assert_eq!(with(invalid), None, "{invalid}");
+        }
+    }
+}

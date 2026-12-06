@@ -1,8 +1,8 @@
 //! Starting the shared index's HTTP service and running it until it is told
 //! to stop.
 use super::{
-    App, AppError, Listening, admission, configuration, join, presence, roster, router, shared,
-    store,
+    App, AppError, Listening, admission, configuration, insights, join, presence, roster, router,
+    shared, store,
 };
 use futures_util::{FutureExt, future::BoxFuture};
 use std::path::Path;
@@ -74,6 +74,11 @@ async fn serve(
         uploads: Arc::new(tokio::sync::Semaphore::new(config.max_concurrent_uploads)),
         waiters: Arc::new(tokio::sync::Semaphore::new(admission::MAX_WAITERS)),
         presence: presence::Presence::default(),
+        insights: config
+            .insights_url()?
+            .map(insights::Runtime::new)
+            .transpose()?
+            .map(Arc::new),
     };
     // The first status says the server runs; a file that does not apply
     // keeps the tokens it started with.

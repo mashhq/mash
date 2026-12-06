@@ -205,7 +205,7 @@ cloud.save("theme.svg")  # Also .png and self-contained .html
 
 Install the optional `bertopic` extra in the environment running Insights.
 The runtime installation command is in the
-[Insights guide](../docs/insights.md#install-insights). For an SDK project, use
+[Insights guide](../docs/insights.md#use-a-local-runtime-instead). For an SDK project, use
 `uv add '/path/to/mash/insights[bertopic]'`.
 
 ```python

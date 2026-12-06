@@ -89,6 +89,7 @@ impl Service {
             uploads: mutations.clone(),
             waiters: waiters.clone(),
             presence: presence::Presence::default(),
+            insights: None,
         };
         let task = tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
         Self {

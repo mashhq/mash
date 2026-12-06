@@ -2,8 +2,8 @@
 
 Open **Insights → Themes** to see recurring subjects in your conversations or
 find chats that belong together. Choose **Change** to select all chats, a few
-chats or one conversation, then run either analysis. Install the optional
-Insights runtime first. [Install Insights](insights.md#install-insights)
+chats or one conversation, then run either analysis. The Mash service's
+Insights runtime does the work. [Where Insights runs](insights.md#where-insights-runs)
 
 ## Explore your history
 
@@ -225,7 +225,7 @@ words. Automatic theme counts can leave conversations unclassified, including
 all conversations when no group forms. A fixed theme count assigns each usable
 chat to one theme. Choose **Topic model → BERTopic · semantic groups**, then
 **Automatic** or **Fixed count** under **Number of themes**.
-[Install the BERTopic extra](insights.md#install-insights)
+[Install the BERTopic extra](insights.md#use-a-local-runtime-instead)
 
 Automatic related-chat analyses use HDBSCAN on embeddings. Its minimum group
 size and `min_samples` control which density patterns form groups. The optional

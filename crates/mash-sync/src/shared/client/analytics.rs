@@ -58,6 +58,62 @@ pub async fn query(
     .await
 }
 
+/// The header naming how long the server's runtime may work on a request.
+pub const RUNTIME_TIMEOUT_HEADER: &str = "x-mash-timeout-ms";
+/// The largest answer the runtime gives, as for a local runtime's output.
+pub const RUNTIME_RESPONSE_BYTES: usize = 20 * 1024 * 1024;
+
+/// Sends one encoded runtime request to the Mash server's own Mash Insights
+/// runtime and returns its encoded answer, for a client with no local runtime.
+pub async fn runtime(
+    config: &SharedConfig,
+    input: Vec<u8>,
+    timeout_ms: u32,
+) -> Result<Vec<u8>, AppError> {
+    let request = request(config, reqwest::Method::POST, Endpoint::AnalyticsRuntime)?
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .header(RUNTIME_TIMEOUT_HEADER, timeout_ms)
+        .body(input);
+    let wait = Duration::from_millis(u64::from(timeout_ms)) + Duration::from_secs(30);
+    tokio::time::timeout(wait, async {
+        let _permit = CAPACITY
+            .acquire()
+            .await
+            .map_err(|_| AppError::shared("analytics transport is closed"))?;
+        let mut response = request
+            .timeout(wait)
+            .send()
+            .await
+            .map_err(|_| AppError::shared("Mash analytics service is unavailable"))?;
+        if response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE {
+            return Err(AppError::configuration(
+                "This Mash server has no Mash Insights runtime. Start the insights service in its Compose stack, or set [analytics].executable to a local mash-insights",
+            ));
+        }
+        if !response.status().is_success() {
+            return Err(AppError::shared(
+                "Mash Insights request was rejected; check the server connection and authentication",
+            ));
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|_| AppError::shared("Mash Insights response was interrupted"))?
+        {
+            if chunk.len() > RUNTIME_RESPONSE_BYTES.saturating_sub(bytes.len()) {
+                return Err(AppError::shared(
+                    "Mash Insights response exceeds its byte limit",
+                ));
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        Ok(bytes)
+    })
+    .await
+    .map_err(|_| AppError::shared("Mash Insights request exceeded its time limit"))?
+}
+
 async fn receive<T: DeserializeOwned + Send + 'static>(
     request: reqwest::RequestBuilder,
     maximum: usize,

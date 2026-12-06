@@ -137,8 +137,7 @@ async fn run_query(configuration: &ResolvedConfig, query: Query) -> Result<Resul
         return Ok(result);
     };
     let result = runtime::invoke(
-        &configuration.analytics.executable,
-        &reports::directory(configuration),
+        configuration,
         types::ProcessRequest::Chart {
             result,
             chart,

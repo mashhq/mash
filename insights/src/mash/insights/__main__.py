@@ -1,4 +1,8 @@
-"""One JSON request per process; no shell, database path or provider inputs."""
+"""One JSON request per process; no shell, database path or provider inputs.
+
+With ``--serve`` the same requests arrive over HTTP from a Mash server and each
+still runs in a process of its own (see ``server.py``).
+"""
 
 import argparse
 import sys
@@ -51,18 +55,13 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
     return {"ok": True, "result": describe_schema().model_dump(mode="json")}
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Mash Insights analytical JSON runtime"
-    )
-    parser.add_argument("--reports-dir", type=Path)
-    arguments = parser.parse_args()
+def respond(raw: bytes, reports_dir: Path | None = None) -> bytes:
+    """Answer one encoded request with one encoded response, whatever it holds."""
     try:
-        raw = sys.stdin.buffer.read(MAX_INPUT_BYTES + 1)
         if len(raw) > MAX_INPUT_BYTES:
             raise AnalyticsError("input_too_large", "Request exceeds 257 MiB.")
         request = REQUEST.validate_json(raw)
-        response = execute(request, arguments.reports_dir)
+        response = execute(request, reports_dir)
     except ValidationError:
         response = Failure(
             error=Error(
@@ -88,7 +87,37 @@ def main() -> None:
                 message="Saved report storage is unavailable or busy.",
             )
         ).model_dump()
-    sys.stdout.buffer.write(orjson.dumps(response) + b"\n")
+    return orjson.dumps(response) + b"\n"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Mash Insights analytical JSON runtime"
+    )
+    parser.add_argument("--reports-dir", type=Path)
+    parser.add_argument(
+        "--serve",
+        metavar="HOST:PORT",
+        help="Answer requests over HTTP for a Mash server, one worker process each.",
+    )
+    parser.add_argument(
+        "--reports-root",
+        type=Path,
+        help="With --serve: where each group's saved reports are kept.",
+    )
+    arguments = parser.parse_args()
+    if arguments.serve is not None:
+        from .server import serve
+
+        if arguments.reports_root is None or arguments.reports_dir is not None:
+            parser.error("--serve requires --reports-root and takes no --reports-dir")
+        serve(arguments.serve, arguments.reports_root)
+        return
+    if arguments.reports_root is not None:
+        parser.error("--reports-root requires --serve")
+    sys.stdout.buffer.write(
+        respond(sys.stdin.buffer.read(MAX_INPUT_BYTES + 1), arguments.reports_dir)
+    )
 
 
 if __name__ == "__main__":

@@ -267,7 +267,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Availability of the optional Mash Insights engine. */
+        /** Availability of the Mash Insights engine. */
         get: operations["getApiInsightsStatus"];
         put?: never;
         post?: never;
@@ -824,10 +824,10 @@ export interface components {
         };
         Analytics: {
             /**
-             * @description An executable on PATH or an absolute path, invoked without a shell.
-             * @default mash-insights
+             * @description A local runtime: an executable on PATH or an absolute path, invoked
+             *     without a shell. Unset, the Mash server's own runtime does the work.
              */
-            executable: string;
+            executable?: string | null;
         };
         /**
          * @description A tool's answer as an agent receives it: the structured reply and the text

@@ -52,7 +52,7 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
                 status,
                 reads::<insights::Status>(
                     "/api/insights/status",
-                    "Availability of the optional Mash Insights engine.",
+                    "Availability of the Mash Insights engine.",
                 ),
             ),
         )

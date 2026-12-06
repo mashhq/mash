@@ -144,7 +144,13 @@ this to another agent.
   PostgreSQL analytical queries execute through the service over versioned
   logical views. The Python SDK and numerical analysis obtain bounded results
   and canonical selections from that service. Keep masking and schema validation
-  at the service boundary. Keep provider files and ingestion checkpoints outside
+  at the service boundary. The numerical runtime ships in the Compose stack as
+  the `insights` container, reached only through `mash-server`'s authenticated
+  `/v1/analytics/runtime` route, which passes each request through unread with
+  the name of the group's saved-report directory. A node that sets
+  `[analytics].executable` runs a local runtime instead. The runtime
+  authenticates nobody: keep it on the internal network and never publish its
+  port. Keep provider files and ingestion checkpoints outside
   the analytical contract. Remove DuckDB and full-history JSON snapshot loading.
   Logical views evolve independently of physical tables.
   Queries are parameterized and read-only, with bounded execution and output;

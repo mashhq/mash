@@ -472,9 +472,11 @@
         "additionalProperties": false,
         "properties": {
           "executable": {
-            "default": "mash-insights",
-            "description": "An executable on PATH or an absolute path, invoked without a shell.",
-            "type": "string"
+            "description": "A local runtime: an executable on PATH or an absolute path, invoked\nwithout a shell. Unset, the Mash server's own runtime does the work.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -11337,7 +11339,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Availability of the optional Mash Insights engine."
+        "summary": "Availability of the Mash Insights engine."
       }
     },
     "/api/open-in": {

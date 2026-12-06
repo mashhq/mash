@@ -22,6 +22,7 @@ mod coverage;
 mod events;
 mod group_status;
 mod ingestion;
+mod insights;
 mod join;
 mod machines;
 mod presence;
@@ -57,6 +58,8 @@ struct App {
     waiters: Arc<tokio::sync::Semaphore>,
     /// When each machine last checked in.
     presence: presence::Presence,
+    /// This server's own Mash Insights runtime, when it has one.
+    insights: Option<Arc<insights::Runtime>>,
 }
 
 #[derive(serde::Serialize)]

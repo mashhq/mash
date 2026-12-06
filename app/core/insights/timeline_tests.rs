@@ -227,8 +227,7 @@ async fn analytics_project_timeline_process_preserves_payload() {
     std::fs::write(&executable, script).unwrap();
     std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
     let parsed: analysis::Result = super::runtime::invoke(
-        &executable,
-        directory.path(),
+        &super::tests::local_runtime(directory.path(), &executable),
         super::types::ProcessRequest::ReportInspect {
             request: super::reports::Action::List,
         },

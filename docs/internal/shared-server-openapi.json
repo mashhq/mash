@@ -6182,6 +6182,9 @@
         }
       }
     },
+    "/v1/analytics/runtime": {
+      "post": {}
+    },
     "/v1/analytics/schema": {
       "get": {
         "responses": {
