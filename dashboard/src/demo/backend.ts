@@ -184,6 +184,8 @@ type Read<P extends ReadPath> = (params: URLSearchParams, now: number) => Answer
 // Every contracted read route must have a typed demo answer or refusal.
 const reads: { readonly [P in ReadPath]: Read<P> } = {
   ...insightReads,
+  "/api/insights/builder/catalog": () =>
+    refuse(403, "Builder catalog discovery is available in an installed Mash instance."),
   "/api/health": () => ({ build: tools.build_revision }),
   "/api/assistant": () => ({ enabled: false, model: null }), // the demo has no model to ask
   "/api/assistant/models": () => refuse(404, "No assistant is configured in the demo."),
