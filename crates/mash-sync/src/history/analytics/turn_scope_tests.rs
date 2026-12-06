@@ -9,6 +9,20 @@ fn keys(pairs: &[(&str, &str)]) -> BTreeSet<(String, String)> {
         .collect()
 }
 
+fn row_keys(rows: &[Vec<Scalar>]) -> BTreeSet<(String, String)> {
+    let result = rows
+        .iter()
+        .map(|row| {
+            let [Scalar::Text(source), Scalar::Text(id)] = row.as_slice() else {
+                panic!("source and identity remain TEXT")
+            };
+            (source.clone(), id.clone())
+        })
+        .collect::<BTreeSet<_>>();
+    assert_eq!(rows.len(), result.len());
+    result
+}
+
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL owner and analytical reader URLs"]
 #[expect(
@@ -197,22 +211,38 @@ async fn postgres_analytics_turn_membership_preserves_metadata_dates_and_empty_s
             }),
             BTreeSet::new(),
         ),
+        (
+            Some(QueryScope {
+                turns: Some(vec![]),
+                ..Default::default()
+            }),
+            BTreeSet::new(),
+        ),
     ];
     for (selection, expected) in cases {
         request.selection = selection;
         let result = store.analyze(&identity, &allowed, &request).await.unwrap();
-        let actual = result
-            .rows
+        assert_eq!(row_keys(&result.rows), expected, "{:?}", request.selection);
+        let expected_chats = expected
             .iter()
-            .map(|row| {
-                let [Scalar::Text(source), Scalar::Text(turn)] = row.as_slice() else {
-                    panic!("source and turn remain TEXT")
+            .map(|(source, turn)| {
+                let chat = if turn == "empty-turn" {
+                    "empty-chat"
+                } else {
+                    "chat"
                 };
-                (source.clone(), turn.clone())
+                (source.clone(), chat.into())
             })
             .collect::<BTreeSet<_>>();
-        assert_eq!(result.rows.len(), actual.len());
-        assert_eq!(actual, expected, "{:?}", request.selection);
+        let mut chats = query("SELECT source_id,id FROM chats ORDER BY source_id,id");
+        chats.selection.clone_from(&request.selection);
+        let chats = store.analyze(&identity, &allowed, &chats).await.unwrap();
+        assert_eq!(row_keys(&chats.rows), expected_chats);
+        assert_eq!(chats.warnings, result.warnings);
+        assert_eq!(
+            chats.provenance.source_revision,
+            result.provenance.source_revision
+        );
         if let Some(selected) = &request.selection {
             let undated = if selected.start.is_none() && selected.end.is_none() {
                 0
@@ -228,6 +258,44 @@ async fn postgres_analytics_turn_membership_preserves_metadata_dates_and_empty_s
             all.provenance.source_revision
         );
         assert_eq!(result.warnings, all.warnings);
+    }
+
+    // Retained canonical rows behind a tombstone must stay invisible to both probes.
+    let mut transaction = store.write(&peer).await.unwrap();
+    sqlx::query("INSERT INTO mash.tombstones(group_id,node_id,provider,chat_id,forgotten_at) VALUES($1,$2,'claude-code','chat',0)")
+        .bind(&peer.group_id).bind(&peer.node_id)
+        .execute(&mut *transaction).await.unwrap();
+    transaction.commit().await.unwrap();
+    for (selection, expected) in [
+        (
+            None,
+            keys(&[(own, first), (own, undated), (own, "empty-turn")]),
+        ),
+        (
+            Some(QueryScope::default()),
+            keys(&[(own, first), (own, undated)]),
+        ),
+        (
+            Some(QueryScope {
+                start: Some(1500),
+                end: Some(2500),
+                ..Default::default()
+            }),
+            keys(&[(own, first)]),
+        ),
+    ] {
+        request.selection = selection;
+        let result = store.analyze(&identity, &allowed, &request).await.unwrap();
+        assert_eq!(row_keys(&result.rows), expected);
+        let mut chats = query("SELECT source_id,id FROM chats ORDER BY source_id,id");
+        chats.selection.clone_from(&request.selection);
+        let chats = store.analyze(&identity, &allowed, &chats).await.unwrap();
+        let expected = if request.selection.is_none() {
+            keys(&[(own, "chat"), (own, "empty-chat")])
+        } else {
+            keys(&[(own, "chat")])
+        };
+        assert_eq!(row_keys(&chats.rows), expected);
     }
     store.retire(&identity).await.unwrap();
     store.retire(&peer).await.unwrap();

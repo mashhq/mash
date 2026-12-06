@@ -116,6 +116,9 @@ as the successful native commit. Aborted attempts publish no receipt or delivery
 sequence, and every new attempt repeats the digest-bound receipt check under
 machine admission. The retry model also covers terminal handling of uncertain
 COMMIT outcomes and errors outside the accepted retry boundary.
+The finite post-rollback delay holds no database locks and is abstracted by
+stuttering before renewed admission. Its source mapping records the timer
+completion assumption and the six-writer native contention regression.
 
 The model assumes exclusive admission of one client instance and sequence,
 immutable sealed job contents, and successful file/directory persistence before

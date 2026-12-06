@@ -47,7 +47,9 @@ WITH mash_query_nodes AS MATERIALIZED (
                         AND ($2->'selection'->'turns' IS NULL OR $2->'selection'->'turns'='null'::jsonb
                              OR EXISTS (SELECT 1 FROM jsonb_array_elements($2->'selection'->'turns') ref
                                         WHERE ref->>'source_id'=m.source_id AND ref->>'chat_id'=m.chat_id
-                                          AND ref->>'turn_id'=m.turn_id))))
+                                          AND ref->>'turn_id'=m.turn_id))
+                      -- Preserve a first-match probe through the canonical chat index.
+                      OFFSET 0))
 ), mash_query_data_turns AS NOT MATERIALIZED (
     SELECT t.source_id,t.id,t.chat_id,t.revision,t.boundary,t.closed,t.created_at,t.updated_at
     FROM mash_analytics_v1.turns t JOIN mash_query_candidate_chats c
@@ -60,7 +62,9 @@ WITH mash_query_nodes AS MATERIALIZED (
                         AND ($2->'selection'->'turns' IS NULL OR $2->'selection'->'turns'='null'::jsonb
                              OR EXISTS (SELECT 1 FROM jsonb_array_elements($2->'selection'->'turns') ref
                                         WHERE ref->>'source_id'=m.source_id AND ref->>'chat_id'=m.chat_id
-                                          AND ref->>'turn_id'=m.turn_id))))
+                                          AND ref->>'turn_id'=m.turn_id))
+                      -- Preserve a first-match probe through the canonical turn index.
+                      OFFSET 0))
 ), mash_query_evidence AS NOT MATERIALIZED (
     SELECT e.source_id,e.record_id,e.revision,e.chat_id,e.message_id,e.quote
     FROM mash_analytics_v1.evidence e JOIN mash_query_nodes n USING(group_id,node_id)

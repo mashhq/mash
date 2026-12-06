@@ -269,8 +269,74 @@ twice and substantially underestimated intermediate hashes. Compressed chunks
 already had automatic statistics after conversion. These findings support
 targeted payload access and membership-query improvements. The fixed source
 and plans are retained under `hypercore-stage-probe-20261206-HjQLplWs`.
-The next comparison evaluates selective payload lookups while preserving the
-protected views, masks, missing-payload behavior and exact SQL results.
+
+### Selective payload access and ingestion recovery
+
+Migration 19 keeps group, machine and tombstone authorization in an ungranted
+private metadata view with a security barrier. Its outer view resolves masked
+text by the full authorized message key. This permits sorting and limiting
+metadata before fetching output text. Missing payloads retain SQL NULL values.
+
+The first three-repeat comparison reduced the month literal-text median from
+11.730 to 1.214 seconds by replacing the complete payload scan with indexed
+lookups. A second registered comparison tested the layered authorization view
+against that scalar-lookup predecessor. All 36 result calls matched exactly,
+and all 12 protected execution plans completed.
+
+| Query | Scalar-view median | Layered-view median |
+| --- | ---: | ---: |
+| Month literal-text aggregate | 1.137 s | 1.113 s |
+| Full-history literal-text aggregate | 5.753 s | 4.272 s |
+| Month sorted text output, 100 rows | 20.955 s | 0.379 s |
+| Full-history sorted text output, 100 rows | 58.259 s | 1.033 s |
+
+Each text column in the sorted output now performs 100 payload lookups. Its
+predecessor performed 558,287 for the month selection and 1,618,862 for full
+history. Metadata-only plans continue to omit payload access. Nine focused
+backend cases pass for the installed view, covering hostile predicates,
+authorization expiry, colliding group/machine IDs, tombstones, denied private
+access, masked and missing payloads, compression and migration rollback/fencing.
+
+These are warm serial database timings with three samples per cell under the
+same 4 GiB and two-CPU limits. They exclude HTTP, service admission and SDK
+transport. The complete mixed-load comparison remains the acceptance gate.
+Private evidence is under
+`hypercore-payload-access-20261206-HjQLplWs/layered-fuIkBVCy`.
+
+The next registered comparison preserved correlated first-match probes for
+chat and turn membership. Its 36 timed answers matched exactly and 12 protected
+plans completed. Month turn-query medians improved from 883 to 581 milliseconds,
+and full-history medians improved from 1,586 to 556 milliseconds. The full-history
+plan reduced physical block reads from 105,559 to 17,421. Tool-query alternatives
+increased the measured duration-query medians and were discarded.
+
+The selected change adds `OFFSET 0` inside the two canonical membership
+subqueries. Nine focused backend cases and the complete 79-case PostgreSQL
+contract group pass. Their coverage includes empty selections, empty chats and
+turns, source-qualified identities, time boundaries and retained rows hidden by
+tombstones. The change preserves the existing transaction and publication
+boundaries, so the protocol models retain their current semantics. These
+measurements also use three warm serial database samples. Private evidence is
+under `hypercore-membership-probe-20261206-TZr1e8Ib`.
+
+A separate deterministic ingestion regression reproduced a first-chunk deadlock
+between PostgreSQL's chat-table writes and TimescaleDB's chunk foreign-key
+creation. Ingestion retries the unchanged upload after a typed precommit
+`40P01` and successful outer rollback, with at most three attempts. Each attempt
+repeats admission and receipt validation. The real reproduction, receipt replay,
+state-preservation checks and injected failure matrix pass. The full protocol
+group passes 22 positive configurations and 49 expected counterexamples.
+The source boundaries and model assumptions are recorded in
+[Native transaction retry](../../protocol/native-transaction-retry.md).
+
+A subsequent six-writer first-chunk reproduction exhausted those immediate
+retries on the third attempt. Waiting 100 and 200 milliseconds after the two
+completed rollbacks allowed the same cohort to finish in the initial corrected
+run and three fresh-database repetitions. The finite retry limit still applies
+under sustained contention. Deadlock diagnostics include the ingestion phase
+and attempt number so admission, acceptance, rollback and COMMIT failures can
+be distinguished. The added wait holds no database transaction or lock and is
+covered by the model's existing unlocked states and timer-completion assumption.
 
 ### Hypercore integration sequence
 

@@ -26,7 +26,7 @@ Paths beginning `history` or `shared` are relative to `crates/mash-sync/src/`.
 | `Accept` | `history/ingestion.rs::accept` rereads installation, sequence and revision after admission. A matching digest returns the stored receipt. Conflicting bytes return an error. A new command stages canonical changes, projection, revision, sequence and receipt in the same transaction. |
 | `AcceptFailure` | `history.rs::database` attaches the private typed `TransactionAbort::Deadlock` marker only for native SQLSTATE `40P01`. Other errors retain their existing public error information. |
 | `Rollback` | `ingest` awaits rollback of the complete outer transaction on every `accept` error. `CommitSource` has an inner savepoint in `history/ingestion/rejection.rs`, so a failed inner operation still requires this outer rollback. |
-| `Retry` | The retry branch requires the typed deadlock marker, successful rollback and fewer than `MAX_TRANSACTION_ATTEMPTS`, currently three total attempts. The next iteration repeats validation, machine admission and all receipt checks. |
+| `Retry` | The retry branch requires the typed deadlock marker, successful rollback and fewer than `MAX_TRANSACTION_ATTEMPTS`, currently three total attempts. It awaits 100 milliseconds after the first failed attempt and 200 after the second. The next iteration repeats validation, machine admission and all receipt checks. |
 | `RollbackFailure`, `Stop` | A rollback error returns immediately. Other accept errors and an exhausted deadlock budget return an error after rollback. |
 | `Commit`, `CommitUnknown`, `CommitDeadlock` | `transaction.commit()` is outside the retry branch. Every error from this boundary returns directly, including a native `40P01` and a connection error with an uncertain durable outcome. |
 | `PeerCommit` | A different invocation may acquire the machine lock and atomically commit while the first caller has released it between attempts. Existing concurrent-receipt regressions exercise this boundary. |
@@ -36,6 +36,17 @@ Paths beginning `history` or `shared` are relative to `crates/mash-sync/src/`.
 decision therefore uses local native-database evidence. The public `retryable`
 flag also covers connection, pool and other database failures and is excluded
 from this automatic retry decision.
+
+The awaited delay follows the complete outer rollback and holds no database
+transaction or database lock. Its configured delays total at most 300
+milliseconds within one invocation. Scheduler and runtime load can extend the
+elapsed wait. The model abstracts this finite wait as stuttering in the
+unlocked states between `Rollback` and the next `BeginAttempt`. `PeerCommit`
+already permits a competing request to commit in that interval. The delay adds
+no durable state or acknowledgement boundary, so the model actions and
+configurations remain unchanged. The termination property assumes both native
+I/O and the finite timer eventually complete. It does not establish progress
+under an arbitrary number of contending writers.
 
 The shared store's node lock surrounds `history.ingest` and subsequent search
 refresh in `shared/server/store/ingestion.rs`. Qdrant writes and event delivery
@@ -106,6 +117,14 @@ returned native `40P01`. PostgreSQL's log recorded one writer waiting for
 SHARE ROW EXCLUSIVE on chats and the other waiting for SHARE UPDATE EXCLUSIVE
 on the analytics hypertable. The regression checks both receipts, canonical
 rows and projection after the retry correction.
+
+The same regression's `chunk_concurrency/crowded.rs` helper synchronizes six
+independent groups after their chat writes against one previously empty chunk.
+It checks each committed receipt, exact receipt replay and projection parity.
+This larger cohort reproduced exhaustion of the three immediate attempts and
+provides the native database regression for the post-rollback delay. Trusted
+deadlock errors also include the ingestion phase and transaction attempt to
+distinguish admission, accept exhaustion, rollback and COMMIT failures.
 
 `history/ingestion/concurrency_tests.rs` checks matching concurrent receipt
 reuse, changed-command rejection and machine/group isolation. The passing

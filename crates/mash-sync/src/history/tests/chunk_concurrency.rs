@@ -9,6 +9,7 @@ use sqlx::{AssertSqlSafe, PgConnection};
 use std::panic::AssertUnwindSafe;
 use tokio::task::JoinHandle;
 
+mod crowded;
 mod retries;
 
 const FIRST_GATE: i64 = 81_001;
@@ -19,6 +20,10 @@ fn upload(sequence: u64, command: Command) -> Upload {
 }
 
 async fn stage(store: &HistoryStore, identity: &Identity) -> Upload {
+    stage_at(store, identity, None).await
+}
+
+async fn stage_at(store: &HistoryStore, identity: &Identity, created_at: Option<i64>) -> Upload {
     let provider = crate::provider::Provider::Codex;
     let version = mash_silver::certificate::INTERPRETATION_VERSION;
     let row = super::message("message", 0, crate::role::Role::User);
@@ -75,7 +80,7 @@ async fn stage(store: &HistoryStore, identity: &Identity) -> Upload {
                 context: row.context,
                 content: identity.node_id.clone(),
                 dialogue_text: None,
-                created_at: row.created_at,
+                created_at: created_at.or(row.created_at),
                 attachments: Vec::new(),
                 tools: row.tools,
             }],
@@ -150,7 +155,23 @@ async fn wait_for_creator(pool: &PgPool, first: &JoinHandle<Result<Receipt, AppE
     .expect("first chunk creator must reach its FK lock or finish");
 }
 
+async fn assert_original_chunk_absent(store: &HistoryStore) {
+    let existing: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM timescaledb_information.chunks
+         WHERE hypertable_schema='mash' AND hypertable_name='message_analytics'
+           AND range_start_integer<=1000 AND range_end_integer>1000)",
+    )
+    .fetch_one(&store.pool)
+    .await
+    .unwrap();
+    assert!(
+        !existing,
+        "the two-writer case must create its own new chunk"
+    );
+}
+
 async fn concurrent_commits(store: &HistoryStore, identities: &[Identity; 2]) {
+    assert_original_chunk_absent(store).await;
     let commits = [
         stage(store, &identities[0]).await,
         stage(store, &identities[1]).await,
@@ -301,6 +322,7 @@ async fn postgres_hypercore_first_chunk_concurrent_machine_commits_preserve_rece
         .await
         .unwrap();
         assert_eq!(chunks, 0, "fresh database must exercise chunk creation");
+        crowded::commits(&store).await;
         let result = AssertUnwindSafe(concurrent_commits(&store, &identities))
             .catch_unwind()
             .await;

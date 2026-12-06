@@ -32,7 +32,10 @@ impl HistoryStore {
         let mut attempts = 0;
         loop {
             upload.validate()?;
-            let mut transaction = self.write(identity).await?;
+            let mut transaction = self
+                .write(identity)
+                .await
+                .map_err(|error| phase(error, "admission", attempts + 1))?;
             attempts += 1;
             let receipt = match accept(&mut transaction, identity, upload).await {
                 Ok(receipt) => receipt,
@@ -40,20 +43,44 @@ impl HistoryStore {
                     // A deadlock may abort CommitSource's inner savepoint.
                     // Finish the entire native transaction before replaying
                     // the immutable command and its receipt checks.
-                    transaction.rollback().await.map_err(database)?;
+                    transaction
+                        .rollback()
+                        .await
+                        .map_err(database)
+                        .map_err(|error| phase(error, "rollback", attempts))?;
                     if error.transaction_abort() == Some(mash_model::TransactionAbort::Deadlock)
                         && attempts < MAX_TRANSACTION_ATTEMPTS
                     {
+                        // Immediate re-entry can repeatedly lose the same
+                        // first-chunk lock cycle. Yield with no transaction held.
+                        tokio::time::sleep(std::time::Duration::from_millis(
+                            100 * u64::from(attempts),
+                        ))
+                        .await;
                         continue;
                     }
-                    return Err(error);
+                    return Err(phase(error, "command acceptance", attempts));
                 }
             };
             // Commit and transport errors have no automatic retry path.
-            transaction.commit().await.map_err(database)?;
+            transaction
+                .commit()
+                .await
+                .map_err(database)
+                .map_err(|error| phase(error, "commit", attempts))?;
             return Ok(receipt);
         }
     }
+}
+
+fn phase(mut error: AppError, phase: &str, attempt: u8) -> AppError {
+    if error.transaction_abort() == Some(mash_model::TransactionAbort::Deadlock) {
+        error.error.message = format!(
+            "{} during ingestion {phase} (transaction attempt {attempt})",
+            error.error.message
+        );
+    }
+    error
 }
 
 async fn accept(

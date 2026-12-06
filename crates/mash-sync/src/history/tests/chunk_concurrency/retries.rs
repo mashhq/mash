@@ -33,6 +33,16 @@ pub(super) async fn assert_retry_boundaries(store: &HistoryStore) {
             error.transaction_abort(),
             (state == "40P01").then_some(mash_model::TransactionAbort::Deadlock)
         );
+        if state == "40P01" {
+            let phase = if deferred {
+                "commit"
+            } else {
+                "command acceptance"
+            };
+            assert!(error.error.message.contains(&format!(
+                "during ingestion {phase} (transaction attempt {attempts})"
+            )));
+        }
         let observed: i64 = sqlx::query_scalar("SELECT last_value FROM mash.test_retry_attempts")
             .fetch_one(&store.pool)
             .await
