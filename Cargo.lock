@@ -2495,7 +2495,6 @@ dependencies = [
  "mash-silver",
  "prost",
  "reqwest",
- "rusqlite",
  "schemars 1.2.2",
  "serde",
  "serde_json",

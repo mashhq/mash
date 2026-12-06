@@ -306,7 +306,7 @@ history.
 <details class="mash-tool read" id="tool-get_record_capture">
 <summary><span class="badge">READ</span><code>get_record_capture</code><span class="about">Read memory-capture settings and find the current session in the index.</span></summary>
 <ul>
-<li>Local only; never writes.</li>
+<li>Reads this machine's history through the configured service.</li>
 <li>Pass session_id from the host hook. backfill=true is only for explicitly requested setup or maintenance, never ordinary conversations: it offers one unreviewed older chat per call; continue with next_offset until null, which ends this scan without proving complete history.</li>
 <li>Review a backfill chat with get_extraction_checkpoint and extract_records, never checkpointing a partial review.</li>
 <li>Save from the current session with record, citing session_id and exact quotes, after checking find_record_matches.</li>

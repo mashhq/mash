@@ -1,5 +1,5 @@
-//! Common Qdrant views: search documents and readiness derived from canonical
-//! silver in SQLite. Every point here can be rebuilt by replaying silver.
+//! Common Qdrant views derived from canonical PostgreSQL history.
+//! Every point here can be rebuilt by replaying that history.
 pub mod api;
 pub mod configuration;
 #[cfg(test)]
@@ -10,7 +10,7 @@ pub mod ownership;
 pub mod read;
 pub mod service;
 pub mod views;
-pub mod vocabulary;
+mod vocabulary;
 
 use crate::AppError;
 use crate::views::scope::Scope;
@@ -18,7 +18,6 @@ pub use api::endpoint;
 pub use configuration::SCHEMA_VERSION;
 pub use configuration::Settings;
 use serde::{Deserialize, Serialize};
-pub use vocabulary::file_beside as vocabulary_file;
 
 pub use evidence::{ProjectionEvidence, Projections};
 pub use read::validate_search;

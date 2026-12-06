@@ -37,7 +37,6 @@ mash-model = { path = "../mash-model", features = ["test-support"] }
 mash-silver = { path = "../mash-silver", features = ["test-support"] }
 prost = "0.14.4"
 getrandom = "0.4"
-rusqlite = { version = "0.41.0", features = ["bundled", "modern_sqlite", "blob", "functions", "hooks"] }
 
 [lints.rust]
 unsafe_code = "forbid"
