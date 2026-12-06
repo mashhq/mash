@@ -10,7 +10,7 @@ pub(super) async fn assert_retry_boundaries(store: &HistoryStore) {
     .await
     .unwrap();
     for (index, (state, deferred, attempts)) in [
-        ("40P01", false, 3),
+        ("40P01", false, 8),
         ("40001", false, 1),
         ("08006", false, 1),
         ("40P01", true, 1),
@@ -58,6 +58,44 @@ pub(super) async fn assert_retry_boundaries(store: &HistoryStore) {
         assert_eq!(store.ingest(&identity, &commit).await.unwrap(), receipt);
         super::super::hypercore::assert_projection(store, &identity).await;
     }
+    last_attempt_recovers(store).await;
+}
+
+async fn last_attempt_recovers(store: &HistoryStore) {
+    let identity = Identity {
+        group_id: "chunk-race".into(),
+        node_id: "last-attempt".into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    store.admit(&identity).await.unwrap();
+    let command = stage(store, &identity).await;
+    install_abort(&store.pool, "40P01", false).await;
+    sqlx::raw_sql(
+        "CREATE OR REPLACE FUNCTION mash.test_retry_abort() RETURNS trigger
+         LANGUAGE plpgsql AS $$ BEGIN
+           IF nextval('mash.test_retry_attempts') <= 7 THEN
+             RAISE EXCEPTION 'injected native transaction failure' USING ERRCODE='40P01';
+           END IF;
+           RETURN NEW;
+         END $$",
+    )
+    .execute(&store.pool)
+    .await
+    .unwrap();
+    let receipt = store.ingest(&identity, &command).await.unwrap();
+    assert_eq!(receipt.history_revision, 1);
+    assert_eq!(store.ingest(&identity, &command).await.unwrap(), receipt);
+    let attempts: i64 = sqlx::query_scalar("SELECT last_value FROM mash.test_retry_attempts")
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+    assert_eq!(attempts, 8);
+    assert_eq!(
+        store.chat_messages(&identity, "chat").await.unwrap().len(),
+        1
+    );
+    super::super::hypercore::assert_projection(store, &identity).await;
 }
 
 async fn install_abort(pool: &PgPool, state: &str, deferred: bool) {

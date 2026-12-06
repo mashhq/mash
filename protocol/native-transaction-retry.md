@@ -1,7 +1,7 @@
 # Native PostgreSQL transaction retry
 
 `NativeTransactionRetry` checks one history-changing `CommitSource` call through
-`HistoryStore::ingest`, with at most three attempts after machine admission and
+`HistoryStore::ingest`, with at most eight attempts after machine admission and
 one competing caller on the same machine. Its prepared source and preceding
 staging commands are abstracted into the initial state. The modeled command
 advances one normalized sequence step and one history revision. The machine
@@ -26,7 +26,7 @@ Paths beginning `history` or `shared` are relative to `crates/mash-sync/src/`.
 | `Accept` | `history/ingestion.rs::accept` rereads installation, sequence and revision after admission. A matching digest returns the stored receipt. Conflicting bytes return an error. A new command stages canonical changes, projection, revision, sequence and receipt in the same transaction. |
 | `AcceptFailure` | `history.rs::database` attaches the private typed `TransactionAbort::Deadlock` marker only for native SQLSTATE `40P01`. Other errors retain their existing public error information. |
 | `Rollback` | `ingest` awaits rollback of the complete outer transaction on every `accept` error. `CommitSource` has an inner savepoint in `history/ingestion/rejection.rs`, so a failed inner operation still requires this outer rollback. |
-| `Retry` | The retry branch requires the typed deadlock marker, successful rollback and fewer than `MAX_TRANSACTION_ATTEMPTS`, currently three total attempts. It awaits 100 milliseconds after the first failed attempt and 200 after the second. The next iteration repeats validation, machine admission and all receipt checks. |
+| `Retry` | The retry branch requires the typed deadlock marker, successful rollback and fewer than `MAX_TRANSACTION_ATTEMPTS`, currently eight total attempts. It awaits a bounded randomized delay. The next iteration repeats validation, machine admission and all receipt checks. |
 | `RollbackFailure`, `Stop` | A rollback error returns immediately. Other accept errors and an exhausted deadlock budget return an error after rollback. |
 | `Commit`, `CommitUnknown`, `CommitDeadlock` | `transaction.commit()` is outside the retry branch. Every error from this boundary returns directly, including a native `40P01` and a connection error with an uncertain durable outcome. |
 | `PeerCommit` | A different invocation may acquire the machine lock and atomically commit while the first caller has released it between attempts. Existing concurrent-receipt regressions exercise this boundary. |
@@ -38,13 +38,17 @@ flag also covers connection, pool and other database failures and is excluded
 from this automatic retry decision.
 
 The awaited delay follows the complete outer rollback and holds no database
-transaction or database lock. Its configured delays total at most 300
-milliseconds within one invocation. Scheduler and runtime load can extend the
-elapsed wait. The model abstracts this finite wait as stuttering in the
+transaction or database lock. The seven retry delays use equal jitter with
+configured ranges of 50–100, 100–200, 200–400, 400–800, 800–1,600,
+1,000–2,000 and 1,000–2,000 milliseconds. Their configured upper bounds total
+7.1 seconds within one invocation. Failure to obtain random bytes uses that
+attempt's upper bound. Scheduler and runtime load can extend the
+elapsed wait. The model abstracts these finite waits as stuttering in the
 unlocked states between `Rollback` and the next `BeginAttempt`. `PeerCommit`
 already permits a competing request to commit in that interval. The delay adds
-no durable state or acknowledgement boundary, so the model actions and
-configurations remain unchanged. The termination property assumes both native
+no durable state or acknowledgement boundary. The model actions retain their
+boundaries, and every configuration sets `MaxAttempts` to eight. The
+termination property assumes both native
 I/O and the finite timer eventually complete. It does not establish progress
 under an arbitrary number of contending writers.
 
@@ -79,7 +83,7 @@ connection cleanup and terminate the invocation.
 ## Properties and deliberate mutations
 
 - `ImmutableRequest` keeps installation, sequence and digest fixed.
-- `AttemptsBounded` caps accepted transaction attempts at three.
+- `AttemptsBounded` caps accepted transaction attempts at eight.
 - `RetriesUseConfirmedAcceptAbort` excludes generic retryable errors and all
   failures outside `accept`.
 - `RetriesStartAfterRollback` requires a completed outer rollback, released
@@ -118,23 +122,30 @@ SHARE ROW EXCLUSIVE on chats and the other waiting for SHARE UPDATE EXCLUSIVE
 on the analytics hypertable. The regression checks both receipts, canonical
 rows and projection after the retry correction.
 
-The same regression's `chunk_concurrency/crowded.rs` helper synchronizes six
+The same regression's `chunk_concurrency/crowded.rs` helper synchronizes ten
 independent groups after their chat writes against one previously empty chunk.
-It checks each committed receipt, exact receipt replay and projection parity.
-This larger cohort reproduced exhaustion of the three immediate attempts and
-provides the native database regression for the post-rollback delay. Trusted
+Its 12-connection pool leaves two connections for the gate and observation.
+It checks each committed receipt, exact receipt replay, canonical message
+identity, content and timestamp, and projection parity.
+An earlier six-writer cohort reproduced exhaustion of three immediate
+attempts. A subsequent three-attempt policy with 100- and 200-millisecond
+delays still exhausted under the parallel Linux CLI suite. The ten-writer
+case exercises the expanded attempt budget and randomized delays. Trusted
 deadlock errors also include the ingestion phase and transaction attempt to
 distinguish admission, accept exhaustion, rollback and COMMIT failures.
 
 `history/ingestion/concurrency_tests.rs` checks matching concurrent receipt
-reuse, changed-command rejection and machine/group isolation. The passing
+reuse, changed-command rejection and machine/group isolation. The
 `postgres_hypercore_first_chunk_concurrent_machine_commits_preserve_receipts`
 test includes the retry matrix in `history/tests/chunk_concurrency/retries.rs`.
-Injected precommit `40P01` reaches three attempts. Injected `40001`, `08006` and
+Injected precommit `40P01` reaches eight attempts. Injected `40001`, `08006` and
 deferred COMMIT `40P01` each reach one. A PostgreSQL sequence independently
 counts attempts across rollback, and each failure preserves the staged source,
 delivery sequence, receipts and canonical state. The same upload succeeds after
-removing the fault and replays its receipt.
+removing the fault and replays its receipt. A separate trigger aborts the first
+seven transactions and permits the eighth. That case checks eighth-attempt
+success, exact receipt replay and a single canonical message with matching
+projection.
 
 `native_transaction_abort_never_survives_error_json` checks the typed marker's
 wire exclusion, including forged incoming JSON. The regression matrix injects
@@ -143,7 +154,7 @@ failure have source-mapped terminal branches and remain outside that matrix.
 
 This model covers one operation and one competing committed receipt. It
 abstracts payload contents, source reconciliation, typed rejected-source
-receipts, more than three attempts, multiple machines' lock graphs, backoff
+receipts, more than eight attempts, multiple machines' lock graphs, backoff
 timing, process cancellation,
 power-loss durability and failover. Those require separate source and service
 checks. Passing TLC establishes the bounded model properties.

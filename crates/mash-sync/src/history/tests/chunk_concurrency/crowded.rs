@@ -3,7 +3,7 @@ use super::*;
 pub(super) async fn commits(store: &HistoryStore) {
     const GATE: i64 = 81_003;
     let mut commands = Vec::new();
-    for index in 0..6 {
+    for index in 0..10 {
         let identity = Identity {
             group_id: format!("crowded-{index}"),
             node_id: "node".into(),
@@ -50,7 +50,7 @@ pub(super) async fn commits(store: &HistoryStore) {
             .fetch_one(&store.pool)
             .await
             .unwrap();
-            if waiting == 6 {
+            if waiting == 10 {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -73,7 +73,7 @@ pub(super) async fn commits(store: &HistoryStore) {
     .execute(&store.pool)
     .await
     .unwrap();
-    synchronized.expect("all six transactions must hold their chat writes together");
+    synchronized.expect("all ten transactions must hold their chat writes together");
     for ((identity, command), receipt) in commands.iter().zip(completed.unwrap()) {
         let receipt = receipt.unwrap().expect("fresh-chunk cohort must finish");
         assert_eq!(receipt.history_revision, 1);

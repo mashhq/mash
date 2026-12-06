@@ -322,21 +322,28 @@ under `hypercore-membership-probe-20261206-TZr1e8Ib`.
 A separate deterministic ingestion regression reproduced a first-chunk deadlock
 between PostgreSQL's chat-table writes and TimescaleDB's chunk foreign-key
 creation. Ingestion retries the unchanged upload after a typed precommit
-`40P01` and successful outer rollback, with at most three attempts. Each attempt
+`40P01` and successful outer rollback, with at most eight attempts. Each attempt
 repeats admission and receipt validation. The real reproduction, receipt replay,
 state-preservation checks and injected failure matrix pass. The full protocol
 group passes 22 positive configurations and 49 expected counterexamples.
 The source boundaries and model assumptions are recorded in
 [Native transaction retry](../../protocol/native-transaction-retry.md).
 
-A subsequent six-writer first-chunk reproduction exhausted those immediate
-retries on the third attempt. Waiting 100 and 200 milliseconds after the two
-completed rollbacks allowed the same cohort to finish in the initial corrected
-run and three fresh-database repetitions. The finite retry limit still applies
-under sustained contention. Deadlock diagnostics include the ingestion phase
-and attempt number so admission, acceptance, rollback and COMMIT failures can
-be distinguished. The added wait holds no database transaction or lock and is
-covered by the model's existing unlocked states and timer-completion assumption.
+A subsequent six-writer first-chunk reproduction exhausted the original three
+immediate attempts. Adding 100 and 200 millisecond waits passed four local
+repetitions, but two Linux CI tests still exhausted that policy. The current
+eight-attempt policy uses exponential equal jitter, capped at two seconds per
+wait and 7.1 seconds of cumulative configured waiting. Database work and
+scheduling can add to elapsed time. Three ten-writer runs pass, including two
+with deterministic recovery on the eighth attempt and exact receipt replay.
+The injected failure matrix also checks exhaustion and excluded error classes.
+
+The finite retry limit can still exhaust under sustained contention. Deadlock
+diagnostics include the ingestion phase and attempt number so admission,
+acceptance, rollback and COMMIT failures can be distinguished. Each wait holds
+no database transaction or lock. The protocol model covers these unlocked
+states and assumes timer completion. The eight-attempt model and full protocol
+suite pass, including all six retry counterexamples.
 
 ### Hypercore integration sequence
 

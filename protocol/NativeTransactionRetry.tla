@@ -76,6 +76,8 @@ RollbackFailure ==
     /\ state' = [state EXCEPT !.phase = "unknown", !.failure = "rollback",
                   !.locked = FALSE, !.staged = FALSE, !.candidate = NoReceipt]
 
+\* The bounded randomized timer follows a successful outer rollback. Its
+\* passage is abstracted by stuttering while unlocked, with PeerCommit enabled.
 Retry ==
     /\ CanAttempt
     /\ ((state.phase = "rolled-back" /\

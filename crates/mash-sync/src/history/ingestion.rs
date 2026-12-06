@@ -4,7 +4,7 @@ use crate::{AppError, shared::server::Identity};
 use mash_silver::ingestion::{Receipt, Upload};
 use sqlx::{PgConnection, types::Json};
 
-const MAX_TRANSACTION_ATTEMPTS: u8 = 3;
+const MAX_TRANSACTION_ATTEMPTS: u8 = 8;
 
 mod commands;
 mod commit;
@@ -52,11 +52,13 @@ impl HistoryStore {
                         && attempts < MAX_TRANSACTION_ATTEMPTS
                     {
                         // Immediate re-entry can repeatedly lose the same
-                        // first-chunk lock cycle. Yield with no transaction held.
-                        tokio::time::sleep(std::time::Duration::from_millis(
-                            100 * u64::from(attempts),
-                        ))
-                        .await;
+                        // first-chunk lock cycle. Back off with equal jitter
+                        // and no transaction held. Entropy failure uses the cap.
+                        let ceiling_ms = (100_u64 << (attempts - 1)).min(2_000);
+                        let delay_ms = getrandom::u64().map_or(ceiling_ms, |random| {
+                            ceiling_ms / 2 + random % (ceiling_ms / 2 + 1)
+                        });
+                        tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
                         continue;
                     }
                     return Err(phase(error, "command acceptance", attempts));
