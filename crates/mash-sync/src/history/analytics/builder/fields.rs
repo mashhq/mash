@@ -1,0 +1,337 @@
+use super::{FieldDefinition, FieldKind, Grain};
+use crate::AppError;
+use sea_query::{Cond, Condition, Expr, ExprTrait, Func};
+
+const ALL: &[Grain] = &[
+    Grain::Chats,
+    Grain::Messages,
+    Grain::Turns,
+    Grain::ToolCalls,
+    Grain::Sessions,
+];
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "the flat field catalogue keeps each field's type, grain, unit and meaning together"
+)]
+pub(super) fn definitions() -> Vec<FieldDefinition> {
+    use FieldKind::{Boolean, Integer, Number, Text, Timestamp};
+    use Grain::{Chats, Messages, Sessions, ToolCalls, Turns};
+    let fields: &[(&str, FieldKind, &[Grain], &str, &str)] = &[
+        (
+            "dialogue_text",
+            Text,
+            &[Messages],
+            "text",
+            "Canonical dialogue text. Reading or matching it requires text materialization; dialogue_characters and has_dialogue avoid that cost for length and presence.",
+        ),
+        (
+            "source_id",
+            Text,
+            ALL,
+            "source",
+            "Full canonical source identity.",
+        ),
+        (
+            "chat_id",
+            Text,
+            ALL,
+            "chat",
+            "Chat identity qualified by source_id for grouping and distinct counts.",
+        ),
+        (
+            "agent",
+            Text,
+            ALL,
+            "agent",
+            "Recorded parent conversation agent.",
+        ),
+        (
+            "machine",
+            Text,
+            ALL,
+            "machine",
+            "Parent conversation machine ID.",
+        ),
+        (
+            "project",
+            Text,
+            ALL,
+            "project",
+            "Nullable recorded project.",
+        ),
+        ("title", Text, ALL, "text", "Parent conversation title."),
+        (
+            "is_subagent",
+            Boolean,
+            ALL,
+            "boolean",
+            "Parent conversation subagent flag.",
+        ),
+        (
+            "created_at",
+            Timestamp,
+            &[Messages, Turns],
+            "instant",
+            "Message or turn creation time. Undated rows are nullable.",
+        ),
+        (
+            "started_at",
+            Timestamp,
+            &[Chats, ToolCalls, Sessions],
+            "instant",
+            "Recorded chat/tool start or selected-window session first event.",
+        ),
+        (
+            "updated_at",
+            Timestamp,
+            &[Chats, Turns],
+            "instant",
+            "Recorded last update.",
+        ),
+        (
+            "message_id",
+            Text,
+            &[Messages],
+            "message",
+            "Message identity qualified by source_id for distinct counts.",
+        ),
+        (
+            "turn_id",
+            Text,
+            &[Messages, Turns, ToolCalls],
+            "turn",
+            "Turn identity qualified by source_id and chat_id.",
+        ),
+        ("role", Text, &[Messages], "role", "Recorded message role."),
+        (
+            "has_dialogue",
+            Boolean,
+            &[Messages],
+            "boolean",
+            "Whether the message contains dialogue.",
+        ),
+        (
+            "dialogue_characters",
+            Integer,
+            &[Messages],
+            "characters",
+            "Stored dialogue character count, avoiding text reads.",
+        ),
+        (
+            "model",
+            Text,
+            &[Messages],
+            "model",
+            "Recorded model, with missing or empty IDs displayed as Unknown model.",
+        ),
+        (
+            "model_id",
+            Text,
+            &[Messages],
+            "model",
+            "Nullable raw recorded model ID.",
+        ),
+        (
+            "missing_model",
+            Boolean,
+            &[Messages],
+            "boolean",
+            "True when the recorded model ID is absent or empty.",
+        ),
+        (
+            "requested_model_id",
+            Text,
+            &[Messages],
+            "model",
+            "Nullable requested model ID.",
+        ),
+        (
+            "closed",
+            Boolean,
+            &[Turns],
+            "boolean",
+            "Recorded turn closed state.",
+        ),
+        (
+            "duration_seconds",
+            Number,
+            &[Turns],
+            "seconds",
+            "Valid recorded turn span, including possible idle time. Invalid spans are NULL.",
+        ),
+        (
+            "tool_id",
+            Text,
+            &[ToolCalls],
+            "tool call",
+            "Tool activity identity qualified by source_id.",
+        ),
+        (
+            "tool_name",
+            Text,
+            &[ToolCalls],
+            "tool",
+            "Recorded name with missing names displayed as Unknown tool.",
+        ),
+        (
+            "tool_kind",
+            Text,
+            &[ToolCalls],
+            "tool kind",
+            "Recorded tool kind.",
+        ),
+        (
+            "status",
+            Text,
+            &[ToolCalls],
+            "status",
+            "Recorded tool status.",
+        ),
+        (
+            "duration_status",
+            Text,
+            &[ToolCalls],
+            "status",
+            "Measured, missing or ambiguous duration coverage.",
+        ),
+        (
+            "pairing_status",
+            Text,
+            &[ToolCalls],
+            "status",
+            "Tool call/result pairing coverage.",
+        ),
+        (
+            "duration_ms",
+            Number,
+            &[ToolCalls],
+            "milliseconds",
+            "Measured unambiguous tool duration. Other rows are NULL.",
+        ),
+        (
+            "completed_at",
+            Timestamp,
+            &[ToolCalls],
+            "instant",
+            "Nullable recorded tool completion time.",
+        ),
+        (
+            "session_number",
+            Integer,
+            &[Sessions],
+            "session",
+            "Stable session number within source and chat for this selection.",
+        ),
+        (
+            "ended_at",
+            Timestamp,
+            &[Sessions],
+            "instant",
+            "Selected-window session last event.",
+        ),
+        (
+            "elapsed_minutes",
+            Number,
+            &[Sessions],
+            "minutes",
+            "Elapsed first-to-last selected event span, including zero.",
+        ),
+        (
+            "message_count",
+            Integer,
+            &[Sessions],
+            "messages",
+            "All dated canonical messages in the session.",
+        ),
+    ];
+    fields
+        .iter()
+        .map(|(name, kind, grains, unit, description)| FieldDefinition {
+            name: (*name).into(),
+            kind: *kind,
+            grains: grains.to_vec(),
+            unit: (*unit).into(),
+            description: (*description).into(),
+        })
+        .collect()
+}
+
+pub(super) fn definition(name: &str, grain: Grain) -> Result<FieldDefinition, AppError> {
+    definitions()
+        .into_iter()
+        .find(|field| field.name == name && field.grains.contains(&grain))
+        .ok_or_else(|| {
+            AppError::usage(format!(
+                "field {name:?} is unavailable for {grain:?}; available fields: {}",
+                definitions()
+                    .into_iter()
+                    .filter(|field| field.grains.contains(&grain))
+                    .map(|field| field.name)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ))
+        })
+}
+
+pub(super) fn expression(name: &str, grain: Grain) -> Result<Expr, AppError> {
+    definition(name, grain)?;
+    let expr = match name {
+        "agent" | "project" | "title" | "is_subagent" => Expr::col(("c", name.to_owned())),
+        "machine" => Expr::col(("c", "node")),
+        "chat_id" if grain == Grain::Chats => Expr::col(("r", "id")),
+        "message_id" | "tool_id" => Expr::col(("r", "id")),
+        "turn_id" if grain == Grain::Turns => Expr::col(("r", "id")),
+        "model" => Func::coalesce([missing_model_id(), Expr::val("Unknown model")]).into(),
+        "missing_model" => missing_model_id().is_null(),
+        "tool_name" => {
+            Func::coalesce([Expr::col(("r", "tool_name")), Expr::val("Unknown tool")]).into()
+        }
+        "duration_seconds" => Expr::case(
+            valid_turn(),
+            epoch(Expr::col(("r", "updated_at")).sub(Expr::col(("r", "created_at")))),
+        )
+        .finally(Expr::cust("NULL"))
+        .into(),
+        "duration_ms" => Expr::case(measured_tool(), Expr::col(("r", "duration_ms")))
+            .finally(Expr::cust("NULL"))
+            .into(),
+        _ => Expr::col(("r", name.to_owned())),
+    };
+    Ok(expr)
+}
+
+pub(super) fn missing_model_id() -> Expr {
+    Func::cust("nullif")
+        .args([Expr::col(("r", "model_id")), Expr::val("")])
+        .into()
+}
+
+pub(super) fn valid_turn() -> Condition {
+    Cond::all()
+        .add(Expr::col(("r", "created_at")).is_not_null())
+        .add(Expr::col(("r", "updated_at")).gte(Expr::col(("r", "created_at"))))
+}
+
+pub(super) fn measured_tool() -> Condition {
+    Cond::all()
+        .add(Expr::col(("r", "duration_status")).eq("measured"))
+        .add(Expr::col(("r", "duration_ms")).is_not_null())
+}
+
+pub(super) fn epoch(expression: Expr) -> Expr {
+    Expr::cust_with_expr("extract(epoch FROM $1)", expression)
+}
+
+pub(super) fn chat_join(grain: Grain) -> Condition {
+    Cond::all()
+        .add(Expr::col(("c", "source_id")).equals(("r", "source_id")))
+        .add(Expr::col(("c", "id")).equals((
+            "r",
+            if grain == Grain::Chats {
+                "id"
+            } else {
+                "chat_id"
+            },
+        )))
+}

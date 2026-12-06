@@ -1,0 +1,142 @@
+use super::{Advice, AggregateOp, Catalog, Grain, MeasureDefinition, TimeBucket, fields};
+
+pub fn catalog() -> Catalog {
+    Catalog {
+        version: 1,
+        grains: vec![Grain::Chats, Grain::Messages, Grain::Turns, Grain::ToolCalls, Grain::Sessions],
+        fields: fields::definitions(),
+        measures: definitions(),
+        aggregate_ops: vec![AggregateOp::Count, AggregateOp::CountDistinct, AggregateOp::Sum, AggregateOp::Mean, AggregateOp::Min, AggregateOp::Max, AggregateOp::Percentile],
+        filter_ops: ["eq", "ne", "lt", "lte", "gt", "gte", "in", "not_in", "is_null", "is_not_null", "contains", "and", "or", "not"].into_iter().map(str::to_owned).collect(),
+        time_buckets: vec![TimeBucket::Day, TimeBucket::Week, TimeBucket::Month],
+        advice: vec![Advice { code: "selection_semantics".into(), message: "Time selection uses inclusive start and exclusive end. Turns use selected-message membership and tool calls use selected endpoint membership. Source revision and excluded undated-message coverage accompany execution results.".into() }],
+        examples: super::examples::examples(),
+    }
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "the flat measure catalogue keeps each measure's grain, unit and coverage meaning together"
+)]
+pub(super) fn definitions() -> Vec<MeasureDefinition> {
+    use Grain::{Messages, Sessions, ToolCalls, Turns};
+    let definitions = [
+        (
+            "prompts",
+            Messages,
+            "prompts",
+            "Dated user messages containing dialogue.",
+            "Undated messages are excluded.",
+        ),
+        (
+            "responses",
+            Messages,
+            "messages",
+            "Assistant messages containing dialogue.",
+            "Undated messages remain when selection has no time bounds.",
+        ),
+        (
+            "model_messages",
+            Messages,
+            "messages",
+            "Assistant dialogue messages grouped by recorded model when requested.",
+            "Use model and missing_model dimensions to retain unknown-model coverage.",
+        ),
+        (
+            "response_characters_mean",
+            Messages,
+            "characters",
+            "Mean stored dialogue character count per assistant dialogue message.",
+            "Missing character counts are excluded by the average.",
+        ),
+        (
+            "turns",
+            Turns,
+            "turns",
+            "All selected turns.",
+            "Includes turns with missing or invalid timestamps.",
+        ),
+        (
+            "timed_turns",
+            Turns,
+            "turns",
+            "Turns with both timestamps and a nonnegative recorded span.",
+            "Untimed and invalid turns are excluded.",
+        ),
+        (
+            "turn_duration_mean_seconds",
+            Turns,
+            "seconds",
+            "Mean valid recorded turn span, including possible idle gaps.",
+            "Untimed and invalid turns are excluded. Include turns and timed_turns for coverage.",
+        ),
+        (
+            "turn_duration_p95_seconds",
+            Turns,
+            "seconds",
+            "Exact continuous 95th percentile of valid recorded turn spans.",
+            "Untimed and invalid turns are excluded.",
+        ),
+        (
+            "sessions",
+            Sessions,
+            "sessions",
+            "Selected-window inactivity sessions, including single-event zero-duration sessions.",
+            "Undated messages cannot form a session. Sessions are clipped to the selected window.",
+        ),
+        (
+            "session_duration_mean_minutes",
+            Sessions,
+            "minutes",
+            "Mean selected-window inactivity-session elapsed duration.",
+            "Includes zero-duration sessions.",
+        ),
+        (
+            "session_duration_p95_minutes",
+            Sessions,
+            "minutes",
+            "Exact continuous 95th percentile of selected-window session duration.",
+            "Includes zero-duration sessions.",
+        ),
+        (
+            "tool_calls",
+            ToolCalls,
+            "calls",
+            "All selected tool activities.",
+            "Includes missing and ambiguous duration measurements.",
+        ),
+        (
+            "measured_tool_calls",
+            ToolCalls,
+            "calls",
+            "Tool activities with measured, unambiguous duration.",
+            "Missing and ambiguous duration measurements are excluded.",
+        ),
+        (
+            "tool_duration_mean_ms",
+            ToolCalls,
+            "milliseconds",
+            "Mean measured, unambiguous tool duration.",
+            "Include tool_calls and measured_tool_calls for measurement coverage.",
+        ),
+        (
+            "tool_duration_p95_ms",
+            ToolCalls,
+            "milliseconds",
+            "Exact continuous 95th percentile of measured, unambiguous tool duration.",
+            "Missing and ambiguous duration measurements are excluded.",
+        ),
+    ];
+    definitions
+        .into_iter()
+        .map(
+            |(name, grain, unit, description, missing_data)| MeasureDefinition {
+                name: name.into(),
+                grain,
+                unit: unit.into(),
+                description: description.into(),
+                missing_data: missing_data.into(),
+            },
+        )
+        .collect()
+}

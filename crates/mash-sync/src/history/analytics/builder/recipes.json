@@ -1,0 +1,52 @@
+{
+  "usage": {
+    "version": 1,
+    "measures": [{"name": "prompts"}],
+    "group_by": [{"kind": "time", "field": "created_at", "bucket": "day", "timezone": "UTC", "alias": "day"}, "agent", "machine"],
+    "order_by": [{"field": "day"}, {"field": "agent"}, {"field": "machine"}]
+  },
+  "models": {
+    "version": 1,
+    "measures": [{"name": "model_messages", "alias": "messages"}],
+    "group_by": ["model", "agent", "missing_model"],
+    "select": ["model", "agent", "messages", "missing_model"],
+    "order_by": [{"field": "messages", "direction": "desc"}, {"field": "model"}, {"field": "agent"}, {"field": "missing_model"}]
+  },
+  "responses": {
+    "version": 1,
+    "measures": [{"name": "responses"}, {"name": "response_characters_mean", "alias": "mean_characters"}],
+    "group_by": ["agent"],
+    "order_by": [{"field": "mean_characters", "direction": "desc"}, {"field": "agent"}]
+  },
+  "turns": {
+    "version": 1,
+    "measures": [{"name": "turns"}, {"name": "timed_turns"}, {"name": "turn_duration_mean_seconds", "alias": "mean_seconds"}, {"name": "turn_duration_p95_seconds", "alias": "p95_seconds"}],
+    "group_by": ["agent"],
+    "order_by": [{"field": "mean_seconds", "direction": "desc"}, {"field": "agent"}]
+  },
+  "sessions": {
+    "version": 1,
+    "measures": [{"name": "sessions"}],
+    "session": {"idle_minutes": 30},
+    "group_by": [{"kind": "duration", "field": "elapsed_minutes", "boundaries": [0,5,15,30,60,120,240], "alias": "bin"}, "agent"],
+    "order_by": [{"field": "bin_start"}, {"field": "agent"}]
+  },
+  "tools": {
+    "version": 1,
+    "measures": [{"name": "tool_calls", "alias": "calls"}, {"name": "measured_tool_calls", "alias": "measured_calls"}, {"name": "tool_duration_mean_ms", "alias": "mean_ms"}, {"name": "tool_duration_p95_ms", "alias": "p95_ms"}],
+    "group_by": ["project", "tool_name"],
+    "order_by": [{"field": "mean_ms", "direction": "desc"}, {"field": "project"}, {"field": "tool_name"}]
+  },
+  "tool_evidence": {
+    "version": 1,
+    "measures": [{"name": "tool_duration_mean_ms", "alias": "mean_ms"}],
+    "evidence": {"limit": 100, "measures": ["mean_ms"]}
+  },
+  "session_rows": {
+    "version": 1,
+    "grain": "sessions",
+    "session": {"idle_minutes": 30},
+    "select": ["source_id", "chat_id", "session_number", "started_at", "ended_at", "elapsed_minutes", "message_count", "agent", "project", "machine"],
+    "order_by": [{"field": "source_id"}, {"field": "chat_id"}, {"field": "session_number"}]
+  }
+}
