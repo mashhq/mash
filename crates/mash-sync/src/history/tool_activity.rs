@@ -18,6 +18,12 @@ struct Message {
     tools: Json<crate::tools::Activity>,
 }
 
+/// One chat's messages with their tool payloads, in order. Archive import runs
+/// this for every chat inside one transaction, as it does `turns::MESSAGES`.
+pub(super) const MESSAGES: &str =
+    "SELECT id,chat_id,turn_id,ordinal,context_parent,content,tools FROM mash.message_details
+     WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal";
+
 pub(super) async fn derive(
     connection: &mut PgConnection,
     identity: &Identity,
@@ -53,14 +59,11 @@ async fn read(
     chat_id: &str,
     provider: Provider,
 ) -> Result<Vec<Entry>, AppError> {
-    let mut stream = sqlx::query_as::<_, Message>(
-        "SELECT id,chat_id,turn_id,ordinal,context_parent,content,tools FROM mash.message_details
-         WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal",
-    )
-    .bind(&identity.group_id)
-    .bind(&identity.node_id)
-    .bind(chat_id)
-    .fetch(connection);
+    let mut stream = sqlx::query_as::<_, Message>(MESSAGES)
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(chat_id)
+        .fetch(connection);
     let mut entries = Vec::new();
     while let Some(message) = stream.try_next().await.map_err(database)? {
         let mut activity = message.tools.0;
