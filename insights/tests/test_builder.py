@@ -138,7 +138,7 @@ def test_custom_aggregates_filters_buckets_and_ratios():
         .aggregate("percentile", "dialogue_characters", alias="p90", percentile=0.9)
         .where(
             any_of(
-                Contains(field="content", value="%_'; $1", case_sensitive=True),
+                Contains(field="dialogue_text", value="%_'; $1", case_sensitive=True),
                 negate(NullCheck(op="is_null", field="model_id")),
             )
         )
