@@ -4,6 +4,8 @@ use crate::{AppError, shared::server::Identity};
 use mash_silver::ingestion::{Receipt, Upload};
 use sqlx::{PgConnection, types::Json};
 
+const MAX_TRANSACTION_ATTEMPTS: u8 = 3;
+
 mod commands;
 mod commit;
 #[cfg(test)]
@@ -27,11 +29,30 @@ mod tests;
 
 impl HistoryStore {
     pub async fn ingest(&self, identity: &Identity, upload: &Upload) -> Result<Receipt, AppError> {
-        upload.validate()?;
-        let mut transaction = self.write(identity).await?;
-        let receipt = accept(&mut transaction, identity, upload).await?;
-        transaction.commit().await.map_err(database)?;
-        Ok(receipt)
+        let mut attempts = 0;
+        loop {
+            upload.validate()?;
+            let mut transaction = self.write(identity).await?;
+            attempts += 1;
+            let receipt = match accept(&mut transaction, identity, upload).await {
+                Ok(receipt) => receipt,
+                Err(error) => {
+                    // A deadlock may abort CommitSource's inner savepoint.
+                    // Finish the entire native transaction before replaying
+                    // the immutable command and its receipt checks.
+                    transaction.rollback().await.map_err(database)?;
+                    if error.transaction_abort() == Some(mash_model::TransactionAbort::Deadlock)
+                        && attempts < MAX_TRANSACTION_ATTEMPTS
+                    {
+                        continue;
+                    }
+                    return Err(error);
+                }
+            };
+            // Commit and transport errors have no automatic retry path.
+            transaction.commit().await.map_err(database)?;
+            return Ok(receipt);
+        }
     }
 }
 

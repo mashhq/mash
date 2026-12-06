@@ -1,0 +1,135 @@
+# Native PostgreSQL transaction retry
+
+`NativeTransactionRetry` checks one history-changing `CommitSource` call through
+`HistoryStore::ingest`, with at most three attempts after machine admission and
+one competing caller on the same machine. Its prepared source and preceding
+staging commands are abstracted into the initial state. The modeled command
+advances one normalized sequence step and one history revision. The machine
+identity is fixed. The upload's installation, sequence and digest stay identical
+across attempts. A competing caller can commit the same operation or conflicting
+bytes before admission or between attempts.
+
+The positive configuration checks native commit and rollback boundaries,
+receipt reuse, unchanged operation identity, the attempt cap and terminal
+handling of excluded errors. Six negative configurations independently change
+one of those application decisions.
+
+## Source mapping
+
+Paths beginning `history` or `shared` are relative to `crates/mash-sync/src/`.
+
+| Model boundary | Implementation |
+| --- | --- |
+| Fixed `Original` request | `HistoryStore::ingest` borrows the same `Identity` and validated `Upload` throughout its loop. `accept` derives the operation ID from installation and sequence. |
+| `BeginAttempt` | `history.rs::HistoryStore::write` opens a native transaction and acquires the machine row with `FOR UPDATE`. `ingest` increments its attempt count after admission succeeds. |
+| `AdmissionFailure` | A failed `write` returns directly through `?`. Its error never enters the retry branch. |
+| `Accept` | `history/ingestion.rs::accept` rereads installation, sequence and revision after admission. A matching digest returns the stored receipt. Conflicting bytes return an error. A new command stages canonical changes, projection, revision, sequence and receipt in the same transaction. |
+| `AcceptFailure` | `history.rs::database` attaches the private typed `TransactionAbort::Deadlock` marker only for native SQLSTATE `40P01`. Other errors retain their existing public error information. |
+| `Rollback` | `ingest` awaits rollback of the complete outer transaction on every `accept` error. `CommitSource` has an inner savepoint in `history/ingestion/rejection.rs`, so a failed inner operation still requires this outer rollback. |
+| `Retry` | The retry branch requires the typed deadlock marker, successful rollback and fewer than `MAX_TRANSACTION_ATTEMPTS`, currently three total attempts. The next iteration repeats validation, machine admission and all receipt checks. |
+| `RollbackFailure`, `Stop` | A rollback error returns immediately. Other accept errors and an exhausted deadlock budget return an error after rollback. |
+| `Commit`, `CommitUnknown`, `CommitDeadlock` | `transaction.commit()` is outside the retry branch. Every error from this boundary returns directly, including a native `40P01` and a connection error with an uncertain durable outcome. |
+| `PeerCommit` | A different invocation may acquire the machine lock and atomically commit while the first caller has released it between attempts. Existing concurrent-receipt regressions exercise this boundary. |
+
+`TransactionAbort` lives in `crates/mash-model/src/error.rs`. Its private
+`AppError` field is skipped during serialization and deserialization. The retry
+decision therefore uses local native-database evidence. The public `retryable`
+flag also covers connection, pool and other database failures and is excluded
+from this automatic retry decision.
+
+The shared store's node lock surrounds `history.ingest` and subsequent search
+refresh in `shared/server/store/ingestion.rs`. Qdrant writes and event delivery
+occur outside the retry loop. The model ends at the canonical receipt boundary.
+Search certification retains its separate protocol models.
+
+## Native database assumptions
+
+The model folds the metadata projection into its canonical data abstraction.
+Canonical data, receipt, sequence and revision form one native committed state.
+`Commit` publishes that state
+atomically. `Rollback` discards every uncommitted effect. The model checks the
+application's decisions around those assumptions. PostgreSQL recommends
+restarting the complete transaction when retrying a deadlock, including the
+logic that chooses statements and their values.
+[PostgreSQL transaction retry](https://www.postgresql.org/docs/17/mvcc-serialization-failure-handling.html)
+
+The competing operation is represented by one atomic `PeerCommit`. It is
+disabled while the modeled caller holds its machine lock. The extension's
+first-chunk/FK lock cycle is an external source of `AcceptFailure`, supported
+by the deterministic PostgreSQL regression. The model abstracts PostgreSQL's
+victim selection and extension-internal lock acquisition.
+
+`CommitUnknown` includes both persisted and unpersisted outcomes after a lost
+response. Neither permits an automatic retry within this invocation. A later
+explicit client retry can recover a stored receipt through the existing
+`SourceIngestion` contract. Admission and rollback failures abstract eventual
+connection cleanup and terminate the invocation.
+
+## Properties and deliberate mutations
+
+- `ImmutableRequest` keeps installation, sequence and digest fixed.
+- `AttemptsBounded` caps accepted transaction attempts at three.
+- `RetriesUseConfirmedAcceptAbort` excludes generic retryable errors and all
+  failures outside `accept`.
+- `RetriesStartAfterRollback` requires a completed outer rollback, released
+  machine lock and discarded private state before another attempt.
+- `AtomicNativeCommit` and `AtMostOnce` keep history, receipt, sequence and
+  revision consistent across native commits and replay.
+- `ReplayUsesCommittedReceipt` and `AcknowledgedReceipt` preserve the original
+  receipt when a competing request already committed.
+- `EventuallyTerminates` requires a finite outcome under weak fairness of
+  modeled operation steps. It assumes awaited native operations eventually
+  finish. It makes no successful-completion guarantee under continuing
+  contention.
+
+`NativeTransactionRetryOtherErrors` admits generic accept errors and admission
+or rollback failures into retry. `NativeTransactionRetryCommitError` admits
+COMMIT failures. Both violate `RetriesUseConfirmedAcceptAbort`.
+
+`NativeTransactionRetryNoRollback` begins another attempt before the outer
+rollback and violates `RetriesStartAfterRollback`.
+`NativeTransactionRetryChangedIdentity` changes the operation and digest
+between attempts and violates `ImmutableRequest`.
+`NativeTransactionRetryNoLimit` permits one extra attempt and violates
+`AttemptsBounded`.
+`NativeTransactionRetryChangedReceipt` substitutes a different revision for a
+stored replay receipt and violates `ReplayUsesCommittedReceipt`.
+
+The deliberate mutations describe broken decisions in the abstraction.
+PostgreSQL transaction atomicity and constraint enforcement remain assumptions.
+
+## Implementation evidence and bounds
+
+`history/tests/chunk_concurrency.rs` reproduces the first-chunk deadlock between
+two ordinary ingestion transactions on independent machines. The pre-fix run
+returned native `40P01`. PostgreSQL's log recorded one writer waiting for
+SHARE ROW EXCLUSIVE on chats and the other waiting for SHARE UPDATE EXCLUSIVE
+on the analytics hypertable. The regression checks both receipts, canonical
+rows and projection after the retry correction.
+
+`history/ingestion/concurrency_tests.rs` checks matching concurrent receipt
+reuse, changed-command rejection and machine/group isolation. The passing
+`postgres_hypercore_first_chunk_concurrent_machine_commits_preserve_receipts`
+test includes the retry matrix in `history/tests/chunk_concurrency/retries.rs`.
+Injected precommit `40P01` reaches three attempts. Injected `40001`, `08006` and
+deferred COMMIT `40P01` each reach one. A PostgreSQL sequence independently
+counts attempts across rollback, and each failure preserves the staged source,
+delivery sequence, receipts and canonical state. The same upload succeeds after
+removing the fault and replays its receipt.
+
+`native_transaction_abort_never_survives_error_json` checks the typed marker's
+wire exclusion, including forged incoming JSON. The regression matrix injects
+SQLSTATE failures. Actual connection loss during COMMIT, admission and rollback
+failure have source-mapped terminal branches and remain outside that matrix.
+
+This model covers one operation and one competing committed receipt. It
+abstracts payload contents, source reconciliation, typed rejected-source
+receipts, more than three attempts, multiple machines' lock graphs, backoff
+timing, process cancellation,
+power-loss durability and failover. Those require separate source and service
+checks. Passing TLC establishes the bounded model properties.
+
+```bash
+agent-test bash protocol/check.sh NativeTransactionRetry
+just protocol-check
+```

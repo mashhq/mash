@@ -15,12 +15,21 @@ mapping, assumptions and expected counterexamples are documented in
 the race with a machine's first ingestion. Its source mapping and bounds are in
 [Archive import](archive-import.md).
 
-`RuntimeMigration` checks native PostgreSQL writer compatibility across migration
-18. The migration drains admitted writes before publishing its backfill and
-statement guards. Retained old connections and earlier transactions that have
-yet to acquire admission must fail later guarded writes. Its source mappings,
-bounded assumptions and deliberate counterexamples are documented in
+`RuntimeMigration` checks native PostgreSQL writer compatibility across the
+schema-17 to schema-18 transition and the schema-18 to schema-19 view
+update. Both drain admitted writes before publishing the new statement guard.
+The first creates the projection, while the second retains the projection
+maintained by existing writers. Retained old connections and earlier
+transactions that have yet to acquire admission must fail later guarded
+writes. Its source mappings, bounded assumptions and deliberate counterexamples
+are documented in
 [Runtime migration](runtime-migration.md).
+
+`NativeTransactionRetry` checks the bounded ingestion retry after a confirmed
+PostgreSQL deadlock and a successful outer rollback. It preserves the upload
+identity, rechecks committed receipts and excludes admission, rollback and
+COMMIT errors from automatic retry. Its source mapping and deliberate
+counterexamples are in [Native transaction retry](native-transaction-retry.md).
 
 ## Run
 
@@ -100,6 +109,13 @@ receipt together. The model's actions and commit assumptions remain unchanged.
 Native columnstore conversion changes physical storage while PostgreSQL retains
 transactional visibility. Disposable database tests cover compressed replacement,
 cascading deletion and failed projection population at this boundary.
+
+`NativeTransactionRetry` expands the internal deadlock, outer rollback and
+bounded retry steps within an ingestion call. `SourceIngestion` keeps `Apply`
+as the successful native commit. Aborted attempts publish no receipt or delivery
+sequence, and every new attempt repeats the digest-bound receipt check under
+machine admission. The retry model also covers terminal handling of uncertain
+COMMIT outcomes and errors outside the accepted retry boundary.
 
 The model assumes exclusive admission of one client instance and sequence,
 immutable sealed job contents, and successful file/directory persistence before

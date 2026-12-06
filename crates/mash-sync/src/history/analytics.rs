@@ -11,6 +11,8 @@ mod node_tests;
 mod output;
 mod parameters;
 #[cfg(test)]
+mod payload_lookup_tests;
+#[cfg(test)]
 mod payload_tests;
 #[cfg(test)]
 mod plan_cache_tests;

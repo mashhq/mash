@@ -1,10 +1,20 @@
 # PostgreSQL runtime migration fencing
 
-`RuntimeMigration` checks the schema-17 to schema-18 writer transition. It
-models two retained old pool connections, one current runtime operation and
-one migration attempt on a single machine. Each writer has at most one
-transaction. The checked properties concern admission, statement rejection
-and committed state across the migration.
+`RuntimeMigration` checks a native PostgreSQL writer transition with two
+retained old pool connections, one current runtime operation and one migration
+attempt on a single machine. Each writer has at most one transaction. The
+checked properties concern admission, statement rejection and committed state
+across the migration.
+
+| Configuration | Transition | Projection behavior |
+| --- | --- | --- |
+| `RuntimeMigration` | Schema 17 to 18 | The migration creates and backfills the projection. Earlier writers have no projection to maintain. |
+| `RuntimeMigrationViewUpdate` | Schema 18 to 19 | Earlier and current writers maintain the existing projection. The migration replaces the analytical view and writer guard while retaining projection data. |
+
+`PreviousSchema` and `CurrentSchema` select the connection markers and schema
+ledger values. `ExistingProjection` selects the two source behaviors above.
+The schema-19 configuration maps to `19_analytics_payload_lookup.sql` and its
+native PostgreSQL upgrade regression.
 
 ## Source mapping
 
@@ -17,19 +27,23 @@ Paths beginning `history` are relative to `crates/mash-sync/src/`.
 | `AcquireTable` | `SELECT ... FROM mash.machines ... FOR UPDATE` acquires the machine-table lock before machine-row admission. |
 | `Admit` | The same query obtains the machine row lock. Its transaction retains the table and row locks. |
 | `Stage` | Earlier writes within a canonical mutation remain transaction-local. A memory or receipt operation can touch other relations before its final guarded machine update. |
-| `GuardedStatement` | Migration 18's `mash.require_current_writer` compares the session marker with literal `18`. Its statement triggers cover INSERT, UPDATE, DELETE and TRUNCATE on machines, chats and messages. A mismatch raises `MSH01`. |
-| `Commit` | The native transaction commits canonical changes, applicable receipts, revisions and the current writer's metadata projection together. |
+| `GuardedStatement` | `mash.require_current_writer` compares the session marker with the installed build's literal schema. Migration 18 installs `18`. Migration 19 replaces it with `19`. Its statement triggers cover INSERT, UPDATE, DELETE and TRUNCATE on machines, chats and messages. A mismatch raises `MSH01`. |
+| `Commit` | The native transaction commits canonical changes, applicable receipts and revisions together. Schema-17 writers have no projection. Schema-18 and schema-19 writers maintain it in that same transaction. |
 | `Rollback` | A database error, cancellation or connection closure discards uncommitted changes and releases its locks. |
-| `RequestMigration`, `AcquireMigration` | The first statement of `18_message_analytics.sql` requests `EXCLUSIVE` on machines and waits for existing conflicting holders. |
-| `PrepareMigration` | The migration creates and backfills the projection inside its transaction. The subsequent chats/messages locks and additional DDL are abstracted within this phase. |
-| `CommitMigration` | SQLx's native migration transaction publishes the schema ledger, projection and statement triggers atomically. |
-| `RollbackMigration` | A failed migration leaves schema 17 and its committed history in place. |
+| `RequestMigration`, `AcquireMigration` | The first statements of `18_message_analytics.sql` and `19_analytics_payload_lookup.sql` request `EXCLUSIVE` on machines and wait for existing conflicting holders. |
+| `PrepareMigration` | Migration 18 creates and backfills the projection inside its transaction. Its subsequent chats/messages locks and additional DDL are abstracted within this phase. Migration 19 prepares the replacement view and guard with the existing projection intact. |
+| `CommitMigration` | SQLx's native migration transaction publishes the schema ledger, view and statement guard atomically. Migration 18 also publishes its backfilled projection. Migration 19 retains the projection already maintained by its writers. |
+| `RollbackMigration` | A failed migration leaves the preceding schema, committed history and existing projection in place. |
 
-The model represents an absent old connection marker with the value 17. Both
-produce the same mismatch against the installed literal-18 guard. The marker
+In the schema-17 configuration, an absent old connection marker is represented
+by 17. Both produce the same mismatch against the installed literal-18 guard.
+The schema-18 configuration models the retained marker 18 directly. The marker
 comes from the compiled migration set and stays fixed for each modeled
 connection. Database-owner SQL that deliberately changes this marker or
-disables triggers is outside the runtime compatibility contract.
+disables triggers is outside the runtime compatibility contract. The model
+assumes the migration installs the guard literal matching `CurrentSchema`.
+The actual migration regression must verify this against the build's embedded
+maximum migration version.
 
 `HistoryStore::admit` uses an autocommit machine INSERT. PostgreSQL acquires a
 conflicting table lock and runs the same statement guard for that command.
@@ -55,10 +69,13 @@ result. Statement triggers run even when the statement would affect zero
 rows. [PostgreSQL statement triggers](https://www.postgresql.org/docs/17/sql-createtrigger.html)
 
 An already admitted transaction completes or rolls back before migration
-acquires EXCLUSIVE. `PrepareMigration` therefore copies the completed
-canonical state. Requests made behind the migration wait until its commit or
+acquires EXCLUSIVE. Migration 18 therefore backfills the completed canonical
+state. Migration 19 retains the matching projection committed by each admitted
+schema-18 writer. Requests made behind the migration wait until its commit or
 rollback. The model assumes PostgreSQL's native lock manager and transactional
-DDL behavior. It makes no progress or starvation claim. [PostgreSQL LOCK](https://www.postgresql.org/docs/17/sql-lock.html)
+DDL behavior. Analytical readers can delay view replacement through their
+ordinary relation locks. The model makes no progress or starvation claim.
+[PostgreSQL LOCK](https://www.postgresql.org/docs/17/sql-lock.html)
 
 `Stage` deliberately permits earlier transaction-local work before a guarded
 statement. Rejection retains the failed transaction's locks until `Rollback`,
@@ -74,25 +91,29 @@ The positive configuration checks the following bounded properties.
 - `MigrationWaitsForWriters` requires the conflicting machine-table holders
   to drain before migration preparation.
 - `RowLockOwnsTableLock` preserves the table lock through machine-row ownership.
-- `NoSupersededCommit` rejects an old writer's commit under schema 18.
+- `NoSupersededCommit` rejects an old writer's commit under the new schema.
 - `NoSupersededStatement` requires the old writer's guarded statement to fail
-  before it reaches the commit-ready phase under schema 18.
-- `AdmittedOldFinishesBeforeMigration` permits a schema-17-admitted operation
-  to finish before migration publication.
+  before it reaches the commit-ready phase under the new schema.
+- `AdmittedOldFinishesBeforeMigration` permits an operation admitted under the
+  preceding schema to finish before migration publication.
 - `AtomicWriter` keeps canonical batches and receipts together and excludes
   transaction-local changes from durable state.
-- `AtomicMigration` publishes the schema and backfilled projection together.
+- `AtomicMigration` publishes the new schema at migration commit and keeps
+  projection creation within that commit for the schema-17 transition.
 - `CompleteProjection` requires the projection to equal committed canonical
-  batches whenever schema 18 is installed.
+  batches whenever it exists, including before the schema-19 view update.
 - `CurrentWriterAccepted` checks that the current marker passes the guard.
 
-`RuntimeMigrationNoGuard` removes the statement check. An old connection can
-then write after migration publication and violate `NoSupersededCommit`.
-`RuntimeMigrationNoDrain` removes the requirement to drain conflicting
-machine-table holders. Migration can proceed while an old writer holds that
-lock and violates `MigrationWaitsForWriters`. This mutation targets the first
-machine-table lock. It does not model all the other DDL lock conflicts or
-claim a complete schedule for an alternative migration.
+`RuntimeMigrationNoGuard` and `RuntimeMigrationViewNoGuard` remove the statement
+check for their respective transitions. An old connection can then write after
+migration publication and violate `NoSupersededCommit`. The schema-18 writer
+still maintains the projection in that counterexample.
+
+`RuntimeMigrationNoDrain` and `RuntimeMigrationViewNoDrain` remove the requirement
+to drain conflicting machine-table holders. Migration can proceed while an
+old writer holds that lock and violates `MigrationWaitsForWriters`. These
+mutations target the first machine-table lock. They do not model all the other
+DDL lock conflicts or claim a complete schedule for an alternative migration.
 
 ## Implementation evidence and limits
 
@@ -109,19 +130,45 @@ and exact projection backfill.
 The current-writer replacement checks live in
 `history/tests/hypercore.rs`.
 
+`19_analytics_payload_lookup.sql` retains the projection while replacing the
+protected payload view and the guard literal. The
+`postgres_analytics_payload_lookup_migration_preserves_fencing_and_rollback`
+regression in `history/tests/payload_lookup_migrations.rs` starts with compressed
+projection data. It rolls back a failed migration, verifies the private inner
+view was removed, and compares the previous view, guard, ledger and projection.
+It also waits for the migration's pending
+EXCLUSIVE lock, commits an admitted marker-18 correction, and checks canonical
+and projection parity after upgrade. A retained marker-18 connection must fail
+with `MSH01`. A transaction begun before migration stages a payload change,
+hits the new guard, rolls back, and must preserve the admitted correction.
+The current runtime then performs a guarded retirement. Both model
+configurations and their expected counterexamples pass TLC. The selected
+schema-19 definition has a private security-barrier metadata view and an outer
+view with masked scalar payload lookups. Its upgrade and protected-reader
+regressions passed in a nine-case PostgreSQL gate. The reader checks cover
+private-view and raw-table denial, ownership and barrier settings, hostile
+content predicates, tombstones, masking, missing payloads and metadata-only
+column pruning. The model's migration boundary covers the atomic view
+replacement, writer drain and guard publication. SQL authorization and planner
+behavior are covered by the backend regressions.
+
 The model abstracts each successful canonical mutation into one immutable
-batch identifier and receipt. Projection backfill is a set copy. Payload
-parsing, schema column values, automatic columnstore policy execution,
+batch identifier and receipt. Projection backfill is a set copy in the
+schema-17 configuration. The schema-18 configuration preserves the existing
+projection without a backfill action. Payload parsing, schema column values,
+automatic columnstore policy execution,
 compression, foreign keys, authentication, machine deletion and search
 certification have separate checks. It does not cover savepoint-based recovery
-from the guard, multiple migrations, hostile administrator SQL, transaction
-poolers that change session settings, power loss or failover.
+from the guard, sequential or competing migrations in one run, hostile
+administrator SQL, transaction poolers that change session settings, power loss
+or failover.
 
 TLC establishes the stated properties for the finite state machine. Actual
 PostgreSQL regressions remain necessary to check trigger visibility, connection
 initialization and lock behavior at the corresponding source boundaries.
 
-Run the model and both named counterexamples through the existing runner.
+Run both configurations and their named counterexamples through the existing
+runner.
 
 ```bash
 agent-test bash protocol/check.sh RuntimeMigration

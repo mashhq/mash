@@ -160,6 +160,7 @@ async fn postgres_hypercore_protected_partition_bounds_prune_compressed_chunks()
             .await
             .unwrap();
         assert!(!lines.iter().any(|line| line.contains("bloom1_")));
+        assert!(!lines.iter().any(|line| line.contains("message_payloads")));
         scans.push(
             lines
                 .iter()

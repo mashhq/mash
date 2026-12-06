@@ -79,6 +79,7 @@ pub(super) fn database(error: sqlx::Error) -> AppError {
     let message = error
         .as_database_error()
         .and_then(sqlx::error::DatabaseError::code);
+    let deadlock = message.as_deref() == Some("40P01");
     if message.as_deref() == Some("MSH01") {
         return AppError::schema(
             "history writer is superseded. Restart Mash with the current build",
@@ -95,7 +96,12 @@ pub(super) fn database(error: sqlx::Error) -> AppError {
         |code| format!("history database request failed (SQLSTATE {code})"),
     );
     drop(error);
-    AppError::new(5, ErrorKind::Database, detail, retryable)
+    let error = AppError::new(5, ErrorKind::Database, detail, retryable);
+    if deadlock {
+        error.with_transaction_abort(mash_model::TransactionAbort::Deadlock)
+    } else {
+        error
+    }
 }
 
 async fn migrate(pool: &PgPool, migrations: &sqlx::migrate::Migrator) -> Result<(), AppError> {

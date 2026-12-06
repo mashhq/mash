@@ -48,7 +48,7 @@ for dependency in java timeout sha256sum; do
 done
 verify_jar || { echo "Missing or incorrect TLC $version jar: $jar" >&2; exit 2; }
 
-models=(AnalyticalReports FleetJobs ServiceControl CoverageMerge ServiceViews RuntimeUpgrade RuntimeMigration MutationAdmission CommitCertify ServiceActivation Records RecordExtraction AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport SourceViewReadiness RejectedSourceDelivery)
+models=(AnalyticalReports FleetJobs ServiceControl CoverageMerge ServiceViews RuntimeUpgrade RuntimeMigration NativeTransactionRetry MutationAdmission CommitCertify ServiceActivation Records RecordExtraction AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport SourceViewReadiness RejectedSourceDelivery)
 positive=true
 if [[ ${1:-} == --self-test ]]; then
     [[ $# == 1 ]] || { echo 'Unexpected self-test argument' >&2; exit 2; }
@@ -104,6 +104,9 @@ for model in "${models[@]}"; do
         check "$model" "$model"
         if [[ $model == MutationAdmission ]]; then
             check MutationAdmission MutationAdmissionTwoSlots
+        fi
+        if [[ $model == RuntimeMigration ]]; then
+            check RuntimeMigration RuntimeMigrationViewUpdate
         fi
     fi
     case "$model" in
@@ -178,6 +181,16 @@ for model in "${models[@]}"; do
         RuntimeMigration)
             check RuntimeMigration RuntimeMigrationNoGuard NoSupersededCommit
             check RuntimeMigration RuntimeMigrationNoDrain MigrationWaitsForWriters
+            check RuntimeMigration RuntimeMigrationViewNoGuard NoSupersededCommit
+            check RuntimeMigration RuntimeMigrationViewNoDrain MigrationWaitsForWriters
+            ;;
+        NativeTransactionRetry)
+            check NativeTransactionRetry NativeTransactionRetryOtherErrors RetriesUseConfirmedAcceptAbort
+            check NativeTransactionRetry NativeTransactionRetryCommitError RetriesUseConfirmedAcceptAbort
+            check NativeTransactionRetry NativeTransactionRetryNoRollback RetriesStartAfterRollback
+            check NativeTransactionRetry NativeTransactionRetryChangedIdentity ImmutableRequest
+            check NativeTransactionRetry NativeTransactionRetryNoLimit AttemptsBounded
+            check NativeTransactionRetry NativeTransactionRetryChangedReceipt ReplayUsesCommittedReceipt
             ;;
         CoverageMerge)
             check CoverageMerge CoverageMergeStaleBug CompletedHasCoverage

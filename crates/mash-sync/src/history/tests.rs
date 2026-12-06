@@ -152,10 +152,12 @@ pub(super) fn message(id: &str, ordinal: i64, role: Role) -> MessageRecord {
     }
 }
 
+mod chunk_concurrency;
 pub(super) mod hypercore;
 mod hypercore_migrations;
 mod metadata;
 mod migrations;
+mod payload_lookup_migrations;
 mod transcript;
 
 #[tokio::test]

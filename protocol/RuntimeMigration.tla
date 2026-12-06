@@ -1,10 +1,12 @@
 -------------------------- MODULE RuntimeMigration --------------------------
 EXTENDS Naturals, FiniteSets, TLC
-CONSTANTS StatementGuard, DrainWriters
+CONSTANTS StatementGuard, DrainWriters, PreviousSchema, CurrentSchema,
+          ExistingProjection
 
 OldWriters == {"old-one", "old-two"}
 Writers == OldWriters \cup {"current"}
-CompiledSchema(writer) == IF writer \in OldWriters THEN 17 ELSE 18
+CompiledSchema(writer) ==
+    IF writer \in OldWriters THEN PreviousSchema ELSE CurrentSchema
 Phases == {"idle", "begun", "table-wait", "row-wait", "admitted",
            "staged", "validated", "failed", "committed", "aborted"}
 MigrationPhases == {"idle", "waiting", "locked", "prepared", "done", "aborted"}
@@ -18,7 +20,7 @@ vars == <<installed, migration, phase, begunSchema, admittedSchema,
           projection, backfill, commitSchema>>
 
 Init ==
-    /\ installed = 17
+    /\ installed = PreviousSchema
     /\ migration = "idle"
     /\ phase = [writer \in Writers |-> "idle"]
     /\ begunSchema = [writer \in Writers |-> 0]
@@ -33,11 +35,11 @@ Init ==
     /\ commitSchema = [writer \in Writers |-> 0]
 
 \* The two old connections already belong to an older pool. Their build marker
-\* never changes when the database advances. An absent old marker is equivalent
-\* to 17 for the literal-18 guard. The current pool is exposed after migration.
+\* never changes when the database advances. An absent old marker has the same
+\* rejection after upgrade. The current pool is exposed after migration.
 Begin(writer) ==
     /\ phase[writer] = "idle"
-    /\ (writer \in OldWriters \/ installed = 18)
+    /\ (writer \in OldWriters \/ installed = CurrentSchema)
     /\ phase' = [phase EXCEPT ![writer] = "begun"]
     /\ begunSchema' = [begunSchema EXCEPT ![writer] = installed]
     /\ UNCHANGED <<installed, migration, admittedSchema, tableHolders, rowOwner,
@@ -90,19 +92,22 @@ Stage(writer) ==
 GuardedStatement(writer) ==
     /\ phase[writer] = "staged"
     /\ phase' = [phase EXCEPT ![writer] =
-         IF installed = 17 \/ ~StatementGuard \/ CompiledSchema(writer) = 18
+         IF installed = PreviousSchema \/ ~StatementGuard \/
+            CompiledSchema(writer) = CurrentSchema
          THEN "validated" ELSE "failed"]
     /\ UNCHANGED <<installed, migration, begunSchema, admittedSchema,
                     tableHolders, rowOwner, privateChanges, canonical, receipts,
                     projection, backfill, commitSchema>>
 
-\* PostgreSQL atomic COMMIT is an assumption. History, receipt and any current
-\* runtime's projection become durable together, then locks are released.
+\* PostgreSQL atomic COMMIT is an assumption. History, receipt and the writer's
+\* applicable projection become durable together, then locks are released.
 Commit(writer) ==
     /\ phase[writer] = "validated"
     /\ canonical' = canonical \cup {writer}
     /\ receipts' = receipts \cup {writer}
-    /\ projection' = IF installed = 18 /\ CompiledSchema(writer) = 18
+    /\ projection' = IF ExistingProjection \/
+                         (installed = CurrentSchema /\
+                          CompiledSchema(writer) = CurrentSchema)
                       THEN projection \cup {writer} ELSE projection
     /\ commitSchema' = [commitSchema EXCEPT ![writer] = installed]
     /\ privateChanges' = privateChanges \ {writer}
@@ -139,18 +144,18 @@ AcquireMigration ==
 
 PrepareMigration ==
     /\ migration = "locked"
-    /\ backfill' = canonical
+    /\ backfill' = IF ExistingProjection THEN {} ELSE canonical
     /\ migration' = "prepared"
     /\ UNCHANGED <<installed, phase, begunSchema, admittedSchema, tableHolders,
                     rowOwner, privateChanges, canonical, receipts, projection,
                     commitSchema>>
 
-\* Native transactional DDL publishes the ledger, backfill and statement
-\* guards together. No app-level journal or separately published schema exists.
+\* Native transactional DDL publishes the ledger, view and statement guard
+\* together. A view-only migration preserves its already-maintained projection.
 CommitMigration ==
     /\ migration = "prepared"
-    /\ installed' = 18
-    /\ projection' = backfill
+    /\ installed' = CurrentSchema
+    /\ projection' = IF ExistingProjection THEN projection ELSE backfill
     /\ backfill' = {}
     /\ migration' = "done"
     /\ UNCHANGED <<phase, begunSchema, admittedSchema, tableHolders, rowOwner,
@@ -172,11 +177,11 @@ Next == RequestMigration \/ AcquireMigration \/ PrepareMigration \/
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
-    /\ installed \in {17, 18}
+    /\ installed \in {PreviousSchema, CurrentSchema}
     /\ migration \in MigrationPhases
     /\ phase \in [Writers -> Phases]
-    /\ begunSchema \in [Writers -> {0, 17, 18}]
-    /\ admittedSchema \in [Writers -> {0, 17, 18}]
+    /\ begunSchema \in [Writers -> {0, PreviousSchema, CurrentSchema}]
+    /\ admittedSchema \in [Writers -> {0, PreviousSchema, CurrentSchema}]
     /\ tableHolders \subseteq Writers
     /\ rowOwner \in Writers \cup {"none"}
     /\ privateChanges \subseteq Writers
@@ -184,26 +189,30 @@ TypeOK ==
     /\ receipts \subseteq Writers
     /\ projection \subseteq Writers
     /\ backfill \subseteq Writers
-    /\ commitSchema \in [Writers -> {0, 17, 18}]
+    /\ commitSchema \in [Writers -> {0, PreviousSchema, CurrentSchema}]
 
 MigrationWaitsForWriters ==
     migration \in {"locked", "prepared"} => tableHolders = {}
 RowLockOwnsTableLock == rowOwner # "none" => rowOwner \in tableHolders
 NoSupersededCommit ==
-    \A writer \in Writers: commitSchema[writer] = 18 => CompiledSchema(writer) = 18
+    \A writer \in Writers:
+      commitSchema[writer] = CurrentSchema => CompiledSchema(writer) = CurrentSchema
 NoSupersededStatement ==
-    installed = 18 => \A writer \in OldWriters: phase[writer] # "validated"
+    installed = CurrentSchema =>
+      \A writer \in OldWriters: phase[writer] # "validated"
 AdmittedOldFinishesBeforeMigration ==
     \A writer \in OldWriters:
-      (admittedSchema[writer] = 17 /\ phase[writer] \notin {"committed", "aborted"})
-      => installed = 17
+      (admittedSchema[writer] = PreviousSchema /\
+       phase[writer] \notin {"committed", "aborted"})
+      => installed = PreviousSchema
 AtomicWriter ==
     /\ canonical = receipts
     /\ canonical = {writer \in Writers: phase[writer] = "committed"}
     /\ privateChanges \cap canonical = {}
 AtomicMigration ==
-    /\ (installed = 18) = (migration = "done")
-    /\ (installed = 17 => projection = {})
-CompleteProjection == installed = 18 => projection = canonical
+    /\ (installed = CurrentSchema) = (migration = "done")
+    /\ (installed = PreviousSchema /\ ~ExistingProjection => projection = {})
+CompleteProjection ==
+    (ExistingProjection \/ installed = CurrentSchema) => projection = canonical
 CurrentWriterAccepted == phase["current"] # "failed"
 =============================================================================
