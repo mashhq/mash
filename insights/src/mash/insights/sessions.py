@@ -1,51 +1,58 @@
-"""Deterministic activity sessions derived from canonical event timestamps."""
+"""Activity-session detail rows compiled by the shared analytical builder."""
 
-from typing import Annotated
+from __future__ import annotations
 
-from pydantic import Field, TypeAdapter
+import threading
+from typing import TYPE_CHECKING
 
-from .models import Scalar
+from .errors import AnalyticsError
+from .models import Limits
+from .result import QueryResult
 
-IDLE_MINUTES = TypeAdapter(Annotated[float, Field(gt=0, allow_inf_nan=False)])
+if TYPE_CHECKING:
+    from .sdk import Session
 
 
-def session_query(idle_minutes: float) -> tuple[str, dict[str, Scalar]]:
-    idle = IDLE_MINUTES.validate_python(idle_minutes, strict=True)
-    return (
-        """
-        WITH ordered AS (
-            SELECT source_id, chat_id, id, ordinal, created_at,
-                lag(created_at) OVER (
-                    PARTITION BY source_id, chat_id
-                    ORDER BY created_at, ordinal, id
-                ) AS previous_at
-            FROM messages
-            WHERE created_at IS NOT NULL
-        ), boundaries AS (
-            SELECT *, CASE WHEN previous_at IS NULL
-                OR extract(epoch FROM (created_at - previous_at)) / 60.0 > $idle_minutes
-                THEN 1 ELSE 0 END AS starts_session
-            FROM ordered
-        ), numbered AS (
-            SELECT *, sum(starts_session) OVER (
-                PARTITION BY source_id, chat_id
-                ORDER BY created_at, ordinal, id ROWS UNBOUNDED PRECEDING
-            ) AS session_number
-            FROM boundaries
-        ), sessions AS (
-            SELECT source_id, chat_id, session_number,
-                min(created_at) AS started_at,
-                max(created_at) AS ended_at,
-                (extract(epoch FROM (max(created_at) - min(created_at))) / 60.0)
-                    ::double precision AS elapsed_minutes,
-                count(*) AS message_count
-            FROM numbered
-            GROUP BY source_id, chat_id, session_number
+def activity_sessions(
+    session: Session,
+    *,
+    idle_minutes: float,
+    limits: Limits | None,
+    cancel_event: threading.Event | None,
+) -> QueryResult:
+    result = (
+        session.query("sessions")
+        .session(idle_minutes=idle_minutes)
+        .select(
+            "source_id",
+            "chat_id",
+            "session_number",
+            "started_at",
+            "ended_at",
+            "elapsed_minutes",
+            "message_count",
+            "agent",
+            "project",
+            "machine",
         )
-        SELECT s.*, c.agent, c.project, c.node AS machine
-        FROM sessions s
-        JOIN chats c ON c.source_id = s.source_id AND c.id = s.chat_id
-        ORDER BY s.source_id, s.chat_id, s.session_number
-    """,
-        {"idle_minutes": idle},
+        .order_by("source_id", "chat_id", "session_number")
+        .run(limits=limits, cancel_event=cancel_event)
     )
+    # Unbounded history can include undated rows which sessionization excludes.
+    # The revision check prevents attaching newer coverage to older session rows.
+    missing = session.sql(
+        "SELECT count(*) AS missing FROM messages WHERE created_at IS NULL",
+        cancel_event=cancel_event,
+    )
+    if missing.provenance.source_revision != result.provenance.source_revision:
+        raise AnalyticsError(
+            "source_changed", "History changed while computing session coverage."
+        )
+    unknown = missing.rows[0][0]
+    result.warnings.append(
+        "Session durations span recorded events in the selected history; "
+        "single-event sessions have zero duration."
+    )
+    if unknown:
+        result.warnings.append(f"Excluded {unknown} messages with unknown times.")
+    return result

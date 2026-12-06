@@ -19,6 +19,8 @@ from .analysis.models import (
 from .analysis.project_timeline import Interval, ProjectTimeline
 from .analysis.results import RESULT, ClusterResult, TopicResult
 from .analysis.scope import intersect
+from .builder import QueryBuilder
+from .builder_models import BuilderCatalog, CatalogRequest, Grain
 from .errors import AnalyticsError
 from .models import (
     Dataset,
@@ -32,7 +34,7 @@ from .result import QueryResult
 from .schema import Schema, Table
 from .selection import canonical_scope
 from .service import AnalysisQuery, Revision, RevisionRequest, SourceRequest
-from .sessions import session_query
+from .sessions import activity_sessions
 
 PARAMETERS = TypeAdapter(dict[str, Scalar])
 
@@ -92,6 +94,21 @@ class Session:
             if definition.name == table:
                 return definition
         raise AnalyticsError("unknown_table", f"Unknown analytical view {table!r}.")
+
+    def builder_catalog(self) -> BuilderCatalog:
+        """Discover the service's measures, fields, row grains and operations."""
+        self._check_open()
+        return source.request(
+            CatalogRequest(),
+            TypeAdapter(BuilderCatalog),
+            executable=self._executable,
+            config=self._config,
+        )
+
+    def query(self, grain: Grain | None = None) -> QueryBuilder:
+        """Compose a typed query using the session's configured service and scope."""
+        self._check_open()
+        return QueryBuilder(self, grain=grain)
 
     def sql(
         self,
@@ -155,24 +172,9 @@ class Session:
         Duration is first-to-last recorded event within each session, in minutes.
         Single-event sessions have zero span. Scope boundaries clip event coverage.
         """
-        sql, parameters = session_query(idle_minutes)
-        result = self.sql(sql, parameters, limits=limits, cancel_event=cancel_event)
-        missing = self.sql(
-            "SELECT count(*) AS missing FROM messages WHERE created_at IS NULL",
-            cancel_event=cancel_event,
+        return activity_sessions(
+            self, idle_minutes=idle_minutes, limits=limits, cancel_event=cancel_event
         )
-        if missing.provenance.source_revision != result.provenance.source_revision:
-            raise AnalyticsError(
-                "source_changed", "History changed while computing session coverage."
-            )
-        unknown = missing.rows[0][0]
-        result.warnings.append(
-            "Session durations span recorded events in the selected history; "
-            "single-event sessions have zero duration."
-        )
-        if unknown:
-            result.warnings.append(f"Excluded {unknown} messages with unknown times.")
-        return result
 
     def _check_open(self) -> None:
         if self._closed:
