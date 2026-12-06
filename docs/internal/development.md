@@ -1452,6 +1452,14 @@ settings, or the bundle's first start cannot pull them. `just compose-check`
 tests the bundle and the installer against a stand-in for Docker;
 `deployment/compose/smoke.sh` boots a source build.
 
+A version with a pre-release suffix, such as `0.4.0-rc.1`, is a pre-release:
+`tools/release.sh 0.4.0-rc.1` bumps, lands and tags like any release, and the
+workflow publishes the same archives, images and service bundle as a GitHub
+pre-release. It is never the latest release, so `releases/latest/download/`,
+the desktop app's stable channel, Homebrew, apt, winget and Scoop all stay on
+the last full release. Use one to install from published artifacts before a
+release that moves everyone.
+
 A release is one command, also from the deploy tree:
 
 ```bash

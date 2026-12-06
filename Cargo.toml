@@ -24,11 +24,12 @@ bin-dir = "{ bin }{ binary-ext }"
 pkg-fmt = "zip"
 
 # The desktop app is a workspace of its own, released at the same version:
-# `cargo release replace` moves its manifest and lockfile with this package.
+# `cargo release replace` moves its manifest and lockfile with this package,
+# for a pre-release version (X.Y.Z-rc.1) too.
 [package.metadata.release]
 pre-release-replacements = [
-  { file = "desktop/src-tauri/Cargo.toml", search = '(?m)^version = "[^"]+"$', replace = 'version = "{{version}}"', exactly = 1 },
-  { file = "desktop/src-tauri/Cargo.lock", search = 'name = "mash-desktop"\nversion = "[^"]+"', replace = "name = \"mash-desktop\"\nversion = \"{{version}}\"", exactly = 1 },
+  { file = "desktop/src-tauri/Cargo.toml", search = '(?m)^version = "[^"]+"$', replace = 'version = "{{version}}"', exactly = 1, prerelease = true },
+  { file = "desktop/src-tauri/Cargo.lock", search = 'name = "mash-desktop"\nversion = "[^"]+"', replace = "name = \"mash-desktop\"\nversion = \"{{version}}\"", exactly = 1, prerelease = true },
 ]
 
 [workspace.package]
