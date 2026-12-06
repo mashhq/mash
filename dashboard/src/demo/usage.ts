@@ -1,16 +1,11 @@
+import type { BuilderRequest } from "../lib/insightBuilder";
 import type { InsightFilters } from "../lib/insightQueries";
 import { parseHistorySelection } from "../lib/insightScope";
-import {
-  type InsightQuery,
-  type InsightResult,
-  list,
-  parseParameters,
-  type Scalar,
-  text,
-} from "../lib/insights";
+import { type InsightResult, list, object, type Scalar, text } from "../lib/insights";
 import {
   type UsageQuestion,
   usageEvidenceLimit,
+  usageEvidenceQuery,
   usageQuery,
   usageQuestions,
 } from "../lib/usageQueries";
@@ -29,7 +24,7 @@ interface Sample {
   readonly missing: boolean;
 }
 
-function selectedChats(query: InsightQuery): readonly DemoChat[] {
+function selectedChats(query: BuilderRequest): readonly DemoChat[] {
   const selection = query.selection;
   return chats.filter((chat) => {
     const source = `demo-${chat.machine}`;
@@ -54,14 +49,14 @@ function events(chat: DemoChat, now: number): Event[] {
   }));
 }
 
-function inPeriod(event: Event, query: InsightQuery): boolean {
+function inPeriod(event: Event, query: BuilderRequest): boolean {
   return (
     (query.selection?.start == null || event.time >= query.selection.start) &&
     (query.selection?.end == null || event.time < query.selection.end)
   );
 }
 
-function samples(question: UsageQuestion, query: InsightQuery, now: number): Sample[] {
+function samples(question: UsageQuestion, query: BuilderRequest, now: number): Sample[] {
   return selectedChats(query).flatMap((chat) => {
     const all = events(chat, now);
     const selected = all.filter((event) => inPeriod(event, query));
@@ -245,7 +240,7 @@ function table(
 
 function result(
   question: UsageQuestion,
-  query: InsightQuery,
+  query: BuilderRequest,
   now: number,
   evidence = false,
 ): InsightResult {
@@ -278,8 +273,8 @@ function result(
     provenance: {
       source_revision: "demo-silver-1",
       sources,
-      sql: query.sql,
-      parameters: query.parameters,
+      sql: "/* Illustrative fixture. Run this builder request in Mash to inspect generated SQL. */",
+      parameters: {},
       executed_at: new Date(now).toISOString(),
       scope: query.selection ?? null,
       excluded_undated_messages: 0,
@@ -295,20 +290,42 @@ export function usageFixture(
   return result(question, usageQuery(question, filters), now);
 }
 
-export function usageDemo(request: Record<string, unknown>, now: number): InsightResult | null {
-  const sql = text(request.sql);
-  const match = /^\/\* usage(-evidence)?:([a-z]+) \*\//.exec(sql);
-  const question = usageQuestions.find((entry) => entry.id === match?.[2])?.id;
-  if (!question) return null;
-  return result(
-    question,
-    {
-      sql,
-      parameters: parseParameters(request.parameters),
-      selection: parseHistorySelection(request.selection),
-      ...(request.nodes === undefined ? {} : { nodes: list(request.nodes).map(text) }),
-    },
-    now,
-    match?.[1] === "-evidence",
+function sameShape(value: unknown, expected: unknown): boolean {
+  if (value === expected) return true;
+  if (Array.isArray(value) && Array.isArray(expected))
+    return (
+      value.length === expected.length &&
+      value.every((item, index) => sameShape(item, expected[index]))
+    );
+  if (!value || !expected || typeof value !== "object" || typeof expected !== "object")
+    return false;
+  const actual = object(value);
+  const template = object(expected);
+  return (
+    Object.keys(actual).length === Object.keys(template).length &&
+    Object.keys(template).every((key) => sameShape(actual[key], template[key]))
   );
+}
+
+export function usageDemo(value: unknown, now: number): InsightResult | null {
+  const request = object(value);
+  const { nodes, selection, ...shape } = request;
+  const filters = { since: "", until: "", project: "", agent: "", machine: "" };
+  const evidence = request.evidence !== undefined;
+  for (const { id } of usageQuestions) {
+    const query = evidence ? usageEvidenceQuery(id, filters) : usageQuery(id, filters);
+    const { selection: _selection, ...expected } = query;
+    if (!sameShape(shape, expected)) continue;
+    return result(
+      id,
+      {
+        ...query,
+        selection: parseHistorySelection(selection),
+        ...(nodes === undefined ? {} : { nodes: list(nodes).map(text) }),
+      },
+      now,
+      evidence,
+    );
+  }
+  return null;
 }

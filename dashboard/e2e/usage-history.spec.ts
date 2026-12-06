@@ -1,5 +1,58 @@
 import { expect, test } from "@playwright/test";
+import type { BuilderRequest } from "../src/lib/insightBuilder";
+import type { InsightResult } from "../src/lib/insights";
 import { fixture, mainReads, ready } from "./usage.fixture";
+
+test("builder results from a different revision cannot supply supporting charts or evidence", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.route("**/api/insights/builder/query", async (route) => {
+    const body: { request: BuilderRequest } = route.request().postDataJSON();
+    if (!body.request.evidence && body.request.measures[0]?.name !== "sessions")
+      return route.fallback();
+    const result: InsightResult = await page.evaluate(async (request) => {
+      const fixturePath = "/src/demo/usage.ts";
+      const { usageDemo } = await import(/* @vite-ignore */ fixturePath);
+      return usageDemo(request, Date.now());
+    }, body.request);
+    await route.fulfill({
+      json: {
+        version: 1,
+        result: {
+          ...result,
+          provenance: { ...result.provenance, source_revision: "newer-history" },
+        },
+        timing_ms: { queue: 0, database: 0, total: 0 },
+        advice: [],
+      },
+    });
+  });
+  await page.goto("/#/insights?tab=usage");
+  await expect(
+    page.getByRole("region", { name: "Prompts over time", exact: true }).locator("svg"),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "History changed while these charts loaded. Refresh to bring the remaining results up to date.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Session spans", exact: true }).locator("svg"),
+  ).toHaveCount(0);
+  const evidenceRead = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/insights/builder/query") &&
+      Boolean(response.request().postDataJSON().request.evidence),
+  );
+  await page.getByRole("button", { name: "Show conversations", exact: true }).click();
+  await evidenceRead;
+  await expect(page.getByText("Reading conversations…", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Matching conversations", exact: true }).getByRole("link"),
+  ).toHaveCount(0);
+});
 
 test("history changes clear charts and evidence until an explicit refresh", async ({ page }) => {
   const reads = await fixture(page);
@@ -34,8 +87,10 @@ test("returning after a history change rereads inactive charts and conversation 
   const prompts = mainReads(reads).length;
   const sessions = mainReads(reads, "sessions").length;
   const evidenceReads = () =>
-    reads.filter((read) => read.request.sql.startsWith("/* usage-evidence:usage */"));
+    reads.filter((read) => read.request.evidence?.measures.includes("prompts"));
   const conversations = evidenceReads().length;
+  const navigation = page.getByRole("button", { name: "Open navigation", exact: true });
+  if (await navigation.isVisible()) await navigation.click();
   await page
     .getByRole("navigation", { name: "Main", exact: true })
     .getByRole("link", { name: "Chats", exact: true })

@@ -1,8 +1,10 @@
 import { expect, type Page } from "@playwright/test";
-import type { InsightQuery, InsightResult } from "../src/lib/insights";
+import type { BuilderRequest } from "../src/lib/insightBuilder";
+import type { InsightResult } from "../src/lib/insights";
+import type { UsageQuestion } from "../src/lib/usageQueries";
 
 export interface Read {
-  request: InsightQuery;
+  request: BuilderRequest;
   result: InsightResult;
 }
 
@@ -29,20 +31,20 @@ export async function fixture(page: Page, missing = false): Promise<Read[]> {
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/insights/query") {
-      const body: InsightQuery = request.postDataJSON();
+    if (path === "/api/insights/builder/query") {
+      const body: { request: BuilderRequest } = request.postDataJSON();
       const response: InsightResult = await page.evaluate(async (body) => {
         const fixturePath = "/src/demo/usage.ts";
         const { usageDemo } = await import(/* @vite-ignore */ fixturePath);
         return usageDemo(body, Date.now());
-      }, body);
+      }, body.request);
       let result = response;
       if (missing) {
-        const rows = body.sql.startsWith("/* usage:models */")
+        const rows = matchesQuestion(body.request, "models")
           ? [["Unknown model", "codex", 7, true]]
-          : body.sql.startsWith("/* usage:turns */")
+          : matchesQuestion(body.request, "turns")
             ? [["codex", 3, 0, null, null]]
-            : body.sql.startsWith("/* usage:tools */")
+            : matchesQuestion(body.request, "tools")
               ? [["Atlas", "Shell", 4, 0, null, null]]
               : response.rows;
         result = {
@@ -58,8 +60,15 @@ export async function fixture(page: Page, missing = false): Promise<Read[]> {
           },
         };
       }
-      reads.push({ request: body, result });
-      return route.fulfill({ json: result });
+      reads.push({ request: body.request, result });
+      return route.fulfill({
+        json: {
+          version: 1,
+          result,
+          timing_ms: { queue: 0, database: 0, total: 0 },
+          advice: [],
+        },
+      });
     }
     if (path === "/api/insights/status")
       return route.fulfill({ json: { available: true, message: "Ready" } });
@@ -78,8 +87,20 @@ export async function fixture(page: Page, missing = false): Promise<Read[]> {
   return reads;
 }
 
-export function mainReads(reads: readonly Read[], question = "usage"): Read[] {
-  return reads.filter((read) => read.request.sql.startsWith(`/* usage:${question} */`));
+export function matchesQuestion(request: BuilderRequest, question: UsageQuestion): boolean {
+  const firstMeasure: Record<UsageQuestion, string> = {
+    usage: "prompts",
+    models: "model_messages",
+    responses: "responses",
+    turns: "turns",
+    sessions: "sessions",
+    tools: "tool_calls",
+  };
+  return !request.evidence && request.measures[0]?.name === firstMeasure[question];
+}
+
+export function mainReads(reads: readonly Read[], question: UsageQuestion = "usage"): Read[] {
+  return reads.filter((read) => matchesQuestion(read.request, question));
 }
 
 export async function ready(page: Page): Promise<void> {
