@@ -16,6 +16,17 @@ ledger values. `ExistingProjection` selects the two source behaviors above.
 The schema-19 configuration maps to `19_analytics_payload_lookup.sql` and its
 native PostgreSQL upgrade regression.
 
+Schema 19 to 20 (`20_chat_parent_index.sql`) is a further instance of
+`RuntimeMigrationViewUpdate` with the markers one higher, and has no
+configuration of its own. It takes the same first lock on machines, adds an
+index on chats and an `ANALYZE` in place of the view replacement, and installs
+the literal-20 guard in that transaction. No writer behavior changes: earlier
+and current writers maintain the same rows, and PostgreSQL maintains the index.
+`postgres_chat_parent_index_migration_preserves_listing_and_fences_schema19_writers`
+in `history/tests/chat_parent_index.rs` checks rollback of a failed attempt, the
+unchanged chat listing, `MSH01` on a retained marker-19 connection and a guarded
+write by the current build.
+
 ## Source mapping
 
 Paths beginning `history` are relative to `crates/mash-sync/src/`.
@@ -27,7 +38,7 @@ Paths beginning `history` are relative to `crates/mash-sync/src/`.
 | `AcquireTable` | `SELECT ... FROM mash.machines ... FOR UPDATE` acquires the machine-table lock before machine-row admission. |
 | `Admit` | The same query obtains the machine row lock. Its transaction retains the table and row locks. |
 | `Stage` | Earlier writes within a canonical mutation remain transaction-local. A memory or receipt operation can touch other relations before its final guarded machine update. |
-| `GuardedStatement` | `mash.require_current_writer` compares the session marker with the installed build's literal schema. Migration 18 installs `18`. Migration 19 replaces it with `19`. Its statement triggers cover INSERT, UPDATE, DELETE and TRUNCATE on machines, chats and messages. A mismatch raises `MSH01`. |
+| `GuardedStatement` | `mash.require_current_writer` compares the session marker with the installed build's literal schema. Migration 18 installs `18`. Migrations 19 and 20 replace it with their own versions. Its statement triggers cover INSERT, UPDATE, DELETE and TRUNCATE on machines, chats and messages. A mismatch raises `MSH01`. |
 | `Commit` | The native transaction commits canonical changes, applicable receipts and revisions together. Schema-17 writers have no projection. Schema-18 and schema-19 writers maintain it in that same transaction. |
 | `Rollback` | A database error, cancellation or connection closure discards uncommitted changes and releases its locks. |
 | `RequestMigration`, `AcquireMigration` | The first statements of `18_message_analytics.sql` and `19_analytics_payload_lookup.sql` request `EXCLUSIVE` on machines and wait for existing conflicting holders. |

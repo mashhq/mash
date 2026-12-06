@@ -152,6 +152,7 @@ pub(super) fn message(id: &str, ordinal: i64, role: Role) -> MessageRecord {
     }
 }
 
+mod chat_parent_index;
 mod chunk_concurrency;
 pub(super) mod hypercore;
 mod hypercore_migrations;

@@ -29,6 +29,11 @@ pub struct SearchFact {
     pub fingerprint: String,
 }
 
+/// One machine's chat listing. Each per-chat lookup must stay index-driven: the
+/// subagent count uses `chats_parent`, since a scan of all chats per listed chat
+/// made this statement quadratic.
+pub(super) const CATALOG: &str = "SELECT c.id,c.provider,c.title,c.project,c.repository,c.created_at,c.updated_at,c.enrichment,c.subagent,c.ssh_copy,(SELECT title FROM mash.chats p WHERE p.group_id=c.group_id AND p.node_id=c.node_id AND p.id=c.parent_chat_id) AS parent_title,(SELECT id FROM mash.messages m WHERE m.group_id=c.group_id AND m.node_id=c.node_id AND m.chat_id=c.id ORDER BY ordinal LIMIT 1) AS first_message_id,(SELECT count(*) FROM mash.chats child WHERE child.group_id=c.group_id AND child.node_id=c.node_id AND child.parent_chat_id=c.id) AS subagents FROM mash.chats c WHERE c.group_id=$1 AND c.node_id=$2 ORDER BY c.id";
+
 impl HistoryStore {
     /// Fetch canonical metadata and freshness evidence for a candidate batch
     /// in one statement, so every field describes the same database snapshot.
@@ -54,8 +59,12 @@ impl HistoryStore {
     }
 
     pub async fn catalog(&self, identity: &Identity) -> Result<Vec<Chat>, AppError> {
-        let rows = sqlx::query_as::<_, CatalogRow>("SELECT c.id,c.provider,c.title,c.project,c.repository,c.created_at,c.updated_at,c.enrichment,c.subagent,c.ssh_copy,(SELECT title FROM mash.chats p WHERE p.group_id=c.group_id AND p.node_id=c.node_id AND p.id=c.parent_chat_id) AS parent_title,(SELECT id FROM mash.messages m WHERE m.group_id=c.group_id AND m.node_id=c.node_id AND m.chat_id=c.id ORDER BY ordinal LIMIT 1) AS first_message_id,(SELECT count(*) FROM mash.chats child WHERE child.group_id=c.group_id AND child.node_id=c.node_id AND child.parent_chat_id=c.id) AS subagents FROM mash.chats c WHERE c.group_id=$1 AND c.node_id=$2 ORDER BY c.id")
-            .bind(&identity.group_id).bind(&identity.node_id).fetch_all(&self.pool).await.map_err(database)?;
+        let rows = sqlx::query_as::<_, CatalogRow>(CATALOG)
+            .bind(&identity.group_id)
+            .bind(&identity.node_id)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(database)?;
         rows.into_iter()
             .map(|row| row.into_chat(identity))
             .collect()

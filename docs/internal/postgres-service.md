@@ -345,6 +345,21 @@ no database transaction or lock. The protocol model covers these unlocked
 states and assumes timer completion. The eight-attempt model and full protocol
 suite pass, including all six retry counterexamples.
 
+### Chat listing and archive import after the cutover rehearsal
+
+The December 6 cutover rehearsal on a copy of real history found plans that
+grew with the size of the whole database.
+
+Chat listing counts each chat's subagent chats. No index covered
+`parent_chat_id`, so that count read every chat once per listed chat: 2.7
+seconds for one machine's 2,197 chats, and 10 to 11 seconds through the HTTP
+route for all 4,944, against a two-second client deadline. Migration 20 adds
+the partial index `chats_parent` on `(group_id,node_id,parent_chat_id)` for
+chats that have a parent, and replaces the writer guard with its own version
+as migration 19 did. On 5,000 synthetic chats in a disposable database the
+listing statement took 2,792 ms without the index and 50 ms with it. The
+listing's other per-chat lookups already used the chat and message keys.
+
 ### Optimized Hypercore mixed workload
 
 Commit `e0db84d3` completed the same 540-request SDK workload with all answers,
