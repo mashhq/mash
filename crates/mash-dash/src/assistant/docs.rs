@@ -358,8 +358,8 @@ mod tests {
     #[test]
     fn the_guides_are_found_by_what_they_are_about() {
         assert!(sections().len() > 40);
-        let found = look_up("install qdrant", "");
-        assert!(found.contains("Docker Compose stack"), "{found}");
+        let found = look_up("start the mash service", "");
+        assert!(found.contains("mash services start"), "{found}");
         // What matches best comes first, and its page is named for a link.
         assert!(look_up("export a transcript", "").contains("(page dashboard)"));
         assert!(look_up("zzqqxx", "").contains("say nothing that matches"));
