@@ -135,6 +135,61 @@ history.
 
 ## Analyze history
 
+<details class="mash-tool read" id="tool-describe_analytics_builder">
+<summary><span class="badge">READ</span><code>describe_analytics_builder</code><span class="about">Discover the structured analytics builder's measures, fields, row grains, units, missing-data behavior and supported aggregations.</span></summary>
+<ul>
+<li>Start here for questions about prompting, model usage, response length, turn or session duration and tool runtimes.</li>
+<li>Use query_analytics_builder to execute and inspect_analytics_query to inspect generated SQL.</li>
+</ul>
+<p class="none">Takes no parameters.</p>
+</details>
+
+<details class="mash-tool read" id="tool-inspect_analytics_query">
+<summary><span class="badge">READ</span><code>inspect_analytics_query</code><span class="about">Validate and compile a version 1 structured analytical request.</span></summary>
+<ul>
+<li>Returns generated SQL, bound values, resolved measure definitions and static performance advice.</li>
+<li>Compilation reads no history.</li>
+<li>Use the same request in query_analytics_builder for measured results.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>version</code><small>whole number</small><b>required</b></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>aggregates</code><small>list of object (<code>AnalyticsBuilderAggregate</code>)</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>calculations</code><small>list of object (<code>AnalyticsBuilderCalculation</code>)</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>evidence</code><small>object</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>filter</code><small>object (<code>AnalyticsBuilderFilter</code>)</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>grain</code><small>one of <code>chats</code>, <code>messages</code>, <code>turns</code>, <code>tool_calls</code>, <code>sessions</code></small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>group_by</code><small>list of object</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>having</code><small>object (<code>AnalyticsBuilderFilter</code>)</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>limit</code><small>whole number</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>limits</code><small>object</small></span><span class="about"><small>Default <code>{"max_bytes":1000000,"max_rows":1000,"timeout_ms":10000}</code>.</small></span></div>
+<div class="param"><span class="name"><code>measures</code><small>list of object (<code>AnalyticsBuilderMeasure</code>)</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>order_by</code><small>list of object</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>select</code><small>list of text</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>selection</code><small>object</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>session</code><small>object</small></span><span class="about"></span></div>
+</div>
+</details>
+
+<details class="mash-tool read" id="tool-query_analytics_builder">
+<summary><span class="badge">READ</span><code>query_analytics_builder</code><span class="about">Run a structured analytical request through Mash's SQL compiler.</span></summary>
+<ul>
+<li>Discover measures, fields and executable examples with describe_analytics_builder.</li>
+<li>For prompting by agent and machine, choose version 1, measure prompts and group_by agent and machine.</li>
+<li>Put these fields in request and optionally supply chart.</li>
+<li>Selection uses inclusive start/exclusive end epoch milliseconds.</li>
+<li>Compatible measures share one row grain.</li>
+<li>Returns chart-ready rows, source coverage, generated SQL, static advice and measured service timings.</li>
+<li>Qualify findings with missing-data warnings and truncation.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>request</code><small>object (<code>AnalyticsBuilderRequest</code>)</small><b>required</b></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>chart</code><small>object</small></span><span class="about"></span></div>
+</div>
+</details>
+
 <details class="mash-tool read" id="tool-describe_analytics">
 <summary><span class="badge">READ</span><code>describe_analytics</code><span class="about">Describe Mash Insights analytical views and their columns.</span></summary>
 <ul>

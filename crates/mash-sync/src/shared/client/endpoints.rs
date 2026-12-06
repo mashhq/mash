@@ -28,6 +28,9 @@ pub enum Endpoint {
     AnalyticsSchema,
     AnalyticsQuery,
     AnalyticsRuntime,
+    AnalyticsBuilderCatalog,
+    AnalyticsBuilderInspect,
+    AnalyticsBuilderQuery,
     Events,
     Ingestion,
     Forget,
@@ -76,6 +79,9 @@ impl Endpoint {
             Self::AnalyticsSchema => "analytics/schema",
             Self::AnalyticsQuery => "analytics/query",
             Self::AnalyticsRuntime => "analytics/runtime",
+            Self::AnalyticsBuilderCatalog => "analytics/builder/catalog",
+            Self::AnalyticsBuilderInspect => "analytics/builder/inspect",
+            Self::AnalyticsBuilderQuery => "analytics/builder/query",
             Self::Events => "events",
             Self::Ingestion => "ingestion",
             Self::Forget => "forget",
@@ -98,13 +104,22 @@ impl Endpoint {
             Duration::from_secs(10)
         } else if matches!(
             self,
-            Self::AnalyticsSource | Self::AnalyticsCatalog | Self::AnalyticsQuery
+            Self::AnalyticsSource
+                | Self::AnalyticsCatalog
+                | Self::AnalyticsQuery
+                | Self::AnalyticsBuilderQuery
         ) {
             Duration::from_secs(125)
         } else if matches!(self, Self::AnalyticsRuntime) {
             // The longest analysis the runtime accepts, and room to answer.
             Duration::from_secs(185)
-        } else if matches!(self, Self::AnalyticsRevision | Self::AnalyticsSchema) {
+        } else if matches!(
+            self,
+            Self::AnalyticsRevision
+                | Self::AnalyticsSchema
+                | Self::AnalyticsBuilderCatalog
+                | Self::AnalyticsBuilderInspect
+        ) {
             Duration::from_secs(10)
         } else if matches!(
             self,

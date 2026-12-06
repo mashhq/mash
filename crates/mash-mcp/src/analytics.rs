@@ -93,6 +93,45 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
+        description = "Discover the structured analytics builder's measures, fields, row grains, units, missing-data behavior and supported aggregations. Start here for questions about prompting, model usage, response length, turn or session duration and tool runtimes. Use query_analytics_builder to execute and inspect_analytics_query to inspect generated SQL."
+    )]
+    async fn describe_analytics_builder(&self) -> CallToolResult {
+        self.execute(Operation::Analytics(
+            core::insights::Request::BuilderCatalog,
+        ))
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, destructive_hint = false),
+        description = "Validate and compile a version 1 structured analytical request. Returns generated SQL, bound values, resolved measure definitions and static performance advice. Compilation reads no history. Use the same request in query_analytics_builder for measured results."
+    )]
+    async fn inspect_analytics_query(
+        &self,
+        Parameters(input): Parameters<mash_app::analytics::builder::Request>,
+    ) -> CallToolResult {
+        self.execute(Operation::Analytics(
+            core::insights::Request::BuilderInspect(Box::new(input)),
+        ))
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, destructive_hint = false),
+        description = "Run a structured analytical request through Mash's SQL compiler. Discover measures, fields and executable examples with describe_analytics_builder. For prompting by agent and machine, choose version 1, measure prompts and group_by agent and machine. Put these fields in request and optionally supply chart. Selection uses inclusive start/exclusive end epoch milliseconds. Compatible measures share one row grain. Returns chart-ready rows, source coverage, generated SQL, static advice and measured service timings. Qualify findings with missing-data warnings and truncation."
+    )]
+    async fn query_analytics_builder(
+        &self,
+        Parameters(input): Parameters<core::insights::builder::Query>,
+    ) -> CallToolResult {
+        self.execute(Operation::Analytics(core::insights::Request::BuilderQuery(
+            Box::new(input),
+        )))
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, destructive_hint = false),
         description = "Discover themes or cluster related chats and turns from canonical dialogue. Preview the selected scope first. Choose NMF or LDA for overlapping word-based themes, or BERTopic for semantic topic assignments. BERTopic topic_count accepts auto for density-based discovery with unclassified units or an integer for fixed-count grouping. BERTopic, clusters, focus and supplied categories require installed local embeddings. Supplied categories take precedence over topic_algorithm and use cosine similarity with overlapping matches. Controls also set input and label exclusions and supporting-chat/day/project thresholds. Returns measured support, source-linked exclusions, provenance and Vega-Lite/native Vega charts. No model key or downloads."
     )]
     async fn analyze_history(

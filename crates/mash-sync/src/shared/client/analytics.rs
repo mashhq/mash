@@ -114,26 +114,143 @@ pub async fn runtime(
     .map_err(|_| AppError::shared("Mash Insights request exceeded its time limit"))?
 }
 
+pub async fn builder_catalog(
+    config: &SharedConfig,
+) -> Result<analytics::builder::Catalog, AppError> {
+    receive(
+        request(
+            config,
+            reqwest::Method::GET,
+            Endpoint::AnalyticsBuilderCatalog,
+        )?,
+        1024 * 1024,
+    )
+    .await
+}
+
+pub async fn builder_inspect(
+    config: &SharedConfig,
+    input: &analytics::builder::Request,
+) -> Result<analytics::builder::Inspection, AppError> {
+    receive(
+        request(
+            config,
+            reqwest::Method::POST,
+            Endpoint::AnalyticsBuilderInspect,
+        )?
+        .json(input),
+        1024 * 1024,
+    )
+    .await
+}
+
+pub async fn builder_query(
+    config: &SharedConfig,
+    input: &analytics::builder::Request,
+) -> Result<analytics::BuilderResponse, AppError> {
+    receive(
+        request(
+            config,
+            reqwest::Method::POST,
+            Endpoint::AnalyticsBuilderQuery,
+        )?
+        .json(input),
+        input.limits.max_bytes.min(16_000_000) as usize,
+    )
+    .await
+}
+
 async fn receive<T: DeserializeOwned + Send + 'static>(
     request: reqwest::RequestBuilder,
     maximum: usize,
 ) -> Result<T, AppError> {
     tokio::time::timeout(Duration::from_secs(125), async {
-        let permit = CAPACITY.acquire().await.map_err(|_| AppError::shared("analytics transport is closed"))?;
-        let mut response = request.send().await.map_err(|_| AppError::shared("Mash analytics service is unavailable"))?;
-        if !response.status().is_success() {
-            return Err(AppError::shared("Mash analytics request was rejected; check the query, server connection and authentication"));
+        let permit = CAPACITY
+            .acquire()
+            .await
+            .map_err(|_| AppError::shared("analytics transport is closed"))?;
+        let mut response = request
+            .send()
+            .await
+            .map_err(|_| AppError::shared("Mash analytics service is unavailable"))?;
+        let status = response.status();
+        if status == reqwest::StatusCode::UNAUTHORIZED {
+            return Err(super::revocation::unauthorized(response).await);
         }
+        let maximum = if status.is_success() {
+            maximum
+        } else {
+            64 * 1024
+        };
         let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| AppError::shared("Mash analytics response was interrupted"))? {
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|_| AppError::shared("Mash analytics response was interrupted"))?
+        {
             if chunk.len() > maximum.saturating_sub(bytes.len()) {
-                return Err(AppError::shared("Mash analytics response exceeds its byte limit"));
+                return Err(AppError::shared(
+                    "Mash analytics response exceeds its byte limit",
+                ));
             }
             bytes.extend_from_slice(&chunk);
         }
         crate::blocking(move || {
             let _permit = permit;
-            serde_json::from_slice(&bytes).map_err(|_| AppError::shared("Mash analytics response has an incompatible format"))
-        }).await
-    }).await.map_err(|_| AppError::shared("Mash analytics request exceeded its time limit"))?
+            decode(&bytes, status)
+        })
+        .await
+    })
+    .await
+    .map_err(|_| AppError::shared("Mash analytics request exceeded its time limit"))?
+}
+
+fn decode<T: DeserializeOwned>(bytes: &[u8], status: reqwest::StatusCode) -> Result<T, AppError> {
+    if status.is_success() {
+        return serde_json::from_slice(bytes)
+            .map_err(|_| AppError::shared("Mash analytics response has an incompatible format"));
+    }
+    // Compiler validation contains actionable field and operation guidance.
+    // Other server failures can contain database details and stay generic.
+    if status == reqwest::StatusCode::BAD_REQUEST
+        && let Ok(error) = serde_json::from_slice::<AppError>(bytes)
+        && error.error.kind == crate::ErrorKind::Usage
+        && error.error.message.len() <= 4096
+    {
+        return Err(AppError::usage(error.error.message));
+    }
+    Err(AppError::shared(
+        "Mash analytics request was rejected; check the query, server connection and authentication",
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn analytics_transport_preserves_bounded_validation_guidance() {
+        let encoded =
+            serde_json::to_vec(&AppError::usage("model is available on messages")).unwrap();
+        let error =
+            decode::<analytics::ResultSet>(&encoded, reqwest::StatusCode::BAD_REQUEST).unwrap_err();
+        assert_eq!(error.code, 2);
+        assert_eq!(error.error.kind, crate::ErrorKind::Usage);
+        assert_eq!(error.error.message, "model is available on messages");
+        assert!(!error.error.retryable);
+    }
+
+    #[test]
+    fn analytics_transport_keeps_database_failures_and_oversized_errors_generic() {
+        for error in [
+            AppError::database_data("private database details"),
+            AppError::usage("x".repeat(4097)),
+        ] {
+            let encoded = serde_json::to_vec(&error).unwrap();
+            let error = decode::<analytics::ResultSet>(&encoded, reqwest::StatusCode::BAD_REQUEST)
+                .unwrap_err();
+            assert_eq!(error.error.kind, crate::ErrorKind::SharedIndex);
+            assert!(!error.error.message.contains("private database details"));
+        }
+    }
 }
