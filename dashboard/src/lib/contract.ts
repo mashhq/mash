@@ -175,6 +175,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/builder/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discover analytical measures, fields, units and supported operations. */
+        get: operations["getApiInsightsBuilderCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/builder/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compile an analytical request and inspect its SQL and static advice. */
+        post: operations["postApiInsightsBuilderInspect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/builder/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Execute a structured analytical request with source provenance and measured timing. */
+        post: operations["postApiInsightsBuilderQuery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insights/chats": {
         parameters: {
             query?: never;
@@ -829,6 +880,277 @@ export interface components {
              */
             executable?: string | null;
         };
+        AnalyticsBuilderAdvice: {
+            code: string;
+            message: string;
+        };
+        AnalyticsBuilderAggregate: {
+            alias: string;
+            /** @default null */
+            field: string | null;
+            /** @default null */
+            filter: components["schemas"]["AnalyticsBuilderFilter"] | null;
+            op: components["schemas"]["AnalyticsBuilderAggregateOp"];
+            /**
+             * Format: double
+             * @default null
+             */
+            percentile: number | null;
+        };
+        /** @enum {string} */
+        AnalyticsBuilderAggregateOp: "count" | "count_distinct" | "sum" | "mean" | "min" | "max" | "percentile";
+        AnalyticsBuilderArithmetic: {
+            name: string;
+            /** @constant */
+            op: "alias";
+        } | {
+            name: string;
+            /** @constant */
+            op: "total";
+        } | {
+            /** @constant */
+            op: "literal";
+            value: components["schemas"]["Scalar"];
+        } | {
+            left: components["schemas"]["AnalyticsBuilderArithmetic"];
+            /** @constant */
+            op: "add";
+            right: components["schemas"]["AnalyticsBuilderArithmetic"];
+        } | {
+            left: components["schemas"]["AnalyticsBuilderArithmetic"];
+            /** @constant */
+            op: "subtract";
+            right: components["schemas"]["AnalyticsBuilderArithmetic"];
+        } | {
+            left: components["schemas"]["AnalyticsBuilderArithmetic"];
+            /** @constant */
+            op: "multiply";
+            right: components["schemas"]["AnalyticsBuilderArithmetic"];
+        } | {
+            left: components["schemas"]["AnalyticsBuilderArithmetic"];
+            /** @constant */
+            op: "divide";
+            right: components["schemas"]["AnalyticsBuilderArithmetic"];
+        };
+        AnalyticsBuilderCalculation: {
+            alias: string;
+            expression: components["schemas"]["AnalyticsBuilderArithmetic"];
+        };
+        AnalyticsBuilderCatalog: {
+            advice: components["schemas"]["AnalyticsBuilderAdvice"][];
+            aggregate_ops: components["schemas"]["AnalyticsBuilderAggregateOp"][];
+            examples: components["schemas"]["AnalyticsBuilderExample"][];
+            fields: components["schemas"]["AnalyticsBuilderFieldDefinition"][];
+            filter_ops: string[];
+            grains: components["schemas"]["AnalyticsBuilderGrain"][];
+            measures: components["schemas"]["AnalyticsBuilderMeasureDefinition"][];
+            time_buckets: components["schemas"]["AnalyticsBuilderTimeBucket"][];
+            /** Format: uint32 */
+            version: number;
+        };
+        AnalyticsBuilderComputedDimension: {
+            alias: string;
+            bucket: components["schemas"]["AnalyticsBuilderTimeBucket"];
+            field: string;
+            /** @constant */
+            kind: "time";
+            timezone: string;
+        } | {
+            alias: string;
+            boundaries: number[];
+            field: string;
+            /** @constant */
+            kind: "duration";
+        };
+        AnalyticsBuilderDimension: string | components["schemas"]["AnalyticsBuilderComputedDimension"];
+        /** @enum {string} */
+        AnalyticsBuilderDirection: "asc" | "desc";
+        AnalyticsBuilderEvidence: {
+            /**
+             * Format: uint32
+             * @default 100
+             */
+            limit: number;
+            /** @default [] */
+            measures: string[];
+        };
+        AnalyticsBuilderExample: {
+            question: string;
+            request: components["schemas"]["AnalyticsBuilderRequest"];
+        };
+        AnalyticsBuilderFieldDefinition: {
+            description: string;
+            grains: components["schemas"]["AnalyticsBuilderGrain"][];
+            kind: components["schemas"]["AnalyticsBuilderFieldKind"];
+            name: string;
+            unit: string;
+        };
+        /** @enum {string} */
+        AnalyticsBuilderFieldKind: "text" | "boolean" | "integer" | "number" | "timestamp";
+        AnalyticsBuilderFilter: {
+            field: string;
+            /** @constant */
+            op: "eq";
+            value: components["schemas"]["Scalar"];
+        } | {
+            field: string;
+            /** @constant */
+            op: "ne";
+            value: components["schemas"]["Scalar"];
+        } | {
+            field: string;
+            /** @constant */
+            op: "lt";
+            value: components["schemas"]["Scalar"];
+        } | {
+            field: string;
+            /** @constant */
+            op: "lte";
+            value: components["schemas"]["Scalar"];
+        } | {
+            field: string;
+            /** @constant */
+            op: "gt";
+            value: components["schemas"]["Scalar"];
+        } | {
+            field: string;
+            /** @constant */
+            op: "gte";
+            value: components["schemas"]["Scalar"];
+        } | {
+            field: string;
+            /** @constant */
+            op: "in";
+            values: components["schemas"]["Scalar"][];
+        } | {
+            field: string;
+            /** @constant */
+            op: "not_in";
+            values: components["schemas"]["Scalar"][];
+        } | {
+            field: string;
+            /** @constant */
+            op: "is_null";
+        } | {
+            field: string;
+            /** @constant */
+            op: "is_not_null";
+        } | {
+            /** @default false */
+            case_sensitive: boolean;
+            field: string;
+            /** @constant */
+            op: "contains";
+            value: string;
+        } | {
+            filters: components["schemas"]["AnalyticsBuilderFilter"][];
+            /** @constant */
+            op: "and";
+        } | {
+            filters: components["schemas"]["AnalyticsBuilderFilter"][];
+            /** @constant */
+            op: "or";
+        } | {
+            filter: components["schemas"]["AnalyticsBuilderFilter"];
+            /** @constant */
+            op: "not";
+        };
+        /** @enum {string} */
+        AnalyticsBuilderGrain: "chats" | "messages" | "turns" | "tool_calls" | "sessions";
+        AnalyticsBuilderInspection: {
+            advice: components["schemas"]["AnalyticsBuilderAdvice"][];
+            grain: components["schemas"]["AnalyticsBuilderGrain"];
+            measures: components["schemas"]["AnalyticsBuilderResolvedMeasure"][];
+            query: components["schemas"]["Query2"];
+            /** Format: uint32 */
+            version: number;
+        };
+        AnalyticsBuilderMeasure: {
+            /** @default null */
+            alias: string | null;
+            /** @default null */
+            filter: components["schemas"]["AnalyticsBuilderFilter"] | null;
+            name: string;
+        };
+        AnalyticsBuilderMeasureDefinition: {
+            description: string;
+            grain: components["schemas"]["AnalyticsBuilderGrain"];
+            missing_data: string;
+            name: string;
+            unit: string;
+        };
+        AnalyticsBuilderOrder: {
+            /** @default asc */
+            direction: components["schemas"]["AnalyticsBuilderDirection"];
+            field: string;
+        };
+        AnalyticsBuilderQuery: {
+            /** @default null */
+            chart: components["schemas"]["Chart"] | null;
+            request: components["schemas"]["AnalyticsBuilderRequest"];
+        };
+        AnalyticsBuilderRequest: {
+            /** @default [] */
+            aggregates: components["schemas"]["AnalyticsBuilderAggregate"][];
+            /** @default [] */
+            calculations: components["schemas"]["AnalyticsBuilderCalculation"][];
+            /** @default null */
+            evidence: components["schemas"]["AnalyticsBuilderEvidence"] | null;
+            /** @default null */
+            filter: components["schemas"]["AnalyticsBuilderFilter"] | null;
+            /** @default null */
+            grain: components["schemas"]["AnalyticsBuilderGrain"] | null;
+            /** @default [] */
+            group_by: components["schemas"]["AnalyticsBuilderDimension"][];
+            /** @default null */
+            having: components["schemas"]["AnalyticsBuilderFilter"] | null;
+            /**
+             * Format: uint32
+             * @default null
+             */
+            limit: number | null;
+            /**
+             * @default {
+             *       "max_bytes": 1000000,
+             *       "max_rows": 1000,
+             *       "timeout_ms": 10000
+             *     }
+             */
+            limits: components["schemas"]["Limits"];
+            /** @default [] */
+            measures: components["schemas"]["AnalyticsBuilderMeasure"][];
+            /** @default null */
+            nodes: string[] | null;
+            /** @default [] */
+            order_by: components["schemas"]["AnalyticsBuilderOrder"][];
+            /** @default [] */
+            select: string[];
+            /** @default null */
+            selection: components["schemas"]["QueryScope"] | null;
+            /** @default null */
+            session: components["schemas"]["AnalyticsBuilderSession"] | null;
+            /** Format: uint32 */
+            version: number;
+        };
+        AnalyticsBuilderResolvedMeasure: {
+            alias: string;
+            description: string;
+            name?: string | null;
+            unit: string;
+        };
+        AnalyticsBuilderResult: {
+            advice: components["schemas"]["AnalyticsBuilderAdvice"][];
+            result: components["schemas"]["ResultSet"];
+            timing_ms: components["schemas"]["BuilderTiming"];
+            /** Format: uint32 */
+            version: number;
+        };
+        AnalyticsBuilderSession: {
+            /** Format: double */
+            idle_minutes: number;
+        };
+        /** @enum {string} */
+        AnalyticsBuilderTimeBucket: "day" | "week" | "month";
         /**
          * @description A tool's answer as an agent receives it: the structured reply and the text
          *     beside it. `failed` covers tool errors and rejected arguments alike.
@@ -978,6 +1300,25 @@ export interface components {
             representations?: components["schemas"]["Representations"];
             retrieval_unit?: components["schemas"]["RetrievalUnit"];
             text_preparation?: components["schemas"]["TextPreparation"];
+        };
+        BuilderTiming: {
+            /**
+             * Format: double
+             * @description Milliseconds acquiring a database session, preparing, executing and
+             *     decoding the bounded result, and completing the read-only transaction.
+             */
+            database: number;
+            /**
+             * Format: double
+             * @description Milliseconds waiting for the service's analytical admission semaphore.
+             */
+            queue: number;
+            /**
+             * Format: double
+             * @description Server compilation and execution milliseconds, excluding HTTP transit
+             *     and final response serialization.
+             */
+            total: number;
         };
         Catalog: {
             actions: components["schemas"]["AvailableAction"][];
@@ -2147,6 +2488,23 @@ export interface components {
              * Format: uint32
              * @default 1000000
              */
+            max_bytes: number;
+            /**
+             * Format: uint32
+             * @default 1000
+             */
+            max_rows: number;
+            /**
+             * Format: uint32
+             * @default 10000
+             */
+            timeout_ms: number;
+        };
+        Limits2: {
+            /**
+             * Format: uint32
+             * @default 1000000
+             */
             max_response_bytes: number;
             /**
              * Format: uint32
@@ -2161,23 +2519,6 @@ export interface components {
             /**
              * Format: uint32
              * @default 120000
-             */
-            timeout_ms: number;
-        };
-        Limits2: {
-            /**
-             * Format: uint32
-             * @default 1000000
-             */
-            max_bytes: number;
-            /**
-             * Format: uint32
-             * @default 1000
-             */
-            max_rows: number;
-            /**
-             * Format: uint32
-             * @default 10000
              */
             timeout_ms: number;
         };
@@ -2426,7 +2767,7 @@ export interface components {
              *       "timeout_ms": 120000
              *     }
              */
-            limits: components["schemas"]["Limits"];
+            limits: components["schemas"]["Limits2"];
             /** Format: uint32 */
             sample_size?: number | null;
             /**
@@ -2607,7 +2948,7 @@ export interface components {
             /** Format: uint32 */
             min_units: number;
             phases: components["schemas"]["ProjectPhase"][];
-            provenance: components["schemas"]["Provenance"];
+            provenance: components["schemas"]["Provenance3"];
             run_id: string;
             warnings: string[];
         };
@@ -2639,7 +2980,20 @@ export interface components {
             /** Format: uint */
             start_char: number;
         };
-        Provenance: {
+        Provenance: components["schemas"]["Provenance2"] | components["schemas"]["Provenance3"];
+        Provenance2: {
+            /** Format: uint64 */
+            excluded_undated_messages: number;
+            executed_at: string;
+            parameters: {
+                [key: string]: components["schemas"]["Scalar"];
+            };
+            scope?: components["schemas"]["QueryScope"] | null;
+            source_revision: string;
+            sources: components["schemas"]["Source2"][];
+            sql: string;
+        };
+        Provenance3: {
             algorithm: string;
             device: string;
             embedding_model?: string | null;
@@ -2671,19 +3025,6 @@ export interface components {
             sources: components["schemas"]["Source2"][];
             /** @default [] */
             topic_merges: components["schemas"]["TopicMerge"][];
-        };
-        Provenance2: components["schemas"]["Provenance3"] | components["schemas"]["Provenance"];
-        Provenance3: {
-            /** Format: uint64 */
-            excluded_undated_messages: number;
-            executed_at: string;
-            parameters: {
-                [key: string]: components["schemas"]["Scalar"];
-            };
-            scope?: components["schemas"]["QueryScope"] | null;
-            source_revision: string;
-            sources: components["schemas"]["Source2"][];
-            sql: string;
         };
         /** @enum {string} */
         Provider: "claude-code" | "codex" | "opencode" | "copilot" | "cursor" | "antigravity";
@@ -2782,10 +3123,27 @@ export interface components {
             unit: components["schemas"]["SearchUnit"];
         };
         Query2: {
+            /**
+             * @default {
+             *       "max_bytes": 1000000,
+             *       "max_rows": 1000,
+             *       "timeout_ms": 10000
+             *     }
+             */
+            limits: components["schemas"]["Limits"];
+            nodes?: string[] | null;
+            /** @default {} */
+            parameters: {
+                [key: string]: components["schemas"]["Scalar"];
+            };
+            selection?: components["schemas"]["QueryScope"] | null;
+            sql: string;
+        };
+        Query3: {
             nodes?: string[] | null;
             request: components["schemas"]["Options"];
         };
-        Query3: {
+        Query4: {
             chart?: components["schemas"]["Chart"] | null;
             /**
              * @default {
@@ -2794,7 +3152,7 @@ export interface components {
              *       "timeout_ms": 10000
              *     }
              */
-            limits: components["schemas"]["Limits2"];
+            limits: components["schemas"]["Limits"];
             nodes?: string[] | null;
             /** @default {} */
             parameters: {
@@ -2807,7 +3165,7 @@ export interface components {
             /** @default null */
             agents: components["schemas"]["Provider"][] | null;
             /** @default null */
-            chats: components["schemas"]["ChatRef2"][] | null;
+            chats: components["schemas"]["ChatRef"][] | null;
             /**
              * Format: int64
              * @description Exclusive UTC epoch milliseconds.
@@ -2827,7 +3185,7 @@ export interface components {
              */
             start: number | null;
             /** @default null */
-            turns: components["schemas"]["TurnRef2"][] | null;
+            turns: components["schemas"]["TurnRef"][] | null;
         };
         /**
          * @description Query-only ranking over the active lexical and dense candidate artifacts.
@@ -2943,7 +3301,7 @@ export interface components {
             deleted?: string | null;
             reports: components["schemas"]["Saved"][];
             resolved_analysis?: components["schemas"]["Options"] | null;
-            resolved_query?: components["schemas"]["Query3"] | null;
+            resolved_query?: components["schemas"]["Query4"] | null;
             /** Format: uint64 */
             resolved_revision?: number | null;
         };
@@ -3056,7 +3414,7 @@ export interface components {
              *     }
              */
             preparation_changes: components["schemas"]["PreparationChanges"];
-            provenance: components["schemas"]["Provenance"];
+            provenance: components["schemas"]["Provenance3"];
             run_id: string;
             /** @default mixture */
             score_kind: components["schemas"]["ScoreKind"];
@@ -3107,7 +3465,7 @@ export interface components {
              *     }
              */
             projection: components["schemas"]["Projection"];
-            provenance: components["schemas"]["Provenance"];
+            provenance: components["schemas"]["Provenance3"];
             run_id: string;
             text: components["schemas"]["Text"];
             /** Format: uint64 */
@@ -3117,7 +3475,7 @@ export interface components {
         };
         ResultSet: {
             columns: components["schemas"]["Column"][];
-            provenance: components["schemas"]["Provenance2"];
+            provenance: components["schemas"]["Provenance"];
             rows: components["schemas"]["Scalar"][][];
             truncated: boolean;
             vega?: {
@@ -3327,14 +3685,14 @@ export interface components {
         };
         Selection2: {
             agents?: components["schemas"]["Provider"][] | null;
-            chats?: components["schemas"]["ChatRef"][] | null;
+            chats?: components["schemas"]["ChatRef2"][] | null;
             end?: string | null;
             /** @default false */
             exclude_subagents: boolean;
             projects?: string[] | null;
             sources?: string[] | null;
             start?: string | null;
-            turns?: components["schemas"]["TurnRef"][] | null;
+            turns?: components["schemas"]["TurnRef2"][] | null;
         };
         ServerConnection: {
             group: string;
@@ -4329,7 +4687,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Query2"];
+                "application/json": components["schemas"]["Query3"];
             };
         };
         responses: {
@@ -4339,6 +4697,152 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Result"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiInsightsBuilderCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsBuilderCatalog"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsBuilderInspect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyticsBuilderRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsBuilderInspection"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsBuilderQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyticsBuilderQuery"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsBuilderResult"];
                 };
             };
             /** @description Failed to parse the request body as JSON */
@@ -4475,7 +4979,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Query3"];
+                "application/json": components["schemas"]["Query4"];
             };
         };
         responses: {

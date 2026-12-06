@@ -6,7 +6,7 @@ use crate::{
 };
 use futures_util::TryStreamExt;
 use sqlx::{AssertSqlSafe, Executor, Row, SqlSafeStr, Statement};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
 
 pub(super) static CAPACITY: Semaphore = Semaphore::const_new(2);
@@ -20,6 +20,18 @@ impl HistoryStore {
         allowed_nodes: &[String],
         request: &Query,
     ) -> Result<ResultSet, AppError> {
+        self.analyze_measured(identity, allowed_nodes, request)
+            .await
+            .map(|(result, _)| result)
+    }
+
+    pub(super) async fn analyze_measured(
+        &self,
+        identity: &Identity,
+        allowed_nodes: &[String],
+        request: &Query,
+    ) -> Result<(ResultSet, super::BuilderTiming), AppError> {
+        let started = Instant::now();
         request.validate()?;
         let nodes = request.nodes.as_deref().unwrap_or(allowed_nodes);
         if nodes.len() > 1024 || nodes.iter().any(|node| !allowed_nodes.contains(node)) {
@@ -32,12 +44,24 @@ impl HistoryStore {
         tokio::time::timeout(
             Duration::from_millis(u64::from(request.limits.timeout_ms)),
             async {
+                let waiting = Instant::now();
                 let _permit = CAPACITY
                     .acquire()
                     .await
                     .map_err(|_| AppError::internal("analytical service is closed"))?;
-                self.execute_analysis(&identity.group_id, nodes, &context, request, &checked)
-                    .await
+                let queue = waiting.elapsed().as_secs_f64() * 1000.0;
+                let executing = Instant::now();
+                let result = self
+                    .execute_analysis(&identity.group_id, nodes, &context, request, &checked)
+                    .await?;
+                Ok((
+                    result,
+                    super::BuilderTiming {
+                        queue,
+                        database: executing.elapsed().as_secs_f64() * 1000.0,
+                        total: started.elapsed().as_secs_f64() * 1000.0,
+                    },
+                ))
             },
         )
         .await

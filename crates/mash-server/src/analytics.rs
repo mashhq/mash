@@ -1,7 +1,7 @@
 use super::{ApiError, App, Identity};
 use axum::{
     Json,
-    extract::{Extension, State},
+    extract::{Extension, State, rejection::JsonRejection},
 };
 use mash_app::analytics;
 
@@ -67,6 +67,33 @@ pub(super) async fn query(
         app.store
             .history()
             .analyze(&identity, &nodes(&app, &identity), &input)
+            .await?,
+    ))
+}
+
+pub(super) async fn builder_catalog() -> Json<analytics::builder::Catalog> {
+    Json(analytics::builder::catalog())
+}
+
+pub(super) async fn builder_inspect(
+    input: Result<Json<analytics::builder::Request>, JsonRejection>,
+) -> Result<Json<analytics::builder::Inspection>, ApiError> {
+    let input = super::json(input)?;
+    Ok(Json(
+        mash_app::blocking(move || analytics::builder::compile(&input)).await?,
+    ))
+}
+
+pub(super) async fn builder_query(
+    State(app): State<App>,
+    Extension(identity): Extension<Identity>,
+    input: Result<Json<analytics::builder::Request>, JsonRejection>,
+) -> Result<Json<analytics::BuilderResponse>, ApiError> {
+    let input = super::json(input)?;
+    Ok(Json(
+        app.store
+            .history()
+            .analyze_builder(&identity, &nodes(&app, &identity), input)
             .await?,
     ))
 }

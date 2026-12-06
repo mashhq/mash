@@ -3,6 +3,9 @@ pub mod analysis;
 #[cfg(test)]
 #[path = "insights/bertopic_tests.rs"]
 mod bertopic_tests;
+pub mod builder;
+#[cfg(test)]
+mod builder_tests;
 #[cfg(test)]
 mod cluster_contract_tests;
 #[cfg(test)]
@@ -38,6 +41,7 @@ pub async fn run_with_models(
     let timeout_ms = match &request {
         Request::Analysis(query) => query.request.limits.timeout_ms,
         Request::Query(query) => query.limits.timeout_ms,
+        Request::BuilderQuery(query) => query.request.limits.timeout_ms,
         Request::Report { .. } => 120_000,
         _ => 30_000,
     };
@@ -102,6 +106,15 @@ async fn execute(
         Request::Query(query) => run_query(configuration, query)
             .await
             .map(|result| Response::Query(Box::new(result))),
+        Request::BuilderCatalog => builder::catalog(configuration)
+            .await
+            .map(Response::BuilderCatalog),
+        Request::BuilderInspect(query) => builder::inspect(configuration, &query)
+            .await
+            .map(|result| Response::BuilderInspect(Box::new(result))),
+        Request::BuilderQuery(query) => builder::run(configuration, *query)
+            .await
+            .map(|result| Response::BuilderQuery(Box::new(result))),
         Request::Report { nodes, request } => reports::run(configuration, models, nodes, request)
             .await
             .map(|report| Response::Report(Box::new(report))),
@@ -122,6 +135,16 @@ async fn run_query(configuration: &ResolvedConfig, query: Query) -> Result<Resul
         },
     )
     .await?;
+    render_query(configuration, nodes, result, query.chart, query.limits).await
+}
+
+async fn render_query(
+    configuration: &ResolvedConfig,
+    nodes: Option<Vec<String>>,
+    result: crate::analytics::ResultSet,
+    chart: Option<Chart>,
+    limits: Limits,
+) -> Result<ResultSet, AppError> {
     let expected = result.provenance.source_revision.clone();
     let result = ResultSet {
         columns: result.columns,
@@ -133,7 +156,7 @@ async fn run_query(configuration: &ResolvedConfig, query: Query) -> Result<Resul
         vega_lite: None,
         vega: None,
     };
-    let Some(chart) = query.chart else {
+    let Some(chart) = chart else {
         return Ok(result);
     };
     let result = runtime::invoke(
@@ -141,9 +164,9 @@ async fn run_query(configuration: &ResolvedConfig, query: Query) -> Result<Resul
         types::ProcessRequest::Chart {
             result,
             chart,
-            limits: query.limits.clone(),
+            limits: limits.clone(),
         },
-        query.limits.timeout_ms,
+        limits.timeout_ms,
     )
     .await?;
     current(configuration, nodes, &expected).await?;
