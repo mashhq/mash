@@ -239,6 +239,8 @@ pub fn render(
             );
             line(&mut out, &format!("Next: {}", value.next));
         }
+        Response::ServiceStart(value) => operations::service_started(&mut out, value),
+        Response::ServiceStop(value) => json(&mut out, "Service", value)?,
         Response::QdrantInstall(value) => json(&mut out, "Qdrant install", value)?,
         Response::QdrantUninstall(value) => json(&mut out, "Qdrant uninstall", value)?,
         Response::Uninstall(value) => json(&mut out, "Uninstall", value)?,

@@ -122,6 +122,10 @@ pub enum Operation {
         node: Option<String>,
     },
     ModelsInstall,
+    /// Set up, upgrade and start the Mash service on this computer.
+    ServiceStart,
+    /// Stop that service's containers; data and settings stay.
+    ServiceStop,
     /// Download, verify and start the pinned local Qdrant service.
     QdrantInstall,
     /// Stop and unregister it; its storage stays unless asked.
@@ -181,6 +185,8 @@ pub enum Response {
     Query(serde_json::Value),
     Analytics(super::insights::Response),
     ModelsInstall(ModelsInstallResponse),
+    ServiceStart(super::stack::StartResponse),
+    ServiceStop(super::stack::StopResponse),
     QdrantInstall(super::qdrant::InstallResponse),
     QdrantUninstall(super::qdrant::UninstallResponse),
     Uninstall(super::uninstall::Response),

@@ -25,6 +25,8 @@ impl Operation {
             Self::Forget { .. } => "forget",
             Self::Analytics(_) | Self::Query { .. } => "query",
             Self::ModelsInstall => "models_install",
+            Self::ServiceStart => "start",
+            Self::ServiceStop => "stop",
             Self::QdrantInstall => "qdrant_install",
             Self::QdrantUninstall { .. } => "qdrant_uninstall",
             Self::Uninstall(_) => "uninstall",
@@ -59,6 +61,8 @@ impl Operation {
             | Self::ExtractRecords(_)
             | Self::Forget { .. }
             | Self::ModelsInstall
+            | Self::ServiceStart
+            | Self::ServiceStop
             | Self::QdrantInstall
             | Self::QdrantUninstall { .. }
             | Self::ExportSilver { .. }

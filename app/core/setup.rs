@@ -132,6 +132,13 @@ impl InitResponse {
     }
 }
 
+/// The service `mash start` set up on this computer, when it has.
+fn local_service() -> Option<crate::config::SharedConfig> {
+    crate::core::stack::Host::system()
+        .ok()
+        .and_then(|host| crate::core::stack::local_connection(&host))
+}
+
 /// Verify the service before saving setup or connecting agents. Join strings
 /// are checked separately before their credential is redeemed.
 pub(super) async fn preflight(paths: &Paths, request: &InitRequest) -> Result<(), AppError> {
@@ -142,14 +149,19 @@ pub(super) async fn preflight(paths: &Paths, request: &InitRequest) -> Result<()
         plan.choices.shared.clone()
     } else {
         let config_path = paths.config.clone();
-        crate::blocking(move || crate::config::load(config_path.as_deref()))
-            .await?
-            .shared
+        // A first setup with no connection uses the service `mash start`
+        // runs on this computer, as the saved configuration then will.
+        crate::blocking(move || {
+            Ok(crate::config::load(config_path.as_deref())?
+                .shared
+                .or_else(local_service))
+        })
+        .await?
     };
     let result = match server {
         Some(server) => crate::shared::freshness(&server).await.map(|_| ()),
         None => Err(AppError::configuration(
-            "Start Mash with Docker Compose and connect using `mash init --join <join string>`. See https://getmash.io/installation/",
+            "No Mash service is set up. Run `mash start` to run one on this computer, or connect to one running elsewhere with `mash init --join <join string>`. See https://getmash.io/installation/",
         )),
     };
     result.map_err(|mut error| {
@@ -252,9 +264,10 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
             .as_ref()
             .is_some_and(|plan| plan.previous.is_some());
         let path = config_path.clone();
-        let (providers, previous) =
-            crate::blocking(move || write_configuration(&path, semantic, request.plan.as_ref()))
-                .await?;
+        let (providers, previous) = crate::blocking(move || {
+            write_configuration(&path, semantic, request.plan.as_ref(), local_service())
+        })
+        .await?;
         next.extend(terminal::search_guidance(editing, semantic).map(str::to_owned));
         ConfigOutcome {
             path: config_path,

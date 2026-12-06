@@ -5,6 +5,8 @@ use inquire::{Confirm, CustomType, InquireError, MultiSelect, Select, Text};
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
+mod connection;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Choice {
     Keep,
@@ -17,6 +19,8 @@ enum Choice {
     IndexWithoutAgents,
     Configure,
     Save,
+    StartHere,
+    Elsewhere,
 }
 
 impl std::fmt::Display for Choice {
@@ -32,6 +36,8 @@ impl std::fmt::Display for Choice {
             Self::IndexWithoutAgents => "Set up and index without connecting agents",
             Self::Configure => "Set up without indexing",
             Self::Save => "Save configuration only",
+            Self::StartHere => "On this computer: start it now (needs Docker or Podman)",
+            Self::Elsewhere => "Somewhere else: enter its connection",
         })
     }
 }
@@ -116,8 +122,11 @@ fn collect_inner(paths: &Paths, mut init: InitRequest, customize: bool) -> Resul
         && !current.loaded
         && !choices.providers.is_empty()
         && init.backfill_memory.is_none();
+    let mut start_service = false;
     if choices.shared.is_none() {
-        choices.shared = Some(service(None)?);
+        let (shared, start) = connection::choose()?;
+        choices.shared = Some(shared);
+        start_service = start;
     }
     if !current.loaded && choices.providers.is_empty() {
         eprintln!(
@@ -131,7 +140,7 @@ fn collect_inner(paths: &Paths, mut init: InitRequest, customize: bool) -> Resul
     } else {
         if review {
             if current.shared.is_some() {
-                choices.shared = Some(service(choices.shared.as_ref())?);
+                choices.shared = Some(connection::service(choices.shared.as_ref())?);
             }
             choices.providers = histories(choices.providers)?;
             choices.since_days = coverage(choices.since_days)?;
@@ -155,6 +164,7 @@ fn collect_inner(paths: &Paths, mut init: InitRequest, customize: bool) -> Resul
     Ok(Draft {
         init,
         shared: choices.shared,
+        start_service,
         summary,
         quick,
     })
@@ -289,44 +299,6 @@ fn available_agents() -> Vec<Agent> {
         .into_iter()
         .filter(|agent| crate::core::setup::present(*agent))
         .collect()
-}
-
-fn service(existing: Option<&config::SharedConfig>) -> Result<config::SharedConfig, Failure> {
-    eprintln!(
-        "Use the connection settings from your Mash installation. A service on this computer uses http://127.0.0.1:8787."
-    );
-    let api_url = text(
-        "Mash service address",
-        existing
-            .as_ref()
-            .map_or("http://127.0.0.1:8787", |s| s.api_url.as_str()),
-    )?;
-    let group_id = text(
-        "Group ID",
-        existing
-            .as_ref()
-            .map_or("personal", |s| s.group_id.as_str()),
-    )?;
-    let node_id = text(
-        "Unique ID for this computer",
-        existing.as_ref().map_or("desktop", |s| s.node_id.as_str()),
-    )?;
-    eprintln!(
-        "Keep the token in an environment variable available to Mash and your agent clients. Enter its NAME below, not the token itself; setup never stores tokens in TOML."
-    );
-    let token_env = text(
-        "Token environment variable name",
-        existing
-            .as_ref()
-            .map_or("MASH_NODE_TOKEN", |s| s.token_env.as_str()),
-    )?;
-    Ok(config::SharedConfig {
-        api_url,
-        group_id,
-        node_id,
-        token_env,
-        publication_redaction: crate::redaction::Policy::default(),
-    })
 }
 
 fn text(message: &str, default: &str) -> Result<String, Failure> {

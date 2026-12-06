@@ -552,6 +552,8 @@ mod tests {
                 "export",
                 "import",
                 "models",
+                "start",
+                "stop",
                 "qdrant",
                 "uninstall",
                 "usage",

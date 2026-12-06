@@ -22,6 +22,7 @@ pub mod search;
 #[cfg(test)]
 mod service_tests;
 pub mod setup;
+pub mod stack;
 mod traced;
 pub mod uninstall;
 
@@ -380,6 +381,12 @@ async fn dispatch(
         Operation::ModelsInstall => maintenance::install_models(models, configuration)
             .await
             .map(Response::ModelsInstall),
+        Operation::ServiceStart => stack::start(&stack::Host::system()?)
+            .await
+            .map(Response::ServiceStart),
+        Operation::ServiceStop => stack::stop(&stack::Host::system()?)
+            .await
+            .map(Response::ServiceStop),
         Operation::QdrantInstall => {
             let host = qdrant::Host::system()?;
             let installed = qdrant::install(&host, &configuration.qdrant, configuration.loaded);

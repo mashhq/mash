@@ -4,10 +4,13 @@ use std::path::{Path, PathBuf};
 use super::InitPlan;
 use crate::AppError;
 
+/// `local` is the service `mash start` runs on this computer, when it has
+/// set one up: a first configuration written without a plan connects to it.
 pub(super) fn write_configuration(
     path: &Path,
     semantic: bool,
     plan: Option<&InitPlan>,
+    local: Option<crate::config::SharedConfig>,
 ) -> Result<(crate::provider::ProviderRoots, Option<PathBuf>), AppError> {
     let providers = match plan {
         Some(plan) => plan.choices.providers.clone(),
@@ -47,7 +50,21 @@ pub(super) fn write_configuration(
             },
         )?
     } else {
-        crate::config::init::render(&providers, semantic)?
+        let text = crate::config::init::render(&providers, semantic)?;
+        match local {
+            // The rest stays as a first configuration has it: every chat,
+            // and memory capture at its default.
+            Some(shared) => crate::config::init::configure(
+                &text,
+                &crate::config::init::Choices {
+                    providers: providers.clone(),
+                    since_days: None,
+                    shared: Some(shared),
+                    records: crate::records::capture::Policy::default(),
+                },
+            )?,
+            None => text,
+        }
     };
     let previous = crate::config::init::write(path, &text)?;
     Ok((providers, previous))
@@ -57,6 +74,38 @@ pub(super) fn write_configuration(
 mod tests {
     use super::*;
     use crate::provider::{Provider, ProviderRoots};
+
+    #[test]
+    fn setup_first_configuration_connects_to_the_service_started_here() {
+        let root = tempfile::tempdir().unwrap();
+        let history = root.path().join("history");
+        std::fs::create_dir(&history).unwrap();
+        let providers = ProviderRoots::from([(Provider::Codex, vec![history])]);
+        let plain = crate::config::init::render(&providers, false).unwrap();
+        let local = crate::core::stack::default_connection();
+        let connected = crate::config::init::configure(
+            &plain,
+            &crate::config::init::Choices {
+                providers,
+                since_days: None,
+                shared: Some(local),
+                records: crate::records::capture::Policy::default(),
+            },
+        )
+        .unwrap();
+        let path = root.path().join("config.toml");
+        std::fs::write(&path, &connected).unwrap();
+        let server = crate::config::load(Some(&path)).unwrap().shared.unwrap();
+        assert_eq!(server.api_url, "http://127.0.0.1:8787");
+        assert_eq!(
+            (server.group_id.as_str(), server.node_id.as_str()),
+            ("personal", "desktop")
+        );
+        assert_eq!(server.token_env, "MASH_NODE_TOKEN");
+        // Without a local service the first configuration names no server.
+        std::fs::write(&path, &plain).unwrap();
+        assert!(crate::config::load(Some(&path)).unwrap().shared.is_none());
+    }
 
     #[test]
     fn setup_wizard_refuses_changed_config_and_preserves_backup() {
@@ -75,14 +124,14 @@ mod tests {
             previous: Some(original.clone()),
         };
         std::fs::write(&path, "# concurrent edit\n").unwrap();
-        assert!(write_configuration(&path, false, Some(&plan)).is_err());
+        assert!(write_configuration(&path, false, Some(&plan), None).is_err());
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
             "# concurrent edit\n"
         );
         assert!(!root.path().join("config.toml.previous").exists());
         std::fs::write(&path, &original).unwrap();
-        write_configuration(&path, false, Some(&plan)).unwrap();
+        write_configuration(&path, false, Some(&plan), None).unwrap();
         assert_eq!(
             std::fs::read_to_string(root.path().join("config.toml.previous")).unwrap(),
             original
