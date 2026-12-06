@@ -78,7 +78,12 @@ fn bundle_skills_are_renamed_for_an_agent_without_a_namespace() {
         .into_iter()
         .filter(|(path, _)| path.ends_with("/SKILL.md"))
         .collect();
-    assert_eq!(skills.len(), tree("skills").len() - 1);
+    // One skill a folder; a folder may hold other files beside its SKILL.md.
+    let folders = tree("skills")
+        .iter()
+        .filter(|path| path.ends_with("/SKILL.md"))
+        .count();
+    assert_eq!(skills.len(), folders);
     for (path, text) in skills {
         // OpenCode loads a skill only when its name is lowercase words
         // joined by hyphens and equals its folder.
