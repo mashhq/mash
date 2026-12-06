@@ -101,16 +101,18 @@ class TimeDimension(Record):
 class DurationDimension(Record):
     kind: Literal["duration"] = "duration"
     field: Name
-    boundaries: list[Annotated[int, Field(ge=-(2**31), lt=2**31)]]
+    boundaries: Annotated[
+        list[Annotated[int, Field(ge=0, lt=2**31)]], Field(min_length=2, max_length=32)
+    ]
     alias: Name
 
     @field_validator("boundaries")
     @classmethod
     def increasing(cls, values: list[int]) -> list[int]:
-        if not values or any(
+        if values[0] != 0 or any(
             left >= right for left, right in zip(values, values[1:], strict=False)
         ):
-            raise ValueError("Duration boundaries must be nonempty and increasing.")
+            raise ValueError("Duration boundaries must start at zero and increase.")
         return values
 
 

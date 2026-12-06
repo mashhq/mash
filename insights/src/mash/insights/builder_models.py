@@ -60,7 +60,7 @@ class SessionOptions(Record):
 
 
 class EvidenceOptions(Record):
-    limit: Annotated[int, Field(ge=1, le=100_000)] = 100
+    limit: Annotated[int, Field(ge=1, le=1000)] = 100
     measures: list[Name] = Field(default_factory=list)
 
 

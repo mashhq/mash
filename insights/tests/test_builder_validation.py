@@ -5,7 +5,12 @@ from pydantic import ValidationError
 
 from mash.insights import Comparison, Contains, Limits, Membership, connect
 from mash.insights.builder_expressions import BinaryExpression, LiteralExpression
-from mash.insights.builder_models import Aggregate, BuilderSpec, SessionOptions
+from mash.insights.builder_models import (
+    Aggregate,
+    BuilderSpec,
+    EvidenceOptions,
+    SessionOptions,
+)
 
 
 @pytest.mark.parametrize("value", [2**63, -(2**63) - 1, math.inf, math.nan, []])
@@ -48,12 +53,40 @@ def test_aggregate_specific_arguments_are_checked():
     assert Aggregate(op="count", alias="rows").field is None
 
 
-@pytest.mark.parametrize("bounds", [[], [0, 0], [5, 0], [0, 2**31], [0, 1.5]])
+@pytest.mark.parametrize(
+    "bounds",
+    [[], [0], [0, 0], [5, 0], [-1, 0], [1, 5], list(range(33)), [0, 2**31], [0, 1.5]],
+)
 def test_duration_boundaries_are_checked(bounds):
     with pytest.raises(ValidationError):
         connect().query("sessions").duration_bins(
             "elapsed_minutes", bounds, alias="bin"
         )
+
+
+@pytest.mark.parametrize("bounds", [[0, 1], list(range(32)), [0, 2**31 - 1]])
+def test_duration_boundary_endpoints_match_the_compiler(bounds):
+    request = (
+        connect()
+        .query("sessions")
+        .duration_bins("elapsed_minutes", bounds, alias="bin")
+        .request
+    )
+    assert request.model_dump()["group_by"][0]["boundaries"] == bounds
+
+
+@pytest.mark.parametrize("limit", [0, 1001, 100_000])
+def test_evidence_limit_matches_the_compiler(limit):
+    with pytest.raises(ValidationError):
+        connect(executable="must-not-run").query().measure("prompts").evidence(
+            limit=limit
+        )
+
+
+def test_evidence_limit_accepts_both_supported_endpoints():
+    assert EvidenceOptions().limit == 100
+    for limit in (1, 1000):
+        assert EvidenceOptions(limit=limit).limit == limit
 
 
 @pytest.mark.parametrize("zone", ["Mars/Olympus", "../UTC", ""])
