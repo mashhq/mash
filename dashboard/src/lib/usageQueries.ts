@@ -1,6 +1,6 @@
 import { isAgent } from "./api";
+import type { BuilderRequest } from "./insightBuilder";
 import type { InsightFilters } from "./insightQueries";
-import type { InsightQuery } from "./insights";
 
 export const usageQuestions = [
   {
@@ -50,7 +50,7 @@ function dateBound(value: string): number {
   return timestamp;
 }
 
-function scope(filters: InsightFilters): Pick<InsightQuery, "selection" | "nodes"> {
+function scope(filters: InsightFilters): Pick<BuilderRequest, "selection" | "nodes"> {
   const start = filters.since ? dateBound(filters.since) : undefined;
   const end = filters.until ? dateBound(filters.until) + 86_400_000 : undefined;
   if (start !== undefined && end !== undefined && start >= end)
@@ -67,133 +67,105 @@ function scope(filters: InsightFilters): Pick<InsightQuery, "selection" | "nodes
   };
 }
 
-const messageJoin = "JOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id";
-const turnJoin = "JOIN chats c ON c.source_id = t.source_id AND c.id = t.chat_id";
-const validTurn = "t.created_at IS NOT NULL AND t.updated_at >= t.created_at";
-const turnSeconds = `CASE WHEN ${validTurn} THEN extract(epoch FROM t.updated_at - t.created_at) END`;
-const measuredTool = "t.duration_status = 'measured' AND t.duration_ms IS NOT NULL";
-const toolMilliseconds = `CASE WHEN ${measuredTool} THEN t.duration_ms END`;
-
-// Match the SDK's inactivity sessions, including its stable event ordering.
-const sessions = `WITH ordered AS (
-  SELECT source_id, chat_id, id, ordinal, created_at,
-    lag(created_at) OVER (
-      PARTITION BY source_id, chat_id ORDER BY created_at, ordinal, id
-    ) AS previous_at
-  FROM messages WHERE created_at IS NOT NULL
-), boundaries AS (
-  SELECT *, CASE WHEN previous_at IS NULL
-    OR extract(epoch FROM created_at - previous_at) > 1800
-    THEN 1 ELSE 0 END AS starts_session
-  FROM ordered
-), numbered AS (
-  SELECT *, sum(starts_session) OVER (
-    PARTITION BY source_id, chat_id
-    ORDER BY created_at, ordinal, id ROWS UNBOUNDED PRECEDING
-  ) AS session_number
-  FROM boundaries
-), sessions AS (
-  SELECT source_id, chat_id, session_number,
-    max(created_at) AS ended_at,
-    extract(epoch FROM max(created_at) - min(created_at)) / 60.0 AS minutes
-  FROM numbered GROUP BY source_id, chat_id, session_number
-)`;
-
-const queries: Record<UsageQuestion, string> = {
-  usage: `SELECT to_char(date_trunc('day', m.created_at), 'YYYY-MM-DD') AS day,
-  c.agent, c.node AS machine, count(*) AS prompts
-FROM messages m ${messageJoin}
-WHERE m.role = 'user' AND m.has_dialogue AND m.created_at IS NOT NULL
-GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`,
-  models: `SELECT coalesce(nullif(m.model_id, ''), 'Unknown model') AS model,
-  c.agent, count(*) AS messages,
-  nullif(m.model_id, '') IS NULL AS missing_model
-FROM messages m ${messageJoin}
-WHERE m.role = 'assistant' AND m.has_dialogue
-GROUP BY 1, 2, 4 ORDER BY messages DESC, model, c.agent, missing_model`,
-  responses: `SELECT c.agent, count(*) AS responses,
-  avg(m.dialogue_characters)::double precision AS mean_characters
-FROM messages m ${messageJoin}
-WHERE m.role = 'assistant' AND m.has_dialogue
-GROUP BY c.agent ORDER BY mean_characters DESC, c.agent`,
-  turns: `SELECT c.agent, count(*) AS turns,
-  count(*) FILTER (WHERE ${validTurn}) AS timed_turns,
-  avg(${turnSeconds})::double precision AS mean_seconds,
-  percentile_cont(0.95) WITHIN GROUP (ORDER BY ${turnSeconds}) AS p95_seconds
-FROM turns t ${turnJoin}
-GROUP BY c.agent ORDER BY mean_seconds DESC NULLS LAST, c.agent`,
-  sessions: `${sessions}, binned AS (
-  SELECT s.*, c.agent,
-    CASE WHEN minutes < 5 THEN 0 WHEN minutes < 15 THEN 5
-      WHEN minutes < 30 THEN 15 WHEN minutes < 60 THEN 30
-      WHEN minutes < 120 THEN 60 WHEN minutes < 240 THEN 120 ELSE 240 END AS bin_start,
-    CASE WHEN minutes < 5 THEN 5 WHEN minutes < 15 THEN 15
-      WHEN minutes < 30 THEN 30 WHEN minutes < 60 THEN 60
-      WHEN minutes < 120 THEN 120 WHEN minutes < 240 THEN 240 ELSE NULL END AS bin_end
-  FROM sessions s JOIN chats c ON c.source_id = s.source_id AND c.id = s.chat_id
-)
-SELECT bin_start, bin_end, agent, count(*) AS sessions
-FROM binned GROUP BY bin_start, bin_end, agent ORDER BY bin_start, agent`,
-  tools: `SELECT c.project, coalesce(t.tool_name, 'Unknown tool') AS tool_name,
-  count(*) AS calls, count(*) FILTER (WHERE ${measuredTool}) AS measured_calls,
-  avg(${toolMilliseconds})::double precision AS mean_ms,
-  percentile_cont(0.95) WITHIN GROUP (ORDER BY ${toolMilliseconds}) AS p95_ms
-FROM tool_calls t ${turnJoin}
-GROUP BY c.project, coalesce(t.tool_name, 'Unknown tool')
-ORDER BY mean_ms DESC NULLS LAST, c.project, tool_name`,
+const queries: Record<UsageQuestion, BuilderRequest> = {
+  usage: {
+    version: 1,
+    measures: [{ name: "prompts" }],
+    group_by: [
+      { kind: "time", field: "created_at", bucket: "day", timezone: "UTC", alias: "day" },
+      "agent",
+      "machine",
+    ],
+    order_by: [{ field: "day" }, { field: "agent" }, { field: "machine" }],
+  },
+  models: {
+    version: 1,
+    measures: [{ name: "model_messages", alias: "messages" }],
+    group_by: ["model", "agent", "missing_model"],
+    select: ["model", "agent", "messages", "missing_model"],
+    order_by: [
+      { field: "messages", direction: "desc" },
+      { field: "model" },
+      { field: "agent" },
+      { field: "missing_model" },
+    ],
+  },
+  responses: {
+    version: 1,
+    measures: [
+      { name: "responses" },
+      { name: "response_characters_mean", alias: "mean_characters" },
+    ],
+    group_by: ["agent"],
+    order_by: [{ field: "mean_characters", direction: "desc" }, { field: "agent" }],
+  },
+  turns: {
+    version: 1,
+    measures: [
+      { name: "turns" },
+      { name: "timed_turns" },
+      { name: "turn_duration_mean_seconds", alias: "mean_seconds" },
+      { name: "turn_duration_p95_seconds", alias: "p95_seconds" },
+    ],
+    group_by: ["agent"],
+    order_by: [{ field: "mean_seconds", direction: "desc" }, { field: "agent" }],
+  },
+  sessions: {
+    version: 1,
+    measures: [{ name: "sessions" }],
+    session: { idle_minutes: 30 },
+    group_by: [
+      {
+        kind: "duration",
+        field: "elapsed_minutes",
+        boundaries: [0, 5, 15, 30, 60, 120, 240],
+        alias: "bin",
+      },
+      "agent",
+    ],
+    order_by: [{ field: "bin_start" }, { field: "agent" }],
+  },
+  tools: {
+    version: 1,
+    measures: [
+      { name: "tool_calls", alias: "calls" },
+      { name: "measured_tool_calls", alias: "measured_calls" },
+      { name: "tool_duration_mean_ms", alias: "mean_ms" },
+      { name: "tool_duration_p95_ms", alias: "p95_ms" },
+    ],
+    group_by: ["project", "tool_name"],
+    order_by: [
+      { field: "mean_ms", direction: "desc" },
+      { field: "project" },
+      { field: "tool_name" },
+    ],
+  },
 };
 
-export function usageQuery(question: UsageQuestion, filters: InsightFilters): InsightQuery {
-  return {
-    ...scope(filters),
-    sql: `/* usage:${question} */\n${queries[question]}`,
-    parameters: {},
-  };
+export function usageQuery(question: UsageQuestion, filters: InsightFilters): BuilderRequest {
+  return { ...queries[question], ...scope(filters) };
 }
 
-export function usageEvidenceQuery(question: UsageQuestion, filters: InsightFilters): InsightQuery {
-  let prefix = "WITH";
-  let relation = "messages m";
-  let alias = "m";
-  let condition = "m.role = 'user' AND m.has_dialogue AND m.created_at IS NOT NULL";
-  let lastActivity = "m.created_at";
-  if (question === "models" || question === "responses")
-    condition = "m.role = 'assistant' AND m.has_dialogue";
-  if (question === "turns") {
-    relation = "turns t";
-    alias = "t";
-    condition = validTurn;
-    lastActivity = "t.updated_at";
-  }
-  if (question === "tools") {
-    relation =
-      "tool_calls t JOIN messages m ON m.source_id = t.source_id AND m.id = t.duration_message_id";
-    alias = "t";
-    condition = measuredTool;
-    lastActivity = "m.created_at";
-  }
-  if (question === "sessions") {
-    prefix = `${sessions},`;
-    relation = "sessions s";
-    alias = "s";
-    condition = "TRUE";
-    lastActivity = "s.ended_at";
-  }
+const evidenceMeasures: Record<UsageQuestion, string> = {
+  usage: "prompts",
+  models: "messages",
+  responses: "responses",
+  turns: "mean_seconds",
+  sessions: "sessions",
+  tools: "mean_ms",
+};
+
+export function usageEvidenceQuery(
+  question: UsageQuestion,
+  filters: InsightFilters,
+): BuilderRequest {
+  const query = queries[question];
+  const alias = evidenceMeasures[question];
   return {
+    version: 1,
     ...scope(filters),
-    sql: `/* usage-evidence:${question} */\n${prefix} matched AS (
-  SELECT ${alias}.source_id, ${alias}.chat_id,
-    count(*) AS units, max(${lastActivity}) AS last_activity
-  FROM ${relation}
-  WHERE ${condition}
-  GROUP BY ${alias}.source_id, ${alias}.chat_id
-  ORDER BY last_activity DESC NULLS LAST, ${alias}.source_id, ${alias}.chat_id
-  LIMIT ${usageEvidenceLimit}
-)
-SELECT c.source_id, c.id AS chat_id, c.node AS node_id,
-  c.title, c.agent, c.project, e.units, e.last_activity
-FROM matched e JOIN chats c ON c.source_id = e.source_id AND c.id = e.chat_id
-ORDER BY e.last_activity DESC NULLS LAST, c.source_id, c.id`,
-    parameters: {},
+    measures: query.measures.filter((measure) => (measure.alias ?? measure.name) === alias),
+    ...(query.session ? { session: query.session } : {}),
+    evidence: { limit: usageEvidenceLimit, measures: [alias] },
   };
 }
