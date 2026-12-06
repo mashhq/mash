@@ -6,9 +6,10 @@ Native query simplification has improved machine aggregates through the existing
 protected views and reduced turn-selection cost. The combined implementation has
 passed functional, browser, operational and bounded concurrent-load checks.
 The final load measurement records substantial tail latency under four readers.
-The user has reopened analytical-extension selection, including ParadeDB, and
-the implementation merge is held while that evaluation proceeds. Production
-cutover requires the source inventory and rollback procedure below.
+The user prioritizes a PostgreSQL HTAP deployment and has reopened
+analytical-extension selection. The implementation merge is held while that
+evaluation proceeds. Production cutover requires the source inventory and
+rollback procedure below.
 The user's December 5 requirement makes
 database-managed multi-table transactions mandatory.
 
@@ -43,10 +44,11 @@ and revision changes inside PostgreSQL transactions. The database supplies atomi
 commit, isolation, rollback and crash recovery. Client upload queues retain their
 delivery role, with each receipt committed alongside its canonical changes.
 
-The ClickHouse experiment exposed the cost of application-managed publication,
-pending-write journals, generation selection and delayed-write cleanup. That
-candidate has been retired under the transaction requirement. Its private
-benchmarks and prototype evidence remain available for architectural comparison.
+The earlier ClickHouse-owned canonical-store experiment exposed the cost of
+application-managed publication, pending-write journals, generation selection
+and delayed-write cleanup. That candidate has been retired under the transaction
+requirement. Its private benchmarks and prototype evidence support architectural
+comparison.
 
 `pg_duckdb` was the first extension evaluated. It can execute analytical reads
 over existing PostgreSQL tables using DuckDB's vectorized engine. Canonical data
@@ -70,19 +72,90 @@ capabilities. [Architecture](https://www.paradedb.com/docs/concepts/architecture
 [transaction guarantees](https://www.paradedb.com/docs/concepts/guarantees),
 [pinned release](https://github.com/paradedb/paradedb/releases/tag/v0.27.1)
 
-First verify atomic multi-table changes, rollback, repeatable-read visibility
-and protected-query authorization. Then compare a frozen real-month metadata
-projection with native PostgreSQL in the same instance, retaining exact answers
-and execution plans. Distinguish ordinary index scans, columnar aggregate
-execution and native planner fallback. Record the projection's limits before
-extending a successful candidate to the complete SDK catalogue and concurrent
-load test.
+The completed fixture passed its atomic multi-table, rollback, repeatable-read
+and protected-query authorization cases. Five protected month metadata queries
+took 605–1,351 ms median with ParadeDB and 276–489 ms with native PostgreSQL
+at matched 32 MiB workspace. Their plans retained PostgreSQL aggregation.
+Indexing a stored subagent boolean preserved results and left the limiting
+lower-join predicates in place. A separate actual aggregate-scan test reproduced
+incorrect `AVG(bigint)` values, including inputs `1,2,2`. Disabling aggregate
+pushdown restored native values. Further protected COUNT/SUM formulations remain
+untested. These results cover the pinned release and compact metadata fixture.
+[Aggregate precision issue](https://github.com/paradedb/paradedb/issues/7235)
 
 The broader review also covers current PostgreSQL columnar extensions and
 database-managed analytical mirrors. Evaluate their SQL coverage, transaction
 and freshness semantics, update/delete behavior, supported packages and recovery
 procedures against the same service requirements. Existing `pg_duckdb` results
 apply to their recorded version, layout and query shapes.
+
+TimescaleDB Hypercore 2.32.2 is the user's preferred active candidate. Its hybrid
+row and columnar storage supports PostgreSQL transactions and mutable compressed data.
+The bounded fixture uses a compact message-metadata projection inside the same
+database. The canonical heap schema stores identities, nullable provider
+timestamps and foreign keys. Projection writes and source revisions
+commit in the same PostgreSQL transaction. [Hypercore reference](https://www.tigerdata.com/docs/reference/timescaledb/hypercore)
+
+The month comparison used the same 443 chats and 436,367 messages as the ParadeDB
+fixture, with matching ordered source hashes. Its frozen interval runs from
+November 5 at 13:00 UTC through December 5 at 13:00 UTC, end exclusive. Hypercore
+passed exact-result, protected-authorization, commit, rollback and
+logical-forgetting checks. Ten alternating paired repetitions produced these
+query medians, with all 80 exact-result hashes matching. The selective projection
+retains indexed heap lookups for chat membership.
+
+| Query | Native PostgreSQL | Selective Hypercore projection |
+| --- | ---: | ---: |
+| Model counts | 265 ms | 165 ms |
+| Prompt counts joined to chats | 216 ms | 42 ms |
+| Day buckets | 301 ms | 282 ms |
+| Median dialogue length | 303 ms | 235 ms |
+
+These timings cover SQL execution and result transfer through the protected
+reader. The measured month was fully compressed. Model grouping produced one
+Unknown bucket because this frozen source lacks model attribution.
+
+A separate paired test left the latest seven days in rowstore, including 30,158
+older rows in the overlapping seven-day chunk. The month contained 367,558
+compressed rows and 68,809 rowstore rows. All 96 week/month comparisons matched
+exactly across six repetitions per query and storage layout. Its month medians
+were 262/194 ms for model counts, 100/50 ms for prompt counts, 390/288 ms for day
+buckets and 329/266 ms for median dialogue length, ordered heap/Hypercore. The
+corresponding Hypercore week medians were 52, 71, 74 and 56 ms over 38,651 messages.
+The week day-bucket query took 62 ms on the paired heap baseline.
+Use each run's paired heap measurement for comparison because native timings
+also varied between runs. The new native prompt plan uses a hash semi join where
+the earlier saved follow-up plan used a repeatedly scanned nested loop. The
+cause of that plan change is unresolved. This fixture measures the mixed storage
+layout after conversion. Automatic policy scheduling and concurrent conversion
+require separate operational checks.
+
+A bounded load test used four clients with two queries admitted concurrently and
+a synthetic 64-row writer targeting ten transactions per second. All 160 frozen
+query hashes and 160 separate committed-state checks passed. Observed throughput
+was 3.85 heap and 4.66 Hypercore requests per second, including the additional
+state-check overhead. Writer p95 was 12.32 and 12.64 ms respectively. Hypercore ran
+second and saw fewer block reads, so order and cache effects limit the throughput
+comparison. Both arms maintained the projection and therefore measured equal
+write work. Additional maintenance cost against the shipped heap-only writer
+still requires measurement.
+
+Full SDK requests, real text, turns/tools, long-chat replacement and recovery
+require verification. The projection adds duplicate metadata and maintenance
+work. The source review identifies one set-based insertion after turn/tool
+derivation in `finish_chat`, within the existing PostgreSQL transaction, as the
+smallest integration candidate. A foreign key to canonical chats could supply
+deletion cascades for replacement and forgetting. Compressed-chunk cascade
+behavior and every production mutation entry point require regression checks.
+
+Evaluate credible PostgreSQL HTAP layouts and query adaptations against exact
+answers, database-enforced authorization, ordinary transaction behavior and the
+complete analytical catalogue under concurrent ingestion. The user's December 6
+fallback is PostgreSQL plus PeerDB replication into ClickHouse, conditional on
+analytical extensions failing to deliver acceptable performance. PostgreSQL
+would retain canonical transactions in that design. Its asynchronous replica
+would require an explicit freshness and deletion-visibility contract. ClickHouse
+publishes a reference stack for this arrangement. [Reference stack](https://github.com/ClickHouse/postgres-clickhouse-stack)
 
 ### Completed pg_duckdb feasibility checkpoint
 
