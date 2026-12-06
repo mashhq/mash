@@ -39,6 +39,15 @@ describe("the demo answers in the shapes mash dash sends", () => {
     expect(body("/api/insights/status").available).toBe(true);
     expect(body("/api/insights/schema").tables.map((table) => table.name)).toContain("chats");
   });
+  it("explains where builder catalog discovery is available", async () => {
+    const response = await transport("/api/insights/builder/catalog", {});
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: {
+        message: "Builder catalog discovery is available in an installed Mash instance.",
+      },
+    });
+  });
   it("lists every chat, on more than one machine and agent", () => {
     const catalog = parseCatalog(body("/api/chats"));
     expect(catalog.localNode).toBe(localMachine);
