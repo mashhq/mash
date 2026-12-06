@@ -57,7 +57,7 @@ Description: Search your coding agents' past conversations
  chat histories locally. Search them from the browser dashboard, the
  terminal, or a connected agent.
  Also installs mash-server, the optional service for sharing an index between
- machines. Run "mash start", then "mash init", after installing.
+ machines. Run "mash services start", then "mash init", after installing.
  Run "mash dash" and open the address it prints to use the dashboard.
 CONTROL
   deb="mash-cli_${version}_${arch}.deb"

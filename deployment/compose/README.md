@@ -9,7 +9,7 @@ together.
 The starter configuration enables word search. You can connect the dashboard,
 CLI and agents to the same server.
 
-On the computer you work at, `mash start` sets up this same stack for you,
+On the computer you work at, `mash services start` sets up this same stack for you,
 with generated credentials, in `~/.mash/service`.
 [Run the Mash service](../../docs/local-search.md) Follow this guide to run
 the service on a server, to build it from source, or to operate it by hand.

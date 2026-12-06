@@ -6,7 +6,7 @@ so the computer needs [Docker](https://docs.docker.com/get-started/get-docker/)
 or Podman with Compose.
 
 ```sh
-mash start
+mash services start
 ```
 
 ```text
@@ -20,18 +20,18 @@ The first run writes the service's Compose files and freshly generated
 credentials to `~/.mash/service`, downloads about 4 GiB of images and waits
 until every container is healthy. The service answers on this computer only.
 `mash init` and `mash dash` then connect to it without asking for an address
-or a token. `mash start` is in releases after 0.4.0-rc.1.
+or a token. `mash services start` is in releases after 0.4.0-rc.1.
 
-Run `mash start` again whenever the service is stopped, and after upgrading
+Run `mash services start` again whenever the service is stopped, and after upgrading
 Mash: it moves the service to the release of the `mash` you run and keeps its
-credentials and history. `mash stop` stops the containers and keeps
+credentials and history. `mash services stop` stops the containers and keeps
 everything else. Mash prefers Docker and uses Podman when Docker is not
 running.
 
 ## Change the port
 
 If another program uses port 8787, set `MASH_PORT` in
-`~/.mash/service/.env` and run `mash start` again. Rerun `mash init` and
+`~/.mash/service/.env` and run `mash services start` again. Rerun `mash init` and
 review the service connection so this computer uses the new address.
 
 <span id="connect-this-computer"></span>
@@ -44,7 +44,7 @@ network. Run it on the computer or server that stays on with the
 computer its own machine identity and token.
 [Connect another computer](../deployment/compose/README.md#connect-another-computer)
 
-On a computer that uses a service running elsewhere, skip `mash start`. Set
+On a computer that uses a service running elsewhere, skip `mash services start`. Set
 the token's environment variable, run `mash init`, choose to connect to a
 service running elsewhere, and enter its address, group, machine ID and the
 variable's name. The result is this section of the configuration:
@@ -60,7 +60,7 @@ token_env = "MASH_NODE_TOKEN"
 ## Check or restart the service
 
 Check the client connection with `mash status` or `mash doctor`. The latter
-reports the cause and repair for a failed check. `mash start` brings a
+reports the cause and repair for a failed check. `mash services start` brings a
 stopped service back and waits until it is healthy.
 
 For the containers and their logs, run Compose in `~/.mash/service`, or in

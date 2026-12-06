@@ -18,19 +18,19 @@ Install [Docker](https://docs.docker.com/get-started/get-docker/) or Podman
 with Compose, then start the service on this computer.
 
 ```sh
-mash start
+mash services start
 ```
 
 The first run downloads about 4 GiB of images, generates the service's
 credentials and waits until Mash, PostgreSQL with TimescaleDB, Qdrant and the
 Insights runtime are healthy. It ends by naming the address the service
 answers at, which only this computer can reach. Setup connects to it without
-asking for an address or a token. `mash start` is in releases after
+asking for an address or a token. `mash services start` is in releases after
 0.4.0-rc.1; the installer's `--dashboard` and `--setup` options run it for
 you. [Run the Mash service](local-search.md)
 
 To use a service that runs on another computer or a private server instead,
-skip `mash start` and
+skip `mash services start` and
 [connect this computer to it](local-search.md#use-a-service-on-another-computer).
 
 Then [set up in your browser](#set-up-in-your-browser) or

@@ -18,6 +18,8 @@ mod dashboard;
 use dashboard::dash;
 mod models;
 use models::ModelsCommand;
+mod services;
+use services::ServicesCommand;
 mod response;
 pub(super) use response::{Response, asks_for_json};
 mod request;
@@ -550,8 +552,7 @@ mod tests {
                 "export",
                 "import",
                 "models",
-                "start",
-                "stop",
+                "services",
                 "uninstall",
                 "usage",
                 "mcp",

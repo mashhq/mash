@@ -93,9 +93,9 @@ try {
         $setupFixture = Join-Path $destination 'setup-fixture.cmd'
         @'
 @echo off
-if "%1 %2"=="start --help" if "%MASH_INSTALL_TEST_BEFORE_START%"=="1" (exit /b 2) else (exit /b 0)
+if "%1 %2 %3"=="services start --help" if "%MASH_INSTALL_TEST_BEFORE_START%"=="1" (exit /b 2) else (exit /b 0)
 echo %*>>"%MASH_INSTALL_TEST_STEPS%"
-if "%MASH_INSTALL_TEST_QDRANT_FAIL%"=="1" if "%1"=="start" exit /b 7
+if "%MASH_INSTALL_TEST_QDRANT_FAIL%"=="1" if "%1"=="services" exit /b 7
 if "%MASH_INSTALL_TEST_DASH_FAIL%"=="1" if "%1"=="dash" exit /b 11
 echo ran %*
 '@ | Set-Content -LiteralPath $setupFixture -Encoding Ascii
@@ -103,12 +103,12 @@ echo ran %*
         $setupFixture = Join-Path $destination 'setup-fixture'
         @'
 #!/bin/sh
-if [ "$*" = 'start --help' ]; then
+if [ "$*" = 'services start --help' ]; then
     [ "${MASH_INSTALL_TEST_BEFORE_START:-0}" = 1 ] && exit 2
     exit 0
 fi
 printf '%s\n' "$*" >> "$MASH_INSTALL_TEST_STEPS"
-if [ "${MASH_INSTALL_TEST_QDRANT_FAIL:-0}" = 1 ] && [ "$1" = start ]; then exit 7; fi
+if [ "${MASH_INSTALL_TEST_QDRANT_FAIL:-0}" = 1 ] && [ "$1" = services ]; then exit 7; fi
 if [ "${MASH_INSTALL_TEST_DASH_FAIL:-0}" = 1 ] && [ "$1" = dash ]; then exit 11; fi
 printf 'ran %s\n' "$*"
 '@ | Set-Content -LiteralPath $setupFixture -Encoding Ascii
@@ -116,29 +116,29 @@ printf 'ran %s\n' "$*"
     }
     $output = @(Start-MashSetup -Executable $setupFixture 6>$null)
     Assert-Equal ($output -join ',') 'ran init' 'only the wizard writes to output'
-    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'start,init' 'setup order'
+    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'services start,init' 'setup order'
     Remove-Item -LiteralPath $setupSteps
     $env:MASH_INSTALL_TEST_QDRANT_FAIL = '1'
     Assert-Fails { Start-MashSetup -Executable $setupFixture 6>$null } 'could not start its service'
-    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'start' 'failed search service stops setup'
+    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'services start' 'failed search service stops setup'
     Remove-Item Env:MASH_INSTALL_TEST_QDRANT_FAIL
     Remove-Item -LiteralPath $setupSteps
     Start-MashSetup -Executable $setupFixture 6>$null | Out-Null
-    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'start,init' 'setup succeeds on retry'
+    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'services start,init' 'setup succeeds on retry'
 
     Remove-Item -LiteralPath $setupSteps
     $output = @(Start-MashSetup -Executable $setupFixture -Dashboard 6>$null)
     Assert-Equal ($output -join ',') 'ran dash' 'only the dashboard writes to output'
-    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'start,dash' 'browser setup skips the terminal wizard'
+    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'services start,dash' 'browser setup skips the terminal wizard'
     Remove-Item -LiteralPath $setupSteps
     $env:MASH_INSTALL_TEST_QDRANT_FAIL = '1'
     Assert-Fails { Start-MashSetup -Executable $setupFixture -Dashboard 6>$null } 'could not start its service'
-    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'start' 'failed search service stops browser setup'
+    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'services start' 'failed search service stops browser setup'
     Remove-Item Env:MASH_INSTALL_TEST_QDRANT_FAIL
     $env:MASH_INSTALL_TEST_DASH_FAIL = '1'
     Assert-Fails { Start-MashSetup -Executable $setupFixture -Dashboard 6>$null } 'dashboard exited with an error'
     Remove-Item Env:MASH_INSTALL_TEST_DASH_FAIL
-    # A release from before `mash start` is set up the way it expects.
+    # A release from before `mash services start` is set up the way it expects.
     Remove-Item -LiteralPath $setupSteps
     $env:MASH_INSTALL_TEST_BEFORE_START = '1'
     Start-MashSetup -Executable $setupFixture -Dashboard 6>$null | Out-Null
@@ -147,7 +147,7 @@ printf 'ran %s\n' "$*"
     Assert-Fails { Install-Mash -Directory $destination -Setup -Dashboard } 'Choose -Dashboard'
     Remove-Item -LiteralPath $setupSteps
     Start-MashSetup -Executable $setupFixture -Dashboard 6>$null | Out-Null
-    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'start,dash' 'browser setup succeeds on retry'
+    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'services start,dash' 'browser setup succeeds on retry'
 
     if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected) {
         $downloadsBefore = $script:requests.Count

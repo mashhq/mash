@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use super::InitPlan;
 use crate::AppError;
 
-/// `local` is the service `mash start` runs on this computer, when it has
+/// `local` is the service `mash services start` runs on this computer, when it has
 /// set one up: a first configuration written without a plan connects to it.
 pub(super) fn write_configuration(
     path: &Path,

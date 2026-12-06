@@ -47,7 +47,7 @@ fn a_report_is_unhealthy_only_when_it_holds_a_problem() {
     assert!(text.contains("[problem] search-service: down"));
 }
 
-/// A stopped service that `mash start` set up here is repaired by starting
+/// A stopped service that `mash services start` set up here is repaired by starting
 /// it; one that runs elsewhere is not this computer's to start.
 #[test]
 fn a_stopped_service_started_here_is_repaired_with_mash_start() {
@@ -57,12 +57,12 @@ fn a_stopped_service_started_here_is_repaired_with_mash_start() {
     let repair = |server, local| connection(server, local).repair.unwrap();
     assert_eq!(
         repair(Some(&here), Some(local.api_url.as_str())),
-        "mash start"
+        "mash services start"
     );
     assert!(repair(Some(&here), None).starts_with("Check the service address"));
     assert!(
         repair(Some(&here), Some("http://127.0.0.1:9999")).starts_with("Check the service address")
     );
-    assert_eq!(repair(None, None), "mash start, then mash init");
+    assert_eq!(repair(None, None), "mash services start, then mash init");
     assert_eq!(repair(None, Some(local.api_url.as_str())), "mash init");
 }

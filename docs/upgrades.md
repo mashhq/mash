@@ -133,8 +133,8 @@ Mash service and every client to compatible releases. A portable export covers
 the configured machine, so export each machine separately or back up the
 PostgreSQL database for a complete service backup.
 
-For a service that `mash start` set up, upgrade the `mash` command and run
-`mash start` again: it moves the service to that release and keeps its
+For a service that `mash services start` set up, upgrade the `mash` command and run
+`mash services start` again: it moves the service to that release and keeps its
 credentials and history.
 
 Preserve the Mash state volume, which holds enrollment and administrative

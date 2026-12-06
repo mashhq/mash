@@ -230,7 +230,7 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
     Response::new(findings)
 }
 
-/// `local` is the address of the service `mash start` set up on this
+/// `local` is the address of the service `mash services start` set up on this
 /// computer, when it has: that one is repaired by starting it again.
 fn connection(server: Option<&crate::config::ServerConnection>, local: Option<&str>) -> Finding {
     let Some(server) = server else {
@@ -242,7 +242,7 @@ fn connection(server: Option<&crate::config::ServerConnection>, local: Option<&s
         .repair(if local.is_some() {
             "mash init"
         } else {
-            "mash start, then mash init"
+            "mash services start, then mash init"
         });
     };
     match server.state {
@@ -257,7 +257,7 @@ fn connection(server: Option<&crate::config::ServerConnection>, local: Option<&s
                 format!("Mash service is unavailable at {}.", server.url),
             )
             .repair(if local == Some(server.url.as_str()) {
-                "mash start"
+                "mash services start"
             } else {
                 "Check the service address, credentials and network, then run mash doctor again."
             });
