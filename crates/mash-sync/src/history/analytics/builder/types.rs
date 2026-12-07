@@ -13,6 +13,19 @@ pub enum Grain {
     Sessions,
 }
 
+impl Grain {
+    /// The name requests and the catalogue use.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Chats => "chats",
+            Self::Messages => "messages",
+            Self::Turns => "turns",
+            Self::ToolCalls => "tool_calls",
+            Self::Sessions => "sessions",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "AnalyticsBuilderRequest")]
@@ -88,12 +101,29 @@ pub struct Aggregate {
     pub filter: Option<Filter>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(rename = "AnalyticsBuilderDimension")]
 pub enum Dimension {
     Field(String),
     Computed(ComputedDimension),
+}
+
+/// Read by shape so that a mistake inside a computed dimension is reported
+/// as that mistake instead of "matched no variant".
+impl<'de> Deserialize<'de> for Dimension {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        match serde_json::Value::deserialize(deserializer)? {
+            serde_json::Value::String(field) => Ok(Self::Field(field)),
+            value @ serde_json::Value::Object(_) => ComputedDimension::deserialize(value)
+                .map(Self::Computed)
+                .map_err(D::Error::custom),
+            _ => Err(D::Error::custom(
+                "a dimension is a field name or an object whose kind is time or duration",
+            )),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

@@ -124,7 +124,9 @@ keys. Each measure or aggregate can have its own `where` predicate.
 `in` or `not_in` and a list of scalar values. `NullCheck` accepts `is_null` or
 `is_not_null`. `Contains(field="dialogue_text", value="literal text")` performs literal
 substring matching, with `case_sensitive=True` available. Compose these predicates
-with `all_of`, `any_of` and `negate`.
+with `all_of`, `any_of` and `negate`. A comparison never matches a row whose field
+is missing: `ne`, `not_in` and `negate` leave those rows out too, so add
+`any_of(..., NullCheck(op="is_null", field=...))` to keep them.
 
 `.having(predicate)` filters aggregate aliases. `.ratio` divides two aggregate
 aliases and returns null for a zero denominator. For a percentage of all groups,

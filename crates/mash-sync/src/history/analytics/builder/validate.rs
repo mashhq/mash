@@ -38,10 +38,7 @@ pub(super) fn request(request: &Request) -> Result<Grain, AppError> {
     for measure in &request.measures {
         let definition = measures::definition(&measure.name)?;
         if grain.is_some_and(|grain| grain != definition.grain) {
-            return Err(AppError::usage(format!(
-                "measure {} has {:?} grain and cannot share this result with {grain:?}; request separate results",
-                measure.name, definition.grain
-            )));
+            return Err(mixed_grains(request));
         }
         grain = Some(definition.grain);
     }
@@ -89,6 +86,42 @@ pub(super) fn request(request: &Request) -> Result<Grain, AppError> {
         arithmetic(&calculation.expression, 0, &mut remaining)?;
     }
     Ok(grain)
+}
+
+/// Names every requested measure under its grain, so the caller can see which
+/// of them fit in one result.
+fn mixed_grains(request: &Request) -> AppError {
+    let mut groups: Vec<(Grain, Vec<&str>)> = Vec::new();
+    for measure in &request.measures {
+        let Ok(definition) = measures::definition(&measure.name) else {
+            continue;
+        };
+        match groups
+            .iter_mut()
+            .find(|(grain, _)| *grain == definition.grain)
+        {
+            Some((_, names)) if names.contains(&measure.name.as_str()) => {}
+            Some((_, names)) => names.push(&measure.name),
+            None => groups.push((definition.grain, vec![&measure.name])),
+        }
+    }
+    let declared = request
+        .grain
+        .filter(|declared| groups.iter().any(|(grain, _)| grain != declared));
+    let groups = groups
+        .iter()
+        .map(|(grain, names)| format!("{} ({} grain)", names.join(", "), grain.name()))
+        .collect::<Vec<_>>()
+        .join("; ");
+    AppError::usage(match declared {
+        Some(grain) => format!(
+            "the request declares {} grain, which does not fit its measures: {groups}. Omit grain, and request measures of different grains separately",
+            grain.name()
+        ),
+        None => format!(
+            "measures of different grains cannot share one result: {groups}. Request each group separately"
+        ),
+    })
 }
 
 pub(super) fn alias(alias: &str) -> Result<(), AppError> {

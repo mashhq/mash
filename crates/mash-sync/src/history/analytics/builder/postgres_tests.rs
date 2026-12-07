@@ -154,3 +154,61 @@ async fn postgres_analytics_builder_population_ratio_evidence_and_scoping() {
     store.retire(&peer).await.unwrap();
     store.retire(&identity).await.unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_analytics_builder_time_zones_agree_with_the_database() {
+    use sqlx::Connection;
+    let (store, identity) = fixture().await;
+    let nodes = [identity.node_id.clone()];
+    let bucketed = |timezone: &str| {
+        request(json!({
+            "version": 1, "measures": [{"name": "prompts"}], "group_by": [
+                {"kind":"time","field":"created_at","bucket":"day","timezone":timezone,"alias":"day"}
+            ]
+        }))
+    };
+    let error = store
+        .analyze_builder(&identity, &nodes, bucketed("Mars/Olympus"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.error.kind, crate::ErrorKind::Usage);
+    assert!(
+        error
+            .error
+            .message
+            .starts_with("unknown time zone \"Mars/Olympus\"")
+    );
+    // Every zone the bundled list accepts must be one the database knows,
+    // or an accepted request would fail there instead.
+    let mut connection =
+        sqlx::PgConnection::connect(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+            .await
+            .unwrap();
+    let known: std::collections::BTreeSet<String> =
+        sqlx::query_scalar("SELECT lower(name) FROM pg_timezone_names")
+            .fetch_all(&mut connection)
+            .await
+            .unwrap()
+            .into_iter()
+            .collect();
+    let unknown = jiff::tz::db()
+        .available()
+        .map(|name| name.as_str().to_owned())
+        .filter(|name| !known.contains(&name.to_lowercase()))
+        .collect::<Vec<_>>();
+    assert!(unknown.is_empty(), "{unknown:?}");
+    for zone in [
+        "UTC",
+        "europe/berlin",
+        "America/Argentina/Buenos_Aires",
+        "Etc/GMT+3",
+    ] {
+        let response = store
+            .analyze_builder(&identity, &nodes, bucketed(zone))
+            .await
+            .unwrap();
+        assert_eq!(response.result.rows.len(), 1, "{zone}");
+    }
+    store.retire(&identity).await.unwrap();
+}

@@ -263,7 +263,8 @@ pub(super) fn definition(name: &str, grain: Grain) -> Result<FieldDefinition, Ap
         .find(|field| field.name == name && field.grains.contains(&grain))
         .ok_or_else(|| {
             AppError::usage(format!(
-                "field {name:?} is unavailable for {grain:?}; available fields: {}",
+                "field {name:?} is unavailable at {} grain; available fields: {}",
+                grain.name(),
                 definitions()
                     .into_iter()
                     .filter(|field| field.grains.contains(&grain))
