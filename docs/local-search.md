@@ -20,7 +20,7 @@ The first run writes the service's Compose files and freshly generated
 credentials to `~/.mash/service`, downloads about 4 GiB of images and waits
 until every container is healthy. The service answers on this computer only.
 `mash init` and `mash dash` then connect to it without asking for an address
-or a token. `mash services start` is in releases after 0.4.0-rc.1.
+or a token.
 
 Run `mash services start` again whenever the service is stopped, and after upgrading
 Mash: it moves the service to the release of the `mash` you run and keeps its
