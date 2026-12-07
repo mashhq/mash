@@ -4,6 +4,9 @@ use ancestry::Ancestry;
 use std::collections::{HashMap, HashSet};
 
 mod ancestry;
+#[cfg(test)]
+mod tests;
+mod turns;
 mod types;
 pub use types::{DurationStatus, PairingStatus, ToolCall};
 
@@ -15,6 +18,8 @@ pub struct Entry {
     pub turn_id: Option<String>,
     pub ordinal: i64,
     pub parent: Option<String>,
+    /// The message's recorded time in epoch milliseconds.
+    pub created_at: Option<i64>,
     pub activity: crate::tools::Activity,
     pub kind: Option<String>,
 }
@@ -41,6 +46,7 @@ pub fn rows(
     tree_chats: &HashSet<String>,
 ) -> Result<Vec<ToolCall>, AppError> {
     let ancestry = Ancestry::new(entries, tree_chats)?;
+    let turns = turns::enclosing(entries);
     let mut groups = HashMap::<(&str, &str), Group>::new();
     let mut calls = Vec::new();
     let mut results = Vec::new();
@@ -98,7 +104,7 @@ pub fn rows(
         } else {
             PairingStatus::CallOnly
         };
-        output.push(row(source, entries, Some(*call), result, status));
+        output.push(row(source, entries, &turns, Some(*call), result, status));
     }
     for (index, result) in results
         .iter()
@@ -110,7 +116,7 @@ pub fn rows(
         } else {
             PairingStatus::ResultOnly
         };
-        output.push(row(source, entries, None, Some(*result), status));
+        output.push(row(source, entries, &turns, None, Some(*result), status));
     }
     output.sort_by(|left, right| left.id.cmp(&right.id));
     Ok(output)
@@ -171,6 +177,7 @@ fn pair(
 fn row(
     source: &str,
     entries: &[Entry],
+    turns: &[Option<usize>],
     call: Option<Endpoint>,
     result: Option<Endpoint>,
     pairing_status: PairingStatus,
@@ -189,7 +196,7 @@ fn row(
             endpoint.item
         ),
         chat_id: entry.chat_id.clone(),
-        turn_id: entry.turn_id.clone(),
+        turn_id: turns[endpoint.entry].and_then(|member| entries[member].turn_id.clone()),
         call_id: called
             .and_then(|call| call.call_id.clone())
             .or_else(|| returned.and_then(|result| result.call_id.clone())),
@@ -209,5 +216,13 @@ fn row(
         result_execution: returned.and_then(|result| result.execution.clone()),
     };
     row.measure();
+    // One provider item carrying both endpoints has no interval between them.
+    let returned_at = result
+        .filter(|result| call.is_some_and(|call| call.entry != result.entry))
+        .and_then(|result| entries[result.entry].created_at);
+    row.estimate(
+        call.and_then(|call| entries[call.entry].created_at),
+        returned_at,
+    );
     row
 }

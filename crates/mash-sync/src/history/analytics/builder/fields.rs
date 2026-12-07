@@ -80,7 +80,7 @@ pub(super) fn definitions() -> Vec<FieldDefinition> {
             Timestamp,
             &[Chats, ToolCalls, Sessions],
             "instant",
-            "Recorded chat/tool start or selected-window session first event.",
+            "Chat start, tool start (the calling message's time where none was recorded) or selected-window session first event.",
         ),
         (
             "updated_at",
@@ -193,7 +193,7 @@ pub(super) fn definitions() -> Vec<FieldDefinition> {
             Text,
             &[ToolCalls],
             "status",
-            "Measured, missing or ambiguous duration coverage.",
+            "Measured, derived, missing or ambiguous duration coverage.",
         ),
         (
             "pairing_status",
@@ -210,11 +210,18 @@ pub(super) fn definitions() -> Vec<FieldDefinition> {
             "Measured unambiguous tool duration. Other rows are NULL.",
         ),
         (
+            "derived_duration_ms",
+            Number,
+            &[ToolCalls],
+            "milliseconds",
+            "Tool duration estimated from the call and result message times where none was recorded. Other rows are NULL.",
+        ),
+        (
             "completed_at",
             Timestamp,
             &[ToolCalls],
             "instant",
-            "Nullable recorded tool completion time.",
+            "Tool completion time: recorded, or the result message's time for a derived duration.",
         ),
         (
             "session_number",
@@ -297,6 +304,12 @@ pub(super) fn expression(name: &str, grain: Grain) -> Result<Expr, AppError> {
         "duration_ms" => Expr::case(measured_tool(), Expr::col(("r", "duration_ms")))
             .finally(Expr::cust("NULL"))
             .into(),
+        "derived_duration_ms" => Expr::case(
+            Expr::col(("r", "duration_status")).eq("derived"),
+            Expr::col(("r", "duration_ms")),
+        )
+        .finally(Expr::cust("NULL"))
+        .into(),
         _ => Expr::col(("r", name.to_owned())),
     };
     Ok(expr)

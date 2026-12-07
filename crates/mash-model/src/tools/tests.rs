@@ -88,4 +88,8 @@ fn execution_boundaries_are_validated_without_inventing_negative_durations() {
     assert!(invalid.validate().is_err());
     invalid.duration_source = None;
     assert!(invalid.validate().is_err());
+    // Mash's own estimate is never a recorded execution measurement.
+    let mut estimated = Execution::provider(None, Some(25));
+    estimated.duration_source = Some(DurationSource::MessageBoundaries);
+    assert!(estimated.validate().is_err());
 }

@@ -27,6 +27,20 @@ in `history/tests/chat_parent_index.rs` checks rollback of a failed attempt, the
 unchanged chat listing, `MSH01` on a retained marker-19 connection and a guarded
 write by the current build.
 
+Schema 20 to 21 (`21_derived_tool_durations.sql`) is another instance of
+`RuntimeMigrationViewUpdate` with no configuration of its own. After the same
+first lock on machines it widens two `CHECK` constraints on
+`mash.tool_activity` in place of the view replacement and installs the
+literal-21 guard in that transaction. It rewrites no row. The current writer
+stores `derived` durations that schema 20 refuses, which is a derivation
+inside the existing chat transaction and adds no interleaving: ordering,
+admission and the guard are unchanged, so the model is unchanged.
+`postgres_tool_duration_migration_preserves_rows_and_fences_schema20_writers`
+in `history/tests/tool_duration_migration.rs` checks that schema 20 refuses the
+new vocabulary, rollback of a failed attempt, unchanged history and tool rows,
+`MSH01` on a retained marker-20 connection and a guarded write by the current
+build.
+
 ## Source mapping
 
 Paths beginning `history` are relative to `crates/mash-sync/src/`.
@@ -38,7 +52,7 @@ Paths beginning `history` are relative to `crates/mash-sync/src/`.
 | `AcquireTable` | `SELECT ... FROM mash.machines ... FOR UPDATE` acquires the machine-table lock before machine-row admission. |
 | `Admit` | The same query obtains the machine row lock. Its transaction retains the table and row locks. |
 | `Stage` | Earlier writes within a canonical mutation remain transaction-local. A memory or receipt operation can touch other relations before its final guarded machine update. |
-| `GuardedStatement` | `mash.require_current_writer` compares the session marker with the installed build's literal schema. Migration 18 installs `18`. Migrations 19 and 20 replace it with their own versions. Its statement triggers cover INSERT, UPDATE, DELETE and TRUNCATE on machines, chats and messages. A mismatch raises `MSH01`. |
+| `GuardedStatement` | `mash.require_current_writer` compares the session marker with the installed build's literal schema. Migration 18 installs `18`. Migrations 19, 20 and 21 replace it with their own versions. Its statement triggers cover INSERT, UPDATE, DELETE and TRUNCATE on machines, chats and messages. A mismatch raises `MSH01`. |
 | `Commit` | The native transaction commits canonical changes, applicable receipts and revisions together. Schema-17 writers have no projection. Schema-18 and schema-19 writers maintain it in that same transaction. |
 | `Rollback` | A database error, cancellation or connection closure discards uncommitted changes and releases its locks. |
 | `RequestMigration`, `AcquireMigration` | The first statements of `18_message_analytics.sql` and `19_analytics_payload_lookup.sql` request `EXCLUSIVE` on machines and wait for existing conflicting holders. |

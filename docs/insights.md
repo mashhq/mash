@@ -411,7 +411,13 @@ are maintained when history changes, so these aggregates can read compact
 metadata without decompressing every response. Queries that inspect the words
 themselves still read the selected dialogue text.
 
-`duration_status` identifies measured, missing and ambiguous tool runtimes.
+`duration_status` identifies measured, derived, missing and ambiguous tool
+runtimes. `measured` is a runtime the agent recorded. `derived` is an estimate
+from the timestamps of the call's and the result's messages, for agents such
+as Claude Code that record none: it has `duration_source` `message_boundaries`
+and is an upper bound that includes any wait between the two messages, such as
+a permission prompt. The measured tool measures and duration aggregates leave
+derived durations out; the `derived_duration_ms` field reads them.
 `pairing_status` describes whether the selected history contains a matched call
 and result, one endpoint, or an ambiguous match. Result-only activities have
 unknown tool names. Scope boundaries can leave one endpoint outside the selection.

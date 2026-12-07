@@ -7,6 +7,8 @@ mod builder_execution;
 mod continuity_tests;
 mod dataset;
 pub mod declarative;
+#[cfg(test)]
+mod derived_duration_tests;
 mod execution;
 #[cfg(test)]
 mod hypercore_tests;

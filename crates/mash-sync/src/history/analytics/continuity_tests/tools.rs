@@ -20,6 +20,7 @@ fn entry(id: &str, parent: Option<&str>, activity: Activity) -> Entry {
         turn_id: None,
         ordinal: 0,
         parent: parent.map(str::to_owned),
+        created_at: None,
         activity,
         kind: None,
     }
