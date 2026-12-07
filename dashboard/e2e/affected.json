@@ -72,7 +72,7 @@
     "quick": ["src/components/QuickSearch.svelte"],
     "records": ["src/components/RecordsView.svelte"],
     "record": ["src/components/RecordView.svelte"],
-    "chat": ["src/components/TranscriptView.svelte"],
+    "chat": ["src/components/TranscriptView.svelte", "src/components/ChatTracePage.svelte"],
     "missing": ["src/components/Missing.svelte"],
     "assistant": ["src/components/Mashy.svelte"],
     "sign-in": ["src/components/SignIn.svelte"]
@@ -151,6 +151,7 @@
     ],
     "subagents.spec.ts": ["search", "chat"],
     "theme.spec.ts": ["overview", "settings"],
+    "trace.spec.ts": ["chat"],
     "theme-quality.spec.ts": ["insights"],
     "theme-clusters.spec.ts": ["insights"],
     "theme-cluster-scale.spec.ts": ["insights"],

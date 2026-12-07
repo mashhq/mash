@@ -11,6 +11,7 @@ import {
   recordsHref,
   searchHref,
   settingsHref,
+  traceHref,
 } from "./route.svelte";
 
 // What the Raycast extension needs from Mash, read as a file because it
@@ -75,6 +76,21 @@ describe("routes", () => {
         message: "message/2",
       });
     }
+  });
+  it("opens a chat's trace at its own address and returns to the message being read", () => {
+    expect(parseRoute(traceHref("a b/c?d", "machine & one", "message/2"))).toEqual({
+      page: "chat",
+      id: "a b/c?d",
+      node: "machine & one",
+      message: "message/2",
+      trace: true,
+    });
+    expect(parseRoute("#/chat/chat?node=local&view=other")).toEqual({
+      page: "chat",
+      id: "chat",
+      node: "local",
+      message: "",
+    });
   });
   it("retains machine identity through an earlier shared link", () => {
     expect(parseRoute("#/chat/chat?node=local&message=source&shared=true")).toEqual({

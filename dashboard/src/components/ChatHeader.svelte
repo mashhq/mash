@@ -21,6 +21,7 @@ import { shareLink } from "../lib/shareLink";
 import type { ChatSummary } from "../lib/types";
 import AgentMark from "./AgentMark.svelte";
 import ChatPhoneBar from "./ChatPhoneBar.svelte";
+import ChatViewSwitch from "./ChatViewSwitch.svelte";
 import OpenInAgent from "./OpenInAgent.svelte";
 import SubagentOrigin from "./SubagentOrigin.svelte";
 import SubagentState from "./SubagentState.svelte";
@@ -31,6 +32,8 @@ import SubagentState from "./SubagentState.svelte";
 // the way back and a menu, and two wide buttons follow the title.
 let {
   id,
+  node,
+  message,
   href,
   chat,
   all,
@@ -49,6 +52,9 @@ let {
   onnotice,
 }: {
   id: string;
+  /** The machine and the message being read, which the trace returns to. */
+  node: string;
+  message: string;
   /** The chat's own address in the dashboard, which Copy link shares. */
   href: string;
   chat: ChatSummary | undefined;
@@ -134,6 +140,7 @@ const age = $derived.by(() => {
     </div>
     {/if}
   </div>
+  <div class="ch-view"><ChatViewSwitch {id} {node} {message} view="chat" /></div>
 </header>
 
 <style>
@@ -143,6 +150,9 @@ const age = $derived.by(() => {
     gap: 12px;
     padding: 20px 32px 18px;
     border-bottom: var(--border-divider);
+  }
+  .ch-view {
+    display: flex;
   }
   .ch-top {
     display: flex;

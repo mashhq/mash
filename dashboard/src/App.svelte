@@ -6,6 +6,7 @@ import Icon from "$lib/components/Icon.svelte";
 import AgentMark from "./components/AgentMark.svelte";
 import BrowseDetail from "./components/BrowseDetail.svelte";
 import BrowseTiles from "./components/BrowseTiles.svelte";
+import ChatTracePage from "./components/ChatTracePage.svelte";
 import Console from "./components/Console.svelte";
 import ContextMenu from "./components/ContextMenu.svelte";
 import Fleet from "./components/Fleet.svelte";
@@ -271,7 +272,8 @@ function skip(event: MouseEvent): void {
       {:else if route.page === "record"}
         {#key JSON.stringify([route.id, route.node])}<RecordView id={route.id} node={route.node} back={route.back} />{/key}
       {:else if route.page === "chat"}
-        <TranscriptView id={route.id} node={route.node} messageId={route.message} />
+        {#if route.trace}<ChatTracePage id={route.id} node={route.node} messageId={route.message} />
+        {:else}<TranscriptView id={route.id} node={route.node} messageId={route.message} />{/if}
       {:else}
         <Missing />
       {/if}
