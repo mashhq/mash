@@ -58,6 +58,7 @@ function calls(chat: DemoChat, now: number): Scalar[][] {
           [
             `${chat.id}-tool-${position}`,
             message.call.name,
+            null,
             `${chat.id}-call-${position}`,
             "completed",
             `${chat.id}-${position}`,
@@ -88,6 +89,7 @@ const shapes = {
     names: [
       "id",
       "tool_name",
+      "tool_kind",
       "call_id",
       "status",
       "message_id",

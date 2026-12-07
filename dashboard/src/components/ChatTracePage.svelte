@@ -37,7 +37,7 @@ const read = createQuery(() => ({
       runInsight(queries.calls, signal),
     ]);
     return {
-      trace: buildTrace(parseTurns(turns), parseCalls(calls)),
+      trace: buildTrace(parseTurns(turns), parseCalls(calls), calls.truncated),
       truncated: turns.truncated || calls.truncated,
     };
   },
@@ -67,7 +67,7 @@ $effect(() => {
   <QueryError title="Couldn’t load this chat’s trace" query={read} />
   {#if read.data}
     <ChatTrace trace={read.data.trace} truncated={read.data.truncated} {subagents} messageHref={(message) => chatHref(id, node, message)} />
-    <p class="meta tp-f">A turn lasts from its first to its last recorded message. A tool call’s runtime is shown only where the agent recorded one; Mash never estimates it from the gaps between messages.</p>
+    <p class="meta tp-f">A turn lasts from its first recorded message to its last message or tool call. A tool call’s runtime is shown only where the agent recorded one; Mash never estimates it from the gaps between messages.</p>
   {/if}
 </div>
 

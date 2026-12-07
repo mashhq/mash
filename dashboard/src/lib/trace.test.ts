@@ -116,6 +116,39 @@ describe("a chat's trace", () => {
     expect(buildTrace([], []).turns).toEqual([]);
   });
 
+  it("lasts a turn through tool calls made after its last message, up to the next turn", () => {
+    // Turns hold only what was said: the first ends in tool calls, the second
+    // is a prompt alone, and its last call is stamped after the third began.
+    const trace = buildTrace(
+      [turn(0, 0, 10_000), turn(10, 100_000, 100_000), turn(20, 130_000, 140_000)],
+      [
+        call(2, "Bash", 30_000, 5000),
+        call(4, "Bash", 50_000),
+        call(12, "Read", 110_000),
+        call(14, "Bash", 128_000, 9000),
+      ],
+    );
+    expect(trace.turns.map((entry) => entry.durationMs)).toEqual([50_000, 30_000, 10_000]);
+    expect(trace.totals).toMatchObject({ turnMs: 90_000, spanMs: 140_000, toolMs: 14_000 });
+    expect(timeShares(trace.totals)?.between).toBe(50_000);
+  });
+
+  it("leaves out the turns after a read of calls that was cut short", () => {
+    const turns = [turn(0, 0, 1000), turn(10, 2000, 3000), turn(20, 4000, 5000)];
+    const calls = [call(2, "Bash", 100, 50), call(12, "Bash", 2100, 50)];
+    // The third turn's calls were not read: it is not shown as having none.
+    const cut = buildTrace(turns, calls, true);
+    expect(cut.turns.map((entry) => entry.id)).toEqual(["turn-0", "turn-10"]);
+    expect(cut.totals.spanMs).toBe(3000);
+    expect(buildTrace(turns, calls).turns).toHaveLength(3);
+    expect(buildTrace(turns, [], true).turns).toHaveLength(3);
+  });
+
+  it("knows a chat of one moment from one with no timestamps", () => {
+    expect(buildTrace([turn(0, 5000, 5000)], []).totals.spanMs).toBe(0);
+    expect(buildTrace([turn(0)], []).totals.spanMs).toBeUndefined();
+  });
+
   it("draws a measured call inside its turn's window", () => {
     const trace = buildTrace(
       [turn(0, 1000, 11_000)],

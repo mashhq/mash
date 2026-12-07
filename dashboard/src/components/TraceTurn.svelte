@@ -3,6 +3,7 @@ import ArrowBendDownRightIcon from "phosphor-svelte/lib/ArrowBendDownRightIcon";
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import GitBranchIcon from "phosphor-svelte/lib/GitBranchIcon";
 import RepeatIcon from "phosphor-svelte/lib/RepeatIcon";
+import { untrack } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
 import { plainTitle } from "../lib/markdown";
 import { traceHref } from "../lib/route.svelte";
@@ -37,6 +38,10 @@ let {
   messageHref: (messageId: string) => string;
 } = $props();
 
+// A long chat holds thousands of calls: a folded turn or loop draws its rows
+// only once it is opened.
+let shown = $state(untrack(() => turn.rows.length <= 12));
+const opened = $state<Record<string, boolean>>({});
 const window = $derived(turnWindow(turn));
 const width = $derived(
   turn.durationMs !== undefined && longestMs > 0
@@ -94,26 +99,26 @@ function total(of: readonly CallRow[]): string {
     <div class="tr-v" class:unk={turn.durationMs === undefined}>{turn.durationMs === undefined ? "unknown" : durationLabel(turn.durationMs)}</div>
   </div>
   {#if turn.calls.length}
-    <details class="tt-c" open={turn.rows.length <= 12}>
+    <details class="tt-c" bind:open={shown}>
       <summary>{calls(turn.calls.length)} · {total(turn.calls)}</summary>
-      <ol>
+      {#if shown}<ol>
         {#each turn.rows as item (item.kind === "call" ? item.call.id : item.calls[0]?.id)}
           {#if item.kind === "call"}
             {@render row(item.call)}
           {:else}
             <li class="loop" data-testid="trace-loop">
-              <details>
+              <details ontoggle={(event) => (opened[item.calls[0]?.id ?? ""] = event.currentTarget.open)}>
                 <summary class="tr">
                   <span class="tr-l"><span class="cv"><Icon icon={CaretRightIcon} size={12} /></span><Icon icon={RepeatIcon} size={14} /><span class="tr-n">{item.name}</span><span class="pill">× {item.calls.length} in a row</span></span>
                   {@render marks(item.calls)}
                   <span class="tr-v" class:unk={total(item.calls) === "unknown"}>{total(item.calls)}</span>
                 </summary>
-                <ol>{#each item.calls as call (call.id)}{@render row(call)}{/each}</ol>
+                {#if opened[item.calls[0]?.id ?? ""]}<ol>{#each item.calls as call (call.id)}{@render row(call)}{/each}</ol>{/if}
               </details>
             </li>
           {/if}
         {/each}
-      </ol>
+      </ol>{/if}
     </details>
   {/if}
 </li>

@@ -27,6 +27,8 @@ describe("a trace's reads", () => {
       expect(query.chart).toBeUndefined();
     }
     expect(turns.sql).toContain("FROM turns t");
+    // The call's message is joined by identity alone; see the note on the statement.
+    expect(calls.sql).not.toContain("m.chat_id");
     // Only a measured runtime is read as a duration.
     expect(calls.sql).toContain("WHEN t.duration_status = 'measured' THEN t.duration_ms");
   });
@@ -77,6 +79,7 @@ describe("a trace's reads", () => {
     const names = [
       "id",
       "tool_name",
+      "tool_kind",
       "call_id",
       "status",
       "message_id",
@@ -86,11 +89,11 @@ describe("a trace's reads", () => {
     ];
     const calls = parseCalls(
       result(names, [
-        ["c1", "Bash", "toolu_1", "completed", "m2", 2, 5000, 1250.5],
-        ["c2", "Edit", null, null, "m4", 4, null, null],
+        ["c1", "Bash", "commandExecution", "toolu_1", "completed", "m2", 2, 5000, 1250.5],
+        ["c2", "Edit", null, null, null, "m4", 4, null, null],
         // Exact decimals cross the boundary as text.
-        ["c3", "Read", "", "", "m6", 6, "7000", "12.5"],
-        ["c4", "Read", null, null, "m8", 8, -1, "not a number"],
+        ["c3", "Read", null, "", "", "m6", 6, "7000", "12.5"],
+        ["c4", "Read", null, null, null, "m8", 8, -1, "not a number"],
       ]),
     );
     expect(calls[0]).toEqual({
@@ -108,6 +111,36 @@ describe("a trace's reads", () => {
     expect(calls[3]).toEqual({ id: "c4", name: "Read", messageId: "m8", ordinal: 8 });
   });
 
+  it("names a call by its kind where the agent records no tool name", () => {
+    const names = [
+      "id",
+      "tool_name",
+      "tool_kind",
+      "call_id",
+      "status",
+      "message_id",
+      "ordinal",
+      "started_ms",
+      "duration_ms",
+    ];
+    const calls = parseCalls(
+      result(names, [
+        ["c1", null, "commandExecution", null, null, "m1", 1, null, 0],
+        ["c2", "", "fileChange", null, null, "m2", 2, null, null],
+        ["c3", "search_docs", "mcpToolCall", null, null, "m3", 3, null, null],
+        ["c4", null, null, null, null, "m4", 4, null, null],
+      ]),
+    );
+    expect(calls.map((entry) => entry.name)).toEqual([
+      "command execution",
+      "file change",
+      "search_docs",
+      "Tool",
+    ]);
+    // A runtime measured as nothing is still a measurement.
+    expect(calls[0]?.durationMs).toBe(0);
+  });
+
   it("refuses an answer that is not a trace", () => {
     expect(() => parseTurns(result(["turn_id"], [["t0"]]))).toThrow(/boundary|message_id|trace/);
     expect(() =>
@@ -116,6 +149,7 @@ describe("a trace's reads", () => {
           [
             "id",
             "tool_name",
+            "tool_kind",
             "call_id",
             "status",
             "message_id",
@@ -123,7 +157,7 @@ describe("a trace's reads", () => {
             "started_ms",
             "duration_ms",
           ],
-          [[1, "Bash", null, null, "m", 0, null, null]],
+          [[1, "Bash", null, null, null, "m", 0, null, null]],
         ),
       ),
     ).toThrow("invalid trace identity");
