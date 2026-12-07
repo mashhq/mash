@@ -235,6 +235,31 @@ Description: Search your coding agents' past conversations
  machines. Run "mash qdrant install", then "mash init", after installing.
  Run "mash dash" and open the address it prints to use the dashboard.
 
+Package: mash-cli
+Architecture: arm64
+Version: 0.4.0
+Priority: optional
+Section: utils
+Maintainer: MashHQ <mash-release@users.noreply.github.com>
+Depends: libc6 (>= 2.34), libgcc-s1, libstdc++6 (>= 11)
+Recommends: docker.io | docker-ce | podman, docker-compose-v2 | docker-compose-plugin | docker-compose (>= 2)
+Conflicts: mash
+Replaces: mash
+Filename: pool/main/m/mash-cli/mash-cli_0.4.0_arm64.deb
+Size: 38410498
+MD5sum: 700f7abdf6cf68eca5c178f9f144ff80
+SHA1: 8ca12c302fb456201637ce556f412979aba36de6
+SHA256: 7dad2276cec77c40c436f08b53aa6f68e4e3f1d5275172c15a84178148039e62
+SHA512: 6bf5a39f4275abbc2cc465e57f3881fe8dd53fe821d644459b15e55610d14787ed2d754675f0307b29be161f535b83f83ecaa800be08ef1167fefe2231a3a388
+Homepage: https://github.com/mashhq/mash
+Description: Search your coding agents' past conversations
+ Mash indexes Claude Code, Codex, Copilot, Cursor, OpenCode and Antigravity
+ chat histories locally. Search them from the browser dashboard, the
+ terminal, or a connected agent.
+ Also installs mash-server, the optional service for sharing an index between
+ machines. Run "mash services start", then "mash init", after installing.
+ Run "mash dash" and open the address it prints to use the dashboard.
+
 Package: mash-desktop
 Architecture: arm64
 Version: 0.3.0
@@ -296,6 +321,22 @@ MD5sum: a42e6604bd66403d7c70881a2b1a28d9
 SHA1: 9695e405b6bf18a82bedee19ac1963790645a786
 SHA256: f97ac1c74bff804b98f98ea558d32a764e7ad845e1f0bd263f2feb36c627f80a
 SHA512: 41da63d5d92b353018ea1bdf301e1e1b5dd43a588a9fd184ffe3d8dcd83c675e8dd75557992b08a13c53cdd16de53dbbffee78e33badb0e872244fd033660e55
+Description: Search the history of your coding agents
+ Mash finds past chats, decisions and records across your coding agents and machines. The app runs the Mash dashboard in its own window.
+
+Package: mash-desktop
+Architecture: arm64
+Version: 0.4.0
+Priority: optional
+Maintainer: getmash
+Installed-Size: 11640
+Depends: mash-cli (= 0.4.0), libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/m/mash-desktop/mash-desktop_0.4.0_arm64.deb
+Size: 4173130
+MD5sum: 583f52b53378ac635892462819e02324
+SHA1: 6e5213542c9d91adf6c4fef459463a111988a151
+SHA256: 8452c7891964b458e70019120ea5981b55686f6827f6ab43cde1cf03dc32e768
+SHA512: ec07f46fef884c3d59434f749793970d155b1601d3e88726298671140fa2dcb806be458dd0d1201f7d66acd77301f4086b8497df728748284596c6f0bccbf7d6
 Description: Search the history of your coding agents
  Mash finds past chats, decisions and records across your coding agents and machines. The app runs the Mash dashboard in its own window.
 
