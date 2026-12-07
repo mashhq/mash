@@ -1,5 +1,6 @@
 <script lang="ts">
-import { loader } from "vega";
+import { untrack } from "svelte";
+import { loader, type View } from "vega";
 import embed, { type Result } from "vega-embed";
 import { expressionInterpreter } from "vega-interpreter";
 import { chartBrushRange } from "../lib/chartBrush";
@@ -17,6 +18,10 @@ let {
   accentIndex,
   brushSignal,
   onbrush,
+  signals,
+  onsignals,
+  onitem,
+  onhover,
 }: {
   points?: readonly ChartPoint[];
   kind?: ChartKind;
@@ -28,11 +33,42 @@ let {
   accentIndex?: number;
   brushSignal?: string;
   onbrush?: (range: readonly [number, number] | null) => void;
+  /** Values for signals the chart defines, applied without drawing it again. */
+  signals?: Readonly<Record<string, number>> | undefined;
+  /** Called with the values the chart now shows, once it has drawn them. */
+  onsignals?: (values: Readonly<Record<string, number>>) => void;
+  /** The data behind the mark the reader clicked. */
+  onitem?: (datum: Readonly<Record<string, unknown>>) => void;
+  /** The data behind the mark under the pointer, or null when it leaves. */
+  onhover?: (datum: Readonly<Record<string, unknown>> | null) => void;
 } = $props();
 let host = $state<HTMLDivElement>();
 let width = $state(600);
 let error = $state("");
 let selectedValues = $state<readonly { label: string; value: string }[]>([]);
+let view = $state.raw<View>();
+function applySignals(target: View, values: Readonly<Record<string, number>>): boolean {
+  let changed = false;
+  for (const [name, value] of Object.entries(values)) {
+    if (target.signal(name) === value) continue;
+    target.signal(name, value);
+    changed = true;
+  }
+  return changed;
+}
+$effect(() => {
+  const target = view;
+  const values = signals;
+  if (!target || !values) return;
+  // Pointer moves arrive faster than frames: draw the latest values once.
+  const frame = requestAnimationFrame(() => {
+    if (!applySignals(target, values)) return;
+    void target.runAsync().then(() => {
+      if (view === target) onsignals?.(values);
+    });
+  });
+  return () => cancelAnimationFrame(frame);
+});
 const definition = $derived(spec ?? pointSpec(points, kind));
 
 $effect(() => {
@@ -94,8 +130,21 @@ $effect(() => {
         result.finalize();
         return;
       }
+      const initial = untrack(() => signals);
+      if (initial && applySignals(result.view, initial)) await result.view.runAsync();
+      if (disposed) {
+        result.finalize();
+        return;
+      }
       container.replaceChildren(target);
       rendered = result;
+      view = result.view;
+      if (initial) onsignals?.(initial);
+      const hover = onhover;
+      if (hover) {
+        result.view.addEventListener("mouseover", (_event, item) => hover(item?.datum ?? null));
+        result.view.addEventListener("mouseout", () => hover(null));
+      }
       let pointerStart: { id: number; x: number; y: number } | undefined;
       let dragged = false;
       if (rangeSignal && selectRange) {
@@ -131,6 +180,7 @@ $effect(() => {
       result.view.addEventListener("click", (_event, item) => {
         if (dragged) return;
         selectedValues = chartValues(item && "tooltip" in item ? item.tooltip : null);
+        if (item?.datum && typeof item.datum === "object") onitem?.(item.datum);
         if (currentKind === "histogram") return;
         const row = item?.datum?.row ?? item?.datum?.__mash_row;
         if (typeof row === "number" && Number.isSafeInteger(row) && row >= 0) select?.(row);
@@ -150,6 +200,7 @@ $effect(() => {
     cancelAnimationFrame(frame);
     if (brushFrame !== undefined) cancelAnimationFrame(brushFrame);
     removeBrushListeners?.();
+    view = undefined;
     rendered?.finalize();
   };
 });

@@ -7,6 +7,7 @@ import Icon from "$lib/components/Icon.svelte";
 import * as Dialog from "$lib/components/ui/dialog";
 import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
+import { clusterMapSample, completeClusterCharts, mapChats } from "../lib/clusterMap";
 import { chartPoints, csv } from "../lib/insightChart";
 import { chatHref } from "../lib/route.svelte";
 import { defaultThemePresentation, type ThemePresentation } from "../lib/themeControls";
@@ -20,6 +21,7 @@ import {
   type ThemeResult,
 } from "../lib/themes";
 import type { VegaChartSpec } from "../lib/vegaChart";
+import ClusterMap from "./ClusterMap.svelte";
 import InsightChart from "./InsightChart.svelte";
 import ThemeDetails from "./ThemeDetails.svelte";
 
@@ -48,7 +50,7 @@ let {
   onsave: () => void;
   onanalyse: (members: readonly ThemeMember[], action: "topics" | "clusters") => void;
 } = $props();
-const result = $derived(presentThemes(original, presentation));
+const result = $derived(presentThemes(completeClusterCharts(original), presentation));
 let view = $state("main");
 let activeTopic = $state("");
 let activeTerm = $state<number | null>(null);
@@ -105,6 +107,9 @@ const totalWeight = $derived(original.summaries.reduce((sum, item) => sum + item
 const supporting = $derived(result.memberships[activeTopic] ?? []);
 const examples = $derived(supportingExamples(result, activeTopic));
 const plottedRows = $derived(chartRows(chart));
+const mapped = $derived(result.kind === "clusters" && view !== "summary");
+const mapChatsByRow = $derived(mapChats(original, plottedRows));
+const sample = $derived(chart && mapped ? clusterMapSample(result, chart) : null);
 const points = $derived(
   chart?.visualization
     ? chartPoints(
@@ -203,7 +208,7 @@ function download(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function exportChart(): void {
-  const svg = host?.querySelector("svg");
+  const svg = host?.querySelector(".chart svg");
   if (svg) {
     const exported = svg.cloneNode(true);
     const metadata = document.createElementNS("http://www.w3.org/2000/svg", "metadata");
@@ -251,7 +256,8 @@ function exportTable(): void {
       <div class="stage">
         {#if cloud && topic}<div class="stage-heading"><h3><i style:background={colors[topicIndex % colors.length]}></i>{topic.label}</h3><p>{amount(topic.value)}</p>{#if topic.qualification}<p>{topic.qualification.chats} supporting chats · {topic.qualification.days} active days · {topic.qualification.projects} projects{topic.qualification.status === "excluded" ? " · below qualification threshold" : ""}</p>{/if}</div>{/if}
         <div class:cloud-plot={cloud} bind:this={host}>
-          {#if chart}<InsightChart {points} spec={chart.vega ?? chart.vega_lite} kind={chart.visualization?.type ?? "bar"} title={chart.visualization?.title ?? "Themes"} onselect={evidence} height={cloud ? 330 : 380} accentIndex={topicIndex} />
+          {#if chart && mapped}{#key `${result.run_id}:${view}`}<ClusterMap {chart} chats={mapChatsByRow} unit={result.unit} title={chart.visualization?.title ?? "Related chats"} ongroup={(id) => selected = id} />{/key}
+          {:else if chart}<InsightChart {points} spec={chart.vega ?? chart.vega_lite} kind={chart.visualization?.type ?? "bar"} title={chart.visualization?.title ?? "Themes"} onselect={evidence} height={cloud ? 330 : 380} accentIndex={topicIndex} />
           {:else if cloud}<div class="missing-cloud"><p>This saved result has no term weights for a word cloud.</p><button class="btn" type="button" disabled={busy} onclick={() => onrefresh(result.provenance.request)}>Refresh themes</button></div>{/if}
         </div>
         {#if cloud && topic}
@@ -274,7 +280,7 @@ function exportTable(): void {
         {/each}
       </ToggleGroup.Root></div>{/if}
     </div>
-    {#if result.kind === "clusters" && view !== "summary"}<p class="caption">{#if view === "main" && result.charts.groups}Each point is a {result.unit}, arranged by group membership. Select a point to explore its group.{:else if result.projection && !result.projection.fitted}{result.projection.reason === "insufficient_units" ? "Too few chats or turns to position these points." : "The embeddings have too little variation to position these points."} Open a group to inspect its dialogue.{:else}Each point is a {result.unit}. Map distances are approximate. Select a point to explore its group.{/if}</p>{/if}
+    {#if result.kind === "clusters" && view !== "summary"}<p class="caption">{#if view === "main" && result.charts.groups}Each point is a {result.unit}, arranged by group membership.{:else if result.projection && !result.projection.fitted}{result.projection.reason === "insufficient_units" ? "Too few chats or turns to position these points." : "The embeddings have too little variation to position these points."} Open a group to inspect its dialogue.{:else}Each point is a {result.unit}. Map distances are approximate.{/if}{#if sample} This map shows a repeatable sample of {sample.shown.toLocaleString()} of {sample.total.toLocaleString()} {result.unit}s.{/if}</p>{/if}
     {#each chart?.warnings ?? [] as warning (warning)}<p class="caption">{warning}</p>{/each}
   </div>{/if}
   {#if !cloud}<div class="groups">{#each result.summaries as group (group.id)}<button class="group" type="button" onclick={() => selected = group.id}><i style:background={colors[original.summaries.findIndex((summary) => summary.id === group.id) % colors.length]}></i><div><strong>{group.label}</strong><span>{result.kind === "topics" ? amount(group.value) : `${group.value} ${result.unit}s`}</span></div><Icon icon={ArrowSquareOutIcon} size={16} /></button>{/each}{#if result.ungrouped_count}<button class="group" type="button" onclick={() => selected = "ungrouped"}><i style:background="var(--text-faint)"></i><div><strong>Ungrouped</strong><span>{result.ungrouped_count} {result.unit}s with no close group</span></div><Icon icon={ArrowSquareOutIcon} size={16} /></button>{/if}</div>{/if}

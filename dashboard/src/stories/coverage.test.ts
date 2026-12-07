@@ -32,6 +32,7 @@ const blocks = [
   "InsightResult",
   "ThemeCard",
   "ThemeResult",
+  "ClusterMap",
   "ThemeSettings",
   "ThemeDetails",
   "ProjectTimeline",

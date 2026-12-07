@@ -62,7 +62,14 @@ test("cluster groups preserve evidence, names and coordinates across views and p
     "aria-label",
     "Ungrouped items",
   );
+  // A point is one chat, opened from its card, which also leads to its group.
   await points.first().click();
+  const card = page.getByRole("complementary", { name: "Selected chat" });
+  await expect(card.getByRole("link", { name: "Open chat" })).toHaveAttribute(
+    "href",
+    /#\/chat\/.*node=/,
+  );
+  await card.getByRole("button", { name: "View group", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("link").first()).toHaveAttribute("href", /#\/chat\/.*node=/);
   const links = await dialog

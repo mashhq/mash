@@ -14,12 +14,14 @@ import type { Answer, ReadPath } from "../lib/routes";
 import { type Machine, parseMachines } from "../lib/services.svelte";
 import { defaultThemeControls } from "../lib/themeControls";
 import { defaultThemeOptions } from "../lib/themeScope";
-import { parseThemeResult } from "../lib/themes";
+import { parseThemeResult, type ThemeResult } from "../lib/themes";
 import { buildTrace, type ChatTrace } from "../lib/trace";
 import { parseCalls, parseTurns, traceQueries } from "../lib/traceQueries";
 import type { ChatSummary } from "../lib/types";
 import { usageEvidenceQuery } from "../lib/usageQueries";
 import { defaultUsageFilters } from "../lib/usageState";
+import { clusterScaleFixture } from "./clusterScaleFixture";
+import { clusterSpreadFixture } from "./clusterSpreadFixture";
 import distributions from "./insightDistributions.json";
 
 /** Synthetic results produced through the Python chart API. */
@@ -60,6 +62,12 @@ export const themeAssignmentResult = parseThemeResult(
 export const themeClusterResult = parseThemeResult(
   themeFixture({ ...defaultThemeOptions("clusters"), selection: {} }, now),
 );
+/** Related chats at three sizes: two small groups, a busy history and a whole fleet's (made on request). */
+export const themeClusterFewResult = parseThemeResult(clusterSpreadFixture(now));
+export const themeClusterManyResult = parseThemeResult(clusterScaleFixture(now, 1200));
+export function themeClusterFleetResult(): ThemeResult {
+  return parseThemeResult(clusterScaleFixture(now, 5000));
+}
 export const themeCategoryResult = parseThemeResult(
   themeFixture(
     {

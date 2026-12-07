@@ -239,6 +239,20 @@ export function themedSpec(
               : {}),
             condition: { test: "datum.cluster_id === 'ungrouped'", value: token("--text-faint") },
           },
+          // A zoomable map (clusterMap.ts) names the row the reader selected.
+          ...(Array.isArray(spec.params) &&
+          spec.params.some((param) => param?.name === "selectedRow")
+            ? {
+                stroke: {
+                  condition: {
+                    test: "datum.__mash_row === selectedRow",
+                    value: token("--text-strong"),
+                  },
+                  value: null,
+                },
+                strokeWidth: { value: 2.5 },
+              }
+            : {}),
         }
       : {}),
   };
