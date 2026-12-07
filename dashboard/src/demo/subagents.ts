@@ -30,6 +30,13 @@ const spawned = (output: string, call: number): DemoMessage => ({
   answers: call,
 });
 
+/** A tool call and its output; `call` is the position the call takes. */
+const ran = (name: string, input: unknown, output: string, call: number): DemoMessage[] => [
+  { role: "assistant", content: "", call: { name, input } },
+  { role: "tool", content: output, answers: call },
+];
+const suite = { command: "npm test", description: "Run the test suite" };
+
 function base(
   id: string,
   title: string,
@@ -70,6 +77,24 @@ export function subagentChats(storefront: Place, mobile: Place): DemoChat[] {
         "Summarise the changes since 0.1.4 for the release page.",
       ),
       spawned("Release notes drafted in CHANGELOG.md.", 4),
+      ...ran(
+        "Read",
+        { file_path: "CHANGELOG.md" },
+        "## 0.2.0\n\n- Token sign-in\n- Faster search",
+        6,
+      ),
+      // The suite three times over: once failing on a stale build, then twice
+      // passing, to be sure the pass was not luck.
+      ...ran("Bash", suite, "1 failed, 212 passed. The failure reads a stale build.", 8),
+      ...ran("Bash", suite, "213 passed.", 10),
+      ...ran("Bash", suite, "213 passed.", 12),
+      ...ran(
+        "Edit",
+        { file_path: "package.json", old_string: "0.1.4", new_string: "0.2.0" },
+        "",
+        14,
+      ),
+      ...ran("Bash", { command: "git tag v0.2.0", description: "Tag the release" }, "", 16),
       agent(
         "The subagent found three tests still asserting old wording. With those fixed, CI and the Windows run both pass, so I've tagged `v0.2.0`.",
       ),

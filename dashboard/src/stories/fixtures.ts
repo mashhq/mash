@@ -4,6 +4,7 @@
 import { respond } from "../demo/backend";
 import { insightFixture } from "../demo/insights";
 import { themeFixture } from "../demo/themes";
+import { traceDemo } from "../demo/trace";
 import { usageDemo, usageFixture } from "../demo/usage";
 import { type Catalog, parseCatalog } from "../lib/api";
 import { activityQuery, defaultInsightFilters } from "../lib/insightQueries";
@@ -14,6 +15,8 @@ import { type Machine, parseMachines } from "../lib/services.svelte";
 import { defaultThemeControls } from "../lib/themeControls";
 import { defaultThemeOptions } from "../lib/themeScope";
 import { parseThemeResult } from "../lib/themes";
+import { buildTrace, type ChatTrace } from "../lib/trace";
+import { parseCalls, parseTurns, traceQueries } from "../lib/traceQueries";
 import type { ChatSummary } from "../lib/types";
 import { usageEvidenceQuery } from "../lib/usageQueries";
 import { defaultUsageFilters } from "../lib/usageState";
@@ -149,6 +152,14 @@ export function chat(id: string): ChatSummary {
   const found = catalog.all.find((entry) => entry.id === id);
   if (!found) throw new Error(`no chat ${id} in the demo`);
   return found;
+}
+
+/** A demo chat's trace, read the way its trace page reads it. */
+export function traceOf(id: string): ChatTrace {
+  const queries = traceQueries(id, chat(id).machine);
+  const turns = required(traceDemo({ ...queries.turns }, now) ?? undefined, "trace turns");
+  const calls = required(traceDemo({ ...queries.calls }, now) ?? undefined, "trace calls");
+  return buildTrace(parseTurns(turns), parseCalls(calls));
 }
 
 /** The first of the demo's memories of one kind. */

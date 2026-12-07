@@ -1,0 +1,141 @@
+// The demo's answers to a chat's trace: its turns and tool calls, read from
+// the demo's made-up history. Runtimes and the branch are made up here, the
+// way an agent that records them would have: some tools timed, some not.
+import { type InsightResult, parseParameters, type Scalar, text } from "../lib/insights";
+import { chats, type DemoChat } from "./history";
+
+const DAY = 86_400_000;
+const MINUTE = 60_000;
+
+/** A prompt the person went back to and asked again: where a chat branched. */
+const branches: Readonly<Record<string, readonly number[]>> = { "sign-in-tokens": [8] };
+
+/** When the message at `position` was written, as the demo's transcript dates it. */
+function at(chat: DemoChat, position: number, now: number): number {
+  return Math.round(now - chat.daysAgo * DAY) + (position - chat.messages.length) * 2 * MINUTE;
+}
+
+/**
+ * How long a tool ran, where the demo's agent timed it. Only Claude Code and
+ * Codex record runtimes here, and neither times an edit, so every state of a
+ * trace appears somewhere in the demo.
+ */
+function runtime(chat: DemoChat, name: string, position: number): number | null {
+  if ((chat.agent !== "claude-code" && chat.agent !== "codex") || name === "Edit") return null;
+  if (name === "Agent") return 88_000 + position * 3100;
+  if (name === "Bash") return 2400 + ((position * 7919) % 52_000);
+  return 140 + ((position * 613) % 900);
+}
+
+function turns(chat: DemoChat, now: number): Scalar[][] {
+  const starts = chat.messages.flatMap((message, position) =>
+    message.role === "user" ? [position] : [],
+  );
+  return starts.map((position, index) => {
+    const last = (starts[index + 1] ?? chat.messages.length) - 1;
+    const boundary = branches[chat.id]?.includes(position)
+      ? "branch"
+      : index === 0
+        ? "start"
+        : "user_reply";
+    return [
+      `${chat.id}-turn-${position}`,
+      boundary,
+      `${chat.id}-${position}`,
+      position,
+      "user",
+      (chat.messages[position]?.content ?? "").slice(0, 160),
+      at(chat, position, now),
+      at(chat, last, now),
+    ];
+  });
+}
+
+function calls(chat: DemoChat, now: number): Scalar[][] {
+  return chat.messages.flatMap((message, position) =>
+    message.call
+      ? [
+          [
+            `${chat.id}-tool-${position}`,
+            message.call.name,
+            `${chat.id}-call-${position}`,
+            "completed",
+            `${chat.id}-${position}`,
+            position,
+            at(chat, position, now),
+            runtime(chat, message.call.name, position),
+          ],
+        ]
+      : [],
+  );
+}
+
+const shapes = {
+  turns: {
+    names: [
+      "turn_id",
+      "boundary",
+      "message_id",
+      "ordinal",
+      "role",
+      "preview",
+      "started_ms",
+      "ended_ms",
+    ],
+    rows: turns,
+  },
+  calls: {
+    names: [
+      "id",
+      "tool_name",
+      "call_id",
+      "status",
+      "message_id",
+      "ordinal",
+      "started_ms",
+      "duration_ms",
+    ],
+    rows: calls,
+  },
+};
+
+/** The answer to one of a trace's two reads, or null for any other query. */
+export function traceDemo(request: Record<string, unknown>, now: number): InsightResult | null {
+  const sql = text(request.sql);
+  const kind = /^\/\* trace:(turns|calls) \*\//.exec(sql)?.[1];
+  if (kind !== "turns" && kind !== "calls") return null;
+  const parameters = parseParameters(request.parameters);
+  const chat = chats.find(
+    (entry) => entry.id === parameters.chat && entry.machine === parameters.node,
+  );
+  const shape = shapes[kind];
+  const rows = chat ? shape.rows(chat, now) : [];
+  return {
+    columns: shape.names.map((name, index) => ({
+      name,
+      type: rows.some((row) => typeof row[index] === "number") ? "INT8" : "TEXT",
+    })),
+    rows,
+    truncated: false,
+    warnings: ["Illustrative sample history. Tool runtimes are made up for this demo."],
+    visualization: null,
+    provenance: {
+      source_revision: "demo-silver-1",
+      sources: chat
+        ? [
+            {
+              id: `demo-${chat.machine}`,
+              node: chat.machine,
+              revision: 1,
+              record_revision: "demo-1",
+              schema_version: 1,
+              coverage: "complete",
+            },
+          ]
+        : [],
+      sql,
+      parameters,
+      executed_at: new Date(now).toISOString(),
+    },
+  };
+}
