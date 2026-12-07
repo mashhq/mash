@@ -26,7 +26,8 @@ Run `mash services start` again whenever the service is stopped, and after upgra
 Mash: it moves the service to the release of the `mash` you run and keeps its
 credentials and history. `mash services stop` stops the containers and keeps
 everything else. Mash prefers Docker and uses Podman when Docker is not
-running.
+running. With Podman, install a Compose provider as well, such as the
+`docker-compose` plugin or `podman-compose`.
 
 ## Change the port
 

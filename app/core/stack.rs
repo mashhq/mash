@@ -60,6 +60,12 @@ const INSTALL_DOCKER: &str = if cfg!(target_os = "macos") {
 } else {
     "Install Docker Engine with its Compose plugin: https://docs.docker.com/engine/install/"
 };
+/// On Linux a Docker that answers root but not this user is the usual cause.
+const DOCKER_GROUP: &str = if cfg!(target_os = "linux") {
+    " If `docker info` says permission denied, add yourself to the docker group with `sudo usermod -aG docker $USER` and sign in again."
+} else {
+    ""
+};
 const START: Duration = Duration::from_mins(30);
 const PROBE: Duration = Duration::from_secs(20);
 
@@ -231,7 +237,7 @@ async fn runtime(host: &Host) -> Result<(Runtime, PathBuf), AppError> {
             "The Mash service runs in containers, and neither Docker nor Podman is installed. {INSTALL_DOCKER} Then open a new terminal and run `mash services start` again."
         ),
         Some(runtime) => format!(
-            "{name} is installed but is not answering, or has no Compose. Start {name} (and install its Compose plugin if `{program} compose version` fails), then run `mash services start` again.",
+            "{name} is installed but is not answering, or has no Compose. Start {name} (and install its Compose plugin if `{program} compose version` fails), then run `mash services start` again.{DOCKER_GROUP}",
             name = if runtime == Runtime::Docker {
                 "Docker"
             } else {

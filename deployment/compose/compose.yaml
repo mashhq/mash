@@ -73,9 +73,8 @@ services:
         - CMD
         - /opt/insights/bin/python
         - -c
-        - >-
-          import urllib.request;
-          urllib.request.urlopen('http://127.0.0.1:8790/healthz', timeout=3)
+        # One word: Podman splits a health check's arguments at spaces.
+        - __import__('urllib.request').request.urlopen('http://127.0.0.1:8790/healthz',timeout=3)
       interval: 5s
       timeout: 4s
       retries: 20
