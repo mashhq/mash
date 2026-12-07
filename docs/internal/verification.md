@@ -224,7 +224,7 @@ and the theme; the ordinary browser tests still own behaviour.
 
 | | Pages | Variants | Pictures |
 | --- | --- | --- | --- |
-| Dashboard (`dashboard/visual/`) | Overview, search results for "checkout", the chat list, a chat from its top, a chat with subagents, memory, a record, machines, a machine, agents, an agent, projects, a project, services, settings, tools, export, the fleet manager, viewing history, setup's review step, the quick panel empty and typed, and three open states: a filter menu, the viewing switcher and Mashy's panel | 1280×860 and 390×844 | 50 |
+| Dashboard (`dashboard/visual/`) | Overview, search results for "checkout", the chat list, a chat from its top, a chat with subagents, a chat's trace, memory, a record, machines, a machine, agents, an agent, projects, a project, services, settings, tools, export, the fleet manager, viewing history, setup's review step, the quick panel empty and typed, and three open states: a filter menu, the viewing switcher and Mashy's panel | 1280×860 and 390×844 | 68 |
 | Stories (`dashboard/visual/stories.spec.ts`) | Every story in the static Storybook, found through its `index.json`: foundations, kit controls, building blocks and composed pieces, each in its states | 1280×860; a story tagged `phone` at 390×844 instead | 1 per story |
 | Site (`site/visual/`) | The landing page (the hero, the header island once the page has scrolled, each band at rest, each surface of the showcase, and the pinned quick search panel before and after its scene), a guide (Search across your machines), downloads, supported agents and the 404 page | 1440×900 and 390×844 | 52 |
 
