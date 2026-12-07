@@ -66,8 +66,45 @@ execution boundaries. Codex item start/end columns, OpenCode tool times, and
 Copilot CLI execution lifecycle events provide these boundaries. Copilot
 pairing includes the agent lane and call ID. Repeated starts are ambiguous.
 Missing, negative and reversed intervals have no calculated duration. Explicit
-zero durations remain zero. Message timestamps alone never produce execution
-durations. Provider status strings retain their original vocabulary.
+zero durations remain zero. Message timestamps never produce a recorded
+`execution`. Provider status strings retain their original vocabulary.
+
+Claude Code, rollout-file Codex and most other agents record no runtime, so a
+tool row whose agent recorded no execution time is estimated from message
+timestamps. Its `started_at` is the timestamp of the message that made the
+call. When the row is paired, the call and result are different messages and
+the result's timestamp is later, `duration_ms` is the difference,
+`completed_at` is the result's timestamp, `duration_source` is
+`message_boundaries`, `duration_status` is `derived` and `duration_message_id`
+names the result message. A missing timestamp, a result at or before its call
+and an ambiguous pairing leave the duration unknown. A recorded runtime is
+never replaced, and a row with any recorded execution time keeps exactly those
+times. `duration_status` is `measured` only for a runtime the agent recorded,
+so measured counts and duration aggregates leave derived durations out.
+
+A derived duration is an upper bound on the tool's runtime, never a
+measurement. It includes whatever happened between the two messages: a
+permission prompt, the wait for calls issued before it in the same response,
+and the agent writing the record. Calls issued in one message share its start,
+and results batched into one message share its end. OpenCode, Cursor and
+Copilot Chat stamp a call and its result with one shared timestamp, so their
+calls stay unknown unless the agent recorded a runtime.
+
+The estimate is computed in two places that must agree: the write-time
+derivation (`mash_silver::tool_activity`, stored in `mash.tool_activity`) and
+the analytical reader (`history/analytics/tools.sql`), which recomputes it from
+the selected messages. The reader therefore reports derived durations and
+starts for rows stored before schema 21 without rewriting them, and reports a
+duration only while both messages are in the selection. The stored columns of
+such a row change the next time its chat is written or imported.
+
+A tool row's `turn_id` is the turn of its calling message, or of that
+message's nearest ancestor in a turn, since a message without dialogue is in
+no turn itself. A message with no recorded parent follows the previous message
+of its chat. This is stored at write time only, so rows written before schema
+21 gain it when their chat is next written. A selection with a time window can
+exclude that turn, so there a tool row has a turn only when a selected
+endpoint message is itself a turn member.
 
 Interpretation version 4 causes existing source checkpoints to request replay
 through the ordinary indexing path. Retained metadata survives archive and
@@ -92,7 +129,8 @@ Analytical `started_at` and `completed_at` preserve epoch milliseconds.
 `call_execution` and `result_execution` retain endpoint-owned measurements for
 further scoping. The flat measurement prefers a result with duration, a call
 with duration, a result observation, then a call observation. It takes one whole
-observation and never combines unrelated timestamps. Names and native tool
+observation and never combines unrelated recorded timestamps. The two
+endpoint fields hold only what the agent recorded, never an estimate. Names and native tool
 kinds belong to the call. Further filtering of an already ambiguous snapshot
 keeps that ambiguity because excluded ancestry cannot establish a unique pair.
 

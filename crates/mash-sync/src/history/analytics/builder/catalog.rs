@@ -103,14 +103,14 @@ pub(super) fn definitions() -> Vec<MeasureDefinition> {
             ToolCalls,
             "calls",
             "All selected tool activities.",
-            "Includes missing and ambiguous duration measurements.",
+            "Includes derived, missing and ambiguous durations.",
         ),
         (
             "measured_tool_calls",
             ToolCalls,
             "calls",
             "Tool activities with measured, unambiguous duration.",
-            "Missing and ambiguous duration measurements are excluded.",
+            "Derived, missing and ambiguous durations are excluded.",
         ),
         (
             "tool_duration_mean_ms",
@@ -124,7 +124,7 @@ pub(super) fn definitions() -> Vec<MeasureDefinition> {
             ToolCalls,
             "milliseconds",
             "Exact continuous 95th percentile of measured, unambiguous tool duration.",
-            "Missing and ambiguous duration measurements are excluded.",
+            "Derived, missing and ambiguous durations are excluded.",
         ),
     ];
     definitions

@@ -70,3 +70,82 @@ async fn postgres_analytics_builder_row_limit_evidence_tracks_only_selected_even
     assert_eq!(result.rows[0][6], Scalar::Integer(1));
     store.retire(&identity).await.unwrap();
 }
+
+/// The Usage charts' tool runtime is these measures. A duration estimated from
+/// message timestamps is a tool call, and is neither measured nor averaged.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_analytics_builder_measured_tool_runtime_excludes_derived_durations() {
+    let (store, identity) = fixture().await;
+    // The second row is as a build before derived durations stored it.
+    sqlx::query("INSERT INTO mash.tool_activity(group_id,node_id,id,chat_id,tool_name,call_message_id,result_message_id,pairing_status,duration_status,result_execution) VALUES($1,$2,'measured','chat','shell','message-0','message-1','paired','measured',$3),($1,$2,'derived','chat','shell','message-0','message-1','paired','missing',NULL)")
+        .bind(&identity.group_id).bind(&identity.node_id)
+        .bind(sqlx::types::Json(json!({"duration_ms":200,"duration_source":"provider"})))
+        .execute(&store.pool).await.unwrap();
+    let measures = json!([
+        {"name":"tool_calls"},{"name":"measured_tool_calls"},
+        {"name":"tool_duration_mean_ms","alias":"mean_ms"},
+        {"name":"tool_duration_p95_ms","alias":"p95_ms"}
+    ]);
+    let all = run(
+        &store,
+        &identity,
+        &request(json!({"version":1,"measures":measures,"group_by":["tool_name"]})),
+    )
+    .await;
+    assert_eq!(
+        all.rows,
+        vec![vec![
+            Scalar::Text("shell".into()),
+            Scalar::Integer(2),
+            Scalar::Integer(1),
+            Scalar::Number(200.0),
+            Scalar::Number(200.0)
+        ]]
+    );
+    let by_status = run(
+        &store,
+        &identity,
+        &request(json!({
+            "version":1,"measures":measures,"group_by":["duration_status"],
+            "order_by":[{"field":"duration_status"}]
+        })),
+    )
+    .await;
+    assert_eq!(
+        by_status.rows,
+        vec![
+            vec![
+                Scalar::Text("derived".into()),
+                Scalar::Integer(1),
+                Scalar::Integer(0),
+                Scalar::Null,
+                Scalar::Null
+            ],
+            vec![
+                Scalar::Text("measured".into()),
+                Scalar::Integer(1),
+                Scalar::Integer(1),
+                Scalar::Number(200.0),
+                Scalar::Number(200.0)
+            ],
+        ]
+    );
+    // The row itself carries the estimate, named as one.
+    let rows = run(
+        &store,
+        &identity,
+        &request(json!({
+            "version":1,"grain":"tool_calls","select":["duration_status","duration_ms","derived_duration_ms"],
+            "order_by":[{"field":"duration_status"}],"limit":10
+        })),
+    )
+    .await;
+    assert_eq!(rows.rows[0][0], Scalar::Text("derived".into()));
+    assert_eq!(rows.rows[0][1], Scalar::Null);
+    assert!((super::postgres_tests::number(&rows.rows[0][2]) - 1000.0).abs() < f64::EPSILON);
+    assert_eq!(rows.rows[1][0], Scalar::Text("measured".into()));
+    assert!((super::postgres_tests::number(&rows.rows[1][1]) - 200.0).abs() < f64::EPSILON);
+    assert_eq!(rows.rows[1][2], Scalar::Null);
+    store.retire(&identity).await.unwrap();
+}

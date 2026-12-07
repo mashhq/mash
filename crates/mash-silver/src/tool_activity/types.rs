@@ -38,7 +38,10 @@ pub enum PairingStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DurationStatus {
+    /// The agent recorded the runtime itself.
     Measured,
+    /// Estimated from the call's and the result's message timestamps.
+    Derived,
     Missing,
     Ambiguous,
 }
@@ -76,5 +79,35 @@ impl ToolCall {
         } else {
             DurationStatus::Missing
         };
+    }
+
+    /// Estimate what the agent did not record from message timestamps: the
+    /// start from the message that made the call, and a duration from there to
+    /// the message carrying the result. A recorded runtime is never replaced,
+    /// and a row with any recorded execution time keeps exactly those times.
+    /// Equal timestamps are how adapters stamp one provider record split into
+    /// several messages, so they say nothing about the runtime.
+    pub(super) fn estimate(&mut self, called_at: Option<i64>, returned_at: Option<i64>) {
+        if self.started_at.is_some() || self.completed_at.is_some() {
+            return;
+        }
+        let Some(start) = called_at.filter(|time| *time >= 0) else {
+            return;
+        };
+        self.started_at = Some(start);
+        if self.duration_ms.is_some() || self.pairing_status != PairingStatus::Paired {
+            return;
+        }
+        let Some(duration) = returned_at
+            .filter(|end| *end > start)
+            .and_then(|end| u64::try_from(end - start).ok())
+        else {
+            return;
+        };
+        self.completed_at = returned_at;
+        self.duration_ms = Some(duration);
+        self.duration_source = Some(crate::tools::DurationSource::MessageBoundaries);
+        self.duration_message_id.clone_from(&self.result_message_id);
+        self.duration_status = DurationStatus::Derived;
     }
 }

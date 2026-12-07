@@ -13,6 +13,7 @@ struct Message {
     turn_id: Option<String>,
     ordinal: i64,
     context_parent: Option<String>,
+    created_at: Option<i64>,
     #[sqlx(try_from = "super::value::Utf8")]
     content: String,
     tools: Json<crate::tools::Activity>,
@@ -21,7 +22,7 @@ struct Message {
 /// One chat's messages with their tool payloads, in order. Archive import runs
 /// this for every chat inside one transaction, as it does `turns::MESSAGES`.
 pub(super) const MESSAGES: &str =
-    "SELECT id,chat_id,turn_id,ordinal,context_parent,content,tools FROM mash.message_details
+    "SELECT id,chat_id,turn_id,ordinal,context_parent,created_at,content,tools FROM mash.message_details
      WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal";
 
 pub(super) async fn derive(
@@ -85,6 +86,7 @@ async fn read(
             turn_id: message.turn_id,
             ordinal: message.ordinal,
             parent: message.context_parent,
+            created_at: message.created_at,
             activity,
             kind,
         });
@@ -105,12 +107,14 @@ async fn insert(
     };
     let duration = match row.duration_status {
         DurationStatus::Measured => "measured",
+        DurationStatus::Derived => "derived",
         DurationStatus::Missing => "missing",
         DurationStatus::Ambiguous => "ambiguous",
     };
     let origin = row.duration_source.map(|source| match source {
         crate::tools::DurationSource::Provider => "provider",
         crate::tools::DurationSource::ExecutionBoundaries => "execution_boundaries",
+        crate::tools::DurationSource::MessageBoundaries => "message_boundaries",
     });
     sqlx::query("INSERT INTO mash.tool_activity
         (group_id,node_id,id,chat_id,turn_id,call_id,tool_name,tool_kind,call_message_id,

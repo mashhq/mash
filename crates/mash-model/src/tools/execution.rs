@@ -69,12 +69,17 @@ fn valid_label(value: &str) -> bool {
         && !value.contains(char::is_control)
 }
 
-/// How the duration was measured. Neither option uses message chronology.
+/// Where a duration comes from. `Provider` and `ExecutionBoundaries` are the
+/// agent's own execution measurements and never use message chronology.
+/// `MessageBoundaries` is Mash's estimate from the timestamps of the message
+/// that made the call and the message carrying its result. It belongs to a
+/// derived tool row only and is never valid in a recorded `Execution`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DurationSource {
     Provider,
     ExecutionBoundaries,
+    MessageBoundaries,
 }
 
 /// Known lifecycle states with unrecognized provider states retained verbatim.
@@ -179,6 +184,7 @@ impl Execution {
             .as_ref()
             .is_some_and(|value| !valid_label(value.as_str()))
             || self.duration_ms.is_some() != self.duration_source.is_some()
+            || self.duration_source == Some(DurationSource::MessageBoundaries)
             || self
                 .started_at_ms
                 .into_iter()
