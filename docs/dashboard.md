@@ -229,8 +229,9 @@ published again since upgrading to this release stays in either way.
 
 Choose **Trace** under a chat's title to see where the session's time went.
 The strip at the top splits the time from the first to the last message into
-measured tool runtime, the rest of the turns and the waits between turns, and
-says what share of the time in turns the measured tools account for.
+measured tool runtime, estimated tool time, the rest of the turns and the
+waits between turns. It says what share of the time in turns is measured, what
+share is estimated, and how many tool calls have neither.
 
 Below it, each turn has a bar for how long it lasted and a row for each tool
 call, placed where it ran within the turn. Three or more calls of one tool in
@@ -239,10 +240,16 @@ turn that continues from an earlier point in the chat, because you went back
 and asked again, is marked **Branch**. A call that started a
 [subagent](#subagent-chats) links to that subagent's own trace.
 
-Only some agents record how long a tool ran. A call with no recorded runtime
-says **unknown** and gets a dashed mark where it started, never a bar, and its
-time counts with the rest of the turn. Mash does not estimate runtimes from
-the gaps between messages.
+Only some agents record how long a tool ran. A recorded runtime is a solid
+bar and counts as measured. For agents that record none, such as Claude Code,
+Mash estimates the time from the message that made the call to the message
+carrying its result. An estimate is a hatched bar labelled **up to 12s est.**
+and is an upper bound, never a measurement: it can include a permission prompt
+or the wait behind other calls made in the same message. Estimates are totalled
+apart from measured runtime everywhere, including in a folded row of repeated
+calls, and estimates that overlap within a turn count once and never for more
+than the turn has left. A call with neither says **unknown** and gets a dashed
+mark where it started, never a bar; its time counts with the rest of the turn.
 
 Choose a turn or a tool call to open the transcript at that message, or
 **Chat** to return to where you were reading. The trace reads the figures the
