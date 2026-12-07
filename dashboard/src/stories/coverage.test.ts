@@ -16,6 +16,8 @@ const blocks = [
   "AgentMark",
   "ChatPlace",
   "ChatRow",
+  "ChatTrace",
+  "ChatViewSwitch",
   "CommandCopy",
   "CommandLine",
   "ConfirmCard",

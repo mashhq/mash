@@ -10,6 +10,7 @@ import {
 import type { Answer } from "../lib/routes";
 import { chats, localMachine } from "./history";
 import { themeCatalogFixture, themeDemo, themeSavedFixtures } from "./themes";
+import { traceDemo } from "./trace";
 import { usageDemo } from "./usage";
 
 const DAY = 86_400_000;
@@ -197,6 +198,8 @@ export function insightDemo(
       };
     }
     if (path === "/api/insights/query") {
+      const trace = traceDemo(request, now);
+      if (trace) return { status: 200, body: trace };
       const sql = text(request.sql);
       if (
         !/\bFROM (chats|messages|memories)\b/i.test(sql) ||
