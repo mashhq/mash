@@ -22,12 +22,19 @@ to see weekly activity or **Summary** to compare overall weights or assigned cou
 
 **Related chats** groups conversations by meaning. **Groups** arranges chats in
 compact, coloured regions on one chart. Each point is a chat, and its region
-shows which group it belongs to. Select a point or group to explore its
-supporting chats. Automatic grouping can leave unusual conversations ungrouped.
+shows which group it belongs to. Automatic grouping can leave unusual
+conversations ungrouped.
 
 **Map** positions conversations by their projected similarity. That projection
 loses some detail, so members of a group can appear far apart. Use this view to
 explore the relationships within and between groups.
+
+Both views show every analysed chat and zoom from the whole picture down to
+one conversation. Pinch, or hold Ctrl and scroll, to zoom in until a crowded
+group separates into its chats, and drag to move. The buttons on the map and
+the `+`, `-`, `0` and arrow keys do the same. Select a group's name to zoom
+into it. Select a point to see that chat's title and group, then **Open chat**
+to read it or **View group** to list the group's supporting chats.
 
 The selection controls determine what gets analysed.
 
