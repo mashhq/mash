@@ -268,6 +268,20 @@ test("custom setup keeps the chosen paths, range and connections when checking t
   ]);
 });
 
+test("a computer with no service is told how to start one, then finds it", async ({ page }) => {
+  const { update } = await mockSetup(page, { ...detected, server: null });
+  await page.goto("/#/setup");
+  await expect(page.getByText("Start the Mash service first.")).toBeVisible();
+  await expect(page.getByText("mash services start", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Set up and index" })).toHaveCount(0);
+  // Started in a terminal: setup now reports the service on this computer.
+  update({ server: readyServer });
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByText("Your Mash server is ready.")).toBeVisible();
+  await expect(page.getByText("Start the Mash service first.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Set up and index" })).toBeEnabled();
+});
+
 test("setup rechecks a refused server connection after saving", async ({ page }) => {
   const reason = "The server refused this machine’s token. Check its connection settings.";
   const { posts, update } = await mockSetup(page, {

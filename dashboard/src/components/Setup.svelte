@@ -52,6 +52,10 @@ const desktop = inDesktopApp();
 const setup = createQuery(() => firstRunOptions);
 const file = $derived(setup.data);
 const serverReady = $derived(file?.server?.state === "ready");
+// A service address on this computer: the one `mash services start` runs.
+function startedHere(url: string): boolean {
+  return /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(url);
+}
 const names = Object.fromEntries(
   Object.entries(agentInfo).map(([agent, info]) => [agent, info.name]),
 ) as Record<Agent, string>;
@@ -168,7 +172,17 @@ function toggleConnect(agent: Integration): void {
 {/snippet}
 {#snippet connectionProblem(server: FirstRun["server"])}
   <div class="card tight warn" role="alert">
-    <p>{server?.message ?? (server ? "The Mash server is unavailable. Check that it is running and this machine can reach it." : "Connect this machine to your Mash server to upload its history.")}</p>
+    {#if server}
+      <p>{server.message ?? "The Mash server is unavailable. Check that it is running and this machine can reach it."}</p>
+      {#if startedHere(server.url)}
+        <p class="meta">If it runs on this computer, start it again in a terminal.</p>
+        {@render command(mashCommand("services start"))}
+      {/if}
+    {:else}
+      <p><strong>Start the Mash service first.</strong> Mash keeps your history in a service that runs on this computer in Docker or Podman. Run this in a terminal; the first start downloads about 4 GiB.</p>
+      {@render command(mashCommand("services start"))}
+      <p class="meta">Then choose Check again. To use a service on another computer instead, join it with its join string. <a class="a" href="https://getmash.io/installation/#start-the-mash-service" target="_blank" rel="noreferrer">Start the Mash service</a></p>
+    {/if}
     <button class="btn sm" type="button" onclick={() => void setup.refetch()}>Check again</button>
   </div>
 {/snippet}
