@@ -179,7 +179,7 @@ function toggleConnect(agent: Integration): void {
         {@render command(mashCommand("services start"))}
       {/if}
     {:else}
-      <p><strong>Start the Mash service first.</strong> Mash keeps your history in a service that runs on this computer in Docker or Podman. Run this in a terminal; the first start downloads about 4 GiB.</p>
+      <p><strong>Start the Mash service first.</strong> Mash keeps your history in a service that runs on this computer in Docker or Podman. Run this in a terminal; the first start downloads about 0.6 GB.</p>
       {@render command(mashCommand("services start"))}
       <p class="meta">Then choose Check again. To use a service on another computer instead, join it with its join string. <a class="a" href="https://getmash.io/installation/#start-the-mash-service" target="_blank" rel="noreferrer">Start the Mash service</a></p>
     {/if}

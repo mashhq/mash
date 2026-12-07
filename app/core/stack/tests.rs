@@ -71,6 +71,10 @@ async fn stack_first_start_writes_private_credentials_starts_and_saves_the_token
         setting(&settings, "MASH_INSIGHTS_IMAGE").unwrap(),
         format!("ghcr.io/mashhq/mash-insights:{version}")
     );
+    assert_eq!(
+        setting(&settings, "MASH_POSTGRES_IMAGE").unwrap(),
+        format!("ghcr.io/mashhq/mash-postgres:{version}")
+    );
     let secrets: std::collections::BTreeSet<_> = SECRETS
         .iter()
         .map(|name| setting(&settings, name).unwrap())

@@ -57,7 +57,7 @@ if [[ $memory =~ ^[0-9]+$ ]] && ((memory < 6 * 1024 * 1024 * 1024)); then
 fi
 free=$(df -Pk . | awk 'NR == 2 { print $4 }')
 if [[ $free =~ ^[0-9]+$ ]] && ((free < 8 * 1024 * 1024)); then
-    say "Note: only $((free / 1024)) MiB of disk is free here. The images need about 4 GiB, and your history is stored besides."
+    say "Note: only $((free / 1024)) MiB of disk is free here. The images need about 2.5 GB, and your history is stored besides."
 fi
 if [[ $check_only == yes ]]; then
     say "This computer can run the Mash service $version."
@@ -85,6 +85,7 @@ first_install=no
     # an image named in the environment wins, for a private registry or a test.
     say "MASH_SERVER_IMAGE=${MASH_SERVER_IMAGE:-$registry/mash-server:$version}"
     say "MASH_INSIGHTS_IMAGE=${MASH_INSIGHTS_IMAGE:-$registry/mash-insights:$version}"
+    say "MASH_POSTGRES_IMAGE=${MASH_POSTGRES_IMAGE:-$registry/mash-postgres:$version}"
     for name in MASH_POSTGRES_PASSWORD MASH_ANALYTICS_POSTGRES_PASSWORD MASH_QDRANT_KEY MASH_NODE_TOKEN; do
         keep "$name" "$(openssl rand -hex 32)"
     done
@@ -95,7 +96,7 @@ mv -f .env.next .env
 chmod 600 .env
 
 # Compose pulls the images this release names when they are not here yet.
-say "Starting Mash $version. The first start downloads its images, about 4 GiB..."
+say "Starting Mash $version. The first start downloads its images, about 0.6 GB..."
 docker compose up --detach --wait --wait-timeout 900 --remove-orphans
 
 address=$(setting MASH_BIND_ADDRESS):$(setting MASH_PORT)

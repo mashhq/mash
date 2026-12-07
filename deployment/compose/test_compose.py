@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent
 TEST_ENV = {
     "MASH_SERVER_IMAGE": "registry.example/mash-server:1.2.3",
     "MASH_INSIGHTS_IMAGE": "registry.example/mash-insights:1.2.3",
+    "MASH_POSTGRES_IMAGE": "registry.example/mash-postgres:1.2.3",
     "MASH_POSTGRES_PASSWORD": "1" * 64,
     "MASH_ANALYTICS_POSTGRES_PASSWORD": "4" * 64,
     "MASH_QDRANT_KEY": "2" * 64,
@@ -120,11 +121,19 @@ class ComposeContract(unittest.TestCase):
         )
         self.assertEqual(Path(bootstrap["source"]), ROOT / "postgres-init.sh")
         self.assertTrue(bootstrap["read_only"])
-        self.assertEqual(
-            services["postgres"]["image"],
+        # A release names its own PostgreSQL image. That image is built from
+        # Timescale's, pinned by digest, which is also what runs when no
+        # image is named.
+        pinned = (
             "timescale/timescaledb:2.32.2-pg17@sha256:"
-            "844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc",
+            "844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc"
         )
+        self.assertIn(
+            f"${{MASH_POSTGRES_IMAGE:-{pinned}}}", (ROOT / "compose.yaml").read_text()
+        )
+        recipe = (ROOT / "postgres.Dockerfile").read_text()
+        self.assertIn(f"ARG TIMESCALEDB_IMAGE={pinned}", recipe)
+        self.assertIn("ARG TIMESCALEDB_VERSION=2.32.2", recipe)
         self.assertEqual(
             services["postgres"]["environment"]["TIMESCALEDB_TELEMETRY"], "off"
         )
@@ -156,16 +165,19 @@ class ComposeContract(unittest.TestCase):
         self.assertEqual(
             services["insights"]["image"], TEST_ENV["MASH_INSIGHTS_IMAGE"]
         )
+        self.assertEqual(
+            services["postgres"]["image"], TEST_ENV["MASH_POSTGRES_IMAGE"]
+        )
         for service in services.values():
             self.assertNotIn("build", service)
 
-    def test_a_source_checkout_builds_both_mash_images(self) -> None:
+    def test_a_source_checkout_builds_the_mash_images(self) -> None:
         result = compose_config(build=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         services = json.loads(result.stdout)["services"]
         self.assertEqual(
             {name for name, service in services.items() if "build" in service},
-            {"mash", "insights"},
+            {"mash", "insights", "postgres"},
         )
         build = services["insights"]["build"]
         self.assertEqual(Path(build["dockerfile"]).name, "insights.Dockerfile")
@@ -287,6 +299,9 @@ class ServiceBundle(unittest.TestCase):
         self.assertEqual(
             settings["MASH_INSIGHTS_IMAGE"], "ghcr.io/mashhq/mash-insights:1.2.3"
         )
+        self.assertEqual(
+            settings["MASH_POSTGRES_IMAGE"], "ghcr.io/mashhq/mash-postgres:1.2.3"
+        )
         secrets = [settings[name] for name in SECRETS]
         self.assertEqual(len(set(secrets)), 4)
         for secret in secrets:
@@ -322,6 +337,9 @@ class ServiceBundle(unittest.TestCase):
         after = self.settings(bundle)
         self.assertEqual(
             after["MASH_SERVER_IMAGE"], "ghcr.io/mashhq/mash-server:1.3.0"
+        )
+        self.assertEqual(
+            after["MASH_POSTGRES_IMAGE"], "ghcr.io/mashhq/mash-postgres:1.3.0"
         )
         for name in SECRETS:
             self.assertEqual(after[name], before[name])
