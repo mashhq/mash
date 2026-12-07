@@ -105,6 +105,11 @@ const shots: readonly Shot[] = [
     shows: "Ship the 0.2.0 release",
     prepare: toChatTop,
   },
+  {
+    name: "chat-trace",
+    route: "#/chat/release-0-2?node=laptop&view=trace",
+    shows: "Measured tool runtime accounts for",
+  },
   { name: "memory", route: "#/records", shows: "What your agents saved" },
   {
     name: "record",
