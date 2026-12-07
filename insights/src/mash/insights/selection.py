@@ -90,7 +90,7 @@ def select_dataset(dataset: Dataset, scope: QueryScope) -> Dataset:
             "scope": scope.model_copy(deep=True),
             "excluded_undated_messages": unknown_dates,
             "messages": messages,
-            "tool_calls": select_tools(dataset.tool_calls, messages),
+            "tool_calls": select_tools(dataset.tool_calls, messages, dated=dated),
             "chats": [c for c in dataset.chats if (c.source_id, c.id) in chat_ids],
             "turns": [t for t in dataset.turns if (t.source_id, t.id) in turn_ids],
             "evidence": evidence,

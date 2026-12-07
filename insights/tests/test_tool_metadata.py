@@ -175,3 +175,60 @@ def test_tool_ids_are_qualified_by_source(tool_dataset):
     selected = select_dataset(tool_dataset, QueryScope(sources=["server"]))
     assert len(selected.tool_calls) == 1
     assert selected.tool_calls[0].tool_name == "other-shell"
+
+
+def derived(tool_dataset):
+    row = tool_dataset.tool_calls[0]
+    row.call_execution = row.result_execution = None
+    row.status = None
+    row.duration_ms, row.started_at, row.completed_at = 1000, 1000, 2000
+    row.duration_source, row.duration_status = "message_boundaries", "derived"
+    return row
+
+
+def test_derived_duration_is_named_apart_from_a_measured_one(tool_dataset):
+    row = derived(tool_dataset)
+    validate_identity(tool_dataset)
+    ToolCall.model_validate(row.model_dump())
+    for change in (
+        {"duration_status": "measured"},
+        {"duration_source": "provider"},
+        {"duration_ms": None},
+    ):
+        with pytest.raises(ValidationError):
+            ToolCall.model_validate(row.model_dump() | change)
+    # Mash's estimate is never one of an agent's recorded observations.
+    with pytest.raises(ValidationError):
+        ToolExecution.model_validate(
+            {"duration_ms": 1, "duration_source": "message_boundaries"}
+        )
+
+
+def test_scope_keeps_a_derived_duration_only_with_both_messages(tool_dataset):
+    derived(tool_dataset)
+    whole = select_dataset(tool_dataset, QueryScope(start=1000, end=2001))
+    assert whole.tool_calls[0].duration_status == "derived"
+    assert whole.tool_calls[0].duration_ms == 1000
+    scoped = select_dataset(tool_dataset, QueryScope(start=1000, end=2000))
+    row = scoped.tool_calls[0]
+    assert row.pairing_status == "call_only"
+    assert row.duration_status == "missing"
+    assert row.duration_ms is None and row.duration_source is None
+    assert row.started_at == 1000 and row.completed_at is None
+    validate_identity(scoped)
+    late = select_dataset(tool_dataset, QueryScope(start=2000, end=2001))
+    assert late.tool_calls[0].started_at is None
+    assert late.tool_calls[0].duration_status == "missing"
+
+
+def test_dated_scope_keeps_a_tool_turn_only_through_a_selected_member(tool_dataset):
+    turn = tool_dataset.turns[0].id
+    for message in tool_dataset.messages:
+        if message.id in {"call", "result"}:
+            message.turn_id = None
+    tool_dataset.tool_calls[0].turn_id = turn
+    validate_identity(tool_dataset)
+    assert select_dataset(tool_dataset, QueryScope()).tool_calls[0].turn_id == turn
+    dated = select_dataset(tool_dataset, QueryScope(start=1000, end=2001))
+    assert dated.tool_calls[0].turn_id is None
+    validate_identity(dated)

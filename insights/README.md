@@ -203,8 +203,12 @@ result message IDs when comparing evidence across different selections.
 `duration_ms` is a nonnegative millisecond count. `started_at` and `completed_at`
 are UTC timestamps. `duration_source` distinguishes a provider's recorded duration
 from an explicit execution-boundary pair, and `duration_message_id` identifies the
-message supplying the selected measurement. Ordinary message gaps never become
-tool runtimes. `duration_status` is `measured`, `missing` or `ambiguous`.
+message supplying the selected measurement. `duration_status` is `measured`,
+`derived`, `missing` or `ambiguous`. A message gap never becomes a measured
+runtime: where the agent recorded none, the gap between the call's and the
+result's messages is reported as `derived` with `duration_source`
+`message_boundaries`, an upper bound that includes any wait between them.
+`started_at` is the calling message's time where no execution time was recorded.
 
 Pairing status is `paired`, `call_only`, `result_only` or `ambiguous`. A single
 provider item can carry a measured execution without a separate result message.
