@@ -27,6 +27,16 @@ async fn postgres_analytics_builder_two_readers_observe_committed_ingestion_revi
         crate::history::replace_chat(&mut transaction, &identity, &chat, &messages)
             .await
             .unwrap();
+        // Ingestion advances the machine's revision with the history it
+        // commits; this writer stands in for it.
+        sqlx::query(
+            "UPDATE mash.machines SET revision=revision+1 WHERE group_id=$1 AND node_id=$2",
+        )
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .execute(&mut *transaction)
+        .await
+        .unwrap();
         transaction.commit().await.unwrap();
     };
     let (first, second, ()) = tokio::time::timeout(std::time::Duration::from_secs(15), async {
