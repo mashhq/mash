@@ -1,7 +1,7 @@
 <script lang="ts">
 import { createQuery } from "@tanstack/svelte-query";
 import { agents } from "../lib/agents";
-import { runInsight } from "../lib/insights";
+
 import { concerns, onChange } from "../lib/live";
 import { plainTitle } from "../lib/markdown";
 import { catalogOptions, stableRead } from "../lib/queries";
@@ -9,6 +9,7 @@ import { chatHref } from "../lib/route.svelte";
 import { childrenOf } from "../lib/subagents";
 import { buildTrace } from "../lib/trace";
 import { parseCalls, parseTurns, traceQueries } from "../lib/traceQueries";
+import { readTrace } from "../lib/traceRead";
 import AgentMark from "./AgentMark.svelte";
 import ChatTrace from "./ChatTrace.svelte";
 import ChatViewSwitch from "./ChatViewSwitch.svelte";
@@ -33,8 +34,8 @@ const read = createQuery(() => ({
   queryFn: async ({ signal }: { signal: AbortSignal }) => {
     const queries = traceQueries(id, machine);
     const [turns, calls] = await Promise.all([
-      runInsight(queries.turns, signal),
-      runInsight(queries.calls, signal),
+      readTrace(queries.turns, signal),
+      readTrace(queries.calls, signal),
     ]);
     return {
       trace: buildTrace(parseTurns(turns), parseCalls(calls), calls.truncated),
