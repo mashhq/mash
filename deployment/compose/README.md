@@ -19,6 +19,14 @@ source-available Timescale License, which permits self-hosted internal use
 without a license fee and places conditions on redistribution and hosted
 database services. [Timescale License](https://github.com/timescale/timescaledb/blob/main/tsl/LICENSE-TIMESCALE)
 
+A release's PostgreSQL image, `mash-postgres`, is Timescale's own image with
+only the TimescaleDB version Mash uses: the other releases it carries for
+upgrading older databases, about 1.9 GB, are left out, and nothing is compiled
+or changed. It opens a database Timescale's image created and the reverse.
+The license above applies to it and is inside the image at
+`/usr/share/licenses/timescaledb`. To run Timescale's image instead, set
+`MASH_POSTGRES_IMAGE` in `.env` to the image `postgres.Dockerfile` names.
+
 ## Install from a release
 
 Each release publishes a service bundle and the two Mash images it runs,
@@ -35,7 +43,7 @@ cd mash-service
 `install.sh` checks Docker, Compose, the processor architecture, memory and
 disk, then writes `.env` with four freshly generated credentials and the
 release's image names. It starts the stack and waits until every service is
-healthy. The first start downloads about 4 GiB of images. It ends by printing
+healthy. The first start downloads about 0.6 GB of images. It ends by printing
 what `mash init` asks for. `./install.sh --check` runs only the checks and
 changes nothing.
 

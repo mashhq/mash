@@ -51,7 +51,7 @@ const SECRETS: [&str; 4] = [
     "MASH_QDRANT_KEY",
     TOKEN,
 ];
-/// The first start downloads about 4 GiB of images.
+/// The first start downloads about 0.6 GB of images.
 /// The shortest way to a container runtime with Compose on this system.
 const INSTALL_DOCKER: &str = if cfg!(target_os = "macos") {
     "Install Docker Desktop with `brew install --cask docker` or from https://docs.docker.com/desktop/, and open it once."
@@ -268,9 +268,10 @@ fn settings(previous: &str, version: &str, first_port: fn() -> u16) -> Result<St
         std::env::var(variable).unwrap_or_else(|_| format!("{registry}/{name}:{version}"))
     };
     let mut text = format!(
-        "# Written by `mash services start` for Mash {version}. Keep this file private.\nMASH_SERVER_IMAGE={}\nMASH_INSIGHTS_IMAGE={}\n",
+        "# Written by `mash services start` for Mash {version}. Keep this file private.\nMASH_SERVER_IMAGE={}\nMASH_INSIGHTS_IMAGE={}\nMASH_POSTGRES_IMAGE={}\n",
         image("mash-server", "MASH_SERVER_IMAGE"),
         image("mash-insights", "MASH_INSIGHTS_IMAGE"),
+        image("mash-postgres", "MASH_POSTGRES_IMAGE"),
     );
     for name in SECRETS {
         let value = match setting(previous, name) {
@@ -345,7 +346,7 @@ pub async fn start(host: &Host) -> Result<StartResponse, AppError> {
     })
     .await?;
     eprintln!(
-        "Starting the Mash service {version} with {}. The first start downloads its images, about 4 GiB.",
+        "Starting the Mash service {version} with {}. The first start downloads its images, about 0.6 GB.",
         runtime.program()
     );
     let up = compose(

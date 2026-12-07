@@ -17,7 +17,7 @@ Next: mash init
 ```
 
 The first run writes the service's Compose files and freshly generated
-credentials to `~/.mash/service`, downloads about 4 GiB of images and waits
+credentials to `~/.mash/service`, downloads about 0.6 GB of images and waits
 until every container is healthy. The service answers on this computer only.
 `mash init` and `mash dash` then connect to it without asking for an address
 or a token.

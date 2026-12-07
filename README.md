@@ -95,7 +95,7 @@ mash services start
 
 It starts Mash, PostgreSQL with TimescaleDB, Qdrant and the Insights runtime,
 reachable from this computer only, and `mash init` connects to it without
-asking for an address. The first start downloads about 4 GiB of images.
+asking for an address. The first start downloads about 0.6 GB of images.
 `mash services stop` stops the service and keeps your history. Coming from
 Mash 0.3? [Upgrade from Mash 0.3](docs/upgrades.md#upgrade-from-mash-03).
 [What `mash services start` does](docs/local-search.md)

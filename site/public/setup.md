@@ -145,7 +145,7 @@ configure this computer with the service URL, group, machine ID and token using
 Keep credentials private and available to the client process.
 
 Otherwise run `mash services start`. It requires Docker or Podman with Compose, and the
-first run downloads about 4 GiB of images. It writes the service's Compose
+first run downloads about 0.6 GB of images. It writes the service's Compose
 files and generated credentials to `~/.mash/service`, starts the service on
 loopback and saves this computer's token, so `mash init` needs no address.
 If `mash services start` is not a command of the installed release, follow the

@@ -7,7 +7,9 @@ name: mash
 
 services:
   postgres:
-    image: timescale/timescaledb:2.32.2-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc
+    # A release's image is Timescale's with only this TimescaleDB version
+    # (postgres.Dockerfile); without one named, Timescale's own.
+    image: '${MASH_POSTGRES_IMAGE:-timescale/timescaledb:2.32.2-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc}'
     restart: unless-stopped
     environment:
       POSTGRES_DB: mash

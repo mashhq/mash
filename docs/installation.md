@@ -21,7 +21,7 @@ with Compose, then start the service on this computer.
 mash services start
 ```
 
-The first run downloads about 4 GiB of images, generates the service's
+The first run downloads about 0.6 GB of images, generates the service's
 credentials and waits until Mash, PostgreSQL with TimescaleDB, Qdrant and the
 Insights runtime are healthy. It ends by naming the address the service
 answers at, which only this computer can reach. Setup connects to it without
