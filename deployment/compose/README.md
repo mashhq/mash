@@ -21,7 +21,7 @@ database services. [Timescale License](https://github.com/timescale/timescaledb/
 
 ## Install from a release
 
-Releases after 0.3.3 publish a service bundle and the two Mash images it runs,
+Each release publishes a service bundle and the two Mash images it runs,
 so this needs Docker with Compose and nothing else. Download the bundle,
 unpack it where the service should live, and run its installer.
 
