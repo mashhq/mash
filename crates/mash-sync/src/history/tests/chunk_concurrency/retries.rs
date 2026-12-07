@@ -73,8 +73,18 @@ async fn last_attempt_recovers(store: &HistoryStore) {
     install_abort(&store.pool, "40P01", false).await;
     sqlx::raw_sql(
         "CREATE OR REPLACE FUNCTION mash.test_retry_abort() RETURNS trigger
-         LANGUAGE plpgsql AS $$ BEGIN
-           IF nextval('mash.test_retry_attempts') <= 7 THEN
+         LANGUAGE plpgsql AS $$
+         DECLARE
+           attempt bigint := nextval('mash.test_retry_attempts');
+           -- A replay runs alone among chat writers; a first attempt does not.
+           serialized boolean := EXISTS (
+             SELECT 1 FROM pg_locks WHERE pid=pg_backend_pid() AND granted
+               AND relation='mash.chats'::regclass AND mode='ShareRowExclusiveLock');
+         BEGIN
+           IF serialized <> (attempt > 1) THEN
+             RAISE EXCEPTION 'attempt % serialized chat writers: %', attempt, serialized;
+           END IF;
+           IF attempt <= 7 THEN
              RAISE EXCEPTION 'injected native transaction failure' USING ERRCODE='40P01';
            END IF;
            RETURN NEW;

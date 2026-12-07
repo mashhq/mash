@@ -26,7 +26,7 @@ Paths beginning `history` or `shared` are relative to `crates/mash-sync/src/`.
 | `Accept` | `history/ingestion.rs::accept` rereads installation, sequence and revision after admission. A matching digest returns the stored receipt. Conflicting bytes return an error. A new command stages canonical changes, projection, revision, sequence and receipt in the same transaction. |
 | `AcceptFailure` | `history.rs::database` attaches the private typed `TransactionAbort::Deadlock` marker only for native SQLSTATE `40P01`. Other errors retain their existing public error information. |
 | `Rollback` | `ingest` awaits rollback of the complete outer transaction on every `accept` error. `CommitSource` has an inner savepoint in `history/ingestion/rejection.rs`, so a failed inner operation still requires this outer rollback. |
-| `Retry` | The retry branch requires the typed deadlock marker, successful rollback and fewer than `MAX_TRANSACTION_ATTEMPTS`, currently eight total attempts. It awaits a bounded randomized delay. The next iteration repeats validation, machine admission and all receipt checks. |
+| `Retry` | The retry branch requires the typed deadlock marker, successful rollback and fewer than `MAX_TRANSACTION_ATTEMPTS`, currently eight total attempts. It awaits a bounded randomized delay. The next iteration repeats validation, machine admission and all receipt checks. After admission and before `accept`, a replay takes `SHARE ROW EXCLUSIVE` on `mash.chats` (`serialize_chat_writers`), the lock first-chunk creation needs, so it waits for chat writers in flight and then runs alone among them; a first attempt never takes it. A failure to take it is an `AcceptFailure`. |
 | `RollbackFailure`, `Stop` | A rollback error returns immediately. Other accept errors and an exhausted deadlock budget return an error after rollback. |
 | `Commit`, `CommitUnknown`, `CommitDeadlock` | `transaction.commit()` is outside the retry branch. Every error from this boundary returns directly, including a native `40P01` and a connection error with an uncertain durable outcome. |
 | `PeerCommit` | A different invocation may acquire the machine lock and atomically commit while the first caller has released it between attempts. Existing concurrent-receipt regressions exercise this boundary. |
@@ -130,7 +130,13 @@ identity, content and timestamp, and projection parity.
 An earlier six-writer cohort reproduced exhaustion of three immediate
 attempts. A subsequent three-attempt policy with 100- and 200-millisecond
 delays still exhausted under the parallel Linux CLI suite. The ten-writer
-case exercises the expanded attempt budget and randomized delays. Trusted
+case exercises the expanded attempt budget and randomized delays.
+That policy alone still failed about one run in ten: twenty repetitions on the
+pinned image recorded 315 deadlocks and two cohorts that did not finish within
+30 seconds, and the parallel CLI suite exhausted eight attempts in the merge
+queue. Replays now serialize among chat writers, after which forty repetitions
+passed. The model's actions are unchanged: the lock is acquired and released
+inside one attempt's transaction, and the delay still holds nothing. Trusted
 deadlock errors also include the ingestion phase and transaction attempt to
 distinguish admission, accept exhaustion, rollback and COMMIT failures.
 
@@ -143,7 +149,9 @@ deferred COMMIT `40P01` each reach one. A PostgreSQL sequence independently
 counts attempts across rollback, and each failure preserves the staged source,
 delivery sequence, receipts and canonical state. The same upload succeeds after
 removing the fault and replays its receipt. A separate trigger aborts the first
-seven transactions and permits the eighth. That case checks eighth-attempt
+seven transactions and permits the eighth. That trigger also fails the upload unless
+the first attempt holds no `SHARE ROW EXCLUSIVE` lock on chats and every replay
+does. That case checks eighth-attempt
 success, exact receipt replay and a single canonical message with matching
 projection.
 
