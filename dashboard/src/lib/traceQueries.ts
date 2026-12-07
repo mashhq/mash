@@ -2,8 +2,9 @@
 // same bounded read-only analytical route the Usage charts use. Nothing is
 // derived by a model and nothing is written; a duration Mash did not measure
 // stays absent.
-import type { InsightQuery, InsightResult, Scalar } from "./insights";
+
 import { spaced } from "./toolcalls";
+import type { Scalar, TraceAnswer, TraceQuery } from "./traceRead";
 
 /** How a turn began, as Mash derived it from the chat's ancestry. */
 export type TurnBoundary = "start" | "user_reply" | "branch" | "orphan";
@@ -76,14 +77,14 @@ ORDER BY m.ordinal, t.id`;
 export function traceQueries(
   chat: string,
   node: string,
-): { readonly turns: InsightQuery; readonly calls: InsightQuery } {
+): { readonly turns: TraceQuery; readonly calls: TraceQuery } {
   const parameters = { chat, node };
   const scope = { nodes: [node], parameters, limits };
   return { turns: { ...scope, sql: turnsSql }, calls: { ...scope, sql: callsSql } };
 }
 
 type Cells = (name: string) => Scalar;
-function rows(result: InsightResult): Cells[] {
+function rows(result: TraceAnswer): Cells[] {
   const at = new Map(result.columns.map((column, index) => [column.name, index]));
   return result.rows.map((row) => (name) => {
     const index = at.get(name);
@@ -114,7 +115,7 @@ function boundary(value: Scalar): TurnBoundary {
 const optional = <K extends string, V>(key: K, value: V | undefined): { [P in K]?: V } =>
   value === undefined ? {} : ({ [key]: value } as { [P in K]?: V });
 
-export function parseTurns(result: InsightResult): TurnRow[] {
+export function parseTurns(result: TraceAnswer): TurnRow[] {
   return rows(result).map((cell) => ({
     id: text(cell("turn_id")),
     boundary: boundary(cell("boundary")),
@@ -127,7 +128,7 @@ export function parseTurns(result: InsightResult): TurnRow[] {
   }));
 }
 
-export function parseCalls(result: InsightResult): CallRow[] {
+export function parseCalls(result: TraceAnswer): CallRow[] {
   return rows(result).map((cell) => {
     const callId = cell("call_id");
     const status = cell("status");

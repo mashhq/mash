@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { InsightResult, Scalar } from "./insights";
 import { parseCalls, parseTurns, TRACE_ROWS, traceQueries } from "./traceQueries";
+import type { Scalar, TraceAnswer } from "./traceRead";
 
-function result(names: readonly string[], rows: readonly (readonly Scalar[])[]): InsightResult {
+function result(names: readonly string[], rows: readonly (readonly Scalar[])[]): TraceAnswer {
   return {
-    columns: names.map((name) => ({ name, type: "TEXT" })),
+    columns: names.map((name) => ({ name })),
     rows,
     truncated: false,
-    warnings: [],
-    visualization: null,
-    provenance: { source_revision: "r", sources: [], sql: "", parameters: {}, executed_at: "" },
   };
 }
 
@@ -19,12 +16,13 @@ describe("a trace's reads", () => {
     for (const query of [turns, calls]) {
       expect(query.nodes).toEqual(["laptop"]);
       expect(query.parameters).toEqual({ chat: "chat 1", node: "laptop" });
-      expect(query.limits?.max_rows).toBe(TRACE_ROWS);
+      expect(query.limits.max_rows).toBe(TRACE_ROWS);
       // The chat and machine are bound, never written into the statement.
       expect(query.sql).not.toContain("chat 1");
       expect(query.sql).toMatch(/^\/\* trace:(turns|calls) \*\/\n(WITH|SELECT)/);
       expect(query.sql).not.toMatch(/\b(insert|update|delete|drop|alter|copy)\b/i);
-      expect(query.chart).toBeUndefined();
+      // No chart is asked for, so the Python runtime is never involved.
+      expect(Object.keys(query).sort()).toEqual(["limits", "nodes", "parameters", "sql"]);
     }
     expect(turns.sql).toContain("FROM turns t");
     // The call's message is joined by identity alone; see the note on the statement.
