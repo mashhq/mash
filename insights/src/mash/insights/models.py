@@ -108,21 +108,28 @@ class ToolCall(Record):
     duration_ms: Annotated[int, Field(ge=0, le=2**64 - 1)] | None = None
     started_at: int | None = None
     completed_at: int | None = None
-    duration_source: Literal["provider", "execution_boundaries"] | None = None
+    duration_source: (
+        Literal["provider", "execution_boundaries", "message_boundaries"] | None
+    ) = None
     duration_message_id: str | None = None
     pairing_status: Literal["paired", "call_only", "result_only", "ambiguous"]
-    duration_status: Literal["measured", "missing", "ambiguous"]
+    duration_status: Literal["measured", "derived", "missing", "ambiguous"]
     call_execution: ToolExecution | None = None
     result_execution: ToolExecution | None = None
 
     @model_validator(mode="after")
     def measured_duration(self):
-        measured = self.duration_status == "measured"
+        known = self.duration_status in {"measured", "derived"}
         fields = (self.duration_ms, self.duration_source, self.duration_message_id)
-        if measured and any(value is None for value in fields):
+        if known and any(value is None for value in fields):
             raise ValueError("Measured tools require duration and source evidence.")
-        if not measured and any(value is not None for value in fields):
+        if not known and any(value is not None for value in fields):
             raise ValueError("Unknown tool durations must remain absent.")
+        # An estimate from message timestamps is never a recorded measurement.
+        if known and (self.duration_status == "derived") != (
+            self.duration_source == "message_boundaries"
+        ):
+            raise ValueError("Derived tool durations come from message boundaries.")
         if self.call_message_id is None and self.call_execution is not None:
             raise ValueError("Call execution requires its source message.")
         if self.result_message_id is None and self.result_execution is not None:
