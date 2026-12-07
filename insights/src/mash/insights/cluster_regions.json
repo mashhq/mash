@@ -4,7 +4,7 @@
   "height": 540,
   "padding": 24,
   "background": "#141311",
-  "description": "Items arranged into compact membership regions. Position shows group membership.",
+  "description": "Items arranged into compact membership regions. Position shows group membership: within a region, items keep their direction from its centre and their order of distance from it.",
   "usermeta": {
     "mash.layout": "cluster-regions-v1"
   },
@@ -39,6 +39,26 @@
       ]
     },
     {
+      "name": "viewScale",
+      "value": 1
+    },
+    {
+      "name": "viewX",
+      "value": 0
+    },
+    {
+      "name": "viewY",
+      "value": 0
+    },
+    {
+      "name": "selectedRow",
+      "value": -1
+    },
+    {
+      "name": "pointGrowth",
+      "update": "pow(viewScale, 0.4)"
+    },
+    {
       "name": "regionHeight",
       "update": "height * 0.78"
     },
@@ -49,6 +69,10 @@
     {
       "name": "neutralTop",
       "update": "height * 0.84"
+    },
+    {
+      "name": "regionStretch",
+      "update": "clamp(width / regionHeight, 1, 1.7)"
     }
   ],
   "data": [
@@ -67,6 +91,7 @@
         },
         {
           "type": "pack",
+          "field": "__mash_size",
           "size": [
             {
               "signal": "width"
@@ -97,17 +122,22 @@
         {
           "type": "filter",
           "expr": "datum.display_depth === 1"
+        },
+        {
+          "type": "formula",
+          "expr": "width / 2 + (datum.display_x - width / 2) * regionStretch",
+          "as": "region_x"
         }
       ]
     },
     {
+      "name": "members",
+      "values": []
+    },
+    {
       "name": "points",
-      "source": "hierarchy",
+      "source": "members",
       "transform": [
-        {
-          "type": "filter",
-          "expr": "datum.display_depth === 2"
-        },
         {
           "type": "lookup",
           "from": "groups",
@@ -116,7 +146,7 @@
             "__mash_parent"
           ],
           "values": [
-            "display_x",
+            "region_x",
             "display_y",
             "display_r"
           ],
@@ -128,10 +158,24 @@
         },
         {
           "type": "joinaggregate",
-          "groupby": ["__mash_parent"],
-          "fields": ["__mash_semantic_x", "__mash_semantic_y"],
-          "ops": ["mean", "mean"],
-          "as": ["center_x", "center_y"]
+          "groupby": [
+            "__mash_parent"
+          ],
+          "fields": [
+            "__mash_semantic_x",
+            "__mash_semantic_y",
+            "__mash_key"
+          ],
+          "ops": [
+            "mean",
+            "mean",
+            "count"
+          ],
+          "as": [
+            "center_x",
+            "center_y",
+            "group_count"
+          ]
         },
         {
           "type": "formula",
@@ -139,25 +183,40 @@
           "as": "local_distance"
         },
         {
-          "type": "joinaggregate",
-          "groupby": ["__mash_parent"],
-          "fields": ["local_distance"],
-          "ops": ["max"],
-          "as": ["local_radius"]
+          "type": "window",
+          "groupby": [
+            "__mash_parent"
+          ],
+          "sort": {
+            "field": [
+              "local_distance",
+              "__mash_key"
+            ],
+            "order": [
+              "ascending",
+              "ascending"
+            ]
+          },
+          "ops": [
+            "row_number"
+          ],
+          "as": [
+            "group_rank"
+          ]
         },
         {
           "type": "formula",
-          "expr": "datum.group_x + (datum.local_radius > 0 ? (datum.__mash_semantic_x - datum.center_x) / datum.local_radius * datum.group_r * 0.5 : (datum.display_x - datum.group_x) * 0.5)",
+          "expr": "datum.group_x + (datum.local_distance > 0 ? (datum.__mash_semantic_x - datum.center_x) / datum.local_distance : cos(datum.group_rank * 2.39996)) * sqrt((datum.group_rank - 1) / datum.group_count) * datum.group_r * 0.5",
           "as": "point_x"
         },
         {
           "type": "formula",
-          "expr": "datum.group_y - datum.group_r * 0.2 + (datum.local_radius > 0 ? (datum.__mash_semantic_y - datum.center_y) / datum.local_radius * datum.group_r * 0.5 : (datum.display_y - datum.group_y) * 0.5)",
+          "expr": "datum.group_y - datum.group_r * 0.2 + (datum.local_distance > 0 ? (datum.__mash_semantic_y - datum.center_y) / datum.local_distance : sin(datum.group_rank * 2.39996)) * sqrt((datum.group_rank - 1) / datum.group_count) * datum.group_r * 0.5",
           "as": "point_y"
         },
         {
           "type": "formula",
-          "expr": "min(7, datum.display_r * 0.42, datum.group_r * 0.08)",
+          "expr": "max(1.5, min(7, datum.group_r * 0.08, datum.group_r * 0.3 / sqrt(datum.group_count)))",
           "as": "point_r"
         }
       ]
@@ -167,41 +226,74 @@
       "values": [],
       "transform": [
         {
-          "type": "stratify",
-          "key": "__mash_key",
-          "parentKey": "__mash_parent"
-        },
-        {
-          "type": "pack",
-          "size": [
-            {
-              "signal": "width"
-            },
-            {
-              "signal": "neutralHeight"
-            }
+          "type": "joinaggregate",
+          "fields": [
+            "__mash_key"
           ],
-          "padding": 2,
-          "sort": {
-            "field": "data.__mash_key",
-            "order": "ascending"
-          },
+          "ops": [
+            "count"
+          ],
           "as": [
-            "display_x",
-            "display_y",
-            "display_r",
-            "display_depth",
-            "display_children"
+            "strip_count"
           ]
         },
         {
-          "type": "filter",
-          "expr": "datum.display_depth === 1"
+          "type": "window",
+          "sort": {
+            "field": "__mash_key",
+            "order": "ascending"
+          },
+          "ops": [
+            "row_number"
+          ],
+          "as": [
+            "strip_rank"
+          ]
         },
         {
           "type": "formula",
-          "expr": "min(5, datum.display_r * 0.7)",
+          "expr": "min(14, max(6, 110 / sqrt(datum.strip_count)), sqrt(width * neutralHeight / datum.strip_count))",
+          "as": "strip_cell"
+        },
+        {
+          "type": "formula",
+          "expr": "max(1, floor(width / datum.strip_cell))",
+          "as": "strip_columns"
+        },
+        {
+          "type": "formula",
+          "expr": "width / 2 + ((datum.strip_rank - 1) % datum.strip_columns - (min(datum.strip_count, datum.strip_columns) - 1) / 2) * datum.strip_cell",
+          "as": "display_x"
+        },
+        {
+          "type": "formula",
+          "expr": "neutralHeight / 2 + (floor((datum.strip_rank - 1) / datum.strip_columns) - (ceil(datum.strip_count / datum.strip_columns) - 1) / 2) * datum.strip_cell",
+          "as": "display_y"
+        },
+        {
+          "type": "formula",
+          "expr": "max(1.2, min(5, datum.strip_cell * 0.35))",
           "as": "point_r"
+        }
+      ]
+    },
+    {
+      "name": "selected",
+      "source": "points",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum.__mash_row === selectedRow"
+        }
+      ]
+    },
+    {
+      "name": "selected_ungrouped",
+      "source": "ungrouped",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum.__mash_row === selectedRow"
         }
       ]
     }
@@ -225,16 +317,7 @@
         "data": "points"
       },
       "encode": {
-        "update": {
-          "x": {
-            "field": "point_x"
-          },
-          "y": {
-            "field": "point_y"
-          },
-          "size": {
-            "signal": "PI * datum.point_r * datum.point_r"
-          },
+        "enter": {
           "fill": {
             "scale": "groups",
             "field": "__mash_group"
@@ -254,6 +337,17 @@
           "tooltip": {
             "signal": "datum.title || datum.__mash_label"
           }
+        },
+        "update": {
+          "x": {
+            "signal": "(datum.point_x) * viewScale + viewX * width"
+          },
+          "y": {
+            "signal": "(datum.point_y) * viewScale + viewY * height"
+          },
+          "size": {
+            "signal": "PI * pow(min(11, datum.point_r * pointGrowth), 2)"
+          }
         }
       }
     },
@@ -266,21 +360,25 @@
       "encode": {
         "update": {
           "x": {
-            "field": "display_x"
+            "signal": "datum.region_x * viewScale + viewX * width"
           },
           "y": {
-            "signal": "datum.display_y + datum.display_r * 0.44"
+            "signal": "(datum.display_y + datum.display_r * 0.44) * viewScale + viewY * height"
           },
           "text": {
-            "signal": "join(slice(split(datum.__mash_label, ' · '), 0, clamp(floor(datum.display_r * 0.52 / (clamp(datum.display_r / 6, 10, 14) + 2)), 1, 3)), ' · ')"
+            "signal": "join(slice(split(datum.__mash_label, ' · '), 0, clamp(floor(datum.display_r * viewScale * 0.52 / (clamp(datum.display_r * viewScale / 6, 10, 14) + 2)), 1, 3)), ' · ')"
           },
-          "lineBreak": {"value": " · "},
-          "lineHeight": {"signal": "clamp(datum.display_r / 6, 10, 14) + 2"},
+          "lineBreak": {
+            "value": " · "
+          },
+          "lineHeight": {
+            "signal": "clamp(datum.display_r * viewScale / 6, 10, 14) + 2"
+          },
           "font": {
             "signal": "regionFont"
           },
           "fontSize": {
-            "signal": "clamp(datum.display_r / 6, 10, 14)"
+            "signal": "clamp(datum.display_r * viewScale / 6, 10, 14)"
           },
           "fontWeight": {
             "value": 500
@@ -292,14 +390,14 @@
             "value": "top"
           },
           "limit": {
-            "signal": "datum.display_r * 1.5"
+            "signal": "datum.display_r * viewScale * 1.5"
           },
           "fill": {
             "scale": "groups",
             "field": "__mash_group"
           },
           "opacity": {
-            "signal": "datum.display_r >= 24 ? 1 : 0"
+            "signal": "datum.display_r * viewScale >= 24 ? 1 : 0"
           },
           "tooltip": {
             "field": "__mash_label"
@@ -315,16 +413,7 @@
         "data": "ungrouped"
       },
       "encode": {
-        "update": {
-          "x": {
-            "field": "display_x"
-          },
-          "y": {
-            "signal": "neutralTop + datum.display_y"
-          },
-          "size": {
-            "signal": "PI * datum.point_r * datum.point_r"
-          },
+        "enter": {
           "fill": {
             "signal": "regionMuted"
           },
@@ -337,6 +426,17 @@
           "tooltip": {
             "signal": "datum.title || 'Ungrouped'"
           }
+        },
+        "update": {
+          "x": {
+            "signal": "(datum.display_x) * viewScale + viewX * width"
+          },
+          "y": {
+            "signal": "(neutralTop + datum.display_y) * viewScale + viewY * height"
+          },
+          "size": {
+            "signal": "PI * pow(min(9, datum.point_r * pointGrowth), 2)"
+          }
         }
       }
     },
@@ -346,10 +446,10 @@
       "encode": {
         "update": {
           "x": {
-            "signal": "width / 2"
+            "signal": "width / 2 * viewScale + viewX * width"
           },
           "y": {
-            "signal": "neutralTop - 8"
+            "signal": "(neutralTop - 8) * viewScale + viewY * height"
           },
           "text": {
             "value": "Ungrouped"
@@ -368,6 +468,68 @@
           },
           "opacity": {
             "signal": "length(data('ungrouped')) ? 1 : 0"
+          }
+        }
+      }
+    },
+    {
+      "name": "selected_point",
+      "type": "symbol",
+      "interactive": false,
+      "aria": false,
+      "from": {
+        "data": "selected"
+      },
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "(datum.point_x) * viewScale + viewX * width"
+          },
+          "y": {
+            "signal": "(datum.point_y) * viewScale + viewY * height"
+          },
+          "size": {
+            "signal": "PI * pow(min(11, datum.point_r * pointGrowth) + 4, 2)"
+          },
+          "fill": {
+            "value": "transparent"
+          },
+          "stroke": {
+            "signal": "regionText"
+          },
+          "strokeWidth": {
+            "value": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "selected_ungrouped_point",
+      "type": "symbol",
+      "interactive": false,
+      "aria": false,
+      "from": {
+        "data": "selected_ungrouped"
+      },
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "(datum.display_x) * viewScale + viewX * width"
+          },
+          "y": {
+            "signal": "(neutralTop + datum.display_y) * viewScale + viewY * height"
+          },
+          "size": {
+            "signal": "PI * pow(min(9, datum.point_r * pointGrowth) + 4, 2)"
+          },
+          "fill": {
+            "value": "transparent"
+          },
+          "stroke": {
+            "signal": "regionText"
+          },
+          "strokeWidth": {
+            "value": 2
           }
         }
       }

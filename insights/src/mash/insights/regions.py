@@ -50,8 +50,10 @@ def validate_regions(result: QueryResult, specification: ChartSpec) -> None:
 def region_spec(result: QueryResult, specification: ChartSpec) -> dict:
     """Keep measured rows intact and add an independent membership hierarchy.
 
-    Packing uses stable group keys and row identities. The neutral strip always
-    reserves the same space, keeping assigned groups stable when it is hidden.
+    Only the groups are packed, each sized by its members, with stable group
+    keys; members are placed inside their group from their own coordinates.
+    The neutral strip always reserves the same space, keeping assigned groups
+    stable when it is hidden.
     """
     assert specification.y is not None
     names = [column.name for column in result.columns]
@@ -59,8 +61,8 @@ def region_spec(result: QueryResult, specification: ChartSpec) -> dict:
         {**dict(zip(names, row, strict=True)), "__mash_row": index}
         for index, row in enumerate(result.rows)
     ]
-    hierarchy: list[dict] = [{"__mash_key": "root", "__mash_parent": None}]
-    ungrouped: list[dict] = [{"__mash_key": "root", "__mash_parent": None}]
+    members: list[dict] = []
+    ungrouped: list[dict] = []
     groups: dict[str, dict] = {}
     for row in rows:
         group = row[cast(str, specification.color)]
@@ -84,8 +86,10 @@ def region_spec(result: QueryResult, specification: ChartSpec) -> dict:
                 "__mash_parent": "root",
                 "__mash_group": group,
                 "__mash_label": label,
+                "__mash_size": groups.get(group_key, {}).get("__mash_size", 0) + 1,
             }
-            hierarchy.append(leaf)
+            members.append(leaf)
+    hierarchy: list[dict] = [{"__mash_key": "root", "__mash_parent": None}]
     hierarchy.extend(groups[key] for key in sorted(groups))
     output = orjson.loads(
         files(__package__).joinpath("cluster_regions.json").read_bytes()
@@ -93,6 +97,7 @@ def region_spec(result: QueryResult, specification: ChartSpec) -> dict:
     datasets = {entry["name"]: entry for entry in output["data"]}
     datasets["rows"]["values"] = rows
     datasets["hierarchy"]["values"] = hierarchy
+    datasets["members"]["values"] = members
     datasets["ungrouped"]["values"] = ungrouped
     output["scales"][0]["domain"] = specification.color_domain or [
         groups[key]["__mash_group"] for key in sorted(groups)

@@ -65,7 +65,7 @@ it("keeps generic SQL field names and literal ungrouped categories", () => {
   expect(data.find((source) => source.name === "rows")?.values).toEqual([
     { longitude: 2, latitude: 3, category: "ungrouped", __mash_row: 9 },
   ]);
-  expect(data.find((source) => source.name === "hierarchy")?.values).toEqual(
+  expect(data.find((source) => source.name === "members")?.values).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ __mash_row: 9, __mash_semantic_x: 2, __mash_semantic_y: 3 }),
     ]),

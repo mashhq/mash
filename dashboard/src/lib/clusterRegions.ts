@@ -34,8 +34,8 @@ export function clusterRegionSpec(
       throw new Error("Mash group layouts require finite numeric map coordinates.");
     return { ...value, [colorField]: group, __mash_row: row };
   });
-  const hierarchy: Record<string, unknown>[] = [{ __mash_key: "root", __mash_parent: null }];
-  const ungrouped: Record<string, unknown>[] = [{ __mash_key: "root", __mash_parent: null }];
+  const members: Record<string, unknown>[] = [];
+  const ungrouped: Record<string, unknown>[] = [];
   const groups = new Map<string, Record<string, unknown>>();
   for (const row of rows) {
     const group = row[colorField];
@@ -57,14 +57,19 @@ export function clusterRegionSpec(
         __mash_parent: "root",
         __mash_group: group,
         __mash_label: label,
+        __mash_size: Number(groups.get(key)?.__mash_size ?? 0) + 1,
       });
-      hierarchy.push(leaf);
+      members.push(leaf);
     }
   }
-  if (groups.size + Number(ungrouped.length > 1) > 51)
+  if (groups.size + Number(ungrouped.length > 0) > 51)
     throw new Error("Mash group layouts support at most 51 groups.");
-  hierarchy.push(...[...groups.keys()].sort().map((key) => groups.get(key) ?? {}));
-  const inputs = { rows, hierarchy, ungrouped };
+  // Only the groups are packed, each sized by its members.
+  const hierarchy = [
+    { __mash_key: "root", __mash_parent: null },
+    ...[...groups.keys()].sort().map((key) => groups.get(key) ?? {}),
+  ];
+  const inputs = { rows, hierarchy, members, ungrouped };
   return {
     ...template,
     usermeta: {
@@ -122,7 +127,9 @@ export function themedClusterRegions(
     height: Math.max(height, Math.min(540, width)),
     padding: 0,
     background: "transparent",
-    autosize: { type: "fit", contains: "padding", resize: true },
+    // The frame is fixed: a zoomed map reaches past it, and fitting the frame
+    // to its marks would resize the layout under the reader.
+    autosize: { type: "none" },
     signals: template.signals.map((signal) =>
       signal.name in signals ? { name: signal.name, value: signals[signal.name] } : signal,
     ),

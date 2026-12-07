@@ -158,3 +158,22 @@ def test_region_template_is_packaged_and_exports_share_grammar(
         chart.save(target)
         assert target.stat().st_size > 100
     assert re.search(r"<script\s+src=", (tmp_path / "regions.html").read_text()) is None
+
+
+def test_regions_pack_groups_by_size_and_start_at_the_whole_map(result_fixture):
+    result = region_table(result_fixture, 9, 2)
+    result.rows[8][2] = None
+    spec = Chart(result, result.visualization).to_dict()
+    data = {source["name"]: source for source in spec["data"]}
+    # Only the groups are packed; members are placed inside their own group.
+    assert [
+        (node["__mash_key"], node.get("__mash_size"))
+        for node in data["hierarchy"]["values"]
+    ] == [("root", None), ('group:"0"', 4), ('group:"1"', 4)]
+    assert [row["__mash_row"] for row in data["members"]["values"]] == list(range(8))
+    assert [row["__mash_row"] for row in data["ungrouped"]["values"]] == [8]
+    # An export shows the whole map with nothing selected; a viewer may zoom it.
+    signals = {signal["name"]: signal.get("value") for signal in spec["signals"]}
+    assert (signals["viewScale"], signals["viewX"], signals["viewY"]) == (1, 0, 0)
+    assert signals["selectedRow"] == -1
+    assert len(point_positions(Chart(result, result.visualization).to_svg())) == 9

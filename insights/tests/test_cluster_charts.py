@@ -92,7 +92,7 @@ def test_group_panels_bound_sampling_and_keep_ungrouped_evidence(corpus):
     assert all(row[2] is None for row in table.rows)
     spec = table.vega
     assert spec is not None
-    assert spec["marks"][2]["encode"]["update"]["fill"] == {"signal": "regionMuted"}
+    assert spec["marks"][2]["encode"]["enter"]["fill"] == {"signal": "regionMuted"}
     assert (
         "Ungrouped"
         in table.chart(kind="scatter", x="x", y="y", color="cluster_id").to_svg()
