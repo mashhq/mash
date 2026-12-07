@@ -16,7 +16,13 @@ import { defaultThemeControls } from "../lib/themeControls";
 import { defaultThemeOptions } from "../lib/themeScope";
 import { parseThemeResult, type ThemeResult } from "../lib/themes";
 import { buildTrace, type ChatTrace } from "../lib/trace";
-import { parseCalls, parseTurns, traceQueries } from "../lib/traceQueries";
+import {
+  type CallRow,
+  parseCalls,
+  parseTurns,
+  type TurnRow,
+  traceQueries,
+} from "../lib/traceQueries";
 import type { ChatSummary } from "../lib/types";
 import { usageEvidenceQuery } from "../lib/usageQueries";
 import { defaultUsageFilters } from "../lib/usageState";
@@ -162,12 +168,18 @@ export function chat(id: string): ChatSummary {
   return found;
 }
 
-/** A demo chat's trace, read the way its trace page reads it. */
-export function traceOf(id: string): ChatTrace {
+/** The rows of a demo chat's trace, read the way its trace page reads them. */
+export function traceRows(id: string): { turns: TurnRow[]; calls: CallRow[] } {
   const queries = traceQueries(id, chat(id).machine);
   const turns = required(traceDemo({ ...queries.turns }, now) ?? undefined, "trace turns");
   const calls = required(traceDemo({ ...queries.calls }, now) ?? undefined, "trace calls");
-  return buildTrace(parseTurns(turns), parseCalls(calls));
+  return { turns: parseTurns(turns), calls: parseCalls(calls) };
+}
+
+/** A demo chat's trace. */
+export function traceOf(id: string): ChatTrace {
+  const rows = traceRows(id);
+  return buildTrace(rows.turns, rows.calls);
 }
 
 /** The first of the demo's memories of one kind. */

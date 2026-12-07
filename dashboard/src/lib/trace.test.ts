@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   buildTrace,
+  callTotals,
   durationLabel,
   failed,
   placeCall,
+  runtimeLabel,
   shareLabel,
   timeShares,
   turnWindow,
@@ -31,6 +33,17 @@ const call = (ordinal: number, name: string, startMs?: number, durationMs?: numb
   ...(durationMs === undefined ? {} : { durationMs }),
 });
 
+/** A call whose time is an estimate from message times, not a measurement. */
+const estimate = (
+  ordinal: number,
+  name: string,
+  startMs: number,
+  estimatedMs: number,
+): CallRow => ({
+  ...call(ordinal, name, startMs),
+  estimatedMs,
+});
+
 describe("a chat's trace", () => {
   it("puts each tool call under the turn it was made in, in order", () => {
     const trace = buildTrace(
@@ -51,8 +64,15 @@ describe("a chat's trace", () => {
     );
     const [only] = trace.turns;
     expect(only?.toolMs).toBe(500);
-    expect(only?.unmeasured).toBe(1);
-    expect(trace.totals).toMatchObject({ calls: 2, unmeasured: 1, toolMs: 500, turnMs: 30_000 });
+    expect(only?.unknown).toBe(1);
+    expect(trace.totals).toMatchObject({
+      calls: 2,
+      estimated: 0,
+      unknown: 1,
+      toolMs: 500,
+      estimatedMs: 0,
+      turnMs: 30_000,
+    });
     const window = turnWindow(only as NonNullable<typeof only>);
     expect(placeCall(call(4, "Edit", 5000), window)).toEqual({
       kind: "mark",
@@ -70,10 +90,93 @@ describe("a chat's trace", () => {
     expect(timeShares(trace.totals)).toEqual({
       spanMs: 160_000,
       tools: 25_000,
+      estimated: 0,
       rest: 75_000,
       between: 60_000,
       accounted: 0.25,
+      estimatedShare: 0,
     });
+  });
+
+  it("keeps an estimate from message times apart from measured runtime", () => {
+    const trace = buildTrace(
+      [turn(0, 0, 100_000)],
+      [call(2, "Bash", 1000, 10_000), estimate(4, "Read", 20_000, 30_000), call(6, "Edit", 60_000)],
+    );
+    const [only] = trace.turns;
+    expect(only).toMatchObject({ toolMs: 10_000, estimatedMs: 30_000, unknown: 1 });
+    expect(trace.totals).toMatchObject({
+      calls: 3,
+      estimated: 1,
+      unknown: 1,
+      toolMs: 10_000,
+      estimatedMs: 30_000,
+    });
+    expect(timeShares(trace.totals)).toMatchObject({
+      tools: 10_000,
+      estimated: 30_000,
+      rest: 60_000,
+      accounted: 0.1,
+      estimatedShare: 0.3,
+    });
+    // It is drawn as a bar of its own kind, never as a measured one.
+    const window = turnWindow(only as NonNullable<typeof only>);
+    expect(placeCall(estimate(4, "Read", 20_000, 30_000), window)).toEqual({
+      kind: "bar",
+      left: 20,
+      width: 30,
+      estimated: true,
+    });
+    expect(placeCall(call(2, "Bash", 1000, 10_000), window)).toMatchObject({ estimated: false });
+  });
+
+  it("counts overlapping estimates once and no more than the turn has left", () => {
+    // Two calls made in one message share a start; a third follows them.
+    const parallel = buildTrace(
+      [turn(0, 0, 100_000)],
+      [
+        estimate(1, "Agent", 10_000, 40_000),
+        estimate(2, "Agent", 10_000, 60_000),
+        estimate(3, "Read", 80_000, 5000),
+      ],
+    );
+    expect(parallel.turns[0]?.estimatedMs).toBe(65_000);
+    // Row totals stay plain sums: each estimate is an upper bound of its own.
+    expect(callTotals(parallel.turns[0]?.calls ?? []).estimatedMs).toBe(105_000);
+    // Measured runtime keeps its place; the estimate fills only what is left.
+    const full = buildTrace(
+      [turn(0, 0, 10_000)],
+      [call(1, "Bash", 0, 4000), estimate(2, "Read", 0, 10_000)],
+    );
+    expect(full.turns[0]).toMatchObject({ toolMs: 4000, estimatedMs: 6000 });
+    expect(timeShares(full.totals)).toMatchObject({ tools: 4000, estimated: 6000, rest: 0 });
+  });
+
+  it("lasts a turn through an estimated call, as through a measured one", () => {
+    const trace = buildTrace([turn(0, 0, 10_000)], [estimate(2, "Bash", 8000, 12_000)]);
+    expect(trace.turns[0]?.durationMs).toBe(20_000);
+    expect(trace.turns[0]?.estimatedMs).toBe(12_000);
+  });
+
+  it("totals a loop's measured and estimated calls separately", () => {
+    const calls = [
+      call(1, "Bash", 0, 10_000),
+      estimate(2, "Bash", 20_000, 30_000),
+      call(3, "Bash", 60_000, 5000),
+      call(4, "Bash", 70_000),
+    ];
+    expect(callTotals(calls)).toEqual({
+      measuredMs: 15_000,
+      estimatedMs: 30_000,
+      measured: 2,
+      estimated: 1,
+      unknown: 1,
+    });
+    expect(runtimeLabel(calls)).toBe("15s + up to 30s est. + 1 unknown");
+    expect(runtimeLabel(calls.slice(1, 2))).toBe("up to 30s est.");
+    expect(runtimeLabel(calls.slice(0, 1))).toBe("10s");
+    expect(runtimeLabel(calls.slice(3))).toBe("unknown");
+    expect(runtimeLabel([calls[0], calls[3]] as CallRow[])).toBe("10s + 1 unknown");
   });
 
   it("does not count more tool time than a turn lasted", () => {

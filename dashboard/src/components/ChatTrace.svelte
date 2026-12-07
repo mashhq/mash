@@ -10,7 +10,8 @@ import TraceSummary from "./TraceSummary.svelte";
 import TraceTurn from "./TraceTurn.svelte";
 
 // A chat's trace: where its time went, then every turn in order with the
-// tool calls inside it. Following a turn or a call opens the transcript at
+// tool calls inside it: solid bars for measured runtimes, hatched ones for
+// estimates from message times. Following a turn or a call opens the transcript at
 // that message. A subagent started by a tool call is linked from that call;
 // one with no recorded starting call is listed after the turns.
 let {
@@ -49,7 +50,8 @@ const unplaced = $derived(
     <p class="ct-k">
       <span><i class="sw whole"></i>turn, against the longest turn</span>
       <span><i class="sw"></i>measured tool runtime</span>
-      <span><i class="sw mark"></i>tool call with no measured runtime</span>
+      <span><i class="sw est"></i>estimate from message times, an upper bound</span>
+      <span><i class="sw mark"></i>tool call with no measured or estimated runtime</span>
     </p>
   </section>
   {#if unplaced.length}
@@ -78,7 +80,7 @@ const unplaced = $derived(
   }
   .ct-h {
     display: grid;
-    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr) 7.5rem;
+    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr) 8.5rem;
     gap: 14px;
     padding: 0 8px 6px;
     font-size: 11.5px;
@@ -118,6 +120,10 @@ const unplaced = $derived(
   }
   .sw.whole {
     background: var(--chart-2);
+  }
+  .sw.est {
+    background: repeating-linear-gradient(135deg, var(--chart-1) 0 2px, transparent 2px 5px);
+    box-shadow: inset 0 0 0 1px var(--chart-1);
   }
   .sw.mark {
     width: 10px;

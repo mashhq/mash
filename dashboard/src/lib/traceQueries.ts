@@ -1,7 +1,8 @@
 // What a chat's trace reads: its stored turns and its tool calls, through the
 // same bounded read-only analytical route the Usage charts use. Nothing is
-// derived by a model and nothing is written; a duration Mash did not measure
-// stays absent.
+// derived by a model and nothing is written. A runtime the agent recorded and
+// an estimate from message times are read as two separate values; a call with
+// neither has no duration.
 
 import { spaced } from "./toolcalls";
 import type { Scalar, TraceAnswer, TraceQuery } from "./traceRead";
@@ -22,7 +23,11 @@ export interface TurnRow {
   readonly endMs?: number;
 }
 
-/** One stored tool call. `durationMs` is set only where it was measured. */
+/**
+ * One stored tool call. `durationMs` is set only where the agent measured the
+ * runtime, `estimatedMs` only where Mash derived one from message times; a
+ * call never has both.
+ */
 export interface CallRow {
   readonly id: string;
   /** The tool's name; where the agent records none, the kind of call, such
@@ -35,6 +40,11 @@ export interface CallRow {
   readonly ordinal: number;
   readonly startMs?: number;
   readonly durationMs?: number;
+  /**
+   * The time between the message that made the call and the one carrying its
+   * result: an upper bound on the runtime, never a measurement.
+   */
+  readonly estimatedMs?: number;
 }
 
 /** The most rows one trace reads; a longer chat says it was cut short. */
@@ -65,7 +75,8 @@ const callsSql = `/* trace:calls */
 SELECT t.id AS id, t.tool_name, t.tool_kind, t.call_id, t.status,
   m.id AS message_id, m.ordinal,
   ${milliseconds("coalesce(t.started_at, m.created_at)")} AS started_ms,
-  CASE WHEN t.duration_status = 'measured' THEN t.duration_ms::double precision END AS duration_ms
+  CASE WHEN t.duration_status = 'measured' THEN t.duration_ms::double precision END AS duration_ms,
+  CASE WHEN t.duration_status = 'derived' THEN t.duration_ms::double precision END AS estimated_ms
 FROM tool_calls t
 JOIN chats c ON c.source_id = t.source_id AND c.id = t.chat_id
 JOIN messages m ON m.source_id = t.source_id
@@ -115,6 +126,15 @@ function boundary(value: Scalar): TurnBoundary {
 const optional = <K extends string, V>(key: K, value: V | undefined): { [P in K]?: V } =>
   value === undefined ? {} : ({ [key]: value } as { [P in K]?: V });
 
+/** A measured runtime wins: an estimate is kept only where there is none. */
+function lengths(
+  measured?: number,
+  estimated?: number,
+): Pick<CallRow, "durationMs" | "estimatedMs"> {
+  if (measured !== undefined) return { durationMs: measured };
+  return optional("estimatedMs", estimated);
+}
+
 export function parseTurns(result: TraceAnswer): TurnRow[] {
   return rows(result).map((cell) => ({
     id: text(cell("turn_id")),
@@ -140,7 +160,7 @@ export function parseCalls(result: TraceAnswer): CallRow[] {
       messageId: text(cell("message_id")),
       ordinal: position(cell("ordinal")),
       ...optional("startMs", measure(cell("started_ms"))),
-      ...optional("durationMs", measure(cell("duration_ms"))),
+      ...lengths(measure(cell("duration_ms")), measure(cell("estimated_ms"))),
     };
   });
 }

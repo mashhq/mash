@@ -27,8 +27,14 @@ describe("a trace's reads", () => {
     expect(turns.sql).toContain("FROM turns t");
     // The call's message is joined by identity alone; see the note on the statement.
     expect(calls.sql).not.toContain("m.chat_id");
-    // Only a measured runtime is read as a duration.
-    expect(calls.sql).toContain("WHEN t.duration_status = 'measured' THEN t.duration_ms");
+    // Only a measured runtime is read as a duration; a derived one is read
+    // into a column of its own.
+    expect(calls.sql).toContain(
+      "WHEN t.duration_status = 'measured' THEN t.duration_ms::double precision END AS duration_ms",
+    );
+    expect(calls.sql).toContain(
+      "WHEN t.duration_status = 'derived' THEN t.duration_ms::double precision END AS estimated_ms",
+    );
   });
 
   it("reads turns by column name and leaves missing times absent", () => {
@@ -73,7 +79,7 @@ describe("a trace's reads", () => {
     expect(turns[2]?.boundary).toBe("start");
   });
 
-  it("reads a call's runtime only when one was measured", () => {
+  it("reads a measured runtime and an estimate as separate values", () => {
     const names = [
       "id",
       "tool_name",
@@ -84,14 +90,19 @@ describe("a trace's reads", () => {
       "ordinal",
       "started_ms",
       "duration_ms",
+      "estimated_ms",
     ];
     const calls = parseCalls(
       result(names, [
-        ["c1", "Bash", "commandExecution", "toolu_1", "completed", "m2", 2, 5000, 1250.5],
-        ["c2", "Edit", null, null, null, "m4", 4, null, null],
+        ["c1", "Bash", "commandExecution", "toolu_1", "completed", "m2", 2, 5000, 1250.5, null],
+        ["c2", "Edit", null, null, null, "m4", 4, null, null, null],
         // Exact decimals cross the boundary as text.
-        ["c3", "Read", null, "", "", "m6", 6, "7000", "12.5"],
-        ["c4", "Read", null, null, null, "m8", 8, -1, "not a number"],
+        ["c3", "Read", null, "", "", "m6", 6, "7000", "12.5", null],
+        ["c4", "Read", null, null, null, "m8", 8, -1, "not a number", -5],
+        // An estimate from message times is its own value, never a duration.
+        ["c5", "Grep", null, null, null, "m10", 10, 9000, null, "4200"],
+        // A measured runtime is never joined by an estimate.
+        ["c6", "Bash", null, null, null, "m12", 12, 9500, 300, 800],
       ]),
     );
     expect(calls[0]).toEqual({
@@ -107,6 +118,16 @@ describe("a trace's reads", () => {
     expect(calls[1]).toEqual({ id: "c2", name: "Edit", messageId: "m4", ordinal: 4 });
     expect(calls[2]).toMatchObject({ startMs: 7000, durationMs: 12.5 });
     expect(calls[3]).toEqual({ id: "c4", name: "Read", messageId: "m8", ordinal: 8 });
+    expect(calls[4]).toEqual({
+      id: "c5",
+      name: "Grep",
+      messageId: "m10",
+      ordinal: 10,
+      startMs: 9000,
+      estimatedMs: 4200,
+    });
+    expect(calls[5]).toMatchObject({ durationMs: 300 });
+    expect(calls[5]).not.toHaveProperty("estimatedMs");
   });
 
   it("names a call by its kind where the agent records no tool name", () => {
@@ -120,13 +141,14 @@ describe("a trace's reads", () => {
       "ordinal",
       "started_ms",
       "duration_ms",
+      "estimated_ms",
     ];
     const calls = parseCalls(
       result(names, [
-        ["c1", null, "commandExecution", null, null, "m1", 1, null, 0],
-        ["c2", "", "fileChange", null, null, "m2", 2, null, null],
-        ["c3", "search_docs", "mcpToolCall", null, null, "m3", 3, null, null],
-        ["c4", null, null, null, null, "m4", 4, null, null],
+        ["c1", null, "commandExecution", null, null, "m1", 1, null, 0, null],
+        ["c2", "", "fileChange", null, null, "m2", 2, null, null, null],
+        ["c3", "search_docs", "mcpToolCall", null, null, "m3", 3, null, null, null],
+        ["c4", null, null, null, null, "m4", 4, null, null, null],
       ]),
     );
     expect(calls.map((entry) => entry.name)).toEqual([
@@ -154,8 +176,9 @@ describe("a trace's reads", () => {
             "ordinal",
             "started_ms",
             "duration_ms",
+            "estimated_ms",
           ],
-          [[1, "Bash", null, null, null, "m", 0, null, null]],
+          [[1, "Bash", null, null, null, "m", 0, null, null, null]],
         ),
       ),
     ).toThrow("invalid trace identity");

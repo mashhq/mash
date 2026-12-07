@@ -38,7 +38,7 @@ describe("the demo's traces", () => {
     }
   });
 
-  it("shows a loop, an unmeasured call and both subagent hand-offs in the release chat", () => {
+  it("shows a loop, measured, estimated and unknown calls and both subagent hand-offs in the release chat", () => {
     const built = trace("release-0-2", "laptop");
     const [turn] = built.turns;
     expect(
@@ -46,10 +46,15 @@ describe("the demo's traces", () => {
         row.kind === "loop" ? `${row.name}×${row.calls.length}` : row.call.name,
       ),
     ).toEqual(["Agent", "Agent", "Read", "Bash×3", "Edit", "Bash"]);
-    expect(built.totals.unmeasured).toBe(1);
+    // The commands are measured, the edit has nothing, the rest is estimated.
+    expect(built.totals).toMatchObject({ calls: 8, estimated: 3, unknown: 1 });
+    expect(
+      turn?.calls.filter((call) => call.estimatedMs !== undefined).map((call) => call.name),
+    ).toEqual(["Agent", "Agent", "Read"]);
     const shares = timeShares(built.totals);
     expect(shares?.accounted).toBeGreaterThan(0);
-    expect(shares?.accounted).toBeLessThan(1);
+    expect(shares?.estimatedShare).toBeGreaterThan(0);
+    expect((shares?.accounted ?? 1) + (shares?.estimatedShare ?? 1)).toBeLessThan(1);
     const catalog = parseCatalog(respond("/api/chats", "GET", now).body as never);
     const children = catalog.all.filter((chat) => chat.subagent?.parentId === "release-0-2");
     const started = turn?.calls.flatMap((call) => spawnedBy(children, call.callId)?.id ?? []);
@@ -63,7 +68,13 @@ describe("the demo's traces", () => {
       "branch",
     ]);
     const untimed = trace("staging-database-costs", "build-box");
-    expect(untimed.totals).toMatchObject({ calls: 1, unmeasured: 1, toolMs: 0 });
+    expect(untimed.totals).toMatchObject({
+      calls: 1,
+      estimated: 0,
+      unknown: 1,
+      toolMs: 0,
+      estimatedMs: 0,
+    });
   });
 
   it("answers nothing for a chat on another machine", () => {
