@@ -37,7 +37,13 @@ impl HistoryStore {
                 .await
                 .map_err(|error| phase(error, "admission", attempts + 1))?;
             attempts += 1;
-            let receipt = match accept(&mut transaction, identity, upload).await {
+            let accepted = async {
+                if attempts > 1 {
+                    serialize_chat_writers(&mut transaction).await?;
+                }
+                accept(&mut transaction, identity, upload).await
+            };
+            let receipt = match accepted.await {
                 Ok(receipt) => receipt,
                 Err(error) => {
                     // A deadlock may abort CommitSource's inner savepoint.
@@ -54,6 +60,8 @@ impl HistoryStore {
                         // Immediate re-entry can repeatedly lose the same
                         // first-chunk lock cycle. Back off with equal jitter
                         // and no transaction held. Entropy failure uses the cap.
+                        // The replay then takes its turn among chat writers,
+                        // so it cannot join another cycle.
                         let ceiling_ms = (100_u64 << (attempts - 1)).min(2_000);
                         let delay_ms = getrandom::u64().map_or(ceiling_ms, |random| {
                             ceiling_ms / 2 + random % (ceiling_ms / 2 + 1)
@@ -73,6 +81,22 @@ impl HistoryStore {
             return Ok(receipt);
         }
     }
+}
+
+/// Make a transaction replayed after a deadlock the only chat writer until
+/// it ends. A message whose week has no analytics chunk yet makes TimescaleDB
+/// create one, and the chunk's foreign key to `mash.chats` needs a lock that
+/// conflicts with every other transaction's chat writes: several first
+/// writers each hold a chat write and wait for the others. This lock is the
+/// one that step needs, taken before the replay writes anything, so the
+/// replay waits for writers in flight and then runs alone. Readers are not
+/// blocked, and a transaction that never deadlocks never takes it.
+async fn serialize_chat_writers(connection: &mut PgConnection) -> Result<(), AppError> {
+    sqlx::query("LOCK TABLE mash.chats IN SHARE ROW EXCLUSIVE MODE")
+        .execute(connection)
+        .await
+        .map_err(database)?;
+    Ok(())
 }
 
 fn phase(mut error: AppError, phase: &str, attempt: u8) -> AppError {
