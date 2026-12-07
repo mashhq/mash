@@ -397,7 +397,7 @@ fn required_shared(configuration: &ResolvedConfig) -> Result<&config::SharedConf
     configuration
         .shared
         .as_ref()
-        .ok_or_else(|| AppError::configuration("configure a Mash service in `[server]` with `group_id`, `node_id`, `api_url` and `token_env`"))
+        .ok_or_else(|| AppError::configuration("No Mash service is configured. Run `mash services start`, then `mash init`, to use one on this computer; https://getmash.io/installation/#start-the-mash-service has the steps. To use a service running elsewhere, set `[server]` with `group_id`, `node_id`, `api_url` and `token_env`"))
 }
 
 pub fn default_models_path() -> PathBuf {

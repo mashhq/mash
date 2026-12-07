@@ -381,6 +381,8 @@ jobs:
           echo "$RUNNER_TEMP/just" >> "$GITHUB_PATH"
       - name: Verify Mash Insights lint, types and tests
         run: just DEV_RUN= analytics-check
+      - name: Verify the Mash 0.3 index converter
+        run: just legacy-index-check
       - name: Verify development API deployment rollback
         run: |
           TMPDIR="$RUNNER_TEMP" bash tools/test-dev-api.sh

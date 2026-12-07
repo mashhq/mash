@@ -1,0 +1,35 @@
+[project]
+name = "mash-legacy-index"
+version = "0.1.0"
+description = "Convert a Mash 0.3 local index into an archive that mash import reads"
+requires-python = ">=3.12"
+dependencies = [
+    "blake3>=1,<2",
+    "click>=8.1,<9",
+    "orjson>=3.11,<4",
+    "pydantic>=2.12,<3",
+    "zstandard>=0.23,<1",
+]
+
+[project.scripts]
+mash-legacy-convert = "mash_legacy_index.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.14", "ty>=0.0.1"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mash_legacy_index"]
+
+[tool.pytest.ini_options]
+pythonpath = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]

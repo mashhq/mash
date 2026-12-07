@@ -11,6 +11,7 @@ use std::fmt::Write;
 use std::path::Path;
 
 mod copies;
+mod legacy;
 use copies::processes;
 mod retention;
 pub(in crate::core) use retention::claude_cleanup_advice;
@@ -219,6 +220,7 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
             }),
     );
     findings.extend(copies::copies().await);
+    findings.extend(crate::platform::mash_home().and_then(|home| legacy::index(&home)));
     if configuration.providers.contains_key(&Provider::ClaudeCode) {
         findings.extend(
             crate::blocking(|| Ok(retention(claude_settings().as_deref())))

@@ -249,12 +249,20 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
         .unwrap_or_else(super::default_models_path);
     let mut next = Vec::new();
     let mut config = if config_path.exists() && !request.force && request.plan.is_none() {
+        // A kept configuration that names no service gains the one started
+        // on this computer; nothing else in it changes.
+        let path = config_path.clone();
+        let previous = crate::blocking(move || match local_service() {
+            Some(local) => configuration::connect_existing(&path, local),
+            None => Ok(None),
+        })
+        .await?;
         ConfigOutcome {
             path: config_path,
-            written: false,
+            written: previous.is_some(),
             providers: None,
             search: None,
-            previous: None,
+            previous,
             recorded_agents: Vec::new(),
         }
     } else {
