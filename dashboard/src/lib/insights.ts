@@ -39,6 +39,12 @@ export interface InsightQuery {
   readonly sql: string;
   readonly parameters: Readonly<Record<string, Scalar>>;
   readonly chart?: ChartSpec | null;
+  /** Bounds for this read; the service's own when absent. */
+  readonly limits?: {
+    readonly max_rows: number;
+    readonly max_bytes: number;
+    readonly timeout_ms: number;
+  };
 }
 export interface InsightResult {
   readonly columns: readonly { readonly name: string; readonly type: string }[];
