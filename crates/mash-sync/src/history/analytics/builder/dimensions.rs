@@ -40,8 +40,17 @@ pub(super) fn compile(dimensions: &[Dimension], grain: Grain) -> Result<Vec<Colu
                     })
                 {
                     return Err(AppError::usage(
-                        "time bucket timezone must name an IANA time zone, such as UTC or Europe/Berlin; PostgreSQL validates the available names",
+                        "time bucket timezone must name an IANA time zone, such as UTC or Europe/Berlin",
                     ));
+                }
+                // The bundled zone list answers before the database is asked.
+                if !jiff::tz::db()
+                    .get(timezone)
+                    .is_ok_and(|zone| !zone.is_unknown())
+                {
+                    return Err(AppError::usage(format!(
+                        "unknown time zone {timezone:?}; name an IANA time zone, such as UTC or Europe/Berlin"
+                    )));
                 }
                 let local = Func::cust("timezone").args([
                     Expr::val(timezone.clone()),

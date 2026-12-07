@@ -75,10 +75,26 @@ pub(super) async fn builder_catalog() -> Json<analytics::builder::Catalog> {
     Json(analytics::builder::catalog())
 }
 
+/// A request that is JSON but not a builder request is the caller's mistake
+/// like any other the builder rejects: answer 400 and pass on what the reader
+/// found, which names the unknown key or operator and the valid ones.
+fn builder_request(
+    input: Result<Json<analytics::builder::Request>, JsonRejection>,
+) -> Result<analytics::builder::Request, ApiError> {
+    match input {
+        Err(JsonRejection::JsonDataError(error)) => {
+            let detail = std::error::Error::source(&error)
+                .map_or_else(|| "unreadable fields".to_owned(), ToString::to_string);
+            Err(mash_model::AppError::usage(format!("invalid builder request: {detail}")).into())
+        }
+        input => super::json(input),
+    }
+}
+
 pub(super) async fn builder_inspect(
     input: Result<Json<analytics::builder::Request>, JsonRejection>,
 ) -> Result<Json<analytics::builder::Inspection>, ApiError> {
-    let input = super::json(input)?;
+    let input = builder_request(input)?;
     Ok(Json(
         mash_app::blocking(move || analytics::builder::compile(&input)).await?,
     ))
@@ -89,11 +105,84 @@ pub(super) async fn builder_query(
     Extension(identity): Extension<Identity>,
     input: Result<Json<analytics::builder::Request>, JsonRejection>,
 ) -> Result<Json<analytics::BuilderResponse>, ApiError> {
-    let input = super::json(input)?;
+    let input = builder_request(input)?;
     Ok(Json(
         app.store
             .history()
             .analyze_builder(&identity, &nodes(&app, &identity), input)
             .await?,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{
+        Json, body::Body, extract::FromRequest, http::Request, http::StatusCode,
+        response::IntoResponse,
+    };
+    use serde_json::{Value, json};
+
+    /// The inspect route as served: the body is read as the route reads it.
+    async fn inspect(body: String) -> (StatusCode, Value) {
+        let request = Request::post("/v1/analytics/builder/inspect")
+            .header("content-type", "application/json")
+            .body(Body::from(body))
+            .unwrap();
+        let response = super::builder_inspect(Json::from_request(request, &()).await)
+            .await
+            .into_response();
+        let status = response.status();
+        let body = axum::body::to_bytes(response.into_body(), 1 << 20)
+            .await
+            .unwrap();
+        (status, serde_json::from_slice(&body).unwrap())
+    }
+
+    #[tokio::test]
+    async fn analytics_builder_mistakes_answer_400_and_name_the_valid_choices() {
+        for (request, expected) in [
+            (
+                json!({"version":1,"measures":[{"name":"prompts"}],"colour":"red"}),
+                vec!["colour", "group_by", "order_by"],
+            ),
+            (
+                json!({"version":1,"measures":[{"name":"prompts"}],
+                    "filter":{"op":"like","field":"agent","value":"c%"}}),
+                vec!["like", "eq", "not_in", "contains"],
+            ),
+            (
+                json!({"version":1,"measures":[{"name":"prompts"}],
+                    "group_by":[{"kind":"time","field":"created_at","bucket":"hour","timezone":"UTC","alias":"hour"}]}),
+                vec!["hour", "day", "week", "month"],
+            ),
+            (
+                json!({"version":1,"measures":[{"name":"prompts"}],
+                    "group_by":[{"kind":"time","field":"created_at","bucket":"day","timezone":"Mars/Olympus","alias":"day"}]}),
+                vec!["unknown time zone \"Mars/Olympus\""],
+            ),
+            (
+                json!({"version":1,"measures":[{"name":"prompts"},{"name":"turns"}]}),
+                vec!["prompts (messages grain); turns (turns grain)"],
+            ),
+        ] {
+            let (status, body) = inspect(request.to_string()).await;
+            let message = body["error"]["message"].as_str().unwrap();
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{message}");
+            assert_eq!(body["error"]["kind"], "usage");
+            for part in expected {
+                assert!(message.contains(part), "{message}");
+            }
+            assert!(
+                !message.contains("Some(") && !message.contains("enum"),
+                "{message}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn analytics_builder_malformed_json_keeps_its_plain_answer() {
+        let (status, body) = inspect("{".into()).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["error"]["message"], "invalid JSON request");
+    }
 }

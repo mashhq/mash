@@ -6,6 +6,8 @@ mod compiler;
 #[cfg(test)]
 mod concurrency_tests;
 mod dimensions;
+#[cfg(test)]
+mod edge_tests;
 mod evidence;
 mod examples;
 mod fields;

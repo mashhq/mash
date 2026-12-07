@@ -24,8 +24,15 @@ fn typed_value(value: &Scalar, kind: FieldKind) -> Result<Expr, AppError> {
             | (FieldKind::Number, Scalar::Integer(_) | Scalar::Number(_))
     );
     if !valid {
+        let kind = match kind {
+            FieldKind::Text => "text",
+            FieldKind::Boolean => "boolean",
+            FieldKind::Integer => "integer",
+            FieldKind::Number => "number",
+            FieldKind::Timestamp => "timestamp",
+        };
         return Err(AppError::usage(format!(
-            "filter value does not match {kind:?} field"
+            "filter value does not match the {kind} field"
         )));
     }
     if kind == FieldKind::Timestamp
