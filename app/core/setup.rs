@@ -151,10 +151,16 @@ pub(super) async fn preflight(paths: &Paths, request: &InitRequest) -> Result<()
         let config_path = paths.config.clone();
         // A first setup with no connection uses the service `mash services start`
         // runs on this computer, as the saved configuration then will.
+        // `--force` replaces a configuration this version cannot read, so
+        // only a kept one has to load here.
+        let force = request.force;
         crate::blocking(move || {
-            Ok(crate::config::load(config_path.as_deref())?
-                .shared
-                .or_else(local_service))
+            let current = match crate::config::load(config_path.as_deref()) {
+                Ok(current) => current.shared,
+                Err(_) if force => None,
+                Err(error) => return Err(error),
+            };
+            Ok(current.or_else(local_service))
         })
         .await?
     };
@@ -254,7 +260,9 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
         let path = config_path.clone();
         let previous = crate::blocking(move || match local_service() {
             Some(local) => configuration::connect_existing(&path, local),
-            None => Ok(None),
+            // A kept configuration this version cannot read is said so now,
+            // not by the first command that needs it.
+            None => crate::config::load(Some(&path)).map(|_| None),
         })
         .await?;
         ConfigOutcome {
