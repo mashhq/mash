@@ -252,7 +252,9 @@ show prompting shares, agent–machine rankings, model usage, response lengths,
 session distributions, slow tools and time trends.
 
 Agents should check truncation, missing measurements and source revisions before
-answering. `timing_ms.queue` measures admission wait. `database` includes database
+answering. A request's own `limit` is not truncation: when it leaves rows out,
+the result's advice includes `limit_reached`, and `truncated` reports only the
+row and byte caps. `timing_ms.queue` measures admission wait. `database` includes database
 session acquisition, preparation, provenance, execution and decoding. `total`
 also includes compilation and excludes transport and chart rendering. Static
 advice identifies potentially expensive operations such as exact percentiles,

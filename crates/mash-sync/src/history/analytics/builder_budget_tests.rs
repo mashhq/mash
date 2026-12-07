@@ -38,6 +38,49 @@ fn analytics_builder_response_budget_counts_escaped_rows_and_envelope() {
 }
 
 #[test]
+fn analytics_builder_limit_note_keeps_truncated_for_safety_caps() {
+    let result = |rows: usize, truncated: bool| super::ResultSet {
+        columns: Vec::new(),
+        rows: vec![vec![Scalar::Integer(1)]; rows],
+        truncated,
+        provenance: super::Provenance {
+            source_revision: String::new(),
+            sources: Vec::new(),
+            sql: String::new(),
+            parameters: std::collections::BTreeMap::new(),
+            executed_at: String::new(),
+            scope: None,
+            excluded_undated_messages: 0,
+        },
+        warnings: Vec::new(),
+    };
+    // (rows read, cut by a cap) -> (rows kept, truncated, limit_reached) at limit 5.
+    for (read, cut, kept, truncated, reached) in [
+        (6, false, 5, false, true),  // the extra row was read
+        (5, true, 5, false, true),   // a cap removed only the extra row
+        (5, false, 5, false, false), // exactly five matched
+        (3, false, 3, false, false),
+        (3, true, 3, true, false), // a cap removed rows the caller asked for
+    ] {
+        let mut value = result(read, cut);
+        let mut advice = Vec::new();
+        super::builder_execution::note_limit(&mut value, &mut advice, 5);
+        assert_eq!((value.rows.len(), value.truncated), (kept, truncated));
+        assert_eq!(
+            advice
+                .iter()
+                .map(|advice| advice.code.as_str())
+                .collect::<Vec<_>>(),
+            if reached {
+                vec!["limit_reached"]
+            } else {
+                Vec::new()
+            }
+        );
+    }
+}
+
+#[test]
 #[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
 fn postgres_analytics_builder_deadline_includes_waiting_to_compile() {
     let runtime = tokio::runtime::Builder::new_current_thread()

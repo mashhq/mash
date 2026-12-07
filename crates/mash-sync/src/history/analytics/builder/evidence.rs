@@ -108,7 +108,7 @@ fn matching_rows(
             }
             columns.push(super::dimensions::field(field, grain)?);
         }
-        selected = compiler::compile(&rows, grain)?.query;
+        selected = compiler::compile(&rows, grain, rows.limit)?.query;
     }
     let mut groups = Query::select()
         .expr(Expr::cust("1"))

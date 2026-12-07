@@ -33,8 +33,47 @@ use crate::AppError;
 use sea_query::PostgresQueryBuilder;
 
 pub fn compile(request: &Request) -> Result<Inspection, AppError> {
+    compile_limited(request, request.limit)
+}
+
+/// The query that reads one row past the request's own `limit`, so execution
+/// can tell a result that ends there from one that was cut.
+pub(super) struct Probe {
+    pub query: Query,
+    pub limit: usize,
+}
+
+/// The request as written and, when its `limit` can be probed, the query to
+/// run in its place. There is none when the row cap is below the limit or
+/// evidence replaces it.
+pub(super) fn compile_probing(request: &Request) -> Result<(Inspection, Option<Probe>), AppError> {
+    let inspection = compile(request)?;
+    let limit = request
+        .limit
+        .filter(|limit| request.evidence.is_none() && *limit <= request.limits.max_rows);
+    let probe = match limit {
+        Some(limit) => Some(Probe {
+            query: compile_limited(request, Some(limit + 1))?.query,
+            limit: limit as usize,
+        }),
+        None => None,
+    };
+    Ok((inspection, probe))
+}
+
+/// Advice for a result whose `limit` left rows out.
+pub(super) fn limit_reached(limit: usize) -> Advice {
+    Advice {
+        code: "limit_reached".into(),
+        message: format!(
+            "More rows matched than the request's limit of {limit}; this result holds the first {limit} in the requested order. Raise limit to read more."
+        ),
+    }
+}
+
+fn compile_limited(request: &Request, limit: Option<u32>) -> Result<Inspection, AppError> {
     let grain = validate::request(request)?;
-    let compiled = compiler::compile(request, grain)?;
+    let compiled = compiler::compile(request, grain, limit)?;
     let query = if request.evidence.is_some() {
         evidence::compile(request, grain, &compiled)?
     } else {
