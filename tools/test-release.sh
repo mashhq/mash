@@ -212,4 +212,10 @@ release --resume "$candidate" || fail 'the pre-release failed'
 grep -q 'Scoop: A pre-release leaves the bucket on main alone' "$scratch/output" || fail 'the pre-release does not say the bucket was left alone'
 grep -q 'winget. Nothing to submit: a pre-release' "$scratch/output" || fail 'the pre-release still asks for a winget submission'
 [[ ! -e "$scratch/out/v$candidate-winget-manifests" ]] || fail 'a pre-release downloaded winget manifests'
-echo 'Release script: dry run, refusals, merge queue, CI-gated tag, resume, notes draft, winget steps, the Scoop manifest, --direct and a pre-release passed (throwaway remote, fake gh).'
+
+# --- The release follows its own pre-release, and an earlier version is still refused. ---
+final=${candidate%%-*}
+release --dry-run "$final" || fail "a release after its own pre-release ($candidate) was refused"
+refused 'a pre-release older than the current one' 'is older than the current' release --dry-run "$final-rc.0"
+refused 'a release older than the current pre-release' 'is older than the current' release --dry-run "$after"
+echo 'Release script: dry run, refusals, merge queue, CI-gated tag, resume, notes draft, winget steps, the Scoop manifest, --direct, a pre-release and the release after it passed (throwaway remote, fake gh).'

@@ -163,6 +163,23 @@ land_scoop() {
     git -C "$tree" commit --quiet -m "Scoop: mash $tag" || return 0
     ! land "release/$tag-scoop" || scoop="The bucket on main is at $version (Scoop: mash $tag)."
 }
+# Whether version $1 comes after $2. A release comes after its own
+# pre-releases (0.4.0 after 0.4.0-rc.4), which a plain version sort gets
+# backwards.
+newer() {
+    local next=$1 current=$2
+    [[ $next != "$current" ]] || return 1
+    if [[ ${next%%-*} != "${current%%-*}" ]]; then
+        [[ $(printf '%s\n%s\n' "${current%%-*}" "${next%%-*}" | sort -V | tail -n 1) == "${next%%-*}" ]]
+    elif [[ $next != *-* ]]; then
+        return 0
+    elif [[ $current != *-* ]]; then
+        return 1
+    else
+        [[ $(printf '%s\n%s\n' "$current" "$next" | sort -V | tail -n 1) == "$next" ]]
+    fi
+}
+
 write_notes() {
     mkdir -p "$output"
     notes="$output/$tag-notes.md"
@@ -213,7 +230,7 @@ else
     fi
     current=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$tree/Cargo.toml")
     [[ $current != "$version" ]] || die "the version is already $version."
-    [[ $(printf '%s\n%s\n' "$current" "$version" | sort -V | tail -n 1) == "$version" ]] || die "$version is older than the current $current."
+    newer "$version" "$current" || die "$version is older than the current $current."
     bump
 fi
 commit=$(git -C "$tree" rev-parse HEAD)
