@@ -2724,20 +2724,34 @@
         "type": "string"
       },
       "DurationSource": {
-        "description": "How the duration was measured. Neither option uses message chronology.",
+        "description": "Where a duration comes from. `Provider` and `ExecutionBoundaries` are the\nagent's own execution measurements and never use message chronology.\n`MessageBoundaries` is Mash's estimate from the timestamps of the message\nthat made the call and the message carrying its result. It belongs to a\nderived tool row only and is never valid in a recorded `Execution`.",
         "enum": [
           "provider",
-          "execution_boundaries"
+          "execution_boundaries",
+          "message_boundaries"
         ],
         "type": "string"
       },
       "DurationStatus": {
-        "enum": [
-          "measured",
-          "missing",
-          "ambiguous"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "missing",
+              "ambiguous"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "measured",
+            "description": "The agent recorded the runtime itself.",
+            "type": "string"
+          },
+          {
+            "const": "derived",
+            "description": "Estimated from the call's and the result's message timestamps.",
+            "type": "string"
+          }
+        ]
       },
       "EmbeddingText": {
         "enum": [
