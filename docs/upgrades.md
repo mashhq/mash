@@ -4,6 +4,10 @@ Upgrade the service and its clients together. Back up retained history and
 service state before changing binaries or database versions.
 [Make a portable backup](backup.md#make-a-portable-backup)
 
+- **Coming from Mash 0.3 or earlier?** [Upgrade from Mash 0.3](#upgrade-from-mash-03).
+  Mash now keeps history in a service, so that upgrade has its own steps.
+- **Already on 0.4?** Follow the steps below.
+
 ## Upgrade an existing installation
 
 1. Stop client watchers and let active indexing finish. Close connected agents
@@ -149,22 +153,64 @@ the whole deployment.
 
 [Import into an unused service machine identity](backup.md#restore-without-replacing-your-current-history).
 
-## Replace an index that cannot be upgraded
+<span id="replace-an-index-that-cannot-be-upgraded"></span>
 
-A legacy local SQLite index requires a separate migration plan. Keep its
-database, sidecars, attachments and matching old executable together.
-The service client reads native agent histories and current service archives.
+## Upgrade from Mash 0.3
 
-For a fresh start, configure a new service machine and reindex the original
-provider files. This recovers the histories those providers still retain.
-Saved Mash memories, deletion records and chats already removed from the
-provider require an explicit conversion of the preserved legacy data.
+Mash 0.3 and earlier kept your history in a file on each computer,
+`~/.mash/mash.sqlite3`, and ran its own search service. Mash 0.4 keeps
+history in the [Mash service](local-search.md), which runs in Docker or
+Podman containers, and does not read that file. Move each computer over once.
 
-Use controlled operator tooling for that conversion, then compare identities,
-counts, representative transcripts and memory evidence before changing the
-client connection. Keep the original data until those checks pass. The shipped
-`mash index` and `mash import` commands do not convert arbitrary old SQLite
-schemas or archive formats.
+1. With the old version still installed, remove its search service. Add
+   `--delete-storage` to delete its search data as well.
+
+   ```sh
+   mash qdrant uninstall
+   ```
+
+2. [Install the new version](#install-the-new-version), then start the service
+   and connect this computer to it without indexing yet. Your existing
+   configuration keeps its history locations and settings and gains the
+   service connection. The previous file is kept as `config.toml.previous`.
+
+   ```sh
+   mash services start
+   mash init --no-index
+   ```
+
+3. Convert the old index and import it. The converter needs
+   [uv](https://docs.astral.sh/uv/getting-started/installation/). It reads the
+   index without changing it and writes your chats in full to a new private
+   directory, including chats whose agent files are gone, the chats you
+   forgot, and saved memory.
+
+   ```sh
+   uvx --from "git+https://github.com/mashhq/mash#subdirectory=tools/legacy-index" \
+     mash-legacy-convert ~/mash-0.3-history
+   mash import ~/mash-0.3-history
+   ```
+
+   Import before the first `mash index`: it needs a machine with no history
+   yet.
+
+4. Index, so Mash checks the imported history against your agents' files and
+   adds anything newer, then search for something you remember.
+
+   ```sh
+   mash index
+   mash search 'a word you remember' --intent exact-mention
+   ```
+
+5. Delete `~/mash-0.3-history`. Keep `~/.mash/mash.sqlite3` until you are
+   satisfied, then delete it too; `mash doctor` reminds you while it is there.
+
+To start fresh instead, skip step 3. `mash index` rebuilds history from the
+files your agents still keep. Saved memory, forgotten chats and chats whose
+files are gone are then left behind in the old index.
+
+The converter reads the index 0.3.0 through 0.3.3 wrote (schema 71). For an
+older release, upgrade to 0.3.3 and run `mash index` once first.
 
 ## Other changes you may meet
 

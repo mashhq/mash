@@ -70,6 +70,19 @@ pub struct Host {
     pub path: OsString,
     /// Where this machine's saved tokens are kept.
     pub tokens: PathBuf,
+    /// The port a service set up for the first time listens on.
+    pub first_port: fn() -> u16,
+}
+
+const PORT: u16 = 8787;
+
+/// The usual port, or the next of the nine after it that nothing on this
+/// computer listens on: another program there would otherwise stop the first
+/// start. A later start keeps whatever the settings file then says.
+fn free_port() -> u16 {
+    (PORT..PORT + 10)
+        .find(|port| std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, *port)).is_ok())
+        .unwrap_or(PORT)
 }
 
 impl Host {
@@ -80,6 +93,7 @@ impl Host {
             directory: home.join("service"),
             path: std::env::var_os("PATH").unwrap_or_default(),
             tokens: home.join("node.env"),
+            first_port: free_port,
         })
     }
 }
@@ -184,7 +198,7 @@ fn url(settings: &str) -> String {
     } else {
         address
     };
-    let port = setting(settings, "MASH_PORT").unwrap_or("8787");
+    let port = setting(settings, "MASH_PORT").map_or(PORT.to_string(), str::to_owned);
     format!("http://{address}:{port}")
 }
 
@@ -241,7 +255,7 @@ fn secret() -> Result<String, AppError> {
 /// The settings file for this release: its images, and every credential and
 /// address already there kept as it is, because the database and the
 /// machines already hold those values.
-fn settings(previous: &str, version: &str) -> Result<String, AppError> {
+fn settings(previous: &str, version: &str, first_port: fn() -> u16) -> Result<String, AppError> {
     use std::fmt::Write as _;
     let registry = std::env::var("MASH_IMAGE_REGISTRY").unwrap_or_else(|_| REGISTRY.to_owned());
     let image = |name: &str, variable: &str| {
@@ -259,13 +273,12 @@ fn settings(previous: &str, version: &str) -> Result<String, AppError> {
         };
         let _ = writeln!(text, "{name}={value}");
     }
-    for (name, default) in [("MASH_BIND_ADDRESS", "127.0.0.1"), ("MASH_PORT", "8787")] {
-        let _ = writeln!(
-            text,
-            "{name}={}",
-            setting(previous, name).unwrap_or(default)
-        );
-    }
+    let address = setting(previous, "MASH_BIND_ADDRESS").unwrap_or("127.0.0.1");
+    let port = match setting(previous, "MASH_PORT") {
+        Some(port) => port.to_owned(),
+        None => first_port().to_string(),
+    };
+    let _ = writeln!(text, "MASH_BIND_ADDRESS={address}\nMASH_PORT={port}");
     Ok(text)
 }
 
@@ -286,6 +299,7 @@ pub async fn start(host: &Host) -> Result<StartResponse, AppError> {
     let (runtime, program) = runtime(host).await?;
     let version = env!("CARGO_PKG_VERSION");
     let directory = host.directory.clone();
+    let first_port = host.first_port;
     let (outcome, settings) = crate::blocking(move || {
         let previous = std::fs::read_to_string(directory.join(SETTINGS)).unwrap_or_default();
         let earlier = std::fs::read_to_string(directory.join(VERSION_FILE)).unwrap_or_default();
@@ -298,7 +312,7 @@ pub async fn start(host: &Host) -> Result<StartResponse, AppError> {
         } else {
             StartOutcome::Upgraded
         };
-        let settings = settings(&previous, version)?;
+        let settings = settings(&previous, version, first_port)?;
         let mut builder = std::fs::DirBuilder::new();
         builder.recursive(true);
         crate::platform::private_directory(&mut builder);

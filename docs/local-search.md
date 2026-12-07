@@ -30,9 +30,11 @@ running.
 
 ## Change the port
 
-If another program uses port 8787, set `MASH_PORT` in
-`~/.mash/service/.env` and run `mash services start` again. Rerun `mash init` and
-review the service connection so this computer uses the new address.
+The first start uses port 8787, or the next free port after it when another
+program has that one, and says which. To move the service later, set
+`MASH_PORT` in `~/.mash/service/.env` and run `mash services start` again.
+Then rerun `mash init` and review the service connection so this computer
+uses the new address.
 
 <span id="connect-this-computer"></span>
 

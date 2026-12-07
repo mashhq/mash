@@ -70,6 +70,32 @@ pub(super) fn write_configuration(
     Ok((providers, previous))
 }
 
+/// Add the connection to the service `mash services start` runs here to a
+/// configuration that names no service, keeping everything else it says. A
+/// configuration from before Mash kept history in a service is like that.
+/// Returns where the replaced file was kept, or `None` when the
+/// configuration already names a service and was left alone.
+pub(super) fn connect_existing(
+    path: &Path,
+    local: crate::config::SharedConfig,
+) -> Result<Option<PathBuf>, AppError> {
+    let current = crate::config::load(Some(path))?;
+    if current.shared.is_some() {
+        return Ok(None);
+    }
+    let base = std::fs::read_to_string(path).map_err(AppError::io)?;
+    let text = crate::config::init::configure(
+        &base,
+        &crate::config::init::Choices {
+            providers: current.providers,
+            since_days: current.since_days,
+            shared: Some(local),
+            records: current.records,
+        },
+    )?;
+    crate::config::init::write(path, &text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,6 +131,35 @@ mod tests {
         // Without a local service the first configuration names no server.
         std::fs::write(&path, &plain).unwrap();
         assert!(crate::config::load(Some(&path)).unwrap().shared.is_none());
+    }
+
+    /// Found upgrading a computer from Mash 0.3: its configuration names no
+    /// service, `init` kept it as it was, and the first index then failed.
+    #[test]
+    fn setup_connects_a_kept_configuration_that_names_no_service() {
+        let root = tempfile::tempdir().unwrap();
+        let history = root.path().join("history");
+        std::fs::create_dir(&history).unwrap();
+        let path = root.path().join("config.toml");
+        // What Mash 0.3.3 wrote, with a setting the reader chose.
+        let before = format!(
+            "version = 1\n\n[index]\nsince_days = 30\n\n[providers.claude-code]\nroots = [{history:?}]\n\n[views.build]\nrepresentations = \"lexical-only\"\n\n[views.query]\nintent = \"exact-mention\"\n"
+        );
+        std::fs::write(&path, &before).unwrap();
+        let local = crate::core::stack::default_connection();
+        let previous = connect_existing(&path, local.clone()).unwrap().unwrap();
+        assert_eq!(std::fs::read_to_string(previous).unwrap(), before);
+        let after = crate::config::load(Some(&path)).unwrap();
+        assert_eq!(after.shared.unwrap().api_url, local.api_url);
+        assert_eq!(after.since_days, Some(30));
+        assert_eq!(
+            after.providers,
+            ProviderRoots::from([(Provider::ClaudeCode, vec![history])])
+        );
+        // A configuration that names a service is left alone.
+        let connected = std::fs::read_to_string(&path).unwrap();
+        assert!(connect_existing(&path, local).unwrap().is_none());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), connected);
     }
 
     #[test]

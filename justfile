@@ -351,6 +351,15 @@ analytics-check:
     uv run --project insights ty check insights
     {{ DEV_RUN }} uv run --project insights pytest insights/tests
 
+# Check the converter that turns a Mash 0.3 index into an importable archive
+[group('test')]
+legacy-index-check:
+    uv sync --project tools/legacy-index --frozen
+    uv run --project tools/legacy-index ruff check tools/legacy-index
+    uv run --project tools/legacy-index ruff format --check tools/legacy-index
+    uv run --project tools/legacy-index ty check tools/legacy-index
+    uv run --project tools/legacy-index pytest tools/legacy-index/tests
+
 # Install the pinned TLA+ checker for `protocol-check`
 [group('quality')]
 protocol-tools:

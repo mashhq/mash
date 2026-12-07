@@ -30,6 +30,7 @@ impl Fixture {
             directory: root.path().join("service"),
             path: tools.into_os_string(),
             tokens: root.path().join("node.env"),
+            first_port: || 8787,
         };
         Self { root, host }
     }
@@ -252,4 +253,33 @@ fn stack_settings_reader_takes_the_last_nonempty_value() {
         url("MASH_BIND_ADDRESS=100.64.0.7\n"),
         "http://100.64.0.7:8787"
     );
+}
+
+/// Found setting up a computer where another program had the usual port:
+/// the first start failed until its settings file was edited by hand.
+#[cfg(unix)]
+#[tokio::test]
+async fn stack_first_start_takes_a_free_port_and_later_starts_keep_it() {
+    let mut fixture = Fixture::new(&["docker"], "none");
+    fixture.host.first_port = || 8789;
+    let started = start(&fixture.host).await.unwrap();
+    assert_eq!(started.url, "http://127.0.0.1:8789");
+    assert_eq!(
+        local_connection(&fixture.host).unwrap().api_url,
+        started.url
+    );
+    fixture.host.first_port = || 8795;
+    assert_eq!(start(&fixture.host).await.unwrap().url, started.url);
+}
+
+#[test]
+fn stack_free_port_skips_one_that_is_taken() {
+    let taken = (PORT..PORT + 10)
+        .find_map(|port| std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).ok());
+    // Whatever this computer already uses, the answer is free or the usual port.
+    let port = free_port();
+    assert!((PORT..PORT + 10).contains(&port));
+    if let Some(listener) = &taken {
+        assert_ne!(port, listener.local_addr().unwrap().port());
+    }
 }
