@@ -1976,10 +1976,14 @@ export interface components {
             signature: string;
         };
         /**
-         * @description How the duration was measured. Neither option uses message chronology.
+         * @description Where a duration comes from. `Provider` and `ExecutionBoundaries` are the
+         *     agent's own execution measurements and never use message chronology.
+         *     `MessageBoundaries` is Mash's estimate from the timestamps of the message
+         *     that made the call and the message carrying its result. It belongs to a
+         *     derived tool row only and is never valid in a recorded `Execution`.
          * @enum {string}
          */
-        DurationSource: "provider" | "execution_boundaries";
+        DurationSource: "provider" | "execution_boundaries" | "message_boundaries";
         /** @enum {string} */
         EmbeddingText: "dialogue" | "title-and-dialogue";
         /** Format: uint32 */
