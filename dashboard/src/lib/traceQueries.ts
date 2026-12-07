@@ -3,6 +3,7 @@
 // derived by a model and nothing is written; a duration Mash did not measure
 // stays absent.
 import type { InsightQuery, InsightResult, Scalar } from "./insights";
+import { spaced } from "./toolcalls";
 
 /** How a turn began, as Mash derived it from the chat's ancestry. */
 export type TurnBoundary = "start" | "user_reply" | "branch" | "orphan";
@@ -23,6 +24,8 @@ export interface TurnRow {
 /** One stored tool call. `durationMs` is set only where it was measured. */
 export interface CallRow {
   readonly id: string;
+  /** The tool's name; where the agent records none, the kind of call, such
+   * as "command execution"; "Tool" when it records neither. */
   readonly name: string;
   /** The provider's ID for the call, which a subagent's marker repeats. */
   readonly callId?: string;
@@ -54,8 +57,11 @@ JOIN members f ON f.source_id = t.source_id AND f.turn_id = t.id AND f.position 
 WHERE t.chat_id = $chat
 ORDER BY f.ordinal, t.id`;
 
+// The call's message is joined by its identity alone. Also naming the chat in
+// that join looks tighter, but on real history it turned a two-second read of
+// a chat with thousands of calls into one that ran out of time.
 const callsSql = `/* trace:calls */
-SELECT t.id AS id, coalesce(t.tool_name, 'Tool') AS tool_name, t.call_id, t.status,
+SELECT t.id AS id, t.tool_name, t.tool_kind, t.call_id, t.status,
   m.id AS message_id, m.ordinal,
   ${milliseconds("coalesce(t.started_at, m.created_at)")} AS started_ms,
   CASE WHEN t.duration_status = 'measured' THEN t.duration_ms::double precision END AS duration_ms
@@ -99,6 +105,9 @@ function position(value: Scalar): number {
   if (number === undefined) throw new Error("Mash returned an invalid trace position.");
   return number;
 }
+function named(value: Scalar): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
 function boundary(value: Scalar): TurnBoundary {
   return value === "user_reply" || value === "branch" || value === "orphan" ? value : "start";
 }
@@ -124,7 +133,7 @@ export function parseCalls(result: InsightResult): CallRow[] {
     const status = cell("status");
     return {
       id: text(cell("id")),
-      name: text(cell("tool_name")),
+      name: named(cell("tool_name")) ?? spaced(named(cell("tool_kind"))) ?? "Tool",
       ...(typeof callId === "string" && callId ? { callId } : {}),
       ...(typeof status === "string" && status ? { status } : {}),
       messageId: text(cell("message_id")),

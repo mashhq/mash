@@ -72,6 +72,7 @@ const calls = {
   names: [
     "id",
     "tool_name",
+    "tool_kind",
     "call_id",
     "status",
     "message_id",
@@ -80,12 +81,13 @@ const calls = {
     "duration_ms",
   ],
   rows: [
-    ["c1", "Agent", "toolu_windows", "completed", "spawn", 1, start + 10_000, 90_000],
-    ["c2", "Bash", "b1", "completed", "spawn", 1, start + 120_000, 10_000],
-    ["c3", "Bash", "b2", "failed", "spawn", 1, start + 140_000, 12_000],
-    ["c4", "Bash", "b3", "completed", "spawn", 1, start + 160_000, 13_000],
-    // Never timed: it must not be drawn as a bar or added to any total.
-    ["c5", "Edit", "e1", null, "spawn", 1, start + 200_000, null],
+    ["c1", "Agent", null, "toolu_windows", "completed", "spawn", 1, start + 10_000, 90_000],
+    ["c2", "Bash", null, "b1", "completed", "spawn", 1, start + 120_000, 10_000],
+    ["c3", "Bash", null, "b2", "failed", "spawn", 1, start + 140_000, 12_000],
+    ["c4", "Bash", null, "b3", "completed", "spawn", 1, start + 160_000, 13_000],
+    // Never timed: it must not be drawn as a bar or added to any total. Named
+    // by its kind, as an agent that records no tool name leaves it.
+    ["c5", null, "fileChange", "e1", null, "spawn", 1, start + 200_000, null],
   ],
 };
 function result(table: { names: string[]; rows: unknown[][] }, sql: string) {
@@ -169,7 +171,7 @@ for (const width of [1440, 390]) {
       await expect(loop.locator(".pill.bad")).toHaveText("failed");
 
       // The untimed call says so and has a mark where it started, never a bar.
-      const edit = page.getByTestId("trace-call").filter({ hasText: "Edit" });
+      const edit = page.getByTestId("trace-call").filter({ hasText: "file change" });
       await expect(edit).toContainText("unknown");
       await expect(edit.locator(".tbar")).toHaveCount(0);
       await expect(edit.locator(".tmark")).toHaveCount(1);
@@ -193,7 +195,11 @@ for (const width of [1440, 390]) {
     test("a tool call in the trace opens the transcript at that call", async ({ page }) => {
       await mock(page);
       await page.goto("/#/chat/session?node=laptop&view=trace");
-      await page.getByTestId("trace-call").filter({ hasText: "Edit" }).getByRole("link").click();
+      await page
+        .getByTestId("trace-call")
+        .filter({ hasText: "file change" })
+        .getByRole("link")
+        .click();
       await expect(page).toHaveURL(/message=spawn$/);
       await expect(page.getByRole("group", { name: "Chat view" })).toBeVisible();
       await expect(page.locator("[data-message]").first()).toBeVisible();

@@ -76,13 +76,37 @@ export function measuredMs(calls: readonly CallRow[]): number {
 }
 
 /**
+ * When a turn's recorded activity ended: its last message, or a tool call
+ * made after it, as far as the next turn's start. Turns hold only what was
+ * said, so one that ends in tool calls would otherwise read as shorter than
+ * the work recorded in it.
+ */
+function activeUntil(turn: Timed, own: readonly CallRow[], nextStart?: number): number | undefined {
+  if (duration(turn) === undefined || turn.endMs === undefined) return turn.endMs;
+  const active = own.reduce(
+    (latest, call) =>
+      call.startMs === undefined ? latest : Math.max(latest, call.startMs + (call.durationMs ?? 0)),
+    turn.endMs,
+  );
+  return nextStart !== undefined && nextStart >= turn.endMs ? Math.min(active, nextStart) : active;
+}
+
+/**
  * Turns in order, each with the tool calls made from its opening message up
  * to the next turn's. Calls before the first turn, or in a chat with no
- * turns, are kept under a turn of their own so none is dropped.
+ * turns, are kept under a turn of their own so none is dropped. When the read
+ * of calls stopped at its cap (`callsCut`), the turns after the last call
+ * read are left out too: their calls were not read, not absent.
  */
-export function buildTrace(turnRows: readonly TurnRow[], callRows: readonly CallRow[]): ChatTrace {
-  const ordered = [...turnRows].sort((a, b) => a.ordinal - b.ordinal);
+export function buildTrace(
+  turnRows: readonly TurnRow[],
+  callRows: readonly CallRow[],
+  callsCut = false,
+): ChatTrace {
   const calls = [...callRows].sort((a, b) => a.ordinal - b.ordinal);
+  const all = [...turnRows].sort((a, b) => a.ordinal - b.ordinal);
+  const read = calls.at(-1)?.ordinal;
+  const ordered = callsCut && read !== undefined ? all.filter((turn) => turn.ordinal <= read) : all;
   const first = ordered[0];
   const early = calls.filter((call) => !first || call.ordinal < first.ordinal);
   const turns: TraceTurn[] = [];
@@ -109,22 +133,30 @@ export function buildTrace(turnRows: readonly TurnRow[], callRows: readonly Call
   };
   if (early.length) add({ id: "outside", boundary: "orphan", role: "", preview: "" }, early);
   ordered.forEach((turn, index) => {
-    const next = ordered[index + 1]?.ordinal ?? Number.POSITIVE_INFINITY;
-    add(
-      turn,
-      calls.filter((call) => call.ordinal >= turn.ordinal && call.ordinal < next),
+    const next = all[index + 1];
+    const own = calls.filter(
+      (call) =>
+        call.ordinal >= turn.ordinal && call.ordinal < (next?.ordinal ?? Number.POSITIVE_INFINITY),
     );
+    const { endMs: _, ...rest } = turn;
+    const until = activeUntil(turn, own, next?.startMs);
+    add(until === undefined ? rest : { ...rest, endMs: until }, own);
   });
-  const starts = ordered.flatMap((turn) => (turn.startMs === undefined ? [] : [turn.startMs]));
-  const ends = ordered.flatMap((turn) => (turn.endMs === undefined ? [] : [turn.endMs]));
-  const span = starts.length && ends.length ? Math.max(...ends) - Math.min(...starts) : undefined;
+  const timed = turns.flatMap((turn) =>
+    turn.startMs === undefined || turn.durationMs === undefined
+      ? []
+      : [{ start: turn.startMs, end: turn.startMs + turn.durationMs }],
+  );
+  const span = timed.length
+    ? Math.max(...timed.map((turn) => turn.end)) - Math.min(...timed.map((turn) => turn.start))
+    : undefined;
   const turnMs = turns.reduce((sum, turn) => sum + (turn.durationMs ?? 0), 0);
   return {
     turns,
     totals: {
       calls: calls.length,
       unmeasured: calls.filter((call) => call.durationMs === undefined).length,
-      ...(span !== undefined && span >= 0 ? { spanMs: Math.max(span, turnMs) } : {}),
+      ...(span === undefined ? {} : { spanMs: Math.max(span, turnMs) }),
       turnMs,
       toolMs: turns.reduce((sum, turn) => sum + turn.toolMs, 0),
     },

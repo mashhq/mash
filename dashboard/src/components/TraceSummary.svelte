@@ -24,7 +24,7 @@ const plural = (count: number, word: string): string =>
 
 <section class="tsum" aria-label="Where the time went">
   <dl class="tsum-n">
-    <div><dt>First to last message</dt><dd>{shares ? durationLabel(shares.spanMs) : "Unknown"}</dd></div>
+    <div><dt>First to last message</dt><dd>{totals.spanMs === undefined ? "Unknown" : durationLabel(totals.spanMs)}</dd></div>
     <div><dt>Turns</dt><dd>{trace.turns.length.toLocaleString()}</dd></div>
     <div><dt>Tool calls</dt><dd>{totals.calls.toLocaleString()}</dd></div>
     <div><dt>Measured tool runtime</dt><dd>{measured ? durationLabel(totals.toolMs) : totals.calls ? "Unknown" : "None"}</dd></div>
@@ -52,9 +52,9 @@ const plural = (count: number, word: string): string =>
       {/if}
     </p>
   {:else}
-    <p class="tsum-a" data-testid="trace-accounted">This chat’s turns carry no usable timestamps, so no share of its time can be shown.{#if measured} Its measured tool runtime adds up to {durationLabel(totals.toolMs)}.{/if}</p>
+    <p class="tsum-a" data-testid="trace-accounted">{#if totals.spanMs === 0}This chat starts and ends at the same recorded moment, so there is no time to divide.{:else}This chat’s turns carry no usable timestamps, so no share of its time can be shown.{/if}{#if measured} Its measured tool runtime adds up to {durationLabel(totals.toolMs)}.{/if}</p>
   {/if}
-  {#if truncated}<p class="tsum-a" role="status">This chat is longer than a trace reads at once: the first {trace.turns.length.toLocaleString()} turns and {totals.calls.toLocaleString()} tool calls are shown.</p>{/if}
+  {#if truncated}<p class="tsum-a" role="status">This chat is longer than a trace reads at once: only its first {plural(trace.turns.length, "turn")} and {plural(totals.calls, "tool call")} are shown, and the figures above cover only those.</p>{/if}
 </section>
 
 <style>
