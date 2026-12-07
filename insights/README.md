@@ -132,6 +132,9 @@ is missing: `ne`, `not_in` and `negate` leave those rows out too, so add
 aliases and returns null for a zero denominator. For a percentage of all groups,
 use `.share("prompt_percent", "prompts", scale=100)`. Its denominator is the sum
 of the named aggregate after `having` filters and before sorting or top-N limits.
+`.limit(n)` keeps the first `n` rows in the requested order. When more rows
+matched, `result.metadata.advice` includes `limit_reached`; `result.truncated`
+reports only the `max_rows` and `max_bytes` caps.
 `.calculate` accepts typed `AliasExpression`, `TotalExpression`,
 `LiteralExpression` and nested `BinaryExpression` values for addition,
 subtraction, multiplication and division. Generic aggregates preserve PostgreSQL

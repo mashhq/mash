@@ -52,10 +52,22 @@ impl HistoryStore {
         request: builder::Request,
     ) -> Result<BuilderResponse, AppError> {
         let started = Instant::now();
-        let inspection = crate::blocking(move || builder::compile(&request)).await?;
-        let (result, mut timing_ms) = self
-            .analyze_measured(identity, allowed_nodes, &inspection.query)
+        let (mut inspection, probe) =
+            crate::blocking(move || builder::compile_probing(&request)).await?;
+        let query = probe
+            .as_ref()
+            .map_or(&inspection.query, |probe| &probe.query);
+        let (mut result, mut timing_ms) = self
+            .analyze_measured(identity, allowed_nodes, query)
             .await?;
+        if let Some(probe) = probe {
+            // The rows returned are those of the request as written.
+            result
+                .provenance
+                .parameters
+                .clone_from(&inspection.query.parameters);
+            note_limit(&mut result, &mut inspection.advice, probe.limit);
+        }
         timing_ms.total = started.elapsed().as_secs_f64() * 1000.0;
         let mut response = BuilderResponse {
             version: 1,
@@ -72,6 +84,20 @@ impl HistoryStore {
         )?;
         Ok(response)
     }
+}
+
+/// Drop the row read past the request's own limit and say that more matched.
+/// A cap that cut only that extra row removed nothing the caller asked for,
+/// so `truncated` keeps meaning that a row or byte cap shortened the answer.
+pub(super) fn note_limit(result: &mut ResultSet, advice: &mut Vec<builder::Advice>, limit: usize) {
+    if result.rows.len() > limit {
+        result.rows.truncate(limit);
+    } else if result.rows.len() == limit && result.truncated {
+        result.truncated = false;
+    } else {
+        return;
+    }
+    advice.push(builder::limit_reached(limit));
 }
 
 /// Encoded JSON plus the CLI's trailing newline counts toward the response cap.

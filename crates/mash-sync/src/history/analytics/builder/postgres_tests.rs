@@ -157,6 +157,59 @@ async fn postgres_analytics_builder_population_ratio_evidence_and_scoping() {
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_analytics_builder_limit_says_when_rows_were_left_out() {
+    let (store, identity) = fixture().await;
+    let nodes = [identity.node_id.clone()];
+    let ask = async |limit: u32, max_rows: u32| {
+        let request = request(json!({
+            "version": 1, "measures": [{"name": "prompts"}], "group_by": ["message_id"],
+            "order_by": [{"field": "message_id"}], "limit": limit,
+            "limits": {"max_rows": max_rows}
+        }));
+        store
+            .analyze_builder(&identity, &nodes, request)
+            .await
+            .unwrap()
+    };
+    let reached = |response: &super::super::BuilderResponse| {
+        response
+            .advice
+            .iter()
+            .any(|advice| advice.code == "limit_reached")
+    };
+    // Two dated prompts, one per message.
+    let all = ask(2, 1000).await;
+    assert_eq!(all.result.rows.len(), 2);
+    assert!(!reached(&all) && !all.result.truncated);
+    let first = ask(1, 1000).await;
+    assert_eq!(first.result.rows, all.result.rows[..1]);
+    assert!(reached(&first) && !first.result.truncated);
+    // Provenance names the request as written, which /inspect also shows.
+    assert!(
+        first
+            .result
+            .provenance
+            .parameters
+            .values()
+            .all(|value| *value != Scalar::Integer(2))
+    );
+    let roomy = ask(3, 1000).await;
+    assert_eq!(roomy.result.rows, all.result.rows);
+    assert!(!reached(&roomy) && !roomy.result.truncated);
+    // A row cap equal to the limit cuts only the extra row: nothing asked for is missing.
+    let capped = ask(1, 1).await;
+    assert_eq!(capped.result.rows, first.result.rows);
+    assert!(reached(&capped) && !capped.result.truncated);
+    let exact = ask(2, 2).await;
+    assert!(!reached(&exact) && !exact.result.truncated);
+    let safety = ask(2, 1).await;
+    assert_eq!(safety.result.rows, first.result.rows);
+    assert!(!reached(&safety) && safety.result.truncated);
+    store.retire(&identity).await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_analytics_builder_time_zones_agree_with_the_database() {
     use sqlx::Connection;
     let (store, identity) = fixture().await;

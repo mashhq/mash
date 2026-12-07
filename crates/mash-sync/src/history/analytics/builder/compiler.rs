@@ -36,7 +36,11 @@ pub(super) fn base(request: &Request, grain: Grain) -> Result<SelectStatement, A
     Ok(query)
 }
 
-pub(super) fn compile(request: &Request, grain: Grain) -> Result<Compiled, AppError> {
+pub(super) fn compile(
+    request: &Request,
+    grain: Grain,
+    limit: Option<u32>,
+) -> Result<Compiled, AppError> {
     let mut query = base(request, grain)?;
     let mut measures = request
         .measures
@@ -100,7 +104,7 @@ pub(super) fn compile(request: &Request, grain: Grain) -> Result<Compiled, AppEr
             .from_subquery(query, "calculated_values")
             .take();
     }
-    apply_order_limit(&mut query, request, &aliases)?;
+    apply_order_limit(&mut query, request, limit, &aliases)?;
     Ok(Compiled {
         query,
         measures,
@@ -166,6 +170,7 @@ fn alias_expression(
 fn apply_order_limit(
     query: &mut SelectStatement,
     request: &Request,
+    limit: Option<u32>,
     aliases: &BTreeMap<String, FieldKind>,
 ) -> Result<(), AppError> {
     for order in &request.order_by {
@@ -176,7 +181,7 @@ fn apply_order_limit(
             NullOrdering::Last,
         );
     }
-    if let Some(limit) = request.limit {
+    if let Some(limit) = limit {
         query.limit(u64::from(limit));
     }
     Ok(())
