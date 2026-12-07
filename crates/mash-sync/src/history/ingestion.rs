@@ -84,7 +84,7 @@ impl HistoryStore {
 }
 
 /// Make a transaction replayed after a deadlock the only chat writer until
-/// it ends. A message whose week has no analytics chunk yet makes TimescaleDB
+/// it ends. A message whose week has no analytics chunk yet makes the hypertable
 /// create one, and the chunk's foreign key to `mash.chats` needs a lock that
 /// conflicts with every other transaction's chat writes: several first
 /// writers each hold a chat write and wait for the others. This lock is the
