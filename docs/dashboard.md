@@ -225,6 +225,30 @@ subagent chats**. Each machine publishes which of its chats are subagents,
 so this covers other machines' chats too; a chat its machine has not
 published again since upgrading to this release stays in either way.
 
+### See where a chat spent its time
+
+Choose **Trace** under a chat's title to see where the session's time went.
+The strip at the top splits the time from the first to the last message into
+measured tool runtime, the rest of the turns and the waits between turns, and
+says what share of the time in turns the measured tools account for.
+
+Below it, each turn has a bar for how long it lasted and a row for each tool
+call, placed where it ran within the turn. Three or more calls of one tool in
+a row fold into one row marked **× 3 in a row**; open it to see each call. A
+turn that continues from an earlier point in the chat, because you went back
+and asked again, is marked **Branch**. A call that started a
+[subagent](#subagent-chats) links to that subagent's own trace.
+
+Only some agents record how long a tool ran. A call with no recorded runtime
+says **unknown** and gets a dashed mark where it started, never a bar, and its
+time counts with the rest of the turn. Mash does not estimate runtimes from
+the gaps between messages.
+
+Choose a turn or a tool call to open the transcript at that message, or
+**Chat** to return to where you were reading. The trace reads the figures the
+**Insights** usage charts add up; if Insights is unavailable on your Mash
+server, the trace page says so and the transcript still opens.
+
 ### Sessions run over SSH
 
 The Claude desktop app keeps a copy of each session it runs over SSH on the

@@ -32,6 +32,8 @@ export type Route =
       readonly id: string;
       readonly node: string;
       readonly message: string;
+      /** The chat's trace is shown in place of its transcript. */
+      readonly trace?: true;
     }
   | { readonly page: "missing" };
 
@@ -102,6 +104,7 @@ export function parseRoute(address: string): Route {
         id: chat,
         node: params.get("node") ?? "",
         message: params.get("message") ?? "",
+        ...(params.get("view") === "trace" ? { trace: true as const } : {}),
       };
   } catch {
     // A malformed escape in a pasted link is an unknown page, not a crash.
@@ -111,6 +114,10 @@ export function parseRoute(address: string): Route {
 
 export function chatHref(id: string, node = "", message = ""): string {
   return `#/chat/${encodeURIComponent(id)}?${new URLSearchParams({ node, message })}`;
+}
+/** A chat's trace; `message` is where its transcript is opened again. */
+export function traceHref(id: string, node = "", message = ""): string {
+  return `${chatHref(id, node, message)}&view=trace`;
 }
 export function settingsHref(section = ""): string {
   return section ? `#/settings?${new URLSearchParams({ section })}` : "#/settings";
