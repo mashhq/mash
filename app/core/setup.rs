@@ -146,7 +146,7 @@ pub(super) async fn preflight(paths: &Paths, request: &InitRequest) -> Result<()
         return Ok(());
     }
     let server = if let Some(plan) = &request.plan {
-        plan.choices.shared.clone()
+        plan.choices.shared.clone().or_else(local_service)
     } else {
         let config_path = paths.config.clone();
         // A first setup with no connection uses the service `mash services start`

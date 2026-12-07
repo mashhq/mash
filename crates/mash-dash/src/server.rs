@@ -29,7 +29,21 @@ use super::Dash;
 pub(super) async fn connection(
     configuration: &mash_app::config::ResolvedConfig,
 ) -> Option<mash_app::config::ServerConnection> {
-    let config = configuration.shared.as_ref()?;
+    Some(check(configuration.shared.as_ref()?).await)
+}
+
+/// The service `mash services start` set up on this computer, when it has:
+/// what setup connects a configuration that names no service to.
+pub(super) fn started_here() -> Option<mash_app::config::SharedConfig> {
+    core::stack::Host::system()
+        .ok()
+        .and_then(|host| core::stack::local_connection(&host))
+}
+
+/// One bounded request to the service `config` names.
+pub(super) async fn check(
+    config: &mash_app::config::SharedConfig,
+) -> mash_app::config::ServerConnection {
     let mut connection = mash_app::config::ServerConnection::from(config);
     match mash_app::shared::freshness(config).await {
         Ok(_) => connection.state = mash_app::config::ConnectionState::Ready,
@@ -38,7 +52,7 @@ pub(super) async fn connection(
             connection.message = Some(error.error.message);
         }
     }
-    Some(connection)
+    connection
 }
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {

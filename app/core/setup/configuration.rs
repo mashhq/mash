@@ -36,7 +36,10 @@ pub(super) fn write_configuration(
             Some(text) => text.clone(),
             None => crate::config::init::render(&providers, semantic)?,
         };
-        crate::config::init::configure(&base, &plan.choices)?
+        // A plan that names no service connects to the one started here.
+        let mut choices = plan.choices.clone();
+        choices.shared = choices.shared.or(local);
+        crate::config::init::configure(&base, &choices)?
     } else if path.exists() {
         let current = crate::config::load(Some(path))?;
         let base = std::fs::read_to_string(path).map_err(AppError::io)?;

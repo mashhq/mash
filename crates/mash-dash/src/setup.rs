@@ -147,7 +147,12 @@ async fn describe(state: &Dash) -> Result<Setup, AppError> {
     })
     .await
     .unwrap_or_else(|_| Err(AppError::internal("read setup")))?;
-    let server = super::server::connection(&current).await;
+    // Before a configuration names a service, setup will connect to the one
+    // started on this computer, so that is the one it reports.
+    let server = match current.shared.clone().or_else(super::server::started_here) {
+        Some(shared) => Some(super::server::check(&shared).await),
+        None => None,
+    };
     let integrations = Agent::ALL
         .into_iter()
         .map(|agent| Integration {
