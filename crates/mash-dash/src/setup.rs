@@ -31,6 +31,10 @@ struct Setup {
     editable: bool,
     integrations: Vec<Integration>,
     server: Option<config::ServerConnection>,
+    /// Whether the configuration itself names a service. False with a
+    /// `server` means setup found the one started on this computer and will
+    /// connect to it.
+    connected: bool,
     index: IndexRun,
 }
 
@@ -165,6 +169,7 @@ async fn describe(state: &Dash) -> Result<Setup, AppError> {
         file,
         editable: editable(state),
         integrations,
+        connected: current.shared.is_some(),
         server,
         index: index_state(),
     })

@@ -40,6 +40,8 @@ export interface FirstRun {
     readonly connected: boolean;
   }[];
   readonly server: Wire["ServerConnection"] | null;
+  /** Whether the configuration itself names a service. */
+  readonly connected: boolean;
   /** The first index this dashboard started, if any. */
   readonly index: IndexRun;
 }
@@ -79,6 +81,7 @@ export function parseFirstRun(body: Answer<"/api/services/setup">): FirstRun {
     sinceDays: body.since_days ?? null,
     integrations: body.integrations,
     server: body.server ?? null,
+    connected: body.connected,
     index: parseIndex(body.index),
   };
 }
@@ -223,12 +226,16 @@ function hasSkipped(): boolean {
   }
 }
 /**
- * Whether a visit should open on setup: the machine has no configuration,
+ * Whether a visit should open on setup: the machine has no configuration
+ * or one that names no service,
  * this dashboard can run setup, the reader came to the front page and has
  * not already chosen to skip it.
  */
 export function opensOnSetup(setup: FirstRun, page: string, skippedBefore = hasSkipped()): boolean {
-  return !setup.configured && setup.editable && page === "overview" && !skippedBefore;
+  // A configuration that names no service is not set up yet either: one
+  // written before Mash kept history in a service reads nothing until then.
+  const unfinished = !setup.configured || !setup.connected;
+  return unfinished && setup.editable && page === "overview" && !skippedBefore;
 }
 
 /**
