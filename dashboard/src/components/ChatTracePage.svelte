@@ -68,7 +68,7 @@ $effect(() => {
   <QueryError title="Couldn’t load this chat’s trace" query={read} />
   {#if read.data}
     <ChatTrace trace={read.data.trace} truncated={read.data.truncated} {subagents} messageHref={(message) => chatHref(id, node, message)} />
-    <p class="meta tp-f">A turn lasts from its first recorded message to its last message or tool call. A tool call’s runtime is shown only where the agent recorded one; Mash never estimates it from the gaps between messages.</p>
+    <p class="meta tp-f">A turn lasts from its first recorded message to its last message or tool call. A tool call’s runtime is measured where the agent recorded one. Where it did not, Mash estimates the time from the message that made the call to the message carrying its result. An estimate is an upper bound, never a measurement: it can include a permission prompt or a wait behind other calls made at once, and estimates that overlap in a turn count once.</p>
   {/if}
 </div>
 

@@ -11,8 +11,8 @@ import { spawnedBy } from "../lib/subagents";
 import {
   durationLabel,
   failed,
-  measuredMs,
   placeCall,
+  runtimeLabel,
   type TraceTurn,
   turnWindow,
 } from "../lib/trace";
@@ -21,7 +21,9 @@ import type { ChatSummary } from "../lib/types";
 
 // One turn of a trace: a bar for how long it lasted against the chat's
 // longest turn, then its tool calls on the turn's own clock. A call with a
-// measured runtime is a bar; one without is a mark where it started, or
+// measured runtime is a solid bar. One whose time Mash estimated from message
+// times is a hatched bar and says "up to … est.": an upper bound, never added
+// to what was measured. One with neither is a mark where it started, or
 // nothing at all, and always says "unknown". Names and prompts are archived
 // text and are only ever drawn as text.
 let {
@@ -51,21 +53,20 @@ const width = $derived(
 const toolShare = $derived(
   turn.durationMs ? Math.min(100, (turn.toolMs / turn.durationMs) * 100) : 0,
 );
+const estimatedShare = $derived(
+  turn.durationMs ? Math.min(100 - toolShare, (turn.estimatedMs / turn.durationMs) * 100) : 0,
+);
 const calls = (count: number): string =>
   `${count.toLocaleString()} tool call${count === 1 ? "" : "s"}`;
-/** `2m 26s`, `2m 26s + 1 unknown` or `unknown`: never a made-up total. */
-function total(of: readonly CallRow[]): string {
-  const unknown = of.filter((call) => call.durationMs === undefined).length;
-  if (unknown === of.length) return "unknown";
-  return `${durationLabel(measuredMs(of))}${unknown ? ` + ${unknown} unknown` : ""}`;
-}
+const ESTIMATE =
+  "Estimated from the times of the call’s message and its result’s message. The tool ran for this long at most.";
 </script>
 
 {#snippet marks(of: readonly CallRow[])}
   <div class="tr-t" aria-hidden="true">
     {#each of as call (call.id)}
       {@const place = placeCall(call, window)}
-      {#if place.kind === "bar"}<span class="tbar" class:bad={failed(call)} style:left="{place.left}%" style:width="{place.width}%"></span>
+      {#if place.kind === "bar"}<span class="tbar" class:est={place.estimated} class:bad={failed(call)} style:left="{place.left}%" style:width="{place.width}%"></span>
       {:else if place.kind === "mark"}<span class="tmark" style:left="{place.left}%"></span>{/if}
     {/each}
   </div>
@@ -79,7 +80,11 @@ function total(of: readonly CallRow[]): string {
       {#if child}<a class="tr-sub" href={traceHref(child.id, child.machine)} title="Open this subagent’s trace"><Icon icon={ArrowBendDownRightIcon} size={13} /><span>Subagent: {plainTitle(child.subagent?.label || child.title)}</span></a>{/if}
     </div>
     {@render marks([call])}
-    <div class="tr-v" class:unk={call.durationMs === undefined}>{call.durationMs === undefined ? "unknown" : durationLabel(call.durationMs)}</div>
+    {#if call.durationMs === undefined && call.estimatedMs !== undefined}
+      <div class="tr-v est" title={ESTIMATE}>{runtimeLabel([call])}</div>
+    {:else}
+      <div class="tr-v" class:unk={call.durationMs === undefined}>{runtimeLabel([call])}</div>
+    {/if}
   </li>
 {/snippet}
 
@@ -94,24 +99,25 @@ function total(of: readonly CallRow[]): string {
       {:else}<b>Tool activity outside any turn</b>{/if}
     </div>
     <div class="tr-t" aria-hidden="true">
-      {#if width !== undefined}<span class="tbar whole" style:width="{width}%"><span class="tbar" style:width="{toolShare}%"></span></span>{/if}
+      {#if width !== undefined}<span class="tbar whole" style:width="{width}%"><span class="tbar" style:width="{toolShare}%"></span><span class="tbar est" style:left="{toolShare}%" style:width="{estimatedShare}%"></span></span>{/if}
     </div>
     <div class="tr-v" class:unk={turn.durationMs === undefined}>{turn.durationMs === undefined ? "unknown" : durationLabel(turn.durationMs)}</div>
   </div>
   {#if turn.calls.length}
     <details class="tt-c" bind:open={shown}>
-      <summary>{calls(turn.calls.length)} · {total(turn.calls)}</summary>
+      <summary>{calls(turn.calls.length)} · {runtimeLabel(turn.calls)}</summary>
       {#if shown}<ol>
         {#each turn.rows as item (item.kind === "call" ? item.call.id : item.calls[0]?.id)}
           {#if item.kind === "call"}
             {@render row(item.call)}
           {:else}
+            {@const sum = runtimeLabel(item.calls)}
             <li class="loop" data-testid="trace-loop">
               <details ontoggle={(event) => (opened[item.calls[0]?.id ?? ""] = event.currentTarget.open)}>
                 <summary class="tr">
                   <span class="tr-l"><span class="cv"><Icon icon={CaretRightIcon} size={12} /></span><Icon icon={RepeatIcon} size={14} /><span class="tr-n">{item.name}</span><span class="pill">× {item.calls.length} in a row</span></span>
                   {@render marks(item.calls)}
-                  <span class="tr-v" class:unk={total(item.calls) === "unknown"}>{total(item.calls)}</span>
+                  <span class="tr-v sum" class:unk={sum === "unknown"} class:est={sum.startsWith("up to")}>{sum}</span>
                 </summary>
                 {#if opened[item.calls[0]?.id ?? ""]}<ol>{#each item.calls as call (call.id)}{@render row(call)}{/each}</ol>{/if}
               </details>
@@ -158,7 +164,7 @@ function total(of: readonly CallRow[]): string {
   /* A row: what it is, its place in time, how long it took. */
   .tr {
     display: grid;
-    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr) 7.5rem;
+    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr) 8.5rem;
     align-items: center;
     gap: 4px 14px;
     min-height: 30px;
@@ -248,7 +254,20 @@ function total(of: readonly CallRow[]): string {
     min-width: 0;
   }
   .tbar.bad {
+    --bar: var(--status-bad);
     background: var(--status-bad);
+  }
+  /* An estimate from message times: hatched and outlined, never solid. */
+  .tbar.est {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--bar, var(--chart-1)) 0 2px,
+      transparent 2px 5px
+    );
+    box-shadow: inset 0 0 0 1px var(--bar, var(--chart-1));
+  }
+  .tbar.whole > .tbar.est {
+    background-color: var(--surface-raised);
   }
   /* Started at a known time, for an unknown length: a hollow mark, no bar. */
   .tmark {
@@ -269,6 +288,14 @@ function total(of: readonly CallRow[]): string {
   .tr-v.unk {
     font-weight: var(--weight-regular);
     color: var(--text-faint);
+  }
+  .tr-v.est {
+    font-weight: var(--weight-regular);
+    color: var(--text-muted);
+  }
+  /* A loop's total can name measured, estimated and unknown: let it wrap. */
+  .tr-v.sum {
+    white-space: normal;
   }
   .tt-c > summary {
     padding: 4px 8px;

@@ -1,7 +1,9 @@
 // One chat's trace: its turns in order, the tool calls inside each, and where
 // the time went. Everything here is arithmetic over what Mash stored. A tool
-// call whose runtime was not measured has no duration: it is counted and
-// placed, never given a length.
+// call's runtime is either measured by its agent or estimated by Mash from
+// message times, and the two are added up apart: an estimate is an upper
+// bound and never counts as measured. A call with neither has no duration:
+// it is counted and placed, never given a length.
 import type { CallRow, TurnBoundary, TurnRow } from "./traceQueries";
 
 /** Back-to-back calls of one tool read as a loop from this many on. */
@@ -27,18 +29,27 @@ export interface TraceTurn {
   readonly rows: readonly TraceRow[];
   /** Measured tool runtime, never more than the turn itself lasted. */
   readonly toolMs: number;
-  /** Calls with no measured runtime. */
-  readonly unmeasured: number;
+  /**
+   * Estimated tool time: overlapping estimates count once, and never more
+   * than the turn has left after its measured runtime.
+   */
+  readonly estimatedMs: number;
+  /** Calls with neither a measured nor an estimated runtime. */
+  readonly unknown: number;
 }
 
 export interface TraceTotals {
   readonly calls: number;
-  readonly unmeasured: number;
+  /** Calls whose runtime is an estimate from message times. */
+  readonly estimated: number;
+  /** Calls with neither a measured nor an estimated runtime. */
+  readonly unknown: number;
   /** First to last recorded timestamp of the chat's turns. */
   readonly spanMs?: number;
   /** Time inside turns; the rest of the span is between them. */
   readonly turnMs: number;
   readonly toolMs: number;
+  readonly estimatedMs: number;
 }
 
 export interface ChatTrace {
@@ -70,9 +81,67 @@ function duration(turn: Timed): number | undefined {
     : undefined;
 }
 
-/** The sum of measured runtimes; unmeasured calls add nothing. */
-export function measuredMs(calls: readonly CallRow[]): number {
-  return calls.reduce((sum, call) => sum + (call.durationMs ?? 0), 0);
+/** What a set of calls adds up to, measured and estimated apart. */
+export interface CallTotals {
+  readonly measuredMs: number;
+  /** The plain sum of the estimates: each is an upper bound, and so is this. */
+  readonly estimatedMs: number;
+  readonly measured: number;
+  readonly estimated: number;
+  /** Calls with neither; they add nothing to either sum. */
+  readonly unknown: number;
+}
+export function callTotals(calls: readonly CallRow[]): CallTotals {
+  const measured = calls.filter((call) => call.durationMs !== undefined);
+  const estimated = calls.filter(
+    (call) => call.durationMs === undefined && call.estimatedMs !== undefined,
+  );
+  return {
+    measuredMs: measured.reduce((sum, call) => sum + (call.durationMs ?? 0), 0),
+    estimatedMs: estimated.reduce((sum, call) => sum + (call.estimatedMs ?? 0), 0),
+    measured: measured.length,
+    estimated: estimated.length,
+    unknown: calls.length - measured.length - estimated.length,
+  };
+}
+
+/**
+ * `2m 26s`, `up to 40s est.`, `2m 26s + up to 40s est. + 1 unknown` or
+ * `unknown`: never a made-up total, and an estimate always says it is one.
+ */
+export function runtimeLabel(calls: readonly CallRow[]): string {
+  const totals = callTotals(calls);
+  if (totals.unknown === calls.length) return "unknown";
+  return [
+    ...(totals.measured ? [durationLabel(totals.measuredMs)] : []),
+    ...(totals.estimated ? [`up to ${durationLabel(totals.estimatedMs)} est.`] : []),
+    ...(totals.unknown ? [`${totals.unknown} unknown`] : []),
+  ].join(" + ");
+}
+
+/** How long a call is drawn and counted as lasting: measured, else estimated. */
+const lengthOf = (call: CallRow): number => call.durationMs ?? call.estimatedMs ?? 0;
+
+/**
+ * The time a turn's estimated calls cover. Calls made in one message share a
+ * start, so their estimates overlap: time under several of them counts once.
+ */
+function estimatedCover(calls: readonly CallRow[]): number {
+  const estimates = calls.filter(
+    (call) => call.durationMs === undefined && call.estimatedMs !== undefined,
+  );
+  let covered = 0;
+  let reached = Number.NEGATIVE_INFINITY;
+  for (const call of estimates.sort((a, b) => (a.startMs ?? 0) - (b.startMs ?? 0))) {
+    const length = call.estimatedMs ?? 0;
+    // With no start it cannot be placed against the others, so it counts whole.
+    if (call.startMs === undefined) covered += length;
+    else {
+      covered += Math.max(0, call.startMs + length - Math.max(call.startMs, reached));
+      reached = Math.max(reached, call.startMs + length);
+    }
+  }
+  return covered;
 }
 
 /**
@@ -85,7 +154,7 @@ function activeUntil(turn: Timed, own: readonly CallRow[], nextStart?: number): 
   if (duration(turn) === undefined || turn.endMs === undefined) return turn.endMs;
   const active = own.reduce(
     (latest, call) =>
-      call.startMs === undefined ? latest : Math.max(latest, call.startMs + (call.durationMs ?? 0)),
+      call.startMs === undefined ? latest : Math.max(latest, call.startMs + lengthOf(call)),
     turn.endMs,
   );
   return nextStart !== undefined && nextStart >= turn.endMs ? Math.min(active, nextStart) : active;
@@ -115,7 +184,9 @@ export function buildTrace(
     own: readonly CallRow[],
   ): void => {
     const lasted = duration(row);
-    const measured = measuredMs(own);
+    const sums = callTotals(own);
+    const toolMs = lasted === undefined ? sums.measuredMs : Math.min(sums.measuredMs, lasted);
+    const cover = estimatedCover(own);
     turns.push({
       id: row.id,
       number: turns.length + 1,
@@ -127,8 +198,9 @@ export function buildTrace(
       ...(lasted === undefined ? {} : { durationMs: lasted }),
       calls: own,
       rows: groupLoops(own),
-      toolMs: lasted === undefined ? measured : Math.min(measured, lasted),
-      unmeasured: own.filter((call) => call.durationMs === undefined).length,
+      toolMs,
+      estimatedMs: lasted === undefined ? cover : Math.min(cover, lasted - toolMs),
+      unknown: sums.unknown,
     });
   };
   if (early.length) add({ id: "outside", boundary: "orphan", role: "", preview: "" }, early);
@@ -151,14 +223,17 @@ export function buildTrace(
     ? Math.max(...timed.map((turn) => turn.end)) - Math.min(...timed.map((turn) => turn.start))
     : undefined;
   const turnMs = turns.reduce((sum, turn) => sum + (turn.durationMs ?? 0), 0);
+  const counts = callTotals(calls);
   return {
     turns,
     totals: {
       calls: calls.length,
-      unmeasured: calls.filter((call) => call.durationMs === undefined).length,
+      estimated: counts.estimated,
+      unknown: counts.unknown,
       ...(span === undefined ? {} : { spanMs: Math.max(span, turnMs) }),
       turnMs,
       toolMs: turns.reduce((sum, turn) => sum + turn.toolMs, 0),
+      estimatedMs: turns.reduce((sum, turn) => sum + turn.estimatedMs, 0),
     },
     longestMs: Math.max(0, ...turns.map((turn) => turn.durationMs ?? 0)),
   };
@@ -169,23 +244,30 @@ export interface TimeShares {
   readonly spanMs: number;
   /** Measured tool runtime: the part of the time that is accounted for. */
   readonly tools: number;
-  /** The rest of the turns: the model, and tools nobody timed. */
+  /** Estimated tool time: an upper bound, kept apart from what was measured. */
+  readonly estimated: number;
+  /** The rest of the turns: the model, and tools with no runtime at all. */
   readonly rest: number;
   /** Between turns, when the chat waited for its next prompt. */
   readonly between: number;
   /** Measured tool runtime as a share of the time inside turns, 0 to 1. */
   readonly accounted: number;
+  /** Estimated tool time as a share of the time inside turns, 0 to 1. */
+  readonly estimatedShare: number;
 }
 export function timeShares(totals: TraceTotals): TimeShares | undefined {
   const span = totals.spanMs;
   if (span === undefined || span <= 0) return undefined;
   const tools = Math.min(totals.toolMs, totals.turnMs);
+  const estimated = Math.min(totals.estimatedMs, totals.turnMs - tools);
   return {
     spanMs: span,
     tools,
-    rest: totals.turnMs - tools,
+    estimated,
+    rest: totals.turnMs - tools - estimated,
     between: span - totals.turnMs,
     accounted: totals.turnMs > 0 ? tools / totals.turnMs : 0,
+    estimatedShare: totals.turnMs > 0 ? estimated / totals.turnMs : 0,
   };
 }
 
@@ -210,7 +292,13 @@ export function shareLabel(share: number): string {
 
 /** A call's place on its turn's track, in percent of the turn's window. */
 export type Placement =
-  | { readonly kind: "bar"; readonly left: number; readonly width: number }
+  | {
+      readonly kind: "bar";
+      readonly left: number;
+      readonly width: number;
+      /** The length is an estimate from message times, not a measured runtime. */
+      readonly estimated: boolean;
+    }
   /** Started at a known time, for an unknown length: a mark, never a bar. */
   | { readonly kind: "mark"; readonly left: number }
   | { readonly kind: "none" };
@@ -223,7 +311,7 @@ export function turnWindow(
   const start = Math.min(turn.startMs ?? Number.POSITIVE_INFINITY, ...starts);
   if (!Number.isFinite(start)) return undefined;
   const ends = turn.calls.flatMap((call) =>
-    call.startMs === undefined ? [] : [call.startMs + (call.durationMs ?? 0)],
+    call.startMs === undefined ? [] : [call.startMs + lengthOf(call)],
   );
   const end = Math.max(start + (turn.durationMs ?? 0), ...ends);
   return end > start ? { start, length: end - start } : undefined;
@@ -232,9 +320,10 @@ export function turnWindow(
 export function placeCall(call: CallRow, window: ReturnType<typeof turnWindow>): Placement {
   if (!window || call.startMs === undefined) return { kind: "none" };
   const left = Math.min(100, Math.max(0, ((call.startMs - window.start) / window.length) * 100));
-  if (call.durationMs === undefined) return { kind: "mark", left };
-  const width = Math.min(100 - left, (call.durationMs / window.length) * 100);
-  return { kind: "bar", left, width };
+  const length = call.durationMs ?? call.estimatedMs;
+  if (length === undefined) return { kind: "mark", left };
+  const width = Math.min(100 - left, (length / window.length) * 100);
+  return { kind: "bar", left, width, estimated: call.durationMs === undefined };
 }
 
 /** Whether the provider's status says the call failed. */

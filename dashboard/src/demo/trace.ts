@@ -1,6 +1,6 @@
 // The demo's answers to a chat's trace: its turns and tool calls, read from
-// the demo's made-up history. Runtimes and the branch are made up here, the
-// way an agent that records them would have: some tools timed, some not.
+// the demo's made-up history. Runtimes and the branch are made up here: some
+// tools timed by their agent, some estimated from message times, some neither.
 import { type InsightResult, parseParameters, type Scalar, text } from "../lib/insights";
 import { chats, type DemoChat } from "./history";
 
@@ -16,15 +16,24 @@ function at(chat: DemoChat, position: number, now: number): number {
 }
 
 /**
- * How long a tool ran, where the demo's agent timed it. Only Claude Code and
- * Codex record runtimes here, and neither times an edit, so every state of a
- * trace appears somewhere in the demo.
+ * How long a tool ran, as `[measured, estimated]`: at most one is set. Only
+ * Claude Code and Codex have runtimes here. The demo's Claude Code times its
+ * commands and leaves the rest to an estimate from message times, Codex times
+ * everything, and neither has anything for an edit, so the release chat shows
+ * measured, estimated and unknown calls together.
  */
-function runtime(chat: DemoChat, name: string, position: number): number | null {
-  if ((chat.agent !== "claude-code" && chat.agent !== "codex") || name === "Edit") return null;
-  if (name === "Agent") return 88_000 + position * 3100;
-  if (name === "Bash") return 2400 + ((position * 7919) % 52_000);
-  return 140 + ((position * 613) % 900);
+function runtime(chat: DemoChat, name: string, position: number): [Scalar, Scalar] {
+  if ((chat.agent !== "claude-code" && chat.agent !== "codex") || name === "Edit")
+    return [null, null];
+  const ran =
+    name === "Agent"
+      ? 88_000 + position * 3100
+      : name === "Bash"
+        ? 2400 + ((position * 7919) % 52_000)
+        : 140 + ((position * 613) % 900);
+  if (chat.agent === "codex" || name === "Bash") return [ran, null];
+  // An estimate runs to the result's message, so it holds any wait as well.
+  return [null, name === "Agent" ? ran : ran + 2600];
 }
 
 function turns(chat: DemoChat, now: number): Scalar[][] {
@@ -64,7 +73,7 @@ function calls(chat: DemoChat, now: number): Scalar[][] {
             `${chat.id}-${position}`,
             position,
             at(chat, position, now),
-            runtime(chat, message.call.name, position),
+            ...runtime(chat, message.call.name, position),
           ],
         ]
       : [],
@@ -96,6 +105,7 @@ const shapes = {
       "ordinal",
       "started_ms",
       "duration_ms",
+      "estimated_ms",
     ],
     rows: calls,
   },
