@@ -25,6 +25,7 @@ import {
   sameThemeOptions,
   scopeLabel,
   startingThemeQualification,
+  withClusterBudget,
 } from "../lib/themeScope";
 import {
   previewThemes,
@@ -139,7 +140,8 @@ onDestroy(() => {
   generation += 1;
   void client.cancelQueries({ queryKey: ["insights", "themes"] });
 });
-function run(next: ThemeOptions): void {
+function run(request: ThemeOptions): void {
+  const next = withClusterBudget(request);
   generation += 1;
   busy = false;
   options = next;

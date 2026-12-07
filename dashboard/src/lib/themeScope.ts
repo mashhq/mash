@@ -28,6 +28,23 @@ export function defaultThemeOptions(action: "topics" | "clusters" = "topics"): T
     },
   };
 }
+/**
+ * Related chats return every chat's place on the map with the groups, which
+ * outgrows the default one megabyte at a few hundred chats; five thousand
+ * need about five. Limits the reader's own request names are kept.
+ */
+export function withClusterBudget(options: ThemeOptions): ThemeOptions {
+  if (options.action !== "clusters" || options.limits) return options;
+  return {
+    ...options,
+    limits: {
+      max_units: 10_000,
+      max_text_bytes: 8_000_000,
+      timeout_ms: 120_000,
+      max_response_bytes: 16_000_000,
+    },
+  };
+}
 export function startingThemeQualification(
   selection: ThemeSelection,
 ): ThemeControls["qualification"] {

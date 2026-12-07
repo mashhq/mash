@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { themeCatalogFixture, themeFixture } from "../demo/themes";
 import { list, object, parseResult } from "./insights";
-import { defaultThemeOptions, filterSelection, scopeLabel, themePython } from "./themeScope";
+import {
+  defaultThemeOptions,
+  filterSelection,
+  scopeLabel,
+  themePython,
+  withClusterBudget,
+} from "./themeScope";
 import { parseThemeResult, runThemes, themeCatalog } from "./themes";
 import { parseVegaChart, pointSpec } from "./vegaChart";
 
@@ -14,6 +20,23 @@ function withTerms(terms: unknown): unknown {
 }
 
 describe("Themes boundary", () => {
+  it("gives related chats room for every chat's place and keeps a request's own limits", () => {
+    expect(withClusterBudget(options)).toBe(options);
+    const clusters = { ...defaultThemeOptions("clusters"), selection: {} };
+    expect(withClusterBudget(clusters).limits?.max_response_bytes).toBe(16_000_000);
+    expect(parseThemeResult(themeFixture(withClusterBudget(clusters), now)).kind).toBe("clusters");
+    const own = {
+      ...clusters,
+      limits: {
+        max_units: 500,
+        max_text_bytes: 8_000_000,
+        timeout_ms: 120_000,
+        max_response_bytes: 2_000_000,
+      },
+    };
+    expect(withClusterBudget(own)).toBe(own);
+  });
+
   it("retains measured term weights through the normal analysis API", async () => {
     const terms = [
       { term: "tests", weight: 0.18 },
