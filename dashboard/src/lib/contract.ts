@@ -1737,6 +1737,12 @@ export interface components {
         FirstRun: {
             /** @description Whether a configuration file exists already. */
             configured: boolean;
+            /**
+             * @description Whether the configuration itself names a service. False with a
+             *     `server` means setup found the one started on this computer and will
+             *     connect to it.
+             */
+            connected: boolean;
             /** @description Whether this dashboard accepts setup, as for settings. */
             editable: boolean;
             /** @description The histories found on this machine or named by the file. */

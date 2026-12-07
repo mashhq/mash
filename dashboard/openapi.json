@@ -3440,6 +3440,10 @@
             "description": "Whether a configuration file exists already.",
             "type": "boolean"
           },
+          "connected": {
+            "description": "Whether the configuration itself names a service. False with a\n`server` means setup found the one started on this computer and will\nconnect to it.",
+            "type": "boolean"
+          },
           "editable": {
             "description": "Whether this dashboard accepts setup, as for settings.",
             "type": "boolean"
@@ -3511,6 +3515,7 @@
           "histories",
           "editable",
           "integrations",
+          "connected",
           "index"
         ],
         "type": "object"

@@ -31,6 +31,7 @@ const body = {
     state: "ready",
     message: null,
   },
+  connected: true,
   index: { state: "idle" },
 };
 
@@ -115,6 +116,10 @@ test("only a first visit to the front page of an unconfigured, private dashboard
   expect(opensOnSetup(fresh, "overview", true)).toBe(false);
   expect(opensOnSetup(fresh, "search", false)).toBe(false);
   expect(opensOnSetup(parseFirstRun({ ...body, configured: true }), "overview", false)).toBe(false);
+  // Upgraded from a release that kept history on the computer: configured,
+  // with no service named yet.
+  const upgraded = parseFirstRun({ ...body, configured: true, connected: false, server: null });
+  expect(opensOnSetup(upgraded, "overview", false)).toBe(true);
   expect(opensOnSetup(parseFirstRun({ ...body, editable: false }), "overview", false)).toBe(false);
 });
 

@@ -27,6 +27,7 @@ const detected: Wire["FirstRun"] = {
     { agent: "codex", installed: false, connected: false },
   ],
   server: readyServer,
+  connected: true,
   index: { state: "idle" },
 };
 
@@ -269,7 +270,7 @@ test("custom setup keeps the chosen paths, range and connections when checking t
 });
 
 test("a computer with no service is told how to start one, then finds it", async ({ page }) => {
-  const { update } = await mockSetup(page, { ...detected, server: null });
+  const { update } = await mockSetup(page, { ...detected, server: null, connected: false });
   await page.goto("/#/setup");
   await expect(page.getByText("Start the Mash service first.")).toBeVisible();
   await expect(page.getByText("mash services start", { exact: true })).toBeVisible();
@@ -280,6 +281,15 @@ test("a computer with no service is told how to start one, then finds it", async
   await expect(page.getByText("Your Mash server is ready.")).toBeVisible();
   await expect(page.getByText("Start the Mash service first.")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Set up and index" })).toBeEnabled();
+});
+
+test("a configuration from before the service opens on setup instead of failing pages", async ({
+  page,
+}) => {
+  await mockSetup(page, { ...detected, configured: true, server: null, connected: false });
+  await page.goto("/");
+  await expect(page).toHaveURL(/#\/setup$/);
+  await expect(page.getByText("Start the Mash service first.")).toBeVisible();
 });
 
 test("setup rechecks a refused server connection after saving", async ({ page }) => {

@@ -127,6 +127,7 @@ export function firstRun(): Answer<"/api/services/setup"> {
       state: "ready",
       message: null,
     },
+    connected: true,
     index: { state: "idle" },
   };
 }
