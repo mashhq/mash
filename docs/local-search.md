@@ -37,6 +37,14 @@ program has that one, and says which. To move the service later, set
 Then rerun `mash init` and review the service connection so this computer
 uses the new address.
 
+## Import a very large history
+
+PostgreSQL and the Mash server may each use 2 GiB of memory. Importing a
+history of around a million messages needs more: set `MASH_POSTGRES_MEMORY=6g`
+and `MASH_SERVER_MEMORY=4g` in `~/.mash/service/.env`, run
+`mash services start`, then import. The service allows one import
+30 minutes; a history of that size took 22 minutes on a fast disk.
+
 <span id="connect-this-computer"></span>
 
 ## Use a service on another computer

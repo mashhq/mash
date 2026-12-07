@@ -124,7 +124,7 @@ async fn stack_restart_changes_nothing_and_an_upgrade_keeps_credentials_and_addr
     assert_eq!(fixture.settings(), first);
     // An earlier release left its version and a changed address behind.
     let edited = first
-        .replace("MASH_PORT=8787", "MASH_PORT=9000")
+        .replace("MASH_PORT=8787", "MASH_PORT=9000\nMASH_POSTGRES_MEMORY=6g")
         .replace("MASH_BIND_ADDRESS=127.0.0.1", "MASH_BIND_ADDRESS=0.0.0.0")
         .replace(&format!(":{}", env!("CARGO_PKG_VERSION")), ":0.0.1");
     std::fs::write(fixture.host.directory.join(SETTINGS), &edited).unwrap();
@@ -134,6 +134,7 @@ async fn stack_restart_changes_nothing_and_an_upgrade_keeps_credentials_and_addr
     // Reached on this computer by loopback, at the port the user chose.
     assert_eq!(upgraded.url, "http://127.0.0.1:9000");
     let after = fixture.settings();
+    assert!(after.contains("MASH_POSTGRES_MEMORY=6g"), "{after}");
     for name in SECRETS {
         assert_eq!(setting(&after, name), setting(&first, name), "{name}");
     }

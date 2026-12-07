@@ -285,6 +285,12 @@ fn settings(previous: &str, version: &str, first_port: fn() -> u16) -> Result<St
         None => first_port().to_string(),
     };
     let _ = writeln!(text, "MASH_BIND_ADDRESS={address}\nMASH_PORT={port}");
+    // Limits the reader raised, for a history too large for the defaults.
+    for name in ["MASH_POSTGRES_MEMORY", "MASH_SERVER_MEMORY"] {
+        if let Some(value) = setting(previous, name) {
+            let _ = writeln!(text, "{name}={value}");
+        }
+    }
     Ok(text)
 }
 

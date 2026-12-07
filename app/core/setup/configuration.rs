@@ -40,19 +40,25 @@ pub(super) fn write_configuration(
         let mut choices = plan.choices.clone();
         choices.shared = choices.shared.or(local);
         crate::config::init::configure(&base, &choices)?
-    } else if path.exists() {
-        let current = crate::config::load(Some(path))?;
+    } else if let Some(current) = path
+        .exists()
+        .then(|| crate::config::load(Some(path)).ok())
+        .flatten()
+    {
         let base = std::fs::read_to_string(path).map_err(AppError::io)?;
         crate::config::init::configure(
             &base,
             &crate::config::init::Choices {
                 providers: providers.clone(),
                 since_days: current.since_days,
-                shared: current.shared,
+                shared: current.shared.or(local),
                 records: current.records,
             },
         )?
     } else {
+        // No configuration, or one this version cannot read, such as one an
+        // earlier Mash wrote: start from what is found on this machine. A
+        // replaced file is kept beside the new one.
         let text = crate::config::init::render(&providers, semantic)?;
         match local {
             // The rest stays as a first configuration has it: every chat,
@@ -163,6 +169,29 @@ mod tests {
         let connected = std::fs::read_to_string(&path).unwrap();
         assert!(connect_existing(&path, local).unwrap().is_none());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), connected);
+    }
+
+    /// Found on a machine that had published to a shared index: Mash 0.4
+    /// refused its configuration, and so every command, `init --force`
+    /// included.
+    #[test]
+    fn setup_force_replaces_a_configuration_this_version_cannot_read() {
+        let root = tempfile::tempdir().unwrap();
+        let history = root.path().join("history");
+        std::fs::create_dir(&history).unwrap();
+        let path = root.path().join("config.toml");
+        let before = format!(
+            "version = 1\n\n[index]\ndestination = \"both\"\n\n[providers.codex]\nroots = [{history:?}]\n"
+        );
+        std::fs::write(&path, &before).unwrap();
+        let refused = crate::config::load(Some(&path)).unwrap_err().error.message;
+        assert!(refused.contains("unknown field `destination`"), "{refused}");
+        assert!(refused.contains("mash init --force"), "{refused}");
+        assert!(refused.contains("settings-that-are-no-longer-accepted"));
+        // A kept configuration is not rewritten around the error.
+        let local = crate::core::stack::default_connection();
+        assert!(connect_existing(&path, local.clone()).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
     }
 
     #[test]

@@ -179,6 +179,12 @@ Podman containers, and does not read that file. Move each computer over once.
    mash init --no-index
    ```
 
+   If `mash init` says the configuration has a setting it does not know, the
+   file used sharing settings that are gone. Run `mash init --no-index --force`
+   to write a new configuration from the histories on this computer; the old
+   file is kept as `config.toml.previous`.
+   [Settings that are no longer accepted](#settings-that-are-no-longer-accepted)
+
 3. Convert the old index and import it. The converter needs
    [uv](https://docs.astral.sh/uv/getting-started/installation/). It reads the
    index without changing it and writes your chats in full to a new private

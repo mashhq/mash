@@ -185,7 +185,17 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
     let contents = std::str::from_utf8(bytes)
         .map_err(|_| AppError::configuration("configuration must be UTF-8 TOML"))?;
     let raw: RawDocument = toml::from_str(contents).map_err(|error: toml::de::Error| {
-        AppError::configuration(format!("invalid configuration TOML: {}", error.message()))
+        // A setting this version does not know is most often one an earlier
+        // version wrote, so say how to bring the file up to date.
+        let retired = if error.message().contains("unknown field") {
+            " If an earlier Mash wrote this file, remove that setting (https://getmash.io/upgrades/#settings-that-are-no-longer-accepted lists them), or run `mash init --force` to write a new configuration and keep this one as config.toml.previous."
+        } else {
+            ""
+        };
+        AppError::configuration(format!(
+            "invalid configuration TOML: {}{retired}",
+            error.message()
+        ))
     })?;
     if raw.records.backfill_since.is_some_and(|time| time < 0) {
         return Err(AppError::configuration(

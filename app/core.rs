@@ -141,6 +141,23 @@ async fn execute_operation(
             .await
             .map(Response::Uninstall);
     }
+    // So must starting and stopping the service: an upgrade begins with the
+    // first, before `init` has brought an earlier configuration up to date.
+    match &request.operation {
+        Operation::ServiceStart => {
+            return stack::start(&stack::Host::system()?)
+                .boxed()
+                .await
+                .map(Response::ServiceStart);
+        }
+        Operation::ServiceStop => {
+            return stack::stop(&stack::Host::system()?)
+                .boxed()
+                .await
+                .map(Response::ServiceStop);
+        }
+        _ => {}
+    }
     let path = request.paths.config;
     let configuration = crate::blocking(move || config::load(path.as_deref())).await?;
     traced::context(&configuration);
@@ -380,12 +397,9 @@ async fn dispatch(
         Operation::ModelsInstall => maintenance::install_models(models, configuration)
             .await
             .map(Response::ModelsInstall),
-        Operation::ServiceStart => stack::start(&stack::Host::system()?)
-            .await
-            .map(Response::ServiceStart),
-        Operation::ServiceStop => stack::stop(&stack::Host::system()?)
-            .await
-            .map(Response::ServiceStop),
+        Operation::ServiceStart | Operation::ServiceStop => Err(AppError::internal(
+            "the service starts and stops before configuration loads",
+        )),
         Operation::Init(_) => Err(AppError::internal("init runs before configuration loads")),
         Operation::Uninstall(_) => Err(AppError::internal(
             "uninstall runs before configuration loads",
