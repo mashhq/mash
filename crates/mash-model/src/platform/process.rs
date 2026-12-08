@@ -1,7 +1,7 @@
 //! Bounded request/response exchanges with an explicitly selected executable.
 use crate::AppError;
 use std::{ffi::OsString, path::Path, process::Stdio, time::Duration};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt};
 
 /// Internal workers use the currently running Mash executable and its installed code.
 pub fn current_executable() -> Result<std::path::PathBuf, AppError> {
@@ -125,6 +125,86 @@ pub async fn run(
     tokio::time::timeout(timeout, finish)
         .await
         .map_err(|_| AppError::usage("program exceeded its time budget"))?
+}
+
+/// The most of a watched program's standard error that is read.
+const WATCHED: u64 = 64 * 1024 * 1024;
+
+/// Run a program to its end like [`run`], following its standard error:
+/// `event` gets each line as it arrives, and `None` about once a second in
+/// between, so a caller showing progress can keep a clock moving. Lines that
+/// are not UTF-8 are passed with the bad bytes replaced.
+pub async fn watch(
+    executable: &Path,
+    arguments: &[OsString],
+    directory: &Path,
+    timeout: Duration,
+    event: impl FnMut(Option<&str>) + Send,
+) -> Result<Completed, AppError> {
+    let mut child = tokio::process::Command::new(executable)
+        .args(arguments)
+        .current_dir(directory)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|error| AppError::configuration(format!("program could not start: {error}")))?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| AppError::internal("program stdout unavailable"))?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| AppError::internal("program stderr unavailable"))?;
+    let event = std::sync::Mutex::new(event);
+    let tell = |line: Option<&str>| {
+        if let Ok(mut event) = event.lock() {
+            event(line);
+        }
+    };
+    let follow = async {
+        let mut lines = tokio::io::BufReader::new(stderr.take(WATCHED));
+        let mut line = Vec::new();
+        loop {
+            line.clear();
+            if lines
+                .read_until(b'\n', &mut line)
+                .await
+                .map_err(AppError::io)?
+                == 0
+            {
+                return Ok(());
+            }
+            tell(Some(String::from_utf8_lossy(&line).trim_end()));
+        }
+    };
+    let finish = async {
+        let (output, (), status) = tokio::try_join!(read(stdout, 1024 * 1024), follow, async {
+            child.wait().await.map_err(AppError::io)
+        })?;
+        Ok(Completed {
+            success: status.success(),
+            output,
+        })
+    };
+    let clock = async {
+        let mut ticks = tokio::time::interval(Duration::from_secs(1));
+        ticks.tick().await;
+        loop {
+            ticks.tick().await;
+            tell(None);
+        }
+    };
+    tokio::time::timeout(timeout, async {
+        tokio::select! {
+            finished = finish => finished,
+            () = clock => Err(AppError::internal("program clock stopped")),
+        }
+    })
+    .await
+    .map_err(|_| AppError::usage("program exceeded its time budget"))?
 }
 
 async fn read(stream: impl AsyncRead + Unpin, limit: u64) -> Result<Vec<u8>, AppError> {

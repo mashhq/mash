@@ -1,0 +1,32 @@
+{"id":"Image example.test/mash-postgres:1.0","status":"Working","text":"Pulling"}
+{"id":"Image example.test/mash-server:1.0","status":"Working","text":"Pulling"}
+{"id":"aaa111","parent_id":"Image example.test/mash-postgres:1.0","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"bbb222","parent_id":"Image example.test/mash-server:1.0","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"aaa111","parent_id":"Image example.test/mash-postgres:1.0","status":"Working","text":"Downloading","details":"40MB","current":40000000,"total":120000000,"percent":33}
+{"id":"bbb222","parent_id":"Image example.test/mash-server:1.0","status":"Working","text":"Downloading","details":"30MB","current":30000000,"total":30000000,"percent":100}
+{"id":"bbb222","parent_id":"Image example.test/mash-server:1.0","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"bbb222","parent_id":"Image example.test/mash-server:1.0","status":"Working","text":"Extracting","details":"1B","current":1}
+{"id":"bbb222","parent_id":"Image example.test/mash-server:1.0","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"Image example.test/mash-server:1.0","status":"Done","text":"Pulled"}
+{"id":"aaa111","parent_id":"Image example.test/mash-postgres:1.0","status":"Working","text":"Downloading","details":"120MB","current":120000000,"total":120000000,"percent":100}
+{"id":"ccc333","parent_id":"Image example.test/mash-postgres:1.0","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"aaa111","parent_id":"Image example.test/mash-postgres:1.0","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"Image example.test/mash-postgres:1.0","status":"Done","text":"Pulled"}
+{"id":"Network mash_default","status":"Working","text":"Creating"}
+{"id":"Network mash_default","status":"Done","text":"Created"}
+{"id":"Volume mash_storage","status":"Working","text":"Creating"}
+{"id":"Volume mash_storage","status":"Done","text":"Created"}
+{"id":"Container mash-postgres-1","status":"Working","text":"Creating"}
+{"id":"Container mash-postgres-1","status":"Done","text":"Created"}
+{"id":"Container mash-mash-1","status":"Working","text":"Creating"}
+{"id":"Container mash-mash-1","status":"Done","text":"Created"}
+{"id":"Container mash-postgres-1","status":"Working","text":"Starting"}
+{"id":"Container mash-postgres-1","status":"Done","text":"Started"}
+{"id":"Container mash-postgres-1","status":"Working","text":"Waiting"}
+{"id":"Container mash-postgres-1","status":"Done","text":"Healthy"}
+{"id":"Container mash-mash-1","status":"Working","text":"Starting"}
+{"id":"Container mash-mash-1","status":"Done","text":"Started"}
+{"id":"Container mash-postgres-1","status":"Working","text":"Waiting"}
+{"id":"Container mash-mash-1","status":"Working","text":"Waiting"}
+{"id":"Container mash-postgres-1","status":"Done","text":"Healthy"}
+{"id":"Container mash-mash-1","status":"Done","text":"Healthy"}

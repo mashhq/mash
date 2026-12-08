@@ -109,3 +109,39 @@ async fn bounded_process_cancellation_terminates_started_child() {
     .await
     .expect("cancelled exchange reaps its child");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn watched_process_hands_over_each_error_line_and_ticks_between() {
+    let mut lines = Vec::new();
+    let mut ticks = 0;
+    let completed = watch(
+        Path::new("/bin/sh"),
+        &[
+            "-c".into(),
+            "echo one >&2; printf 'two\\377\\n' >&2; sleep 1.2; echo out; echo three >&2; exit 3"
+                .into(),
+        ],
+        Path::new("/"),
+        Duration::from_secs(10),
+        |line| match line {
+            Some(line) => lines.push(line.to_owned()),
+            None => ticks += 1,
+        },
+    )
+    .await
+    .unwrap();
+    assert!(!completed.success);
+    assert_eq!(completed.output, b"out\n");
+    assert_eq!(lines, ["one", "two\u{fffd}", "three"]);
+    assert!(ticks >= 1, "{ticks}");
+    let stopped = watch(
+        Path::new("/bin/sh"),
+        &["-c".into(), "sleep 30".into()],
+        Path::new("/"),
+        Duration::from_millis(100),
+        |_| {},
+    )
+    .await;
+    assert!(stopped.err().unwrap().error.message.contains("time budget"));
+}

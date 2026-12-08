@@ -3,16 +3,16 @@ use super::*;
 /// A host whose container runtime is a script: it records each call and
 /// answers the way `behaviour` says for the calls named in it.
 #[cfg(unix)]
-struct Fixture {
-    root: tempfile::TempDir,
-    host: Host,
+pub(in crate::core) struct Fixture {
+    pub(in crate::core) root: tempfile::TempDir,
+    pub(in crate::core) host: Host,
 }
 
 #[cfg(unix)]
 impl Fixture {
     /// `programs` are the runtimes on the PATH; `failing` is a shell pattern
     /// of argument lists that exit unsuccessfully.
-    fn new(programs: &[&str], failing: &str) -> Self {
+    pub(in crate::core) fn new(programs: &[&str], failing: &str) -> Self {
         use std::os::unix::fs::PermissionsExt;
         let root = tempfile::tempdir().unwrap();
         let tools = root.path().join("tools");
@@ -35,7 +35,7 @@ impl Fixture {
         Self { root, host }
     }
 
-    fn calls(&self) -> Vec<String> {
+    pub(in crate::core) fn calls(&self) -> Vec<String> {
         std::fs::read_to_string(self.root.path().join("calls"))
             .unwrap_or_default()
             .lines()
@@ -96,11 +96,11 @@ async fn stack_first_start_writes_private_credentials_starts_and_saves_the_token
     }
     // The runtime was probed, then asked to bring the stack up and wait.
     let calls = fixture.calls();
-    assert_eq!(calls[0], "docker compose version");
+    assert_eq!(calls[0], "docker compose --progress json version");
     assert_eq!(calls[1], "docker info");
     let up = calls.last().unwrap();
     assert!(
-        up.starts_with("docker compose --project-directory "),
+        up.starts_with("docker compose --progress json --project-directory "),
         "{up}"
     );
     assert!(up.ends_with(" up --detach --wait --wait-timeout 900 --remove-orphans"));
@@ -287,4 +287,60 @@ fn stack_free_port_skips_one_that_is_taken() {
     if let Some(listener) = &taken {
         assert_ne!(port, listener.local_addr().unwrap().port());
     }
+}
+
+/// `podman-compose` and Compose before 2.21 have no events format: the start
+/// then runs as it did, with Compose's own output.
+#[cfg(unix)]
+#[tokio::test]
+async fn stack_start_asks_for_events_only_from_a_compose_that_has_them() {
+    let fixture = Fixture::new(&["podman"], "*progress*");
+    let started = start(&fixture.host).await.unwrap();
+    assert_eq!(started.runtime, Runtime::Podman);
+    let calls = fixture.calls();
+    assert_eq!(
+        calls[..3],
+        [
+            "podman compose --progress json version",
+            "podman compose version",
+            "podman info"
+        ]
+    );
+    let up = calls.last().unwrap();
+    assert!(
+        up.starts_with("podman compose --project-directory "),
+        "{up}"
+    );
+    assert!(up.ends_with(" up --detach --wait --wait-timeout 900 --remove-orphans"));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn stack_failed_start_says_what_compose_said_and_keeps_its_output() {
+    let fixture = Fixture::new(&["docker"], "none");
+    let script = fixture.root.path().join("tools/docker");
+    let sample = fixture.root.path().join("sample");
+    std::fs::write(&sample, include_str!("progress/docker-failed-pull.jsonl")).unwrap();
+    let mut text = std::fs::read_to_string(&script).unwrap();
+    let fails = format!(
+        "case \"$*\" in *' up '*) cat '{}' >&2; exit 1 ;; esac\n",
+        sample.display()
+    );
+    text.push_str(&fails);
+    std::fs::write(&script, text).unwrap();
+    let message = start(&fixture.host).await.unwrap_err().error.message;
+    assert!(
+        message.starts_with(
+            "The Mash service did not start. Docker said: Error response from daemon: failed to resolve reference"
+        ),
+        "{message}"
+    );
+    let log = fixture.host.directory.join("start.log");
+    assert!(message.contains(&log.display().to_string()), "{message}");
+    assert!(message.contains("run `mash services start` again"));
+    assert_eq!(
+        std::fs::read_to_string(log).unwrap(),
+        include_str!("progress/docker-failed-pull.jsonl")
+    );
+    assert!(!fixture.host.tokens.exists());
 }
