@@ -1,0 +1,13 @@
+[4m>>>> Executing external compose provider "/usr/libexec/docker/cli-plugins/docker-compose". Please see podman-compose(1) for how to disable this message. <<<<
+
+[0m{"id":"Container mash-postgres-1","status":"Done","text":"Running"}
+{"id":"Container mash-old-1","status":"Working","text":"Removing"}
+{"id":"Container mash-old-1","status":"Done","text":"Removed"}
+{"id":"Container mash-mash-1","status":"Working","text":"Recreate"}
+{"id":"Container mash-mash-1","status":"Done","text":"Recreated"}
+{"id":"Container mash-postgres-1","status":"Working","text":"Waiting"}
+{"id":"Container mash-postgres-1","status":"Done","text":"Healthy"}
+{"id":"Container mash-mash-1","status":"Working","text":"Starting"}
+{"id":"Container mash-mash-1","status":"Done","text":"Started"}
+{"id":"Container mash-mash-1","status":"Working","text":"Waiting"}
+{"id":"Container mash-mash-1","status":"Done","text":"Healthy"}

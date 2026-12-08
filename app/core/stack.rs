@@ -16,8 +16,12 @@ use std::{
     time::Duration,
 };
 
+mod progress;
+mod runtime;
 #[cfg(test)]
-mod tests;
+pub(in crate::core) mod tests;
+pub(crate) use runtime::Runtime;
+use runtime::{Found, runtime};
 
 /// The stack's files, as `deployment/compose` has them.
 const FILES: &[(&str, &str)] = &[
@@ -40,6 +44,8 @@ const FILES: &[(&str, &str)] = &[
 ];
 const SETTINGS: &str = ".env";
 const VERSION_FILE: &str = "VERSION";
+/// What Compose said during the last start.
+const LOG_FILE: &str = "start.log";
 const REGISTRY: &str = "ghcr.io/mashhq";
 /// The machine the starter `server.toml` authorizes, and where its token goes.
 const GROUP: &str = "personal";
@@ -51,23 +57,7 @@ const SECRETS: [&str; 4] = [
     "MASH_QDRANT_KEY",
     TOKEN,
 ];
-/// The first start downloads about 0.6 GB of images.
-/// The shortest way to a container runtime with Compose on this system.
-const INSTALL_DOCKER: &str = if cfg!(target_os = "macos") {
-    "Install Docker Desktop with `brew install --cask docker` or from https://docs.docker.com/desktop/, and open it once."
-} else if cfg!(windows) {
-    "Install Docker Desktop with `winget install Docker.DockerDesktop` or from https://docs.docker.com/desktop/, and open it once."
-} else {
-    "Install Docker Engine with its Compose plugin: https://docs.docker.com/engine/install/"
-};
-/// On Linux a Docker that answers root but not this user is the usual cause.
-const DOCKER_GROUP: &str = if cfg!(target_os = "linux") {
-    " If `docker info` says permission denied, add yourself to the docker group with `sudo usermod -aG docker $USER` and sign in again."
-} else {
-    ""
-};
 const START: Duration = Duration::from_mins(30);
-const PROBE: Duration = Duration::from_secs(20);
 
 /// Where the service's files live and where a container runtime is looked for.
 pub struct Host {
@@ -106,22 +96,6 @@ impl Host {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum Runtime {
-    Docker,
-    Podman,
-}
-
-impl Runtime {
-    const fn program(self) -> &'static str {
-        match self {
-            Self::Docker => "docker",
-            Self::Podman => "podman",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
-#[serde(rename_all = "snake_case")]
 pub(crate) enum StartOutcome {
     /// Credentials were generated and the service started for the first time.
     Installed,
@@ -146,6 +120,8 @@ pub struct StartResponse {
     /// The service's files and credentials. Its history is in the container
     /// runtime's volumes, not here.
     pub(crate) directory: PathBuf,
+    /// How long the start took, downloads included.
+    pub(crate) elapsed_ms: u64,
     pub(crate) recommended_action: crate::Action,
 }
 
@@ -206,46 +182,6 @@ fn url(settings: &str) -> String {
     };
     let port = setting(settings, "MASH_PORT").map_or(PORT.to_string(), str::to_owned);
     format!("http://{address}:{port}")
-}
-
-/// A container runtime that answers and has Compose, Docker before Podman.
-async fn runtime(host: &Host) -> Result<(Runtime, PathBuf), AppError> {
-    let base = std::env::current_dir().unwrap_or_default();
-    let mut installed = None;
-    for runtime in [Runtime::Docker, Runtime::Podman] {
-        let Some(program) = crate::platform::find_program(runtime.program(), &host.path, &base)
-        else {
-            continue;
-        };
-        installed.get_or_insert(runtime);
-        let answers = |arguments: &'static [&'static str]| {
-            let program = program.clone();
-            let base = base.clone();
-            async move {
-                let arguments: Vec<OsString> = arguments.iter().map(Into::into).collect();
-                crate::platform::process::run(&program, &arguments, &base, false, PROBE)
-                    .await
-                    .is_ok_and(|completed| completed.success)
-            }
-        };
-        if answers(&["compose", "version"]).await && answers(&["info"]).await {
-            return Ok((runtime, program));
-        }
-    }
-    Err(AppError::configuration(match installed {
-        None => format!(
-            "The Mash service runs in containers, and neither Docker nor Podman is installed. {INSTALL_DOCKER} Then open a new terminal and run `mash services start` again."
-        ),
-        Some(runtime) => format!(
-            "{name} is installed but is not answering, or has no Compose. Start {name} (and install its Compose plugin if `{program} compose version` fails), then run `mash services start` again.{DOCKER_GROUP}",
-            name = if runtime == Runtime::Docker {
-                "Docker"
-            } else {
-                "Podman"
-            },
-            program = runtime.program(),
-        ),
-    }))
 }
 
 fn secret() -> Result<String, AppError> {
@@ -309,11 +245,102 @@ fn compose(directory: &Path, rest: &[&str]) -> Vec<OsString> {
 
 /// Set the service up if it is not, bring it to this release, and start it.
 pub async fn start(host: &Host) -> Result<StartResponse, AppError> {
-    let (runtime, program) = runtime(host).await?;
+    start_from(host, "mash services start").await
+}
+
+/// [`start`] for a command that starts the service on the way: `again` is
+/// what to run once the cause of a failure is put right.
+pub(crate) async fn start_from(host: &Host, again: &str) -> Result<StartResponse, AppError> {
+    use std::io::IsTerminal as _;
+    let began = std::time::Instant::now();
     let version = env!("CARGO_PKG_VERSION");
+    eprintln!(
+        "Starting the Mash service {version} on this computer. The first start downloads its images, about 0.6 GB."
+    );
+    let mut display = progress::Display::new(std::io::stderr(), std::io::stderr().is_terminal());
+    display.doing(1, "Checking for Docker or Podman");
+    let Found {
+        runtime,
+        program,
+        events,
+    } = runtime(host, again).await?;
+    display.did(
+        1,
+        &format!("{} with Compose answers", runtime.name()),
+        began.elapsed(),
+    );
+    let (outcome, settings) = prepare(host, version).await?;
+    let up = [
+        "up",
+        "--detach",
+        "--wait",
+        "--wait-timeout",
+        "900",
+        "--remove-orphans",
+    ];
+    let said = if events {
+        let mut arguments = compose(&host.directory, &up);
+        arguments.splice(1..1, ["--progress".into(), "json".into()]);
+        let started =
+            crate::platform::process::watch(&program, &arguments, &host.directory, START, |line| {
+                display.event(line, began.elapsed());
+            })
+            .await?;
+        let progress = display.finish(started.success, began.elapsed());
+        let log = host.directory.join(LOG_FILE);
+        let _ = crate::platform::write_private(&log, progress.log(), 0o600);
+        (!started.success).then(|| {
+            format!(
+                "{} Compose's output is in {}.",
+                progress
+                    .failure()
+                    .map_or_else(String::new, |failure| format!(
+                        "{} said: {failure}.",
+                        runtime.name()
+                    )),
+                log.display()
+            )
+        })
+    } else {
+        // A Compose without the events format shows its own output.
+        let arguments = compose(&host.directory, &up);
+        let started =
+            crate::platform::process::run(&program, &arguments, &host.directory, true, START)
+                .await?;
+        (!started.success).then(|| format!("{} said why above.", runtime.name()))
+    };
+    if let Some(said) = said {
+        return Err(AppError::shared(format!(
+            "The Mash service did not start. {} If another program uses its port, set MASH_PORT in {settings} and run `{again}` again. Nothing was deleted.",
+            said.trim_start(),
+            settings = host.directory.join(SETTINGS).display(),
+        )));
+    }
+    let token = setting(&settings, TOKEN)
+        .ok_or_else(|| AppError::internal("the service settings hold no machine token"))?
+        .to_owned();
+    let tokens = host.tokens.clone();
+    crate::blocking(move || crate::config::save_token(&tokens, TOKEN, &token)).await?;
+    Ok(StartResponse {
+        outcome,
+        version: version.to_owned(),
+        runtime,
+        url: url(&settings),
+        group_id: GROUP.to_owned(),
+        node_id: NODE.to_owned(),
+        token_env: TOKEN.to_owned(),
+        directory: host.directory.clone(),
+        elapsed_ms: crate::progress::milliseconds(began),
+        recommended_action: crate::Action::Init,
+    })
+}
+
+/// Write the service's files for this release, keeping what it already has,
+/// and say what kind of start this is.
+async fn prepare(host: &Host, version: &'static str) -> Result<(StartOutcome, String), AppError> {
     let directory = host.directory.clone();
     let first_port = host.first_port;
-    let (outcome, settings) = crate::blocking(move || {
+    crate::blocking(move || {
         let previous = std::fs::read_to_string(directory.join(SETTINGS)).unwrap_or_default();
         let earlier = std::fs::read_to_string(directory.join(VERSION_FILE)).unwrap_or_default();
         // Settings without a machine token were prepared by hand before a
@@ -344,47 +371,7 @@ pub async fn start(host: &Host) -> Result<StartResponse, AppError> {
         .map_err(AppError::io)?;
         Ok((outcome, settings))
     })
-    .await?;
-    eprintln!(
-        "Starting the Mash service {version} with {}. The first start downloads its images, about 0.6 GB.",
-        runtime.program()
-    );
-    let up = compose(
-        &host.directory,
-        &[
-            "up",
-            "--detach",
-            "--wait",
-            "--wait-timeout",
-            "900",
-            "--remove-orphans",
-        ],
-    );
-    let started =
-        crate::platform::process::run(&program, &up, &host.directory, true, START).await?;
-    if !started.success {
-        return Err(AppError::shared(format!(
-            "The Mash service did not start; {program} said why above. If another program uses its port, set MASH_PORT in {settings} and run `mash services start` again. Nothing was deleted.",
-            program = runtime.program(),
-            settings = host.directory.join(SETTINGS).display(),
-        )));
-    }
-    let token = setting(&settings, TOKEN)
-        .ok_or_else(|| AppError::internal("the service settings hold no machine token"))?
-        .to_owned();
-    let tokens = host.tokens.clone();
-    crate::blocking(move || crate::config::save_token(&tokens, TOKEN, &token)).await?;
-    Ok(StartResponse {
-        outcome,
-        version: version.to_owned(),
-        runtime,
-        url: url(&settings),
-        group_id: GROUP.to_owned(),
-        node_id: NODE.to_owned(),
-        token_env: TOKEN.to_owned(),
-        directory: host.directory.clone(),
-        recommended_action: crate::Action::Init,
-    })
+    .await
 }
 
 /// Whether `mash services start` has set a service up on this computer.
@@ -395,7 +382,9 @@ pub fn installed(host: &Host) -> bool {
 /// Remove the service's containers and network for `mash uninstall`. Its
 /// volumes, which hold the history, and its settings stay.
 pub async fn remove(host: &Host) -> Result<(), AppError> {
-    let (runtime, program) = runtime(host).await?;
+    let Found {
+        runtime, program, ..
+    } = runtime(host, "mash uninstall").await?;
     let removed = crate::platform::process::run(
         &program,
         &compose(&host.directory, &["down", "--remove-orphans"]),
@@ -409,7 +398,7 @@ pub async fn remove(host: &Host) -> Result<(), AppError> {
     } else {
         Err(AppError::shared(format!(
             "The Mash service's containers were not removed; {} said why above.",
-            runtime.program()
+            runtime.name()
         )))
     }
 }
@@ -422,7 +411,9 @@ pub async fn stop(host: &Host) -> Result<StopResponse, AppError> {
             directory: None,
         });
     }
-    let (runtime, program) = runtime(host).await?;
+    let Found {
+        runtime, program, ..
+    } = runtime(host, "mash services stop").await?;
     let stopped = crate::platform::process::run(
         &program,
         &compose(&host.directory, &["stop"]),
@@ -434,7 +425,7 @@ pub async fn stop(host: &Host) -> Result<StopResponse, AppError> {
     if !stopped.success {
         return Err(AppError::shared(format!(
             "The Mash service did not stop; {} said why above.",
-            runtime.program()
+            runtime.name()
         )));
     }
     Ok(StopResponse {
