@@ -25,6 +25,10 @@ services:
       - ./timescaledb-init.sql:/etc/mash/timescaledb-init.sql:ro
     networks: [storage]
     mem_limit: '${MASH_POSTGRES_MEMORY:-2g}'
+    # A parallel hash join keeps its table in shared memory. A container's
+    # default of 64 MB is too little for one over a large history, and the
+    # query then fails with "could not resize shared memory segment".
+    shm_size: 512m
     cpus: 2
     healthcheck:
       test: [CMD-SHELL, 'pg_isready -U mash -d mash']
