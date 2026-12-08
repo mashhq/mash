@@ -14,6 +14,7 @@ pub(super) enum ServicesCommand {
         "Run it again to start a stopped service, or after upgrading Mash to move the service to ",
         "the new release: credentials, settings and history are kept. ",
         "It needs Docker or Podman with Compose, and never deletes data. ",
+        "On a new computer `mash init` does this by itself before it indexes. ",
         "A computer that uses a service running elsewhere does not need this command.",
     ))]
     Start,

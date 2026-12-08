@@ -19,6 +19,7 @@ pub(super) mod cursor;
 mod guidance;
 mod marketplace;
 mod opencode;
+mod service;
 use guidance::{CONNECT_NOW, agent_next_steps, index_later};
 pub(super) mod backfill;
 mod join;
@@ -28,9 +29,22 @@ pub use agents::{on_path, which};
 pub use connect::present;
 pub use join::join_plan;
 pub(super) use join::preflight_with_join;
+pub use service::{ServiceOutcome, ensure_local_service};
+use service::{local_service, preflight};
 
 /// The plugin marketplace that `init` adds to agents unless told otherwise.
 pub const MARKETPLACE: &str = "mashhq/mash";
+
+/// What `init` may do about the Mash service on this computer when indexing
+/// needs a service and the configuration names none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LocalService {
+    /// Set it up or start it, as `mash services start` does. Only the
+    /// terminal's `init` does.
+    Start,
+    /// Use it if it runs; never start containers.
+    Leave,
+}
 
 #[derive(Debug, Clone)]
 pub struct InitRequest {
@@ -38,6 +52,7 @@ pub struct InitRequest {
     pub force: bool,
     pub agents: bool,
     pub index: bool,
+    pub local_service: LocalService,
     pub marketplace: String,
     /// Explicit wizard selections; absent for unattended setup.
     pub plan: Option<InitPlan>,
@@ -61,6 +76,10 @@ pub struct InitPlan {
 pub struct InitResponse {
     config: ConfigOutcome,
     agents: Vec<AgentOutcome>,
+    /// The service on this computer, when setup turned to it: whether it was
+    /// started, upgraded or already running.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::core) service: Option<ServiceOutcome>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(in crate::core) index: Option<Box<Response>>,
     /// Why the first index failed. The configuration and agent steps above
@@ -111,6 +130,11 @@ impl InitResponse {
         }
     }
 
+    /// What the wizard did about the service before setup ran.
+    pub fn with_service(&mut self, service: Option<ServiceOutcome>) {
+        self.service = self.service.take().or(service);
+    }
+
     /// An agent's registration names a missing or different executable and
     /// could not be replaced, so `init` exits 1.
     pub(in crate::core) fn left_stale_registration(&self) -> bool {
@@ -130,53 +154,6 @@ impl InitResponse {
         self.next.insert(0, step.to_owned());
         self.index_error = Some(error);
     }
-}
-
-/// The service `mash services start` set up on this computer, when it has.
-fn local_service() -> Option<crate::config::SharedConfig> {
-    crate::core::stack::Host::system()
-        .ok()
-        .and_then(|host| crate::core::stack::local_connection(&host))
-}
-
-/// Verify the service before saving setup or connecting agents. Join strings
-/// are checked separately before their credential is redeemed.
-pub(super) async fn preflight(paths: &Paths, request: &InitRequest) -> Result<(), AppError> {
-    if !request.index || request.join.is_some() {
-        return Ok(());
-    }
-    let server = if let Some(plan) = &request.plan {
-        plan.choices.shared.clone().or_else(local_service)
-    } else {
-        let config_path = paths.config.clone();
-        // A first setup with no connection uses the service `mash services start`
-        // runs on this computer, as the saved configuration then will.
-        // `--force` replaces a configuration this version cannot read, so
-        // only a kept one has to load here.
-        let force = request.force;
-        crate::blocking(move || {
-            let current = match crate::config::load(config_path.as_deref()) {
-                Ok(current) => current.shared,
-                Err(_) if force => None,
-                Err(error) => return Err(error),
-            };
-            Ok(current.or_else(local_service))
-        })
-        .await?
-    };
-    let result = match server {
-        Some(server) => crate::shared::freshness(&server).await.map(|_| ()),
-        None => Err(AppError::configuration(
-            "No Mash service is set up. Run `mash services start` to run one on this computer, or connect to one running elsewhere with `mash init --join <join string>`. See https://getmash.io/installation/",
-        )),
-    };
-    result.map_err(|mut error| {
-        error.error.message = format!(
-            "`mash init` changed nothing. {CONNECT_NOW} {}",
-            error.error.message
-        );
-        error
-    })
 }
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
@@ -336,6 +313,7 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
     Ok(InitResponse {
         config,
         agents,
+        service: None,
         index: None,
         index_error: None,
         memory: None,

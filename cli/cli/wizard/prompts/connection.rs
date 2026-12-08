@@ -1,20 +1,21 @@
-//! Which Mash service this computer uses: the one `mash services start` runs here, one
-//! started now, or one running elsewhere whose connection the reader enters.
+//! Which Mash service this computer uses: the one on this computer, started
+//! when it is not running, or one running elsewhere whose connection the
+//! reader enters.
 use super::{Choice, Failure, config, text};
 use inquire::Select;
 
-/// The connection for a computer that has none configured, and whether the
-/// reader asked for the service to be started here first.
+/// The connection for a computer that has none configured, and whether it is
+/// the service on this computer, which setup then makes sure is running.
 pub(super) fn choose() -> Result<(config::SharedConfig, bool), Failure> {
     let local = crate::core::stack::Host::system()
         .ok()
         .and_then(|host| crate::core::stack::local_connection(&host));
     if let Some(local) = local {
         eprintln!(
-            "Using the Mash service `mash services start` runs on this computer ({}).",
+            "Using the Mash service set up on this computer ({}).",
             local.api_url
         );
-        return Ok((local, false));
+        return Ok((local, true));
     }
     match Select::new(
         "Where does your Mash service run?",

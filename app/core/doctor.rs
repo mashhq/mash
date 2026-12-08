@@ -241,11 +241,8 @@ fn connection(server: Option<&crate::config::ServerConnection>, local: Option<&s
             State::Problem,
             "A Mash service connection is required.",
         )
-        .repair(if local.is_some() {
-            "mash init"
-        } else {
-            "mash services start, then mash init"
-        });
+        // `init` starts the service on this computer when none is set up.
+        .repair("mash init");
     };
     match server.state {
         ConnectionState::Ready => Finding::ok(

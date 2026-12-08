@@ -19,6 +19,7 @@ pub(super) async fn run(cli: Cli) -> Result<Response, AppError> {
         "Mash setup\nConnect this computer to your self-hosted Mash service. Esc or Ctrl-C cancels before changes."
     );
     let mut customize = false;
+    let mut service = None;
     loop {
         let paths = request.paths.clone();
         let init = init.clone();
@@ -28,7 +29,15 @@ pub(super) async fn run(cli: Cli) -> Result<Response, AppError> {
         };
         if draft.start_service {
             // Nothing is saved yet: a service that cannot start ends setup here.
-            core::stack::start(&core::stack::Host::system()?).await?;
+            let started = core::ensure_local_service().await?;
+            // The address it took, when the usual port was not free.
+            let planned = draft.init.plan.as_mut();
+            let planned = planned.and_then(|plan| plan.choices.shared.as_mut());
+            for shared in [draft.shared.as_mut(), planned].into_iter().flatten() {
+                draft.summary = draft.summary.replace(&shared.api_url, started.url());
+                shared.api_url.clone_from(started.url());
+            }
+            service.get_or_insert(started);
             draft.start_service = false;
         }
         let ready = !draft.init.index || services_ready(&draft).await;
@@ -41,13 +50,15 @@ pub(super) async fn run(cli: Cli) -> Result<Response, AppError> {
             None => return Ok(Response::InitCancelled { cancelled: true }),
             Some(Decision::Customize) => customize = true,
             Some(Decision::Apply) => {
-                return core::execute(core::Request {
+                let mut response = core::execute(core::Request {
                     paths: request.paths,
                     operation: Operation::Init(init),
                 })
-                .await
-                .map(Box::new)
-                .map(Response::Setup);
+                .await?;
+                if let core::Response::Init(report) = &mut response {
+                    report.with_service(service);
+                }
+                return Ok(Response::Setup(Box::new(response)));
             }
         }
     }
@@ -80,7 +91,7 @@ enum Decision {
 struct Draft {
     init: InitRequest,
     shared: Option<config::SharedConfig>,
-    /// The reader chose to run the Mash service on this computer.
+    /// The service is the one on this computer: make sure it is running.
     start_service: bool,
     summary: String,
     quick: bool,

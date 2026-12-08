@@ -33,7 +33,10 @@ pub use models::{
     ChatAttachment, IndexRequest, Operation, Paths, Reading, Request, Response, SearchMode,
     SearchResponse, StatusResponse, ViewResponse,
 };
-pub use setup::{InitPlan, InitReport, InitRequest, MARKETPLACE, join_plan};
+pub use setup::{
+    InitPlan, InitReport, InitRequest, LocalService, MARKETPLACE, ServiceOutcome,
+    ensure_local_service, join_plan,
+};
 
 pub fn execute(request: Request) -> BoxFuture<'static, Result<Response, AppError>> {
     execute_admitted(request, None).boxed()
@@ -101,8 +104,9 @@ async fn execute_inner(
     if let Some(agent) = agent {
         setup::backfill::supported(agent)?;
     }
-    setup::preflight_with_join(&paths, init).await?;
+    let service = setup::preflight_with_join(&paths, init).await?;
     let mut response = setup::init(paths.clone(), init.clone()).await?;
+    response.service = service;
     if index {
         // Setup is already applied, so a failed first index is reported with
         // it rather than replacing it.
@@ -411,7 +415,7 @@ fn required_shared(configuration: &ResolvedConfig) -> Result<&config::SharedConf
     configuration
         .shared
         .as_ref()
-        .ok_or_else(|| AppError::configuration("No Mash service is configured. Run `mash services start`, then `mash init`, to use one on this computer; https://getmash.io/installation/#start-the-mash-service has the steps. To use a service running elsewhere, set `[server]` with `group_id`, `node_id`, `api_url` and `token_env`"))
+        .ok_or_else(|| AppError::configuration("No Mash service is configured. Run `mash init`, which starts one on this computer and connects to it; https://getmash.io/installation/ has the steps. To use a service running elsewhere, set `[server]` with `group_id`, `node_id`, `api_url` and `token_env`"))
 }
 
 pub fn default_models_path() -> PathBuf {

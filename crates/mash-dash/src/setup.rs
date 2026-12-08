@@ -228,6 +228,8 @@ async fn run(state: &Dash, choice: Choice) -> Result<Done, AppError> {
         agents: connect,
         // The dashboard never indexes in its own process.
         index: false,
+        // Nor does it start containers: the page shows the command.
+        local_service: core::LocalService::Leave,
         marketplace: core::MARKETPLACE.to_owned(),
         plan: Some(InitPlan { choices, previous }),
         join: None,

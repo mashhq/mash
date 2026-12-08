@@ -23,6 +23,9 @@ impl InitResponse {
     pub fn terminal_summary(&self, dashboard_available: bool) -> String {
         let mut output = String::new();
         let mut searchable = false;
+        if let Some(service) = &self.service {
+            let _ = writeln!(output, "{}", safe(&service.sentence()));
+        }
         match (&self.index_error, self.index.as_deref()) {
             (Some(error), _) => {
                 let _ = writeln!(

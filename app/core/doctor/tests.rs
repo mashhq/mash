@@ -63,6 +63,6 @@ fn a_stopped_service_started_here_is_repaired_with_mash_start() {
     assert!(
         repair(Some(&here), Some("http://127.0.0.1:9999")).starts_with("Check the service address")
     );
-    assert_eq!(repair(None, None), "mash services start, then mash init");
+    assert_eq!(repair(None, None), "mash init");
     assert_eq!(repair(None, Some(local.api_url.as_str())), "mash init");
 }

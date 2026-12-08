@@ -419,6 +419,7 @@ async fn apply(state: &Dash, parsed: Join) -> Result<(), AppError> {
         force: false,
         agents: false,
         index: false,
+        local_service: core::LocalService::Leave,
         marketplace: core::MARKETPLACE.to_owned(),
         plan: Some(plan),
         join: Some(parsed),
