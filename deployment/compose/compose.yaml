@@ -34,8 +34,7 @@ services:
       test: [CMD-SHELL, 'pg_isready -U mash -d mash']
       interval: 5s
       timeout: 3s
-      retries: 20
-      start_period: 20s
+      retries: 30
 
   qdrant:
     image: qdrant/qdrant:v1.20.0
@@ -60,8 +59,7 @@ services:
           [[ "$$status" == *' 200 '* ]]
       interval: 5s
       timeout: 3s
-      retries: 20
-      start_period: 10s
+      retries: 30
 
   # Mash Insights: charts and numerical analysis for the server's clients.
   # Reached only by Mash, over the internal network; it authenticates nobody.
@@ -76,15 +74,19 @@ services:
     cpus: 2
     healthcheck:
       test:
+        # Asked without starting Python: an interpreter for each check cost a
+        # third of a second of CPU, most of what the idle stack used.
         - CMD
-        - /opt/insights/bin/python
-        - -c
-        # One word: Podman splits a health check's arguments at spaces.
-        - __import__('urllib.request').request.urlopen('http://127.0.0.1:8790/healthz',timeout=3)
+        - bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8790;
+          printf 'GET /healthz HTTP/1.0\r\n\r\n' >&3;
+          read -r status <&3;
+          [[ "$$status" == *' 200 '* ]]
       interval: 5s
       timeout: 4s
-      retries: 20
-      start_period: 10s
+      retries: 30
 
   mash:
     image: ${MASH_SERVER_IMAGE:?Set MASH_SERVER_IMAGE in .env}
@@ -108,13 +110,16 @@ services:
     networks: [storage, api]
     mem_limit: '${MASH_SERVER_MEMORY:-2g}'
     cpus: 2
+    # Started alongside its dependencies, not after their health checks: the
+    # server waits for the database itself, and gating it on three polls made
+    # every start twice as long.
     depends_on:
       postgres:
-        condition: service_healthy
+        condition: service_started
       qdrant:
-        condition: service_healthy
+        condition: service_started
       insights:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test:
         - CMD-SHELL
@@ -123,10 +128,9 @@ services:
           --header "Authorization: Bearer $$MASH_NODE_TOKEN"
           --header 'x-mash-group: personal' --header 'x-mash-node: desktop'
           http://127.0.0.1:8787/v1/freshness
-      interval: 10s
+      interval: 5s
       timeout: 6s
-      retries: 12
-      start_period: 20s
+      retries: 30
 
 networks:
   storage:

@@ -161,8 +161,13 @@ class ComposeContract(unittest.TestCase):
         )
         self.assertIn("insights", services["mash"]["depends_on"])
         self.assertEqual(services["mash"]["stop_signal"], "SIGINT")
+        # The server starts with its dependencies and waits for them itself;
+        # `up --wait` still returns only once every service is healthy.
         for dependency in services["mash"]["depends_on"].values():
-            self.assertEqual(dependency["condition"], "service_healthy")
+            self.assertEqual(dependency["condition"], "service_started")
+        # No check starts an interpreter: that cost most of the idle CPU.
+        for service in services.values():
+            self.assertNotIn("python", " ".join(service["healthcheck"]["test"]))
 
     def test_release_images_are_named_and_nothing_is_built(self) -> None:
         services = self.model["services"]
