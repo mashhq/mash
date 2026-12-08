@@ -2,9 +2,9 @@
 
 - **Installing for the first time?** [Follow the Quick start](../README.md#quick-start)
   to install Mash, set it up in your browser, and find your first chat.
-- **Installed Mash and still need to set it up?**
-  [Start the Mash service](#start-the-mash-service), then choose
-  which chats to search in your browser or terminal.
+- **Installed Mash and still need to set it up?** Run `mash init`: it
+  [starts the Mash service](#start-the-mash-service), then asks which chats
+  to search.
 - **Already using Mash?** [Upgrade Mash](upgrades.md#upgrade-an-existing-installation).
 
 [See what setup changes](#what-setup-changes) or
@@ -15,25 +15,37 @@
 ## Start the Mash service
 
 Install [Docker](https://docs.docker.com/get-started/get-docker/) or Podman
-with Compose, then start the service on this computer.
+with Compose, then run setup. On a computer with no Mash service it starts
+one before it does anything else.
 
 ```sh
-mash services start
+mash init
 ```
 
-The first run downloads about 0.6 GB of images, generates the service's
+```text
+Starting the Mash service 0.4.1 on this computer. The first start downloads its images, about 0.6 GB.
+[1/4] Docker with Compose answers (0:00)
+[2/4] Downloading images: 2 of 4 ready, 212 MB received  0:41
+```
+
+The first start downloads about 0.6 GB of images, generates the service's
 credentials and waits until Mash, PostgreSQL with TimescaleDB, Qdrant and the
-Insights runtime are healthy. It ends by naming the address the service
-answers at, which only this computer can reach. Setup connects to it without
-asking for an address or a token. The installer's `--dashboard` and `--setup`
-options run it for you. [Run the Mash service](local-search.md)
+Insights runtime are healthy. It shows which of its four steps it is on and
+the time so far, and ends with how long the start took. Only this computer
+can reach the service, and setup connects to it without asking for an address
+or a token, then goes on to [your histories](#set-up-in-a-terminal). Without
+Docker or Podman, `mash init` stops before changing anything and says how to
+install one. The installer's `--dashboard` and `--setup` options start the
+service for you too. [Run the Mash service](local-search.md)
+
+To set up in your browser instead, start the service by itself with
+`mash services start`, then [open the dashboard](#set-up-in-your-browser):
+the dashboard never starts containers. `mash services start` also starts a
+stopped service and upgrades it after you upgrade Mash.
 
 To use a service that runs on another computer or a private server instead,
-skip `mash services start` and
-[connect this computer to it](local-search.md#use-a-service-on-another-computer).
-
-Then [set up in your browser](#set-up-in-your-browser) or
-[set up in a terminal](#set-up-in-a-terminal).
+[connect this computer to it](local-search.md#use-a-service-on-another-computer):
+setup then starts nothing here.
 
 ## Connect your histories
 
@@ -59,8 +71,10 @@ before choosing **Set up and index**. When search is ready,
 
 ### Set up in a terminal
 
-Run the terminal wizard in an interactive terminal. Use it for a build without
-the dashboard or to choose a history folder or connect to a service.
+Run the terminal wizard in an interactive terminal. It is the one command a
+new computer needs: on a computer with no Mash service it offers to start one
+here, then asks about your histories. Use it also to choose a history folder
+or to connect to a service running elsewhere.
 
 ```sh
 mash init
@@ -127,7 +141,8 @@ and how to remove it. [Preview removal](uninstall.md).
 
 To install just the programs, use the scripts below, [verify and unpack a
 release archive](downloads.md), or choose a package manager or source build.
-Then [start the Mash service](#start-the-mash-service).
+Then run `mash init`, which [starts the Mash service](#start-the-mash-service)
+and sets Mash up.
 
 <span id="recommended-release-installers"></span>
 
@@ -197,13 +212,18 @@ last 90 days, including current sessions of all detected supported agents
 backfill. Runs without terminal input or terminal stderr are non-interactive
 too. The JSON result lists the selected provider folders.
 
-Without the wizard, `mash init` checks the service before changing anything. If
-the service does not answer, it exits with connection guidance and leaves
+Without the wizard, `mash init` checks the service before changing anything.
+When the configuration names no service and none runs on this computer, it
+[starts one here](#start-the-mash-service) first, and the JSON result's
+`service` says whether it was `installed`, `upgraded`, `started` or
+`already_running`. A service the configuration names is used as it is: if it
+does not answer, `mash init` exits with connection guidance and leaves
 configuration and agent settings untouched.
 
 | Flag | Effect |
 | --- | --- |
-| `--no-index` | Save configuration without indexing. To choose folders yourself, edit the [configuration](configuration.md), connect to the service, then run `mash index`. |
+| `--no-index` | Save configuration without indexing. It needs no service and starts none. To choose folders yourself, edit the [configuration](configuration.md), connect to the service, then run `mash index`. |
+| `--no-services` | Never start the Mash service on this computer. For scripts that must not start containers: with no service configured or running, `mash init` then fails without changing anything. |
 | `--no-agents` | Skip new agent connections. Existing connections remain. |
 | `--force` | Non-interactive setup keeps existing configuration unless this is passed. With `--yes`, regenerates configuration from detected histories. In the wizard, opens the settings review directly. |
 

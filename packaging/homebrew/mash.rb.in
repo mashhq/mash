@@ -28,9 +28,8 @@ class Mash < Formula
 
   def caveats
     <<~EOS
-      Start the Mash service (it needs Docker or Podman), then choose which
-      histories to read.
-        mash services start
+      Set Mash up with one command. It starts the Mash service, which needs
+      Docker or Podman, then asks which histories to read.
         mash init
       Open the browser dashboard.
         mash dash

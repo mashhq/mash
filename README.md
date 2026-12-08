@@ -86,19 +86,22 @@ in one searchable place, and an agent that remembers your decisions.
 
 Mash keeps your history in a service that runs in containers on your own
 computer, so install [Docker](https://docs.docker.com/get-started/get-docker/)
-or Podman with Compose first. The install command below starts the service
-for you. With a package manager, run it yourself:
+or Podman with Compose first. Setup starts the service for you: the install
+command below does, and so does the one command you run after installing with
+a package manager:
 
 ```bash
-mash services start
+mash init
 ```
 
 It starts Mash, PostgreSQL with TimescaleDB, Qdrant and the Insights runtime,
-reachable from this computer only, and `mash init` connects to it without
-asking for an address. The first start downloads about 0.6 GB of images.
-`mash services stop` stops the service and keeps your history. Coming from
+reachable from this computer only, showing each step and the time so far,
+then connects to the service, sets up your histories and indexes them. The
+first start downloads about 0.6 GB of images.
+`mash services start` starts the service by itself, after a restart or an
+upgrade, and `mash services stop` stops it and keeps your history. Coming from
 Mash 0.3? [Upgrade from Mash 0.3](docs/upgrades.md#upgrade-from-mash-03).
-[What `mash services start` does](docs/local-search.md)
+[What starting the service does](docs/local-search.md)
 
 To keep the service on a private server instead, follow the
 [Compose setup](deployment/compose/README.md), then
@@ -137,8 +140,8 @@ Prefer a package manager? Mash is also on
 [Scoop](docs/install-methods.md#scoop-windows),
 [mise](docs/install-methods.md#mise) and
 [cargo-binstall](docs/install-methods.md#cargo-binstall). A package installs
-Mash without starting setup, so [start the service and finish setup](docs/installation.md#start-the-mash-service)
-afterwards.
+Mash without starting setup, so run `mash init` afterwards:
+[it starts the service and finishes setup](docs/installation.md#start-the-mash-service).
 
 ### Choose what Mash reads
 

@@ -16,26 +16,42 @@ function Get-MashServiceCommand {
     return @('qdrant', 'install')
 }
 
+# `mash init` starts the Mash service itself in releases that have its
+# `--no-services` option; earlier 0.4 releases need `mash services start` first.
+function Test-MashInitStartsService {
+    param([string] $Executable)
+
+    try {
+        $help = (& $Executable init --help 2> $null) -join "`n"
+        return ($LASTEXITCODE -eq 0) -and $help.Contains('--no-services')
+    } catch { return $false }
+}
+
 function Start-MashSetup {
     param([string] $Executable, [switch] $Dashboard)
 
     $command = if ($Dashboard) { 'dash' } else { 'init' }
-    $service = @(Get-MashServiceCommand -Executable $Executable)
-    if ($service[0] -eq 'services') {
-        Write-Host 'Starting the Mash service. It needs Docker or Podman, and the first start downloads its images.'
-        $guide = 'https://getmash.io/installation/#start-the-mash-service'
+    # The dashboard never starts the service, so the installer does before it.
+    if ($Dashboard -or -not (Test-MashInitStartsService -Executable $Executable)) {
+        $service = @(Get-MashServiceCommand -Executable $Executable)
+        if ($service[0] -eq 'services') {
+            Write-Host 'Starting the Mash service. It needs Docker or Podman, and the first start downloads its images.'
+            $guide = 'https://getmash.io/installation/#start-the-mash-service'
+        } else {
+            Write-Host 'Preparing the local search service (Qdrant).'
+            $guide = 'https://getmash.io/troubleshooting/#qdrant-connection-failed'
+        }
+        & $Executable @service > $null
+        if ($LASTEXITCODE -ne 0) {
+            $quotedExecutable = $Executable.Replace("'", "''")
+            Write-Host 'Mash is installed.'
+            Write-Host "See $guide to start the service."
+            Write-Host 'Then resume setup with:'
+            Write-Host "  & '$quotedExecutable' $command"
+            throw "Mash could not start its service (exit $LASTEXITCODE)."
+        }
     } else {
-        Write-Host 'Preparing the local search service (Qdrant).'
-        $guide = 'https://getmash.io/troubleshooting/#qdrant-connection-failed'
-    }
-    & $Executable @service > $null
-    if ($LASTEXITCODE -ne 0) {
-        $quotedExecutable = $Executable.Replace("'", "''")
-        Write-Host 'Mash is installed.'
-        Write-Host "See $guide to start the service."
-        Write-Host 'Then resume setup with:'
-        Write-Host "  & '$quotedExecutable' $command"
-        throw "Mash could not start its service (exit $LASTEXITCODE)."
+        Write-Host 'Setup starts the Mash service first. That needs Docker or Podman, and the first start downloads its images.'
     }
     if ($Dashboard) {
         Write-Host 'Open the address below in your browser to choose which chats to index.'
@@ -137,13 +153,19 @@ function Install-Mash {
         Write-Host 'After setup, start the browser dashboard and open the address it prints.'
     } else {
         Write-Host 'After an upgrade, reconnect your Mash MCP sessions.'
-        $service = @(Get-MashServiceCommand -Executable $mash) -join ' '
-        Write-Host 'For a new setup on this computer, start the service first.'
-        Write-Host "  & '$quotedMash' $service"
-        Write-Host 'Then choose either the terminal wizard or the browser dashboard.'
-        Write-Host 'To set up in the terminal, run the wizard.'
-        Write-Host "  & '$quotedMash' init"
-        Write-Host 'To set up in your browser, start the dashboard and open the address it prints.'
+        if (Test-MashInitStartsService -Executable $mash) {
+            Write-Host 'Set Mash up with one command. It starts the Mash service, which needs Docker or Podman, then asks which chats to index.'
+            Write-Host "  & '$quotedMash' init"
+            Write-Host 'After setup, start the browser dashboard and open the address it prints.'
+        } else {
+            $service = @(Get-MashServiceCommand -Executable $mash) -join ' '
+            Write-Host 'For a new setup on this computer, start the service first.'
+            Write-Host "  & '$quotedMash' $service"
+            Write-Host 'Then choose either the terminal wizard or the browser dashboard.'
+            Write-Host 'To set up in the terminal, run the wizard.'
+            Write-Host "  & '$quotedMash' init"
+            Write-Host 'To set up in your browser, start the dashboard and open the address it prints.'
+        }
     }
     Write-Host "  & '$quotedMash' dash"
 }

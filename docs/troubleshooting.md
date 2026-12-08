@@ -114,8 +114,9 @@ See [service setup](local-search.md) and
 
 ## Nothing is indexed yet
 
-Start the [Mash service](installation.md#start-the-mash-service), then
-configure this machine's connection and run setup.
+Run setup. On a computer with no service configured it starts the
+[Mash service](installation.md#start-the-mash-service) here first; to use one
+running elsewhere, configure this machine's connection before you do.
 
 ```sh
 mash init

@@ -1,15 +1,23 @@
 # Run the Mash service
 
-Start the Mash service before connecting your histories. It runs Mash,
-PostgreSQL with TimescaleDB, Qdrant and the Insights runtime as containers,
-so the computer needs [Docker](https://docs.docker.com/get-started/get-docker/)
-or Podman with Compose.
+The Mash service runs Mash, PostgreSQL with TimescaleDB, Qdrant and the
+Insights runtime as containers, so the computer needs
+[Docker](https://docs.docker.com/get-started/get-docker/) or Podman with
+Compose. On a new computer [`mash init`](installation.md#start-the-mash-service)
+starts it as part of setup. To start it by itself, or to start a stopped
+service or upgrade it:
 
 ```sh
 mash services start
 ```
 
 ```text
+Starting the Mash service 0.4.0 on this computer. The first start downloads its images, about 0.6 GB.
+[1/4] Docker with Compose answers (0:00)
+[2/4] Downloaded 4 images, 531 MB (1:32)
+[3/4] Started 4 containers (1:36)
+[4/4] 4 containers ready (1:52)
+The Mash service is ready. Starting it took 1 min 52 s.
 The Mash service 0.4.0 is running at http://127.0.0.1:8787.
 This computer is personal/desktop; its token is saved for Mash as MASH_NODE_TOKEN.
 Settings and credentials: /home/you/.mash/service
@@ -21,6 +29,15 @@ credentials to `~/.mash/service`, downloads about 0.6 GB of images and waits
 until every container is healthy. The service answers on this computer only.
 `mash init` and `mash dash` then connect to it without asking for an address
 or a token.
+
+A terminal shows the step under way on one line that updates in place: how
+many images are downloaded and how much has arrived, how many containers have
+started, how many are healthy, and the time so far. Output that is not a
+terminal gets one line as each step ends, on standard error, and the JSON
+result's `elapsed_ms` is how long the start took. If a start fails, the error
+says what Docker or Podman reported, and everything Compose said is in
+`~/.mash/service/start.log`. With `podman-compose`, or a Docker Compose older
+than 2.21, Mash shows Compose's own output instead.
 
 Run `mash services start` again whenever the service is stopped, and after upgrading
 Mash: it moves the service to the release of the `mash` you run and keeps its

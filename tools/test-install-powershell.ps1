@@ -94,10 +94,15 @@ try {
         @'
 @echo off
 if "%1 %2 %3"=="services start --help" if "%MASH_INSTALL_TEST_BEFORE_START%"=="1" (exit /b 2) else (exit /b 0)
+if "%1 %2"=="init --help" goto inithelp
 echo %*>>"%MASH_INSTALL_TEST_STEPS%"
 if "%MASH_INSTALL_TEST_QDRANT_FAIL%"=="1" if "%1"=="services" exit /b 7
 if "%MASH_INSTALL_TEST_DASH_FAIL%"=="1" if "%1"=="dash" exit /b 11
 echo ran %*
+exit /b 0
+:inithelp
+if not "%MASH_INSTALL_TEST_BEFORE_ONE_COMMAND%"=="1" echo       --no-services
+exit /b 0
 '@ | Set-Content -LiteralPath $setupFixture -Encoding Ascii
     } else {
         $setupFixture = Join-Path $destination 'setup-fixture'
@@ -105,6 +110,11 @@ echo ran %*
 #!/bin/sh
 if [ "$*" = 'services start --help' ]; then
     [ "${MASH_INSTALL_TEST_BEFORE_START:-0}" = 1 ] && exit 2
+    exit 0
+fi
+# A release whose `mash init` starts the service lists `--no-services`.
+if [ "$*" = 'init --help' ]; then
+    [ "${MASH_INSTALL_TEST_BEFORE_ONE_COMMAND:-0}" = 1 ] || echo '      --no-services'
     exit 0
 fi
 printf '%s\n' "$*" >> "$MASH_INSTALL_TEST_STEPS"
@@ -116,6 +126,12 @@ printf 'ran %s\n' "$*"
     }
     $output = @(Start-MashSetup -Executable $setupFixture 6>$null)
     Assert-Equal ($output -join ',') 'ran init' 'only the wizard writes to output'
+    Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'init' 'setup is one command, which starts the service itself'
+    Remove-Item -LiteralPath $setupSteps
+    # A 0.4 release whose `mash init` does not start the service has it started first.
+    $env:MASH_INSTALL_TEST_BEFORE_ONE_COMMAND = '1'
+    $output = @(Start-MashSetup -Executable $setupFixture 6>$null)
+    Assert-Equal ($output -join ',') 'ran init' 'only the wizard writes to output'
     Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'services start,init' 'setup order'
     Remove-Item -LiteralPath $setupSteps
     $env:MASH_INSTALL_TEST_QDRANT_FAIL = '1'
@@ -125,6 +141,7 @@ printf 'ran %s\n' "$*"
     Remove-Item -LiteralPath $setupSteps
     Start-MashSetup -Executable $setupFixture 6>$null | Out-Null
     Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'services start,init' 'setup succeeds on retry'
+    Remove-Item Env:MASH_INSTALL_TEST_BEFORE_ONE_COMMAND
 
     Remove-Item -LiteralPath $setupSteps
     $output = @(Start-MashSetup -Executable $setupFixture -Dashboard 6>$null)
@@ -184,5 +201,6 @@ printf 'ran %s\n' "$*"
     Remove-Item Env:MASH_INSTALL_TEST_STEPS -ErrorAction SilentlyContinue
     Remove-Item Env:MASH_INSTALL_TEST_QDRANT_FAIL -ErrorAction SilentlyContinue
     Remove-Item Env:MASH_INSTALL_TEST_BEFORE_START -ErrorAction SilentlyContinue
+    Remove-Item Env:MASH_INSTALL_TEST_BEFORE_ONE_COMMAND -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $root -Recurse -Force
 }

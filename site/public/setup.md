@@ -144,15 +144,24 @@ configure this computer with the service URL, group, machine ID and token using
 [the connection guide](https://getmash.io/local-search/#connect-this-computer).
 Keep credentials private and available to the client process.
 
-Otherwise run `mash services start`. It requires Docker or Podman with Compose, and the
-first run downloads about 0.6 GB of images. It writes the service's Compose
-files and generated credentials to `~/.mash/service`, starts the service on
-loopback and saves this computer's token, so `mash init` needs no address.
-If `mash services start` is not a command of the installed release, follow the
-repository's
+Otherwise `mash init` in step 4 starts the service on this computer before
+it indexes, so there is nothing to run here. It requires
+Docker or Podman with Compose, and the first start downloads about 0.6 GB of
+images: check that one of them answers (`docker info` or `podman info`) and
+tell the person about the download first. Setup writes the service's Compose files and generated
+credentials to `~/.mash/service`, starts the service on loopback and saves
+this computer's token, so it needs no address. Its standard error names each
+of the four steps as it ends and how long the start took. `mash services
+start` does the same by itself, and is how to start a stopped service or
+upgrade it later.
+If `mash init` answers `No Mash service is set up`, the installed release is
+an earlier one: run `mash services start`, then `mash init` again. If
+`mash services start` is not a command of the installed release either, follow
+the repository's
 [Compose guide](https://github.com/mashhq/mash/tree/main/deployment/compose).
 
-Check Compose health on its host and `mash status` on the client. Resolve any
+For a service running elsewhere, check Compose health on its host and
+`mash status` on the client. Resolve any
 connection, authorization or schema error before starting native ingestion.
 
 ## 3. Optional search by meaning
@@ -179,6 +188,11 @@ To search on your own from the dashboard or terminal:
 ```sh
 mash init --yes --no-agents
 ```
+
+With no service configured, this first starts the one on this computer (step
+2); the JSON result's `service.outcome` says `installed`, `upgraded`,
+`started` or `already_running`. Add `--no-services` only if the person does
+not want containers started.
 
 If they chose to connect their installed Claude Code, Codex, GitHub Copilot,
 OpenCode or Antigravity (`agy`) CLIs, or Cursor, as well, run `mash init --yes`. For specific agents, send them to the
