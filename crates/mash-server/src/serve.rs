@@ -7,6 +7,37 @@ use super::{
 use futures_util::{FutureExt, future::BoxFuture};
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
+
+/// How long a starting server waits for a Qdrant that is still starting.
+const QDRANT_STARTING: Duration = Duration::from_secs(60);
+const PAUSE: Duration = Duration::from_millis(500);
+
+/// Run `start`, again while it reports that Qdrant cannot be reached and
+/// `limit` has not passed. The service's containers start together, so the
+/// server can be up before Qdrant listens; a server that exited then would
+/// be reported as a failed start. PostgreSQL is waited for where the history
+/// store opens.
+async fn once_qdrant_answers<Started, Starting>(
+    limit: Duration,
+    mut start: impl FnMut() -> Starting,
+) -> Result<Started, AppError>
+where
+    Starting: Future<Output = Result<Started, AppError>>,
+{
+    let deadline = tokio::time::Instant::now() + limit;
+    loop {
+        match start().await {
+            Err(error)
+                if error.error.kind == crate::ErrorKind::QdrantUnavailable
+                    && tokio::time::Instant::now() < deadline =>
+            {
+                tokio::time::sleep(PAUSE).await;
+            }
+            done => return done,
+        }
+    }
+}
 
 /// Explicit operator changes applied before serving.
 pub struct Activation {
@@ -40,13 +71,15 @@ async fn serve(
     let config = configuration::load(path).await?;
     let identities = configuration::identities(&config)?;
     let members = configuration::members(&config);
-    let store = store::initialize(
-        &config,
-        &members,
-        activation.views,
-        activation.query,
-        activation.memory,
-    )
+    let store = once_qdrant_answers(QDRANT_STARTING, || {
+        store::initialize(
+            &config,
+            &members,
+            activation.views,
+            activation.query,
+            activation.memory,
+        )
+    })
     .await?
     .with_response_redaction(crate::redaction::Policy::new(config.redaction.responses))
     .with_models(models.to_path_buf());
@@ -120,4 +153,52 @@ async fn test_parent_exit() {
 #[cfg(not(debug_assertions))]
 async fn test_parent_exit() {
     std::future::pending::<()>().await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    fn unreachable_qdrant() -> AppError {
+        AppError::new(7, crate::ErrorKind::QdrantUnavailable, "made up", true)
+    }
+
+    #[tokio::test]
+    async fn a_server_waits_for_qdrant_to_listen() {
+        let attempts = AtomicU32::new(0);
+        let started = once_qdrant_answers(Duration::from_secs(30), || async {
+            if attempts.fetch_add(1, Ordering::SeqCst) < 2 {
+                Err(unreachable_qdrant())
+            } else {
+                Ok("started")
+            }
+        })
+        .await;
+        assert_eq!(started.unwrap(), "started");
+        assert_eq!(attempts.load(Ordering::SeqCst), 3);
+    }
+
+    #[tokio::test]
+    async fn a_server_gives_up_on_qdrant_after_the_limit_and_on_other_failures_at_once() {
+        let began = std::time::Instant::now();
+        let never: Result<(), _> = once_qdrant_answers(Duration::from_millis(600), || async {
+            Err(unreachable_qdrant())
+        })
+        .await;
+        assert_eq!(
+            never.unwrap_err().error.kind,
+            crate::ErrorKind::QdrantUnavailable
+        );
+        assert!(began.elapsed() >= Duration::from_millis(600));
+
+        let attempts = AtomicU32::new(0);
+        let other: Result<(), _> = once_qdrant_answers(Duration::from_secs(30), || async {
+            attempts.fetch_add(1, Ordering::SeqCst);
+            Err(AppError::configuration("made up"))
+        })
+        .await;
+        assert!(other.is_err());
+        assert_eq!(attempts.load(Ordering::SeqCst), 1);
+    }
 }
