@@ -11,6 +11,7 @@ async fn postgres_analytics_builder_tool_evidence_preserves_measured_and_missing
         .bind(sqlx::types::Json(json!({"duration_ms":100,"duration_source":"provider"})))
         .bind(sqlx::types::Json(json!({"duration_ms":200,"duration_source":"provider"})))
         .execute(&store.pool).await.unwrap();
+    super::super::tests::record_tool_endpoints(&store, &identity).await;
     let mut query = request(json!({
         "version":1,"measures":[{"name":"tool_calls"},{"name":"measured_tool_calls"},{"name":"tool_duration_mean_ms","alias":"mean_ms"}],
         "group_by":["tool_name"]
@@ -82,6 +83,7 @@ async fn postgres_analytics_builder_measured_tool_runtime_excludes_derived_durat
         .bind(&identity.group_id).bind(&identity.node_id)
         .bind(sqlx::types::Json(json!({"duration_ms":200,"duration_source":"provider"})))
         .execute(&store.pool).await.unwrap();
+    super::super::tests::record_tool_endpoints(&store, &identity).await;
     let measures = json!([
         {"name":"tool_calls"},{"name":"measured_tool_calls"},
         {"name":"tool_duration_mean_ms","alias":"mean_ms"},

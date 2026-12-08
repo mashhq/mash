@@ -141,13 +141,19 @@ fn analytics_builder_population_union_keeps_measure_filters_separate() {
 fn analytics_builder_session_bins_and_rows_preserve_types_and_order() {
     let query = compile(&recipes()["sessions"]).unwrap().query;
     assert!(query.sql.contains("ROWS UNBOUNDED PRECEDING"));
+    // Messages are ordered once, by time under integer keys: the three
+    // functions over them share one window, and no text identity is sorted.
     assert_eq!(
         query
             .sql
-            .matches("PARTITION BY \"source_id\", \"chat_id\"")
+            .matches(
+                "OVER (PARTITION BY \"k\".\"chat_key\", \"s\".\"source_key\" ORDER BY \"m\".\"created_at\" ASC)"
+            )
             .count(),
-        2
+        3
     );
+    assert!(!query.sql.contains("PARTITION BY \"source_id\""));
+    assert!(query.sql.contains("AS INTERVAL)"));
     assert!(query.sql.contains("AS INTEGER) AS \"bin_start\""));
     assert!(query.sql.contains("AS INTEGER) AS \"bin_end\""));
     assert!(

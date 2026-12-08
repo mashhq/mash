@@ -106,6 +106,7 @@ async fn postgres_analytical_dataset_scopes_tool_evidence_and_group_identity() {
         .bind(sqlx::types::Json(serde_json::json!({"duration_ms":100,"duration_source":"provider"})))
         .bind(sqlx::types::Json(serde_json::json!({"duration_ms":200,"duration_source":"provider"})))
         .execute(&store.pool).await.unwrap();
+    super::tests::record_tool_endpoints(&store, &identity).await;
     let full = store
         .analytics_source(&identity, &allowed, &SourceQuery::default())
         .await

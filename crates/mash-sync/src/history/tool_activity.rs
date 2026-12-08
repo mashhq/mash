@@ -4,7 +4,10 @@ use crate::{AppError, provider::Provider, redaction::Policy, shared::server::Ide
 use futures_util::TryStreamExt;
 use mash_silver::tool_activity::{DurationStatus, Entry, PairingStatus, ToolCall};
 use sqlx::{FromRow, PgConnection, types::Json};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+
+/// An endpoint message's timestamp and turn.
+type Endpoint = (Option<i64>, Option<String>);
 
 #[derive(FromRow)]
 struct Message {
@@ -32,13 +35,20 @@ pub(super) async fn derive(
     provider: Provider,
 ) -> Result<(), AppError> {
     let entries = read(connection, identity, chat_id, provider).await?;
-    let rows = crate::blocking(move || {
+    let (rows, endpoints) = crate::blocking(move || {
         let trees: HashSet<_> = entries
             .iter()
             .filter(|entry| entry.parent.is_some())
             .map(|entry| entry.chat_id.clone())
             .collect();
-        mash_silver::tool_activity::rows("", &entries, &trees)
+        let rows = mash_silver::tool_activity::rows("", &entries, &trees)?;
+        // Each row keeps its endpoint messages' own time and turn, which
+        // decide whether an analytical selection holds that endpoint.
+        let endpoints: HashMap<String, Endpoint> = entries
+            .into_iter()
+            .map(|entry| (entry.id, (entry.created_at, entry.turn_id)))
+            .collect();
+        Ok::<_, AppError>((rows, endpoints))
     })
     .await?;
     sqlx::query("DELETE FROM mash.tool_activity WHERE group_id=$1 AND node_id=$2 AND chat_id=$3")
@@ -49,7 +59,17 @@ pub(super) async fn derive(
         .await
         .map_err(database)?;
     for row in rows {
-        insert(connection, identity, row).await?;
+        let endpoint = |id: &Option<String>| {
+            id.as_ref()
+                .and_then(|id| endpoints.get(id))
+                .cloned()
+                .unwrap_or_default()
+        };
+        let (call, result) = (
+            endpoint(&row.call_message_id),
+            endpoint(&row.result_message_id),
+        );
+        insert(connection, identity, row, call, result).await?;
     }
     Ok(())
 }
@@ -98,6 +118,8 @@ async fn insert(
     connection: &mut PgConnection,
     identity: &Identity,
     row: ToolCall,
+    call: Endpoint,
+    result: Endpoint,
 ) -> Result<(), AppError> {
     let pairing = match row.pairing_status {
         PairingStatus::Paired => "paired",
@@ -119,8 +141,10 @@ async fn insert(
     sqlx::query("INSERT INTO mash.tool_activity
         (group_id,node_id,id,chat_id,turn_id,call_id,tool_name,tool_kind,call_message_id,
          result_message_id,status,duration_ms,started_at,completed_at,duration_source,
-         duration_message_id,pairing_status,duration_status,call_execution,result_execution)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::text::numeric,$13,$14,$15,$16,$17,$18,$19,$20)")
+         duration_message_id,pairing_status,duration_status,call_execution,result_execution,
+         call_created_at,call_turn_id,result_created_at,result_turn_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::text::numeric,$13,$14,$15,$16,$17,$18,$19,$20,
+               $21,$22,$23,$24)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(row.id).bind(row.chat_id)
         .bind(row.turn_id).bind(row.call_id).bind(row.tool_name).bind(row.tool_kind)
         .bind(row.call_message_id).bind(row.result_message_id).bind(row.status)
@@ -128,6 +152,7 @@ async fn insert(
         .bind(row.started_at).bind(row.completed_at).bind(origin)
         .bind(row.duration_message_id).bind(pairing).bind(duration)
         .bind(row.call_execution.map(Json)).bind(row.result_execution.map(Json))
+        .bind(call.0).bind(call.1).bind(result.0).bind(result.1)
         .execute(connection).await.map_err(database)?;
     Ok(())
 }

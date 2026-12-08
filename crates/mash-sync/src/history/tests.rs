@@ -410,3 +410,4 @@ async fn postgres_history_tool_activity_preserves_branches_and_exact_durations()
         .unwrap();
 }
 mod tool_duration_migration;
+mod tool_endpoint_migration;

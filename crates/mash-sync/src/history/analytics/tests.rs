@@ -69,6 +69,24 @@ pub(super) async fn fixture() -> (HistoryStore, Identity) {
     (store, identity)
 }
 
+/// Give hand-written tool rows what the write of their chat stores with them:
+/// each endpoint message's timestamp and turn.
+pub(super) async fn record_tool_endpoints(store: &HistoryStore, identity: &Identity) {
+    sqlx::query(
+        "UPDATE mash.tool_activity t SET
+            (call_created_at,call_turn_id)=(SELECT m.created_at,m.turn_id FROM mash.messages m
+                WHERE (m.group_id,m.node_id,m.id)=(t.group_id,t.node_id,t.call_message_id)),
+            (result_created_at,result_turn_id)=(SELECT m.created_at,m.turn_id FROM mash.messages m
+                WHERE (m.group_id,m.node_id,m.id)=(t.group_id,t.node_id,t.result_message_id))
+         WHERE t.group_id=$1 AND t.node_id=$2",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .execute(&store.pool)
+    .await
+    .unwrap();
+}
+
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_analytics_scopes_named_parameters_and_preserves_numbers() {
@@ -227,6 +245,7 @@ async fn postgres_analytics_typed_queries_and_tool_endpoint_scope() {
         .bind(sqlx::types::Json(serde_json::json!({"duration_ms":100,"duration_source":"provider"})))
         .bind(sqlx::types::Json(serde_json::json!({"duration_ms":200,"duration_source":"provider"})))
         .execute(&store.pool).await.unwrap();
+    record_tool_endpoints(&store, &identity).await;
     let turns = store
         .analyze(
             &identity,
@@ -329,6 +348,7 @@ async fn postgres_analytics_tool_membership_preserves_source_and_selected_turn()
             .bind(sqlx::types::Json(serde_json::json!({"duration_ms":100})))
             .bind(sqlx::types::Json(serde_json::json!({"duration_ms":duration})))
             .execute(&store.pool).await.unwrap();
+        record_tool_endpoints(&store, target).await;
     }
     let allowed = [identity.node_id.clone(), peer.node_id.clone()];
     let turns = store.analyze(&identity, &allowed, &query(
