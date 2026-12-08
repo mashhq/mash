@@ -18,7 +18,7 @@ fn request(index: bool, local_service: LocalService) -> InitRequest {
 #[test]
 fn init_starts_a_service_only_to_index_with_nothing_else_named() {
     assert!(starts_service(&request(true, LocalService::Start), false));
-    // A configured service is used as it is, running or not.
+    // A service configured elsewhere is used as it is, running or not.
     assert!(!starts_service(&request(true, LocalService::Start), true));
     // `--no-index` needs no service, and `--no-services` forbids one.
     assert!(!starts_service(&request(false, LocalService::Start), false));
@@ -116,4 +116,19 @@ mod starting {
         assert!(message.contains("then run `mash init` again"), "{message}");
         assert!(!silent.host.directory.exists());
     }
+}
+
+#[test]
+fn only_a_service_configured_elsewhere_keeps_init_from_starting_one() {
+    let at = |url: &str| SharedConfig {
+        api_url: url.into(),
+        ..crate::core::stack::default_connection()
+    };
+    let here = at("http://127.0.0.1:8788");
+    assert!(!elsewhere(None, None));
+    assert!(!elsewhere(None, Some(&here)));
+    // The configuration `init` wrote for the service on this computer.
+    assert!(!elsewhere(Some(&here), Some(&here)));
+    assert!(elsewhere(Some(&at("https://mash.example")), Some(&here)));
+    assert!(elsewhere(Some(&here), None));
 }
