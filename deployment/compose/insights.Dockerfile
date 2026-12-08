@@ -17,6 +17,9 @@ COPY --from=insights pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY --from=insights src ./src
 RUN uv sync --frozen --no-dev --no-editable
+# NumPy, SciPy, scikit-learn and the rest ship their own test suites inside
+# the installed package. Nothing here runs them.
+RUN find /opt/insights/lib -type d \( -name tests -o -name test \) -prune -exec rm -rf {} +
 
 # The same base image, so the environment's interpreter is where it expects.
 FROM python:3.12-slim-bookworm
