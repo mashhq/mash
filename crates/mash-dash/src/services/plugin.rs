@@ -149,6 +149,7 @@ async fn reinstall_here(
         force: false,
         agents: true,
         index: false,
+        local_service: core::LocalService::Leave,
         marketplace: core::MARKETPLACE.to_owned(),
         plan: None,
         join: None,

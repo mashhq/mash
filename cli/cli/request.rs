@@ -61,6 +61,7 @@ impl Cli {
                 force,
                 no_agents,
                 no_index,
+                no_services,
                 backfill_memory,
                 marketplace,
                 join,
@@ -73,6 +74,11 @@ impl Cli {
                     force,
                     agents: !no_agents,
                     index: !no_index,
+                    local_service: if no_services {
+                        crate::core::LocalService::Leave
+                    } else {
+                        crate::core::LocalService::Start
+                    },
                     marketplace,
                     plan: join
                         .as_ref()

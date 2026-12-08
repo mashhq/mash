@@ -96,7 +96,7 @@ async fn redeem_join(join: &crate::shared::join::Join, plan: &InitPlan) -> Resul
 pub(in crate::core) async fn preflight_with_join(
     paths: &Paths,
     init: &InitRequest,
-) -> Result<(), AppError> {
+) -> Result<Option<super::ServiceOutcome>, AppError> {
     if let Some(join) = &init.join {
         let server = init
             .plan
@@ -107,9 +107,9 @@ pub(in crate::core) async fn preflight_with_join(
             })?;
         check_join(paths, join, server).await?;
     }
-    super::preflight(paths, init).await?;
+    let service = super::preflight(paths, init).await?;
     if let (Some(join), Some(plan)) = (&init.join, &init.plan) {
         redeem_join(join, plan).await?;
     }
-    Ok(())
+    Ok(service)
 }

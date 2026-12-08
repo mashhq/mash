@@ -8,6 +8,7 @@ use super::*;
 mod antigravity;
 mod cursor;
 mod opencode;
+mod service;
 
 /// A home with Claude Code history and stand-in agent CLIs that log calls.
 fn fixture(registered: bool) -> (tempfile::TempDir, Vec<(&'static str, String)>) {

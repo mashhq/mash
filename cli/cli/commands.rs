@@ -9,9 +9,14 @@ use std::path::PathBuf;
 pub(super) enum Command {
     /// Set up Mash with a terminal wizard, or accept defaults with --yes.
     ///
-    /// Start the Mash service with Docker Compose, then connect with --join.
+    /// The one command for a new computer. When no Mash service is configured
+    /// and none runs here, setup starts one with Docker or Podman, as
+    /// `mash services start` does; the first start downloads about 0.6 GB of
+    /// images. --no-services never starts one, and --join connects to a
+    /// service running elsewhere instead.
     /// Setup checks the service before saving settings and connecting agents.
-    /// Use --no-index to save settings and connect agents before uploading history.
+    /// Use --no-index to save settings and connect agents before uploading
+    /// history; that needs no service and starts none.
     ///
     /// Agents are connected through their own CLIs, which edit their user
     /// settings: ~/.claude.json, ~/.claude/settings.json and ~/.claude/plugins
@@ -37,6 +42,10 @@ pub(super) enum Command {
         /// Save settings and connect agents, then upload history later with mash index.
         #[arg(long)]
         no_index: bool,
+        /// Never start the Mash service on this computer; fail when none is
+        /// configured or running. For scripts that must not start containers.
+        #[arg(long)]
+        no_services: bool,
         /// Explicitly backfill memory with this signed-in agent, codex or
         /// claude-code (last 3 days by default).
         #[arg(long, value_enum)]
