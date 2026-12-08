@@ -49,14 +49,15 @@ services:
     cpus: 2
     healthcheck:
       test:
-        - CMD
-        - bash
-        - -ec
+        # One string for the shell: Podman before 5.8 splits a check given as
+        # separate arguments at every space, which leaves a script that runs
+        # nothing and always reports healthy.
+        - CMD-SHELL
         - >-
-          exec 3<>/dev/tcp/127.0.0.1/6333;
-          printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3;
+          bash -ec 'exec 3<>/dev/tcp/127.0.0.1/6333;
+          printf "GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3;
           read -r status <&3;
-          [[ "$$status" == *' 200 '* ]]
+          case "$$status" in *" 200 "*) ;; *) exit 1 ;; esac'
       interval: 5s
       timeout: 3s
       retries: 30
@@ -76,14 +77,13 @@ services:
       test:
         # Asked without starting Python: an interpreter for each check cost a
         # third of a second of CPU, most of what the idle stack used.
-        - CMD
-        - bash
-        - -ec
+        # One string for the shell, as for Qdrant.
+        - CMD-SHELL
         - >-
-          exec 3<>/dev/tcp/127.0.0.1/8790;
-          printf 'GET /healthz HTTP/1.0\r\n\r\n' >&3;
+          bash -ec 'exec 3<>/dev/tcp/127.0.0.1/8790;
+          printf "GET /healthz HTTP/1.0\r\n\r\n" >&3;
           read -r status <&3;
-          [[ "$$status" == *' 200 '* ]]
+          case "$$status" in *" 200 "*) ;; *) exit 1 ;; esac'
       interval: 5s
       timeout: 4s
       retries: 30
