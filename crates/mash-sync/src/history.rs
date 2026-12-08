@@ -18,6 +18,7 @@ mod reading;
 mod records;
 mod rows;
 mod search;
+mod starting;
 mod tool_activity;
 mod transcript;
 mod turns;
@@ -137,9 +138,11 @@ impl HistoryStore {
         }
     }
 
-    /// Explicit startup migration. Health checks and ordinary reads use `ping`.
+    /// Explicit startup migration, after waiting a bounded time for a
+    /// database that is still starting. Health checks and ordinary reads use `ping`.
     pub async fn open(url: &str) -> Result<Self, AppError> {
         let options = connection_options(url)?;
+        starting::accepting(&options, starting::LIMIT).await?;
         let pool = PgPoolOptions::new()
             .max_connections(12)
             .acquire_timeout(Duration::from_secs(10))
