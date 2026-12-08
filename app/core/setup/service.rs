@@ -112,12 +112,20 @@ where
 }
 
 /// Whether `init` may start the service on this computer: only to index,
-/// only when asked to, and never beside a join string or a configured service.
-const fn starts_service(request: &InitRequest, configured: bool) -> bool {
+/// only when asked to, and never beside a join string or a configuration
+/// that names a service elsewhere.
+const fn starts_service(request: &InitRequest, elsewhere: bool) -> bool {
     request.index
         && matches!(request.local_service, LocalService::Start)
         && request.join.is_none()
-        && !configured
+        && !elsewhere
+}
+
+/// Whether the configuration names a service other than the one set up on
+/// this computer, which `init` must never start a second one beside.
+fn elsewhere(configured: Option<&SharedConfig>, local: Option<&SharedConfig>) -> bool {
+    configured
+        .is_some_and(|configured| local.is_none_or(|local| local.api_url != configured.api_url))
 }
 
 /// Verify the service before saving setup or connecting agents, starting the
@@ -152,7 +160,8 @@ pub(super) async fn preflight(
         error
     };
     let mut service = None;
-    let server = if starts_service(request, configured.is_some()) {
+    let local = local_service();
+    let server = if starts_service(request, elsewhere(configured.as_ref(), local.as_ref())) {
         // A runtime that is missing is found before anything is written. A
         // start that fails later leaves the service's own files, which the
         // next start reuses, and still no settings or agent connections.
@@ -171,7 +180,7 @@ pub(super) async fn preflight(
     } else {
         // A first setup with no connection uses the service `mash services
         // start` runs on this computer, as the saved configuration then will.
-        configured.or_else(local_service)
+        configured.or(local)
     };
     let checked = match server {
         Some(server) => crate::shared::freshness(&server).await.map(|_| ()),

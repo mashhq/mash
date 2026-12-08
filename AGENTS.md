@@ -74,10 +74,10 @@ does not start it again within an hour of a Core ML failure.
 `init` is first-run setup, the one command for a new computer: it writes configuration
 for detected histories, registers Mash with agent CLIs through their own commands, and
 indexes; it never downloads models. When it is about to index, no join string is given, the
-configuration names no service and none answers on this computer, it does what `services
+configuration names no service but the one on this computer and none answers here, it does what `services
 start` does first, interactively and with `--yes` alike: sets up or starts the service here,
 which downloads the service's images the first time. It checks for a container runtime
-before changing anything, never starts a service beside a configured one or with
+before changing anything, never starts a service beside one configured elsewhere or with
 `--no-index`, and `--no-services` forbids it. Only the terminal's `init` does this: the
 dashboard's setup page never starts containers or downloads anything, and shows the command
 instead. A terminal sees a start as four numbered steps read from Compose's `--progress json`

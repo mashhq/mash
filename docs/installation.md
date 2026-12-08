@@ -213,11 +213,11 @@ backfill. Runs without terminal input or terminal stderr are non-interactive
 too. The JSON result lists the selected provider folders.
 
 Without the wizard, `mash init` checks the service before changing anything.
-When the configuration names no service and none runs on this computer, it
-[starts one here](#start-the-mash-service) first, and the JSON result's
-`service` says whether it was `installed`, `upgraded`, `started` or
-`already_running`. A service the configuration names is used as it is: if it
-does not answer, `mash init` exits with connection guidance and leaves
+When the configuration names no service, or names the one set up on this
+computer, and none runs here, it [starts one here](#start-the-mash-service)
+first, and the JSON result's `service` says whether it was `installed`,
+`upgraded`, `started` or `already_running`. A service the configuration names
+elsewhere is used as it is: if it does not answer, `mash init` exits with connection guidance and leaves
 configuration and agent settings untouched.
 
 | Flag | Effect |
