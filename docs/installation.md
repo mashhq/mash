@@ -18,6 +18,12 @@ Install [Docker](https://docs.docker.com/get-started/get-docker/) or Podman
 with Compose, then run setup. On a computer with no Mash service it starts
 one before it does anything else.
 
+On Windows a container runtime is required, and both Docker Desktop and
+Podman run on WSL 2. If WSL 2 is not set up yet, turn it on once with
+`wsl --install` in an administrator PowerShell and restart when Windows asks;
+Mash does not do this step for you. The service has been run on Linux and
+macOS and has not yet been run on Windows.
+
 ```sh
 mash init
 ```
