@@ -18,6 +18,9 @@ The pinned database image supports Linux x86-64 and ARM64. Hypercore uses the
 source-available Timescale License, which permits self-hosted internal use
 without a license fee and places conditions on redistribution and hosted
 database services. [Timescale License](https://github.com/timescale/timescaledb/blob/main/tsl/LICENSE-TIMESCALE)
+Mash distributes TimescaleDB as part of the Mash service, on the licence's
+terms for a product built on it: the database's schema is Mash's to create and
+change, and you may not define, redefine or modify it except through Mash.
 
 A release's PostgreSQL image, `mash-postgres`, is Timescale's own image with
 only the TimescaleDB version Mash uses: the other releases it carries for
