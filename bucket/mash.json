@@ -1,16 +1,16 @@
 {
-    "version": "0.4.1",
+    "version": "0.4.2",
     "description": "Search past coding-agent chats from your browser, terminal, or agents",
     "homepage": "https://github.com/mashhq/mash",
     "license": "MIT OR Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/mashhq/mash/releases/download/v0.4.1/mash-x86_64-pc-windows-msvc.zip",
-            "hash": "86fa48e58b03dcf66d25caaa1eef73953971bf99a5d2e24b4023e5f753805874"
+            "url": "https://github.com/mashhq/mash/releases/download/v0.4.2/mash-x86_64-pc-windows-msvc.zip",
+            "hash": "bd89847563d84bc64f4dfe1f2513cbca334fe0515302688c9a4bf3fa5aa76fc0"
         },
         "arm64": {
-            "url": "https://github.com/mashhq/mash/releases/download/v0.4.1/mash-aarch64-pc-windows-msvc.zip",
-            "hash": "353a6ebdd09c77296b70316a3a5eecd31eda929b708b12d8227bf0f2f22b9d39"
+            "url": "https://github.com/mashhq/mash/releases/download/v0.4.2/mash-aarch64-pc-windows-msvc.zip",
+            "hash": "14b509c8d3841844642b3960fdeb7f23b9abb882250f3d41a03959eea3fd9ae5"
         }
     },
     "bin": ["mash.exe", "mash-server.exe"],
