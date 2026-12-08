@@ -281,3 +281,11 @@ To fix a guide, improve a translation, or send a code change, see [Contributing]
 
 Mash is licensed under either the [MIT licence](LICENSE-MIT) or the
 [Apache License 2.0](LICENSE-APACHE), at your option.
+
+The Mash service keeps history in PostgreSQL with TimescaleDB. The TimescaleDB
+modules that the service's database image includes are not covered by Mash's
+licences: your use of them is subject to the
+[Timescale License](https://github.com/timescale/timescaledb/blob/main/tsl/LICENSE-TIMESCALE).
+Mash creates and manages that database's schema. You may not define, redefine
+or modify the schema or other structural aspects of its database objects
+except through Mash.
