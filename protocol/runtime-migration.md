@@ -41,6 +41,29 @@ new vocabulary, rollback of a failed attempt, unchanged history and tool rows,
 `MSH01` on a retained marker-20 connection and a guarded write by the current
 build.
 
+Schema 21 to 22 (`22_tool_endpoint_times.sql`) is again
+`RuntimeMigrationViewUpdate` with no configuration of its own. After the same
+first lock on machines it adds four nullable columns to `mash.tool_activity`
+(each row's call and result message timestamp and turn), fills them for the
+rows already stored with one `UPDATE` joined to `mash.messages`, replaces the
+`mash_analytics_v1.tool_calls` view to expose them and installs the literal-22
+guard, all in that transaction. The fill corresponds to the backfill inside
+`PrepareMigration` of the schema-18 configuration, on a table the statement
+guard does not cover: writers are drained by the machines lock before it runs
+and admitted after it commits, so no writer sees a row without its columns and
+no interleaving is added. The current writer stores the four values with each
+tool row it derives, inside the existing chat transaction, where the row was
+already deleted and rewritten whenever its chat's messages changed. Ordering,
+admission, the guard and what a commit publishes are unchanged, so the model
+is unchanged. A schema-21 build cannot write after the migration (`MSH01`), so
+it cannot store a row without them.
+`postgres_tool_endpoint_migration_fills_stored_rows_and_fences_schema21_writers`
+in `history/tests/tool_endpoint_migration.rs` checks rollback of a failed
+attempt, unchanged history and earlier tool columns, the filled values against
+the chat's messages, the replaced view, `MSH01` on a retained marker-21
+connection, a guarded write by the current build that stores the same values,
+and a repeated start.
+
 ## Source mapping
 
 Paths beginning `history` are relative to `crates/mash-sync/src/`.
@@ -52,7 +75,7 @@ Paths beginning `history` are relative to `crates/mash-sync/src/`.
 | `AcquireTable` | `SELECT ... FROM mash.machines ... FOR UPDATE` acquires the machine-table lock before machine-row admission. |
 | `Admit` | The same query obtains the machine row lock. Its transaction retains the table and row locks. |
 | `Stage` | Earlier writes within a canonical mutation remain transaction-local. A memory or receipt operation can touch other relations before its final guarded machine update. |
-| `GuardedStatement` | `mash.require_current_writer` compares the session marker with the installed build's literal schema. Migration 18 installs `18`. Migrations 19, 20 and 21 replace it with their own versions. Its statement triggers cover INSERT, UPDATE, DELETE and TRUNCATE on machines, chats and messages. A mismatch raises `MSH01`. |
+| `GuardedStatement` | `mash.require_current_writer` compares the session marker with the installed build's literal schema. Migration 18 installs `18`. Migrations 19 to 22 replace it with their own versions. Its statement triggers cover INSERT, UPDATE, DELETE and TRUNCATE on machines, chats and messages. A mismatch raises `MSH01`. |
 | `Commit` | The native transaction commits canonical changes, applicable receipts and revisions together. Schema-17 writers have no projection. Schema-18 and schema-19 writers maintain it in that same transaction. |
 | `Rollback` | A database error, cancellation or connection closure discards uncommitted changes and releases its locks. |
 | `RequestMigration`, `AcquireMigration` | The first statements of `18_message_analytics.sql` and `19_analytics_payload_lookup.sql` request `EXCLUSIVE` on machines and wait for existing conflicting holders. |

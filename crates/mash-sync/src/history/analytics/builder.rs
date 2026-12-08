@@ -16,6 +16,8 @@ mod measures;
 #[cfg(test)]
 mod postgres_tests;
 #[cfg(test)]
+mod reshape_tests;
+#[cfg(test)]
 mod session_tests;
 mod sessions;
 #[cfg(test)]

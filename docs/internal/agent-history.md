@@ -93,10 +93,23 @@ calls stay unknown unless the agent recorded a runtime.
 The estimate is computed in two places that must agree: the write-time
 derivation (`mash_silver::tool_activity`, stored in `mash.tool_activity`) and
 the analytical reader (`history/analytics/tools.sql`), which recomputes it from
-the selected messages. The reader therefore reports derived durations and
-starts for rows stored before schema 21 without rewriting them, and reports a
-duration only while both messages are in the selection. The stored columns of
-such a row change the next time its chat is written or imported.
+the call and result messages that are in the selection. The reader therefore
+reports derived durations and starts for rows stored before schema 21 without
+rewriting them, and reports a duration only while both messages are in the
+selection. The stored columns of such a row change the next time its chat is
+written or imported.
+
+The reader does not read those messages. Each tool row stores its call
+message's and its result message's timestamp and turn (`call_created_at`,
+`call_turn_id`, `result_created_at`, `result_turn_id`), which is what decides
+whether that endpoint is inside a time window or a turn selection. They are
+written with the row, in the transaction that writes its chat, and an endpoint
+is always a message of the row's own chat. Schema 22 added them and filled
+every stored row once, in its migration. A message's timestamp or turn changes
+only when its chat is rewritten, which rewrites the chat's tool rows too.
+Before schema 22 the reader joined every tool row to the selected messages
+twice to learn the same facts, which was most of the cost of a tool query over
+a long history.
 
 A tool row's `turn_id` is the turn of its calling message, or of that
 message's nearest ancestor in a turn, since a message without dialogue is in

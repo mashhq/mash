@@ -182,7 +182,14 @@ pub(super) async fn finish_chat(
     fingerprint: &str,
 ) -> Result<(), AppError> {
     super::turns::derive(connection, identity, &chat.id).await?;
-    super::tool_activity::derive(connection, identity, &chat.id, chat.provider).await?;
+    // Boxed to keep the tool derivation's state out of every writer's future.
+    Box::pin(super::tool_activity::derive(
+        connection,
+        identity,
+        &chat.id,
+        chat.provider,
+    ))
+    .await?;
     sqlx::query(include_str!("writing_analytics.sql"))
         .bind(&identity.group_id)
         .bind(&identity.node_id)
