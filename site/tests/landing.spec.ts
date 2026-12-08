@@ -308,8 +308,10 @@ test("the quick start offers a prompt that hands setup to a coding agent", async
   expect(instructions).toContain("unless the person asked you to run their");
   expect(instructions).toContain("Start or connect the Mash service");
   expect(instructions).toContain("Docker or Podman with Compose");
+  // Setup is one command: it starts the service when none is configured.
+  expect(instructions).toContain("`mash init` in step 4 starts the service on this computer");
   expect(instructions).toContain(
-    "Check Compose health on its host and `mash status` on the client",
+    "check Compose health on its host and\n`mash status` on the client",
   );
   expect(instructions).toMatch(
     /Resolve any\s+connection, authorization or schema error before starting native ingestion/,

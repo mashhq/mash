@@ -77,6 +77,11 @@ if [ "$*" = 'services start --help' ]; then
     [ "${TEST_INSTALL_BEFORE_START:-0}" = 1 ] && exit 2
     exit 0
 fi
+# A release whose `mash init` starts the service lists `--no-services`.
+if [ "$*" = 'init --help' ]; then
+    [ "${TEST_INSTALL_BEFORE_ONE_COMMAND:-0}" = 1 ] || echo '      --no-services'
+    exit 0
+fi
 printf '%s\n' "$*" >> "$TEST_INSTALL_STEPS"
 case "$*" in
     'services start' | 'qdrant install')
@@ -106,6 +111,23 @@ grep -q -- '--setup needs an interactive terminal' "$scratch/output"
 grep -Fxq 'cli fixture' "$destination/mash"
 [[ ! -e $TEST_INSTALL_STEPS ]]
 
+# Setup is one command: `mash init` starts the service itself.
+printf 'fixture consent\n' | script -eqc 'cat "$TEST_INSTALL_SCRIPT" | sh -s -- --setup' /dev/null >"$scratch/output"
+diff -u <(printf 'init\n') "$TEST_INSTALL_STEPS"
+grep -q 'Review the histories' "$scratch/output"
+tr -d '\r' <"$scratch/output" | grep -Fq 'It starts the Mash service first.'
+: > "$TEST_INSTALL_STEPS"
+sh "$repository/install.sh" >"$scratch/output"
+[[ ! -s $TEST_INSTALL_STEPS ]]
+grep -Fxq 'Set Mash up with one command. It starts the Mash service, which needs Docker or Podman, then asks which chats to index.' "$scratch/output"
+grep -Fxq "  $expected init" "$scratch/output"
+grep -Fxq "  $expected dash" "$scratch/output"
+if grep -Fq 'services start' "$scratch/output"; then
+    echo 'A release that needs one command was told to run two.' >&2; exit 1
+fi
+
+# A 0.4 release whose `mash init` does not start the service has it started first.
+export TEST_INSTALL_BEFORE_ONE_COMMAND=1
 printf 'fixture consent\n' | script -eqc 'cat "$TEST_INSTALL_SCRIPT" | sh -s -- --setup' /dev/null >"$scratch/output"
 diff -u <(printf 'services start\ninit\n') "$TEST_INSTALL_STEPS"
 grep -q 'Review the histories' "$scratch/output"
@@ -124,6 +146,7 @@ grep -q 'search service failure fixture' "$scratch/output"
 grep -Fq 'Mash is installed.' "$scratch/output"
 grep -Fq 'https://getmash.io/installation/#start-the-mash-service' "$scratch/output"
 tr -d '\r' <"$scratch/output" | grep -Fxq "  $expected init"
+unset TEST_INSTALL_BEFORE_ONE_COMMAND
 
 : > "$TEST_INSTALL_STEPS"
 sh "$repository/install.sh" --dashboard >"$scratch/output" 2>&1
@@ -147,7 +170,7 @@ TEST_INSTALL_BEFORE_START=1 sh "$repository/install.sh" --dashboard >"$scratch/o
 diff -u <(printf 'qdrant install\ndash\n') "$TEST_INSTALL_STEPS"
 grep -Fxq 'Preparing the local search service (Qdrant).' "$scratch/output"
 : > "$TEST_INSTALL_STEPS"
-sh "$repository/install.sh" >"$scratch/output"
+TEST_INSTALL_BEFORE_ONE_COMMAND=1 sh "$repository/install.sh" >"$scratch/output"
 grep -Fxq "  $expected services start" "$scratch/output"
 
 setup_status=0

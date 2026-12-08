@@ -81,7 +81,7 @@ test("the quick start goes from setup to a first chat and links to package insta
   await expect(guide.getByRole("link", { name: "Preview removal", exact: true })).toBeVisible();
   await page.goBack();
   await guide
-    .getByRole("link", { name: "start the service and finish setup", exact: true })
+    .getByRole("link", { name: "it starts the service and finishes setup", exact: true })
     .click();
   await expect(page).toHaveURL("/installation/#start-the-mash-service");
   await expect(guide.getByRole("heading", { name: "Set up in a terminal" })).toBeVisible();
@@ -98,7 +98,7 @@ test("the quick start goes from setup to a first chat and links to package insta
   await expect(page).toHaveURL("/install-methods/#install-with-a-package-manager");
   await expect(page.locator("#install-with-a-package-manager")).toBeAttached();
   await guide
-    .getByRole("link", { name: "start the Mash service and finish setup", exact: true })
+    .getByRole("link", { name: "starts the Mash service and finishes setup", exact: true })
     .click();
   await expect(page).toHaveURL("/installation/#start-the-mash-service");
   await expect(guide.getByRole("link", { name: "Run the Mash service" })).toBeVisible();

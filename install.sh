@@ -97,18 +97,25 @@ case ":$PATH:" in
   *) echo "Add $directory to your PATH." ;;
 esac
 quoted_mash=$(printf '%s' "$mash" | sed "s/'/'\\\\''/g")
-# Releases before 0.4 have no `mash services start`: they keep history on this computer
-# and need only the search service their own `mash qdrant install` sets up.
+# `mash init` starts the Mash service itself in releases that have its
+# `--no-services` option. Earlier 0.4 releases need `mash services start` first, and
+# releases before 0.4 have neither: they keep history on this computer and
+# need only the search service their own `mash qdrant install` sets up.
+one_command=false
 if "$mash" services start --help >/dev/null 2>&1; then
   service='services start'
   preparing='Starting the Mash service. It needs Docker or Podman, and the first start downloads its images.'
   guide='https://getmash.io/installation/#start-the-mash-service'
+  if "$mash" init --help 2>/dev/null | grep -q -- '--no-services'; then
+    one_command=true
+  fi
 else
   service='qdrant install'
   preparing='Preparing the local search service (Qdrant).'
   guide='https://getmash.io/troubleshooting/#qdrant-connection-failed'
 fi
-if [ "$mode" != install ]; then
+# The dashboard never starts the service, so the installer does before it.
+if [ "$mode" = dash ] || { [ "$mode" = init ] && [ "$one_command" = false ]; }; then
   echo "$preparing"
   # shellcheck disable=SC2086 # the service command is two words, each its own argument
   "$mash" $service </dev/null >/dev/null || {
@@ -130,7 +137,14 @@ if [ "$mode" = dash ]; then
 fi
 echo 'The setup wizard lets you choose which coding agents can search your chats.'
 if [ "$mode" = init ]; then
+  if [ "$one_command" = true ]; then
+    echo 'It starts the Mash service first. That needs Docker or Podman, and the first start downloads its images.'
+  fi
   "$mash" init <&3 3<&-
+  echo 'After setup, start the browser dashboard and open the address it prints.'
+elif [ "$one_command" = true ]; then
+  echo 'Set Mash up with one command. It starts the Mash service, which needs Docker or Podman, then asks which chats to index.'
+  printf "  '%s' init\n" "$quoted_mash"
   echo 'After setup, start the browser dashboard and open the address it prints.'
 else
   echo 'For a new setup on this computer, start the service first.'
