@@ -85,6 +85,11 @@ class ComposeContract(unittest.TestCase):
             self.assertTrue(service["healthcheck"]["test"])
             self.assertTrue(any(v["type"] == "volume" for v in service["volumes"]))
             self.assertFalse(service.get("tmpfs"))
+        # PostgreSQL's parallel queries need more shared memory than a
+        # container's 64 MB default; see compose.yaml.
+        self.assertEqual(
+            int(self.model["services"]["postgres"]["shm_size"]), 512 * 1024**2
+        )
         self.assertEqual(
             set(self.model["volumes"]), {"postgres", "qdrant", "mash", "insights"}
         )
