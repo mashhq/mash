@@ -86,9 +86,10 @@ in one searchable place, and an agent that remembers your decisions.
 
 Mash keeps your history in a service that runs in containers on your own
 computer, so install [Docker](https://docs.docker.com/get-started/get-docker/)
-or Podman with Compose first. Setup starts the service for you: the install
-command below does, and so does the one command you run after installing with
-a package manager:
+or Podman with Compose first (on Windows both need
+[WSL 2](docs/installation.md#start-the-mash-service)). Setup starts the
+service for you: the install command below does, and so does the one command
+you run after installing with a package manager:
 
 ```bash
 mash init

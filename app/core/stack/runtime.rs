@@ -9,7 +9,7 @@ use std::{ffi::OsString, path::PathBuf, time::Duration};
 const INSTALL_DOCKER: &str = if cfg!(target_os = "macos") {
     "Install Docker Desktop with `brew install --cask docker` or from https://docs.docker.com/desktop/, and open it once."
 } else if cfg!(windows) {
-    "Install Docker Desktop with `winget install Docker.DockerDesktop` or from https://docs.docker.com/desktop/, and open it once."
+    "Install Docker Desktop with `winget install Docker.DockerDesktop` or from https://docs.docker.com/desktop/, and open it once. It runs on WSL 2: if that is not set up, run `wsl --install` in an administrator PowerShell first and restart when Windows asks."
 } else {
     "Install Docker Engine with its Compose plugin: https://docs.docker.com/engine/install/"
 };
