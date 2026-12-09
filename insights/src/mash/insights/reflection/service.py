@@ -8,13 +8,20 @@ from pathlib import Path
 from ..errors import AnalyticsError
 from ..reports.reflections import ReflectionStore, SavedReflection
 from . import context, history, writeup
-from .models import ReflectionContext, ReflectionRequest, ReflectionResult
+from .models import (
+    ReflectionContext,
+    ReflectionRequest,
+    ReflectionResult,
+    StaleReason,
+)
 
 
 def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionResult:
     """Facts always; the saved writeup with its state when storage is configured.
 
-    Saving validates the writeup against the history sent with the request and
+    A stale writeup is still returned, marked stale with its reason; one whose
+    cited history was forgotten loses those citations, also on disk. Saving
+    validates the writeup against the history sent with the request and
     replaces the period's previous writeup.
     """
     period_history = history.read(request.dataset, request.period)
@@ -43,22 +50,14 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
     if saved is None:
         return ReflectionResult(context=facts, writeup=None, writeup_state="none")
     if not writeup.still_cited(saved.writeup, period_history):
-        store.delete(nodes, request.period)
-        return ReflectionResult(
-            context=facts,
-            writeup=None,
-            writeup_state="stale",
-            stale_reason="cited_history_removed",
-            saved_at=saved.saved_at,
+        # Forgotten words leave the stored copy now; the rest is shown as stale.
+        saved = saved.model_copy(
+            update={"writeup": writeup.without_forgotten(saved.writeup, period_history)}
         )
+        store.save(saved)
+        return served(facts, saved, period_history, "cited_history_removed")
     if saved.history_fingerprint != facts.history_fingerprint:
-        return ReflectionResult(
-            context=facts,
-            writeup=None,
-            writeup_state="stale",
-            stale_reason="history_changed",
-            saved_at=saved.saved_at,
-        )
+        return served(facts, saved, period_history, "history_changed")
     return served(facts, saved, period_history)
 
 
@@ -66,10 +65,13 @@ def served(
     facts: ReflectionContext,
     saved: SavedReflection,
     period_history: history.PeriodHistory,
+    stale_reason: StaleReason | None = None,
 ) -> ReflectionResult:
+    """The writeup with shares of the current history; stale ones are still shown."""
     return ReflectionResult(
         context=facts,
         writeup=writeup.with_shares(saved.writeup, period_history),
-        writeup_state="current",
+        writeup_state="current" if stale_reason is None else "stale",
+        stale_reason=stale_reason,
         saved_at=saved.saved_at,
     )

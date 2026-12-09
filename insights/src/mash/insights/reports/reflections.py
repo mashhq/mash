@@ -1,9 +1,10 @@
 """Saved reflection writeups: the one copy of a reflection Mash keeps.
 
 A writeup is kept beside the group's saved reports, one file per machine
-selection and period, and replaced when a new one is saved. It is served only
-while the period's history is unchanged; a writeup whose cited history has been
-forgotten is deleted when next read, so forgotten words do not linger here.
+selection and period, and replaced when a new one is saved. It is served as
+current while the period's history is unchanged and as stale after; quotes and
+chats it cites that have been forgotten are removed from it when next read, so
+forgotten words do not linger here.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from pydantic import ValidationError
 from ..errors import AnalyticsError
 from ..models import Record
 from ..reflection.models import Period, ReflectionWriteup
-from .store import sync_directory, write_atomically
+from .store import write_atomically
 
 MAX_REFLECTION_BYTES = 2 * 1024 * 1024
 MAX_REFLECTIONS = 1000
@@ -92,8 +93,3 @@ class ReflectionStore:
             ):
                 raise AnalyticsError("reflection_limit", "Too many saved reflections.")
             write_atomically(self.directory, path, raw)
-
-    def delete(self, nodes: list[str] | None, period: Period) -> None:
-        with self.lock:
-            self._path(nodes, period).unlink(missing_ok=True)
-            sync_directory(self.directory)
