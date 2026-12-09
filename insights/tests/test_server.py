@@ -6,6 +6,14 @@ import orjson
 import pytest
 
 from mash.insights import server as worker
+from mash.insights.analysis.models import (
+    AnalysisOptions,
+    AnalysisRequest,
+    EmbeddingBatch,
+    EmbeddingVector,
+)
+from mash.insights.analysis.selection import prepare
+from mash.insights.models import Chat, Dataset, Message, Source, Turn
 
 REPORTS = "a" * 64
 
@@ -123,6 +131,101 @@ def test_a_request_past_its_deadline_is_stopped(served, monkeypatch):
     status, body = post(served, {"operation": "schema"}, timeout_ms="200")
     assert status == 200
     assert body["error"]["code"] == "deadline"
+
+
+THEMES = [
+    "apple orchard fruit picking harvest tree",
+    "apple fruit orchard harvest tree growing",
+    "orange fruit orchard citrus harvest picking",
+    "database query sqlite transaction index table",
+    "database sqlite query table index joins",
+    "database sql transaction table query rows",
+    "jazz piano music rhythm concert song",
+    "jazz music piano melody song concert",
+    "music piano jazz rhythm melody instrument",
+]
+
+
+def clustering_request(controls: dict, group_count: int | str) -> dict:
+    """A made-up corpus in three themes, with one embedding axis per theme."""
+    dataset = Dataset(
+        source_revision="server-fixture",
+        sources=[
+            Source(
+                id="laptop",
+                node="Laptop",
+                revision=1,
+                record_revision="r1",
+                schema_version=68,
+                coverage="complete",
+            )
+        ],
+        chats=[
+            Chat(source_id="laptop", id=str(index), agent="codex", project="test")
+            for index in range(len(THEMES))
+        ],
+        turns=[
+            Turn(
+                source_id="laptop",
+                id=str(index),
+                chat_id=str(index),
+                boundary="start",
+                closed=True,
+            )
+            for index in range(len(THEMES))
+        ],
+        messages=[
+            Message(
+                source_id="laptop",
+                id=str(index),
+                chat_id=str(index),
+                turn_id=str(index),
+                ordinal=0,
+                role="user",
+                content=text,
+                created_at=1735689600000 + index * 86400000,
+            )
+            for index, text in enumerate(THEMES)
+        ],
+    )
+    options = AnalysisOptions.model_validate(
+        {"action": "clusters", "group_count": group_count, "controls": controls}
+    )
+    batch = EmbeddingBatch(
+        recipe="test-semantic-v1",
+        device="cpu",
+        model="test",
+        dimensions=3,
+        vectors=[
+            EmbeddingVector(
+                fingerprint=unit.fingerprint,
+                values=[float(int(unit.ref.chat_id) // 3 == axis) for axis in range(3)],
+            )
+            for unit in prepare(dataset, options).units
+        ],
+    )
+    return AnalysisRequest(
+        operation="analysis", dataset=dataset, request=options, embedding_batch=batch
+    ).model_dump(mode="json")
+
+
+@pytest.mark.parametrize(
+    ("controls", "group_count"),
+    [
+        # UMAP reduction, HDBSCAN and a UMAP map: Numba's parallel kernels.
+        ({"cluster_algorithm": "semantic", "projection": "umap"}, "auto"),
+        # k-means: scikit-learn's OpenMP.
+        ({"cluster_algorithm": "kmeans", "projection": "pca"}, 3),
+    ],
+)
+def test_clustering_runs_in_a_worker_forked_from_the_warm_parent(
+    served, controls, group_count
+):
+    # GNU OpenMP started in the fork server used to terminate the worker.
+    status, body = post(served, clustering_request(controls, group_count))
+    assert status == 200
+    assert body["ok"], body
+    assert len(body["result"]["membership"]) == len(THEMES)
 
 
 TOKEN = "f" * 64

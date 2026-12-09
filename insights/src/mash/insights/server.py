@@ -3,8 +3,9 @@
 A Mash server forwards a client's request here when that client has no local
 ``mash-insights``. The contract is the one-request process protocol unchanged:
 the body is the request, the answer is its success or failure envelope. Each
-request runs in a worker process forked from a warm parent that has already
-imported the numerical libraries, so it starts quickly, can be stopped at its
+request runs in a worker process forked from a warm parent, started with the
+server, that has already imported the numerical libraries and compiled the
+clustering kernels. So a request starts quickly, can be stopped at its
 deadline, and returns its memory when it ends.
 
 The server authenticates the machine and names the group whose saved reports
@@ -22,6 +23,7 @@ import tempfile
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from multiprocessing import forkserver
 from multiprocessing.connection import Connection
 from pathlib import Path
 from typing import cast
@@ -49,6 +51,7 @@ PRELOAD = [
     "umap",
     "altair",
     "vl_convert",
+    "mash.insights.warm",
 ]
 
 
@@ -72,9 +75,18 @@ class Worker:
 
     def __init__(self, reports_root: Path) -> None:
         self.reports_root = reports_root
+        # Importing UMAP starts Numba's threading layer in the fork server, and
+        # the fork server takes this environment when it starts. Without TBB,
+        # Numba's default is GNU OpenMP, which terminates a forked worker at its
+        # first parallel kernel; "forksafe" is TBB or else Numba's workqueue.
+        os.environ["NUMBA_THREADING_LAYER"] = "forksafe"
         self.context = multiprocessing.get_context("forkserver")
         self.context.set_forkserver_preload(PRELOAD)
         self.capacity = threading.BoundedSemaphore(CONCURRENT)
+
+    def start(self) -> None:
+        """Start the fork server now, so its preloads are ready for requests."""
+        forkserver.ensure_running()
 
     def run(self, request: Path, reports: str, timeout_ms: int) -> bytes:
         if not self.capacity.acquire(timeout=QUEUE_SECONDS):
@@ -203,6 +215,7 @@ class Server(ThreadingHTTPServer):
         super().__init__(address, Handler)
         self.token = token.encode() if token else None
         self.worker = Worker(reports_root)
+        self.worker.start()
         self.spool = reports_root / ".spool"
         self.spool.mkdir(parents=True, exist_ok=True)
 
