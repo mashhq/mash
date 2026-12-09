@@ -170,22 +170,31 @@ class ReportStore:
             raise AnalyticsError(
                 "report_limit", "The report exceeds the saved-result size limit."
             )
-        descriptor, name = tempfile.mkstemp(prefix=".report-", dir=self.directory)
-        temporary = Path(name)
-        try:
-            with os.fdopen(descriptor, "wb") as handle:
-                handle.write(raw)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, self._path(report.id))
-            self._sync_directory()
-        finally:
-            temporary.unlink(missing_ok=True)
+        write_atomically(self.directory, self._path(report.id), raw)
 
     def _sync_directory(self) -> None:
-        if os.name == "posix":
-            descriptor = os.open(self.directory, os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(descriptor)
-            finally:
-                os.close(descriptor)
+        sync_directory(self.directory)
+
+
+def write_atomically(directory: Path, path: Path, raw: bytes) -> None:
+    """Replace ``path`` with ``raw`` so a reader sees the old file or the new one."""
+    descriptor, name = tempfile.mkstemp(prefix=".report-", dir=directory)
+    temporary = Path(name)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        sync_directory(directory)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def sync_directory(directory: Path) -> None:
+    if os.name == "posix":
+        descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)

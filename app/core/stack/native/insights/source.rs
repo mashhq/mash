@@ -183,6 +183,38 @@ pub(super) const FILES: &[(&str, &str)] = &[
         include_str!("../../../../../insights/src/mash/insights/protocol.py"),
     ),
     (
+        "src/mash/insights/reflection/__init__.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/__init__.py"),
+    ),
+    (
+        "src/mash/insights/reflection/context.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/context.py"),
+    ),
+    (
+        "src/mash/insights/reflection/history.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/history.py"),
+    ),
+    (
+        "src/mash/insights/reflection/models.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/models.py"),
+    ),
+    (
+        "src/mash/insights/reflection/repeats.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/repeats.py"),
+    ),
+    (
+        "src/mash/insights/reflection/sample.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/sample.py"),
+    ),
+    (
+        "src/mash/insights/reflection/service.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/service.py"),
+    ),
+    (
+        "src/mash/insights/reflection/writeup.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/writeup.py"),
+    ),
+    (
         "src/mash/insights/regions.py",
         include_str!("../../../../../insights/src/mash/insights/regions.py"),
     ),
@@ -197,6 +229,10 @@ pub(super) const FILES: &[(&str, &str)] = &[
     (
         "src/mash/insights/reports/models.py",
         include_str!("../../../../../insights/src/mash/insights/reports/models.py"),
+    ),
+    (
+        "src/mash/insights/reports/reflections.py",
+        include_str!("../../../../../insights/src/mash/insights/reports/reflections.py"),
     ),
     (
         "src/mash/insights/reports/service.py",

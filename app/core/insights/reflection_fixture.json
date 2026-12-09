@@ -1,0 +1,327 @@
+{
+  "ok": true,
+  "result": {
+    "kind": "reflection_result",
+    "context": {
+      "kind": "reflection_context",
+      "format_version": 1,
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "source_revision": "revision-1",
+      "history_fingerprint": "7124cc09be394fe228833e7ee2dc4f52472e19df2f8e86998963b033b60786ea",
+      "coverage": {
+        "sources": [
+          {
+            "id": "s-laptop",
+            "node": "laptop",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          },
+          {
+            "id": "s-desk",
+            "node": "workstation",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats_in_period": 2,
+        "chats_listed": 2,
+        "subagent_chats_excluded": 1,
+        "undated_messages": 1,
+        "messages_read": 8,
+        "sample_messages": 7
+      },
+      "read": {
+        "chats": 2,
+        "agents": [
+          "claude-code",
+          "codex"
+        ],
+        "machines": [
+          "laptop",
+          "workstation"
+        ]
+      },
+      "numbers": {
+        "busiest_weekday": "tuesday",
+        "peak_hour": 16,
+        "days_active": 3,
+        "days_in_period": 30,
+        "prompts": 4,
+        "automated_messages_excluded": 0
+      },
+      "repositories": [
+        {
+          "name": "billing-api",
+          "share": 0.75,
+          "chats": 1,
+          "prompts": 3
+        },
+        {
+          "name": "web-app",
+          "share": 0.25,
+          "chats": 1,
+          "prompts": 1
+        }
+      ],
+      "agents": [
+        {
+          "agent": "claude-code",
+          "share": 0.75,
+          "chats": 1,
+          "prompts": 3
+        },
+        {
+          "agent": "codex",
+          "share": 0.25,
+          "chats": 1,
+          "prompts": 1
+        }
+      ],
+      "machines": [
+        {
+          "node": "laptop",
+          "share": 0.75,
+          "chats": 1,
+          "prompts": 3
+        },
+        {
+          "node": "workstation",
+          "share": 0.25,
+          "chats": 1,
+          "prompts": 1
+        }
+      ],
+      "chats": [
+        {
+          "ref": {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          },
+          "title": "Fix invoice rounding",
+          "first_prompt": "Round invoices half-even please",
+          "repository": "billing-api",
+          "agent": "claude-code",
+          "machine": "laptop",
+          "prompts": 3,
+          "started_at": "2026-11-03T16:00:00-05:00",
+          "cluster": null
+        },
+        {
+          "ref": {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          "title": "web",
+          "first_prompt": "Make the header sticky",
+          "repository": "web-app",
+          "agent": "codex",
+          "machine": "workstation",
+          "prompts": 1,
+          "started_at": "2026-11-10T01:30:00-05:00",
+          "cluster": null
+        }
+      ],
+      "repeated_instructions": [],
+      "repeated_commands": [],
+      "interruptions": {
+        "count": 1,
+        "chats": 1
+      },
+      "late_sessions": {
+        "after_hour": 0,
+        "before_hour": 5,
+        "sessions": 1,
+        "top_repository": "web-app"
+      },
+      "sample": [
+        {
+          "ref": {
+            "source_id": "s-laptop",
+            "chat_id": "billing",
+            "message_id": "billing-m0"
+          },
+          "role": "user",
+          "text": "Round invoices half-even please",
+          "truncated": false
+        },
+        {
+          "ref": {
+            "source_id": "s-laptop",
+            "chat_id": "billing",
+            "message_id": "billing-m1"
+          },
+          "role": "assistant",
+          "text": "Done: rounding now uses half-even.",
+          "truncated": false
+        },
+        {
+          "ref": {
+            "source_id": "s-desk",
+            "chat_id": "web",
+            "message_id": "web-m0"
+          },
+          "role": "user",
+          "text": "Make the header sticky",
+          "truncated": false
+        },
+        {
+          "ref": {
+            "source_id": "s-desk",
+            "chat_id": "web",
+            "message_id": "web-m1"
+          },
+          "role": "assistant",
+          "text": "The header is sticky.",
+          "truncated": false
+        },
+        {
+          "ref": {
+            "source_id": "s-laptop",
+            "chat_id": "billing",
+            "message_id": "billing-m2"
+          },
+          "role": "user",
+          "text": "Now add a regression test",
+          "truncated": false
+        },
+        {
+          "ref": {
+            "source_id": "s-laptop",
+            "chat_id": "billing",
+            "message_id": "billing-m3"
+          },
+          "role": "assistant",
+          "text": "Added the regression test.",
+          "truncated": false
+        },
+        {
+          "ref": {
+            "source_id": "s-laptop",
+            "chat_id": "billing",
+            "message_id": "billing-m4"
+          },
+          "role": "user",
+          "text": "Ship it",
+          "truncated": false
+        }
+      ]
+    },
+    "writeup": {
+      "kind": "reflection",
+      "format_version": 1,
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "source_revision": "revision-1",
+      "generated_by": {
+        "via": "agent",
+        "agent": "claude-code",
+        "model": null
+      },
+      "generated_at": "2026-12-02T10:00:00Z",
+      "headline": "A month of billing fixes",
+      "summary": "Mostly invoices, some front end.",
+      "topics": [
+        {
+          "name": "Invoices",
+          "description": "Rounding.",
+          "chats": [
+            {
+              "source_id": "s-laptop",
+              "chat_id": "billing"
+            }
+          ],
+          "share": 0.5
+        },
+        {
+          "name": "Front end",
+          "description": "Header.",
+          "chats": [
+            {
+              "source_id": "s-desk",
+              "chat_id": "web"
+            }
+          ],
+          "share": 0.5
+        },
+        {
+          "name": "Everything",
+          "description": "All of it.",
+          "chats": [
+            {
+              "source_id": "s-laptop",
+              "chat_id": "billing"
+            },
+            {
+              "source_id": "s-desk",
+              "chat_id": "web"
+            }
+          ],
+          "share": 1.0
+        }
+      ],
+      "observations": [
+        {
+          "title": "Precise asks",
+          "detail": "You named the rule.",
+          "evidence": [
+            {
+              "source_id": "s-laptop",
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "half-even"
+            }
+          ]
+        }
+      ],
+      "suggestion": {
+        "title": "Write the rule down",
+        "detail": "Put rounding in AGENTS.md.",
+        "evidence": [
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing",
+            "message_id": "billing-m0",
+            "quote": "half-even"
+          }
+        ],
+        "actions": [
+          {
+            "kind": "memory",
+            "statement": "Invoices round half-even."
+          },
+          {
+            "kind": "agents_md",
+            "path": "billing-api/AGENTS.md",
+            "diff": "+ x"
+          }
+        ]
+      },
+      "questions": [
+        {
+          "text": "Why half-even?",
+          "prompt": "Explain the rounding."
+        },
+        {
+          "text": "What next?",
+          "prompt": "Plan the next step."
+        }
+      ],
+      "time_pattern": null
+    },
+    "writeup_state": "current",
+    "stale_reason": null,
+    "saved_at": "2026-12-02T10:00:00+00:00"
+  }
+}

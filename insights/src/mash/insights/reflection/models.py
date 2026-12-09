@@ -1,0 +1,288 @@
+"""The reflection data contract: facts Mash measures and the writeup a model writes.
+
+Mash computes every number and share in ``ReflectionContext``; a model only
+names topics and cites messages in ``ReflectionWriteup``. Lengths, counts and
+citations of a writeup are checked in ``writeup.py`` so each rejection names
+the field it concerns; these models fix the shape.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import Field, model_validator
+
+from ..models import ChatRef, Dataset, Record, Source
+
+# A reflection reads one period's dialogue whole; a year is the longest.
+MAX_PERIOD_DAYS = 366
+
+Weekday = Literal[
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+]
+
+
+def parse_instant(value: str, field: str) -> datetime:
+    try:
+        instant = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise ValueError(f"{field} must be an RFC 3339 timestamp.") from error
+    if instant.utcoffset() is None:
+        raise ValueError(f"{field} must include a time zone offset.")
+    return instant
+
+
+class Period(Record):
+    """Inclusive start, exclusive end, and the zone that local days are read in."""
+
+    start: str
+    end: str
+    time_zone: str
+
+    @model_validator(mode="after")
+    def bounded(self) -> Period:
+        start = parse_instant(self.start, "start")
+        end = parse_instant(self.end, "end")
+        if end <= start:
+            raise ValueError("The period end must follow its start.")
+        if end - start > timedelta(days=MAX_PERIOD_DAYS):
+            raise ValueError(f"A period spans at most {MAX_PERIOD_DAYS} days.")
+        try:
+            ZoneInfo(self.time_zone)
+        except (ValueError, ZoneInfoNotFoundError) as error:
+            raise ValueError("Choose a known IANA time zone.") from error
+        return self
+
+    @property
+    def zone(self) -> ZoneInfo:
+        return ZoneInfo(self.time_zone)
+
+    def bounds_ms(self) -> tuple[int, int]:
+        start = parse_instant(self.start, "start")
+        end = parse_instant(self.end, "end")
+        return int(start.timestamp() * 1000), int(end.timestamp() * 1000)
+
+
+class MessageRef(ChatRef):
+    message_id: str
+
+
+class ReadSummary(Record):
+    chats: int
+    agents: list[str]
+    machines: list[str]
+
+
+class Numbers(Record):
+    busiest_weekday: Weekday | None
+    peak_hour: Annotated[int, Field(ge=0, le=23)] | None
+    days_active: int
+    days_in_period: int
+    prompts: int
+    automated_messages_excluded: int
+
+
+class RepositoryShare(Record):
+    name: str
+    share: float
+    chats: int
+    prompts: int
+
+
+class AgentShare(Record):
+    agent: str
+    share: float
+    chats: int
+    prompts: int
+
+
+class MachineShare(Record):
+    node: str
+    share: float
+    chats: int
+    prompts: int
+
+
+class ContextChat(Record):
+    ref: ChatRef
+    title: str
+    first_prompt: str
+    repository: str | None
+    agent: str
+    machine: str
+    prompts: int
+    started_at: str | None
+    # Cheap clustering is not available yet; the field stays for the contract.
+    cluster: str | None = None
+
+
+class RepeatedInstruction(Record):
+    text: str
+    chats: int
+    messages: list[MessageRef]
+
+
+class RepeatedCommand(Record):
+    command: str
+    chats: int
+    messages: list[MessageRef]
+
+
+class Interruptions(Record):
+    count: int
+    chats: int
+
+
+class LateSessions(Record):
+    after_hour: int
+    before_hour: int
+    sessions: int
+    top_repository: str | None
+
+
+class SampleMessage(Record):
+    ref: MessageRef
+    role: Literal["user", "assistant"]
+    text: str
+    truncated: bool = False
+
+
+class ReflectionCoverage(Record):
+    sources: list[Source]
+    warnings: list[str] = Field(default_factory=list)
+    chats_in_period: int
+    chats_listed: int
+    subagent_chats_excluded: int
+    undated_messages: int
+    messages_read: int
+    sample_messages: int
+
+
+class ReflectionContext(Record):
+    kind: Literal["reflection_context"] = "reflection_context"
+    format_version: Literal[1] = 1
+    period: Period
+    source_revision: str
+    # Changes only when the period's own dialogue changes; see fingerprint().
+    history_fingerprint: str
+    coverage: ReflectionCoverage
+    read: ReadSummary
+    numbers: Numbers
+    repositories: list[RepositoryShare]
+    agents: list[AgentShare]
+    machines: list[MachineShare]
+    chats: list[ContextChat]
+    repeated_instructions: list[RepeatedInstruction]
+    repeated_commands: list[RepeatedCommand]
+    interruptions: Interruptions | None
+    late_sessions: LateSessions
+    sample: list[SampleMessage]
+
+
+class Generator(Record):
+    via: Literal["agent", "mashy"]
+    agent: str | None = None
+    model: str | None = None
+
+
+class TopicWriteup(Record):
+    name: str
+    description: str
+    chats: list[ChatRef]
+    # Mash's count: the topic's chats as a fraction of the period's chats.
+    # Any value a writer sends is replaced.
+    share: float | None = None
+
+
+class Quote(MessageRef):
+    quote: str
+
+
+class Observation(Record):
+    title: str
+    detail: str
+    evidence: list[Quote]
+
+
+class MemoryAction(Record):
+    kind: Literal["memory"]
+    statement: str
+
+
+class SkillAction(Record):
+    kind: Literal["skill"]
+    name: str
+    body: str
+
+
+class AgentsMdAction(Record):
+    kind: Literal["agents_md"]
+    path: str
+    diff: str
+
+
+Action = Annotated[
+    MemoryAction | SkillAction | AgentsMdAction, Field(discriminator="kind")
+]
+
+
+class Suggestion(Record):
+    title: str
+    detail: str
+    evidence: list[Quote]
+    actions: list[Action] = Field(default_factory=list)
+
+
+class Question(Record):
+    text: str
+    prompt: str
+
+
+class ReflectionWriteup(Record):
+    kind: Literal["reflection"] = "reflection"
+    format_version: Literal[1] = 1
+    period: Period
+    source_revision: str
+    generated_by: Generator
+    generated_at: str
+    headline: str
+    summary: str
+    topics: list[TopicWriteup]
+    observations: list[Observation]
+    suggestion: Suggestion
+    questions: list[Question]
+    time_pattern: str | None = None
+
+
+class InterruptedChat(ChatRef):
+    """Interruption markers in one chat, counted by the service for the period.
+
+    A text selection leaves these agent-written markers out of the dataset.
+    """
+
+    count: Annotated[int, Field(ge=1)]
+
+
+class ReflectionRequest(Record):
+    operation: Literal["reflection"]
+    dataset: Dataset
+    period: Period
+    nodes: list[str] | None = None
+    interruptions: list[InterruptedChat] | None = None
+    # Present to validate and keep a writeup; absent to read the period.
+    writeup: ReflectionWriteup | None = None
+
+
+WriteupState = Literal["none", "current", "stale"]
+StaleReason = Literal["history_changed", "cited_history_removed"]
+
+
+class ReflectionResult(Record):
+    kind: Literal["reflection_result"] = "reflection_result"
+    context: ReflectionContext
+    writeup: ReflectionWriteup | None
+    writeup_state: WriteupState
+    stale_reason: StaleReason | None = None
+    saved_at: str | None = None
