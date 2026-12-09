@@ -11,7 +11,15 @@ from sklearn.exceptions import ConvergenceWarning
 from sklearn.metrics.pairwise import cosine_similarity
 
 from ..errors import AnalyticsError
-from .fit_common import provenance, terms, vocabulary
+from .fit_common import (
+    broad_topics,
+    distinctive_labels,
+    document_limits,
+    provenance,
+    terms,
+    vocabulary,
+    vocabulary_recipe,
+)
 from .models import AnalysisOptions, EmbeddingBatch, PreparedAnalysis, Topic
 from .qualification import qualify, signature
 from .results import TopicResult
@@ -42,7 +50,8 @@ def discover(prepared: PreparedAnalysis, options: AnalysisOptions):
         raise AnalyticsError("topic_count", "Automatic topic count requires BERTopic.")
     contents = [unit.content for unit in prepared.units]
     lda = options.controls.topic_algorithm == "lda"
-    matrix, words = vocabulary(contents, counts=lda)
+    limits = document_limits(len(contents))
+    matrix, words = vocabulary(contents, counts=lda, limits=limits)
     usable = np.asarray(matrix.getnnz(axis=1)).ravel() > 0
     matrix = matrix[usable]
     units = [unit for unit, keep in zip(prepared.units, usable, strict=True) if keep]
@@ -90,14 +99,20 @@ def discover(prepared: PreparedAnalysis, options: AnalysisOptions):
     )[modeled]
     evidence = cosine_similarity(matrix[modeled], model.components_)
     units = [unit for unit, keep in zip(units, modeled, strict=True) if keep]
-    algorithm = (
-        "count-unicode-1-2gram-20000-english-stopwords;lda-batch-50;row-normalized"
+    algorithm = vocabulary_recipe(counts=lda, limits=limits) + (
+        ";lda-batch-50;distinctive-labels-v1;broad-last-2.5x-v1;row-normalized"
         if lda
-        else "tfidf-unicode-1-2gram-20000-english-stopwords;"
-        "nmf-nndsvda-500;nmf-zero-baseline-eps-v1;row-normalized"
+        else ";nmf-nndsvda-500;nmf-zero-baseline-eps-v1;distinctive-labels-v1;"
+        "broad-last-2.5x-v1;row-normalized"
     )
+    # List broad catch-all themes last, after the themes that name a subject.
+    broad = broad_topics(mixtures)
+    order = sorted(range(len(broad)), key=lambda column: (bool(broad[column]), column))
+    broad, mixtures, evidence = broad[order], mixtures[:, order], evidence[:, order]
+    fitted = model.components_[order]
+    labels = distinctive_labels(fitted, words, contents, options)
     summaries = []
-    for index, components in enumerate(model.components_):
+    for index, components in enumerate(fitted):
         weights = mixtures[:, index]
         support = qualify(units, weights, options)
         keywords, measured = terms(components, words, contents, options)
@@ -105,7 +120,7 @@ def discover(prepared: PreparedAnalysis, options: AnalysisOptions):
         summaries.append(
             Topic(
                 id=f"topic-{index + 1}",
-                label=" · ".join(keywords[:3]) or f"Theme {index + 1}",
+                label=f"Broad: {labels[index]}" if broad[index] else labels[index],
                 keywords=keywords,
                 terms=measured,
                 weighted_units=float(weights.sum()),
@@ -124,6 +139,12 @@ def discover(prepared: PreparedAnalysis, options: AnalysisOptions):
         "Supporting examples are chosen by how closely their wording "
         "matches each theme.",
     ]
+    if broad.any():
+        notices.append(
+            "Themes marked Broad each hold over 2.5 times an even share of the "
+            "topic weight. They usually collect general conversation rather than "
+            "one subject, so they are listed last; check their supporting dialogue."
+        )
     if not lda and not supported.all():
         unassigned_count = int((~supported).sum())
         unit_label = options.unit + ("s" if unassigned_count != 1 else "")
