@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # Installs or upgrades the Mash service on this computer with Docker Compose:
-# the Mash server, PostgreSQL, Qdrant and the Insights runtime.
+# the Mash server, PostgreSQL, Qdrant and, when turned on, the Insights runtime.
 #
 #   ./install.sh            install, or upgrade to this bundle's release
 #   ./install.sh --check    only check this computer; change nothing
+#
+# The Insights runtime (charts, themes, timelines) is off on a new install.
+# Set MASH_INSIGHTS=on in .env, or in the environment, and run this again to
+# turn it on; MASH_INSIGHTS=off turns it off again. An upgrade from a release
+# that always ran it keeps it on.
 #
 # Run it from the unpacked service bundle. The first run writes .env with
 # freshly generated credentials (mode 600), downloads this release's images
@@ -83,6 +88,12 @@ first_install=no
 # does not read. Its settings name that database's image.
 new_database=no
 case $(setting MASH_POSTGRES_IMAGE) in *mash-postgres* | *timescaledb*) new_database=yes ;; esac
+# Settings from before the runtime could be turned off had it running.
+insights=${MASH_INSIGHTS:-$(setting MASH_INSIGHTS)}
+if [[ -z $insights ]]; then
+    if [[ $first_install == yes ]]; then insights=off; else insights=on; fi
+fi
+[[ $insights == on || $insights == off ]] || die "MASH_INSIGHTS must be on or off, not $insights"
 {
     say "# Written by install.sh for Mash $version. Keep this file private."
     # The images always follow the bundle, which is how an upgrade happens;
@@ -96,12 +107,21 @@ case $(setting MASH_POSTGRES_IMAGE) in *mash-postgres* | *timescaledb*) new_data
     done
     keep MASH_BIND_ADDRESS 127.0.0.1
     keep MASH_PORT 8787
+    say "MASH_INSIGHTS=$insights"
+    if [[ $insights == on ]]; then
+        say 'COMPOSE_PROFILES=insights'
+        say 'MASH_INSIGHTS_URL=http://insights:8790'
+    fi
 } > .env.next
 mv -f .env.next .env
 chmod 600 .env
 
 # Compose pulls the images this release names when they are not here yet.
 say "Starting Mash $version. The first start downloads its images, about 0.6 GB..."
+if [[ $insights == off ]]; then
+    # Turned off: its container goes; its saved reports stay in their volume.
+    docker compose --profile insights rm --stop --force insights > /dev/null
+fi
 docker compose up --detach --wait --wait-timeout 900 --remove-orphans
 
 rm -f timescaledb-init.sql
@@ -119,6 +139,12 @@ if [[ $first_install == yes ]]; then
     say "Mash $version is running at http://$address"
 else
     say "Mash is now running $version at http://$address"
+fi
+if [[ $insights == on ]]; then
+    say 'The Mash Insights runtime is on. MASH_INSIGHTS=off in .env turns it off at the next run.'
+else
+    say 'The Mash Insights runtime (themes, timelines, chart export) is off. To turn it on,'
+    say 'set MASH_INSIGHTS=on in .env and run ./install.sh again.'
 fi
 cat << NEXT
 

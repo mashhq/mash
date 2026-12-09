@@ -11,8 +11,13 @@ const LOG_FILE: &str = "start.log";
 /// Said once, on the first start after a release through 0.4.
 pub(super) const NEW_DATABASE: &str = "This release keeps history in a new PostgreSQL database, which starts empty. The history the earlier release indexed is untouched in its own volumes (`mash_postgres` and `mash_qdrant`), which this release does not read. Run `mash index` to index your agents' histories again. To bring saved notes across, or to remove the old volumes, see https://getmash.io/upgrades/#upgrade-from-mash-04";
 const START: Duration = Duration::from_mins(30);
+/// The Compose profile the Insights runtime's container is in.
+pub(super) const INSIGHTS_PROFILE: &str = "insights";
 
-fn compose(directory: &Path, rest: &[&str]) -> Vec<OsString> {
+/// A Compose command for the stack. With `insights` the runtime's container
+/// is part of it, whatever the settings say: to start it when it is turned
+/// on, and to stop or remove it with the rest whether or not it is.
+pub(super) fn compose(directory: &Path, insights: bool, rest: &[&str]) -> Vec<OsString> {
     let mut arguments: Vec<OsString> = vec![
         "compose".into(),
         "--project-directory".into(),
@@ -20,6 +25,9 @@ fn compose(directory: &Path, rest: &[&str]) -> Vec<OsString> {
         "--file".into(),
         directory.join("compose.yaml").into(),
     ];
+    if insights {
+        arguments.extend(["--profile".into(), INSIGHTS_PROFILE.into()]);
+    }
     arguments.extend(rest.iter().map(Into::into));
     arguments
 }
@@ -51,17 +59,20 @@ pub(super) async fn start(
         settings,
         new_database,
     } = prepare(host, version, save.then_some(found.runtime)).await?;
-    up(host, &found, display, began, again).await?;
+    let insights = super::files::insights_on(&settings);
+    up(host, &found, insights, display, began, again).await?;
     if new_database {
         eprintln!("{NEW_DATABASE}");
     }
     Ok((outcome, found.runtime, settings))
 }
 
-/// Have Compose bring the stack up and wait until it is healthy.
-async fn up(
+/// Have Compose bring the stack up, with the Insights runtime when
+/// `insights`, and wait until it is healthy.
+pub(super) async fn up(
     host: &Host,
     found: &Found,
+    insights: bool,
     mut display: progress::Display<std::io::Stderr>,
     began: std::time::Instant,
     again: &str,
@@ -80,7 +91,7 @@ async fn up(
         "--remove-orphans",
     ];
     let said = if *events {
-        let mut arguments = compose(&host.directory, &up);
+        let mut arguments = compose(&host.directory, insights, &up);
         arguments.splice(1..1, ["--progress".into(), "json".into()]);
         let started =
             crate::platform::process::watch(program, &arguments, &host.directory, START, |line| {
@@ -104,7 +115,7 @@ async fn up(
         })
     } else {
         // A Compose without the events format shows its own output.
-        let arguments = compose(&host.directory, &up);
+        let arguments = compose(&host.directory, insights, &up);
         let started =
             crate::platform::process::run(program, &arguments, &host.directory, true, START)
                 .await?;
@@ -128,7 +139,7 @@ pub(super) async fn remove(host: &Host, only: Option<Runtime>) -> Result<(), App
     } = runtime(host, "mash uninstall", only).await?;
     let removed = crate::platform::process::run(
         &program,
-        &compose(&host.directory, &["down", "--remove-orphans"]),
+        &compose(&host.directory, true, &["down", "--remove-orphans"]),
         &host.directory,
         true,
         Duration::from_mins(5),
@@ -151,7 +162,7 @@ pub(super) async fn stop(host: &Host, only: Option<Runtime>) -> Result<(), AppEr
     } = runtime(host, "mash services stop", only).await?;
     let stopped = crate::platform::process::run(
         &program,
-        &compose(&host.directory, &["stop"]),
+        &compose(&host.directory, true, &["stop"]),
         &host.directory,
         true,
         Duration::from_mins(5),

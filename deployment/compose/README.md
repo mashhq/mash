@@ -1,7 +1,7 @@
 # Run Mash with Docker Compose
 
-This stack runs the Mash server, PostgreSQL 19, Qdrant and the Mash Insights
-runtime on one computer.
+This stack runs the Mash server, PostgreSQL 19, Qdrant and, when you turn it
+on, the Mash Insights runtime on one computer.
 Mash stores history in PostgreSQL and builds its search index in Qdrant.
 PostgreSQL transactions update history and its analytical data
 together.
@@ -111,10 +111,10 @@ Compose `mash` service at it.
 docker compose -f compose.yaml -f compose.build.yaml up --build --wait
 ```
 
-When all four services are healthy, Mash is available at
+When its services are healthy, Mash is available at
 `http://127.0.0.1:8787`. Subsequent starts use the same command.
-The first start builds the Insights image, which downloads its Python
-libraries and takes a few minutes.
+With [the Insights runtime](#the-insights-runtime) turned on, the first start
+builds its image, which downloads its Python libraries and takes a few minutes.
 The stack uses up to 8 GiB across its four containers, with two CPU cores
 available to each container. Adjust the limits in `compose.yaml` for your host.
 
@@ -149,7 +149,7 @@ in `server.toml`, using the corresponding environment variable in the Compose
 update its group and node headers when renaming that identity.
 Point each client's `[server].api_url` at the private address.
 
-PostgreSQL, Qdrant and the Insights runtime are attached to the internal
+PostgreSQL, Qdrant and, when on, the Insights runtime are attached to the internal
 `storage` network. Only Mash's HTTP port is published. PostgreSQL uses `sslmode=disable` explicitly
 inside that network. An external PostgreSQL connection should use
 `sslmode=verify-full` with a trusted server certificate.
@@ -160,11 +160,29 @@ The `insights` container draws charts and runs the numerical analysis behind
 Insights: themes, related chats and project timelines. It listens only on the internal network. It signs nobody in. Mash signs in each machine, then passes the
 machine's request to the runtime with the name of the group whose saved
 reports it may read and change.
+[What works without it](../../docs/insights.md#where-insights-runs)
+
+The container is in the Compose profile `insights`, which is off unless
+`.env` turns it on with these three lines:
+
+```sh
+MASH_INSIGHTS=on
+COMPOSE_PROFILES=insights
+MASH_INSIGHTS_URL=http://insights:8790
+```
+
+In a release bundle, set `MASH_INSIGHTS=on` in `.env` and run `./install.sh`
+again; it writes the other two. `MASH_INSIGHTS=off` and `./install.sh` remove
+the container again and keep its `insights` volume. A first install leaves it
+off; an upgrade from a release that always ran it keeps it on. For the service
+`mash services start` runs, `mash insights install` and
+`mash insights uninstall` do the same.
 
 `server.toml` names the environment variable that holds the runtime's address
-with `insights_url_env`, and `compose.yaml` sets it to `http://insights:8790`.
-A Mash server without that setting answers runtime requests by saying it has
-none, and its clients need [a local runtime](../../docs/insights.md#use-a-local-runtime-instead).
+with `insights_url_env`. When `MASH_INSIGHTS_URL` is empty, the server's entry
+point leaves that setting out, and the server answers runtime requests by
+saying it has none, as any Mash server without the setting does. Its clients
+then need the runtime turned on, or [a local runtime](../../docs/insights.md#use-a-local-runtime-instead).
 
 To run the runtime outside this stack, start
 `mash-insights --serve HOST:PORT --reports-root DIRECTORY` where only the Mash

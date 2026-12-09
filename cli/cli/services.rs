@@ -14,7 +14,7 @@ pub(super) enum ServicesCommand {
         "and 340 MB on macOS on disk) into ~/.mash/service, ",
         "keeps the history under ~/.mash/service/native/data, and starts the service at login ",
         "where your user has a service manager. On Windows, or with --runtime docker or podman, ",
-        "it runs as containers with the Insights runtime: the first run writes their Compose ",
+        "it runs as containers: the first run writes their Compose ",
         "files, downloads this release's images (about 0.6 GB) and needs Docker or Podman with ",
         "Compose. Intel Macs are not supported: on macOS Mash needs Apple silicon. Either way the first run writes freshly generated credentials to ",
         "~/.mash/service and starts the service on 127.0.0.1:8787; this machine's token is ",
@@ -49,11 +49,12 @@ pub(super) enum InsightsCommand {
         "it runs the runtime, on loopback behind a token only the Mash server holds. It never ",
         "uses or changes a Python or `uv` of your own. Run it again to repair the runtime; ",
         "after upgrading Mash, `mash services start` rebuilds it for the new release with the ",
-        "rest of the service. A service in containers already ",
-        "has the runtime as one of them, and this changes nothing there. Nothing else installs ",
+        "rest of the service. For a service in containers, this turns on the runtime's ",
+        "container in the service's settings and starts it if the service is running; ",
+        "Docker or Podman downloads its image. Nothing else installs ",
         "it: not `mash init --yes`, not the dashboard.",
     ))]
     Install,
-    /// Remove the Mash Insights runtime that `mash insights install` installed; saved reports are kept.
+    /// Remove the Mash Insights runtime that `mash insights install` installed, or turn off its container; saved reports are kept.
     Uninstall,
 }

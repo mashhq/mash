@@ -71,6 +71,17 @@ pub(super) const NATIVE_PORTS: [&str; 3] = [
 /// server hold: any local program can reach a loopback port.
 pub(super) const INSIGHTS_PORT: &str = "MASH_INSIGHTS_PORT";
 pub(super) const INSIGHTS_TOKEN: &str = "MASH_INSIGHTS_TOKEN";
+/// Whether a service in containers runs the Insights runtime: `on` or `off`.
+pub(super) const INSIGHTS: &str = "MASH_INSIGHTS";
+
+/// Whether these settings of a service in containers turn the Insights
+/// runtime on. Settings from before it could be turned off, which have a
+/// machine token and no choice, had it running and keep it; a new service
+/// starts without it.
+pub(super) fn insights_on(settings: &str) -> bool {
+    setting(settings, INSIGHTS)
+        .map_or_else(|| setting(settings, TOKEN).is_some(), |value| value == "on")
+}
 
 /// Ports nothing on this computer listens on, each different.
 fn free_ports<const N: usize>() -> Result<[u16; N], AppError> {
@@ -117,6 +128,17 @@ fn settings(
         // environment, for a private registry or a test, replaces it.
         if let Ok(image) = std::env::var("MASH_POSTGRES_IMAGE") {
             let _ = writeln!(text, "MASH_POSTGRES_IMAGE={image}");
+        }
+        // The runtime's container is in a Compose profile of its own, which
+        // `.env` turns on, and the server is told its address only then.
+        if insights_on(previous) {
+            let _ = writeln!(
+                text,
+                "{INSIGHTS}=on\nCOMPOSE_PROFILES={}\nMASH_INSIGHTS_URL=http://insights:8790",
+                super::containers::INSIGHTS_PROFILE
+            );
+        } else {
+            let _ = writeln!(text, "{INSIGHTS}=off");
         }
     }
     for name in SECRETS {

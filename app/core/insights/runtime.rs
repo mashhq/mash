@@ -64,12 +64,8 @@ fn here(mut error: AppError, server: &str) -> AppError {
     let local = stack::Host::system()
         .ok()
         .filter(|host| stack::local_connection(host).is_some_and(|local| local.api_url == server));
-    if local.as_ref().is_some_and(stack::insights::installable) {
-        error.error.message = format!(
-            "The Mash service on this computer has no Mash Insights runtime, which this needs. Run `mash insights install` (it downloads {} and takes {} on disk), then try again.",
-            stack::sizes::INSIGHTS_DOWNLOAD,
-            stack::sizes::INSIGHTS_DISK
-        );
+    if let Some(said) = local.as_ref().and_then(stack::insights::missing) {
+        error.error.message = said;
     }
     error
 }

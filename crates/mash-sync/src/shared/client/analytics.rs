@@ -60,7 +60,7 @@ pub async fn query(
 
 /// What a client is told when its Mash server has no Mash Insights runtime
 /// to pass the request to, or that runtime does not answer.
-pub const NO_RUNTIME: &str = "This Mash server has no Mash Insights runtime running. On the computer that runs the server: run `mash insights install` if its service runs without containers, or start the insights service in its Compose stack. Or set [analytics].executable to a local mash-insights";
+pub const NO_RUNTIME: &str = "This Mash server has no Mash Insights runtime running. On the computer that runs the server, run `mash insights install`; a service installed from the release bundle turns it on with MASH_INSIGHTS=on in its .env and ./install.sh. Or set [analytics].executable to a local mash-insights";
 
 /// The header naming how long the server's runtime may work on a request.
 pub const RUNTIME_TIMEOUT_HEADER: &str = "x-mash-timeout-ms";

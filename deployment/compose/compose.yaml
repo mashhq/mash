@@ -1,5 +1,6 @@
-# The Mash service: the server, its history database, its search index and
-# the Insights runtime. A release's service bundle runs this file as it is,
+# The Mash service: the server, its history database, its search index and,
+# when it is turned on, the Insights runtime. A release's service bundle runs
+# this file as it is,
 # with the release's published images named in .env (install.sh writes it).
 # To build the two Mash images from a source checkout instead, add
 # compose.build.yaml: see README.md.
@@ -62,7 +63,11 @@ services:
 
   # Mash Insights: charts and numerical analysis for the server's clients.
   # Reached only by Mash, over the internal network; it authenticates nobody.
+  # Off unless the `insights` profile is: `mash insights install` (or
+  # MASH_INSIGHTS=on for install.sh) writes COMPOSE_PROFILES=insights and
+  # MASH_INSIGHTS_URL into .env, and `mash insights uninstall` takes them out.
   insights:
+    profiles: [insights]
     image: ${MASH_INSIGHTS_IMAGE:?Set MASH_INSIGHTS_IMAGE in .env}
     restart: unless-stopped
     init: true
@@ -99,7 +104,8 @@ services:
       MASH_QDRANT_GRPC_URL: http://qdrant:6334
       MASH_QDRANT_KEY: ${MASH_QDRANT_KEY:?Set MASH_QDRANT_KEY in .env}
       MASH_NODE_TOKEN: ${MASH_NODE_TOKEN:?Set MASH_NODE_TOKEN in .env}
-      MASH_INSIGHTS_URL: http://insights:8790
+      # Empty without the runtime: the server then has none, and says so.
+      MASH_INSIGHTS_URL: ${MASH_INSIGHTS_URL:-}
     volumes:
       - mash:/var/lib/mash
       - ./server.toml:/etc/mash/server.toml:ro
@@ -115,8 +121,6 @@ services:
       postgres:
         condition: service_started
       qdrant:
-        condition: service_started
-      insights:
         condition: service_started
     healthcheck:
       test:
