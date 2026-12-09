@@ -66,7 +66,7 @@ atomically. `Rollback` discards every uncommitted effect. The model checks the
 application's decisions around those assumptions. PostgreSQL recommends
 restarting the complete transaction when retrying a deadlock, including the
 logic that chooses statements and their values.
-[PostgreSQL transaction retry](https://www.postgresql.org/docs/17/mvcc-serialization-failure-handling.html)
+[PostgreSQL transaction retry](https://www.postgresql.org/docs/19/mvcc-serialization-failure-handling.html)
 
 The competing operation is represented by one atomic `PeerCommit`. It is
 disabled while the modeled caller holds its machine lock. A lock cycle inside

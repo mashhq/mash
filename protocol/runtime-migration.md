@@ -114,14 +114,14 @@ ordinary writes. Both conflict with the migration's EXCLUSIVE mode. A
 transaction waiting for a machine row can already hold ROW SHARE, so the
 migration also waits for that transaction. The model retains the table lock
 until commit or rollback and separates it from the row lock. [PostgreSQL
-locking](https://www.postgresql.org/docs/17/explicit-locking.html)
+locking](https://www.postgresql.org/docs/19/explicit-locking.html)
 
 An old transaction that has only begun holds no conflicting machine-table
 lock. Its later request can wait behind the migration. Once the migration
 commits, its next guarded statement observes the installed guard and fails.
 Starting another transaction on the retained old pool connection has the same
 result. Statement triggers run even when the statement would affect zero
-rows. [PostgreSQL statement triggers](https://www.postgresql.org/docs/17/sql-createtrigger.html)
+rows. [PostgreSQL statement triggers](https://www.postgresql.org/docs/19/sql-createtrigger.html)
 
 An already admitted transaction completes or rolls back before migration
 acquires EXCLUSIVE. Migration 18 therefore backfills the completed canonical
@@ -130,7 +130,7 @@ schema-18 writer. Requests made behind the migration wait until its commit or
 rollback. The model assumes PostgreSQL's native lock manager and transactional
 DDL behavior. Analytical readers can delay view replacement through their
 ordinary relation locks. The model makes no progress or starvation claim.
-[PostgreSQL LOCK](https://www.postgresql.org/docs/17/sql-lock.html)
+[PostgreSQL LOCK](https://www.postgresql.org/docs/19/sql-lock.html)
 
 `Stage` deliberately permits earlier transaction-local work before a guarded
 statement. Rejection retains the failed transaction's locks until `Rollback`,

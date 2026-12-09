@@ -124,7 +124,7 @@ Keep PostgreSQL major-version upgrades separate from a Mash binary update.
 Back up its persistent volume and follow PostgreSQL's supported migration
 procedure for the chosen versions.
 
-The service needs PostgreSQL 17 and no extension. The Compose stack pins a
+The service needs PostgreSQL 19 and no extension. The Compose stack pins a
 tested PostgreSQL image by digest. Mash 0.4 used TimescaleDB as well, and
 0.5 does not read a database that 0.4 created:
 [Upgrade from Mash 0.4](#upgrade-from-mash-04). Follow the
@@ -388,7 +388,7 @@ unless you changed it; `docker volume ls` shows them.
 The 0.5 server refuses a database that 0.4 created and leaves it unchanged:
 it stops at startup saying the history database was created by Mash 0.4 or
 earlier, which this release does not read. Create a new, empty database on
-PostgreSQL 17 and point the server at it. It needs no extension, only the
+PostgreSQL 19 and point the server at it. It needs no extension, only the
 [analytics reader login](../deployment/compose/README.md#build-from-source)
 that the stack's `postgres-init.sh` creates. Then index again, or import a
 backup first, as above. Drop the old database when you no longer need it.

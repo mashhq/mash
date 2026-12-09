@@ -5,7 +5,7 @@ restore a separate copy. To save a conversation for reading or sharing, use
 [transcript export](dashboard.md#save-a-transcript).
 
 For a complete service backup, save its PostgreSQL database and Mash service
-state together. The database is ordinary PostgreSQL 17, so `pg_dump` and
+state together. The database is ordinary PostgreSQL 19, so `pg_dump` and
 `pg_restore` back it up and restore it without extra steps. Restore into the
 same PostgreSQL major version, and follow the
 [Compose backup and restore procedure](../deployment/compose/README.md#back-up-and-restore-postgresql).

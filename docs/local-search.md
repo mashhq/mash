@@ -50,7 +50,7 @@ Mash downloads its own PostgreSQL and Qdrant and runs them, with the
 ```text
 Starting the Mash service 0.5.0 on this computer, without containers. The first start downloads PostgreSQL and Qdrant, about 140 MB on Linux and 120 MB on macOS; they take about 370 MB on Linux and 340 MB on macOS on disk.
 [1/5] This computer can run the service (0:00)
-[2/5] Downloaded PostgreSQL 17.12 and Qdrant 1.20.0, 139 MB (0:07)
+[2/5] Downloaded PostgreSQL 19.0 and Qdrant 1.20.0, 139 MB (0:07)
 [3/5] Created the history database (0:09)
 [4/5] Started the service as the user service mash-service-1a2b3c4d.service (0:09)
 [5/5] The server answers (0:12)
@@ -63,7 +63,7 @@ Next: mash init
 
 The first start:
 
-1. Downloads PostgreSQL 17.12 (the `theseus-rs/postgresql-binaries` build)
+1. Downloads PostgreSQL 19.0 (the `theseus-rs/postgresql-binaries` build)
    and Qdrant 1.20.0 (Qdrant's own release) from GitHub: about 140 MB on
    Linux and 120 MB on macOS, which take about 370 MB on Linux and 340 MB on
    macOS on disk. The Linux x86-64 figures are measured; the others are

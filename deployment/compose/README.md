@@ -1,6 +1,6 @@
 # Run Mash with Docker Compose
 
-This stack runs the Mash server, PostgreSQL 17, Qdrant and the Mash Insights
+This stack runs the Mash server, PostgreSQL 19, Qdrant and the Mash Insights
 runtime on one computer.
 Mash stores history in PostgreSQL and builds its search index in Qdrant.
 PostgreSQL transactions update history and its analytical data
@@ -15,12 +15,12 @@ macOS.
 [Run the Mash service](../../docs/local-search.md) Follow this guide to run
 the service on a server, to build it from source, or to operate it by hand.
 
-PostgreSQL is the public `postgres:17.12-alpine` image and Qdrant the public
+PostgreSQL is the public `postgres:19.0-alpine` image and Qdrant the public
 `qdrant/qdrant` image, both unmodified; `compose.yaml` pins PostgreSQL by
 digest. Mash needs no PostgreSQL extension. The two Mash images, `mash-server`
 and `mash-insights`, are published for Linux x86-64 and ARM64. To run
 PostgreSQL from another registry, set `MASH_POSTGRES_IMAGE` in `.env` to an
-image of the same PostgreSQL 17 release built on Alpine Linux.
+image of the same PostgreSQL 19 release built on Alpine Linux.
 
 Mash 0.4.2 and earlier ran PostgreSQL with the TimescaleDB extension, from a
 `mash-postgres` image. Mash 0.5 does not read a database those releases
@@ -97,7 +97,7 @@ into a fresh volume. This image uses Alpine Linux, and a logical restore
 recreates indexes with the destination's collation libraries. The
 initialization script runs only when a volume is first created.
 
-To use a PostgreSQL 17 that you run yourself instead of the stack's, create
+To use a PostgreSQL 19 that you run yourself instead of the stack's, create
 the database and its writer login, then create the reader as the database
 administrator with the two statements in `postgres-init.sh`: a
 `mash_analytics_reader` login with no administrative attributes, granted to
@@ -196,7 +196,7 @@ An installation from a release upgrades with `./install.sh` instead.
 Keep database major-version upgrades as a separate, planned operation.
 
 The database image is pinned by digest, and a Mash release may move the pin
-to a later PostgreSQL 17 minor release, which opens the same volume. Record
+to a later PostgreSQL 19 minor release, which opens the same volume. Record
 the PostgreSQL version with each backup.
 
 ### Upgrade from 0.4
@@ -271,7 +271,7 @@ image, with the restore steps in that release's copy of this guide, and Mash
 0.5 does not read the result: move that history with a
 [portable backup](../../docs/upgrades.md#upgrade-from-mash-04). Follow Mash's backup guide for the service state and
 rebuilding search from restored history.
-[Mash backup guide](../../docs/backup.md) · [PostgreSQL `pg_restore`](https://www.postgresql.org/docs/17/app-pgrestore.html)
+[Mash backup guide](../../docs/backup.md) · [PostgreSQL `pg_restore`](https://www.postgresql.org/docs/19/app-pgrestore.html)
 
 ## Semantic search
 

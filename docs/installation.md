@@ -43,7 +43,7 @@ has been run on Linux and macOS and has not yet been run on Windows.
 ```text
 Starting the Mash service 0.5.0 on this computer, without containers. The first start downloads PostgreSQL and Qdrant, about 140 MB on Linux and 120 MB on macOS; they take about 370 MB on Linux and 340 MB on macOS on disk.
 [1/5] This computer can run the service (0:00)
-[2/5] Downloading PostgreSQL 17.12 and Qdrant 1.20.0: 64 of 139 MB
+[2/5] Downloading PostgreSQL 19.0 and Qdrant 1.20.0: 64 of 139 MB
 ```
 
 The first start downloads what the service runs, generates its credentials
