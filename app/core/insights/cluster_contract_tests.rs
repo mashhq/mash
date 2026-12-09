@@ -185,3 +185,57 @@ fn analytics_cluster_regions_validate_scatter_color_and_facet() {
         assert_eq!(super::validate(&query).is_ok(), valid);
     }
 }
+
+/// The runtime always sends `warnings` with a preview and with prepared units,
+/// even when it is empty. Mash refused both, so every preview and every
+/// clustering failed with "an incompatible response".
+#[test]
+fn analytics_preview_and_prepared_units_accept_the_runtimes_warnings() {
+    let coverage = serde_json::json!({
+        "selected_units": 2, "empty_units": 0, "eligible_units": 2, "sampled_out_units": 0,
+        "attempted_units": 2, "unusable_units": 0, "analysed_units": 0,
+        "unknown_time_messages": 0, "selected_messages": 3, "text_bytes": 40, "sampled": false,
+        "subagent_excluded_units": 0, "cleaned_empty_units": 0, "focus_excluded_units": 0,
+        "unclassified_units": 0, "acknowledgement_excluded_units": 0
+    });
+    let common = serde_json::json!({
+        "source_revision": "revision", "unit": "chat", "text": "user", "coverage": coverage,
+        "sources": [{"id": "source", "node": "laptop", "revision": 1, "record_revision": "0",
+                     "schema_version": 1, "coverage": "partial"}],
+        "scope": {"chats": null, "turns": null, "start": 0, "end": null,
+                  "projects": ["/home/ada/project"], "agents": null, "sources": null,
+                  "exclude_subagents": true},
+        "excluded_undated_messages": 0,
+        "preparation_changes": {"removed_paths": 0, "removed_terms": 0,
+            "repeated_paragraphs": 0, "runtime_notices": 0, "affected_units": 0,
+            "acknowledgement_messages": 0, "contextualized_units": 0,
+            "context_unavailable_units": 0}
+    });
+    for (kind, extra, warnings) in [
+        ("preview", serde_json::json!({}), serde_json::json!([])),
+        (
+            "preview",
+            serde_json::json!({}),
+            serde_json::json!(["history is partial"]),
+        ),
+        (
+            "prepare",
+            serde_json::json!({"units": [], "acknowledgement_excluded": [], "guidance": []}),
+            serde_json::json!([]),
+        ),
+    ] {
+        let mut answer = common.clone();
+        let object = answer.as_object_mut().unwrap();
+        object.insert("kind".into(), kind.into());
+        object.insert("warnings".into(), warnings.clone());
+        object.extend(extra.as_object().unwrap().clone());
+        let result: analysis::Result = serde_json::from_value(answer)
+            .unwrap_or_else(|error| panic!("{kind} with {warnings}: {error}"));
+        let (analysis::Result::Preview { warnings: kept, .. }
+        | analysis::Result::Prepare { warnings: kept, .. }) = result
+        else {
+            panic!("{kind} read as another result");
+        };
+        assert_eq!(serde_json::json!(kept), warnings);
+    }
+}
