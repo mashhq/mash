@@ -294,6 +294,17 @@ pub fn diagnosis(host: &Host) -> Option<String> {
     None
 }
 
+/// A note for `mash doctor` about a service without containers that stops
+/// when its user signs out, with the command that changes that.
+pub async fn lingering(host: &Host) -> Option<(String, &'static str)> {
+    #[cfg(unix)]
+    if native(host) {
+        return native::lingering(host).await;
+    }
+    let _ = host;
+    None
+}
+
 /// Remove the service's containers and network for `mash uninstall`. Its
 /// volumes, which hold the history, and its settings stay. For a service
 /// without containers: stop it and remove its registration and downloaded

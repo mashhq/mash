@@ -19,7 +19,17 @@ pub(in crate::core) async fn status(
             }
             Err(error) => {
                 server.state = ConnectionState::Unavailable;
-                server.message = Some(error.error.message);
+                // A service without containers on this computer records
+                // which of its programs keeps exiting.
+                let said = crate::core::stack::Host::system().ok().and_then(|host| {
+                    crate::core::stack::local_connection(&host)
+                        .is_some_and(|local| local.api_url == config.api_url)
+                        .then(|| crate::core::stack::diagnosis(&host))?
+                });
+                server.message = Some(match said {
+                    Some(said) => format!("{} {said}", error.error.message),
+                    None => error.error.message,
+                });
                 None
             }
         }

@@ -9,7 +9,7 @@ pub(super) enum ServicesCommand {
         "The service is the Mash server, PostgreSQL for your history and Qdrant for search. ",
         "On Linux and Apple-silicon macOS a new service runs them as ordinary programs of your ",
         "user, with no container runtime: the first run downloads pinned, verified builds of ",
-        "PostgreSQL and Qdrant (about 75 MB on Linux, 120 MB on macOS) into ~/.mash/service, ",
+        "PostgreSQL and Qdrant (about 140 MB on Linux, 120 MB on macOS) into ~/.mash/service, ",
         "keeps the history under ~/.mash/service/native/data, and starts the service at login ",
         "where your user has a service manager. Elsewhere, or with --runtime docker or podman, ",
         "it runs as containers with the Insights runtime: the first run writes their Compose ",

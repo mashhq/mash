@@ -164,6 +164,13 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
                 service.cause = Some(said);
             }
             findings.push(service);
+            if let Some(host) = &host
+                && let Some((note, command)) = super::stack::lingering(host).await
+            {
+                findings.push(
+                    Finding::found(Check::SearchService, State::Warning, note).repair(command),
+                );
+            }
             findings.push(watcher(&status));
             findings.push(integrations(&status));
             if let Some(error) = &status.upload_error {
