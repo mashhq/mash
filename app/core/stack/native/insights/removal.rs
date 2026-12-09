@@ -51,7 +51,7 @@ pub(in crate::core::stack) async fn uninstall(host: &Host) -> Result<Response, A
     // First no longer recorded, so the owner that starts next runs without it.
     let _ = std::fs::remove_file(layout.insights().join(MANIFEST));
     let _ = std::fs::remove_file(layout.insights().join(super::build::FAILED));
-    response.restarted = apply(host, &layout, AGAIN).await?;
+    response.restarted = apply(host, &layout, AGAIN, false).await?;
     response.python_bytes = size(&programs.join(PYTHON));
     response.uv_bytes = paths
         .iter()

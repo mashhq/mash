@@ -160,15 +160,27 @@ fn settings(host: &Host, again: &str) -> Result<String, AppError> {
     std::fs::read_to_string(host.directory.join(SETTINGS)).map_err(AppError::io)
 }
 
+/// Whether a running service must restart to run the runtime installed
+/// now: it was added, removed or rebuilt. A runtime that keeps running after
+/// a rebuild still holds the old package.
+const fn restart_needed(wanted: bool, runs: bool, rebuilt: bool) -> bool {
+    wanted != runs || (wanted && rebuilt)
+}
+
 /// Restart a running service so its owner runs what is installed now.
-/// Returns whether it did.
-async fn apply(host: &Host, layout: &Layout, again: &str) -> Result<bool, AppError> {
+/// `rebuilt` says the runtime's environment was built again. Returns
+/// whether it did.
+async fn apply(host: &Host, layout: &Layout, again: &str, rebuilt: bool) -> Result<bool, AppError> {
     if !super::launch::running(layout) {
         return Ok(false);
     }
     let wanted = installed(layout).is_some();
-    let runs = State::read(layout).is_some_and(|state| state.child(Child::Insights).is_some());
-    if wanted == runs && State::read(layout).is_some_and(|state| state.failure().is_none()) {
+    let state = State::read(layout);
+    let runs = state
+        .as_ref()
+        .is_some_and(|state| state.child(Child::Insights).is_some());
+    let failed = state.is_none_or(|state| state.failure().is_some());
+    if !failed && !restart_needed(wanted, runs, rebuilt) {
         return Ok(false);
     }
     // The settings of a service set up before the runtime could be
@@ -291,7 +303,7 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
     display.did(4, "The runtime runs", began.elapsed());
 
     display.doing(5, "Restarting the service with the runtime");
-    let restarted = apply(host, &layout, AGAIN).await?;
+    let restarted = apply(host, &layout, AGAIN, outcome != Outcome::Current).await?;
     display.did(
         5,
         if restarted {
