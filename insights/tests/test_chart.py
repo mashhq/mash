@@ -243,3 +243,37 @@ def test_line_points_only_highlight_singleton_series_with_valid_coordinates(
 def test_missing_line_coordinates_do_not_create_points(result_fixture, rows):
     result = result_fixture([("x", "INTEGER"), ("y", "INTEGER")], rows)
     assert "point" not in result.chart(kind="line", x="x", y="y").to_dict()["mark"]
+
+
+def test_heatmap_number_and_date_axes_ascend_whatever_the_row_order(result_fixture):
+    # Rows ordered by weekday: hour 2 appears before hour 0, and 1 Mon (which
+    # has no hour 0) before 2 Tue.
+    result = result_fixture(
+        [("weekday", "VARCHAR"), ("hour", "INTEGER"), ("n", "BIGINT")],
+        [["1 Mon", 2, 5], ["1 Mon", 16, 9], ["2 Tue", 0, 4], ["2 Tue", 2, 1]],
+    )
+    chart = result.chart(kind="heatmap", x="hour", y="weekday", color="n")
+    spec = chart.to_dict()
+    assert spec["encoding"]["x"]["sort"] == "ascending"
+    # Text keeps the order the query gave it.
+    assert spec["encoding"]["y"]["sort"] is None
+    axes = " ".join(
+        node.attrib.get("aria-label", "")
+        for node in ElementTree.fromstring(chart.to_svg()).iter()
+    )
+    assert "with 3 values: 0, 2, 16" in axes, axes
+    assert "with 2 values: 1 Mon, 2 Tue" in axes, axes
+    # Combinations without a row (1 Mon at hour 0) show the grid's colour, not
+    # the page's near-black background.
+    assert spec["config"]["view"]["fill"] == "#38352e"
+    assert spec["config"]["background"] != spec["config"]["view"]["fill"]
+
+    dated = result_fixture(
+        [("day", "DATE"), ("agent", "VARCHAR"), ("n", "BIGINT")],
+        [["2026-11-03", "codex", 1], ["2026-11-01", "claude-code", 2]],
+    )
+    spec = dated.chart(kind="heatmap", x="day", y="agent", color="n").to_dict()
+    assert spec["encoding"]["x"]["sort"] == "ascending"
+    # Bars still follow the query's order.
+    bars = result.chart(kind="bar", x="hour", y="n").to_dict()
+    assert bars["encoding"]["x"].get("sort") != "ascending"
