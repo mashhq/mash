@@ -148,8 +148,8 @@ async fn execute_operation(
     // So must starting and stopping the service: an upgrade begins with the
     // first, before `init` has brought an earlier configuration up to date.
     match &request.operation {
-        Operation::ServiceStart => {
-            return stack::start(&stack::Host::system()?)
+        Operation::ServiceStart { runtime } => {
+            return stack::start_with(&stack::Host::system()?, *runtime)
                 .boxed()
                 .await
                 .map(Response::ServiceStart);
@@ -401,7 +401,7 @@ async fn dispatch(
         Operation::ModelsInstall => maintenance::install_models(models, configuration)
             .await
             .map(Response::ModelsInstall),
-        Operation::ServiceStart | Operation::ServiceStop => Err(AppError::internal(
+        Operation::ServiceStart { .. } | Operation::ServiceStop => Err(AppError::internal(
             "the service starts and stops before configuration loads",
         )),
         Operation::Init(_) => Err(AppError::internal("init runs before configuration loads")),

@@ -26,13 +26,20 @@ const PROBE: Duration = Duration::from_secs(20);
 pub(crate) enum Runtime {
     Docker,
     Podman,
+    /// Ordinary processes of this user, with no container runtime.
+    Native,
 }
 
 impl Runtime {
+    /// The container runtimes, in the order they are looked for.
+    const CONTAINERS: [Self; 2] = [Self::Docker, Self::Podman];
+
+    /// The program a container runtime is run through.
     pub(super) const fn program(self) -> &'static str {
         match self {
             Self::Docker => "docker",
             Self::Podman => "podman",
+            Self::Native => "mash",
         }
     }
 
@@ -40,6 +47,46 @@ impl Runtime {
         match self {
             Self::Docker => "Docker",
             Self::Podman => "Podman",
+            Self::Native => "native",
+        }
+    }
+
+    /// How the settings file and `--runtime` spell it.
+    pub(super) const fn setting(self) -> &'static str {
+        match self {
+            Self::Docker => "docker",
+            Self::Podman => "podman",
+            Self::Native => "native",
+        }
+    }
+
+    pub(super) fn from_setting(value: &str) -> Option<Self> {
+        [Self::Docker, Self::Podman, Self::Native]
+            .into_iter()
+            .find(|runtime| runtime.setting() == value)
+    }
+}
+
+/// What `--runtime` asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+pub enum Choice {
+    /// The runtime the service was set up with; for a new service, native
+    /// processes on Linux and Apple-silicon macOS and containers elsewhere.
+    #[default]
+    Auto,
+    /// Ordinary processes of this user, with no container runtime.
+    Native,
+    Docker,
+    Podman,
+}
+
+impl Choice {
+    pub(super) const fn runtime(self) -> Option<Runtime> {
+        match self {
+            Self::Auto => None,
+            Self::Native => Some(Runtime::Native),
+            Self::Docker => Some(Runtime::Docker),
+            Self::Podman => Some(Runtime::Podman),
         }
     }
 }
@@ -53,12 +100,20 @@ pub(super) struct Found {
     pub(super) events: bool,
 }
 
-/// A container runtime that answers and has Compose, Docker before Podman.
-/// `again` is the command to repeat once one does.
-pub(super) async fn runtime(host: &Host, again: &str) -> Result<Found, AppError> {
+/// A container runtime that answers and has Compose, Docker before Podman;
+/// `only` that one when the service was set up with it. `again` is the
+/// command to repeat once one does.
+pub(super) async fn runtime(
+    host: &Host,
+    again: &str,
+    only: Option<Runtime>,
+) -> Result<Found, AppError> {
     let base = std::env::current_dir().unwrap_or_default();
     let mut installed = None;
-    for runtime in [Runtime::Docker, Runtime::Podman] {
+    for runtime in Runtime::CONTAINERS
+        .into_iter()
+        .filter(|runtime| only.is_none_or(|only| only == *runtime))
+    {
         let Some(program) = crate::platform::find_program(runtime.program(), &host.path, &base)
         else {
             continue;
@@ -85,11 +140,20 @@ pub(super) async fn runtime(host: &Host, again: &str) -> Result<Found, AppError>
             });
         }
     }
-    Err(AppError::configuration(match installed {
-        None => format!(
+    Err(AppError::configuration(match (installed, only) {
+        (None, Some(only)) => format!(
+            "The Mash service on this computer is to run with {name}, and {name} is not installed. {install} Then open a new terminal and run `{again}` again.",
+            name = only.name(),
+            install = if only == Runtime::Docker {
+                INSTALL_DOCKER
+            } else {
+                "Install Podman with a Compose provider: https://podman.io/docs/installation"
+            },
+        ),
+        (None, None) => format!(
             "The Mash service runs in containers, and neither Docker nor Podman is installed. {INSTALL_DOCKER} Then open a new terminal and run `{again}` again."
         ),
-        Some(runtime) => format!(
+        (Some(runtime), _) => format!(
             "{name} is installed but is not answering, or has no Compose. Start {name} (and install its Compose plugin if `{program} compose version` fails), then run `{again}` again.{DOCKER_GROUP}",
             name = runtime.name(),
             program = runtime.program(),

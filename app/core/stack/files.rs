@@ -1,4 +1,6 @@
 //! The service's files and settings as `mash services start` writes them.
+use super::runtime::Runtime;
+use super::selection::RUNTIME;
 use super::{Host, StartOutcome, TOKEN};
 use crate::AppError;
 
@@ -57,24 +59,60 @@ fn secret() -> Result<String, AppError> {
     }))
 }
 
+/// The ports the programs of a service without containers listen on, on
+/// loopback: `PostgreSQL`, and Qdrant's HTTP and gRPC.
+pub(super) const NATIVE_PORTS: [&str; 3] = [
+    "MASH_POSTGRES_PORT",
+    "MASH_QDRANT_PORT",
+    "MASH_QDRANT_GRPC_PORT",
+];
+
+/// Ports nothing on this computer listens on, each different.
+fn free_ports<const N: usize>() -> Result<[u16; N], AppError> {
+    let mut listeners = Vec::new();
+    let mut ports = [0; N];
+    for port in &mut ports {
+        let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .map_err(AppError::io)?;
+        *port = listener.local_addr().map_err(AppError::io)?.port();
+        listeners.push(listener);
+    }
+    Ok(ports)
+}
+
 /// The settings file for this release: its images, and every credential and
 /// address already there kept as it is, because the database and the
-/// machines already hold those values.
-fn settings(previous: &str, version: &str, first_port: fn() -> u16) -> Result<String, AppError> {
+/// machines already hold those values. `runtime` is the one to save; `None`
+/// keeps a service from before runtimes were saved as it is.
+fn settings(
+    previous: &str,
+    version: &str,
+    first_port: fn() -> u16,
+    runtime: Option<Runtime>,
+) -> Result<String, AppError> {
     use std::fmt::Write as _;
-    let registry = std::env::var("MASH_IMAGE_REGISTRY").unwrap_or_else(|_| REGISTRY.to_owned());
-    let image = |name: &str, variable: &str| {
-        std::env::var(variable).unwrap_or_else(|_| format!("{registry}/{name}:{version}"))
-    };
-    let mut text = format!(
-        "# Written by `mash services start` for Mash {version}. Keep this file private.\nMASH_SERVER_IMAGE={}\nMASH_INSIGHTS_IMAGE={}\n",
-        image("mash-server", "MASH_SERVER_IMAGE"),
-        image("mash-insights", "MASH_INSIGHTS_IMAGE"),
-    );
-    // The Compose file pins stock PostgreSQL; only an image named in the
-    // environment, for a private registry or a test, replaces it.
-    if let Ok(image) = std::env::var("MASH_POSTGRES_IMAGE") {
-        let _ = writeln!(text, "MASH_POSTGRES_IMAGE={image}");
+    let native = runtime == Some(Runtime::Native);
+    let mut text =
+        format!("# Written by `mash services start` for Mash {version}. Keep this file private.\n");
+    if let Some(runtime) = runtime {
+        let _ = writeln!(text, "{RUNTIME}={}", runtime.setting());
+    }
+    if !native {
+        let registry = std::env::var("MASH_IMAGE_REGISTRY").unwrap_or_else(|_| REGISTRY.to_owned());
+        let image = |name: &str, variable: &str| {
+            std::env::var(variable).unwrap_or_else(|_| format!("{registry}/{name}:{version}"))
+        };
+        let _ = writeln!(
+            text,
+            "MASH_SERVER_IMAGE={}\nMASH_INSIGHTS_IMAGE={}",
+            image("mash-server", "MASH_SERVER_IMAGE"),
+            image("mash-insights", "MASH_INSIGHTS_IMAGE"),
+        );
+        // The Compose file pins stock PostgreSQL; only an image named in the
+        // environment, for a private registry or a test, replaces it.
+        if let Ok(image) = std::env::var("MASH_POSTGRES_IMAGE") {
+            let _ = writeln!(text, "MASH_POSTGRES_IMAGE={image}");
+        }
     }
     for name in SECRETS {
         let value = match setting(previous, name) {
@@ -89,6 +127,14 @@ fn settings(previous: &str, version: &str, first_port: fn() -> u16) -> Result<St
         None => first_port().to_string(),
     };
     let _ = writeln!(text, "MASH_BIND_ADDRESS={address}\nMASH_PORT={port}");
+    if native {
+        // Chosen free once and kept: the programs' own files name them.
+        let free = free_ports::<3>()?;
+        for (name, free) in NATIVE_PORTS.into_iter().zip(free) {
+            let port = setting(previous, name).map_or(free.to_string(), str::to_owned);
+            let _ = writeln!(text, "{name}={port}");
+        }
+    }
     // Limits the reader raised, for a history too large for the defaults.
     for name in ["MASH_POSTGRES_MEMORY", "MASH_SERVER_MEMORY"] {
         if let Some(value) = setting(previous, name) {
@@ -108,8 +154,13 @@ pub(super) struct Prepared {
 }
 
 /// Write the service's files for this release, keeping what it already has,
-/// and say what kind of start this is.
-pub(super) async fn prepare(host: &Host, version: &'static str) -> Result<Prepared, AppError> {
+/// and say what kind of start this is. `runtime` is the one to save in the
+/// settings; a service without containers gets no Compose files.
+pub(super) async fn prepare(
+    host: &Host,
+    version: &'static str,
+    runtime: Option<Runtime>,
+) -> Result<Prepared, AppError> {
     let directory = host.directory.clone();
     let first_port = host.first_port;
     crate::blocking(move || {
@@ -124,13 +175,14 @@ pub(super) async fn prepare(host: &Host, version: &'static str) -> Result<Prepar
         } else {
             StartOutcome::Upgraded
         };
-        let new_database = before_the_new_database(&previous);
-        let settings = settings(&previous, version, first_port)?;
+        let native = runtime == Some(Runtime::Native);
+        let new_database = !native && before_the_new_database(&previous);
+        let settings = settings(&previous, version, first_port, runtime)?;
         let mut builder = std::fs::DirBuilder::new();
         builder.recursive(true);
         crate::platform::private_directory(&mut builder);
         builder.create(&directory).map_err(AppError::io)?;
-        for (name, text) in FILES {
+        for (name, text) in FILES.iter().filter(|_| !native) {
             crate::platform::write_private(&directory.join(name), text, 0o644)
                 .map_err(AppError::io)?;
         }

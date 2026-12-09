@@ -11,7 +11,7 @@ use std::time::Duration;
 
 /// The most of Compose's output kept for the log.
 const LOG: usize = 256 * 1024;
-/// The steps of a start. Checking the runtime is the first.
+/// The steps of a start with Compose. Checking the runtime is the first.
 const STEPS: u8 = 4;
 
 #[derive(Deserialize)]
@@ -248,16 +248,33 @@ pub(super) struct Display<W: Write> {
     step: Option<Step>,
     /// The line being rewritten, to leave it alone when nothing changed.
     shown: String,
+    /// How many numbered steps the start has.
+    steps: u8,
 }
 
 impl<W: Write> Display<W> {
     pub(super) fn new(out: W, live: bool) -> Self {
+        Self::with_steps(out, live, STEPS)
+    }
+
+    /// A display for a start that has `steps` numbered steps of its own.
+    pub(super) fn with_steps(out: W, live: bool, steps: u8) -> Self {
         Self {
             out,
             live,
             progress: Progress::default(),
             step: None,
             shown: String::new(),
+            steps,
+        }
+    }
+
+    /// A line for a display that is not rewritten in place: a step that will
+    /// take a while has begun.
+    #[cfg(unix)]
+    pub(super) fn note(&mut self, text: &str) {
+        if !self.live {
+            self.line(text);
         }
     }
 
@@ -275,13 +292,17 @@ impl<W: Write> Display<W> {
     /// A step that is under way, before any event says more.
     pub(super) fn doing(&mut self, number: u8, text: &str) {
         if self.live {
-            self.rewrite(format!("[{number}/{STEPS}] {text}"));
+            self.rewrite(format!("[{number}/{}] {text}", self.steps));
         }
     }
 
     /// A step that ended.
     pub(super) fn did(&mut self, number: u8, text: &str, elapsed: Duration) {
-        self.line(&format!("[{number}/{STEPS}] {text} ({})", clock(elapsed)));
+        self.line(&format!(
+            "[{number}/{}] {text} ({})",
+            self.steps,
+            clock(elapsed)
+        ));
     }
 
     fn rewrite(&mut self, text: String) {

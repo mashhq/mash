@@ -51,6 +51,10 @@ pub fn main_entry(revision: &'static str) -> i32 {
     if let Some(code) = semantic::remote_reranker::managed::entry(std::env::args_os()) {
         return code;
     }
+    #[cfg(unix)]
+    if let Some(code) = mash_app::core::stack::native::entry(std::env::args_os()) {
+        return code;
+    }
     let mut stdout = io::stdout();
     let terminal = stdout.is_terminal();
     execute(

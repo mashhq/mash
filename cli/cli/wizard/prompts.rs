@@ -36,6 +36,9 @@ impl std::fmt::Display for Choice {
             Self::IndexWithoutAgents => "Set up and index without connecting agents",
             Self::Configure => "Set up without indexing",
             Self::Save => "Save configuration only",
+            Self::StartHere if crate::core::stack::Platform::host().runs_without_containers() => {
+                "On this computer: start it now (downloads PostgreSQL and Qdrant)"
+            }
             Self::StartHere => "On this computer: start it now (needs Docker or Podman)",
             Self::Elsewhere => "Somewhere else: enter its connection",
         })

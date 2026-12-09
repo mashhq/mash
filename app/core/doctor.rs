@@ -150,13 +150,20 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
     let mut findings = Vec::new();
     match inspection::status(configuration, None).await {
         Ok(status) => {
-            let local = super::stack::Host::system()
-                .ok()
-                .and_then(|host| super::stack::local_connection(&host));
-            findings.push(connection(
+            let host = super::stack::Host::system().ok();
+            let local = host.as_ref().and_then(super::stack::local_connection);
+            let mut service = connection(
                 status.server.as_ref(),
                 local.as_ref().map(|local| local.api_url.as_str()),
-            ));
+            );
+            // A service started here without containers records which of
+            // its programs keeps exiting.
+            if service.repair.as_deref() == Some("mash services start")
+                && let Some(said) = host.as_ref().and_then(super::stack::diagnosis)
+            {
+                service.cause = Some(said);
+            }
+            findings.push(service);
             findings.push(watcher(&status));
             findings.push(integrations(&status));
             if let Some(error) = &status.upload_error {

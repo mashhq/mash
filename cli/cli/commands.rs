@@ -10,9 +10,11 @@ pub(super) enum Command {
     /// Set up Mash with a terminal wizard, or accept defaults with --yes.
     ///
     /// The one command for a new computer. When no Mash service is configured
-    /// and none runs here, setup starts one with Docker or Podman, as
-    /// `mash services start` does; the first start downloads about 0.6 GB of
-    /// images. --no-services never starts one, and --join connects to a
+    /// and none runs here, setup starts one as `mash services start` does:
+    /// on Linux and Apple-silicon macOS without containers (the first start
+    /// downloads PostgreSQL and Qdrant, about 75 to 120 MB), elsewhere with
+    /// Docker or Podman (about 0.6 GB of images).
+    /// --no-services never starts one, and --join connects to a
     /// service running elsewhere instead.
     /// Setup checks the service before saving settings and connecting agents.
     /// Use --no-index to save settings and connect agents before uploading

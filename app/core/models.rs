@@ -122,9 +122,12 @@ pub enum Operation {
         node: Option<String>,
     },
     ModelsInstall,
-    /// Set up, upgrade and start the Mash service on this computer.
-    ServiceStart,
-    /// Stop that service's containers; data and settings stay.
+    /// Set up, upgrade and start the Mash service on this computer, with
+    /// the runtime it was set up with unless one is named.
+    ServiceStart {
+        runtime: super::stack::Choice,
+    },
+    /// Stop that service; data and settings stay.
     ServiceStop,
     /// Remove what Mash created on this machine, or report that plan.
     Uninstall(super::uninstall::Request),

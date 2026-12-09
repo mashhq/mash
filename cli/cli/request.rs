@@ -261,8 +261,8 @@ impl Cli {
                 command: ModelsCommand::Install,
             } => Operation::ModelsInstall,
             Command::Services {
-                command: ServicesCommand::Start,
-            } => Operation::ServiceStart,
+                command: ServicesCommand::Start { runtime },
+            } => Operation::ServiceStart { runtime },
             Command::Services {
                 command: ServicesCommand::Stop,
             } => Operation::ServiceStop,

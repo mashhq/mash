@@ -30,6 +30,10 @@ testcontainers = { version = "0.28.0", default-features = false, features = ["bl
 tokio = { version = "1", features = ["rt", "sync", "macros", "time", "net", "process", "io-util"] }
 url = "2.5.8"
 
+# Signals and sessions for the processes of a service run without containers.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["process"] }
+
 [lints.rust]
 unsafe_code = "forbid"
 warnings = "deny"
