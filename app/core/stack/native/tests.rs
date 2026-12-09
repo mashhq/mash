@@ -699,14 +699,16 @@ async fn a_program_that_exits_is_started_again_after_a_pause() {
         let other = state.child(child).unwrap();
         assert_eq!((other.phase, other.restarts), (Phase::Running, 0));
     }
-    assert_eq!(
+    // Recorded as running once spawned; each says so a moment later.
+    until("each program said it started", || {
         service
             .calls()
             .iter()
             .filter(|call| call.starts_with("start "))
-            .count(),
-        3
-    );
+            .count()
+            == 3
+    })
+    .await;
     stop.send(()).unwrap();
     owner.await.unwrap().unwrap();
 }
@@ -919,4 +921,13 @@ async fn stopping_tells_the_owner_and_removal_keeps_the_history() {
     assert!(host.directory.join(crate::core::stack::SETTINGS).exists());
     // Removing again finds nothing to do.
     remove(&host).await.unwrap();
+}
+
+#[test]
+fn lingering_is_off_only_when_systemd_says_so() {
+    assert!(launch::lingering_off("Linger=no\n"));
+    assert!(!launch::lingering_off("Linger=yes\n"));
+    // No answer is no note: Mash does not guess.
+    assert!(!launch::lingering_off(""));
+    assert!(launch::LINGERING.contains("stops when your last session ends"));
 }

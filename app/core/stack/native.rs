@@ -91,8 +91,8 @@ async fn programs(
     Ok(())
 }
 
-/// Whether the pinned `PostgreSQL` runs on this system at all: its Linux
-/// build is linked against the system's C library.
+/// Whether the pinned `PostgreSQL` runs on this system at all, before
+/// anything is set up with it.
 async fn runs(programs: &Path) -> Result<(), AppError> {
     let postgres = programs
         .join(Program::Postgres.directory())
@@ -110,7 +110,7 @@ async fn runs(programs: &Path) -> Result<(), AppError> {
         return Ok(());
     }
     Err(AppError::configuration(format!(
-        "{} does not run on this system. Its Linux build needs glibc 2.36 or newer (Debian 12, Ubuntu 22.10, Fedora 37). Nothing was set up; on an older system run the service in containers with `mash services start --runtime docker`.",
+        "{} was downloaded and does not run on this system. Nothing was set up. Run the service in containers instead with `mash services start --runtime docker`, and report this.",
         Program::Postgres.title()
     )))
 }
@@ -200,7 +200,7 @@ pub(super) async fn start(
     use std::io::IsTerminal as _;
     let version = env!("CARGO_PKG_VERSION");
     eprintln!(
-        "Starting the Mash service {version} on this computer, without containers. The first start downloads PostgreSQL and Qdrant, about 75 MB on Linux and 120 MB on macOS."
+        "Starting the Mash service {version} on this computer, without containers. The first start downloads PostgreSQL and Qdrant, about 140 MB on Linux and 120 MB on macOS."
     );
     let mut display =
         Display::with_steps(std::io::stderr(), std::io::stderr().is_terminal(), STEPS);
@@ -276,6 +276,9 @@ pub(super) async fn start(
     answer(host, &layout, secret(TOKEN)?, again, earlier).await?;
     display.did(5, "The server answers", began.elapsed());
     display.finish(true, began.elapsed());
+    if let Some(note) = launch::lingering_note(host).await {
+        eprintln!("{note} Run `{}`.", launch::ENABLE_LINGERING);
+    }
     // Programs an earlier release pinned are not needed once this one runs.
     install::remove_others(&layout.programs());
     drop(lock);
@@ -301,6 +304,15 @@ pub(super) async fn remove(host: &Host) -> Result<(), AppError> {
         _ => Ok(()),
     })
     .await
+}
+
+/// For `mash doctor`: a note about lingering and the command that turns it
+/// on, where the service stops at logout.
+pub(super) async fn lingering(host: &Host) -> Option<(String, &'static str)> {
+    Some((
+        launch::lingering_note(host).await?,
+        launch::ENABLE_LINGERING,
+    ))
 }
 
 /// What `mash doctor` adds about a service that does not answer: the

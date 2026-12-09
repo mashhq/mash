@@ -10,7 +10,7 @@
 # Everything happens in a throwaway home under WORK_DIRECTORY (default: a
 # new temporary directory), with MASH_SERVICE_SUPERVISOR=none, so nothing is
 # registered with this user's service manager and the real ~/.mash is not
-# touched. It downloads about 75 MB on Linux the first time; a WORK_DIRECTORY
+# touched. It downloads about 140 MB on Linux the first time; a WORK_DIRECTORY
 # used before keeps the downloaded programs.
 set -euo pipefail
 

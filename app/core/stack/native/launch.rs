@@ -187,6 +187,32 @@ async fn answers(supervisor: Supervisor) -> bool {
     }
 }
 
+/// What to tell a person whose service is a systemd user unit while
+/// lingering is off for them: systemd then stops the user's services at
+/// logout and starts them only at the next login. `None` where that does
+/// not apply or could not be asked. Mash never changes the setting.
+pub(in crate::core::stack) async fn lingering_note(host: &Host) -> Option<String> {
+    let service = user_service(host)?;
+    if service.supervisor != Supervisor::SystemdUser || !service.definition.exists() {
+        return None;
+    }
+    let user = service::output("id", &["-un"], ASK).await.ok()?;
+    let user = String::from_utf8_lossy(&user.stdout).trim().to_owned();
+    let asked = service::output("loginctl", &["show-user", &user, "--property=Linger"], ASK)
+        .await
+        .ok()?;
+    lingering_off(&String::from_utf8_lossy(&asked.stdout)).then(|| LINGERING.to_owned())
+}
+
+/// The note [`lingering_note`] gives, and the command that changes it.
+pub(in crate::core::stack) const LINGERING: &str = "The Mash service runs while you are signed in to this computer: it stops when your last session ends and starts at your next login, not when the computer starts. To keep it running, turn on lingering for your user.";
+pub(in crate::core::stack) const ENABLE_LINGERING: &str = "loginctl enable-linger";
+
+/// Whether `loginctl show-user --property=Linger` said lingering is off.
+pub(super) fn lingering_off(answer: &str) -> bool {
+    answer.lines().any(|line| line.trim() == "Linger=no")
+}
+
 /// Whether an owner runs the service now: it holds the lock for as long as
 /// it lives.
 pub(in crate::core::stack) fn running(layout: &Layout) -> bool {

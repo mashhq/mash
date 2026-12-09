@@ -79,10 +79,10 @@ impl Program {
     /// one in the release's own `NAME.sha256` file and the one GitHub's
     /// release API reports for the asset, read on 2026-12-09
     /// (`gh api repos/theseus-rs/postgresql-binaries/releases/tags/17.12.0`).
-    /// The Linux builds are linked against glibc and need 2.36 or newer
-    /// (Debian 12, Ubuntu 22.10, Fedora 37); they carry their own ICU,
-    /// OpenSSL and the rest. The release's musl builds run on any Linux but
-    /// are two and a half times the size.
+    /// Linux uses the release's musl builds, which carry their own C
+    /// library and run on any Linux. Its glibc builds need glibc 2.36 or
+    /// newer, which Ubuntu 22.04 and RHEL 9 do not have: the choice trades
+    /// about 65 MB of download for running everywhere.
     ///
     /// Qdrant: release `v1.20.0` of <https://github.com/qdrant/qdrant>, sizes
     /// and digests from GitHub's release API on the same day
@@ -92,14 +92,14 @@ impl Program {
     pub(super) const fn asset(self, platform: Platform) -> Option<Asset> {
         let (name, size, sha256) = match (self, platform) {
             (Self::Postgres, Platform::LinuxX86_64) => (
-                "postgresql-17.12.0-x86_64-unknown-linux-gnu.tar.gz",
-                40_118_562,
-                "af316b6e42266ec0a153bdc9194e0b1b5f12c9ce4f0b13d9a96dfca77d9aaecc",
+                "postgresql-17.12.0-x86_64-unknown-linux-musl.tar.gz",
+                104_667_994,
+                "7d8c14c474d12d3521847a35d139e19af874802505965e05d5e939e267717c50",
             ),
             (Self::Postgres, Platform::LinuxAarch64) => (
-                "postgresql-17.12.0-aarch64-unknown-linux-gnu.tar.gz",
-                39_514_574,
-                "9b3ca376cbdecb297711f9b09bfe834ae0f7c231042de58b7cb4bb2c0a526301",
+                "postgresql-17.12.0-aarch64-unknown-linux-musl.tar.gz",
+                102_853_529,
+                "82c5331d3c9b3c3041c6bb19369f5d07372045141e44793e22c37fa7d1562db4",
             ),
             (Self::Postgres, Platform::MacosAarch64) => (
                 "postgresql-17.12.0-aarch64-apple-darwin.tar.gz",
