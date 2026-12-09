@@ -153,7 +153,7 @@ def convert(
             for row in database.execute("SELECT * FROM tombstones ORDER BY provider,chat_id"):
                 writer.write({"type": "tombstone", **dict(row)})
             contributions = export_sources(database, writer)
-            export_memory(database, writer)
+            omitted_receipts = export_memory(database, writer)
             manifest = writer.finish()
             missing = database.execute(
                 "SELECT count(*) FROM chats WHERE source_key IS NULL"
@@ -165,6 +165,7 @@ def convert(
                 "attachments": attachment_count,
                 "chats_without_native_source_identity": missing,
                 **contributions,
+                "memory_receipts_omitted": omitted_receipts,
                 "source_paths_omitted": True,
                 "transport_journals_omitted": True,
                 "native_provenance_note": (

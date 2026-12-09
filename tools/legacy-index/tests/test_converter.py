@@ -180,3 +180,27 @@ def test_orphaned_contribution_fails_without_silently_discarding_it(tmp_path: Pa
         convert(source, output, attachments)
     assert not output.exists()
     writer.close()
+
+
+def test_receipt_for_a_deleted_record_is_left_out_and_counted(tmp_path: Path):
+    source, attachments, writer = build(tmp_path)
+    receipt = {"record_id": "record/legacy-owner/deleted", "revision": 1, "related": None}
+    writer.execute(
+        "INSERT INTO record_operations VALUES('operation-deleted','digest',?)",
+        (orjson.dumps(receipt).decode(),),
+    )
+    writer.execute(
+        "INSERT INTO record_extractions VALUES('extraction-deleted','digest',?)",
+        (orjson.dumps({"records": [receipt]}).decode(),),
+    )
+    writer.commit()
+    output = tmp_path / "archive.ndjson"
+    _, report = convert(source, output, attachments)
+    receipts = {
+        row["row"]["id"]
+        for row in frames(output)
+        if row["type"] == "memory" and row["row"]["type"].endswith("operation")
+    }
+    assert receipts == {"operation", "extraction"}
+    assert report["memory_receipts_omitted"] == 2
+    writer.close()
