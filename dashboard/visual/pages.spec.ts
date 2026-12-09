@@ -171,13 +171,18 @@ function variable(page: Page): Locator[] {
   return [page.getByText(/^(build|contract) [0-9a-f]{6,}$/)];
 }
 
-/** Waits for what arrives after the page: its fonts, its pictures and its late requests. */
+/**
+ * Waits for what arrives after the page: its fonts, its pictures and its late
+ * requests, and for the end of any scroll it made, which tucks Mashy's circle
+ * away on a phone until the page rests.
+ */
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState("networkidle");
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));
   });
+  await page.waitForFunction(() => document.documentElement.dataset.scrolling === undefined);
 }
 
 for (const shot of shots) {
