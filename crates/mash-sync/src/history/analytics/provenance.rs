@@ -77,7 +77,7 @@ pub(super) async fn warnings(
 ) -> Result<Vec<String>, AppError> {
     let sql = format!(
         "{SCOPE} SELECT EXISTS(SELECT 1 FROM mash_query_candidate_messages WHERE analytical_nul
-         AND ($2->'selection'->>'text' IS NULL OR ((role='user' OR ($2->'selection'->>'text'='dialogue' AND role='assistant')) AND coalesce(dialogue_text,content)<>''))
+         AND ($2->'selection'->>'text' IS NULL OR ((role='user' OR ($2->'selection'->>'text'='dialogue' AND role='assistant')) AND origin='person' AND coalesce(dialogue_text,content)<>''))
          AND ((created_at_ms IS NOT NULL
                AND ($2->'selection'->>'start' IS NULL OR partition_key>=($2->'selection'->>'start')::bigint)
                AND ($2->'selection'->>'end' IS NULL OR partition_key<($2->'selection'->>'end')::bigint))

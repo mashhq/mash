@@ -14,6 +14,8 @@ mod fields;
 mod filters;
 mod measures;
 #[cfg(test)]
+mod origin_tests;
+#[cfg(test)]
 mod postgres_tests;
 #[cfg(test)]
 mod reshape_tests;

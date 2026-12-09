@@ -25,8 +25,15 @@ pub(super) fn definitions() -> Vec<MeasureDefinition> {
             "prompts",
             Messages,
             "prompts",
-            "Dated user messages containing dialogue.",
-            "Undated messages are excluded.",
+            "Dated user messages containing dialogue that the person wrote.",
+            "Undated messages are excluded. User messages the agent or another program wrote count in automated_messages instead.",
+        ),
+        (
+            "automated_messages",
+            Messages,
+            "messages",
+            "Dated user messages containing dialogue that the agent or another program wrote: hook and command output, task notifications, other sessions' messages, SDK and scheduled prompts.",
+            "Undated messages are excluded. History indexed before message origins were recorded counts as prompts until it is indexed again.",
         ),
         (
             "responses",

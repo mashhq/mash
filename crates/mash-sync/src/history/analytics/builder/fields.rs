@@ -105,6 +105,13 @@ pub(super) fn definitions() -> Vec<FieldDefinition> {
         ),
         ("role", Text, &[Messages], "role", "Recorded message role."),
         (
+            "origin",
+            Text,
+            &[Messages],
+            "origin",
+            "Who put the message into the chat: person, or for user-role messages the agent wrote, harness, notification, agent, program or schedule.",
+        ),
+        (
             "has_dialogue",
             Boolean,
             &[Messages],
