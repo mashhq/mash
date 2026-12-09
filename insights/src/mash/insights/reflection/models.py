@@ -276,7 +276,7 @@ class ReflectionRequest(Record):
 
 
 WriteupState = Literal["none", "current", "stale"]
-StaleReason = Literal["history_changed", "cited_history_removed"]
+StaleReason = Literal["history_changed"]
 
 
 class ReflectionResult(Record):

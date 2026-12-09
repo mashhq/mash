@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ..errors import AnalyticsError
+from ..models import ChatRef
 from ..reports.reflections import ReflectionStore, SavedReflection
 from . import context, history, writeup
 from .models import (
@@ -19,8 +20,9 @@ from .models import (
 def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionResult:
     """Facts always; the saved writeup with its state when storage is configured.
 
-    A stale writeup is still returned, marked stale with its reason; one whose
-    cited history was forgotten loses those citations, also on disk. Saving
+    A writeup whose period gained or changed history is returned marked stale.
+    One whose period lost a chat or a cited message is deleted and not served.
+    Saving
     validates the writeup against the history sent with the request and
     replaces the period's previous writeup.
     """
@@ -42,6 +44,10 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
             history_fingerprint=facts.history_fingerprint,
             source_revision=facts.source_revision,
             saved_at=datetime.now(UTC).isoformat(timespec="seconds"),
+            chats=[
+                ChatRef(source_id=source_id, chat_id=chat_id)
+                for source_id, chat_id in period_history.chats
+            ],
             writeup=writeup.with_shares(request.writeup, period_history),
         )
         store.save(saved)
@@ -49,16 +55,22 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
     saved = store.get(nodes, request.period)
     if saved is None:
         return ReflectionResult(context=facts, writeup=None, writeup_state="none")
-    if not writeup.still_cited(saved.writeup, period_history):
-        # Forgotten words leave the stored copy now; the rest is shown as stale.
-        saved = saved.model_copy(
-            update={"writeup": writeup.without_forgotten(saved.writeup, period_history)}
-        )
-        store.save(saved)
-        return served(facts, saved, period_history, "cited_history_removed")
+    if removed(saved, period_history):
+        # Forgotten history invalidates the writeup outright: its prose may
+        # still paraphrase what was forgotten, so nothing of it is kept.
+        store.delete(nodes, request.period)
+        return ReflectionResult(context=facts, writeup=None, writeup_state="none")
     if saved.history_fingerprint != facts.history_fingerprint:
         return served(facts, saved, period_history, "history_changed")
     return served(facts, saved, period_history)
+
+
+def removed(saved: SavedReflection, period_history: history.PeriodHistory) -> bool:
+    """Whether a chat the period held when saved, or a cited message, is gone."""
+    chats = {(ref.source_id, ref.chat_id) for ref in saved.chats}
+    return not chats <= period_history.chats.keys() or not writeup.still_cited(
+        saved.writeup, period_history
+    )
 
 
 def served(
@@ -67,7 +79,7 @@ def served(
     period_history: history.PeriodHistory,
     stale_reason: StaleReason | None = None,
 ) -> ReflectionResult:
-    """The writeup with shares of the current history; stale ones are still shown."""
+    """The writeup with shares of the current history; a stale one is still shown."""
     return ReflectionResult(
         context=facts,
         writeup=writeup.with_shares(saved.writeup, period_history),
