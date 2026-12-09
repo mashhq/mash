@@ -821,3 +821,15 @@ async fn a_failed_rebuild_leaves_no_runtime_and_a_reason() {
     assert_eq!(commands::note(host), None);
     assert!(!layout.insights().join("env-0.0.1").exists());
 }
+
+/// A running service restarts when the runtime it should run changed: added,
+/// removed or rebuilt in place.
+#[test]
+fn a_rebuilt_runtime_restarts_a_running_service() {
+    // wanted, runs, rebuilt
+    assert!(!restart_needed(true, true, false));
+    assert!(restart_needed(true, true, true));
+    assert!(restart_needed(true, false, false));
+    assert!(restart_needed(false, true, false));
+    assert!(!restart_needed(false, false, true));
+}
