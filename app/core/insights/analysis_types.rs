@@ -337,6 +337,9 @@ pub enum Result {
         text: Text,
         coverage: Coverage,
         sources: Vec<crate::analytics::Source>,
+        /// What the runtime says about the selection; it always sends the list.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        warnings: Vec<String>,
         #[serde(default)]
         preparation_changes: PreparationChanges,
     },
@@ -350,6 +353,8 @@ pub enum Result {
         text: Text,
         coverage: Coverage,
         sources: Vec<crate::analytics::Source>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        warnings: Vec<String>,
         units: Vec<PreparedUnit>,
         #[serde(default)]
         acknowledgement_excluded: Vec<PreparedUnit>,
