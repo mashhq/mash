@@ -16,6 +16,7 @@ from mash.insights.analysis.models import (
     Topic,
     UnitRef,
 )
+from mash.insights.analysis.project_timeline import TimelineData
 from mash.insights.analysis.results import TopicResult
 from mash.insights.reports import Definition, ReportStore, refresh_report
 
@@ -226,6 +227,27 @@ def test_calendar_months_and_sparse_century_gaps(topics):
     assert len(topics.project_timeline(interval="day").activity) == 3
 
 
+def test_drawn_bands_end_after_last_observed_dialogue(topics):
+    timeline = topics.project_timeline(interval="month")
+    assert {(phase.start, phase.end) for phase in timeline.phases} == {
+        ("1970-01-01", "1970-02-01")
+    }
+    # The record keeps the calendar bin; the chart stops after 5 January.
+    assert {tuple(row[4:6]) for row in timeline.table().rows} == {
+        ("1970-01-01", "1970-01-06")
+    }
+    stored = TimelineData.model_validate(timeline.model_dump(exclude={"units"}))
+    assert {tuple(row[4:6]) for row in stored.table().rows} == {
+        ("1970-01-01", "1970-02-01")
+    }
+
+
+def test_period_axis_counts_unit_periods(topics):
+    chart = topics.timeline(interval="week").visualization
+    assert chart is not None
+    assert chart.y_title == "Weighted turn-weeks"
+
+
 def test_duplicate_labels_preserve_separate_topic_lanes(topics):
     presentation = insights.AnalysisPresentation(
         labels=[
@@ -282,7 +304,11 @@ def test_sdk_category_prepare_and_report_refresh(
     report = store.save(Definition(name="Timeline", analysis=options))
     with analysis_session(dataset=corpus) as session:
         timeline = session.project_timeline(
-            unit="chat", controls=category_controls(), interval="day"
+            unit="chat",
+            controls=category_controls(),
+            interval="day",
+            min_share=0.15,
+            min_units=1,
         )
         refreshed = refresh_report(store, report, session)
     assert timeline.phases
@@ -304,3 +330,6 @@ def test_sdk_timeline_preserves_explicit_limits_and_topics_defaults(
         topics = session.topics(unit="chat", topic_count=2)
     assert timeline.provenance.request.limits == limits
     assert topics.provenance.request.limits == insights.AnalysisLimits()
+    # New SDK timelines require three units and twice an even topic share.
+    assert (timeline.min_units, timeline.min_share) == (3, 1.0)
+    assert topics.provenance.request.controls == insights.AnalysisControls.cleaned()

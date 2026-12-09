@@ -20,6 +20,8 @@ NOTICE = "<side-sessions-event>Session status changed.</side-sessions-event>"
         (f"before\n{NOTICE}\nafter", "before\n\nafter", 1),
         (f"  {NOTICE}\r\n{NOTICE}", "\r\n", 2),
         ("<side-sessions-event>\nComplete notice\n</side-sessions-event>\n", "\n", 1),
+        ("[Request interrupted by user]", "", 1),
+        ("Fix it\n[Request interrupted by user for tool use]\n", "Fix it\n\n", 1),
     ],
 )
 def test_complete_standalone_notices(content, expected, count):
@@ -30,6 +32,8 @@ def test_complete_standalone_notices(content, expected, count):
     "content",
     [
         f"Example {NOTICE}",
+        "Show [Request interrupted by user] in the log",
+        "```\n[Request interrupted by user]\n```",
         f"{NOTICE} is the format",
         f"> {NOTICE}",
         f"    {NOTICE}",

@@ -60,9 +60,14 @@ word frequencies. BERTopic, related chats, semantic focus and supplied categorie
 use your installed embedding model. Install missing models explicitly with
 `mash models install`.
 
-Labels are extracted keywords. Common English words are omitted, and repeated
-instructions can still become prominent themes. Open the supporting chats to
-understand what a label represents. A narrower selection can help you explore
+Labels are the keywords a theme uses more than the other themes do. Common
+English words and conversational filler ("like", "just", "ok", "sure") are
+omitted, as are words found in more than half of ten or more chats or turns and,
+with twenty or more, words found in only one. A theme holding over 2.5 times an
+even share of the weight is marked **Broad** and listed last: it usually
+collects general conversation rather than one subject. Repeated instructions can
+still become prominent themes. Open the supporting chats to understand what a
+label represents. A narrower selection can help you explore
 a particular project or conversation.
 
 Refreshing with more conversations can change the discovered themes. Keep the
@@ -145,8 +150,12 @@ the date bins. A phase joins consecutive qualifying bins for the same theme.
 `min_share` sets the minimum theme share in a bin. NMF and LDA use the average
 topic weight across that bin's analysed units. Category and assigned-topic
 analyses use the fraction of units matching the theme. `min_units` sets the
-minimum supporting count. Increase these thresholds to
-focus on more sustained work. These controls affect the phase boundaries.
+minimum supporting count. `mash.project_timeline` defaults to three units and
+twice an even share (0.25 for eight topics), so a theme that merely holds its
+part of every period does not form a phase. Increase these thresholds to focus
+on more sustained work. These controls affect the phase boundaries. Phase
+records keep whole calendar bins; the chart draws each band to the day after
+its last dialogue.
 
 The returned timeline retains its sources, coverage and supporting unit
 identities. Its JSON can be saved with `timeline.model_dump_json()` and read
@@ -169,7 +178,8 @@ can include instructions or conversation text inherited by a fork. Review the
 removal counts when you enable it.
 
 **Remove runtime notices** excludes complete, standalone agent-session status
-notices marked `side-sessions-event` from the analysed text. This can help when
+notices marked `side-sessions-event`, and lines reading
+`[Request interrupted by user]`, from the analysed text. This can help when
 automated session updates dominate a conversation. Details shows how many
 notices were removed. Quoted examples, code blocks and incomplete notices are
 retained, and source links open the original messages.
@@ -328,9 +338,13 @@ for theme in themes.topics:
     print(themes.members(theme.id, limit=3))
 ```
 
-Acknowledgement handling defaults to `keep`. The opt-in `exclude` mode removes
-whole messages containing only a small English allowlist such as “yes”, “okay”,
-“thanks” or repeated “ok”. It preserves longer requests such as “yes, use Rust”,
+When a Python call passes no `controls`, it uses
+`insights.AnalysisControls.cleaned()`: runtime notices, repeated passages and
+standalone acknowledgements are removed. Pass your own `AnalysisControls` to
+choose otherwise; its field defaults keep everything, as saved analyses
+expect. The `exclude` acknowledgement mode removes whole messages containing
+only a small English allowlist such as “yes”, “okay”, “sure”, “sounds good”,
+“go ahead” or repeated “ok”. It preserves longer requests such as “yes, use Rust”,
 quoted examples and code. Counts and source references remain available.
 
 For turn analysis, `acknowledgement_mode="context"` keeps a standalone

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal
 
@@ -114,7 +115,7 @@ class TimelineData(Record):
                     phase.topic_label,
                     phase.label,
                     phase.start,
-                    phase.end,
+                    self.displayed_end(phase),
                     len(phase.unit_indices),
                 ]
                 for phase in self.phases
@@ -133,6 +134,10 @@ class TimelineData(Record):
         )
         result.warnings.extend(self.warnings)
         return result
+
+    def displayed_end(self, phase: ProjectPhase) -> str:
+        """Return the exclusive end a chart draws; without units, the bin end."""
+        return phase.end
 
     def chart(self) -> Chart:
         """Build a locally rendered chart with a calendar date axis."""
@@ -161,6 +166,35 @@ class ProjectTimeline(TimelineData):
         ):
             raise ValueError("Timeline evidence indices exceed source units.")
         return self
+
+    def displayed_end(self, phase: ProjectPhase) -> str:
+        """Draw a band to the day after its last observed dialogue.
+
+        Phase records keep whole calendar bins. Drawn to the end of its final
+        week or month, a band would run past the last conversation and possibly
+        past today.
+        """
+        end = date.fromisoformat(phase.end)
+        limit_ms = datetime.combine(end, datetime.min.time(), UTC).timestamp() * 1000
+        selected = self.provenance.request.selection.end
+        if selected is not None:
+            limit_ms = min(limit_ms, selected.timestamp() * 1000)
+        latest = max(
+            (
+                timestamp
+                for index in phase.unit_indices
+                for timestamp in self.units[index].timestamps
+                if timestamp < limit_ms
+            ),
+            default=None,
+        )
+        if latest is None:
+            return phase.end
+        try:
+            last = datetime.fromtimestamp(latest / 1000, UTC).date()
+        except (ValueError, OverflowError, OSError):
+            return phase.end
+        return min(phase.end, (last + timedelta(days=1)).isoformat())
 
     def members(
         self, phase_id: str, *, limit: int = 100, cursor: str | None = None
