@@ -42,6 +42,7 @@ async fn qdrant_retry_rejects_changed_or_missing_canonical_messages() {
                         created_at: message.created_at,
                         attachments: Vec::new(),
                         tools: message.tools,
+                        origin: mash_model::message_origin::MessageOrigin::Person,
                     })
                     .collect(),
             },

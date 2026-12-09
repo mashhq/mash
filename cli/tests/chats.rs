@@ -25,6 +25,7 @@ fn chat(replied: bool) -> Chat {
             created_at: Some(3000),
             attachments: Vec::new(),
             tools: Activity::default(),
+            origin: mash_model::message_origin::MessageOrigin::Person,
         })
         .collect::<Vec<_>>();
     Chat {

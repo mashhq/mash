@@ -149,6 +149,7 @@ pub(super) fn message(id: &str, ordinal: i64, role: Role) -> MessageRecord {
         tools: Activity::default(),
         generation: None,
         vector: None,
+        origin: mash_model::message_origin::MessageOrigin::Person,
     }
 }
 
@@ -156,6 +157,7 @@ mod chat_parent_index;
 mod machine_concurrency;
 pub(super) mod message_analytics;
 mod metadata;
+mod origin_upgrade;
 mod schema;
 pub(super) mod scratch;
 mod transcript;

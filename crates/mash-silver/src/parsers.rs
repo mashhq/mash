@@ -19,6 +19,7 @@ struct ExtractedMessage {
     dialogue_text: Option<String>,
     created_at: Option<i64>,
     session_id: Option<String>,
+    origin: crate::MessageOrigin,
 }
 
 impl ExtractedMessage {
@@ -33,6 +34,7 @@ impl ExtractedMessage {
             dialogue_text: self.dialogue_text,
             created_at: self.created_at,
             tools: self.tools,
+            origin: self.origin,
         }
     }
 }
@@ -57,6 +59,7 @@ fn parse_claude_file(path: &Path, file: File) -> Result<ParsedFile, AppError> {
         } else {
             dialogue_text
         };
+        let origin = raw.message_origin(&content);
         Some(ExtractedMessage {
             attachments: message.content.as_ref()?.attachments(),
             tools: {
@@ -76,6 +79,7 @@ fn parse_claude_file(path: &Path, file: File) -> Result<ParsedFile, AppError> {
             dialogue_text,
             created_at: parse_timestamp(raw.timestamp.as_deref()),
             session_id: raw.session_id.clone(),
+            origin,
         })
     })
 }

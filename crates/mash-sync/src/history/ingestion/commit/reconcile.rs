@@ -94,6 +94,7 @@ pub(super) fn canonical(chat: &str, message: NormalizedMessage) -> Result<Messag
         attachments,
         generation: None,
         vector: None,
+        origin: message.origin,
     })
 }
 

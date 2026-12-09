@@ -104,9 +104,14 @@ and delivery sequence together. `Replay` returns the stored receipt for matching
 bytes. Staged messages become canonical through `ingestion/commit.rs` only after
 the source's final count and active scan have been checked.
 
-Schema 23 (`crates/mash-sync/migrations/23_history.sql`, the build's only
+Schema 23 (`crates/mash-sync/migrations/23_history.sql`, the build's first
 migration) creates the message metadata projection, the table
-`mash.message_analytics`, as one ordinary PostgreSQL table. Releases through
+`mash.message_analytics`, as one ordinary PostgreSQL table. Schema 24 adds each
+message's origin to `mash.messages` and to the projection; `write_message` and
+`finish_chat` store it in the same statements as the rest of the row, so it
+adds no write, commit or acknowledgement step. Its migration replaces the
+writer guard in the same transaction as the columns, the fencing every schema
+change already uses. Releases through
 0.4.2 kept it in a TimescaleDB hypertable. `finish_chat` in
 `history/writing.rs` populates it after deriving turns and tool activity, through
 the same transaction connection. The projection's chat foreign key cascades

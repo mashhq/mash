@@ -81,6 +81,7 @@ mod tests {
                 dialogue_text: Some(String::new()),
                 created_at: timestamp,
                 tools: crate::tools::Activity::default(),
+                origin: crate::MessageOrigin::Person,
             });
         }
         let inline = super::super::Messages::Inline(rows.clone())

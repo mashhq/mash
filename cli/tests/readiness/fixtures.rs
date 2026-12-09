@@ -29,6 +29,7 @@ pub(super) fn chat(projection: Option<&str>) -> Chat {
             created_at: Some(3000),
             attachments: vec![],
             tools: Activity::default(),
+            origin: mash_model::message_origin::MessageOrigin::Person,
         }]
         .into(),
     }

@@ -28,6 +28,7 @@ async fn fixture() -> (tempfile::TempDir, Service) {
             created_at,
             attachments: Vec::new(),
             tools: Activity::default(),
+            origin: mash_model::message_origin::MessageOrigin::Person,
         },
     )
     .collect::<Vec<_>>();

@@ -46,7 +46,7 @@ mod tests {
     }
 
     use crate::ErrorKind;
-    use crate::history::{HistoryStore, schema_version, tests::scratch::Scratch};
+    use crate::history::{HistoryStore, tests::scratch::Scratch};
 
     /// The ledger as `SQLx` creates it, holding what a release through 0.4
     /// recorded for `versions`, and a table of the test's own beside it.
@@ -121,7 +121,7 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "requires disposable PostgreSQL with CREATEDB via MASH_TEST_POSTGRES_URL"]
-    async fn postgres_history_opens_with_no_ledger_an_empty_one_or_only_this_schema() {
+    async fn postgres_history_opens_with_no_ledger_an_empty_one_or_only_this_builds_schemas() {
         let (url, admin) = urls();
         for ledger in [false, true] {
             Scratch::run("mash_current", &url, &admin, async |scratch| {
@@ -137,7 +137,7 @@ mod tests {
                     .unwrap();
                 }
                 let before = kept(scratch).await;
-                // The second start meets a ledger that holds only this schema.
+                // The second start meets a ledger that holds only this build's schemas.
                 for _ in 0..2 {
                     let store = HistoryStore::open(&scratch.url).await.unwrap();
                     let versions: Vec<i64> =
@@ -145,7 +145,11 @@ mod tests {
                             .fetch_all(&store.pool)
                             .await
                             .unwrap();
-                    assert_eq!(versions, [schema_version()], "ledger present: {ledger}");
+                    let embedded: Vec<i64> = super::super::MIGRATIONS
+                        .iter()
+                        .map(|migration| migration.version)
+                        .collect();
+                    assert_eq!(versions, embedded, "ledger present: {ledger}");
                     store.pool.close().await;
                 }
                 assert_eq!(kept(scratch).await, before);

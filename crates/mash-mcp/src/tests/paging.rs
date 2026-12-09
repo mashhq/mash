@@ -29,6 +29,7 @@ async fn seed(backend: &mash_server::test_support::Service) {
                     created_at: Some(i64::from(ordinal) + 1),
                     attachments: Vec::new(),
                     tools: crate::tools::Activity::default(),
+                    origin: mash_model::message_origin::MessageOrigin::Person,
                 })
                 .collect::<Vec<_>>()
                 .into(),

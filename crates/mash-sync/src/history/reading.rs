@@ -158,7 +158,7 @@ pub(super) async fn messages(
     identity: &Identity,
     chat: &str,
 ) -> Result<Vec<MessageRecord>, AppError> {
-    let rows = sqlx::query_as::<_, MessageRow>("SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
+    let rows = sqlx::query_as::<_, MessageRow>("SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,origin FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat)
         .fetch_all(connection).await.map_err(database)?;
     Ok(rows.into_iter().map(MessageRecord::from).collect())

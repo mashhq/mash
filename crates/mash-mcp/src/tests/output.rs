@@ -132,6 +132,7 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
                 created_at: Some(1),
                 attachments: Vec::new(),
                 tools: crate::tools::Activity::default(),
+                origin: mash_model::message_origin::MessageOrigin::Person,
             }]
             .into(),
         })

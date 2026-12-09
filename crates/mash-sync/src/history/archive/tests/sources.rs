@@ -140,6 +140,7 @@ async fn ingest_source(store: &HistoryStore, identity: &Identity) {
             metadata: metadata.clone(),
         }],
         tools: Activity::default(),
+        origin: mash_model::message_origin::MessageOrigin::Person,
     };
     let commands = [
         start(),

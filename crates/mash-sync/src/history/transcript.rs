@@ -27,7 +27,7 @@ impl HistoryStore {
             .await
             .map_err(database)?;
         let rows = sqlx::query_as::<_, MessageRow>(
-            "SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND ordinal >= $4 ORDER BY ordinal LIMIT $5"
+            "SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,origin FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND ordinal >= $4 ORDER BY ordinal LIMIT $5"
         )
             .bind(&identity.group_id)
             .bind(&identity.node_id)
@@ -77,7 +77,7 @@ impl HistoryStore {
         let chat = anchor.chat_id.clone();
         let mut rows = if anchor.context == MessageContext::Linear {
             sqlx::query_as::<_, MessageRow>(
-                "SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND ordinal BETWEEN $4 AND $5 ORDER BY ordinal"
+                "SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,origin FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND ordinal BETWEEN $4 AND $5 ORDER BY ordinal"
             )
                 .bind(&identity.group_id)
                 .bind(&identity.node_id)
@@ -141,7 +141,7 @@ async fn record(
     identity: &Identity,
     id: &str,
 ) -> Result<Option<MessageRecord>, AppError> {
-    sqlx::query_as::<_, MessageRow>("SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND id=$3")
+    sqlx::query_as::<_, MessageRow>("SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,origin FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
         .bind(id)
@@ -187,7 +187,7 @@ async fn branch(
     }
     for _ in 0..context {
         let Some(row) = sqlx::query_as::<_, MessageRow>(
-            "SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND context_parent=$4 ORDER BY ordinal LIMIT 1"
+            "SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,origin FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND context_parent=$4 ORDER BY ordinal LIMIT 1"
         )
             .bind(&identity.group_id)
             .bind(&identity.node_id)

@@ -8,6 +8,7 @@ use std::path::Path;
 use std::time::Duration;
 
 pub use mash_model::diagnostics;
+pub use mash_model::message_origin::MessageOrigin;
 pub use mash_model::progress::IndexSummary;
 use mash_model::{
     AppError, ErrorKind, attachments, message_context, platform, progress, provider, redaction,
@@ -132,6 +133,10 @@ pub struct NormalizedMessage {
     /// Structured tool calls and results; their text stays in `content`.
     #[serde(default, skip_serializing_if = "crate::tools::Activity::is_empty")]
     pub tools: crate::tools::Activity,
+    /// Who put a user-role message into the chat, from the provider's own
+    /// record. Metadata only: identity, ancestry and dialogue do not depend on it.
+    #[serde(default, skip_serializing_if = "MessageOrigin::is_person")]
+    pub origin: MessageOrigin,
 }
 
 impl NormalizedMessage {

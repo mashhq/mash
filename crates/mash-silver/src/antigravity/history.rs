@@ -256,6 +256,7 @@ pub fn normalize(
             dialogue_text: Some(projection),
             created_at,
             tools: part.tools,
+            origin: crate::MessageOrigin::Person,
         });
     }
     Ok(messages)

@@ -2,8 +2,8 @@
 use super::{
     AppError, Assistant, Budget, Chat, Compaction, Connection, Content, Deserialize, Kind,
     LegacyMessage, NormalizedMessage, OptionalExtension, ParsedFile, Piece, Pieces, Provider, Role,
-    Session, Shell, SourceIdentity, Text, User, has_table, limits, normalize, session_table,
-    sqlite_source, stored, uses_current,
+    Session, Shell, SourceIdentity, Text, User, has_table, limits, session_table, sqlite_source,
+    stored, uses_current,
 };
 
 fn current(
@@ -249,4 +249,61 @@ pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
         malformed_records: 0,
         first_record_issue: None,
     })
+}
+
+fn normalize(
+    source: &SourceIdentity,
+    id: &str,
+    created: i64,
+    piece: Piece,
+    messages: &mut Vec<NormalizedMessage>,
+    budget: &mut Budget,
+) -> Result<(), AppError> {
+    let Piece {
+        suffix,
+        role,
+        content,
+        tools,
+    } = piece;
+    if created < 0 {
+        return Err(AppError::configuration(
+            "invalid OpenCode message timestamp",
+        ));
+    }
+    let canonical = content.canonical.join("\n");
+    if canonical.trim().is_empty() {
+        return Ok(());
+    }
+    let key = source.key();
+    let mut identity = vec![Provider::Opencode.as_str(), &key, id];
+    identity.extend(suffix.as_deref());
+    let message = NormalizedMessage {
+        attachments: content.attachments,
+        id: crate::parsers::stable_id("message", &identity),
+        ordinal: i64::try_from(messages.len())
+            .map_err(|_| AppError::internal("too many OpenCode messages"))?,
+        context: crate::message_context::MessageContext::Linear,
+        dialogue_text: Some(
+            crate::dialogue::visible(&role, &content.prose.join("\n")).into_owned(),
+        ),
+        role,
+        content: canonical,
+        created_at: Some(created),
+        tools,
+        origin: crate::MessageOrigin::Person,
+    };
+    // A call's arguments are held twice: as text and as structured input.
+    budget.retain(
+        std::mem::size_of::<NormalizedMessage>()
+            + message.id.len()
+            + message.content.len()
+            + if message.tools.tool_calls.is_empty() {
+                0
+            } else {
+                message.content.len()
+            }
+            + message.dialogue_text.as_ref().map_or(0, String::len),
+    )?;
+    messages.push(message);
+    Ok(())
 }

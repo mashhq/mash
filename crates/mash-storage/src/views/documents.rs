@@ -63,6 +63,13 @@ pub struct MessageRecord {
     pub vector: Option<Vec<f64>>,
     #[serde(default, skip_serializing_if = "crate::tools::Activity::is_empty")]
     pub tools: crate::tools::Activity,
+    /// Who put a user-role message into the chat. Analytics metadata: no
+    /// search document or fingerprint depends on it.
+    #[serde(
+        default,
+        skip_serializing_if = "mash_model::message_origin::MessageOrigin::is_person"
+    )]
+    pub origin: mash_model::message_origin::MessageOrigin,
 }
 
 /// Search dependencies only. Canonical content, attachments and tool activity

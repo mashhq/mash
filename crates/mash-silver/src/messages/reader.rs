@@ -22,6 +22,8 @@ struct Header {
     projection_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "crate::tools::Activity::is_empty")]
     tools: crate::tools::Activity,
+    #[serde(default, skip_serializing_if = "crate::MessageOrigin::is_person")]
+    origin: crate::MessageOrigin,
 }
 
 pub fn write_record(writer: &mut impl Write, message: &NormalizedMessage) -> Result<(), AppError> {
@@ -35,6 +37,7 @@ pub fn write_record(writer: &mut impl Write, message: &NormalizedMessage) -> Res
         content_bytes: message.content.len() as u64,
         projection_bytes: message.dialogue_text.as_ref().map(|text| text.len() as u64),
         tools: message.tools.clone(),
+        origin: message.origin,
     };
     let header = serde_json::to_vec(&header).map_err(scratch_error)?;
     writer
@@ -121,6 +124,7 @@ fn record(reader: &mut impl Read, length: u64) -> Result<NormalizedMessage, AppE
         dialogue_text,
         created_at: header.created_at,
         tools: header.tools,
+        origin: header.origin,
     })
 }
 
@@ -206,6 +210,7 @@ mod tests {
                 Some("call-1"),
                 Some(&serde_json::json!({"command": ["ls"]})),
             ),
+            origin: crate::MessageOrigin::Notification,
         };
         let mut encoded = Vec::new();
         write_record(&mut encoded, &message).unwrap();
@@ -239,6 +244,7 @@ mod tests {
                 content_bytes,
                 projection_bytes: Some(1),
                 tools: crate::tools::Activity::default(),
+                origin: crate::MessageOrigin::Person,
             };
             let header = serde_json::to_vec(&header).unwrap();
             let mut encoded = Vec::new();

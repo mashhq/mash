@@ -180,6 +180,7 @@ impl Fixture {
                 generation: Some(self.identity.generation.clone()),
                 vector: Some(vec![127.0, 0.0, 0.0, 0.0]),
                 tools: crate::tools::Activity::default(),
+                origin: mash_model::message_origin::MessageOrigin::Person,
             })
             .collect()
     }

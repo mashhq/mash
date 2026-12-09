@@ -170,6 +170,7 @@ fn events(path: &Path, unreadable: &mut Unreadable) -> Result<ParsedFile, AppErr
                 dialogue_text: Some(text.projection),
                 created_at: Some(time),
                 tools: text.tools,
+                origin: crate::MessageOrigin::Person,
             })?;
             heads.insert(lane.clone(), id);
         }

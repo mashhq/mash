@@ -34,6 +34,7 @@ fn message(id: &str, role: Role, text: String) -> NormalizedMessage {
         created_at: None,
         attachments: Vec::new(),
         tools: mash_model::tools::Activity::default(),
+        origin: mash_model::message_origin::MessageOrigin::Person,
     }
 }
 

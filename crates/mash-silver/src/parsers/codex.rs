@@ -200,21 +200,24 @@ fn completed(raw: &Record) -> Option<ExtractedMessage> {
         dialogue_text,
         created_at: parse_timestamp(raw.timestamp.as_deref()),
         session_id: payload.thread_id.clone(),
+        origin: crate::MessageOrigin::Person,
     })
 }
 
 fn extract_codex_response_item(raw: &Record) -> Option<ExtractedMessage> {
     let payload = raw.payload.as_ref()?;
+    let mut origin = crate::MessageOrigin::Person;
     let (role, content, dialogue_text, tools) = match payload.kind {
         Kind::Message => {
             let message = payload.content.as_ref()?;
             let (content, projection) = message.projected()?;
-            (
-                payload.role.clone().unwrap_or(crate::role::Role::Assistant),
-                content,
-                projection,
-                message.tools(),
-            )
+            let role = payload.role.clone().unwrap_or(crate::role::Role::Assistant);
+            if role == Role::User
+                && let Some(parts) = &payload.internal_chat_message_metadata_passthrough
+            {
+                origin = parts.origin();
+            }
+            (role, content, projection, message.tools())
         }
         Kind::FunctionCall | Kind::CustomToolCall => {
             let input = payload.arguments.as_ref().or(payload.input.as_ref());
@@ -262,6 +265,7 @@ fn extract_codex_response_item(raw: &Record) -> Option<ExtractedMessage> {
         dialogue_text,
         created_at: parse_timestamp(raw.timestamp.as_deref()),
         session_id: None,
+        origin,
     })
 }
 
