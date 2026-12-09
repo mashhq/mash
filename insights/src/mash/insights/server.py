@@ -7,12 +7,16 @@ request runs in a worker process forked from a warm parent that has already
 imported the numerical libraries, so it starts quickly, can be stopped at its
 deadline, and returns its memory when it ends.
 
-The worker authenticates nobody. It listens only where the server can reach
-it (the Compose stack's internal network); the server authenticates the
-machine and names the group whose saved reports the request may touch.
+The server authenticates the machine and names the group whose saved reports
+the request may touch. Where only the server can reach the worker (the Compose
+stack's internal network) the worker authenticates nobody. Where every program
+on the computer can (a loopback port), ``MASH_INSIGHTS_TOKEN`` holds a token
+only the server also has, and every request but the health check must carry it.
 """
 
+import hmac
 import multiprocessing
+import os
 import re
 import tempfile
 import threading
@@ -27,6 +31,8 @@ import orjson
 from .__main__ import MAX_INPUT_BYTES, respond
 from .models import Error, Failure
 
+# Set, it names the bearer token every request must carry.
+TOKEN_VARIABLE = "MASH_INSIGHTS_TOKEN"
 REPORTS_HEADER = "x-mash-reports"
 TIMEOUT_HEADER = "x-mash-timeout-ms"
 # One group's saved reports: the server sends a hash, never a name or a path.
@@ -118,13 +124,31 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _refused(self) -> bool:
+        """Answer 401 unless the request carries the server's token."""
+        token = self.owner.token
+        if token is None:
+            return False
+        given = self.headers.get("authorization", "")
+        if hmac.compare_digest(given.encode(), b"Bearer " + token):
+            return False
+        # Any body is unread, so this connection cannot be used again.
+        self.close_connection = True
+        self._send(
+            HTTPStatus.UNAUTHORIZED,
+            _failure("unauthorized", "This request carries no valid token."),
+        )
+        return True
+
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/healthz":
             self._send(HTTPStatus.OK, b'{"ok":true}\n')
-        else:
+        elif not self._refused():
             self._send(HTTPStatus.NOT_FOUND, _failure("not_found", "Unknown route."))
 
     def do_POST(self) -> None:  # noqa: N802
+        if self._refused():
+            return
         if self.path != "/run":
             self._send(HTTPStatus.NOT_FOUND, _failure("not_found", "Unknown route."))
             return
@@ -170,8 +194,14 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address: tuple[str, int], reports_root: Path) -> None:
+    def __init__(
+        self,
+        address: tuple[str, int],
+        reports_root: Path,
+        token: str | None = None,
+    ) -> None:
         super().__init__(address, Handler)
+        self.token = token.encode() if token else None
         self.worker = Worker(reports_root)
         self.spool = reports_root / ".spool"
         self.spool.mkdir(parents=True, exist_ok=True)
@@ -181,5 +211,6 @@ def serve(listen: str, reports_root: Path) -> None:
     host, _, port = listen.rpartition(":")
     if not host or not port.isdigit():
         raise SystemExit("--serve takes HOST:PORT")
-    with Server((host, int(port)), reports_root) as server:
+    token = os.environ.get(TOKEN_VARIABLE)
+    with Server((host, int(port)), reports_root, token) as server:
         server.serve_forever()

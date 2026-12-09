@@ -7,6 +7,8 @@ use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::path::Path;
 
+mod insights;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AuthorizedNode {
@@ -89,6 +91,9 @@ pub struct Configuration {
     /// Environment variable naming where this server's own Mash Insights
     /// runtime listens. Unset, machines need a local runtime for charts.
     pub insights_url_env: Option<String>,
+    /// Environment variable holding the token that runtime asks of every
+    /// request. Unset where only this server can reach the runtime.
+    pub insights_token_env: Option<String>,
     /// Private service state and the exclusive service owner lock.
     data_dir: Option<std::path::PathBuf>,
     version: u32,
@@ -180,24 +185,6 @@ impl Configuration {
         })
     }
 
-    /// Where this server's Mash Insights runtime listens, when it has one.
-    pub fn insights_url(&self) -> Result<Option<String>, AppError> {
-        let Some(name) = &self.insights_url_env else {
-            return Ok(None);
-        };
-        env_name(name)?;
-        let url = std::env::var(name).map_err(|_| {
-            AppError::configuration(format!("set {name} to the Mash Insights runtime's address"))
-        })?;
-        let url = url.trim_end_matches('/');
-        if !(url.starts_with("http://") || url.starts_with("https://")) || url.contains('@') {
-            return Err(AppError::configuration(format!(
-                "{name} must be an http or https address without credentials"
-            )));
-        }
-        Ok(Some(url.to_owned()))
-    }
-
     pub(super) fn max_upload_bytes(&self) -> Result<u64, AppError> {
         self.max_upload_mib
             .checked_mul(1024 * 1024)
@@ -261,9 +248,7 @@ fn validate_settings(config: &Configuration) -> Result<(), AppError> {
     config.data_dir()?;
     env_name(&config.database_url_env)?;
     env_name(&config.analytics_database_url_env)?;
-    if let Some(name) = &config.insights_url_env {
-        env_name(name)?;
-    }
+    insights::validate(config)?;
     for (group, policy) in &config.views.query.groups {
         crate::config::validate_identifier(group, "group_id")?;
         policy.validate()?;
