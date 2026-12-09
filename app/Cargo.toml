@@ -39,6 +39,10 @@ sha2 = "0.11"
 hex = "0.4"
 base64 = "0.22.1"
 prost = "0.14.4"
+# `mash services start` unpacks pinned, checksum-verified release archives
+# for a service run without containers.
+flate2 = "1.1"
+tar = { version = "0.4.46", default-features = false }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }
 schemars = "1.2"

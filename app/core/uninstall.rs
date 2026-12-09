@@ -79,8 +79,11 @@ enum Outcome {
 #[schemars(rename = "UninstallServiceKind")]
 #[serde(rename_all = "kebab-case")]
 enum ServiceKind {
-    /// The Mash service `mash services start` runs in containers. Its containers are
-    /// removed; its history stays in the container runtime's volumes.
+    /// The Mash service `mash services start` runs. In containers: they are
+    /// removed, and its history stays in the container runtime's volumes.
+    /// Without: it is stopped, and its registration with the user's service
+    /// manager and its downloaded programs are removed; its history stays
+    /// in its data directory.
     MashService,
     /// The dashboard `mash dash remote` keeps running.
     Dashboard,
@@ -258,7 +261,10 @@ pub(super) async fn run(paths: Paths, request: Request) -> Result<Response, AppE
     });
     kept.push(Kept {
         path: None,
-        reason: "The Mash service's history: its PostgreSQL and Qdrant data are volumes of your container runtime, and its credentials are in ~/.mash/service. `docker compose down --volumes` run in that directory deletes the history for good.".to_owned(),
+        reason: super::stack::Host::system().map_or_else(
+            |_| "The Mash service's history.".to_owned(),
+            |host| super::stack::history_kept(&host),
+        ),
     });
     if let Some(shared) = shared {
         kept.push(Kept {

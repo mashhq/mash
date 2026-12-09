@@ -91,7 +91,7 @@ fn init_without_a_container_runtime_changes_nothing_and_says_how_to_get_one() {
         "{message}"
     );
     assert!(
-        message.contains("neither Docker nor Podman is installed"),
+        message.contains("is to run with Docker, and Docker is not installed"),
         "{message}"
     );
     assert!(message.contains("docs.docker.com"), "{message}");

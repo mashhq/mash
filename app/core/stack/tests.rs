@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(unix)]
+use std::path::Path;
 
 /// A host whose container runtime is a script: it records each call and
 /// answers the way `behaviour` says for the calls named in it.
@@ -31,6 +33,13 @@ impl Fixture {
             path: tools.into_os_string(),
             tokens: root.path().join("node.env"),
             first_port: || 8787,
+            // A system where a new service runs in containers.
+            platform: Platform::MacosX86_64,
+            preferred: None,
+            supervisor: false,
+            service_name: None,
+            owner_program: root.path().join("tools/mash"),
+            server_program: root.path().join("tools/mash-server"),
         };
         Self { root, host }
     }
@@ -383,8 +392,139 @@ async fn stack_upgrade_from_a_timescaledb_release_starts_a_new_database() {
 /// Prepare a start and say whether it begins a new database.
 #[cfg(unix)]
 async fn start_prepared(fixture: &Fixture) -> bool {
-    prepare(&fixture.host, env!("CARGO_PKG_VERSION"))
+    prepare(&fixture.host, env!("CARGO_PKG_VERSION"), None)
         .await
         .unwrap()
         .new_database
+}
+
+/// A new service in containers records which runtime it runs in, and is not
+/// moved to another afterwards.
+#[cfg(unix)]
+#[tokio::test]
+async fn stack_saves_its_runtime_and_refuses_another() {
+    let fixture = Fixture::new(&["docker", "podman"], "none");
+    start(&fixture.host).await.unwrap();
+    let settings = fixture.settings();
+    assert_eq!(setting(&settings, "MASH_RUNTIME"), Some("docker"));
+    let calls = fixture.calls().len();
+    for choice in [Choice::Podman, Choice::Native] {
+        let error = start_with(&fixture.host, choice).await.unwrap_err();
+        assert_eq!(error.error.kind, crate::ErrorKind::Configuration);
+        assert!(
+            error.error.message.contains("was set up with Docker"),
+            "{}",
+            error.error.message
+        );
+    }
+    // Refused before anything ran or was written.
+    assert_eq!(fixture.calls().len(), calls);
+    assert_eq!(fixture.settings(), settings);
+    assert_eq!(
+        start_with(&fixture.host, Choice::Docker)
+            .await
+            .unwrap()
+            .runtime,
+        Runtime::Docker
+    );
+    // Only the saved runtime is asked from then on, also to stop.
+    stop(&fixture.host).await.unwrap();
+    assert!(
+        fixture.calls()[calls..]
+            .iter()
+            .all(|call| call.starts_with("docker "))
+    );
+}
+
+/// A service an earlier release set up has no runtime in its settings: it
+/// runs in whichever container runtime answers, as before.
+#[cfg(unix)]
+#[tokio::test]
+async fn stack_from_before_runtimes_were_saved_stays_as_it_is() {
+    let fixture = Fixture::new(&["podman"], "none");
+    start(&fixture.host).await.unwrap();
+    let earlier = fixture.settings().replace("MASH_RUNTIME=podman\n", "");
+    std::fs::write(fixture.host.directory.join(SETTINGS), &earlier).unwrap();
+    let mut linux = Fixture::new(&["podman"], "none");
+    linux.host.directory = fixture.host.directory.clone();
+    linux.host.tokens = fixture.host.tokens.clone();
+    linux.host.platform = Platform::LinuxX86_64;
+    let started = start(&linux.host).await.unwrap();
+    assert_eq!(started.runtime, Runtime::Podman);
+    assert_eq!(fixture.settings(), earlier);
+    let error = start_with(&linux.host, Choice::Native).await.unwrap_err();
+    assert!(
+        error
+            .error
+            .message
+            .contains("was set up with a container runtime")
+    );
+}
+
+/// The settings of a service without containers: no images, the ports of
+/// its programs chosen free once and kept, the same credentials.
+#[cfg(unix)]
+#[tokio::test]
+async fn stack_native_settings_keep_their_ports_and_credentials() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new(&[], "none");
+    let version = env!("CARGO_PKG_VERSION");
+    let first = prepare(&fixture.host, version, Some(Runtime::Native))
+        .await
+        .unwrap();
+    assert_eq!(first.outcome, StartOutcome::Installed);
+    assert!(!first.new_database);
+    let settings = fixture.settings();
+    assert_eq!(settings, first.settings);
+    assert_eq!(setting(&settings, "MASH_RUNTIME"), Some("native"));
+    assert!(!settings.contains("_IMAGE="), "{settings}");
+    assert_eq!(setting(&settings, "MASH_PORT"), Some("8787"));
+    let ports: std::collections::BTreeSet<u16> = files::NATIVE_PORTS
+        .iter()
+        .map(|name| setting(&settings, name).unwrap().parse().unwrap())
+        .collect();
+    assert_eq!(ports.len(), 3, "each program has its own port");
+    for name in SECRETS {
+        assert_eq!(setting(&settings, name).unwrap().len(), 64, "{name}");
+    }
+    let mode = std::fs::metadata(fixture.host.directory.join(SETTINGS))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
+    // No Compose files: nothing here runs containers.
+    for name in ["compose.yaml", "server.toml", "postgres-init.sh"] {
+        assert!(!fixture.host.directory.join(name).exists(), "{name}");
+    }
+    let again = prepare(&fixture.host, version, Some(Runtime::Native))
+        .await
+        .unwrap();
+    assert_eq!(again.outcome, StartOutcome::Started);
+    assert_eq!(again.settings, settings);
+    assert_eq!(
+        local_connection(&fixture.host).unwrap().api_url,
+        "http://127.0.0.1:8787"
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn stack_native_is_refused_on_windows_and_intel_macs_before_anything_is_written() {
+    for (platform, said) in [
+        (Platform::Windows, "WSL 2"),
+        (Platform::MacosX86_64, "Intel Mac"),
+    ] {
+        let mut fixture = Fixture::new(&["docker"], "none");
+        fixture.host.platform = platform;
+        let error = start_with(&fixture.host, Choice::Native).await.unwrap_err();
+        assert!(
+            error.error.message.contains(said),
+            "{}",
+            error.error.message
+        );
+        assert!(!fixture.host.directory.exists());
+        assert_eq!(fixture.calls(), Vec::<String>::new());
+        // `auto` there is a container runtime, as it always was.
+        assert_eq!(start(&fixture.host).await.unwrap().runtime, Runtime::Docker);
+    }
 }

@@ -5,6 +5,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+#[cfg(unix)]
+pub mod daemon;
 pub mod durable;
 pub mod process;
 

@@ -56,6 +56,9 @@ fn fixture_with(
             home.join(".local/share").display().to_string(),
         ),
         ("PATH", format!("{}:/usr/bin:/bin", bin.display())),
+        // These tests give `init` a stand-in Docker. Without this a new
+        // service on Linux runs without containers, and downloads them.
+        ("MASH_RUNTIME", "docker".to_owned()),
         (
             "MASH_TEST_API_TOKEN",
             std::env::var("MASH_TEST_API_TOKEN").unwrap(),

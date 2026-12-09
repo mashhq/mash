@@ -25,7 +25,7 @@ impl Operation {
             Self::Forget { .. } => "forget",
             Self::Analytics(_) | Self::Query { .. } => "query",
             Self::ModelsInstall => "models_install",
-            Self::ServiceStart => "services_start",
+            Self::ServiceStart { .. } => "services_start",
             Self::ServiceStop => "services_stop",
             Self::Uninstall(_) => "uninstall",
             Self::ExportSilver { .. } => "export_silver",
@@ -59,7 +59,7 @@ impl Operation {
             | Self::ExtractRecords(_)
             | Self::Forget { .. }
             | Self::ModelsInstall
-            | Self::ServiceStart
+            | Self::ServiceStart { .. }
             | Self::ServiceStop
             | Self::ExportSilver { .. }
             | Self::ImportSilver { .. }

@@ -8,36 +8,42 @@
 //!
 //! The files are the ones in `deployment/compose`, built into this program,
 //! so the client and the service it starts always belong together.
+//!
+//! On Linux and Apple-silicon macOS a new service runs without containers
+//! instead (`native`): the same server, `PostgreSQL` and Qdrant as ordinary
+//! processes of this user. A service keeps the runtime it was set up with
+//! (`selection`).
 use crate::AppError;
 use serde::Serialize;
-use std::{
-    ffi::OsString,
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::{ffi::OsString, path::PathBuf};
 
+mod containers;
 mod files;
+#[cfg(unix)]
+pub mod native;
 mod progress;
 mod runtime;
+mod selection;
 #[cfg(test)]
 pub(in crate::core) mod tests;
+#[cfg(all(test, unix))]
+use containers::NEW_DATABASE;
 #[cfg(all(test, unix))]
 use files::SECRETS;
 #[cfg(all(test, unix))]
 use files::VERSION_FILE;
-use files::{Prepared, SETTINGS, prepare, setting};
+#[cfg(all(test, unix))]
+use files::prepare;
+use files::{SETTINGS, setting};
+pub use runtime::Choice;
 pub(crate) use runtime::Runtime;
-use runtime::{Found, runtime};
+pub use selection::Platform;
+use selection::Selected;
 
-/// What Compose said during the last start.
-const LOG_FILE: &str = "start.log";
 /// The machine the starter `server.toml` authorizes, and where its token goes.
 const GROUP: &str = "personal";
 const NODE: &str = "desktop";
 pub(crate) const TOKEN: &str = "MASH_NODE_TOKEN";
-/// Said once, on the first start after a release through 0.4.
-const NEW_DATABASE: &str = "This release keeps history in a new PostgreSQL database, which starts empty. The history the earlier release indexed is untouched in its own volumes (`mash_postgres` and `mash_qdrant`), which this release does not read. Run `mash index` to index your agents' histories again. To bring saved notes across, or to remove the old volumes, see https://getmash.io/upgrades/#upgrade-from-mash-04";
-const START: Duration = Duration::from_mins(30);
 
 /// Where the service's files live and where a container runtime is looked for.
 pub struct Host {
@@ -48,6 +54,21 @@ pub struct Host {
     pub tokens: PathBuf,
     /// The port a service set up for the first time listens on.
     pub first_port: fn() -> u16,
+    /// The system, which decides whether a service can run without containers.
+    pub platform: Platform,
+    /// `MASH_RUNTIME` in the environment: the runtime for a service that is
+    /// not set up yet, when `--runtime` names none.
+    pub preferred: Option<String>,
+    /// Whether a service without containers may be registered with the
+    /// user's service manager. `MASH_SERVICE_SUPERVISOR=none` says not to.
+    pub supervisor: bool,
+    /// `MASH_SERVICE_NAME`: the name that registration uses, in place of one
+    /// made from the service's directory.
+    pub service_name: Option<String>,
+    /// The `mash` that runs as the owner of a service without containers.
+    pub owner_program: PathBuf,
+    /// The `mash-server` such a service runs.
+    pub server_program: PathBuf,
 }
 
 const PORT: u16 = 8787;
@@ -65,12 +86,26 @@ impl Host {
     pub fn system() -> Result<Self, AppError> {
         let home = crate::platform::mash_home()
             .ok_or_else(|| AppError::configuration("cannot find the home directory"))?;
+        let set = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
         Ok(Self {
             directory: home.join("service"),
             path: std::env::var_os("PATH").unwrap_or_default(),
             tokens: home.join("node.env"),
             first_port: free_port,
+            platform: Platform::host(),
+            preferred: set(selection::RUNTIME),
+            supervisor: set("MASH_SERVICE_SUPERVISOR").is_none_or(|value| value != "none"),
+            service_name: set("MASH_SERVICE_NAME"),
+            owner_program: std::env::current_exe().unwrap_or_else(|_| "mash".into()),
+            server_program: Self::server_program().unwrap_or_else(|| "mash-server".into()),
         })
+    }
+
+    /// The `mash-server` beside the running program: releases ship the two
+    /// together.
+    pub(crate) fn server_program() -> Option<PathBuf> {
+        let name = format!("mash-server{}", std::env::consts::EXE_SUFFIX);
+        Some(std::env::current_exe().ok()?.parent()?.join(name))
     }
 }
 
@@ -97,8 +132,9 @@ pub struct StartResponse {
     pub(crate) node_id: String,
     /// The variable name this machine's token is saved under.
     pub(crate) token_env: String,
-    /// The service's files and credentials. Its history is in the container
-    /// runtime's volumes, not here.
+    /// The service's files and credentials. The history of a service in
+    /// containers is in the container runtime's volumes, not here; that of
+    /// one without is under `native/data` here.
     pub(crate) directory: PathBuf,
     /// How long the start took, downloads included.
     pub(crate) elapsed_ms: u64,
@@ -156,50 +192,52 @@ fn url(settings: &str) -> String {
     format!("http://{address}:{port}")
 }
 
-fn compose(directory: &Path, rest: &[&str]) -> Vec<OsString> {
-    let mut arguments: Vec<OsString> = vec![
-        "compose".into(),
-        "--project-directory".into(),
-        directory.into(),
-        "--file".into(),
-        directory.join("compose.yaml").into(),
-    ];
-    arguments.extend(rest.iter().map(Into::into));
-    arguments
+/// Set the service up if it is not, bring it to this release, and start it,
+/// with the runtime it was set up with or, for a new one, this system's.
+pub async fn start(host: &Host) -> Result<StartResponse, AppError> {
+    start_with(host, Choice::Auto).await
 }
 
-/// Set the service up if it is not, bring it to this release, and start it.
-pub async fn start(host: &Host) -> Result<StartResponse, AppError> {
-    start_from(host, "mash services start").await
+/// [`start`] with the runtime `--runtime` names.
+pub async fn start_with(host: &Host, choice: Choice) -> Result<StartResponse, AppError> {
+    begin(host, choice, "mash services start").await
 }
 
 /// [`start`] for a command that starts the service on the way: `again` is
 /// what to run once the cause of a failure is put right.
 pub(crate) async fn start_from(host: &Host, again: &str) -> Result<StartResponse, AppError> {
-    use std::io::IsTerminal as _;
+    begin(host, Choice::Auto, again).await
+}
+
+/// The settings file as it is; empty for a service that is not set up.
+fn saved_settings(host: &Host) -> String {
+    std::fs::read_to_string(host.directory.join(SETTINGS)).unwrap_or_default()
+}
+
+async fn begin(host: &Host, choice: Choice, again: &str) -> Result<StartResponse, AppError> {
     let began = std::time::Instant::now();
-    let version = env!("CARGO_PKG_VERSION");
-    eprintln!(
-        "Starting the Mash service {version} on this computer. The first start downloads its images, about 0.6 GB."
-    );
-    let mut display = progress::Display::new(std::io::stderr(), std::io::stderr().is_terminal());
-    display.doing(1, "Checking for Docker or Podman");
-    let found = runtime(host, again).await?;
-    display.did(
-        1,
-        &format!("{} with Compose answers", found.runtime.name()),
-        began.elapsed(),
-    );
-    let Prepared {
-        outcome,
-        settings,
-        new_database,
-    } = prepare(host, version).await?;
-    up(host, &found, display, began, again).await?;
-    if new_database {
-        eprintln!("{NEW_DATABASE}");
-    }
-    let Found { runtime, .. } = found;
+    let selected = selection::select(
+        host.platform,
+        choice,
+        host.preferred.as_deref(),
+        &saved_settings(host),
+    )?;
+    let (outcome, runtime, settings) = match selected {
+        #[cfg(unix)]
+        Selected::Native => {
+            let (outcome, settings) = native::start(host, again, began).await?;
+            (outcome, Runtime::Native, settings)
+        }
+        #[cfg(not(unix))]
+        Selected::Native => {
+            return Err(AppError::internal(
+                "no service without containers on this system",
+            ));
+        }
+        Selected::Containers { only, save } => {
+            containers::start(host, only, save, again, began).await?
+        }
+    };
     let token = setting(&settings, TOKEN)
         .ok_or_else(|| AppError::internal("the service settings hold no machine token"))?
         .to_owned();
@@ -207,7 +245,7 @@ pub(crate) async fn start_from(host: &Host, again: &str) -> Result<StartResponse
     crate::blocking(move || crate::config::save_token(&tokens, TOKEN, &token)).await?;
     Ok(StartResponse {
         outcome,
-        version: version.to_owned(),
+        version: env!("CARGO_PKG_VERSION").to_owned(),
         runtime,
         url: url(&settings),
         group_id: GROUP.to_owned(),
@@ -219,95 +257,53 @@ pub(crate) async fn start_from(host: &Host, again: &str) -> Result<StartResponse
     })
 }
 
-/// Have Compose bring the stack up and wait until it is healthy.
-async fn up(
-    host: &Host,
-    found: &Found,
-    mut display: progress::Display<std::io::Stderr>,
-    began: std::time::Instant,
-    again: &str,
-) -> Result<(), AppError> {
-    let Found {
-        runtime,
-        program,
-        events,
-    } = found;
-    let up = [
-        "up",
-        "--detach",
-        "--wait",
-        "--wait-timeout",
-        "900",
-        "--remove-orphans",
-    ];
-    let said = if *events {
-        let mut arguments = compose(&host.directory, &up);
-        arguments.splice(1..1, ["--progress".into(), "json".into()]);
-        let started =
-            crate::platform::process::watch(program, &arguments, &host.directory, START, |line| {
-                display.event(line, began.elapsed());
-            })
-            .await?;
-        let progress = display.finish(started.success, began.elapsed());
-        let log = host.directory.join(LOG_FILE);
-        let _ = crate::platform::write_private(&log, progress.log(), 0o600);
-        (!started.success).then(|| {
-            format!(
-                "{} Compose's output is in {}.",
-                progress
-                    .failure()
-                    .map_or_else(String::new, |failure| format!(
-                        "{} said: {failure}.",
-                        runtime.name()
-                    )),
-                log.display()
-            )
-        })
-    } else {
-        // A Compose without the events format shows its own output.
-        let arguments = compose(&host.directory, &up);
-        let started =
-            crate::platform::process::run(program, &arguments, &host.directory, true, START)
-                .await?;
-        (!started.success).then(|| format!("{} said why above.", runtime.name()))
-    };
-    match said {
-        None => Ok(()),
-        Some(said) => Err(AppError::shared(format!(
-            "The Mash service did not start. {} If another program uses its port, set MASH_PORT in {settings} and run `{again}` again. Nothing was deleted.",
-            said.trim_start(),
-            settings = host.directory.join(SETTINGS).display(),
-        ))),
-    }
-}
-
 /// Whether `mash services start` has set a service up on this computer.
 pub fn installed(host: &Host) -> bool {
     host.directory.join(SETTINGS).exists()
 }
 
-/// Remove the service's containers and network for `mash uninstall`. Its
-/// volumes, which hold the history, and its settings stay.
-pub async fn remove(host: &Host) -> Result<(), AppError> {
-    let Found {
-        runtime, program, ..
-    } = runtime(host, "mash uninstall").await?;
-    let removed = crate::platform::process::run(
-        &program,
-        &compose(&host.directory, &["down", "--remove-orphans"]),
-        &host.directory,
-        true,
-        Duration::from_mins(5),
-    )
-    .await?;
-    if removed.success {
-        Ok(())
-    } else {
-        Err(AppError::shared(format!(
-            "The Mash service's containers were not removed; {} said why above.",
-            runtime.name()
-        )))
+/// Whether the service here runs without containers.
+#[cfg(unix)]
+fn native(host: &Host) -> bool {
+    selection::saved(&saved_settings(host)) == Some(Runtime::Native)
+}
+
+/// Where the history of the service set up here is, and what deletes it:
+/// `mash uninstall` says so, because it never deletes it.
+pub fn history_kept(host: &Host) -> String {
+    #[cfg(unix)]
+    if native(host) {
+        return format!(
+            "The Mash service's history: its PostgreSQL and Qdrant data are in {}, and its credentials are in {}. Deleting that directory deletes the history for good.",
+            native::Layout::new(&host.directory).data().display(),
+            host.directory.display()
+        );
     }
+    let _ = host;
+    "The Mash service's history: its PostgreSQL and Qdrant data are volumes of your container runtime, and its credentials are in ~/.mash/service. `docker compose down --volumes` run in that directory deletes the history for good.".to_owned()
+}
+
+/// What `mash doctor` can add about a service set up here that does not
+/// answer.
+pub fn diagnosis(host: &Host) -> Option<String> {
+    #[cfg(unix)]
+    if native(host) {
+        return native::diagnosis(host);
+    }
+    let _ = host;
+    None
+}
+
+/// Remove the service's containers and network for `mash uninstall`. Its
+/// volumes, which hold the history, and its settings stay. For a service
+/// without containers: stop it and remove its registration and downloaded
+/// programs; its data directory and settings stay.
+pub async fn remove(host: &Host) -> Result<(), AppError> {
+    #[cfg(unix)]
+    if native(host) {
+        return native::remove(host).await;
+    }
+    containers::remove(host, selection::saved(&saved_settings(host))).await
 }
 
 /// Stop the service's containers. Its data and settings stay.
@@ -318,23 +314,15 @@ pub async fn stop(host: &Host) -> Result<StopResponse, AppError> {
             directory: None,
         });
     }
-    let Found {
-        runtime, program, ..
-    } = runtime(host, "mash services stop").await?;
-    let stopped = crate::platform::process::run(
-        &program,
-        &compose(&host.directory, &["stop"]),
-        &host.directory,
-        true,
-        Duration::from_mins(5),
-    )
-    .await?;
-    if !stopped.success {
-        return Err(AppError::shared(format!(
-            "The Mash service did not stop; {} said why above.",
-            runtime.name()
-        )));
+    #[cfg(unix)]
+    if native(host) {
+        native::stop(host).await?;
+        return Ok(StopResponse {
+            outcome: StopOutcome::Stopped,
+            directory: Some(host.directory.clone()),
+        });
     }
+    containers::stop(host, selection::saved(&saved_settings(host))).await?;
     Ok(StopResponse {
         outcome: StopOutcome::Stopped,
         directory: Some(host.directory.clone()),
