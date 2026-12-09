@@ -1,0 +1,167 @@
+//! Reflection on a period: read the period's dialogue and interruption counts
+//! from the service and hand both to Mash Insights, which measures the facts
+//! and checks, keeps and serves a writeup. Nothing is decided here.
+#[path = "reflection_types.rs"]
+mod types;
+use super::{analysis, runtime, types::ProcessRequest};
+use crate::{AppError, analytics, config::ResolvedConfig};
+use std::collections::BTreeMap;
+pub use types::*;
+
+/// Interruption markers are written by the agent application, so a text
+/// selection leaves them out; count them per chat in the service instead.
+const INTERRUPTIONS: &str = "SELECT source_id, chat_id, count(*) AS interruptions FROM messages \
+     WHERE role = 'user' AND created_at >= CAST($from AS TIMESTAMPTZ) \
+     AND created_at < CAST($to AS TIMESTAMPTZ) \
+     AND content LIKE '[Request interrupted by user%' GROUP BY source_id, chat_id";
+const MAX_INTERRUPTED_CHATS: u32 = 10_000;
+
+impl analysis::Action {
+    /// Whether this action is a reflection, answered by its own runtime operation.
+    pub const fn reflects(self) -> bool {
+        matches!(self, Self::Reflection | Self::ReflectionSave)
+    }
+}
+
+impl analysis::Options {
+    /// A reflection with every other setting at its default; set the period.
+    pub fn reflection() -> Self {
+        Self {
+            action: analysis::Action::Reflection,
+            unit: analysis::Unit::default(),
+            text: analysis::Text::default(),
+            selection: analysis::Selection::default(),
+            sample_size: None,
+            seed: 0,
+            limits: analysis::Limits::default(),
+            topic_count: analysis::topic_count(),
+            group_count: analysis::GroupCount::default(),
+            embeddings: analysis::Embeddings::default(),
+            controls: analysis::Controls::default(),
+            timeline: None,
+            time_zone: None,
+            writeup: None,
+        }
+    }
+}
+pub(super) async fn run(
+    configuration: &ResolvedConfig,
+    query: analysis::Query,
+) -> Result<Reflection, AppError> {
+    let options = query.request;
+    let period = period(&options)?;
+    let saving = options.action == analysis::Action::ReflectionSave;
+    let mut selection = analysis::selection(&options)?;
+    selection.text = Some(analytics::Text::Dialogue);
+    let dataset = super::source(configuration, query.nodes.clone(), Some(selection)).await?;
+    let expected = dataset.source_revision.clone();
+    let interruptions = interruptions(configuration, query.nodes.clone(), &period).await?;
+    let answer: analysis::Result = runtime::invoke(
+        configuration,
+        ProcessRequest::Reflection {
+            dataset,
+            period,
+            nodes: query.nodes.clone(),
+            interruptions,
+            writeup: options.writeup,
+        },
+        options.limits.timeout_ms,
+    )
+    .await?;
+    let analysis::Result::ReflectionResult(reflection) = answer else {
+        return Err(AppError::usage(
+            "Mash Insights answered a reflection with another result",
+        ));
+    };
+    if reflection.context.source_revision != expected {
+        return Err(AppError::usage(
+            "Mash Insights answered a reflection on different history",
+        ));
+    }
+    // A saved writeup was checked against the history it was sent with; a
+    // read is answered only if that history is still current.
+    if !saving {
+        super::current(configuration, query.nodes, &expected).await?;
+    }
+    Ok(*reflection)
+}
+
+pub(super) fn period(options: &analysis::Options) -> Result<Period, AppError> {
+    let selection = &options.selection;
+    let saving = options.action == analysis::Action::ReflectionSave;
+    match (
+        &selection.start,
+        &selection.end,
+        &options.time_zone,
+        options.writeup.is_some(),
+    ) {
+        (Some(start), Some(end), Some(time_zone), writeup) if writeup == saving => Ok(Period {
+            start: start.clone(),
+            end: end.clone(),
+            time_zone: time_zone.clone(),
+        }),
+        _ if saving => Err(AppError::usage(
+            "reflection_save requires selection.start, selection.end, time_zone and writeup",
+        )),
+        _ => Err(AppError::usage(
+            "reflection requires selection.start, selection.end and time_zone, and takes no writeup",
+        )),
+    }
+}
+
+async fn interruptions(
+    configuration: &ResolvedConfig,
+    nodes: Option<Vec<String>>,
+    period: &Period,
+) -> Result<Option<Vec<InterruptedChat>>, AppError> {
+    let result = crate::shared::client::analytics::query(
+        super::super::required_shared(configuration)?,
+        &analytics::Query {
+            nodes,
+            selection: None,
+            sql: INTERRUPTIONS.into(),
+            parameters: BTreeMap::from([
+                ("from".into(), analytics::Scalar::Text(period.start.clone())),
+                ("to".into(), analytics::Scalar::Text(period.end.clone())),
+            ]),
+            limits: analytics::Limits {
+                max_rows: MAX_INTERRUPTED_CHATS,
+                max_bytes: 4_000_000,
+                timeout_ms: 30_000,
+            },
+        },
+    )
+    .await?;
+    if result.truncated {
+        // A partial count would read as fewer interruptions than there were.
+        return Ok(None);
+    }
+    result
+        .rows
+        .into_iter()
+        .map(|row| interrupted_chat(&row))
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
+}
+
+fn interrupted_chat(row: &[analytics::Scalar]) -> Result<InterruptedChat, AppError> {
+    let count = match row.get(2) {
+        Some(analytics::Scalar::Integer(value)) => u64::try_from(*value).ok(),
+        Some(analytics::Scalar::Text(value)) => value.parse().ok(),
+        _ => None,
+    };
+    match (row.first(), row.get(1), count) {
+        (
+            Some(analytics::Scalar::Text(source_id)),
+            Some(analytics::Scalar::Text(chat_id)),
+            Some(count),
+        ) if count > 0 => Ok(InterruptedChat {
+            source_id: source_id.clone(),
+            chat_id: chat_id.clone(),
+            count,
+        }),
+        _ => Err(AppError::usage(
+            "the service returned an invalid interruption count",
+        )),
+    }
+}

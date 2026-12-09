@@ -286,6 +286,13 @@ pub(super) enum ProcessRequest {
     ReportInspect {
         request: super::reports::Action,
     },
+    Reflection {
+        dataset: crate::analytics::Dataset,
+        period: super::reflection::Period,
+        nodes: Option<Vec<String>>,
+        interruptions: Option<Vec<super::reflection::InterruptedChat>>,
+        writeup: Option<Box<super::reflection::Writeup>>,
+    },
 }
 
 #[derive(Deserialize)]

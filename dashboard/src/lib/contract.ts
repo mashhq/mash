@@ -277,6 +277,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/reflection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A period's measured facts with its saved reflection writeup, if current. */
+        get: operations["getApiInsightsReflection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insights/reports": {
         parameters: {
             query?: never;
@@ -766,9 +783,24 @@ export interface components {
             /** @description `GROUP/NODE`. */
             target: string;
         };
-        /** @enum {string} */
-        Action2: "preview" | "prepare" | "topics" | "clusters";
+        Action2: ("preview" | "prepare" | "topics" | "clusters") | "reflection" | "reflection_save";
+        /** @description What the person may choose to do; nothing here is applied by Mash. */
         Action3: {
+            /** @constant */
+            kind: "memory";
+            statement: string;
+        } | {
+            body: string;
+            /** @constant */
+            kind: "skill";
+            name: string;
+        } | {
+            diff: string;
+            /** @constant */
+            kind: "agents_md";
+            path: string;
+        };
+        Action4: {
             /** @constant */
             action: "list";
         } | {
@@ -860,6 +892,15 @@ export interface components {
             /** @description The machine has this agent's data or CLI, so an integration is expected. */
             expected: boolean;
             steps: components["schemas"]["Step"][];
+        };
+        AgentShare: {
+            agent: string;
+            /** Format: uint64 */
+            chats: number;
+            /** Format: uint64 */
+            prompts: number;
+            /** Format: double */
+            share: number;
         };
         AnalysisPresentation: {
             /** @default [] */
@@ -1570,6 +1611,10 @@ export interface components {
             chat_id: string;
             source_id: string;
         };
+        ChatRef3: {
+            chat_id: string;
+            source_id: string;
+        };
         ChatSubagent: {
             /** Format: uint32 */
             depth?: number | null;
@@ -1703,6 +1748,42 @@ export interface components {
             arguments?: string | null;
             name: string;
         };
+        /** @description The period's facts, measured by Mash without a model. */
+        Context: {
+            agents: components["schemas"]["AgentShare"][];
+            chats: components["schemas"]["ContextChat"][];
+            coverage: components["schemas"]["Coverage3"];
+            /** Format: uint32 */
+            format_version: number;
+            /** @description Changes only when the period's own dialogue changes. */
+            history_fingerprint: string;
+            interruptions?: components["schemas"]["Interruptions"] | null;
+            kind: components["schemas"]["ContextKind"];
+            late_sessions: components["schemas"]["LateSessions"];
+            machines: components["schemas"]["MachineShare"][];
+            numbers: components["schemas"]["Numbers"];
+            period: components["schemas"]["Period"];
+            read: components["schemas"]["Read"];
+            repeated_commands: components["schemas"]["RepeatedCommand"][];
+            repeated_instructions: components["schemas"]["RepeatedInstruction"][];
+            repositories: components["schemas"]["RepositoryShare"][];
+            sample: components["schemas"]["SampleMessage"][];
+            source_revision: string;
+        };
+        ContextChat: {
+            agent: string;
+            cluster?: string | null;
+            first_prompt: string;
+            machine: string;
+            /** Format: uint64 */
+            prompts: number;
+            ref: components["schemas"]["ChatRef3"];
+            repository?: string | null;
+            started_at?: string | null;
+            title: string;
+        };
+        /** @enum {string} */
+        ContextKind: "reflection_context";
         Controls: {
             /** @default keep */
             acknowledgement_mode: components["schemas"]["AcknowledgementMode"];
@@ -1820,6 +1901,22 @@ export interface components {
             /** Format: uint64 */
             unusable_units: number;
         };
+        Coverage3: {
+            /** Format: uint64 */
+            chats_in_period: number;
+            /** Format: uint64 */
+            chats_listed: number;
+            /** Format: uint64 */
+            messages_read: number;
+            /** Format: uint64 */
+            sample_messages: number;
+            sources: components["schemas"]["Source2"][];
+            /** Format: uint64 */
+            subagent_chats_excluded: number;
+            /** Format: uint64 */
+            undated_messages: number;
+            warnings: string[];
+        };
         CoverageReport: {
             /** @description False: scan success and retained rows do not prove complete provider history. */
             absence_proven: boolean;
@@ -1895,7 +1992,7 @@ export interface components {
             parameters: {
                 [key: string]: components["schemas"]["Scalar"];
             };
-            period?: components["schemas"]["Period"] | null;
+            period?: components["schemas"]["Period2"] | null;
             refresh: components["schemas"]["Refresh"];
             selection?: components["schemas"]["QueryScope"] | null;
             show_legend: boolean;
@@ -2227,6 +2324,13 @@ export interface components {
              */
             semantic_weight: number;
         };
+        Generator: {
+            /** @default null */
+            agent: string | null;
+            /** @default null */
+            model: string | null;
+            via: components["schemas"]["Via"];
+        };
         GroupCount: number | components["schemas"]["Automatic"];
         Guidance: {
             content: string;
@@ -2419,6 +2523,12 @@ export interface components {
             node: string;
         };
         Intent: "related-discussion" | "exact-mention";
+        Interruptions: {
+            /** Format: uint64 */
+            chats: number;
+            /** Format: uint64 */
+            count: number;
+        };
         Job: {
             /** Format: uint64 */
             completed_at?: number | null;
@@ -2483,6 +2593,15 @@ export interface components {
         Kind: "decision" | "preference" | "note";
         /** @enum {string} */
         LabelMethod: "keywords" | "supplied";
+        LateSessions: {
+            /** Format: uint8 */
+            after_hour: number;
+            /** Format: uint8 */
+            before_hour: number;
+            /** Format: uint64 */
+            sessions: number;
+            top_repository?: string | null;
+        };
         /** @enum {string} */
         Lifecycle: "proposed" | "accepted" | "active" | "superseded" | "withdrawn";
         /** @enum {string} */
@@ -2551,6 +2670,15 @@ export interface components {
         };
         MachineSelection: {
             machine: string;
+        };
+        MachineShare: {
+            /** Format: uint64 */
+            chats: number;
+            node: string;
+            /** Format: uint64 */
+            prompts: number;
+            /** Format: double */
+            share: number;
         };
         Machines: {
             machines: components["schemas"]["Machine"][];
@@ -2641,6 +2769,11 @@ export interface components {
             /** @description A native entry's structured tool calls and results. */
             tools?: components["schemas"]["Activity"];
         };
+        MessageRef: {
+            chat_id: string;
+            message_id: string;
+            source_id: string;
+        };
         MessageReference: {
             message_id: string;
             node_id?: string | null;
@@ -2702,6 +2835,24 @@ export interface components {
          * @enum {string}
          */
         NoteState: "active" | "superseded" | "withdrawn";
+        Numbers: {
+            /** Format: uint64 */
+            automated_messages_excluded: number;
+            busiest_weekday?: components["schemas"]["Weekday"] | null;
+            /** Format: uint64 */
+            days_active: number;
+            /** Format: uint64 */
+            days_in_period: number;
+            /** Format: uint8 */
+            peak_hour?: number | null;
+            /** Format: uint64 */
+            prompts: number;
+        };
+        Observation: {
+            detail: string;
+            evidence: components["schemas"]["Quote"][];
+            title: string;
+        };
         /** @description The chat the reader has on screen, so "this chat" means something. */
         OpenChat: {
             id: string;
@@ -2794,11 +2945,15 @@ export interface components {
             selection: components["schemas"]["Selection2"];
             /** @default user */
             text: components["schemas"]["Text"];
+            /** @description Reflections only: the IANA zone the period's local days are read in. */
+            time_zone?: string | null;
             timeline?: components["schemas"]["TimelineOptions"] | null;
             /** @default 8 */
             topic_count: components["schemas"]["GroupCount"];
             /** @default chat */
             unit: components["schemas"]["Unit2"];
+            /** @description `reflection_save` only: the writeup to check and keep. */
+            writeup?: components["schemas"]["Writeup"] | null;
         };
         Origin: {
             /** @constant */
@@ -2825,7 +2980,13 @@ export interface components {
             next_offset?: number | null;
             records: components["schemas"]["Record"][];
         };
+        /** @description Inclusive start and exclusive end (RFC 3339), and the zone local days are read in. */
         Period: {
+            end: string;
+            start: string;
+            time_zone: string;
+        };
+        Period2: {
             end: string;
             /** @constant */
             mode: "fixed";
@@ -2835,6 +2996,15 @@ export interface components {
             days: number;
             /** @constant */
             mode: "rolling";
+        };
+        /** @description The period a reflection covers, as the page names it. */
+        Period3: {
+            /** @description Exclusive end, RFC 3339 with an offset. */
+            end: string;
+            /** @description Inclusive start, RFC 3339 with an offset. */
+            start: string;
+            /** @description The IANA time zone local days and hours are counted in. */
+            tz: string;
         };
         /** @enum {string} */
         Phase: "waiting_for_capacity" | "receiving" | "waiting_for_node" | "checking_views" | "applying_silver" | "finalizing_silver" | "committing_silver" | "writing_views" | "certifying_views" | "optimizing_views" | "checking_search" | "attachment";
@@ -3193,11 +3363,29 @@ export interface components {
             /** @default null */
             turns: components["schemas"]["TurnRef"][] | null;
         };
+        Question: {
+            /** @description A prompt to prefill in the person's agent. */
+            prompt: string;
+            text: string;
+        };
+        Quote: {
+            chat_id: string;
+            message_id: string;
+            /** @description Exact words from that message's text. */
+            quote: string;
+            source_id: string;
+        };
         /**
          * @description Query-only ranking over the active lexical and dense candidate artifacts.
          * @enum {string}
          */
         Ranking: "contextual-rerank" | "fusion";
+        Read: {
+            agents: string[];
+            /** Format: uint64 */
+            chats: number;
+            machines: string[];
+        };
         /** @enum {string} */
         ReadinessState: "missing" | "stale" | "ready" | "disabled";
         /** @description Why an answer could not be given. */
@@ -3298,10 +3486,32 @@ export interface components {
              */
             publication: boolean;
         };
+        /** @description A period's facts with its saved writeup, if one is current. */
+        Reflection: {
+            context: components["schemas"]["Context"];
+            /** @default null */
+            saved_at: string | null;
+            /** @default null */
+            stale_reason: components["schemas"]["StaleReason"] | null;
+            writeup?: components["schemas"]["Writeup"] | null;
+            writeup_state: components["schemas"]["WriteupState"];
+        };
         /** @enum {string} */
         Refresh: "manual" | "on_open";
         /** @enum {string} */
         Relation: "supersedes" | "supports" | "contradicts";
+        RepeatedCommand: {
+            /** Format: uint64 */
+            chats: number;
+            command: string;
+            messages: components["schemas"]["MessageRef"][];
+        };
+        RepeatedInstruction: {
+            /** Format: uint64 */
+            chats: number;
+            messages: components["schemas"]["MessageRef"][];
+            text: string;
+        };
         ReportResult: components["schemas"]["ResultSet"] | components["schemas"]["Result"];
         Reports: {
             deleted?: string | null;
@@ -3310,6 +3520,15 @@ export interface components {
             resolved_query?: components["schemas"]["Query4"] | null;
             /** Format: uint64 */
             resolved_revision?: number | null;
+        };
+        RepositoryShare: {
+            /** Format: uint64 */
+            chats: number;
+            name: string;
+            /** Format: uint64 */
+            prompts: number;
+            /** Format: double */
+            share: number;
         };
         /** @enum {string} */
         Representations: "lexical-and-dense" | "lexical-only";
@@ -3435,7 +3654,7 @@ export interface components {
             topic_weights: {
                 [key: string]: number[];
             };
-            topics: components["schemas"]["Topic"][];
+            topics: components["schemas"]["Topic2"][];
             /** @default [] */
             unclassified: components["schemas"]["Member2"][];
             unit: components["schemas"]["Unit2"];
@@ -3485,6 +3704,16 @@ export interface components {
             ungrouped_count: number;
             unit: components["schemas"]["Unit2"];
             warnings: string[];
+        } | {
+            context: components["schemas"]["Context"];
+            /** @constant */
+            kind: "reflection_result";
+            /** @default null */
+            saved_at: string | null;
+            /** @default null */
+            stale_reason: components["schemas"]["StaleReason"] | null;
+            writeup?: components["schemas"]["Writeup"] | null;
+            writeup_state: components["schemas"]["WriteupState"];
         };
         ResultSet: {
             columns: components["schemas"]["Column"][];
@@ -3519,6 +3748,14 @@ export interface components {
         /** @enum {string} */
         Review: "candidate" | "established";
         Role: string;
+        /** @enum {string} */
+        Role2: "user" | "assistant";
+        SampleMessage: {
+            ref: components["schemas"]["MessageRef"];
+            role: components["schemas"]["Role2"];
+            text: string;
+            truncated: boolean;
+        };
         Saved: {
             created_at: string;
             definition: components["schemas"]["Definition"];
@@ -3945,6 +4182,8 @@ export interface components {
         Speaker: "user" | "assistant";
         /** @enum {string} */
         Stage: "local-exact" | "shared-candidates" | "context" | "embed" | "rerank" | "fusion" | "local-metadata" | "shared-metadata" | "metadata-merge" | "local-candidates";
+        /** @enum {string} */
+        StaleReason: "history_changed" | "cited_history_removed";
         /** @description Whether this dashboard has an assistant. */
         Status: {
             enabled: boolean;
@@ -3981,6 +4220,13 @@ export interface components {
             message: string;
             remediation?: string | null;
             state: components["schemas"]["SetupState"];
+        };
+        Suggestion: {
+            /** @default [] */
+            actions: components["schemas"]["Action3"][];
+            detail: string;
+            evidence: components["schemas"]["Quote"][];
+            title: string;
         };
         Summary: {
             /** Format: uint */
@@ -4181,6 +4427,17 @@ export interface components {
             is_error?: boolean | null;
         };
         Topic: {
+            chats: components["schemas"]["ChatRef3"][];
+            description: string;
+            name: string;
+            /**
+             * Format: double
+             * @description Counted by Mash: the topic's chats as a fraction of the period's chats.
+             * @default null
+             */
+            share: number | null;
+        };
+        Topic2: {
             id: string;
             keywords: string[];
             label: string;
@@ -4259,6 +4516,8 @@ export interface components {
             source_id: string;
             turn_id?: string | null;
         };
+        /** @enum {string} */
+        Via: "agent" | "mashy";
         View: {
             id: string;
             shared?: string | null;
@@ -4323,12 +4582,36 @@ export interface components {
              */
             query: components["schemas"]["Query"];
         };
+        /** @enum {string} */
+        Weekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
         WordColor: {
             color: string;
             term: string;
         };
         /** @enum {string} */
         WordcloudColorMode: "single" | "multicolor";
+        /** @description A reflection written by a model; Mash checks its citations and counts its topics. */
+        Writeup: {
+            /** Format: uint32 */
+            format_version: number;
+            generated_at: string;
+            generated_by: components["schemas"]["Generator"];
+            headline: string;
+            kind: components["schemas"]["WriteupKind"];
+            observations: components["schemas"]["Observation"][];
+            period: components["schemas"]["Period"];
+            questions: components["schemas"]["Question"][];
+            source_revision: string;
+            suggestion: components["schemas"]["Suggestion"];
+            summary: string;
+            /** @default null */
+            time_pattern: string | null;
+            topics: components["schemas"]["Topic"][];
+        };
+        /** @enum {string} */
+        WriteupKind: "reflection";
+        /** @enum {string} */
+        WriteupState: "none" | "current" | "stale";
     };
     responses: never;
     parameters: never;
@@ -5042,6 +5325,42 @@ export interface operations {
             };
         };
     };
+    getApiInsightsReflection: {
+        parameters: {
+            query: {
+                /** @description Exclusive end, RFC 3339 with an offset. */
+                end: string;
+                /** @description Inclusive start, RFC 3339 with an offset. */
+                start: string;
+                /** @description The IANA time zone local days and hours are counted in. */
+                tz: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A period's facts with its saved writeup, if one is current. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reflection"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
     postApiInsightsReports: {
         parameters: {
             query?: never;
@@ -5051,7 +5370,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Action3"];
+                "application/json": components["schemas"]["Action4"];
             };
         };
         responses: {

@@ -62,15 +62,93 @@
         "type": "object"
       },
       "Action2": {
-        "enum": [
-          "preview",
-          "prepare",
-          "topics",
-          "clusters"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "preview",
+              "prepare",
+              "topics",
+              "clusters"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "reflection",
+            "description": "The period's reflection: Mash's facts and the saved writeup, if current.",
+            "type": "string"
+          },
+          {
+            "const": "reflection_save",
+            "description": "Check a model's `writeup` against the period and keep it.",
+            "type": "string"
+          }
+        ]
       },
       "Action3": {
+        "description": "What the person may choose to do; nothing here is applied by Mash.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "memory",
+                "type": "string"
+              },
+              "statement": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "statement"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "skill",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "body"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "diff": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "agents_md",
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "path",
+              "diff"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Action4": {
         "oneOf": [
           {
             "additionalProperties": false,
@@ -427,6 +505,35 @@
           "expected",
           "connected",
           "steps"
+        ],
+        "type": "object"
+      },
+      "AgentShare": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "prompts": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "share": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "agent",
+          "share",
+          "chats",
+          "prompts"
         ],
         "type": "object"
       },
@@ -2997,6 +3104,22 @@
         ],
         "type": "object"
       },
+      "ChatRef3": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id"
+        ],
+        "type": "object"
+      },
       "ChatSubagent": {
         "additionalProperties": false,
         "properties": {
@@ -3448,6 +3571,171 @@
         ],
         "type": "object"
       },
+      "Context": {
+        "additionalProperties": false,
+        "description": "The period's facts, measured by Mash without a model.",
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentShare"
+            },
+            "type": "array"
+          },
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/ContextChat"
+            },
+            "type": "array"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage3"
+          },
+          "format_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "history_fingerprint": {
+            "description": "Changes only when the period's own dialogue changes.",
+            "type": "string"
+          },
+          "interruptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Interruptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ContextKind"
+          },
+          "late_sessions": {
+            "$ref": "#/components/schemas/LateSessions"
+          },
+          "machines": {
+            "items": {
+              "$ref": "#/components/schemas/MachineShare"
+            },
+            "type": "array"
+          },
+          "numbers": {
+            "$ref": "#/components/schemas/Numbers"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "read": {
+            "$ref": "#/components/schemas/Read"
+          },
+          "repeated_commands": {
+            "items": {
+              "$ref": "#/components/schemas/RepeatedCommand"
+            },
+            "type": "array"
+          },
+          "repeated_instructions": {
+            "items": {
+              "$ref": "#/components/schemas/RepeatedInstruction"
+            },
+            "type": "array"
+          },
+          "repositories": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryShare"
+            },
+            "type": "array"
+          },
+          "sample": {
+            "items": {
+              "$ref": "#/components/schemas/SampleMessage"
+            },
+            "type": "array"
+          },
+          "source_revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "format_version",
+          "period",
+          "source_revision",
+          "history_fingerprint",
+          "coverage",
+          "read",
+          "numbers",
+          "repositories",
+          "agents",
+          "machines",
+          "chats",
+          "repeated_instructions",
+          "repeated_commands",
+          "late_sessions",
+          "sample"
+        ],
+        "type": "object"
+      },
+      "ContextChat": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "cluster": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_prompt": {
+            "type": "string"
+          },
+          "machine": {
+            "type": "string"
+          },
+          "prompts": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/ChatRef3"
+          },
+          "repository": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "title",
+          "first_prompt",
+          "agent",
+          "machine",
+          "prompts"
+        ],
+        "type": "object"
+      },
+      "ContextKind": {
+        "enum": [
+          "reflection_context"
+        ],
+        "type": "string"
+      },
       "Controls": {
         "additionalProperties": false,
         "properties": {
@@ -3702,6 +3990,64 @@
         ],
         "type": "object"
       },
+      "Coverage3": {
+        "additionalProperties": false,
+        "properties": {
+          "chats_in_period": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "chats_listed": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "messages_read": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sample_messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source2"
+            },
+            "type": "array"
+          },
+          "subagent_chats_excluded": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "undated_messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "warnings",
+          "chats_in_period",
+          "chats_listed",
+          "subagent_chats_excluded",
+          "undated_messages",
+          "messages_read",
+          "sample_messages"
+        ],
+        "type": "object"
+      },
       "CoverageReport": {
         "properties": {
           "absence_proven": {
@@ -3934,7 +4280,7 @@
           "period": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Period"
+                "$ref": "#/components/schemas/Period2"
               },
               {
                 "type": "null"
@@ -5054,6 +5400,32 @@
         },
         "type": "object"
       },
+      "Generator": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "via": {
+            "$ref": "#/components/schemas/Via"
+          }
+        },
+        "required": [
+          "via"
+        ],
+        "type": "object"
+      },
       "GroupCount": {
         "anyOf": [
           {
@@ -5688,6 +6060,26 @@
           }
         ]
       },
+      "Interruptions": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "count": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "chats"
+        ],
+        "type": "object"
+      },
       "Job": {
         "properties": {
           "completed_at": {
@@ -5918,6 +6310,40 @@
         ],
         "type": "string"
       },
+      "LateSessions": {
+        "additionalProperties": false,
+        "properties": {
+          "after_hour": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "before_hour": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sessions": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "top_repository": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "after_hour",
+          "before_hour",
+          "sessions"
+        ],
+        "type": "object"
+      },
       "Lifecycle": {
         "enum": [
           "proposed",
@@ -6090,6 +6516,35 @@
         },
         "required": [
           "machine"
+        ],
+        "type": "object"
+      },
+      "MachineShare": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "node": {
+            "type": "string"
+          },
+          "prompts": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "share": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "node",
+          "share",
+          "chats",
+          "prompts"
         ],
         "type": "object"
       },
@@ -6425,6 +6880,26 @@
         ],
         "type": "object"
       },
+      "MessageRef": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id",
+          "message_id"
+        ],
+        "type": "object"
+      },
       "MessageReference": {
         "properties": {
           "message_id": {
@@ -6636,6 +7111,84 @@
         ],
         "type": "string"
       },
+      "Numbers": {
+        "additionalProperties": false,
+        "properties": {
+          "automated_messages_excluded": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "busiest_weekday": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Weekday"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days_active": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "days_in_period": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "peak_hour": {
+            "format": "uint8",
+            "maximum": 23,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "prompts": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days_active",
+          "days_in_period",
+          "prompts",
+          "automated_messages_excluded"
+        ],
+        "type": "object"
+      },
+      "Observation": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "maxLength": 240,
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Quote"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 90,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "detail",
+          "evidence"
+        ],
+        "type": "object"
+      },
       "OpenChat": {
         "additionalProperties": false,
         "description": "The chat the reader has on screen, so \"this chat\" means something.",
@@ -6819,6 +7372,13 @@
             ],
             "default": "user"
           },
+          "time_zone": {
+            "description": "Reflections only: the IANA zone the period's local days are read in.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "timeline": {
             "anyOf": [
               {
@@ -6844,6 +7404,17 @@
               }
             ],
             "default": "chat"
+          },
+          "writeup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Writeup"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`reflection_save` only: the writeup to check and keep."
           }
         },
         "required": [
@@ -6950,6 +7521,27 @@
         "type": "object"
       },
       "Period": {
+        "additionalProperties": false,
+        "description": "Inclusive start and exclusive end (RFC 3339), and the zone local days are read in.",
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "time_zone"
+        ],
+        "type": "object"
+      },
+      "Period2": {
         "oneOf": [
           {
             "additionalProperties": false,
@@ -6992,6 +7584,30 @@
             "type": "object"
           }
         ]
+      },
+      "Period3": {
+        "additionalProperties": false,
+        "description": "The period a reflection covers, as the page names it.",
+        "properties": {
+          "end": {
+            "description": "Exclusive end, RFC 3339 with an offset.",
+            "type": "string"
+          },
+          "start": {
+            "description": "Inclusive start, RFC 3339 with an offset.",
+            "type": "string"
+          },
+          "tz": {
+            "description": "The IANA time zone local days and hours are counted in.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "tz"
+        ],
+        "type": "object"
       },
       "Phase": {
         "enum": [
@@ -8053,6 +8669,52 @@
         },
         "type": "object"
       },
+      "Question": {
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {
+            "description": "A prompt to prefill in the person's agent.",
+            "maxLength": 600,
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 140,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "Quote": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "quote": {
+            "description": "Exact words from that message's text.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id",
+          "message_id",
+          "quote"
+        ],
+        "type": "object"
+      },
       "Ranking": {
         "description": "Query-only ranking over the active lexical and dense candidate artifacts.",
         "enum": [
@@ -8060,6 +8722,34 @@
           "fusion"
         ],
         "type": "string"
+      },
+      "Read": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "machines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "chats",
+          "agents",
+          "machines"
+        ],
+        "type": "object"
       },
       "ReadinessState": {
         "enum": [
@@ -8406,6 +9096,51 @@
         },
         "type": "object"
       },
+      "Reflection": {
+        "additionalProperties": false,
+        "description": "A period's facts with its saved writeup, if one is current.",
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/Context"
+          },
+          "saved_at": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stale_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StaleReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "writeup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Writeup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "writeup_state": {
+            "$ref": "#/components/schemas/WriteupState"
+          }
+        },
+        "required": [
+          "context",
+          "writeup_state"
+        ],
+        "type": "object"
+      },
       "Refresh": {
         "enum": [
           "manual",
@@ -8420,6 +9155,56 @@
           "contradicts"
         ],
         "type": "string"
+      },
+      "RepeatedCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "command": {
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "command",
+          "chats",
+          "messages"
+        ],
+        "type": "object"
+      },
+      "RepeatedInstruction": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageRef"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "chats",
+          "messages"
+        ],
+        "type": "object"
       },
       "ReportResult": {
         "anyOf": [
@@ -8477,6 +9262,35 @@
         },
         "required": [
           "reports"
+        ],
+        "type": "object"
+      },
+      "RepositoryShare": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prompts": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "share": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "share",
+          "chats",
+          "prompts"
         ],
         "type": "object"
       },
@@ -8865,7 +9679,7 @@
               },
               "topics": {
                 "items": {
-                  "$ref": "#/components/schemas/Topic"
+                  "$ref": "#/components/schemas/Topic2"
                 },
                 "type": "array"
               },
@@ -9024,6 +9838,56 @@
               "charts"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A period's facts with its saved writeup, if one is current.",
+            "properties": {
+              "context": {
+                "$ref": "#/components/schemas/Context"
+              },
+              "kind": {
+                "const": "reflection_result",
+                "type": "string"
+              },
+              "saved_at": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stale_reason": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/StaleReason"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "writeup": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Writeup"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "writeup_state": {
+                "$ref": "#/components/schemas/WriteupState"
+              }
+            },
+            "required": [
+              "kind",
+              "context",
+              "writeup_state"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -9157,6 +10021,37 @@
       },
       "Role": {
         "type": "string"
+      },
+      "Role2": {
+        "enum": [
+          "user",
+          "assistant"
+        ],
+        "type": "string"
+      },
+      "SampleMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "$ref": "#/components/schemas/MessageRef"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role2"
+          },
+          "text": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ref",
+          "role",
+          "text",
+          "truncated"
+        ],
+        "type": "object"
       },
       "Saved": {
         "additionalProperties": false,
@@ -10580,6 +11475,13 @@
         ],
         "type": "string"
       },
+      "StaleReason": {
+        "enum": [
+          "history_changed",
+          "cited_history_removed"
+        ],
+        "type": "string"
+      },
       "Status": {
         "description": "Whether this dashboard has an assistant.",
         "properties": {
@@ -10743,6 +11645,41 @@
           "component",
           "state",
           "message"
+        ],
+        "type": "object"
+      },
+      "Suggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Action3"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "detail": {
+            "maxLength": 240,
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Quote"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "detail",
+          "evidence"
         ],
         "type": "object"
       },
@@ -11314,6 +12251,42 @@
       "Topic": {
         "additionalProperties": false,
         "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRef3"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "share": {
+            "default": null,
+            "description": "Counted by Mash: the topic's chats as a fraction of the period's chats.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "chats"
+        ],
+        "type": "object"
+      },
+      "Topic2": {
+        "additionalProperties": false,
+        "properties": {
           "id": {
             "type": "string"
           },
@@ -11615,6 +12588,13 @@
         ],
         "type": "object"
       },
+      "Via": {
+        "enum": [
+          "agent",
+          "mashy"
+        ],
+        "type": "string"
+      },
       "View": {
         "additionalProperties": false,
         "properties": {
@@ -11744,6 +12724,18 @@
         },
         "type": "object"
       },
+      "Weekday": {
+        "enum": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday"
+        ],
+        "type": "string"
+      },
       "WordColor": {
         "additionalProperties": false,
         "properties": {
@@ -11767,6 +12759,104 @@
         "enum": [
           "single",
           "multicolor"
+        ],
+        "type": "string"
+      },
+      "Writeup": {
+        "additionalProperties": false,
+        "description": "A reflection written by a model; Mash checks its citations and counts its topics.",
+        "properties": {
+          "format_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "generated_at": {
+            "type": "string"
+          },
+          "generated_by": {
+            "$ref": "#/components/schemas/Generator"
+          },
+          "headline": {
+            "maxLength": 90,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WriteupKind"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "source_revision": {
+            "type": "string"
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/Suggestion"
+          },
+          "summary": {
+            "maxLength": 400,
+            "type": "string"
+          },
+          "time_pattern": {
+            "default": null,
+            "maxLength": 160,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/Topic"
+            },
+            "maxItems": 8,
+            "minItems": 3,
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "format_version",
+          "period",
+          "source_revision",
+          "generated_by",
+          "generated_at",
+          "headline",
+          "summary",
+          "topics",
+          "observations",
+          "suggestion",
+          "questions"
+        ],
+        "type": "object"
+      },
+      "WriteupKind": {
+        "enum": [
+          "reflection"
+        ],
+        "type": "string"
+      },
+      "WriteupState": {
+        "enum": [
+          "none",
+          "current",
+          "stale"
         ],
         "type": "string"
       }
@@ -12611,6 +13701,69 @@
         "summary": "Run bounded read-only SQL over canonical silver."
       }
     },
+    "/api/insights/reflection": {
+      "get": {
+        "operationId": "getApiInsightsReflection",
+        "parameters": [
+          {
+            "description": "Exclusive end, RFC 3339 with an offset.",
+            "in": "query",
+            "name": "end",
+            "required": true,
+            "schema": {
+              "description": "Exclusive end, RFC 3339 with an offset.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Inclusive start, RFC 3339 with an offset.",
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "description": "Inclusive start, RFC 3339 with an offset.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "The IANA time zone local days and hours are counted in.",
+            "in": "query",
+            "name": "tz",
+            "required": true,
+            "schema": {
+              "description": "The IANA time zone local days and hours are counted in.",
+              "type": "string"
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reflection"
+                }
+              }
+            },
+            "description": "A period's facts with its saved writeup, if one is current."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "A period's measured facts with its saved reflection writeup, if current."
+      }
+    },
     "/api/insights/reports": {
       "post": {
         "operationId": "postApiInsightsReports",
@@ -12618,7 +13771,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Action3"
+                "$ref": "#/components/schemas/Action4"
               }
             }
           },
