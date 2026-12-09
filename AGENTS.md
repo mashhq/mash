@@ -180,7 +180,12 @@ this to another agent.
   shims, alternate output modes, or a TUI. Portable canonical export/import
   is supported; exclude deployment credentials, models and provider files.
   Clearly document that exports preserve sensitive canonical history.
-- Mash Insights uses PostgreSQL analytical queries and the Python SDK in
+- Mash Insights is reflection: it helps a person understand and improve how
+  they work with their agents. Its front page is "Your month", an on-demand
+  reflection on a period; measures, SQL, themes, clusters and saved reports are
+  the evidence behind it (Advanced in the dashboard), and agents keep the
+  question-answering tools (`/mash:analyze`, `query_analytics`).
+  Mash Insights uses PostgreSQL analytical queries and the Python SDK in
   `insights/`, installed as `mash-insights` and imported with `from mash import insights`.
   PostgreSQL analytical queries execute through the service over versioned
   logical views. The Python SDK and numerical analysis obtain bounded results
@@ -205,6 +210,19 @@ this to another agent.
   results and evidence must be invalidated when source history is forgotten.
   Deterministic analysis needs no model key. Model-assisted
   interpretation requires explicit opt-in and the user's configured service.
+  A reflection is generated on demand, never written or kept behind the
+  scenes: its facts come from measures each time it is shown, and its written
+  parts (headline, topics, observations, one thing to try) are generated when
+  it is opened or refreshed, by Mashy with the configured service or by the
+  person's own agent through `/mash:reflect`. The only copy kept is a saved
+  result, invalidated like any other when its history changes or is
+  forgotten. Every claim cites the messages it rests on; the model names
+  topics from the period's chats, and Mash counts their shares. Only explicit
+  actions persist (Save memory, Draft skill, an AGENTS.md change the person's
+  agent applies); the dashboard never writes files. Build the reflection in
+  the Python runtime; it may require `mash insights install`, and without the
+  runtime the page shows its facts and the install step. Never score, rank or
+  compare people.
 - CLI and MCP call the typed application core, which accesses the authenticated
   service. MCP runs in one process; reconnect after upgrades.
 - Support opt-in debounced synchronization only with `index --watch` in a
