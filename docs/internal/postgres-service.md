@@ -543,20 +543,6 @@ Hypercore sections above, and the later numbered steps that name TimescaleDB,
 describe the design that shipped in 0.4.0 through 0.4.2; their measurements
 are historical and are not rewritten.
 
-### 2026-12-10: PostgreSQL 19
-
-Mash 0.5.0 ships on PostgreSQL 19 instead: `postgres:19.0-alpine` in the
-Compose stack and the `theseus-rs/postgresql-binaries` 19.0.0 builds in the
-native runtime. 0.5 starts every installation on a new, empty database, so
-this was the last release in which the major version could change at no
-cost; there is no in-place major upgrade. The schema in
-`crates/mash-sync/migrations/23_history.sql` applies unchanged. The image
-keeps its data in `/var/lib/postgresql/19/docker` and declares
-`/var/lib/postgresql` as its volume, so the `history` volume is mounted
-there. The Windows CI job still tests against the runner's PostgreSQL 17,
-because nobody runs the service's PostgreSQL on Windows.
-[Issue 205](https://github.com/mashhq/mash/issues/205)
-
 Why:
 
 - **Packaging for a native runtime.** Running the service without containers
@@ -642,6 +628,39 @@ What changed:
 - `postgres.Dockerfile`, `timescaledb-init.sql`, `LICENSE-TIMESCALE` and the
   `mash-postgres` image are gone. A release publishes two images,
   `mash-server` and `mash-insights`.
+
+### 2026-12-09: PostgreSQL 19
+
+Mash 0.5.0 ships on PostgreSQL 19 instead: `postgres:19.0-alpine` in the
+Compose stack and the `theseus-rs/postgresql-binaries` 19.0.0 builds in the
+native runtime. 0.5 starts every installation on a new, empty database, so
+this was the last release in which the major version could change at no
+cost; there is no in-place major upgrade. The schema in
+`crates/mash-sync/migrations/23_history.sql` applies unchanged. The image
+keeps its data in `/var/lib/postgresql/19/docker` and declares
+`/var/lib/postgresql` as its volume, so the `history` volume is mounted
+there. The Windows CI job still tests against the runner's PostgreSQL 17,
+because nobody runs the service's PostgreSQL on Windows.
+[Issue 205](https://github.com/mashhq/mash/issues/205)
+
+Measured on the same real history on 2026-12-09, PostgreSQL 17.12 against
+19.0 with the schema and SQL of that day, arms alternated: all 130
+statement-and-range cells returned identical rows, and 19 was faster in 93,
+within 10% in 37 and slower in none (sum of medians 97.6 s against 113.1 s;
+one-day cells about twice as fast). Every plan changed shape. One regression:
+on one of four non-empty one-hour ranges 19 answered the scoped chat list's
+probe from the time index and ran 2 to 4 times slower than 17 (worst 1.9 s
+against 0.46 s); other short ranges were faster. That run loaded message
+text for the last seven days only, after the full copies filled the disk, so
+it contains almost no disk reads; the 49 cells timed on the full copies
+agreed. The same run showed that the single-bound form first written for
+text selections in `source/selected.sql` and `provenance.rs` kept the planner
+off the key's index (200 to 300 ms slower per statement); they now use an
+equivalent form whose undated arm names key 0, which was faster than both.
+Not measured: I/O behaviour at full size, larger histories, and the writer
+with full message text. PostgreSQL 19 defaults to `lz4` for large values,
+which made the database 3% larger. Private evidence is under
+`plain-pg-vs-timescale-20261208/pg19`.
 
 ### Completed pg_duckdb feasibility checkpoint
 

@@ -9,14 +9,16 @@
     WHERE ($2->'selection'->>'text' IS NULL
            OR ((role='user' OR ($2->'selection'->>'text'='dialogue' AND role='assistant'))
                AND coalesce(dialogue_text,content)<>''))
-      -- One bound per side, on the indexed key (see scope.sql). An undated
-      -- message is kept only by a text selection.
-      AND ($2->'selection'->>'start' IS NULL
-           OR (created_at_ms IS NOT NULL AND partition_key>=($2->'selection'->>'start')::bigint)
-           OR (created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL))
-      AND ($2->'selection'->>'end' IS NULL
-           OR (created_at_ms IS NOT NULL AND partition_key<($2->'selection'->>'end')::bigint)
-           OR (created_at_ms IS NULL AND $2->'selection'->>'text' IS NOT NULL))
+      -- One bound per side, on the indexed key (see scope.sql). A dated
+      -- message is kept by the range. An undated one has key 0, which keeps
+      -- its arm on the same index, and is kept when there is no range or
+      -- there is a text selection.
+      AND ((created_at_ms IS NOT NULL
+            AND ($2->'selection'->>'start' IS NULL OR partition_key>=($2->'selection'->>'start')::bigint)
+            AND ($2->'selection'->>'end' IS NULL OR partition_key<($2->'selection'->>'end')::bigint))
+           OR (partition_key=0 AND created_at_ms IS NULL
+               AND (($2->'selection'->>'start' IS NULL AND $2->'selection'->>'end' IS NULL)
+                    OR $2->'selection'->>'text' IS NOT NULL)))
 ), mash_source_evidence AS NOT MATERIALIZED (
     SELECT e.* FROM mash_query_data_evidence e JOIN mash_source_messages m
       ON (m.source_id,m.chat_id,m.id)=(e.source_id,e.chat_id,e.message_id)
