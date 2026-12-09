@@ -19,6 +19,7 @@ use std::{ffi::OsString, path::PathBuf};
 
 mod containers;
 mod files;
+pub mod insights;
 #[cfg(unix)]
 pub mod native;
 mod progress;

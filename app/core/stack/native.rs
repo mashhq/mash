@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 
 mod children;
 mod database;
+mod entry;
+mod insights;
 mod install;
 mod launch;
 mod layout;
@@ -22,6 +24,8 @@ mod state;
 #[cfg(test)]
 mod tests;
 
+pub use entry::entry;
+pub(super) use insights::{install as insights_install, uninstall as insights_uninstall};
 pub use launch::ARGUMENT;
 pub(super) use layout::Layout;
 use release::Program;
@@ -220,10 +224,11 @@ pub(super) async fn start(
     let Prepared {
         outcome, settings, ..
     } = prepare(host, version, Some(Runtime::Native)).await?;
-    let ports = children::ports(&settings)?;
+    let ports = children::ports(&settings, insights::installed(&layout).is_some())?;
     // An owner from this release with these ports and all its programs is
     // left running; any other is stopped first, and a new one started in
-    // its place, which also tries again a program the old one gave up on.
+    // its place, which also tries again a program the old one gave up on
+    // and runs the Insights runtime if that was installed meanwhile.
     let current = launch::running(&layout)
         && State::read(&layout).is_some_and(|state| {
             state.version == version && state.ports == ports && state.failure().is_none()
@@ -279,10 +284,31 @@ pub(super) async fn start(
     if let Some(note) = launch::lingering_note(host).await {
         eprintln!("{note} Run `{}`.", launch::ENABLE_LINGERING);
     }
+    if insights::installed(&layout).is_some()
+        && let Some(note) = insights::note(&layout)
+    {
+        eprintln!("{note} Run `mash insights install` to bring it to this release.");
+    }
     // Programs an earlier release pinned are not needed once this one runs.
     install::remove_others(&layout.programs());
     drop(lock);
     Ok((outcome, settings))
+}
+
+/// Stop the owner and start one again, for a change in what it runs, and
+/// wait until the server answers.
+async fn restart(
+    host: &Host,
+    layout: &Layout,
+    settings: &str,
+    again: &str,
+) -> Result<(), AppError> {
+    let earlier = State::read(layout).map(|state| state.pid);
+    launch::stop(host, layout).await?;
+    launch::start(host, layout).await?;
+    let token = setting(settings, TOKEN)
+        .ok_or_else(|| AppError::internal("the service settings hold no machine token"))?;
+    answer(host, layout, token, again, earlier).await
 }
 
 /// Stop the owner and, with it, the programs. Data and settings stay.
@@ -299,11 +325,26 @@ pub(super) async fn remove(host: &Host) -> Result<(), AppError> {
     let layout = Layout::new(&host.directory);
     launch::stop(host, &layout).await?;
     let programs = layout.programs();
-    crate::blocking(move || match std::fs::remove_dir_all(programs) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(AppError::io(error)),
-        _ => Ok(()),
+    crate::blocking(move || {
+        // The Insights runtime's environment goes with the programs it was
+        // built with; its saved reports are data and stay.
+        insights::remove_files(&layout);
+        match std::fs::remove_dir_all(programs) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(AppError::io(error)),
+            _ => Ok(()),
+        }
     })
     .await
+}
+
+/// For `mash doctor`: what there is to say about the Insights runtime here.
+pub(super) fn insights_note(host: &Host) -> Option<&'static str> {
+    insights::note(&Layout::new(&host.directory))
+}
+
+/// Whether no Insights runtime is installed in the service here.
+pub(super) fn insights_missing(host: &Host) -> bool {
+    insights::installed(&Layout::new(&host.directory)).is_none()
 }
 
 /// For `mash doctor`: a note about lingering and the command that turns it
@@ -323,73 +364,4 @@ pub(super) fn diagnosis(host: &Host) -> Option<String> {
         .filter(|_| launch::running(&layout))?
         .failure()?;
     Some(format!("{} {error}.", child.title()))
-}
-
-/// Runs the owner when the process arguments ask for one. `None` means the
-/// arguments are an ordinary command line.
-pub fn entry(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<i32> {
-    let mut args = args.into_iter().skip(1);
-    if args.next()? != ARGUMENT {
-        return None;
-    }
-    let directory = std::path::PathBuf::from(args.next()?);
-    crate::platform::daemon::own_session();
-    let Ok(runtime) = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-    else {
-        return Some(1);
-    };
-    Some(match runtime.block_on(own(&directory)) {
-        Ok(()) => 0,
-        Err(error) => {
-            eprintln!("mash service: {}", error.error.message);
-            1
-        }
-    })
-}
-
-/// The owner's whole life: read the settings, run the programs, and stop
-/// them when this process is told to stop.
-async fn own(directory: &Path) -> Result<(), AppError> {
-    let settings = std::fs::read_to_string(directory.join(super::SETTINGS)).map_err(|error| {
-        AppError::configuration(format!(
-            "The service's settings in {} could not be read ({error}). Run `mash services start`.",
-            directory.display()
-        ))
-    })?;
-    let server = Host::server_program().ok_or_else(|| {
-        AppError::configuration("cannot find the `mash-server` beside this `mash`")
-    })?;
-    if !server.is_file() {
-        return Err(AppError::configuration(format!(
-            "The Mash service runs `mash-server`, which belongs beside `mash`, and {} is not there.",
-            server.display()
-        )));
-    }
-    let layout = Layout::new(directory);
-    layout.create().map_err(AppError::io)?;
-    // Refused here too: at login the owner starts without `services start`.
-    database::existing(&layout)?;
-    let plan = children::plan(&layout, &settings, &server, env!("CARGO_PKG_VERSION"))?;
-    crate::platform::write_private(
-        &layout.server_config(),
-        &children::server_config(&layout, &settings)?,
-        0o600,
-    )
-    .map_err(AppError::io)?;
-    let stopped = async {
-        use tokio::signal::unix::{SignalKind, signal};
-        let (Ok(mut terminate), Ok(mut interrupt)) = (
-            signal(SignalKind::terminate()),
-            signal(SignalKind::interrupt()),
-        ) else {
-            return std::future::pending().await;
-        };
-        tokio::select! {
-            _ = terminate.recv() => {}
-            _ = interrupt.recv() => {}
-        }
-    };
-    owner::run(plan, owner::Policy::default(), stopped).await
 }

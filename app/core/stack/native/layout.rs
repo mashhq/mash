@@ -36,6 +36,17 @@ impl Layout {
         self.data().join("server")
     }
 
+    /// The Insights runtime's saved reports and compiled cache.
+    pub(super) fn insights_data(&self) -> PathBuf {
+        self.data().join("insights")
+    }
+
+    /// The Insights runtime as installed: its environment, the package
+    /// source it was built from and the record of what is installed.
+    pub(super) fn insights(&self) -> PathBuf {
+        self.root.join("insights")
+    }
+
     pub(in crate::core::stack) fn logs(&self) -> PathBuf {
         self.root.join("logs")
     }
@@ -63,7 +74,13 @@ impl Layout {
         let mut builder = std::fs::DirBuilder::new();
         builder.recursive(true);
         crate::platform::private_directory(&mut builder);
-        for directory in [self.programs(), self.qdrant(), self.server(), self.logs()] {
+        for directory in [
+            self.programs(),
+            self.qdrant(),
+            self.server(),
+            self.insights_data(),
+            self.logs(),
+        ] {
             builder.create(directory)?;
         }
         Ok(())

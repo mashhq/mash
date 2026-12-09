@@ -154,6 +154,18 @@ async fn execute_operation(
                 .await
                 .map(Response::ServiceStart);
         }
+        Operation::InsightsInstall => {
+            return stack::insights::install(&stack::Host::system()?)
+                .boxed()
+                .await
+                .map(Response::Insights);
+        }
+        Operation::InsightsUninstall => {
+            return stack::insights::uninstall(&stack::Host::system()?)
+                .boxed()
+                .await
+                .map(Response::Insights);
+        }
         Operation::ServiceStop => {
             return stack::stop(&stack::Host::system()?)
                 .boxed()
@@ -401,7 +413,10 @@ async fn dispatch(
         Operation::ModelsInstall => maintenance::install_models(models, configuration)
             .await
             .map(Response::ModelsInstall),
-        Operation::ServiceStart { .. } | Operation::ServiceStop => Err(AppError::internal(
+        Operation::ServiceStart { .. }
+        | Operation::ServiceStop
+        | Operation::InsightsInstall
+        | Operation::InsightsUninstall => Err(AppError::internal(
             "the service starts and stops before configuration loads",
         )),
         Operation::Init(_) => Err(AppError::internal("init runs before configuration loads")),

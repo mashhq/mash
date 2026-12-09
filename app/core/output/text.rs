@@ -241,6 +241,7 @@ pub fn render(
         }
         Response::ServiceStart(value) => operations::service_started(&mut out, value),
         Response::ServiceStop(value) => json(&mut out, "Service", value)?,
+        Response::Insights(value) => operations::insights_runtime(&mut out, value),
         Response::Uninstall(value) => json(&mut out, "Uninstall", value)?,
         Response::ExportSilver(value) => operations::exported(&mut out, value)?,
         Response::ImportSilver(value) => operations::imported(&mut out, value)?,

@@ -95,7 +95,9 @@ impl Runtime {
 fn unavailable() -> ApiError {
     ApiError(
         StatusCode::SERVICE_UNAVAILABLE,
-        AppError::configuration("this Mash server has no Mash Insights runtime running"),
+        AppError::configuration(
+            "This Mash server has no Mash Insights runtime running. Where its service runs without containers, `mash insights install` on that computer installs one",
+        ),
     )
 }
 

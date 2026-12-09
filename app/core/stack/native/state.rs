@@ -10,17 +10,25 @@ use serde::{Deserialize, Serialize};
 pub(in crate::core::stack) enum Child {
     Postgres,
     Qdrant,
+    /// The Mash Insights runtime, once `mash insights install` installed it.
+    Insights,
     Server,
 }
 
 impl Child {
-    pub(super) const ORDER: [Self; 3] = [Self::Postgres, Self::Qdrant, Self::Server];
+    /// The server is last to start and first to stop: it is the only one
+    /// that calls the others. Stopping it first lets the requests it is
+    /// answering end before the database, the search index and the Insights
+    /// runtime they use go away, and nothing calls those afterwards.
+    pub(super) const ORDER: [Self; 4] =
+        [Self::Postgres, Self::Qdrant, Self::Insights, Self::Server];
 
     /// Its name in the state file and of its log.
     pub(super) const fn name(self) -> &'static str {
         match self {
             Self::Postgres => "postgres",
             Self::Qdrant => "qdrant",
+            Self::Insights => "insights",
             Self::Server => "server",
         }
     }
@@ -29,6 +37,7 @@ impl Child {
         match self {
             Self::Postgres => "PostgreSQL",
             Self::Qdrant => "Qdrant",
+            Self::Insights => "The Mash Insights runtime",
             Self::Server => "The Mash server",
         }
     }
@@ -41,6 +50,9 @@ pub(in crate::core::stack) struct Ports {
     pub(super) postgres: u16,
     pub(super) qdrant: u16,
     pub(super) qdrant_grpc: u16,
+    /// The Insights runtime's, when the owner runs one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) insights: Option<u16>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,14 +92,15 @@ pub(in crate::core::stack) struct State {
 }
 
 impl State {
-    pub(super) fn new(version: &str, ports: Ports) -> Self {
+    /// A state for an owner that runs `children`, none started yet.
+    pub(super) fn new(version: &str, ports: Ports, children: &[Child]) -> Self {
         Self {
             version: version.to_owned(),
             pid: std::process::id(),
             ports,
-            children: Child::ORDER
-                .into_iter()
-                .map(|child| ChildState {
+            children: children
+                .iter()
+                .map(|&child| ChildState {
                     child,
                     phase: Phase::Waiting,
                     pid: None,

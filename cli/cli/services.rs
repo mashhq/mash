@@ -1,4 +1,5 @@
-//! `mash services …`: start and stop the Mash service on this computer.
+//! `mash services …`: start and stop the Mash service on this computer, and
+//! `mash insights …`: install and remove that service's Insights runtime.
 use clap::Subcommand;
 
 #[derive(Debug, Clone, Subcommand)]
@@ -32,4 +33,24 @@ pub(super) enum ServicesCommand {
     },
     /// Stop the Mash service that `mash services start` runs; its history and settings are kept.
     Stop,
+}
+
+#[derive(Debug, Clone, Subcommand)]
+pub(super) enum InsightsCommand {
+    /// Install the Mash Insights runtime into the Mash service on this computer.
+    #[command(long_about = concat!(
+        "Install the Mash Insights runtime into the Mash service on this computer.\n\n",
+        "Themes, clusters, the project timeline and chart export need the runtime; everything ",
+        "else works without it. For a service that runs without containers, this downloads ",
+        "Mash's own pinned, verified copy of `uv`, has it install Python 3.12 and the locked ",
+        "analysis libraries (about 0.45 GB) under ~/.mash/service, and restarts the service so ",
+        "it runs the runtime, on loopback behind a token only the Mash server holds. It never ",
+        "uses or changes a Python or `uv` of your own. Run it again to repair the runtime, or ",
+        "after upgrading Mash to bring it to the new release. A service in containers already ",
+        "has the runtime as one of them, and this changes nothing there. Nothing else installs ",
+        "it: not `mash init --yes`, not the dashboard.",
+    ))]
+    Install,
+    /// Remove the Mash Insights runtime that `mash insights install` installed; saved reports are kept.
+    Uninstall,
 }

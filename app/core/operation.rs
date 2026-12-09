@@ -27,6 +27,8 @@ impl Operation {
             Self::ModelsInstall => "models_install",
             Self::ServiceStart { .. } => "services_start",
             Self::ServiceStop => "services_stop",
+            Self::InsightsInstall => "insights_install",
+            Self::InsightsUninstall => "insights_uninstall",
             Self::Uninstall(_) => "uninstall",
             Self::ExportSilver { .. } => "export_silver",
             Self::ImportSilver { .. } => "import_silver",
@@ -61,6 +63,8 @@ impl Operation {
             | Self::ModelsInstall
             | Self::ServiceStart { .. }
             | Self::ServiceStop
+            | Self::InsightsInstall
+            | Self::InsightsUninstall
             | Self::ExportSilver { .. }
             | Self::ImportSilver { .. }
             | Self::Init(_)

@@ -20,26 +20,21 @@ pub(super) async fn invoke<T: serde::de::DeserializeOwned + Send + 'static>(
         Ok(encoded)
     })
     .await?;
-    let output = match &configuration.analytics.executable {
-        Some(executable) => {
-            local(
-                executable,
-                &super::reports::directory(configuration),
-                input,
-                timeout_ms,
-            )
-            .await?
-        }
+    let output = if let Some(executable) = &configuration.analytics.executable {
+        local(
+            executable,
+            &super::reports::directory(configuration),
+            input,
+            timeout_ms,
+        )
+        .await?
+    } else {
         // The server works for the same deadline plus its own start-up; its
         // saved reports are the group's, kept on the server.
-        None => {
-            crate::shared::client::analytics::runtime(
-                crate::core::required_shared(configuration)?,
-                input,
-                timeout_ms.saturating_add(30_000),
-            )
-            .await?
-        }
+        let server = crate::core::required_shared(configuration)?;
+        crate::shared::client::analytics::runtime(server, input, timeout_ms.saturating_add(30_000))
+            .await
+            .map_err(|error| here(error, &server.api_url))?
     };
     crate::blocking(move || {
         let response: ProcessResponse<T> = serde_json::from_slice(&output)
@@ -56,6 +51,24 @@ pub(super) async fn invoke<T: serde::de::DeserializeOwned + Send + 'static>(
         }
     })
     .await
+}
+
+/// A server without a runtime is the service on this computer more often
+/// than not, and then one command installs it: say that instead of what to
+/// do on whichever computer runs the server.
+fn here(mut error: AppError, server: &str) -> AppError {
+    use crate::core::stack;
+    if error.error.message != crate::shared::client::analytics::NO_RUNTIME {
+        return error;
+    }
+    let local = stack::Host::system()
+        .ok()
+        .filter(|host| stack::local_connection(host).is_some_and(|local| local.api_url == server));
+    if local.as_ref().is_some_and(stack::insights::installable) {
+        "The Mash service on this computer has no Mash Insights runtime, which this needs. Run `mash insights install` (it downloads about 0.45 GB), then try again."
+            .clone_into(&mut error.error.message);
+    }
+    error
 }
 
 async fn local(

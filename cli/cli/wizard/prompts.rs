@@ -5,7 +5,7 @@ use inquire::{Confirm, CustomType, InquireError, MultiSelect, Select, Text};
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-mod connection;
+pub(super) mod connection;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Choice {
