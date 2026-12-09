@@ -17,10 +17,11 @@ fn answering(fixture: &Fixture, running: &[&str], bytes: u64) {
     let script = format!(
         "#!/bin/sh\necho \"docker $*\" >> \"{log}\"\ncase \"$*\" in\n  *' ps --services --status running') printf '{running}' ;;\n  'image inspect '*) [ {bytes} -gt 0 ] && echo {bytes} || exit 1 ;;\nesac\n",
         log = fixture.root.path().join("calls").display(),
-        running = running
-            .iter()
-            .map(|name| format!("{name}\\n"))
-            .collect::<String>(),
+        running = running.iter().fold(String::new(), |mut listed, name| {
+            listed.push_str(name);
+            listed.push_str("\\n");
+            listed
+        }),
     );
     let path = fixture.root.path().join("tools/docker");
     std::fs::write(&path, script).unwrap();
@@ -166,9 +167,15 @@ async fn stop_and_removal_include_the_runtime_whether_it_is_on_or_not() {
     stop(&fixture.host).await.unwrap();
     remove(&fixture.host).await.unwrap();
     let calls = fixture.calls();
-    let [.., stopped, removed] = calls.as_slice() else {
-        panic!("{calls:#?}")
+    let compose = |verb: &str| {
+        calls
+            .iter()
+            .rev()
+            .find(|call| call.contains(" compose ") && call.contains(verb))
+            .unwrap_or_else(|| panic!("no compose {verb} in {calls:#?}"))
     };
+    let stopped = compose(" stop");
+    let removed = compose(" down");
     assert!(stopped.ends_with(" --profile insights stop"), "{stopped}");
     assert!(
         removed.ends_with(" --profile insights down --remove-orphans"),
@@ -184,8 +191,11 @@ async fn a_service_that_ran_the_runtime_before_it_could_be_turned_off_keeps_it()
     let earlier: String = settings(&fixture)
         .lines()
         .filter(|line| !line.starts_with("MASH_INSIGHTS="))
-        .map(|line| format!("{line}\n"))
-        .collect();
+        .fold(String::new(), |mut kept, line| {
+            kept.push_str(line);
+            kept.push('\n');
+            kept
+        });
     std::fs::write(fixture.host.directory.join(SETTINGS), &earlier).unwrap();
     std::fs::write(fixture.host.directory.join(VERSION_FILE), "0.0.1\n").unwrap();
     // Not turned on or off by a `mash` other than the service's release.

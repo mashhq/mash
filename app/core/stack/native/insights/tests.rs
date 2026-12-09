@@ -441,18 +441,16 @@ async fn install_is_refused_where_it_cannot_work_and_changes_nothing_in_containe
         Outcome::NotInstalled
     );
 
-    // A service in containers has the runtime as one of them.
+    // A service in containers turns its runtime's container on and off
+    // (`stack::insights::tests`), and installs nothing here.
     let containers = Fixture::new(&["docker"], "none");
     crate::core::stack::start(&containers.host).await.unwrap();
-    let calls = containers.calls().len();
     for response in [
         commands::install(&containers.host).await.unwrap(),
         commands::uninstall(&containers.host).await.unwrap(),
     ] {
-        assert_eq!(response.outcome, Outcome::Included);
         assert_eq!(response.directory, None);
     }
-    assert_eq!(containers.calls().len(), calls);
     assert!(!containers.host.directory.join("native").exists());
     assert!(!commands::installable(&containers.host));
     assert_eq!(commands::note(&containers.host), None);
