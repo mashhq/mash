@@ -144,7 +144,7 @@ without containers, which of its programs keeps exiting.
 | PostgreSQL "was downloaded and does not run on this system" | Nothing was set up. Run the service in containers with `mash services start --runtime docker`, and [report it](#get-help). |
 | The service is gone after you log out of a Linux machine, or after it restarts | systemd stops a user's services at logout. Run `loginctl enable-linger`. [Starting at login](local-search.md#starting-at-login) |
 | The service is gone after a restart in a container, CI job or sandbox | There is no service manager to start it. Run `mash services start`. |
-| Themes, clusters, the project timeline or chart export say the server has no Mash Insights runtime | On a service without containers, run `mash insights install`. [Install the runtime](insights.md#install-the-runtime) |
+| Themes, clusters, the project timeline or chart export say the server has no Mash Insights runtime | Run `mash insights install` on the computer that runs the service. [Where Insights runs](insights.md#where-insights-runs) |
 | The start says the Insights runtime could not be rebuilt | The service runs without it. Read the reason it gives, then run `mash insights install`. |
 
 ## Nothing is indexed yet

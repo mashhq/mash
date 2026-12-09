@@ -3,9 +3,8 @@
 Open **Insights → Themes** to see recurring subjects in your conversations or
 find chats that belong together. Choose **Change** to select all chats, a few
 chats or one conversation, then run either analysis. The Mash service's
-Insights runtime does the work. A service in containers includes it; a
-service that runs without containers, as a new one does on Linux and
-Apple-silicon macOS, gets it from `mash insights install`.
+Insights runtime does the work. It is off until you run
+`mash insights install` on the computer that runs the service.
 [Where Insights runs](insights.md#where-insights-runs)
 
 ## Explore your history
@@ -72,6 +71,11 @@ subjects over time, supply categories with descriptions and examples so each
 run measures the same subjects. Refresh saved analyses to apply updated scoring.
 
 ## Follow a project's phases
+
+The project timeline is experimental. Its phase labels are extracted
+keywords, and on real history they are often generic words rather than names
+for the work. Read the supporting conversations before relying on a phase,
+and expect its labels and grouping to change in later releases.
 
 Open **Insights → Project timeline** and choose a project and period. Run the
 analysis to see when each theme was active. Bands can overlap, and a theme that
