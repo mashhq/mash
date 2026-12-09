@@ -6,8 +6,10 @@ their past chats with coding agents (Claude Code, Codex, GitHub Copilot,
 Cursor, OpenCode, Antigravity) and lets them, and you, search those chats.
 Mash is open source and self-hosted. The prebuilt releases include its browser
 dashboard. Installation needs no Mash account.
-The default service setup runs Mash, PostgreSQL and Qdrant together through
-Docker Compose. It can run on this computer or a private host the person controls. If a
+The default service setup runs Mash, PostgreSQL and Qdrant together on this
+computer: as ordinary programs of the person's user on Linux and
+Apple-silicon macOS, and through Docker or Podman with Compose on Windows and
+Intel macOS. It can also run on a private host the person controls. If a
 connected agent looks up history, the messages it receives enter that agent's
 context. See the [source](https://github.com/mashhq/mash) and
 [privacy guide](https://getmash.io/privacy/).
@@ -39,8 +41,9 @@ For a new setup, explain these changes together before asking the person to proc
 
 - Install the `mash` and `mash-server` programs for their user (no
   administrator rights).
-- Start the Compose service with PostgreSQL and Qdrant, or use the person's
-  existing Mash service. The service retains their canonical history.
+- Start the Mash service with PostgreSQL and Qdrant on this computer, which
+  downloads them on its first start, or use the person's existing Mash
+  service. The service retains their canonical history.
 - Read selected native histories, normally files or sessions updated in the
   last 90 days, and upload them to that service. Original files stay intact.
 - Check that search is ready and show them how to find their first chat in
@@ -145,15 +148,43 @@ configure this computer with the service URL, group, machine ID and token using
 Keep credentials private and available to the client process.
 
 Otherwise `mash init` in step 4 starts the service on this computer before
-it indexes, so there is nothing to run here. It requires
-Docker or Podman with Compose, and the first start downloads about 0.6 GB of
-images: check that one of them answers (`docker info` or `podman info`) and
-tell the person about the download first. Setup writes the service's Compose files and generated
-credentials to `~/.mash/service`, starts the service on loopback and saves
-this computer's token, so it needs no address. Its standard error names each
-of the four steps as it ends and how long the start took. `mash services
-start` does the same by itself, and is how to start a stopped service or
-upgrade it later.
+it indexes, so there is nothing to run here. What it needs depends on the
+computer, so check before step 4 and tell the person about the download
+first:
+
+- **Linux (x86-64 or arm64) and Apple-silicon macOS:** nothing installed
+  beforehand, and no Docker or Podman. The service runs without containers as
+  programs of the person's user. The first start downloads pinned,
+  SHA-256-verified PostgreSQL and Qdrant builds from github.com, about 140 MB
+  on Linux and 120 MB on macOS, into `~/.mash/service/native`, and never uses
+  or changes a PostgreSQL or Qdrant already on the computer. Where the user
+  has a service manager (systemd user manager, launchd) the service is
+  registered to start at login; in a container, CI job or sandbox without
+  one it runs detached, and `mash services start` starts it again after a
+  restart.
+- **Windows and Intel macOS:** it requires Docker or Podman with Compose, and
+  the first start downloads about 0.6 GB of images: check that one of them
+  answers (`docker info` or `podman info`). On Windows both run on WSL 2.
+- **A computer whose service was set up by Mash 0.4 or earlier** keeps
+  running it in containers, whatever the system, and needs Docker or Podman
+  as before.
+
+Setup writes generated credentials to `~/.mash/service`, starts the service
+on loopback and saves this computer's token, so it needs no address. Its
+standard error names each step as it ends and how long the start took, and
+the JSON result of `mash services start` has `runtime`: `native`, `docker` or
+`podman`. `mash services start` does the same by itself, and is how to start
+a stopped service or upgrade it later. A service keeps the runtime of its
+first start: do not pass `--runtime` to an existing service, and never move
+or delete `~/.mash/service` to change it, because the history lives there or
+in the container volumes its credentials belong to.
+
+Without containers, themes, clusters, the project timeline and chart export
+need the Insights runtime, which only `mash insights install` installs
+(about 230 MB on Linux and 170 MB on macOS to download, about 0.7 GB on
+disk). `mash init --yes` never installs it. Search, transcripts, usage
+charts and SQL work without it, so leave it out unless the person asks for
+those features, and ask before that download.
 If `mash init` answers `No Mash service is set up`, the installed release is
 an earlier one: run `mash services start`, then `mash init` again. If
 `mash services start` is not a command of the installed release either, follow
@@ -192,7 +223,7 @@ mash init --yes --no-agents
 With no service configured, this first starts the one on this computer (step
 2); the JSON result's `service.outcome` says `installed`, `upgraded`,
 `started` or `already_running`. Add `--no-services` only if the person does
-not want containers started.
+not want a service started or downloaded on this computer.
 
 If they chose to connect their installed Claude Code, Codex, GitHub Copilot,
 OpenCode or Antigravity (`agy`) CLIs, or Cursor, as well, run `mash init --yes`. For specific agents, send them to the

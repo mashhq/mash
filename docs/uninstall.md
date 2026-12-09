@@ -1,7 +1,8 @@
 # Uninstall Mash
 
-Preview removal of the client resources that Mash manages. Retained service
-history belongs to the Compose deployment and can be managed separately.
+Preview removal of the client resources that Mash manages. The history the
+Mash service retains is never removed by `mash uninstall`: it stays in the
+service's data directory or container volumes, and can be managed separately.
 Your agents keep their original history files.
 
 | What you want to do | Where to start |
@@ -45,10 +46,25 @@ service history with their owners. To remove an enrolled machine's stored
 chats and memories, retire that machine through the service's administration
 workflow. [Remove a machine](shared-index.md#remove-a-machine-or-let-a-rebuilt-one-publish-again)
 
-A service that `mash services start` set up has its containers removed by
-`mash uninstall --yes`. Its history stays in the container runtime's volumes
-and its credentials in `~/.mash/service`, so a later `mash services start` finds
-both. To stop that service while keeping it installed, run `mash services stop`.
+`mash uninstall --yes` also removes a service that `mash services start` set
+up, and keeps its history. The plan's `kept` section says where that history
+is and what would delete it.
+
+- **A service without containers** is stopped. Its registration with your
+  user's service manager is removed, and so are the downloaded programs in
+  `~/.mash/service/native/programs` and an installed Insights runtime with
+  its Python and `uv`. Its history, search data, service state and saved
+  Insights reports stay in `~/.mash/service/native/data`, and its credentials
+  in `~/.mash/service`. Deleting `~/.mash/service` deletes the history for
+  good.
+- **A service in containers** has its containers and network removed. Its
+  history stays in the container runtime's volumes and its credentials in
+  `~/.mash/service`.
+
+A later `mash services start` finds the history and credentials again; for a
+service without containers it downloads the programs once more. To stop the
+service while keeping it installed, run `mash services stop`. To remove only
+the Insights runtime, run `mash insights uninstall`.
 
 To remove the containers of any Compose deployment while keeping its history,
 run this in `~/.mash/service` or in the directory you installed it in.
@@ -76,7 +92,8 @@ its existing delivery identity or a newly configured service machine.
 ### Reopen the retained history
 
 1. Reinstall a compatible Mash client.
-2. Start the existing Compose deployment or reconnect to your service.
+2. Start the service again with `mash services start`, start your Compose
+   deployment, or reconnect to your service.
 3. Reuse the saved service connection and token.
 4. Run `mash list-chats --limit 5` or open `mash dash`.
 

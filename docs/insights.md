@@ -9,20 +9,109 @@ and runs numerical analysis on bounded selections returned by that service.
 
 ## Where Insights runs
 
-Insights is part of the Mash service. The [Docker Compose stack](../deployment/compose/README.md)
-runs its Python runtime in its own container beside the Mash server, so the
-dashboard, the CLI and connected agents need nothing extra installed. Each
-computer keeps computing embeddings with its own installed model and sends its
-requests through the Mash server, which signs the machine in and passes them to
-the runtime. The runtime is reachable only inside the stack.
+Insights is part of the Mash service, so the dashboard, the CLI and connected
+agents need nothing extra installed on the computers that use it. SQL runs in
+the Mash server. A Python runtime beside the server draws charts and runs the
+numerical analysis.
+
+| You want | Needs the runtime |
+| --- | --- |
+| Usage charts, the query builder, SQL in **Explore** and `mash query`, the trace view | No |
+| Themes, clusters, the project timeline, chart export | Yes |
+
+Whether the service has the runtime depends on how it runs:
+
+- **In containers** (Windows, Intel macOS, a service set up by Mash 0.4, and
+  the [Docker Compose stack](../deployment/compose/README.md) on a server):
+  the runtime is one of the containers and is always there. It is reachable
+  only inside the stack.
+- **Without containers** (a new service on Linux or Apple-silicon macOS):
+  the runtime is not installed until you ask for it.
+  [Install the runtime](#install-the-runtime)
+
+Each computer keeps computing embeddings with its own installed model and
+sends its requests through the Mash server, which signs the machine in and
+passes them to the runtime.
 
 Saved reports are kept on the service, one set for each group, so every
 computer in the group sees the same reports.
 
-If the dashboard says the server has no Insights runtime, upgrade the service
-with a current bundle's `./install.sh`, or rebuild and restart a source build. A Mash
-server run without Compose needs the runtime's address in its configuration.
+If the dashboard or a command says the server has no Mash Insights runtime
+running: for a service without containers, run `mash insights install` on the
+computer that runs it. For a container service, upgrade it with
+`mash services start` or a current bundle's `./install.sh`, or rebuild and
+restart a source build. A Mash server you run yourself outside both needs the
+runtime's address in its configuration.
 [Run the Insights runtime](../deployment/compose/README.md#the-insights-runtime)
+
+### Install the runtime
+
+On a service that runs [without containers](local-search.md#without-containers):
+
+```sh
+mash insights install
+```
+
+```text
+Installing the Mash Insights runtime 0.5.0 for the Mash service on this computer. A first install downloads Python and the analysis libraries, about 230 MB on Linux and 170 MB on macOS; they take about 0.7 GB on disk.
+[1/5] The service here runs without containers (0:00)
+[2/5] Downloaded uv 0.13.13, 20 MB (0:01)
+[3/5] Installed Python 3.12 and the analysis libraries, 653 MB (0:05)
+[4/5] The runtime runs (0:06)
+[5/5] Restarted the service; it now runs the runtime (0:07)
+The Mash Insights runtime 0.5.0 is installed.
+```
+
+The install:
+
+1. Downloads Mash's own copy of [uv](https://docs.astral.sh/uv/), pinned in
+   your `mash` and checked against a SHA-256 built into it.
+2. Has that `uv` install a Python 3.12 of its own and the analysis libraries
+   at the exact versions locked for your Mash release, from pypi.org and
+   GitHub. The Insights package itself is built into `mash` and is not
+   downloaded. Everything goes under `~/.mash/service/native`.
+3. Checks that the runtime starts, then restarts the service so it runs the
+   runtime as a fourth program beside PostgreSQL, Qdrant and the server.
+
+It downloads about 230 MB on Linux and 170 MB on macOS and takes about 0.7 GB
+on disk, measured on Linux x86-64 and computed from the published packages
+for the others. On that Linux machine the install took 8 seconds with a fast
+connection; allow a few minutes on a slower one. It has not yet been run on
+Linux arm64 or macOS.
+
+The install never uses or changes a Python or `uv` that you have: it reads no
+`uv` configuration of yours, keeps no download cache and puts nothing on
+your `PATH`. The runtime listens on 127.0.0.1 only and answers only requests
+that carry a token generated for this service, which the Mash server holds,
+so other programs on the computer cannot use it.
+
+Only this command installs the runtime. The terminal wizard of `mash init`
+asks once whether to run it; `mash init --yes` and the dashboard never do.
+
+| Situation | What happens |
+| --- | --- |
+| Run again | Repairs a runtime that no longer starts; otherwise changes nothing. |
+| After upgrading Mash | `mash services start` rebuilds the runtime for the new release as one of its steps. If that fails, the service starts without the runtime and says why; run `mash insights install` again. |
+| The service is stopped | The runtime is installed, and the next `mash services start` runs it. |
+| The service was last started by another Mash release | Refused: run `mash services start` first. |
+| The service runs in containers | Nothing changes: the runtime is already one of the containers. |
+| No service on this computer | Refused: run `mash services start` or `mash init` first. |
+| Intel macOS | Refused: Numba, which the analyses need, publishes no build for it. Use the container service, which includes the runtime. |
+| Windows | Not installed by itself: the container service includes it. |
+
+`mash doctor` notes a service without containers that has no runtime, with
+this command as the repair.
+
+To remove the runtime and keep using the service without it:
+
+```sh
+mash insights uninstall
+```
+
+It removes the environment, its Python and `uv`, restarts the service
+without the runtime and says how much space it freed. Saved reports stay in
+`~/.mash/service/native/data/insights` and are there again after a later
+install.
 
 ### Use a local runtime instead
 

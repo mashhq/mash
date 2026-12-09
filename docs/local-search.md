@@ -1,53 +1,211 @@
 # Run the Mash service
 
-The Mash service runs Mash, PostgreSQL, Qdrant and the
-Insights runtime as containers, so the computer needs
-[Docker](https://docs.docker.com/get-started/get-docker/) or Podman with
-Compose. On a new computer [`mash init`](installation.md#start-the-mash-service)
-starts it as part of setup. To start it by itself, or to start a stopped
-service or upgrade it:
+The Mash service is the Mash server, PostgreSQL for your history and Qdrant
+for search, with the [Insights runtime](insights.md#where-insights-runs) for
+themes and charts. On a new computer
+[`mash init`](installation.md#start-the-mash-service) starts it as part of
+setup. To start it by itself, or to start a stopped service or upgrade it:
 
 ```sh
 mash services start
 ```
 
+How the service runs depends on the computer:
+
+| Computer | A new service runs | Needs |
+| --- | --- | --- |
+| Linux (x86-64 or arm64), Apple-silicon macOS | [Without containers](#without-containers), as ordinary programs of your user | Nothing installed beforehand |
+| Windows, Intel macOS | [In containers](#in-containers) | Docker or Podman with Compose; on Windows both run on WSL 2 |
+
+Mash releases through 0.4 ran the service in containers everywhere. A
+service that one of them set up stays in containers after you upgrade:
+[a service keeps its runtime](#a-service-keeps-its-runtime).
+
+Either way the first run writes freshly generated credentials to
+`~/.mash/service` and the service answers on this computer only, at
+`http://127.0.0.1:8787`. This computer's token is saved in `~/.mash/node.env`,
+so `mash init` and `mash dash` connect without asking for an address or a
+token. Nothing but `mash services start` and `mash init` downloads or starts
+the service: the dashboard never does.
+
+A terminal shows the step under way on one line that updates in place, with
+the time so far. Output that is not a terminal gets one line as each step
+ends, on standard error, and the JSON result's `elapsed_ms` is how long the
+start took and its `runtime` is `native`, `docker` or `podman`.
+
+Run `mash services start` again whenever the service is stopped, and after
+upgrading Mash: it moves the service to the release of the `mash` you run and
+keeps its credentials and history. The upgrade from Mash 0.4 is the
+exception: 0.5 starts a new, empty history database and you index again.
+[Upgrade from Mash 0.4](upgrades.md#upgrade-from-mash-04)
+`mash services stop` stops the service and keeps everything else. Neither
+command ever deletes history.
+
+## Without containers
+
+On Linux and Apple-silicon macOS a new service needs no Docker or Podman.
+Mash downloads its own PostgreSQL and Qdrant and runs them, with the
+`mash-server` installed beside `mash`, as ordinary programs of your user.
+
 ```text
-Starting the Mash service 0.4.0 on this computer. The first start downloads its images, about 0.6 GB.
-[1/4] Docker with Compose answers (0:00)
-[2/4] Downloaded 4 images, 531 MB (1:32)
-[3/4] Started 4 containers (1:36)
-[4/4] 4 containers ready (1:52)
-The Mash service is ready. Starting it took 1 min 52 s.
-The Mash service 0.4.0 is running at http://127.0.0.1:8787.
+Starting the Mash service 0.5.0 on this computer, without containers. The first start downloads PostgreSQL and Qdrant, about 140 MB on Linux and 120 MB on macOS; they take about 370 MB on Linux and 340 MB on macOS on disk.
+[1/5] This computer can run the service (0:00)
+[2/5] Downloaded PostgreSQL 17.12 and Qdrant 1.20.0, 139 MB (0:07)
+[3/5] Created the history database (0:09)
+[4/5] Started the service as the user service mash-service-1a2b3c4d.service (0:09)
+[5/5] The server answers (0:12)
+The Mash service is ready. Starting it took 12 s.
+The Mash service 0.5.0 is running at http://127.0.0.1:8787.
 This computer is personal/desktop; its token is saved for Mash as MASH_NODE_TOKEN.
 Settings and credentials: /home/you/.mash/service
 Next: mash init
 ```
 
-The first run writes the service's Compose files and freshly generated
-credentials to `~/.mash/service`, downloads about 0.6 GB of images and waits
-until every container is healthy. The service answers on this computer only.
-`mash init` and `mash dash` then connect to it without asking for an address
-or a token.
+The first start:
 
-A terminal shows the step under way on one line that updates in place: how
-many images are downloaded and how much has arrived, how many containers have
-started, how many are healthy, and the time so far. Output that is not a
-terminal gets one line as each step ends, on standard error, and the JSON
-result's `elapsed_ms` is how long the start took. If a start fails, the error
-says what Docker or Podman reported, and everything Compose said is in
-`~/.mash/service/start.log`. With `podman-compose`, or a Docker Compose older
-than 2.21, Mash shows Compose's own output instead.
+1. Downloads PostgreSQL 17.12 (the `theseus-rs/postgresql-binaries` build)
+   and Qdrant 1.20.0 (Qdrant's own release) from GitHub: about 140 MB on
+   Linux and 120 MB on macOS, which take about 370 MB on Linux and 340 MB on
+   macOS on disk. The Linux x86-64 figures are measured; the others are
+   computed from the published archives. Each download is a build pinned in
+   your `mash`, checked against a size and SHA-256 built into it, and
+   discarded when it does not match. They go to
+   `~/.mash/service/native/programs`.
+2. Creates the history database once, in
+   `~/.mash/service/native/data`, with the generated credentials.
+3. Starts PostgreSQL, Qdrant and the Mash server under one owner process,
+   which starts a program again if it exits. PostgreSQL and Qdrant listen on
+   127.0.0.1 only, on free ports chosen at the first start and saved in
+   `~/.mash/service/.env`; the server listens on 127.0.0.1:8787.
+4. Waits until the server answers.
 
-Run `mash services start` again whenever the service is stopped, and after upgrading
-Mash: it moves the service to the release of the `mash` you run and keeps its
-credentials and history. The upgrade from Mash 0.4 is the exception: 0.5
-starts a new, empty history database and you index again.
-[Upgrade from Mash 0.4](upgrades.md#upgrade-from-mash-04)
-`mash services stop` stops the containers and keeps
-everything else. Mash prefers Docker and uses Podman when Docker is not
-running. With Podman, install a Compose provider as well, such as the
-`docker-compose` plugin or `podman-compose`.
+On the Linux x86-64 machine it was measured on, a first start took 13
+seconds with a fast connection, and a later start one second. A later start
+downloads nothing, and a start while the service is running restarts nothing.
+
+Mash never uses, stops or changes a PostgreSQL, Qdrant, Python or `uv` that
+is already on the computer: the service runs only its own copies, on its own
+ports, with its own data directory. The Linux builds carry their own C
+library, so they do not depend on the distribution's version.
+
+This runtime has been run end to end on Linux x86-64. It has not yet been run
+on Linux arm64 or on macOS.
+
+### Starting at login
+
+Where your user has a service manager, `mash services start` registers the
+service with it, so the service starts when you log in: the systemd user
+manager on Linux (a unit in
+`~/.config/systemd/user`) and launchd on macOS (an agent in
+`~/Library/LaunchAgents`). The start says which name it registered.
+`mash services stop` stops the service and removes that registration, so a
+stopped service stays stopped until you run `mash services start` again.
+
+Where there is no service manager, as in a container, a CI job or an agent's
+sandbox, the service runs as a detached process instead and nothing starts
+it again after a restart of the computer: run `mash services start`. To
+choose this yourself, set `MASH_SERVICE_SUPERVISOR=none` when you start it.
+
+On Linux, systemd stops a user's services when their last session ends and
+starts them at their next login, not when the computer starts. To keep the
+service running on a machine you are not signed in to, turn on lingering for
+your user. Mash does not do this for you; the start and `mash doctor` say so
+when it applies.
+
+```sh
+loginctl enable-linger
+```
+
+### The Insights runtime
+
+Usage charts, the query builder, `mash query` and the trace view work as
+soon as the service runs. Themes, clusters, the project timeline and chart
+export need the Insights runtime, which a service without containers gets
+from one more command:
+
+```sh
+mash insights install
+```
+
+[Install the Insights runtime](insights.md#install-the-runtime)
+
+### Logs and files
+
+Everything a service without containers keeps is under
+`~/.mash/service/native`, private to your user:
+
+| Path | Holds |
+| --- | --- |
+| `programs/` | The downloaded PostgreSQL and Qdrant, and `uv` and Python when the Insights runtime is installed. They hold no history: `mash services start` downloads the first two again, and `mash insights install` the others. |
+| `data/` | Your history (`postgres`), the search data (`qdrant`), the server's state and machine enrollment (`server`) and saved Insights reports (`insights`). **Deleting it deletes the history.** |
+| `logs/` | What each program said: `owner.log`, `postgres.log`, `qdrant.log`, `server.log` and, with the runtime, `insights.log`. |
+| `insights/` | The installed Insights runtime. |
+
+The credentials and settings stay beside it in `~/.mash/service/.env`.
+
+When a program keeps exiting, the owner stops starting it again after five
+exits within five minutes and records why. `mash services start` then fails
+with that program's name and the log to read, `mash doctor` reports the same,
+and the next `mash services start` tries again.
+
+## In containers
+
+On Windows and Intel macOS, and for a service that an earlier release set up,
+the service runs Mash, PostgreSQL, Qdrant and the Insights runtime as
+containers, so the computer needs
+[Docker](https://docs.docker.com/get-started/get-docker/) or Podman with
+Compose. To run a new service in containers on Linux or Apple-silicon macOS
+instead of without them, name the runtime on its first start:
+
+```sh
+mash services start --runtime docker
+```
+
+```text
+Starting the Mash service 0.5.0 on this computer. The first start downloads its images, about 0.6 GB.
+[1/4] Docker with Compose answers (0:00)
+[2/4] Downloaded 4 images, 531 MB (1:32)
+[3/4] Started 4 containers (1:36)
+[4/4] 4 containers ready (1:52)
+The Mash service is ready. Starting it took 1 min 52 s.
+```
+
+The first run writes the service's Compose files to `~/.mash/service`,
+downloads about 0.6 GB of images and waits until every container is healthy.
+The step line shows how many images are downloaded and how much has arrived,
+how many containers have started and how many are healthy. If a start fails,
+the error says what Docker or Podman reported, and everything Compose said is
+in `~/.mash/service/start.log`. With `podman-compose`, or a Docker Compose
+older than 2.21, Mash shows Compose's own output instead.
+
+Without a runtime named, Mash prefers Docker and uses Podman when Docker is
+not running. With Podman, install a Compose provider as well, such as the
+`docker-compose` plugin or `podman-compose`. On Windows, both Docker Desktop
+and Podman run on WSL 2:
+[turn it on first](installation.md#start-the-mash-service).
+
+## A service keeps its runtime
+
+`--runtime` takes `auto` (the default), `native`, `docker` or `podman`. It
+decides only the first start. That start saves the runtime as `MASH_RUNTIME`
+in `~/.mash/service/.env`, and every later start uses it: the history lives
+in that runtime's storage, and Mash never switches or mixes runtimes by
+itself.
+
+- `auto` starts an existing service with the runtime it has. For a new one it
+  chooses `native` on Linux and Apple-silicon macOS and containers elsewhere.
+- Asking for a different runtime than the service has is refused, with
+  nothing changed.
+- A service set up by Mash 0.4 or earlier is a container service and stays
+  one; `--runtime native` is refused for it.
+- `--runtime native` is refused on Windows, which needs a container runtime
+  on WSL 2 for now, and on Intel macOS, which Mash pins no PostgreSQL and
+  Qdrant builds for.
+
+History moves from one runtime to the other only through a
+[portable backup](backup.md#make-a-portable-backup): `mash export` from the
+service you have, then `mash import` into a new one.
+[Move a container service to the native runtime](upgrades.md#move-a-container-service-to-the-native-runtime)
 
 ## Change the port
 
@@ -59,10 +217,12 @@ uses the new address.
 
 ## Import a very large history
 
-PostgreSQL and the Mash server may each use 2 GiB of memory. Importing a
-history of around a million messages needs more: set `MASH_POSTGRES_MEMORY=6g`
-and `MASH_SERVER_MEMORY=4g` in `~/.mash/service/.env`, run
-`mash services start`, then import. The service allows one import
+In a container service, PostgreSQL and the Mash server may each use 2 GiB of
+memory. Importing a history of around a million messages needs more: set
+`MASH_POSTGRES_MEMORY=6g` and `MASH_SERVER_MEMORY=4g` in
+`~/.mash/service/.env`, run `mash services start`, then import. A service
+without containers has no such limits, and these two settings do nothing
+there. The service allows one import
 30 minutes; a history of that size took 22 minutes on a fast disk.
 
 <span id="connect-this-computer"></span>
@@ -71,8 +231,9 @@ and `MASH_SERVER_MEMORY=4g` in `~/.mash/service/.env`, run
 
 The same service can accept histories from several computers on your private
 network. Run it on the computer or server that stays on with the
-[Compose setup](../deployment/compose/README.md), then give each other
-computer its own machine identity and token.
+[Compose setup](../deployment/compose/README.md), which runs in containers:
+running without them is for the service on the computer you work at. Then
+give each other computer its own machine identity and token.
 [Connect another computer](../deployment/compose/README.md#connect-another-computer)
 
 On a computer that uses a service running elsewhere, skip `mash services start`. Set
@@ -94,8 +255,13 @@ Check the client connection with `mash status` or `mash doctor`. The latter
 reports the cause and repair for a failed check. `mash services start` brings a
 stopped service back and waits until it is healthy.
 
-For the containers and their logs, run Compose in `~/.mash/service`, or in
-the directory you installed the Compose setup in.
+For a service without containers, read the programs' logs in
+`~/.mash/service/native/logs`; the newest lines of `server.log`,
+`postgres.log` and `qdrant.log` say why a program stopped.
+[Logs and files](#logs-and-files)
+
+For a service in containers, run Compose in `~/.mash/service`, or in the
+directory you installed the Compose setup in.
 
 ```sh
 cd ~/.mash/service
@@ -108,14 +274,21 @@ docker compose logs qdrant
 ## Where history is stored
 
 PostgreSQL holds chats, messages, turns, tool activity and saved memories.
-Qdrant holds the search data built from that history. A third volume keeps
+Qdrant holds the search data built from that history. A third store keeps
 Mash's service state and machine enrollment.
 
 The client retains an upload queue so interrupted ingestion can resume.
 Search, reading transcripts and analysis require the configured service.
 Your agents retain their original history files.
 
-Compose uses named disk volumes. `docker compose down` stops the stack and
-preserves those volumes. Adding `--volumes` deletes the stored history and
-service state. Follow the [maintenance instructions](../deployment/compose/README.md#data-and-maintenance)
+A service without containers keeps all three in
+`~/.mash/service/native/data`. `mash services stop` and `mash uninstall`
+leave that directory alone; deleting it deletes the stored history and
+service state. Stop the service before copying the directory, or make a
+[portable backup](backup.md#make-a-portable-backup) while it runs.
+
+A service in containers keeps them in named disk volumes of Docker or Podman.
+`docker compose down` stops the stack and preserves those volumes. Adding
+`--volumes` deletes the stored history and service state. Follow the
+[maintenance instructions](../deployment/compose/README.md#data-and-maintenance)
 for backups and upgrades.

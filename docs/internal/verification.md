@@ -12,6 +12,7 @@ The entry points are:
 | Revision/freshness mutation audit | `just mutation-check` | Explicit `just mutation-tools` installation |
 | Dashboard service auth/schema audit | `just mutation-services` | Explicit `just mutation-tools` installation |
 | Visual baselines of the dashboard and the site | `bash tools/visual.sh` | Podman or Docker, and `node_modules` in `dashboard/` and `site/` |
+| The service without containers, end to end | `tools/native-service-check.sh MASH_BINARY HISTORY_DIRECTORY [WORK_DIRECTORY]` | A built `mash` with `mash-server` beside it, a folder of made-up chats, and network access to GitHub and PyPI |
 
 Mutation audits remain explicit because they rebuild and retest each variant.
 On Xenia the just recipes use `agent-test` for heavy work. No check installs
@@ -157,6 +158,47 @@ reconciliation, privacy-policy recapture and acknowledged delivery.
 The Qdrant tests verify canonical commits before replay, vector reuse, stale
 certificates and recovery after interruption. Public CLI/MCP and real HTTP
 fixtures add authentication, process lifecycle and user-entry-point assertions.
+
+### The service without containers
+
+`tools/native-service-check.sh` is the end-to-end check of the native
+runtime, with the real pinned PostgreSQL, Qdrant, `uv`, Python and locked
+packages rather than stand-ins. The unit tests under `app/core/stack/native`
+use stand-in programs and never download; this script is what shows the
+pinned builds run. Run it after changing anything under `app/core/stack`,
+the pins in `native/release.rs`, the owner process, or the Insights
+installer, and on each platform a pin is added for.
+
+```sh
+tools/native-service-check.sh \
+  /home/james/scratch/achi-targets/integrated/debug/mash \
+  /absolute/path/to/a/claude-project-folder-of-made-up-chats \
+  /home/james/scratch/mash-artifacts/native-runtime/check
+```
+
+It works in a throwaway home under the work directory, with a bare
+environment and `MASH_SERVICE_SUPERVISOR=none`, so it registers nothing with
+the user's service manager and never touches the real `~/.mash`. It downloads
+about 140 MB for the service and about 230 MB for the Insights runtime on
+Linux. `MASH_CHECK_QUERY` and `MASH_CHECK_TITLE` name the search and the chat
+title it must find (the defaults suit the `upgrade-033` demo history).
+
+In order it checks: a first start (download, database creation, the server
+answering); that another `--runtime` is refused; `init`, index, search and
+`list-chats`; `mash query`; that a request needing the Insights runtime says
+how to install it; `mash insights install`, a chart through the server, and
+that the runtime's own port refuses a request without the server's token;
+stop and start again with the history still there; a start while running
+restarting nothing; each program killed and started again by the owner; a
+killed owner's programs replaced by the next start; a start that cannot work
+naming the program that failed, in the error and in `mash doctor`;
+`mash insights uninstall` keeping saved reports; and `mash uninstall`
+removing the programs and keeping the history. It prints timings, sizes on
+disk and idle resident memory, and ends with `PASSED`.
+
+It has passed on Linux x86-64 only. Linux arm64 and Apple-silicon macOS have
+pins and have not been run; launchd registration and the systemd user unit
+are not exercised by the script at all, because it runs detached.
 
 Keep model and transport measurements separate from end-to-end ingestion.
 Historical SQLite and direct-local benchmark captures describe their original
