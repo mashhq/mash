@@ -8825,6 +8825,11 @@
             "const": "start-qdrant",
             "description": "Not a Mash command: start the Qdrant service at the reported URL.",
             "type": "string"
+          },
+          {
+            "const": "insights install",
+            "description": "No Mash Insights runtime answers: install it, or name a local one.",
+            "type": "string"
           }
         ]
       },
@@ -13761,7 +13766,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "A period's measured facts with its saved reflection writeup, if current."
+        "summary": "A period's measured facts with its saved reflection writeup, current or stale. With no Mash Insights runtime it fails with recommended_action \"insights install\"."
       }
     },
     "/api/insights/reports": {

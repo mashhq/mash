@@ -85,6 +85,9 @@ pub enum Action {
     /// Not a Mash command: start the Qdrant service at the reported URL.
     #[serde(rename = "start-qdrant")]
     StartQdrant,
+    /// No Mash Insights runtime answers: install it, or name a local one.
+    #[serde(rename = "insights install")]
+    InsightsInstall,
 }
 
 impl AppError {

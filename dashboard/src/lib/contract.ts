@@ -284,7 +284,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A period's measured facts with its saved reflection writeup, if current. */
+        /** A period's measured facts with its saved reflection writeup, current or stale. With no Mash Insights runtime it fails with recommended_action "insights install". */
         get: operations["getApiInsightsReflection"];
         put?: never;
         post?: never;
@@ -3398,7 +3398,7 @@ export interface components {
         };
         /** @enum {string} */
         Recipe: "configured";
-        RecommendedAction: ("init" | "index" | "models install") | "start-qdrant";
+        RecommendedAction: ("init" | "index" | "models install") | "start-qdrant" | "insights install";
         Record: {
             conflicted: boolean;
             /** Format: int64 */
