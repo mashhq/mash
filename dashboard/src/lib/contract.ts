@@ -3362,6 +3362,8 @@ export interface components {
             sources: components["schemas"]["Source2"][];
             text: components["schemas"]["Text"];
             unit: components["schemas"]["Unit2"];
+            /** @description What the runtime says about the selection; it always sends the list. */
+            warnings?: string[];
         } | {
             /** @default [] */
             acknowledgement_excluded: components["schemas"]["PreparedUnit"][];
@@ -3391,6 +3393,7 @@ export interface components {
             text: components["schemas"]["Text"];
             unit: components["schemas"]["Unit2"];
             units: components["schemas"]["PreparedUnit"][];
+            warnings?: string[];
         } | {
             /** @default [] */
             acknowledgement_excluded: components["schemas"]["Member2"][];
