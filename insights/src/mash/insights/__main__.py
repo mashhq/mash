@@ -18,6 +18,8 @@ from .chart import Chart
 from .errors import AnalyticsError
 from .models import Error, Failure
 from .protocol import ChartRequest, ProcessRequest
+from .reflection.models import ReflectionRequest
+from .reflection.service import execute as run_reflection
 from .reports.models import ReportInspectRequest, ReportRequest
 from .reports.service import execute as execute_report
 from .reports.service import inspect as inspect_report
@@ -32,6 +34,9 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
         # The Rust host owns the deadline of this single process. SDK callers use
         # their own killable worker, avoiding an orphaned grandchild on host stop.
         result = run_analysis(request)
+        return {"ok": True, "result": result.model_dump(mode="json")}
+    if isinstance(request, ReflectionRequest):
+        result = run_reflection(request, reports_dir)
         return {"ok": True, "result": result.model_dump(mode="json")}
     if isinstance(request, (ReportRequest, ReportInspectRequest)):
         if reports_dir is None:

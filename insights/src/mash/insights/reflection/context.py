@@ -1,0 +1,259 @@
+"""Deterministic facts for a reflection: counts, shares, chats and a bounded sample.
+
+Every list is capped so the context stays small enough for a model to read in
+one request; the caps are below. Shares are fractions of the period's prompts,
+rounded to four places. Text is the service's masked text, cut, never altered.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Callable
+from datetime import datetime, time, timedelta
+
+from ..models import Chat, ChatRef
+from .history import ChatKey, PeriodHistory, Prompt
+from .models import (
+    AgentShare,
+    ContextChat,
+    InterruptedChat,
+    Interruptions,
+    LateSessions,
+    MachineShare,
+    Numbers,
+    ReadSummary,
+    ReflectionContext,
+    ReflectionCoverage,
+    RepeatedInstruction,
+    RepositoryShare,
+    Weekday,
+)
+from .repeats import repeated_instructions
+from .sample import sample
+
+MAX_CHATS = 300
+MAX_REPOSITORIES = 12
+MAX_MACHINES = 20
+MAX_FIRST_PROMPT_CHARACTERS = 280
+MAX_TITLE_CHARACTERS = 160
+# Local hours [LATE_AFTER, LATE_BEFORE) count as late.
+LATE_AFTER = 0
+LATE_BEFORE = 5
+WEEKDAYS: tuple[Weekday, ...] = (
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+)
+
+
+def build(
+    history: PeriodHistory, interruptions: list[InterruptedChat] | None
+) -> ReflectionContext:
+    dataset = history.dataset
+    by_chat = history.prompts_by_chat()
+    total = len(history.prompts)
+    listed = sorted(
+        history.chats,
+        key=lambda key: (-len(by_chat[key]), first_time(by_chat[key]), key),
+    )[:MAX_CHATS]
+    samples = sample(history, by_chat, listed)
+    repeats: list[RepeatedInstruction] = repeated_instructions(history.prompts)
+    return ReflectionContext(
+        period=history.period,
+        source_revision=dataset.source_revision,
+        history_fingerprint=history.fingerprint(),
+        coverage=ReflectionCoverage(
+            sources=dataset.sources,
+            warnings=list(dataset.warnings),
+            chats_in_period=len(history.chats),
+            chats_listed=len(listed),
+            subagent_chats_excluded=history.subagent_chats_excluded,
+            undated_messages=history.undated_messages,
+            messages_read=len(history.messages),
+            sample_messages=len(samples),
+        ),
+        read=ReadSummary(
+            chats=len(history.chats),
+            agents=sorted({chat.agent for chat in history.chats.values()}),
+            machines=sorted({machine(history, key) for key in history.chats}),
+        ),
+        numbers=numbers(history),
+        repositories=[
+            RepositoryShare(
+                name=name, share=share(prompts, total), chats=chats, prompts=prompts
+            )
+            for name, chats, prompts in tally(history, by_chat, repository_of)[
+                :MAX_REPOSITORIES
+            ]
+        ],
+        agents=[
+            AgentShare(
+                agent=name, share=share(prompts, total), chats=chats, prompts=prompts
+            )
+            for name, chats, prompts in tally(
+                history, by_chat, lambda _, chat: chat.agent
+            )
+        ],
+        machines=[
+            MachineShare(
+                node=name, share=share(prompts, total), chats=chats, prompts=prompts
+            )
+            for name, chats, prompts in tally(history, by_chat, machine_of)[
+                :MAX_MACHINES
+            ]
+        ],
+        chats=[context_chat(history, key, by_chat[key]) for key in listed],
+        repeated_instructions=repeats,
+        # Commands live in tool payloads, which a dialogue selection does not
+        # carry; grouping them in the service took most of a minute a month.
+        repeated_commands=[],
+        interruptions=interrupted(history, interruptions),
+        late_sessions=late_sessions(history, by_chat),
+        sample=samples,
+    )
+
+
+def share(part: int, whole: int) -> float:
+    return round(part / whole, 4) if whole else 0.0
+
+
+def first_time(prompts: list[Prompt]) -> int:
+    return min(prompt.message.created_at or 0 for prompt in prompts)
+
+
+def machine(history: PeriodHistory, key: ChatKey) -> str:
+    return history.nodes.get(key[0], key[0])
+
+
+def machine_of(history: PeriodHistory, chat: Chat) -> str | None:
+    return machine(history, (chat.source_id, chat.id))
+
+
+def display_name(value: str | None) -> str | None:
+    """The last part of a repository address or project path: "billing-api".
+
+    Forks and worktrees of one repository share a name, which is how a person
+    thinks of them.
+    """
+    if not value:
+        return None
+    name = value.rstrip("/\\").replace("\\", "/").rsplit("/", 1)[-1]
+    name = name.removesuffix(".git")
+    return name or None
+
+
+def repository_of(_: PeriodHistory, chat: Chat) -> str | None:
+    return display_name(chat.repository) or display_name(chat.project)
+
+
+def tally(
+    history: PeriodHistory,
+    by_chat: dict[ChatKey, list[Prompt]],
+    name: Callable[[PeriodHistory, Chat], str | None],
+) -> list[tuple[str, int, int]]:
+    """Chats and prompts per name, most prompts first; unnamed chats are left out."""
+    chats: Counter[str] = Counter()
+    prompts: Counter[str] = Counter()
+    for key, chat in history.chats.items():
+        label = name(history, chat)
+        if label is None:
+            continue
+        chats[label] += 1
+        prompts[label] += len(by_chat[key])
+    return sorted(
+        ((label, chats[label], prompts[label]) for label in chats),
+        key=lambda row: (-row[2], -row[1], row[0]),
+    )
+
+
+def numbers(history: PeriodHistory) -> Numbers:
+    weekdays = Counter(prompt.local.weekday() for prompt in history.prompts)
+    hours = Counter(prompt.local.hour for prompt in history.prompts)
+    zone = history.period.zone
+    start, end = history.period.bounds_ms()
+    first = datetime.fromtimestamp(start / 1000, zone).date()
+    last = (datetime.fromtimestamp(end / 1000, zone) - timedelta(microseconds=1)).date()
+    return Numbers(
+        # Ties go to the earlier day or hour, so the same history reads the same.
+        busiest_weekday=WEEKDAYS[min(weekdays, key=lambda day: (-weekdays[day], day))]
+        if weekdays
+        else None,
+        peak_hour=min(hours, key=lambda hour: (-hours[hour], hour)) if hours else None,
+        days_active=len({prompt.local.date() for prompt in history.prompts}),
+        days_in_period=(last - first).days + 1,
+        prompts=len(history.prompts),
+        automated_messages_excluded=history.dataset.excluded_automated_messages,
+    )
+
+
+def clip(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit]
+
+
+def context_chat(
+    history: PeriodHistory, key: ChatKey, prompts: list[Prompt]
+) -> ContextChat:
+    chat = history.chats[key]
+    first = min(prompts, key=lambda prompt: prompt.message.created_at or 0)
+    started = chat.started_at if chat.started_at is not None else first_time(prompts)
+    return ContextChat(
+        ref=ChatRef(source_id=key[0], chat_id=key[1]),
+        title=clip(chat.title or chat.id, MAX_TITLE_CHARACTERS),
+        first_prompt=clip(first.text, MAX_FIRST_PROMPT_CHARACTERS),
+        repository=repository_of(history, chat),
+        agent=chat.agent,
+        machine=machine(history, key),
+        prompts=len(prompts),
+        started_at=datetime.fromtimestamp(
+            started / 1000, history.period.zone
+        ).isoformat(timespec="seconds"),
+    )
+
+
+def interrupted(
+    history: PeriodHistory, interruptions: list[InterruptedChat] | None
+) -> Interruptions | None:
+    if interruptions is None:
+        return None
+    counted = [
+        item
+        for item in interruptions
+        if (item.source_id, item.chat_id) in history.chats
+    ]
+    return Interruptions(
+        count=sum(item.count for item in counted),
+        chats=len({(item.source_id, item.chat_id) for item in counted}),
+    )
+
+
+def late_sessions(
+    history: PeriodHistory, by_chat: dict[ChatKey, list[Prompt]]
+) -> LateSessions:
+    """Count each chat once per local night with a prompt in the late hours."""
+    nights: set[tuple[ChatKey, object]] = set()
+    repositories: Counter[str] = Counter()
+    for key, prompts in by_chat.items():
+        late = {
+            prompt.local.date()
+            for prompt in prompts
+            if time(LATE_AFTER) <= prompt.local.time() < time(LATE_BEFORE)
+        }
+        nights.update((key, night) for night in late)
+        name = repository_of(history, history.chats[key])
+        if late and name is not None:
+            repositories[name] += len(late)
+    top = (
+        min(repositories, key=lambda name: (-repositories[name], name))
+        if repositories
+        else None
+    )
+    return LateSessions(
+        after_hour=LATE_AFTER,
+        before_hour=LATE_BEFORE,
+        sessions=len(nights),
+        top_repository=top,
+    )
