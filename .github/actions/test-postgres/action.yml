@@ -12,9 +12,9 @@ runs:
           --memory 1g --cpus 2 \
           --publish 127.0.0.1:5432:5432 \
           --env POSTGRES_PASSWORD=mash-test-only --env POSTGRES_DB=mash_test \
-          --volume "$RUNNER_TEMP/mash-test-postgres:/var/lib/postgresql/data" \
+          --volume "$RUNNER_TEMP/mash-test-postgres:/var/lib/postgresql" \
           --volume "$GITHUB_WORKSPACE:/workspace:ro" \
-          postgres:17.12-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0 \
+          postgres:19.0-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa \
           postgres -c shared_buffers=128MB
         for attempt in {1..60}; do
           # The image starts a temporary socket-only server before creating
