@@ -133,23 +133,37 @@ fn start_lock(layout: &Layout) -> Result<mash_model::file_lock::FileLock, AppErr
 }
 
 /// Wait until the server answers this machine's token, or the owner says
-/// why it will not.
-async fn answer(host: &Host, layout: &Layout, token: &str, again: &str) -> Result<(), AppError> {
+/// why it will not. `earlier` is the owner the state file named before this
+/// start launched one: a server that owner left running may still answer,
+/// and the new owner stops it before it starts its own.
+async fn answer(
+    host: &Host,
+    layout: &Layout,
+    token: &str,
+    again: &str,
+    earlier: Option<u32>,
+) -> Result<(), AppError> {
     let server = super::local_connection(host)
         .ok_or_else(|| AppError::internal("the service settings were not written"))?;
     let began = Instant::now();
     let logs = layout.logs();
     loop {
+        let state = State::read(layout).filter(|state| Some(state.pid) != earlier);
+        let started = state.as_ref().is_some_and(|state| {
+            state
+                .child(state::Child::Server)
+                .is_some_and(|server| server.phase == state::Phase::Running)
+        });
         let asked = crate::shared::client::freshness_with_token(&server, token);
-        if matches!(
-            tokio::time::timeout(Duration::from_secs(5), asked).await,
-            Ok(Ok(_))
-        ) {
+        if started
+            && matches!(
+                tokio::time::timeout(Duration::from_secs(5), asked).await,
+                Ok(Ok(_))
+            )
+        {
             return Ok(());
         }
-        let said = if let Some((child, error)) =
-            State::read(layout).and_then(|state| state.failure())
-        {
+        let said = if let Some((child, error)) = state.and_then(|state| state.failure()) {
             Some(format!("{} {error}.", child.title()))
         } else if began.elapsed() > Duration::from_secs(5) && !launch::running(layout) {
             Some(format!(
@@ -207,14 +221,21 @@ pub(super) async fn start(
         outcome, settings, ..
     } = prepare(host, version, Some(Runtime::Native)).await?;
     let ports = children::ports(&settings)?;
-    // An owner from this release with these ports is left running; any
-    // other is stopped first, and the new one started in its place.
+    // An owner from this release with these ports and all its programs is
+    // left running; any other is stopped first, and a new one started in
+    // its place, which also tries again a program the old one gave up on.
     let current = launch::running(&layout)
-        && State::read(&layout)
-            .is_some_and(|state| state.version == version && state.ports == ports);
+        && State::read(&layout).is_some_and(|state| {
+            state.version == version && state.ports == ports && state.failure().is_none()
+        });
     if !current {
         launch::stop(host, &layout).await?;
     }
+    let earlier = if current {
+        None
+    } else {
+        State::read(&layout).map(|state| state.pid)
+    };
     display.doing(3, "Preparing the history database");
     let secret = |name: &str| {
         setting(&settings, name)
@@ -252,7 +273,7 @@ pub(super) async fn start(
         display.did(4, &started, began.elapsed());
     }
     display.doing(5, "Waiting for the server to answer");
-    answer(host, &layout, secret(TOKEN)?, again).await?;
+    answer(host, &layout, secret(TOKEN)?, again, earlier).await?;
     display.did(5, "The server answers", began.elapsed());
     display.finish(true, began.elapsed());
     // Programs an earlier release pinned are not needed once this one runs.

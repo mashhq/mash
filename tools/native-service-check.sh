@@ -69,11 +69,11 @@ chats() { mash list-chats 2> /dev/null | python3 -c 'import json, sys; print(len
 mash search "$query" 2> /dev/null | grep -q "$expected" || fail "search did not find \"$expected\""
 echo "2 chats listed; search finds \"$expected\""
 
-echo "== query needs the Insights runtime, which this stage does not run"
+echo "== query, which the server answers through the analytics reader role"
 if mash query --sql 'SELECT count(*) AS n FROM messages' > "$work/query.out" 2> "$work/query.err"; then
-  echo "query answered: $(cat "$work/query.out")"
+  echo "query answered: $(cut -c1-80 "$work/query.out")"
 else
-  echo "query failed cleanly (exit $?): $(tr '\n' ' ' < "$work/query.err" | cut -c1-400)"
+  echo "query failed (exit $?): $(tr '\n' ' ' < "$work/query.err" | cut -c1-400)"
 fi
 
 echo "== idle memory (resident, after 20 s without requests)"
@@ -136,11 +136,49 @@ until mash search "$query" 2> /dev/null | grep -q "$expected"; do
 done
 echo "search answers again"
 
-echo "== doctor"
-mash doctor 2> /dev/null | grep -i 'service' | head -3 || true
+echo "== an owner that is killed leaves its programs; the next start replaces them"
+left=$(state 's["children"][0]["pid"]')
+kill -9 "$owner"
+began=$(now)
+mash services start > "$work/recovered.json" 2> "$work/recovered.err"
+[ "$(state 's["pid"]')" != "$owner" ] || fail "no new owner was started"
+if kill -0 "$left" 2> /dev/null; then fail "the PostgreSQL the killed owner left was not stopped"; fi
+mash search "$query" 2> /dev/null | grep -q "$expected" || fail "search does not answer after the owner was replaced"
+grep 'left by an earlier owner' "$native/logs/owner.log" | sed 's/^/  /'
+echo "a start after the owner was killed took $(since "$began")"
+owner=$(state 's["pid"]')
 
-echo "== stop"
+echo "== a start that cannot work says which program failed, and the next one tries again"
 mash services stop > /dev/null
-if kill -0 "$owner" 2> /dev/null; then fail "the owner still runs after the last stop"; fi
+port=$(sed -n 's/^MASH_PORT=//p' "$service/.env")
+python3 -c 'import socket, sys, time
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(); time.sleep(300)' "$port" &
+busy=$!
+trap 'kill "$busy" 2> /dev/null || true; stop_on_exit' EXIT
+sleep 1
+began=$(now)
+if mash services start > /dev/null 2> "$work/busy.err"; then fail "the service started on a port another program holds"; fi
+grep -q 'The Mash server exited' "$work/busy.err" || fail "unexpected failure: $(tail -1 "$work/busy.err")"
+echo "the start failed after $(since "$began"): $(tail -1 "$work/busy.err" | cut -c1-220)..."
+mash doctor 2> /dev/null | python3 -c 'import json, sys
+for finding in json.load(sys.stdin)["findings"]:
+    if finding["check"] == "search-service": print("  doctor:", finding["summary"], "|", finding.get("cause", "")[:120], "| repair:", finding.get("repair"))' || true
+kill "$busy"; wait "$busy" 2> /dev/null || true
+trap stop_on_exit EXIT
+mash services start > /dev/null 2>&1 || fail "the service did not start once the port was free"
+mash search "$query" 2> /dev/null | grep -q "$expected" || fail "search does not answer after the failed start"
+owner=$(state 's["pid"]')
+echo "started once the port was free"
+
+echo "== uninstall stops the service and removes the programs, not the history"
+mash uninstall > "$work/uninstall-plan.json"
+kill -0 "$owner" 2> /dev/null || fail "the uninstall plan stopped the service"
+mash uninstall --yes > "$work/uninstall.json" || fail "uninstall --yes: $(cat "$work/uninstall.json")"
+if kill -0 "$owner" 2> /dev/null; then fail "the owner still runs after uninstall"; fi
+[ ! -e "$native/programs" ] || fail "uninstall left the downloaded programs"
+[ -f "$native/data/postgres/PG_VERSION" ] || fail "uninstall removed the history"
+[ -f "$service/.env" ] || fail "uninstall removed the service's credentials"
+python3 -c 'import json, sys; print("  kept:", [k["reason"] for k in json.load(open(sys.argv[1]))["kept"] if "history:" in k["reason"]][0])' "$work/uninstall.json"
 trap - EXIT
 echo "PASSED. Work directory: $work"
