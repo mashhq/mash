@@ -8,6 +8,10 @@ use crate::AppError;
 /// The settings line that names the runtime.
 pub(super) const RUNTIME: &str = "MASH_RUNTIME";
 
+/// What starting the service or installing the Insights runtime says on an
+/// Intel Mac, whatever runtime is asked for.
+pub(super) const APPLE_SILICON_ONLY: &str = "Mash supports macOS on Apple silicon only, and this is an Intel Mac, so the Mash service does not run here. Nothing was changed.";
+
 /// The systems a native service has pinned programs for, and the others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Platform {
@@ -25,9 +29,18 @@ impl Platform {
             ("linux", "x86_64") => Self::LinuxX86_64,
             ("linux", "aarch64") => Self::LinuxAarch64,
             ("macos", "aarch64") => Self::MacosAarch64,
+            // Not supported: no release is built for Intel Macs.
             ("macos", _) => Self::MacosX86_64,
             ("windows", _) => Self::Windows,
             _ => Self::Other,
+        }
+    }
+
+    /// Why the service cannot run here with any runtime, where it cannot.
+    pub(super) const fn unsupported(self) -> Option<&'static str> {
+        match self {
+            Self::MacosX86_64 => Some(APPLE_SILICON_ONLY),
+            _ => None,
         }
     }
 
@@ -44,9 +57,7 @@ impl Platform {
             Self::Windows => Some(
                 "The Mash service cannot run without containers on Windows yet: it needs a container runtime on WSL 2 for now. Run `mash services start` without --runtime native; it uses Docker or Podman.",
             ),
-            Self::MacosX86_64 => Some(
-                "The Mash service cannot run without containers on an Intel Mac: Mash pins no PostgreSQL and Qdrant builds for it. Run `mash services start` without --runtime native; it uses Docker or Podman.",
-            ),
+            Self::MacosX86_64 => Some(APPLE_SILICON_ONLY),
             Self::Other => Some(
                 "The Mash service cannot run without containers on this system: Mash pins no PostgreSQL and Qdrant builds for it. Run `mash services start` without --runtime native; it uses Docker or Podman.",
             ),
@@ -91,6 +102,9 @@ pub(super) fn select(
     environment: Option<&str>,
     previous: &str,
 ) -> Result<Selected, AppError> {
+    if let Some(reason) = platform.unsupported() {
+        return Err(AppError::configuration(reason));
+    }
     let asked = choice.runtime();
     let saved = setting(previous, RUNTIME)
         .map(|value| named(value, "The service's settings file"))

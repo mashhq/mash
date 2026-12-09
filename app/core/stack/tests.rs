@@ -34,7 +34,7 @@ impl Fixture {
             tokens: root.path().join("node.env"),
             first_port: || 8787,
             // A system where a new service runs in containers.
-            platform: Platform::MacosX86_64,
+            platform: Platform::Windows,
             preferred: None,
             supervisor: false,
             service_name: None,
@@ -509,22 +509,37 @@ async fn stack_native_settings_keep_their_ports_and_credentials() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn stack_native_is_refused_on_windows_and_intel_macs_before_anything_is_written() {
-    for (platform, said) in [
-        (Platform::Windows, "WSL 2"),
-        (Platform::MacosX86_64, "Intel Mac"),
-    ] {
-        let mut fixture = Fixture::new(&["docker"], "none");
-        fixture.host.platform = platform;
-        let error = start_with(&fixture.host, Choice::Native).await.unwrap_err();
+async fn stack_native_is_refused_on_windows_before_anything_is_written() {
+    let fixture = Fixture::new(&["docker"], "none");
+    let error = start_with(&fixture.host, Choice::Native).await.unwrap_err();
+    assert!(
+        error.error.message.contains("WSL 2"),
+        "{}",
+        error.error.message
+    );
+    assert!(!fixture.host.directory.exists());
+    assert_eq!(fixture.calls(), Vec::<String>::new());
+    // `auto` there is a container runtime, as it always was.
+    assert_eq!(start(&fixture.host).await.unwrap().runtime, Runtime::Docker);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn stack_is_refused_on_an_intel_mac_with_any_runtime_before_anything_is_written() {
+    let mut fixture = Fixture::new(&["docker", "podman"], "none");
+    fixture.host.platform = Platform::MacosX86_64;
+    for choice in [Choice::Auto, Choice::Native, Choice::Docker, Choice::Podman] {
+        let error = start_with(&fixture.host, choice).await.unwrap_err();
+        assert_eq!(error.error.kind, crate::ErrorKind::Configuration);
         assert!(
-            error.error.message.contains(said),
+            error.error.message.contains("macOS on Apple silicon only"),
             "{}",
             error.error.message
         );
-        assert!(!fixture.host.directory.exists());
-        assert_eq!(fixture.calls(), Vec::<String>::new());
-        // `auto` there is a container runtime, as it always was.
-        assert_eq!(start(&fixture.host).await.unwrap().runtime, Runtime::Docker);
     }
+    // A command that starts the service on the way, such as `mash init`.
+    let error = start_from(&fixture.host, "mash init").await.unwrap_err();
+    assert!(error.error.message.contains("Apple silicon only"));
+    assert!(!fixture.host.directory.exists());
+    assert_eq!(fixture.calls(), Vec::<String>::new());
 }

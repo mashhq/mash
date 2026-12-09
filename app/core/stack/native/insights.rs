@@ -90,9 +90,7 @@ fn megabytes(bytes: u64) -> u64 {
 const fn refusal(platform: Platform) -> Option<&'static str> {
     match platform {
         Platform::LinuxX86_64 | Platform::LinuxAarch64 | Platform::MacosAarch64 => None,
-        Platform::MacosX86_64 => Some(
-            "The Mash Insights runtime cannot be installed on an Intel Mac: Numba, which its analyses need, publishes no build for it. Nothing was changed.",
-        ),
+        Platform::MacosX86_64 => platform.unsupported(),
         Platform::Windows | Platform::Other => Some(
             "The Mash Insights runtime is not installed by itself on this system: it is part of the Mash service in containers, which `mash services start` runs. Nothing was changed.",
         ),

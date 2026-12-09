@@ -337,7 +337,7 @@ async fn install_is_refused_where_it_cannot_work_and_changes_nothing_in_containe
 
     // Systems the runtime has no build for.
     for (platform, said) in [
-        (Platform::MacosX86_64, "Numba"),
+        (Platform::MacosX86_64, "macOS on Apple silicon only"),
         (Platform::Windows, "part of the Mash service in containers"),
     ] {
         let mut installation = Installation::new("", "exit 0").await;
@@ -352,6 +352,16 @@ async fn install_is_refused_where_it_cannot_work_and_changes_nothing_in_containe
         );
         assert_eq!(installation.builds(), 0);
     }
+    // An Intel Mac is told the same with a container service set up.
+    let mut intel = Fixture::new(&["docker"], "none");
+    crate::core::stack::start(&intel.host).await.unwrap();
+    intel.host.platform = Platform::MacosX86_64;
+    let message = commands::install(&intel.host)
+        .await
+        .unwrap_err()
+        .error
+        .message;
+    assert!(message.contains("macOS on Apple silicon only"), "{message}");
 
     // A service a newer Mash has not started yet.
     let earlier = Installation::new("", "exit 0").await;
