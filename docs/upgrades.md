@@ -443,11 +443,15 @@ new, so the [upgrade from 0.4](#upgrade-from-mash-04) does not apply.
    Import before the first `mash index`: it needs a machine with no history
    yet.
 
-4. Index, so Mash checks the imported history against your agents' files and
-   adds anything newer, then search for something you remember.
+4. Index all of your history once, so Mash checks the imported history
+   against your agents' files and adds anything newer, then search for
+   something you remember. `--all-history` matters this first time: it also
+   reads the files older than your indexing range, which 0.3 read in a way
+   this release does not accept as current, and search stays marked as not
+   ready until they are read again. Later runs of `mash index` need no flag.
 
    ```sh
-   mash index
+   mash index --all-history
    mash search 'a word you remember' --intent exact-mention
    ```
 
