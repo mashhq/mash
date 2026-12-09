@@ -1,11 +1,64 @@
 # Explore your history with Mash Insights
 
-Open **Insights** in the Mash dashboard to chart activity across agents,
-projects and machines. Use **Explore** to ask a quantitative question with
-SQL, choose a chart and save the query as a report. **Themes** finds recurring
-subjects and groups related chats. SQL executes in the Mash service against
-PostgreSQL logical views. A Python runtime beside the service renders charts
-and runs numerical analysis on bounded selections returned by that service.
+Open **Insights** in the Mash dashboard and it starts on **Your month**: a
+short reflection on a month of your agent chats, with what you worked on,
+where you work well, one thing to try and a few questions, each backed by
+quotes from your messages. [Read your month](#your-month)
+
+Under **Advanced**, chart activity across agents, projects and machines. Use
+**Explore** to ask a quantitative question with SQL, choose a chart and save
+the query as a report. **Themes** finds recurring subjects and groups related
+chats. SQL executes in the Mash service against PostgreSQL logical views. A
+Python runtime beside the service renders charts and runs numerical analysis
+on bounded selections returned by that service.
+
+## Your month
+
+Choose a month in **Your month**; it opens on the last complete calendar month
+in your time zone, and the month in progress is offered as, for example,
+“December 2026 so far”.
+Mash measures the facts itself: how many chats it read from which agents and
+machines, your busiest weekday and hour, the repositories you worked in and
+their shares, instructions you repeated and late sessions. These are counts of
+recorded activity, not hours worked.
+
+The written part comes from a model, on demand, in one of two ways:
+
+- **Generate with Mashy** sends the month's facts, its chat titles and first
+  prompts, and a bounded sample of its messages to the model service you
+  configured for [Mashy](mashy.md), once. The button appears only when Mashy
+  is on, and on a dashboard opened from another device only when it was
+  started with a services configuration.
+- **`/mash:reflect`** in Claude Code, or the `reflect` skill in another
+  agent, has your own agent read the month and write it. **Write with Claude
+  Code** and **Write with Codex** open that agent with the command filled in.
+  [The plugin's skills](plugin.md#workflow-skills)
+
+  ```text
+  /mash:reflect November 2026
+  ```
+
+  With no period it reflects on the last complete month. “December 2026 so
+  far” and “last month” work too.
+
+Either way, the model names the topics and Mash counts each topic's share of
+the month's chats. Mash checks the writeup before keeping it: every quote must
+be the exact words of a message from that month, and every topic must name
+the month's own chats. A writeup that fails is not saved. Mashy is asked once
+and not again; the skill corrects the field Mash names and tries again, up to
+three times.
+
+Mash keeps one written reflection for each month and set of machines, beside
+the service's saved reports, and writing a new one replaces it. When the
+month's history changes, for example a chat added later, it is shown marked
+as out of date until you write it again. When a chat from that month or a
+quoted message is forgotten, the written reflection is deleted, so nothing
+written from forgotten history stays. The facts are always read fresh.
+
+A suggestion can come with actions you choose to take: save a memory, draft a
+skill, or an `AGENTS.md` change for your agent to apply. Mash applies none of
+them itself. Your month needs the Insights runtime: run `mash insights install`
+on the computer that runs the Mash service. [Where Insights runs](#where-insights-runs)
 
 ## Where Insights runs
 
@@ -21,6 +74,7 @@ kind of service. [What the runtime can read](privacy.md#the-insights-runtime)
 | Measures and the query builder | Works | Works |
 | Usage charts in the dashboard and the trace view | Works | Works |
 | Agent query tools (`describe_analytics`, `query_analytics`, the builder tools, `query_silver`) | Rows work; a requested chart says the server has no runtime | Works |
+| **Your month**, `/mash:reflect` and `save_reflection` | Says to install the runtime | Works |
 | Themes, clusters and related chats (`analyze_history`) | Says the server has no runtime | Works |
 | The [project timeline](themes.md#follow-a-projects-phases) (experimental) | Says the server has no runtime | Works |
 | Chart export and saved reports | Says the server has no runtime | Works |
@@ -598,6 +652,10 @@ can discover the schema and run bounded queries through `describe_analytics`
 and `query_analytics`, or find themes and related chats with `analyze_history`.
 It returns data and a chart specification. Display depends on the agent's
 host. Open Insights to explore the chart interactively.
+
+`/mash:reflect` writes [your month](#your-month): it reads the month with
+`analyze_history` (`action: "reflection"`) and keeps the writeup with
+`save_reflection`.
 
 ## Remove a local runtime
 

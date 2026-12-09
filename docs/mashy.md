@@ -36,6 +36,14 @@ Mashy also reads built-in Mash guides and reports things like whether search
 is ready or when your other machines last synced. A guide it names opens
 on this site. Mashy’s tools are read-only.
 
+## Write your month
+
+On **Insights → Your month**, choose **Generate with Mashy** to have Mashy
+write the month's reflection: its topics, where you work well, one thing to
+try and questions to consider, each quoting your messages. Mashy asks your
+model service once; if what comes back doesn't pass Mash's checks, nothing is
+saved and you can generate it again. [Your month](insights.md#your-month)
+
 ## Ask about a passage
 
 Select text in a transcript and choose **Ask Mashy**. The selection appears
@@ -70,7 +78,9 @@ You can also set `enabled = false` in the
 
 Your question, recent turns from the conversation with Mashy, any passage
 you’ve pinned, and the chat text and memories Mashy looks up go to your
-configured model service. By default, Mash masks recognizable credentials in
+configured model service. **Generate with Mashy** sends the month’s measured
+facts, its chat titles and first prompts, and a bounded sample of its
+messages. By default, Mash masks recognizable credentials in
 lookup results. [When history can leave your machine](privacy.md#when-history-can-leave-your-machine).
 
 Mash keeps your Mashy conversation in the current tab while you move between
