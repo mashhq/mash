@@ -251,7 +251,7 @@ pub(super) enum Command {
         "Remove what Mash created on this machine; without --yes, only list it.\n\n",
         "With --yes, removes Mash-managed user services, agent connections, pending ",
         "uploads, client state, downloaded models, configuration and saved tokens. ",
-        "The Mash service retains uploaded history in its Docker Compose data volumes. ",
+        "The Mash service retains uploaded history in its own data: Compose volumes for a container service, `~/.mash/service/native/data` for a native one. ",
         "Agent histories, unrelated files and the executable remain in place. ",
         "The final instruction explains how to remove the executable. ",
         "Exits 1 when a step fails. Rerun with the same flags to retry what is left.",
