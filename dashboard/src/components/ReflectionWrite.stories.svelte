@@ -23,7 +23,7 @@ const { Story } = defineMeta({
     <Case label="not written, Mashy configured"><ReflectionWrite {period} mashy {ongenerate} /></Case>
     <Case label="not written, no Mashy"><ReflectionWrite {period} mashy={false} {ongenerate} /></Case>
     <Case label="Mashy writing"><ReflectionWrite {period} mashy generating {ongenerate} /></Case>
-    <Case label="Mashy route missing"><ReflectionWrite {period} mashy failure="This Mash cannot have Mashy write a reflection yet. Write it with Claude Code or Codex instead." {ongenerate} /></Case>
+    <Case label="Mashy's writeup refused"><ReflectionWrite {period} mashy failure="Mashy's reflection did not pass Mash's checks: topics[0].chats[0]: not a chat in this period. Nothing was saved." {ongenerate} /></Case>
     <Case label="history changed since it was written"><ReflectionWrite {period} mashy stale {ongenerate} /></Case>
   </Cases>
 </Story>

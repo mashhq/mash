@@ -26,7 +26,16 @@ async function serve(
       return route.fulfill({ status, json });
     }
     if (url.pathname === "/api/insights/reflection/generate")
-      return route.fulfill({ status: 404, json: { error: { message: "Not found" } } });
+      return route.fulfill({
+        status: 502,
+        json: {
+          error: {
+            kind: "invalid_writeup",
+            message:
+              "Mashy's reflection did not pass Mash's checks: topics[0].chats[0]: not a chat in this period",
+          },
+        },
+      });
     if (url.pathname === "/api/session")
       return route.fulfill({ json: { required: false, signed_in: false } });
     if (url.pathname === "/api/setup") return route.fulfill({ status: 404 });
@@ -73,7 +82,7 @@ test("Insights opens on a written month whose claims link to their messages", as
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("an unwritten month offers Mashy and says plainly when it cannot write yet", async ({
+test("an unwritten month offers Mashy and says plainly when its writeup is refused", async ({
   page,
 }) => {
   await serve(page, (period) => ({
@@ -93,7 +102,7 @@ test("an unwritten month offers Mashy and says plainly when it cannot write yet"
     /^codex:\/\/.*%2Fmash%3Areflect/,
   );
   await page.getByRole("button", { name: "Generate with Mashy" }).click();
-  await expect(page.getByRole("alert")).toContainText("cannot have Mashy write a reflection yet");
+  await expect(page.getByRole("alert")).toContainText("did not pass Mash's checks");
 });
 
 test("without the Insights runtime the page counts what SQL can and says how to install it", async ({

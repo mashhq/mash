@@ -32,7 +32,7 @@ const command = $derived(reflectCommand(period));
 <section class="card write" class:stale aria-labelledby="reflection-write">
   {#if stale}
     <h2 id="reflection-write"><Icon icon={WarningIcon} size={16} state="strong" />History changed since this was written</h2>
-    <p>Chats were added or forgotten after it was written, so its words may no longer match. The numbers below are current.</p>
+    <p>Chats were added or changed after it was written, so its words may no longer match. The numbers below are current.</p>
   {:else}
     <h2 id="reflection-write">{period.short} is not written yet</h2>
     <p>The numbers below are counted by Mash. The words, what you worked on and what to try next are written from your chats, by Mashy or by your own agent, with every claim citing its messages.</p>
