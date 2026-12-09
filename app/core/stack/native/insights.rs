@@ -4,9 +4,9 @@
 //! install is this explicit command only. It downloads Mash's own pinned
 //! `uv`, writes out the package built into this `mash`, and has `uv` build a
 //! Python environment for it under the service's directory.
-use super::install::{PYTHON, Source};
+use super::install::PYTHON;
 use super::layout::Layout;
-use super::release::{Program, UV_VERSION};
+use super::release::Program;
 use super::state::{Child, State};
 use crate::AppError;
 use crate::core::stack::files::{INSIGHTS_PORT, SETTINGS, VERSION_FILE, setting};
@@ -17,12 +17,14 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+mod build;
 pub(super) mod environment;
 mod removal;
 pub(super) mod source;
 #[cfg(test)]
 mod tests;
 
+pub(super) use build::{outdated, rebuild};
 pub(super) use removal::remove_files;
 pub(in crate::core::stack) use removal::uninstall;
 
@@ -203,7 +205,9 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
     }
     settings(host, AGAIN)?;
     eprintln!(
-        "Installing the Mash Insights runtime {version} for the Mash service on this computer. A first install downloads Python and the analysis libraries, about 0.45 GB."
+        "Installing the Mash Insights runtime {version} for the Mash service on this computer. A first install downloads Python and the analysis libraries, {}; they take {} on disk.",
+        crate::core::stack::sizes::INSIGHTS_DOWNLOAD,
+        crate::core::stack::sizes::INSIGHTS_DISK
     );
     let mut display =
         Display::with_steps(std::io::stderr(), std::io::stderr().is_terminal(), STEPS);
@@ -217,8 +221,7 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
     );
 
     let programs = layout.programs();
-    let uv = Source::of(Program::Uv, host.platform)
-        .ok_or_else(|| AppError::internal("no pinned uv for this platform"))?;
+    let uv = build::uv(host)?;
     super::install::remove_staging(&programs);
     if uv.installed(&programs) {
         display.did(
@@ -250,21 +253,12 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
         );
     }
 
-    let home = layout.insights();
-    let wanted = Manifest {
-        version: version.to_owned(),
-        uv: UV_VERSION.to_owned(),
-        python: environment::PYTHON.to_owned(),
-        environment: format!("env-{version}"),
-    };
-    let source_name = format!("source-{version}");
-    let environment = home.join(&wanted.environment);
-    let source = home.join(&source_name);
-    let previous = manifest(&layout);
-    let outcome = match &previous {
+    let target = build::Target::new(&layout);
+    let environment = target.environment.clone();
+    let outcome = match manifest(&layout) {
         None => Outcome::Installed,
         Some(previous) if previous.version != version => Outcome::Upgraded,
-        Some(previous) if *previous == wanted && environment::runs(&environment).await => {
+        Some(previous) if previous == target.manifest && environment::runs(&environment).await => {
             Outcome::Current
         }
         Some(_) => Outcome::Repaired,
@@ -272,48 +266,13 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
     if outcome == Outcome::Current {
         display.did(3, "The runtime's environment is in place", began.elapsed());
     } else {
-        display.note(&format!(
-            "[3/{STEPS}] Installing Python {} and the analysis libraries; this takes a few minutes",
+        let doing = format!(
+            "Installing Python {} and the analysis libraries; this takes a few minutes",
             environment::PYTHON
-        ));
-        display.doing(
-            3,
-            &format!(
-                "Installing Python {} and the analysis libraries; this takes a few minutes",
-                environment::PYTHON
-            ),
         );
-        // Nothing is recorded as installed while it is being built.
-        let _ = std::fs::remove_file(home.join(MANIFEST));
-        let (written, target) = (source.clone(), environment.clone());
-        crate::blocking(move || {
-            for directory in [&written, &target] {
-                if directory.exists() {
-                    std::fs::remove_dir_all(directory).map_err(AppError::io)?;
-                }
-            }
-            source::write(&written)
-        })
-        .await?;
-        let log = layout.log(LOG);
-        let _ = std::fs::remove_file(&log);
-        let build = environment::Build {
-            uv: &uv.directory(&programs).join("uv"),
-            source: &source,
-            environment: &environment,
-            python: &programs.join(PYTHON),
-            log: &log,
-        };
-        if let Err(error) = build.run().await {
-            let _ = std::fs::remove_dir_all(&source);
-            return Err(error);
-        }
-        let packages = environment.join("lib");
-        crate::blocking(move || {
-            environment::remove_package_tests(&packages);
-            Ok(())
-        })
-        .await?;
+        display.note(&format!("[3/{STEPS}] {doing}"));
+        display.doing(3, &doing);
+        build::environment(&layout, &uv, &target).await?;
         display.did(
             3,
             &format!(
@@ -326,17 +285,7 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
     }
     display.doing(4, "Checking that the runtime runs");
     if outcome != Outcome::Current {
-        if !environment::runs(&environment).await {
-            let _ = std::fs::remove_dir_all(&environment);
-            let _ = std::fs::remove_dir_all(&source);
-            return Err(AppError::shared(format!(
-                "The Mash Insights runtime was built and does not start, so it was removed. What `uv` said while building it is in {}. Run `{AGAIN}` again, and report it if this persists.",
-                layout.log(LOG).display()
-            )));
-        }
-        let text = serde_json::to_string_pretty(&wanted)
-            .map_err(|error| AppError::internal(error.to_string()))?;
-        crate::platform::write_private(&home.join(MANIFEST), &text, 0o600).map_err(AppError::io)?;
+        build::record(&layout, &target).await?;
     }
     display.did(4, "The runtime runs", began.elapsed());
 
@@ -353,16 +302,7 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
         },
         began.elapsed(),
     );
-    // What an earlier release installed is not needed once this one works.
-    for other in others(&layout, &[&wanted.environment, &source_name]) {
-        let _ = std::fs::remove_dir_all(other);
-    }
-    for entry in std::fs::read_dir(&programs).into_iter().flatten().flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with("uv-") && name != Program::Uv.directory() {
-            let _ = std::fs::remove_dir_all(entry.path());
-        }
-    }
+    build::remove_earlier(&layout, &target);
     drop(lock);
     Ok(Response {
         outcome,
@@ -376,16 +316,22 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
     })
 }
 
-/// What `mash doctor` and a start say about the runtime here: `None` when
-/// it is installed for this release.
-pub(super) fn note(layout: &Layout) -> Option<&'static str> {
-    match installed(layout) {
-        None => Some(
+/// What `mash doctor` says about the runtime here: `None` when one is
+/// installed. A start that could not rebuild an earlier release's runtime
+/// left the service without one, which is a warning in place of the note.
+/// Returns what to say and whether it is that warning.
+pub(super) fn note(layout: &Layout) -> Option<(&'static str, bool)> {
+    let failed = layout.insights().join(build::FAILED).exists();
+    let said = if installed(layout).is_some() {
+        return None;
+    } else if failed {
+        Some(
+            "The Mash Insights runtime could not be rebuilt for this Mash release when the service was started, so the service runs without it. Themes, clusters, the project timeline and chart export need it.",
+        )
+    } else {
+        Some(
             "The Mash Insights runtime is not installed. Themes, clusters, the project timeline and chart export need it; everything else works without it.",
-        ),
-        Some(installed) if installed.version != env!("CARGO_PKG_VERSION") => Some(
-            "The Mash Insights runtime was installed by an earlier Mash release and may not understand this one's requests.",
-        ),
-        Some(_) => None,
-    }
+        )
+    };
+    said.map(|said| (said, failed))
 }

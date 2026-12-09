@@ -529,6 +529,34 @@ mod tests {
         }
     }
 
+    /// Help is written out in full, so it is held to the measured figures
+    /// the messages state (`core::stack::sizes`).
+    #[test]
+    fn help_states_the_measured_download_and_disk_sizes() {
+        use crate::core::stack::sizes;
+        let help = |path: &[&str]| {
+            let mut command = Cli::command();
+            let mut found = &mut command;
+            for name in path {
+                found = found.find_subcommand_mut(name).unwrap();
+            }
+            // One line, as the figures are wrapped across source lines.
+            found
+                .render_long_help()
+                .to_string()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let start = help(&["services", "start"]);
+        assert!(start.contains(sizes::SERVICE_DOWNLOAD), "{start}");
+        assert!(start.contains(sizes::SERVICE_DISK), "{start}");
+        assert!(help(&["init"]).contains(sizes::SERVICE_DOWNLOAD));
+        let install = help(&["insights", "install"]);
+        assert!(install.contains(sizes::INSIGHTS_DOWNLOAD), "{install}");
+        assert!(install.contains(sizes::INSIGHTS_DISK), "{install}");
+    }
+
     #[test]
     fn command_surface_contains_only_the_contract_commands() {
         let command = Cli::command();

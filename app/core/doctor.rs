@@ -166,16 +166,7 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
                 service.cause = Some(said);
             }
             findings.push(service);
-            if let Some(note) = host.as_ref().and_then(super::stack::insights::note) {
-                findings.push(Finding::ok(Check::Insights, note).repair("mash insights install"));
-            }
-            if let Some(host) = &host
-                && let Some((note, command)) = super::stack::lingering(host).await
-            {
-                findings.push(
-                    Finding::found(Check::SearchService, State::Warning, note).repair(command),
-                );
-            }
+            findings.extend(local_service(host.as_ref()).await);
             findings.push(watcher(&status));
             findings.push(integrations(&status));
             if let Some(error) = &status.upload_error {
@@ -249,6 +240,24 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
         );
     }
     Response::new(findings)
+}
+
+/// What there is to say about a service without containers on this
+/// computer beyond whether it answers: its Insights runtime, and whether it
+/// stops when its user signs out.
+async fn local_service(host: Option<&super::stack::Host>) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    let Some(host) = host else {
+        return findings;
+    };
+    if let Some((note, warning)) = super::stack::insights::note(host) {
+        let state = if warning { State::Warning } else { State::Ok };
+        findings.push(Finding::found(Check::Insights, state, note).repair("mash insights install"));
+    }
+    if let Some((note, command)) = super::stack::lingering(host).await {
+        findings.push(Finding::found(Check::SearchService, State::Warning, note).repair(command));
+    }
+    findings
 }
 
 /// `local` is the address of the service `mash services start` set up on this

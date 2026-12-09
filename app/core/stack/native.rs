@@ -31,7 +31,8 @@ pub(super) use layout::Layout;
 use release::Program;
 use state::State;
 
-/// The numbered steps of a start.
+/// The numbered steps of a start; one more when it rebuilds the Insights
+/// runtime an earlier release installed.
 const STEPS: u8 = 5;
 /// How long the server has to answer once the owner runs. It waits a minute
 /// for the database by itself, and its first start creates the schema.
@@ -47,6 +48,7 @@ async fn programs(
     host: &Host,
     layout: &Layout,
     display: &mut Display<std::io::Stderr>,
+    steps: u8,
     began: Instant,
 ) -> Result<(), AppError> {
     let sources = install::Source::pinned(host.platform)
@@ -68,7 +70,7 @@ async fn programs(
     }
     let total: u64 = missing.iter().map(|source| source.asset.size).sum();
     display.note(&format!(
-        "[2/{STEPS}] Downloading {titles}, {} MB",
+        "[2/{steps}] Downloading {titles}, {} MB",
         megabytes(total)
     ));
     let mut before = 0;
@@ -194,6 +196,37 @@ async fn answer(
     }
 }
 
+/// Build the Insights runtime again for this release, as step 4 of a start
+/// that found an earlier release's. Returns why it could not, when it could
+/// not: the service then starts without the runtime.
+async fn rebuild_runtime(
+    host: &Host,
+    layout: &Layout,
+    display: &mut Display<std::io::Stderr>,
+    steps: u8,
+    began: Instant,
+) -> Option<String> {
+    let doing = "Rebuilding the Mash Insights runtime for this release";
+    display.note(&format!("[4/{steps}] {doing}; this takes a few minutes"));
+    display.doing(4, doing);
+    let mut progress = |what: String| display.doing(4, &format!("{doing}: {what}"));
+    let rebuilt = insights::rebuild(host, layout, &mut progress).await;
+    match rebuilt {
+        Ok(()) => {
+            display.did(4, "Rebuilt the Mash Insights runtime", began.elapsed());
+            None
+        }
+        Err(error) => {
+            display.did(
+                4,
+                "The Mash Insights runtime was not rebuilt; the service starts without it",
+                began.elapsed(),
+            );
+            Some(error.error.message)
+        }
+    }
+}
+
 /// Set the service up if it is not, bring it to this release, and start it.
 /// Returns what kind of start it was and the settings as written.
 pub(super) async fn start(
@@ -204,10 +237,16 @@ pub(super) async fn start(
     use std::io::IsTerminal as _;
     let version = env!("CARGO_PKG_VERSION");
     eprintln!(
-        "Starting the Mash service {version} on this computer, without containers. The first start downloads PostgreSQL and Qdrant, about 140 MB on Linux and 120 MB on macOS."
+        "Starting the Mash service {version} on this computer, without containers. The first start downloads PostgreSQL and Qdrant, {}; they take {} on disk.",
+        super::sizes::SERVICE_DOWNLOAD,
+        super::sizes::SERVICE_DISK
     );
+    // A start is the upgrade of the whole service: a runtime an earlier
+    // release installed is built again for this one, as a step of its own.
+    let rebuild = insights::outdated(&Layout::new(&host.directory));
+    let steps = STEPS + u8::from(rebuild);
     let mut display =
-        Display::with_steps(std::io::stderr(), std::io::stderr().is_terminal(), STEPS);
+        Display::with_steps(std::io::stderr(), std::io::stderr().is_terminal(), steps);
     display.doing(1, "Checking this computer");
     if !host.server_program.is_file() {
         return Err(AppError::configuration(format!(
@@ -219,7 +258,7 @@ pub(super) async fn start(
     layout.create().map_err(AppError::io)?;
     let lock = start_lock(&layout)?;
     display.did(1, "This computer can run the service", began.elapsed());
-    programs(host, &layout, &mut display, began).await?;
+    programs(host, &layout, &mut display, steps, began).await?;
 
     let Prepared {
         outcome, settings, ..
@@ -232,7 +271,8 @@ pub(super) async fn start(
     let current = launch::running(&layout)
         && State::read(&layout).is_some_and(|state| {
             state.version == version && state.ports == ports && state.failure().is_none()
-        });
+        })
+        && !rebuild;
     if !current {
         launch::stop(host, &layout).await?;
     }
@@ -267,27 +307,32 @@ pub(super) async fn start(
         },
         began.elapsed(),
     );
-    if current {
-        display.did(4, "The service is already running", began.elapsed());
+    let without_runtime = if rebuild {
+        rebuild_runtime(host, &layout, &mut display, steps, began).await
     } else {
-        display.doing(4, "Starting PostgreSQL, Qdrant and the Mash server");
+        None
+    };
+    if current {
+        display.did(steps - 1, "The service is already running", began.elapsed());
+    } else {
+        display.doing(steps - 1, "Starting PostgreSQL, Qdrant and the Mash server");
         let started = match launch::start(host, &layout).await? {
             Some(name) => format!("Started the service as the user service {name}"),
             None => "Started the service".to_owned(),
         };
-        display.did(4, &started, began.elapsed());
+        display.did(steps - 1, &started, began.elapsed());
     }
-    display.doing(5, "Waiting for the server to answer");
+    display.doing(steps, "Waiting for the server to answer");
     answer(host, &layout, secret(TOKEN)?, again, earlier).await?;
-    display.did(5, "The server answers", began.elapsed());
+    display.did(steps, "The server answers", began.elapsed());
     display.finish(true, began.elapsed());
+    if let Some(why) = without_runtime {
+        eprintln!(
+            "The service runs without the Mash Insights runtime, which could not be rebuilt for this release. {why}\nRun `mash insights install` to install it again."
+        );
+    }
     if let Some(note) = launch::lingering_note(host).await {
         eprintln!("{note} Run `{}`.", launch::ENABLE_LINGERING);
-    }
-    if insights::installed(&layout).is_some()
-        && let Some(note) = insights::note(&layout)
-    {
-        eprintln!("{note} Run `mash insights install` to bring it to this release.");
     }
     // Programs an earlier release pinned are not needed once this one runs.
     install::remove_others(&layout.programs());
@@ -338,7 +383,7 @@ pub(super) async fn remove(host: &Host) -> Result<(), AppError> {
 }
 
 /// For `mash doctor`: what there is to say about the Insights runtime here.
-pub(super) fn insights_note(host: &Host) -> Option<&'static str> {
+pub(super) fn insights_note(host: &Host) -> Option<(&'static str, bool)> {
     insights::note(&Layout::new(&host.directory))
 }
 
