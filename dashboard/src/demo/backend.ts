@@ -186,6 +186,7 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
   ...insightReads,
   "/api/insights/builder/catalog": () =>
     refuse(403, "Builder catalog discovery is available in an installed Mash instance."),
+  "/api/insights/reflection": () => refuse(404, "The demo has no reflection yet."),
   "/api/health": () => ({ build: tools.build_revision }),
   "/api/assistant": () => ({ enabled: false, model: null }), // the demo has no model to ask
   "/api/assistant/models": () => refuse(404, "No assistant is configured in the demo."),
