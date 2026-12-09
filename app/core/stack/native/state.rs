@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 /// The programs the owner runs, in the order it starts them. It stops them
 /// in the reverse order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(in crate::core::stack) enum Child {
     Postgres,

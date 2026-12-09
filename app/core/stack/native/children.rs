@@ -258,3 +258,6 @@ pub(super) fn plan(
         launches,
     })
 }
+
+#[cfg(test)]
+mod tests;
