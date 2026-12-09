@@ -68,6 +68,7 @@ export function reflectionContext(period: DemoPeriod): Wire["Context"] {
       days_in_period: 30,
       prompts: totalPrompts,
       automated_messages_excluded: 64,
+      copied_prompts_excluded: 0,
     },
     repositories: tally((chat) => projectLabel(chat.project)).map(({ key, ...rest }) => ({
       name: key,
