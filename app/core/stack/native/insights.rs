@@ -40,6 +40,10 @@ const HEALTHY: Duration = Duration::from_mins(2);
 struct Manifest {
     /// The Mash release whose package the environment holds.
     version: String,
+    /// The digest of that package's files, which changes between builds of
+    /// one release; a record from before it was kept reads as empty.
+    #[serde(default)]
+    package: String,
     uv: String,
     python: String,
     /// The environment's directory under `insights`.
@@ -51,6 +55,8 @@ pub(super) struct Installed {
     pub(super) program: PathBuf,
     /// The Mash release it was installed by.
     version: String,
+    /// The digest of the package it was built from.
+    package: String,
 }
 
 fn manifest(layout: &Layout) -> Option<Manifest> {
@@ -64,6 +70,7 @@ pub(super) fn installed(layout: &Layout) -> Option<Installed> {
     program.is_file().then_some(Installed {
         program,
         version: manifest.version,
+        package: manifest.package,
     })
 }
 

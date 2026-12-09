@@ -747,6 +747,34 @@ async fn a_start_rebuilds_the_runtime_an_earlier_release_installed() {
     assert_eq!(commands::note(host), None);
 }
 
+/// Another build of this release can carry a different package, so a
+/// runtime built from one, or recorded before the package was, is rebuilt.
+#[tokio::test]
+async fn a_runtime_built_from_another_package_of_this_release_is_built_again() {
+    let installation = Installation::new("", WORKS).await;
+    let host = &installation.fixture.host;
+    let layout = &installation.layout;
+    commands::install(host).await.unwrap();
+    let record = layout.insights().join("installed.json");
+    let mut recorded: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&record).unwrap()).unwrap();
+    assert_eq!(recorded["package"], source::digest());
+    assert!(!outdated(layout));
+    for package in [Some("another"), None] {
+        match package {
+            Some(digest) => recorded["package"] = digest.into(),
+            None => drop(recorded.as_object_mut().unwrap().remove("package")),
+        }
+        std::fs::write(&record, recorded.to_string()).unwrap();
+        assert!(outdated(layout), "{package:?}");
+        let repaired = commands::install(host).await.unwrap();
+        assert_eq!(repaired.outcome, Outcome::Repaired);
+        assert!(!outdated(layout));
+        recorded = serde_json::from_slice(&std::fs::read(&record).unwrap()).unwrap();
+    }
+    assert_eq!(installation.builds(), 3);
+}
+
 /// When the rebuild fails the service starts without the runtime, and
 /// `mash doctor` says why until it is installed again.
 #[tokio::test]

@@ -24,6 +24,7 @@ impl Target {
         let version = env!("CARGO_PKG_VERSION");
         let manifest = Manifest {
             version: version.to_owned(),
+            package: super::source::digest(),
             uv: UV_VERSION.to_owned(),
             python: environment::PYTHON.to_owned(),
             environment: format!("env-{version}"),
@@ -120,9 +121,13 @@ pub(super) fn remove_earlier(layout: &Layout, target: &Target) {
     }
 }
 
-/// Whether a runtime is installed that an earlier Mash release built.
+/// Whether a runtime is installed that an earlier Mash release, or another
+/// build of this one with a different package, built.
 pub(in crate::core::stack::native) fn outdated(layout: &Layout) -> bool {
-    super::installed(layout).is_some_and(|installed| installed.version != env!("CARGO_PKG_VERSION"))
+    super::installed(layout).is_some_and(|installed| {
+        installed.version != env!("CARGO_PKG_VERSION")
+            || installed.package != super::source::digest()
+    })
 }
 
 /// Build the runtime again for this release, for a start that found an

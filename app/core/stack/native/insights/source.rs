@@ -306,3 +306,16 @@ pub(super) fn write(target: &Path) -> Result<(), AppError> {
     }
     Ok(())
 }
+
+/// A digest of the package's paths and texts, so a build of this release
+/// whose package differs from the installed runtime's is told apart.
+pub(super) fn digest() -> String {
+    let mut hasher = blake3::Hasher::new();
+    for (path, text) in FILES {
+        for part in [path.as_bytes(), text.as_bytes()] {
+            hasher.update(&(part.len() as u64).to_le_bytes());
+            hasher.update(part);
+        }
+    }
+    hasher.finalize().to_hex().to_string()
+}
