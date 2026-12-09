@@ -73,6 +73,11 @@ fn the_embedded_package_is_the_one_in_the_repository() {
 
 // --- Installing -------------------------------------------------------------
 
+/// A built `mash-insights` that answers the readiness check as the real one
+/// does, from the answers in `ANSWERS` (the fixture's `answers` directory).
+const WORKS: &str =
+    "case $(cat) in *preview*) cat ANSWERS/preview.json;; *) cat ANSWERS/topics.json;; esac";
+
 /// A service without containers that this release started, and a stand-in
 /// `uv` where the pinned one is unpacked.
 struct Installation {
@@ -82,7 +87,8 @@ struct Installation {
 
 impl Installation {
     /// `uv` runs `body` after recording its call. `built` is what the
-    /// `mash-insights` it creates does.
+    /// `mash-insights` it creates does; `ANSWERS` in it names the directory
+    /// that holds the answers the real runtime gave the readiness check.
     async fn new(body: &str, built: &str) -> Self {
         let mut fixture = Fixture::new(&[], "none");
         fixture.host.platform = Platform::LinuxX86_64;
@@ -92,6 +98,15 @@ impl Installation {
         let layout = Layout::new(&fixture.host.directory);
         layout.create().unwrap();
         let root = fixture.root.path();
+        let answers = root.join("answers");
+        std::fs::create_dir_all(&answers).unwrap();
+        for (name, text) in [
+            ("preview.json", include_str!("readiness/preview.json")),
+            ("topics.json", include_str!("readiness/topics.json")),
+        ] {
+            std::fs::write(answers.join(name), text).unwrap();
+        }
+        let built = built.replace("ANSWERS", &answers.display().to_string());
         let uv = layout.programs().join(Program::Uv.directory()).join("uv");
         script(
             &uv,
@@ -120,7 +135,7 @@ impl Installation {
 
 #[tokio::test]
 async fn install_builds_the_environment_once_and_records_it() {
-    let installation = Installation::new("", "exit 0").await;
+    let installation = Installation::new("", WORKS).await;
     let host = &installation.fixture.host;
     assert!(commands::installable(host) && commands::offered(host));
     assert_eq!(
@@ -178,7 +193,7 @@ async fn install_builds_the_environment_once_and_records_it() {
 /// environment reaches it.
 #[tokio::test]
 async fn uv_sees_only_the_settings_mash_gives_it() {
-    let installation = Installation::new("", "exit 0").await;
+    let installation = Installation::new("", WORKS).await;
     commands::install(&installation.fixture.host).await.unwrap();
     let seen = lines(&installation.fixture.root.path().join("seen"));
     let value = |name: &str| {
@@ -227,7 +242,7 @@ async fn uv_sees_only_the_settings_mash_gives_it() {
 
 #[tokio::test]
 async fn a_runtime_that_does_not_run_or_is_from_another_release_is_built_again() {
-    let installation = Installation::new("", "exit 0").await;
+    let installation = Installation::new("", WORKS).await;
     let host = &installation.fixture.host;
     commands::install(host).await.unwrap();
     // Its executable stopped working.
@@ -267,7 +282,7 @@ async fn a_runtime_that_does_not_run_or_is_from_another_release_is_built_again()
 async fn a_failed_build_leaves_nothing_installed_and_says_what_uv_said() {
     let failing = Installation::new(
         "echo 'error: no wheel for numba' >&2; mkdir -p \"$UV_PROJECT_ENVIRONMENT/half\"; exit 2",
-        "exit 0",
+        WORKS,
     )
     .await;
     let host = &failing.fixture.host;
@@ -287,18 +302,124 @@ async fn a_failed_build_leaves_nothing_installed_and_says_what_uv_said() {
     assert!(commands::installable(host));
 
     // Built, and what was built does not start.
-    let broken = Installation::new("", "exit 1").await;
+    let broken = Installation::new("", "echo \"No module named numpy\" >&2; exit 1").await;
     let message = commands::install(&broken.fixture.host)
         .await
         .unwrap_err()
         .error
         .message;
     assert!(
-        message.contains("does not start, so it was removed"),
+        message.contains("does not work, so it was removed"),
+        "{message}"
+    );
+    assert!(
+        message.contains(
+            "a preview failed: the runtime exited with exit status: 1: No module named numpy"
+        ),
         "{message}"
     );
     assert!(!broken.environment().exists() && !broken.source().exists());
     assert!(installed(&broken.layout).is_none());
+}
+
+/// Install `built`, which answers from the real runtime's answers as
+/// `change` leaves them, and return why it was refused.
+async fn refused(change: impl FnOnce(&Path)) -> String {
+    let installation = Installation::new("", WORKS).await;
+    change(&installation.fixture.root.path().join("answers"));
+    let message = commands::install(&installation.fixture.host)
+        .await
+        .unwrap_err()
+        .error
+        .message;
+    // Nothing that failed its check is left installed.
+    assert!(!installation.environment().exists() && !installation.source().exists());
+    assert!(installed(&installation.layout).is_none());
+    assert!(
+        message.contains("does not work, so it was removed"),
+        "{message}"
+    );
+    message
+}
+
+/// Starting is not enough: the runtime answers a preview and a small theme
+/// fit, and Mash reads both with the types it reads every answer with.
+#[tokio::test]
+async fn a_runtime_whose_answers_mash_cannot_read_is_not_installed() {
+    // A field Mash's types require is missing from the theme fit.
+    let message = refused(|answers| {
+        let path = answers.join("topics.json");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let mut answer: serde_json::Value = serde_json::from_str(&text).unwrap();
+        answer["result"]
+            .as_object_mut()
+            .unwrap()
+            .remove("provenance");
+        std::fs::write(&path, answer.to_string()).unwrap();
+    })
+    .await;
+    assert!(
+        message.contains(
+            "a theme fit failed: Mash cannot read its answer (missing field `provenance`)"
+        ),
+        "{message}"
+    );
+
+    // The runtime refuses what Mash sends it.
+    let message = refused(|answers| {
+        std::fs::write(
+            answers.join("preview.json"),
+            r#"{"ok":false,"error":{"code":"invalid_request","message":"Request does not match the analytical protocol."}}"#,
+        )
+        .unwrap();
+    })
+    .await;
+    assert!(
+        message.contains(
+            "a preview failed: invalid_request: Request does not match the analytical protocol."
+        ),
+        "{message}"
+    );
+
+    // It answers another request than the one asked.
+    let message = refused(|answers| {
+        std::fs::copy(answers.join("preview.json"), answers.join("topics.json")).unwrap();
+    })
+    .await;
+    assert!(
+        message.contains("a theme fit failed: it answered a different request"),
+        "{message}"
+    );
+
+    // What it wrote is not the protocol at all.
+    let message = refused(|answers| {
+        std::fs::write(answers.join("preview.json"), "Traceback").unwrap();
+    })
+    .await;
+    assert!(
+        message.contains("a preview failed: its answer is not the protocol's"),
+        "{message}"
+    );
+}
+
+/// The check is on made-up history the runtime is given exactly as Mash
+/// sends any analysis.
+#[tokio::test]
+async fn the_readiness_check_sends_made_up_history_as_an_analysis() {
+    let installation = Installation::new("", "cat > ANSWERS/sent.json; exit 1").await;
+    commands::install(&installation.fixture.host)
+        .await
+        .unwrap_err();
+    let sent: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(installation.fixture.root.path().join("answers/sent.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(sent["operation"], "analysis");
+    assert_eq!(sent["request"]["action"], "preview");
+    assert_eq!(sent["dataset"]["source_revision"], "readiness-check");
+    assert!(sent["embedding_batch"].is_null());
+    let chats = sent["dataset"]["chats"].as_array().unwrap();
+    assert!(chats.iter().all(|chat| chat["source_id"] == "check"));
 }
 
 #[tokio::test]
@@ -341,7 +462,7 @@ async fn install_is_refused_where_it_cannot_work_and_changes_nothing_in_containe
         (Platform::MacosX86_64, "macOS on Apple silicon only"),
         (Platform::Windows, "part of the Mash service in containers"),
     ] {
-        let mut installation = Installation::new("", "exit 0").await;
+        let mut installation = Installation::new("", WORKS).await;
         installation.fixture.host.platform = platform;
         let error = commands::install(&installation.fixture.host)
             .await
@@ -365,7 +486,7 @@ async fn install_is_refused_where_it_cannot_work_and_changes_nothing_in_containe
     assert!(message.contains("macOS on Apple silicon only"), "{message}");
 
     // A service a newer Mash has not started yet.
-    let earlier = Installation::new("", "exit 0").await;
+    let earlier = Installation::new("", WORKS).await;
     std::fs::write(earlier.fixture.host.directory.join("VERSION"), "0.0.1\n").unwrap();
     let message = commands::install(&earlier.fixture.host)
         .await
@@ -381,7 +502,7 @@ async fn install_is_refused_where_it_cannot_work_and_changes_nothing_in_containe
 
 #[tokio::test]
 async fn uninstall_removes_the_runtime_and_keeps_saved_reports() {
-    let installation = Installation::new("", "exit 0").await;
+    let installation = Installation::new("", WORKS).await;
     let host = &installation.fixture.host;
     commands::install(host).await.unwrap();
     let reports = installation.layout.insights_data().join("reports/group");
@@ -598,7 +719,7 @@ fn removal_for_mash_uninstall_takes_everything_but_the_saved_reports() {
 /// A start is the upgrade of the whole service, the runtime included.
 #[tokio::test]
 async fn a_start_rebuilds_the_runtime_an_earlier_release_installed() {
-    let installation = Installation::new("", "exit 0").await;
+    let installation = Installation::new("", WORKS).await;
     let host = &installation.fixture.host;
     let layout = &installation.layout;
     commands::install(host).await.unwrap();
@@ -632,7 +753,7 @@ async fn a_start_rebuilds_the_runtime_an_earlier_release_installed() {
 /// `mash doctor` says why until it is installed again.
 #[tokio::test]
 async fn a_failed_rebuild_leaves_no_runtime_and_a_reason() {
-    let installation = Installation::new("", "exit 0").await;
+    let installation = Installation::new("", WORKS).await;
     let host = &installation.fixture.host;
     let layout = &installation.layout;
     commands::install(host).await.unwrap();

@@ -14,7 +14,6 @@ use std::time::Duration;
 pub(super) const PYTHON: &str = "3.12";
 /// Python and about 0.4 GB of packages over a slow connection.
 const BUILD: Duration = Duration::from_mins(30);
-const CHECK: Duration = Duration::from_mins(2);
 /// The most of what `uv` said that an error repeats.
 const SAID: usize = 700;
 
@@ -89,16 +88,7 @@ impl Build<'_> {
             ),
         };
         let _ = std::fs::remove_dir_all(self.environment);
-        let said = std::fs::read_to_string(self.log).unwrap_or_default();
-        let said: String = said
-            .trim()
-            .chars()
-            .rev()
-            .take(SAID)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect();
+        let said = tail(&std::fs::read_to_string(self.log).unwrap_or_default(), SAID);
         Err(AppError::shared(format!(
             "The Mash Insights runtime was not installed: {failed}. It said: {said}\nAll of it is in {}. Nothing else was changed; check that this computer reaches pypi.org and github.com, then run `mash insights install` again.",
             self.log.display()
@@ -111,22 +101,11 @@ pub(super) fn executable(environment: &Path) -> std::path::PathBuf {
     environment.join("bin").join("mash-insights")
 }
 
-/// Whether the environment's runtime starts: its `--help` imports the
-/// package and what it needs at once.
-pub(super) async fn runs(environment: &Path) -> bool {
-    let mut command = tokio::process::Command::new(executable(environment));
-    without_variables(&mut command, PYTHON_VARIABLES);
-    let status = command
-        .arg("--help")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .status();
-    matches!(
-        tokio::time::timeout(CHECK, status).await,
-        Ok(Ok(status)) if status.success()
-    )
+/// The last `count` characters of what a program said.
+pub(super) fn tail(said: &str, count: usize) -> String {
+    let mut kept: Vec<char> = said.trim().chars().rev().take(count).collect();
+    kept.reverse();
+    kept.into_iter().collect()
 }
 
 /// The numerical libraries ship their own test suites inside the installed

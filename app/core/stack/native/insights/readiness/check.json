@@ -1,0 +1,207 @@
+{
+  "dataset": {
+    "format_version": 1,
+    "source_revision": "readiness-check",
+    "sources": [
+      {
+        "id": "check",
+        "node": "Check",
+        "revision": 1,
+        "record_revision": "check",
+        "schema_version": 68,
+        "coverage": "complete"
+      }
+    ],
+    "chats": [
+      {
+        "source_id": "check",
+        "id": "chat-0",
+        "agent": "codex",
+        "title": null,
+        "project": "readiness",
+        "repository": null,
+        "started_at": 1767225600000,
+        "updated_at": 1767225600000
+      },
+      {
+        "source_id": "check",
+        "id": "chat-1",
+        "agent": "codex",
+        "title": null,
+        "project": "readiness",
+        "repository": null,
+        "started_at": 1767312000000,
+        "updated_at": 1767312000000
+      },
+      {
+        "source_id": "check",
+        "id": "chat-2",
+        "agent": "codex",
+        "title": null,
+        "project": "readiness",
+        "repository": null,
+        "started_at": 1767398400000,
+        "updated_at": 1767398400000
+      },
+      {
+        "source_id": "check",
+        "id": "chat-3",
+        "agent": "codex",
+        "title": null,
+        "project": "readiness",
+        "repository": null,
+        "started_at": 1767484800000,
+        "updated_at": 1767484800000
+      },
+      {
+        "source_id": "check",
+        "id": "chat-4",
+        "agent": "codex",
+        "title": null,
+        "project": "readiness",
+        "repository": null,
+        "started_at": 1767571200000,
+        "updated_at": 1767571200000
+      },
+      {
+        "source_id": "check",
+        "id": "chat-5",
+        "agent": "codex",
+        "title": null,
+        "project": "readiness",
+        "repository": null,
+        "started_at": 1767657600000,
+        "updated_at": 1767657600000
+      }
+    ],
+    "messages": [
+      {
+        "source_id": "check",
+        "id": "message-0",
+        "chat_id": "chat-0",
+        "turn_id": "turn-0",
+        "ordinal": 0,
+        "role": "user",
+        "content": "Plant the tomato seedlings in the raised garden bed",
+        "created_at": 1767225600000
+      },
+      {
+        "source_id": "check",
+        "id": "message-1",
+        "chat_id": "chat-1",
+        "turn_id": "turn-1",
+        "ordinal": 0,
+        "role": "user",
+        "content": "Water the garden beds and mulch the tomato plants",
+        "created_at": 1767312000000
+      },
+      {
+        "source_id": "check",
+        "id": "message-2",
+        "chat_id": "chat-2",
+        "turn_id": "turn-2",
+        "ordinal": 0,
+        "role": "user",
+        "content": "Prune the garden roses and weed the vegetable beds",
+        "created_at": 1767398400000
+      },
+      {
+        "source_id": "check",
+        "id": "message-3",
+        "chat_id": "chat-3",
+        "turn_id": "turn-3",
+        "ordinal": 0,
+        "role": "user",
+        "content": "Bake sourdough bread with a longer oven proof",
+        "created_at": 1767484800000
+      },
+      {
+        "source_id": "check",
+        "id": "message-4",
+        "chat_id": "chat-4",
+        "turn_id": "turn-4",
+        "ordinal": 0,
+        "role": "user",
+        "content": "Shape the bread dough and preheat the oven for baking",
+        "created_at": 1767571200000
+      },
+      {
+        "source_id": "check",
+        "id": "message-5",
+        "chat_id": "chat-5",
+        "turn_id": "turn-5",
+        "ordinal": 0,
+        "role": "user",
+        "content": "Feed the sourdough starter before baking bread",
+        "created_at": 1767657600000
+      }
+    ],
+    "turns": [
+      {
+        "source_id": "check",
+        "id": "turn-0",
+        "chat_id": "chat-0",
+        "boundary": "start",
+        "closed": true,
+        "created_at": 1767225600000,
+        "updated_at": 1767225600000
+      },
+      {
+        "source_id": "check",
+        "id": "turn-1",
+        "chat_id": "chat-1",
+        "boundary": "start",
+        "closed": true,
+        "created_at": 1767312000000,
+        "updated_at": 1767312000000
+      },
+      {
+        "source_id": "check",
+        "id": "turn-2",
+        "chat_id": "chat-2",
+        "boundary": "start",
+        "closed": true,
+        "created_at": 1767398400000,
+        "updated_at": 1767398400000
+      },
+      {
+        "source_id": "check",
+        "id": "turn-3",
+        "chat_id": "chat-3",
+        "boundary": "start",
+        "closed": true,
+        "created_at": 1767484800000,
+        "updated_at": 1767484800000
+      },
+      {
+        "source_id": "check",
+        "id": "turn-4",
+        "chat_id": "chat-4",
+        "boundary": "start",
+        "closed": true,
+        "created_at": 1767571200000,
+        "updated_at": 1767571200000
+      },
+      {
+        "source_id": "check",
+        "id": "turn-5",
+        "chat_id": "chat-5",
+        "boundary": "start",
+        "closed": true,
+        "created_at": 1767657600000,
+        "updated_at": 1767657600000
+      }
+    ],
+    "memories": [],
+    "evidence": []
+  },
+  "requests": [
+    {
+      "action": "preview"
+    },
+    {
+      "action": "topics",
+      "topic_count": 2
+    }
+  ]
+}

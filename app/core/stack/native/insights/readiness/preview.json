@@ -1,0 +1,50 @@
+{
+ "ok": true,
+ "result": {
+  "source_revision": "readiness-check",
+  "unit": "chat",
+  "text": "user",
+  "coverage": {
+   "selected_units": 6,
+   "empty_units": 0,
+   "eligible_units": 6,
+   "sampled_out_units": 0,
+   "attempted_units": 6,
+   "unusable_units": 0,
+   "analysed_units": 0,
+   "unknown_time_messages": 0,
+   "selected_messages": 6,
+   "text_bytes": 294,
+   "sampled": false,
+   "subagent_excluded_units": 0,
+   "cleaned_empty_units": 0,
+   "acknowledgement_excluded_units": 0,
+   "focus_excluded_units": 0,
+   "unclassified_units": 0
+  },
+  "sources": [
+   {
+    "id": "check",
+    "node": "Check",
+    "revision": 1,
+    "record_revision": "check",
+    "schema_version": 68,
+    "coverage": "complete"
+   }
+  ],
+  "warnings": [],
+  "scope": null,
+  "excluded_undated_messages": 0,
+  "preparation_changes": {
+   "removed_paths": 0,
+   "removed_terms": 0,
+   "repeated_paragraphs": 0,
+   "affected_units": 0,
+   "runtime_notices": 0,
+   "acknowledgement_messages": 0,
+   "contextualized_units": 0,
+   "context_unavailable_units": 0
+  },
+  "kind": "preview"
+ }
+}
