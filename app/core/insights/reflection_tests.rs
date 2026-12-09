@@ -108,7 +108,7 @@ async fn reflection_reads_dialogue_and_interruptions_and_passes_them_on() {
     assert_eq!(reflection.context.numbers.prompts, 4);
     assert_eq!(reflection.writeup.unwrap().topics[0].share, Some(0.5));
     let names: Vec<_> = seen.iter().map(|(name, _)| *name).collect();
-    assert_eq!(names, ["source", "query", "runtime", "revision"]);
+    assert_eq!(names, ["source", "query", "runtime"]);
     let selection = &seen[0].1["selection"];
     assert_eq!(selection["text"], "dialogue");
     assert_eq!(selection["start"], 1_793_505_600_000_i64);
@@ -126,7 +126,7 @@ async fn reflection_reads_dialogue_and_interruptions_and_passes_them_on() {
 }
 
 #[tokio::test]
-async fn saving_sends_the_writeup_and_skips_the_freshness_check() {
+async fn saving_sends_the_writeup() {
     let mut request = options(analysis::Action::ReflectionSave);
     request.writeup = Some(writeup());
     let (_, seen) = reflect(request).await;

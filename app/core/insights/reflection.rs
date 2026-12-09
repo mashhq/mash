@@ -50,7 +50,6 @@ pub(super) async fn run(
 ) -> Result<Reflection, AppError> {
     let options = query.request;
     let period = period(&options)?;
-    let saving = options.action == analysis::Action::ReflectionSave;
     let mut selection = analysis::selection(&options)?;
     selection.text = Some(analytics::Text::Dialogue);
     let dataset = super::source(configuration, query.nodes.clone(), Some(selection)).await?;
@@ -78,11 +77,11 @@ pub(super) async fn run(
             "Mash Insights answered a reflection on different history",
         ));
     }
-    // A saved writeup was checked against the history it was sent with; a
-    // read is answered only if that history is still current.
-    if !saving {
-        super::current(configuration, query.nodes, &expected).await?;
-    }
+    // No check that history is still current afterwards, unlike other
+    // analyses: the revision covers every machine's history and moves with any
+    // indexing, so on a computer in use the check failed every read. The facts
+    // come from one consistent read and name its revision and the period's
+    // own fingerprint, by which a saved writeup is judged.
     Ok(*reflection)
 }
 
