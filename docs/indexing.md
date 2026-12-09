@@ -71,12 +71,41 @@ directory.
 ### Build search data
 
 The service needs installed models to build vectors, and each searching client
-needs its own model assets for query embeddings. Mount the service's model
-directory in its container and pass it with `mash-server --models-dir PATH`.
-The [Compose maintenance guide](../deployment/compose/README.md#semantic-search)
+needs its own model assets for query embeddings.
+
+On a service without containers (the default on Linux and macOS), add one
+line to the service's settings file, `~/.mash/service/.env`, then restart it
+with `mash services stop` and `mash services start`:
+
+```sh
+MASH_EMBEDDINGS=local
+```
+
+`local` builds the vectors on this computer's processor from the models in
+`~/.mash/models` (set `MASH_MODELS_DIR` for another directory). To have a
+[remote embedding worker](configuration.md) build them instead, which is much
+faster for a large history and is billed by that worker, use these lines; the
+token is kept in that file, which only you can read:
+
+```sh
+MASH_EMBEDDINGS=remote
+MASH_EMBEDDINGS_URL=https://your-worker.example/embed
+MASH_EMBEDDING_TOKEN=the-worker-token
+```
+
+The first start after a change rebuilds the search data from your history
+once; `MASH_EMBEDDINGS=off` returns to word search. A rebuild that stops part
+way is not started again by itself, because a remote one is paid for. To ask
+for it again, stop the service, delete
+`~/.mash/service/native/data/server/search.applied` and start it.
+
+In containers, mount the service's model directory and pass it with
+`mash-server --models-dir PATH`. The
+[Compose maintenance guide](../deployment/compose/README.md#semantic-search)
 shows the container settings.
 
-Set the service's `[views.build]` table in `server.toml` to enable dense search.
+Set the container service's `[views.build]` table in `server.toml` to enable
+dense search.
 
 ```toml
 [views.build]

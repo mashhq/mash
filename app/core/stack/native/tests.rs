@@ -6,6 +6,7 @@ use super::install::Source;
 use super::layout::Layout;
 use super::owner::{Launch, Plan, Policy};
 use super::release::{Asset, Program};
+use super::search::Search;
 use super::state::{Child, Phase, Ports, State};
 use super::*;
 use crate::core::stack::Platform;
@@ -402,6 +403,8 @@ fn the_programs_get_what_the_compose_file_gives_its_containers() {
         SETTINGS_TEXT,
         Path::new("/opt/mash/mash-server"),
         None,
+        &Search::Words,
+        &[],
         "9.9.9",
     )
     .unwrap();
@@ -485,10 +488,11 @@ fn the_programs_get_what_the_compose_file_gives_its_containers() {
 #[test]
 fn the_server_configuration_is_the_compose_stacks_with_its_own_address_and_data() {
     let layout = Layout::new(Path::new("/home/ada/.mash/service"));
-    let config: toml::Table = children::server_config(&layout, SETTINGS_TEXT, false)
-        .unwrap()
-        .parse()
-        .unwrap();
+    let config: toml::Table =
+        children::server_config(&layout, SETTINGS_TEXT, false, &Search::Words)
+            .unwrap()
+            .parse()
+            .unwrap();
     assert_eq!(config["listen"].as_str(), Some("127.0.0.1:8787"));
     assert_eq!(
         config["data_dir"].as_str(),
@@ -507,12 +511,20 @@ fn the_server_configuration_is_the_compose_stacks_with_its_own_address_and_data(
     assert_eq!(ours, compose);
 
     let missing = SETTINGS_TEXT.replace("MASH_QDRANT_PORT=6999\n", "");
-    let error = children::plan(&layout, &missing, Path::new("x"), None, "1")
-        .err()
-        .unwrap();
+    let error = children::plan(
+        &layout,
+        &missing,
+        Path::new("x"),
+        None,
+        &Search::Words,
+        &[],
+        "1",
+    )
+    .err()
+    .unwrap();
     assert!(error.error.message.contains("holds no MASH_QDRANT_PORT"));
     let named = SETTINGS_TEXT.replace("=127.0.0.1", "=localhost");
-    let error = children::server_config(&layout, &named, false).unwrap_err();
+    let error = children::server_config(&layout, &named, false, &Search::Words).unwrap_err();
     assert!(error.error.message.contains("must be an IP address"));
 }
 
@@ -560,6 +572,7 @@ impl Service {
                     child,
                     program,
                     arguments: Vec::new(),
+                    once: Vec::new(),
                     environment: vec![("GIVEN".to_owned(), child.name().to_owned())],
                     without: &[],
                     directory: self.root.path().to_path_buf(),

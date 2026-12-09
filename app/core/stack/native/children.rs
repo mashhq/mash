@@ -6,9 +6,11 @@ use super::super::{GROUP, NODE, TOKEN};
 use super::layout::Layout;
 use super::owner::{Launch, Plan};
 use super::release::Program;
+use super::search::Search;
 use super::state::{Child, Ports};
 use crate::AppError;
 use crate::platform::daemon::Signal;
+use std::ffi::OsString;
 use std::path::Path;
 use std::time::Duration;
 
@@ -56,6 +58,7 @@ pub(super) fn server_config(
     layout: &Layout,
     settings: &str,
     insights: bool,
+    search: &Search,
 ) -> Result<String, AppError> {
     let address = required(settings, "MASH_BIND_ADDRESS")?;
     let listen = format!("{address}:{}", port(settings, "MASH_PORT")?);
@@ -90,9 +93,9 @@ pub(super) fn server_config(
          group_id = \"{GROUP}\"\n\
          node_id = \"{NODE}\"\n\
          token_env = \"{TOKEN}\"\n\n\
-         [views.build]\n\
-         representations = \"lexical-only\"\n",
+         {}",
         toml::Value::String(data.to_owned()),
+        search.toml(),
     ))
 }
 
@@ -111,6 +114,7 @@ fn insights_launch(layout: &Layout, program: &Path, port: u16, token: &str) -> L
             "--reports-root".into(),
             data.join("reports").into(),
         ],
+        once: Vec::new(),
         environment: vec![
             pair(INSIGHTS_TOKEN, token.to_owned()),
             pair("NUMBA_CACHE_DIR", path(data.join("numba"))),
@@ -138,6 +142,8 @@ pub(super) fn plan(
     settings: &str,
     server: &Path,
     insights: Option<&Path>,
+    search: &Search,
+    once: &[OsString],
     version: &str,
 ) -> Result<Plan, AppError> {
     let ports = ports(settings, insights.is_some())?;
@@ -169,6 +175,7 @@ pub(super) fn plan(
                     .join(Program::Postgres.directory())
                     .join("bin/postgres"),
                 arguments: super::database::server_arguments(&layout.postgres(), ports.postgres),
+                once: Vec::new(),
                 environment: Vec::new(),
                 without: super::database::POSTGRES_VARIABLES,
                 directory: layout.data(),
@@ -182,6 +189,7 @@ pub(super) fn plan(
                 child,
                 program: programs.join(Program::Qdrant.directory()).join("qdrant"),
                 arguments: Vec::new(),
+                once: Vec::new(),
                 environment: vec![
                     pair("QDRANT__SERVICE__HOST", "127.0.0.1".to_owned()),
                     pair("QDRANT__SERVICE__HTTP_PORT", ports.qdrant.to_string()),
@@ -213,7 +221,11 @@ pub(super) fn plan(
                 Launch {
                     child,
                     program: server.to_path_buf(),
-                    arguments: vec!["--server-config".into(), layout.server_config().into()],
+                    arguments: ["--server-config".into(), layout.server_config().into()]
+                        .into_iter()
+                        .chain(search.arguments())
+                        .collect(),
+                    once: once.to_vec(),
                     environment: vec![
                         pair("MASH_DATABASE_URL", database("mash", password)),
                         pair(
@@ -232,6 +244,7 @@ pub(super) fn plan(
                         pair(TOKEN, token.to_owned()),
                     ]
                     .into_iter()
+                    .chain(search.environment())
                     .chain(ports.insights.zip(insights_token).into_iter().flat_map(
                         |(port, token)| {
                             [

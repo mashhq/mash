@@ -2,6 +2,7 @@
 //! runtime as its fourth program. The real `uv`, Python and packages are
 //! exercised by `tools/native-service-check.sh`.
 use super::super::children;
+use super::super::search::Search;
 use super::super::state::{Child, Phase, State};
 use super::super::tests::{QUICK, SETTINGS_TEXT, Service, host, lines, run, script, until};
 use super::*;
@@ -423,6 +424,8 @@ fn an_installed_runtime_is_started_before_the_server_and_shares_a_token_with_it(
         &settings,
         Path::new("/opt/mash/mash-server"),
         Some(program),
+        &Search::Words,
+        &[],
         "9.9.9",
     )
     .unwrap();
@@ -472,7 +475,7 @@ fn an_installed_runtime_is_started_before_the_server_and_shares_a_token_with_it(
     );
     assert_eq!(variable(runtime, "OMP_NUM_THREADS").unwrap(), "2");
     assert_eq!(runtime.without, children::PYTHON_VARIABLES);
-    let config: toml::Table = children::server_config(&layout, &settings, true)
+    let config: toml::Table = children::server_config(&layout, &settings, true, &Search::Words)
         .unwrap()
         .parse()
         .unwrap();
@@ -486,7 +489,16 @@ fn an_installed_runtime_is_started_before_the_server_and_shares_a_token_with_it(
     );
 
     // Without one installed the service is the three programs it was.
-    let without = children::plan(&layout, &settings, Path::new("x"), None, "1").unwrap();
+    let without = children::plan(
+        &layout,
+        &settings,
+        Path::new("x"),
+        None,
+        &Search::Words,
+        &[],
+        "1",
+    )
+    .unwrap();
     assert_eq!(without.launches.len(), 3);
     assert_eq!(without.ports.insights, None);
     assert!(
@@ -496,9 +508,17 @@ fn an_installed_runtime_is_started_before_the_server_and_shares_a_token_with_it(
             .any(|(name, _)| name.starts_with("MASH_INSIGHTS"))
     );
     // Installed into a service whose settings predate the runtime.
-    let error = children::plan(&layout, SETTINGS_TEXT, Path::new("x"), Some(program), "1")
-        .err()
-        .unwrap();
+    let error = children::plan(
+        &layout,
+        SETTINGS_TEXT,
+        Path::new("x"),
+        Some(program),
+        &Search::Words,
+        &[],
+        "1",
+    )
+    .err()
+    .unwrap();
     assert!(error.error.message.contains("holds no MASH_INSIGHTS_PORT"));
 }
 

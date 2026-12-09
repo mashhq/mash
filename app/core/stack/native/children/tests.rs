@@ -81,6 +81,8 @@ fn launches() -> BTreeMap<Child, Launch> {
         SETTINGS,
         Path::new("/opt/mash/mash-server"),
         Some(Path::new("/opt/insights/bin/mash-insights")),
+        &Search::Words,
+        &[],
         "9.9.9",
     )
     .unwrap()
@@ -124,7 +126,7 @@ fn the_server_gets_the_same_environment_in_containers_and_natively() {
 fn the_server_gets_the_same_settings_in_containers_and_natively() {
     let layout = Layout::new(Path::new("/home/ada/.mash/service"));
     let compose: toml::Table = SERVER_TOML.parse().unwrap();
-    let native: toml::Table = server_config(&layout, SETTINGS, true)
+    let native: toml::Table = server_config(&layout, SETTINGS, true, &Search::Words)
         .unwrap()
         .parse()
         .unwrap();
