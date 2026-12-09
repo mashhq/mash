@@ -7124,6 +7124,11 @@
               }
             ]
           },
+          "copied_prompts_excluded": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "days_active": {
             "format": "uint64",
             "minimum": 0,
@@ -7153,7 +7158,8 @@
           "days_active",
           "days_in_period",
           "prompts",
-          "automated_messages_excluded"
+          "automated_messages_excluded",
+          "copied_prompts_excluded"
         ],
         "type": "object"
       },

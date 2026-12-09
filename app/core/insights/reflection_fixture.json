@@ -56,7 +56,8 @@
         "days_active": 3,
         "days_in_period": 30,
         "prompts": 4,
-        "automated_messages_excluded": 0
+        "automated_messages_excluded": 0,
+        "copied_prompts_excluded": 0
       },
       "repositories": [
         {
