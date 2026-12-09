@@ -37,26 +37,13 @@ export const reflectionOptions = (period: Period) => ({
   retry: false,
 });
 
-/**
- * Asks Mashy to write the period's reflection, once; the page then reads it
- * again. PENDING: the route is not served yet, and a server without it
- * answers 404, which is said plainly.
- */
+/** Asks Mashy to write the period's reflection, once; the page then reads it again. */
 export async function generateReflection(period: Period, signal: AbortSignal): Promise<void> {
-  try {
-    await insightRequest("reflection/generate", signal, {
-      start: period.start,
-      end: period.end,
-      tz: period.timeZone,
-    });
-  } catch (error) {
-    if (error instanceof Error && /\b404\b|not found/i.test(error.message))
-      throw new Error(
-        "This Mash cannot have Mashy write a reflection yet. Write it with Claude Code or Codex instead.",
-        { cause: error },
-      );
-    throw error;
-  }
+  await insightRequest("reflection/generate", signal, {
+    start: period.start,
+    end: period.end,
+    tz: period.timeZone,
+  });
 }
 
 /** The context's chat a reference names, for its machine and title. */
