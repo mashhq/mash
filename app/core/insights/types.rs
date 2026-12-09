@@ -38,6 +38,7 @@ pub enum Request {
         nodes: Option<Vec<String>>,
         request: super::reports::Action,
     },
+    ReflectionSave(Box<super::reflection::Save>),
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -55,6 +56,7 @@ pub enum Response {
     BuilderInspect(Box<crate::analytics::builder::Inspection>),
     BuilderQuery(Box<super::builder::Response>),
     Report(Box<super::reports::Reports>),
+    Reflection(Box<super::reflection::Reflection>),
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

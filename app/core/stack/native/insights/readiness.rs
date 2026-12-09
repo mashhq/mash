@@ -64,7 +64,7 @@ async fn answers(program: &Path) -> Result<(), String> {
             Action::Prepare => "a preparation",
             Action::Topics => "a theme fit",
             Action::Clusters => "a clustering",
-            Action::Reflection | Action::ReflectionSave => "a reflection",
+            Action::Reflection => "a reflection",
         };
         let request = serde_json::to_vec(&serde_json::json!({
             "operation": "analysis",

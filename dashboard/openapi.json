@@ -74,12 +74,7 @@
           },
           {
             "const": "reflection",
-            "description": "The period's reflection: Mash's facts and the saved writeup, if current.",
-            "type": "string"
-          },
-          {
-            "const": "reflection_save",
-            "description": "Check a model's `writeup` against the period and keep it.",
+            "description": "The period's reflection: Mash's facts and its saved writeup, if any.",
             "type": "string"
           }
         ]
@@ -7404,17 +7399,6 @@
               }
             ],
             "default": "chat"
-          },
-          "writeup": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Writeup"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "`reflection_save` only: the writeup to check and keep."
           }
         },
         "required": [
@@ -9684,7 +9668,7 @@
               },
               "topics": {
                 "items": {
-                  "$ref": "#/components/schemas/Topic2"
+                  "$ref": "#/components/schemas/Topic"
                 },
                 "type": "array"
               },
@@ -11481,11 +11465,13 @@
         "type": "string"
       },
       "StaleReason": {
-        "enum": [
-          "history_changed",
-          "cited_history_removed"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "const": "history_changed",
+            "description": "The period gained or changed history since the writeup was saved.",
+            "type": "string"
+          }
+        ]
       },
       "Status": {
         "description": "Whether this dashboard has an assistant.",
@@ -12256,42 +12242,6 @@
       "Topic": {
         "additionalProperties": false,
         "properties": {
-          "chats": {
-            "items": {
-              "$ref": "#/components/schemas/ChatRef3"
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "type": "array"
-          },
-          "description": {
-            "maxLength": 120,
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 40,
-            "type": "string"
-          },
-          "share": {
-            "default": null,
-            "description": "Counted by Mash: the topic's chats as a fraction of the period's chats.",
-            "format": "double",
-            "type": [
-              "number",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "description",
-          "chats"
-        ],
-        "type": "object"
-      },
-      "Topic2": {
-        "additionalProperties": false,
-        "properties": {
           "id": {
             "type": "string"
           },
@@ -12370,6 +12320,42 @@
           "label_method",
           "keywords",
           "representative_units"
+        ],
+        "type": "object"
+      },
+      "Topic2": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRef3"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "share": {
+            "default": null,
+            "description": "Counted by Mash: the topic's chats as a fraction of the period's chats.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "chats"
         ],
         "type": "object"
       },
@@ -12828,7 +12814,7 @@
           },
           "topics": {
             "items": {
-              "$ref": "#/components/schemas/Topic"
+              "$ref": "#/components/schemas/Topic2"
             },
             "maxItems": 8,
             "minItems": 3,

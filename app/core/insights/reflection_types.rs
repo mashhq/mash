@@ -344,6 +344,16 @@ pub enum WriteupState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum StaleReason {
+    /// The period gained or changed history since the writeup was saved.
     HistoryChanged,
-    CitedHistoryRemoved,
+}
+
+/// A writeup to check against its period's history and keep.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Save {
+    /// The machines the writeup reflects on, as given when reading it; omit for all.
+    #[serde(default)]
+    pub nodes: Option<Vec<String>>,
+    pub writeup: Box<Writeup>,
 }

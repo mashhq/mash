@@ -60,10 +60,8 @@ pub enum Action {
     Prepare,
     Topics,
     Clusters,
-    /// The period's reflection: Mash's facts and the saved writeup, if current.
+    /// The period's reflection: Mash's facts and its saved writeup, if any.
     Reflection,
-    /// Check a model's `writeup` against the period and keep it.
-    ReflectionSave,
 }
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -157,9 +155,6 @@ pub struct Options {
     /// Reflections only: the IANA zone the period's local days are read in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_zone: Option<String>,
-    /// `reflection_save` only: the writeup to check and keep.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub writeup: Option<Box<super::super::reflection::Writeup>>,
 }
 pub(in crate::core::insights) const fn topic_count() -> GroupCount {
     GroupCount::Fixed(8)
