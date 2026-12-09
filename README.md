@@ -95,11 +95,12 @@ mash init
 On Linux and Apple-silicon macOS the service needs nothing installed
 beforehand: it runs as ordinary programs of your user, and the first start
 downloads Mash's own PostgreSQL and Qdrant, about 140 MB on Linux and 120 MB
-on macOS. On Windows and Intel macOS it runs in containers, so install
+on macOS. On Windows it runs in containers, so install
 [Docker](https://docs.docker.com/get-started/get-docker/) or Podman with
-Compose first (on Windows both need
+Compose first (both need
 [WSL 2](docs/installation.md#start-the-mash-service)); the first start there
-downloads about 0.6 GB of images.
+downloads about 0.6 GB of images. On macOS Mash requires Apple silicon:
+Intel Macs aren't supported.
 
 Either way the service is reachable from this computer only. Setup shows each
 step and the time so far, then connects to the service, sets up your

@@ -205,8 +205,8 @@ depends on where you start:
   keeps using Docker or Podman, which you still need. Nothing about the steps
   below changes.
 - **A new installation** on Linux or Apple-silicon macOS runs the service
-  without containers and needs no Docker or Podman. On Windows and Intel
-  macOS it runs in containers as before.
+  without containers and needs no Docker or Podman. On Windows it runs in
+  containers as before.
 
 To leave containers behind after upgrading,
 [move the service to the native runtime](#move-a-container-service-to-the-native-runtime).

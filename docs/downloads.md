@@ -55,7 +55,7 @@ the app. Each archive contains the terminal program and browser dashboard.
 See the [release notes and checksum file on GitHub](https://github.com/mashhq/mash/releases/latest).
 Use the archive and `SHA256SUMS` from the same release page when checking a file.
 For Linux requirements, see [supported systems](installation.md#recommended-release-installers).
-Intel Macs aren't supported yet: Mash's search models run on ONNX Runtime,
+Intel Macs aren't supported: Mash's search models run on ONNX Runtime,
 which publishes no build for them, so Mash can't be built there from source
 either.
 

@@ -28,13 +28,17 @@ What the service needs depends on the computer:
   your user, and the first start downloads Mash's own PostgreSQL and Qdrant,
   about 140 MB on Linux and 120 MB on macOS (about 370 MB and 340 MB on
   disk).
-- **Windows and Intel macOS:** install
+- **Windows:** install
   [Docker](https://docs.docker.com/get-started/get-docker/) or Podman with
   Compose first. The service runs in containers there, and the first start
-  downloads about 0.6 GB of images. On Windows both Docker Desktop and Podman
+  downloads about 0.6 GB of images. Both Docker Desktop and Podman
   run on WSL 2. If WSL 2 is not set up yet, turn it on once with
   `wsl --install` in an administrator PowerShell and restart when Windows
   asks; Mash does not do this step for you.
+
+On macOS, Mash supports Apple silicon only. No release is built for Intel
+Macs, and on one `mash init`, `mash services start` and
+`mash insights install` stop and say so, whichever runtime you name.
 
 The service without containers has been run end to end on Linux x86-64 and
 on an Apple-silicon Mac, and not yet on Linux arm64. The container service
@@ -179,7 +183,8 @@ and sets Mash up.
 Prebuilt releases cover Linux x86-64 and ARM64, macOS Apple silicon, and
 Windows x64 and ARM64. The Linux binaries need glibc 2.34 or newer, available in
 Ubuntu 22.04, Debian 12, RHEL 9 and later. Alpine and other musl systems,
-and Intel Macs, aren’t supported.
+and Intel Macs, aren’t supported: on an Intel Mac the install script and
+Homebrew stop and say that Apple silicon is required.
 
 #### macOS or Linux
 
