@@ -104,7 +104,7 @@ quoted_mash=$(printf '%s' "$mash" | sed "s/'/'\\\\''/g")
 one_command=false
 if "$mash" services start --help >/dev/null 2>&1; then
   service='services start'
-  preparing='Starting the Mash service. It needs Docker or Podman, and the first start downloads its images.'
+  preparing='Starting the Mash service. The first start downloads what it runs. Mash 0.4 runs it in Docker or Podman; later releases need neither.'
   guide='https://getmash.io/installation/#start-the-mash-service'
   if "$mash" init --help 2>/dev/null | grep -q -- '--no-services'; then
     one_command=true
@@ -138,12 +138,12 @@ fi
 echo 'The setup wizard lets you choose which coding agents can search your chats.'
 if [ "$mode" = init ]; then
   if [ "$one_command" = true ]; then
-    echo 'It starts the Mash service first. That needs Docker or Podman, and the first start downloads its images.'
+    echo 'It starts the Mash service first. The first start downloads what it runs. Mash 0.4 runs it in Docker or Podman; later releases need neither.'
   fi
   "$mash" init <&3 3<&-
   echo 'After setup, start the browser dashboard and open the address it prints.'
 elif [ "$one_command" = true ]; then
-  echo 'Set Mash up with one command. It starts the Mash service, which needs Docker or Podman, then asks which chats to index.'
+  echo 'Set Mash up with one command. It starts the Mash service, then asks which chats to index.'
   printf "  '%s' init\n" "$quoted_mash"
   echo 'After setup, start the browser dashboard and open the address it prints.'
 else

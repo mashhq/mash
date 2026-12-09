@@ -59,7 +59,7 @@ Description: Search your coding agents' past conversations
  terminal, or a connected agent.
  Also installs mash-server, the optional service for sharing an index between
  machines. Run "mash init" after installing: it starts the Mash service,
- which needs Docker or Podman, and sets Mash up.
+ which runs without Docker or Podman, and sets Mash up.
  Run "mash dash" and open the address it prints to use the dashboard.
 CONTROL
   deb="mash-cli_${version}_${arch}.deb"
