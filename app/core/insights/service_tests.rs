@@ -160,6 +160,10 @@ async fn analytics_service_without_a_runtime_says_how_to_get_one() {
     .unwrap_err();
     assert_eq!(error.error.kind, crate::ErrorKind::Configuration);
     assert!(error.error.message.contains("mash insights install"));
+    assert_eq!(
+        error.error.recommended_action,
+        Some(mash_model::Action::InsightsInstall)
+    );
     assert!(error.error.message.contains("[analytics].executable"));
     server.abort();
 }

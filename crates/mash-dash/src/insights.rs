@@ -53,7 +53,7 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
                 reflection,
                 reads::<insights::reflection::Reflection>(
                     "/api/insights/reflection",
-                    "A period's measured facts with its saved reflection writeup, if current.",
+                    "A period's measured facts with its saved reflection writeup, current or stale. With no Mash Insights runtime it fails with recommended_action \"insights install\".",
                 ),
             ),
         )

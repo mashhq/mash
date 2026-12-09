@@ -90,7 +90,13 @@ pub async fn runtime(
             .await
             .map_err(|_| AppError::shared("Mash analytics service is unavailable"))?;
         if response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE {
-            return Err(AppError::configuration(NO_RUNTIME));
+            return Err(AppError::with_action(
+                9,
+                crate::ErrorKind::Configuration,
+                NO_RUNTIME,
+                false,
+                mash_model::Action::InsightsInstall,
+            ));
         }
         if !response.status().is_success() {
             return Err(AppError::shared(
