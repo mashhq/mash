@@ -212,6 +212,8 @@ pub struct Provenance {
     pub scope: Option<crate::analytics::QueryScope>,
     #[serde(default, skip_serializing_if = "super::super::types::is_zero")]
     pub excluded_undated_messages: u64,
+    #[serde(default, skip_serializing_if = "super::super::types::is_zero")]
+    pub excluded_automated_messages: u64,
     pub sources: Vec<crate::analytics::Source>,
     pub executed_at: String,
     pub run_id: String,
@@ -333,6 +335,8 @@ pub enum Result {
         scope: Option<crate::analytics::QueryScope>,
         #[serde(default, skip_serializing_if = "super::super::types::is_zero")]
         excluded_undated_messages: u64,
+        #[serde(default, skip_serializing_if = "super::super::types::is_zero")]
+        excluded_automated_messages: u64,
         unit: Unit,
         text: Text,
         coverage: Coverage,
@@ -349,6 +353,8 @@ pub enum Result {
         scope: Option<crate::analytics::QueryScope>,
         #[serde(default, skip_serializing_if = "super::super::types::is_zero")]
         excluded_undated_messages: u64,
+        #[serde(default, skip_serializing_if = "super::super::types::is_zero")]
+        excluded_automated_messages: u64,
         unit: Unit,
         text: Text,
         coverage: Coverage,

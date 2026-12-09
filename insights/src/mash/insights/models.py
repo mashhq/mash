@@ -17,6 +17,13 @@ def validate_parameters(values: dict[str, Scalar]) -> dict[str, Scalar]:
     return values
 
 
+# Who put a message into its chat. Only user-role messages are other than the
+# person: agents and programs store their own text there too.
+MessageOrigin = Literal[
+    "person", "harness", "notification", "agent", "program", "schedule"
+]
+
+
 class Record(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
 
@@ -84,6 +91,7 @@ class Message(Record):
     created_at: int | None = None
     model_id: str | None = None
     requested_model_id: str | None = None
+    origin: MessageOrigin = "person"
 
 
 class ToolExecution(Record):
@@ -179,6 +187,7 @@ class Dataset(Record):
     evidence: list[Evidence] = Field(default_factory=list)
     scope: QueryScope | None = None
     excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
+    excluded_automated_messages: Annotated[int, Field(ge=0)] = 0
 
 
 class Limits(Record):

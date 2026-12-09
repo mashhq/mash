@@ -4,7 +4,7 @@
                 ELSE coalesce(dialogue_text,content) END AS content,
            CASE WHEN $2->'selection'->>'text' IS NULL THEN dialogue_text END AS dialogue_text,
            (extract(epoch FROM created_at)*1000)::bigint AS created_at,
-           model_id,requested_model_id
+           model_id,requested_model_id,origin
     FROM mash_query_candidate_messages
     -- A text selection is what people and agents said: messages the agent or
     -- another program wrote on the person's side are left out.

@@ -105,8 +105,11 @@ impl HistoryStore {
             if request
                 .selection
                 .as_ref()
-                .is_none_or(|selection| selection.text.is_none())
+                .is_some_and(|selection| selection.text.is_some())
             {
+                result.excluded_automated_messages =
+                    provenance::automated(transaction, &identity.group_id, &context).await?;
+            } else {
                 result.excluded_undated_messages = provenance::undated(
                     transaction,
                     &identity.group_id,

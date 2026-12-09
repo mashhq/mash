@@ -63,6 +63,8 @@ async fn postgres_analytics_automated_messages_are_not_prompts_or_selected_text(
         .await
         .unwrap();
     assert_eq!(all.messages.len(), 3);
+    assert_eq!(all.messages[1].origin, MessageOrigin::Notification);
+    assert_eq!(all.excluded_automated_messages, 0);
     for text in [Text::User, Text::Dialogue] {
         let selected = store
             .analytics_source(
@@ -86,6 +88,7 @@ async fn postgres_analytics_automated_messages_are_not_prompts_or_selected_text(
                 .collect::<Vec<_>>(),
             ["message-0", "message-2"]
         );
+        assert_eq!(selected.excluded_automated_messages, 1);
     }
     store.retire(&identity).await.unwrap();
 }

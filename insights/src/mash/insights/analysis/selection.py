@@ -199,6 +199,7 @@ def prepare(dataset: Dataset, options: AnalysisOptions) -> PreparedAnalysis:
         source_revision=dataset.source_revision,
         scope=dataset.scope,
         excluded_undated_messages=dataset.excluded_undated_messages,
+        excluded_automated_messages=dataset.excluded_automated_messages,
         unit=options.unit,
         text=options.text,
         coverage=coverage,

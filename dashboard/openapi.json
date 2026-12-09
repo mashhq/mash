@@ -7525,6 +7525,11 @@
               "null"
             ]
           },
+          "excluded_automated_messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "excluded_undated_messages": {
             "format": "uint64",
             "minimum": 0,
@@ -8595,6 +8600,11 @@
               "coverage": {
                 "$ref": "#/components/schemas/Coverage2"
               },
+              "excluded_automated_messages": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
               "excluded_undated_messages": {
                 "format": "uint64",
                 "minimum": 0,
@@ -8676,6 +8686,11 @@
               },
               "coverage": {
                 "$ref": "#/components/schemas/Coverage2"
+              },
+              "excluded_automated_messages": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
               },
               "excluded_undated_messages": {
                 "format": "uint64",

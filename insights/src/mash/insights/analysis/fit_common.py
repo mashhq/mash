@@ -133,6 +133,7 @@ def provenance(
         sources=prepared.sources,
         scope=prepared.scope,
         excluded_undated_messages=prepared.excluded_undated_messages,
+        excluded_automated_messages=prepared.excluded_automated_messages,
         executed_at=datetime.now(UTC).isoformat(),
         run_id=uuid4().hex,
         request=options,
