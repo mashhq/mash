@@ -2,9 +2,10 @@
 
 A writeup is kept beside the group's saved reports, one file per machine
 selection and period, and replaced when a new one is saved. It is served as
-current while the period's history is unchanged and as stale after; quotes and
-chats it cites that have been forgotten are removed from it when next read, so
-forgotten words do not linger here.
+current while the period's history is unchanged and as stale once it grows or
+changes. It keeps the period's chats: when one of them, or a cited message, has
+been forgotten, the writeup is deleted when next read, so nothing written from
+forgotten history lingers here.
 """
 
 from __future__ import annotations
@@ -18,9 +19,9 @@ from filelock import FileLock
 from pydantic import ValidationError
 
 from ..errors import AnalyticsError
-from ..models import Record
+from ..models import ChatRef, Record
 from ..reflection.models import Period, ReflectionWriteup
-from .store import write_atomically
+from .store import sync_directory, write_atomically
 
 MAX_REFLECTION_BYTES = 2 * 1024 * 1024
 MAX_REFLECTIONS = 1000
@@ -33,6 +34,8 @@ class SavedReflection(Record):
     history_fingerprint: str
     source_revision: str
     saved_at: str
+    # The period's chats when saved; losing any of them invalidates the writeup.
+    chats: list[ChatRef]
     writeup: ReflectionWriteup
 
 
@@ -93,3 +96,8 @@ class ReflectionStore:
             ):
                 raise AnalyticsError("reflection_limit", "Too many saved reflections.")
             write_atomically(self.directory, path, raw)
+
+    def delete(self, nodes: list[str] | None, period: Period) -> None:
+        with self.lock:
+            self._path(nodes, period).unlink(missing_ok=True)
+            sync_directory(self.directory)
