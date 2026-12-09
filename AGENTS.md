@@ -4,9 +4,11 @@
 
 mash is a Rust CLI with JSON output and stdio MCP server for agent histories.
 The architecture uses one authenticated Mash service, a PostgreSQL history
-database and a derived Qdrant search index. The default installation runs all
-three through `deployment/compose`, with persistent disk volumes and explicit
-resource limits. A release publishes that stack as a service bundle
+database and a derived Qdrant search index. A shared service on a server runs
+all three through `deployment/compose`, with persistent disk volumes and
+explicit resource limits; the service on the computer you work at runs them
+natively on Linux and Apple-silicon macOS and through the same Compose files
+elsewhere. A release publishes that stack as a service bundle
 (`tools/service-bundle.sh`, the asset `mash-service.tar.gz`) with the two Mash
 images on `ghcr.io/mashhq`; the bundle's `install.sh` generates credentials
 once, keeps them and every data volume on an upgrade, and never deletes data.
@@ -18,10 +20,22 @@ Use “Mash server”, “history database”, “search index” and machine fi
 product. The dashboard is part of this migration, including setup and Insights.
 Node and server configuration is strict TOML only. Do not add JSON compatibility or conversion.
 Keep the CLI command surface limited to `init`, `index`, `search`, `list-chats`, `view`,
-`status`, `doctor` (read-only: names what is wrong and the repair), `forget`, `query` (read-only), `export`, `import`, `models install`, `services start` (sets up, upgrades and starts the Mash
-service on this computer through Docker or Podman Compose, from the Compose files built
-into the executable, with generated credentials kept in `~/.mash/service`; bound to
-loopback) with its matching `services stop` (stops the containers; never deletes data), `uninstall` (a plan unless `--yes`: removes Mash's
+`status`, `doctor` (read-only: names what is wrong and the repair), `forget`, `query` (read-only), `export`, `import`, `models install`, `services start [--runtime auto|native|docker|podman]` (sets up,
+upgrades and starts the Mash service on this computer, bound to loopback, with
+generated credentials kept in `~/.mash/service`. A new service on Linux and
+Apple-silicon macOS runs natively: pinned, SHA-256-verified PostgreSQL and
+Qdrant builds downloaded by this command alone, and the `mash-server` beside
+`mash`, as this user's processes under one owner process, the internal
+`mash __service-owner DIRECTORY`, which is not part of the command line.
+Elsewhere it runs through Docker or Podman Compose from the files built into
+the executable. The runtime is saved as `MASH_RUNTIME` and never changed or
+mixed: history moves between runtimes only by `export` and `import`) with its
+matching `services stop` (stops it; never deletes data), `insights install`
+(the one command that first installs the Mash Insights runtime into a native
+service: Mash's own pinned `uv`, a uv-managed Python and the locked packages,
+built from the package embedded in `mash`; a container service already
+includes it) with its matching `insights uninstall` (saved reports stay),
+`uninstall` (a plan unless `--yes`: removes Mash's
 services, agent connections, index, models and configuration, never the executable,
 the agents' own histories or files in `~/.mash` it did not create), `mcp`, and `dash`
 (the local web dashboard: history is read-only; service management is opt-in),
@@ -206,6 +220,22 @@ this to another agent.
   collection shared by configuration, routing, watching, and ingestion. Do not
   add provider traits, registries, plugin systems, or guessed format aliases.
 - Never download models outside the explicit `models install` command.
+- The native service never uses or touches a PostgreSQL, Qdrant, Python or
+  `uv` already on the machine, and nothing but `services start`, `init` and
+  `insights install` downloads its programs. Its owner restarts a program only
+  because it exited, with a capped pause and a crash-loop limit, never for
+  being slow; the server starts last and stops first. Children are an enum
+  with a concrete launch each (`app/core/stack/native/children.rs`); do not add
+  a service framework, and keep the container and native descriptions of the
+  server's settings in step (a test compares them). Check it with
+  `just native-check`.
+- The Insights runtime on a loopback port authenticates with
+  `MASH_INSIGHTS_TOKEN`, which only it and the Mash server are given; the
+  Compose stack's runtime, reachable only by the server, has none.
+  `init --yes` and the dashboard never install the runtime. The package
+  embedded for `insights install` is the explicit list in
+  `app/core/stack/native/insights/source.rs`: add a file there when adding one
+  under `insights/src` (a test fails otherwise).
 - Install service dependencies through the explicit Compose workflow: `mash
   start` on the person's own computer, or `deployment/compose` on a server.
   Nothing else downloads or starts the service's containers. Qdrant image
