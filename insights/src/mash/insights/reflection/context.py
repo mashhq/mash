@@ -13,6 +13,7 @@ from datetime import datetime, time, timedelta
 
 from ..models import Chat, ChatRef
 from .history import ChatKey, PeriodHistory, Prompt
+from .lineage import lineage
 from .models import (
     AgentShare,
     ContextChat,
@@ -60,8 +61,15 @@ def build(
         history.chats,
         key=lambda key: (-len(by_chat[key]), first_time(by_chat[key]), key),
     )[:MAX_CHATS]
-    samples = sample(history, by_chat, listed)
-    repeats: list[RepeatedInstruction] = repeated_instructions(history.prompts)
+    copied = lineage(history.prompts)
+    samples = sample(
+        history,
+        by_chat,
+        listed,
+        copied,
+        lambda key: repository_of(history, history.chats[key]),
+    )
+    repeats: list[RepeatedInstruction] = repeated_instructions(history.prompts, copied)
     return ReflectionContext(
         period=history.period,
         source_revision=dataset.source_revision,
