@@ -294,6 +294,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/reflection/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Have Mashy write and save the period's reflection: one request to the configured model service, never retried, checked like save_reflection. Answers like the reflection read. Needs Mashy on, and beyond loopback a services configuration. */
+        post: operations["postApiInsightsReflectionGenerate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insights/reports": {
         parameters: {
             query?: never;
@@ -2995,15 +3012,6 @@ export interface components {
             /** @constant */
             mode: "rolling";
         };
-        /** @description The period a reflection covers, as the page names it. */
-        Period3: {
-            /** @description Exclusive end, RFC 3339 with an offset. */
-            end: string;
-            /** @description Inclusive start, RFC 3339 with an offset. */
-            start: string;
-            /** @description The IANA time zone local days and hours are counted in. */
-            tz: string;
-        };
         /** @enum {string} */
         Phase: "waiting_for_capacity" | "receiving" | "waiting_for_node" | "checking_views" | "applying_silver" | "finalizing_silver" | "committing_silver" | "writing_views" | "certifying_views" | "optimizing_views" | "checking_search" | "attachment";
         PhaseActivity: {
@@ -3493,6 +3501,15 @@ export interface components {
             stale_reason: components["schemas"]["StaleReason"] | null;
             writeup?: components["schemas"]["Writeup"] | null;
             writeup_state: components["schemas"]["WriteupState"];
+        };
+        /** @description The period a reflection covers, as the page names it. */
+        ReflectionPeriodRequest: {
+            /** @description Exclusive end, RFC 3339 with an offset. */
+            end: string;
+            /** @description Inclusive start, RFC 3339 with an offset. */
+            start: string;
+            /** @description The IANA time zone local days and hours are counted in. */
+            tz: string;
         };
         /** @enum {string} */
         Refresh: "manual" | "on_open";
@@ -5345,6 +5362,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Reflection"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsReflectionGenerate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The period a reflection covers, as the page names it. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReflectionPeriodRequest"];
+            };
+        };
+        responses: {
+            /** @description A period's facts with its saved writeup, if one is current. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reflection"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

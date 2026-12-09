@@ -7569,30 +7569,6 @@
           }
         ]
       },
-      "Period3": {
-        "additionalProperties": false,
-        "description": "The period a reflection covers, as the page names it.",
-        "properties": {
-          "end": {
-            "description": "Exclusive end, RFC 3339 with an offset.",
-            "type": "string"
-          },
-          "start": {
-            "description": "Inclusive start, RFC 3339 with an offset.",
-            "type": "string"
-          },
-          "tz": {
-            "description": "The IANA time zone local days and hours are counted in.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "start",
-          "end",
-          "tz"
-        ],
-        "type": "object"
-      },
       "Phase": {
         "enum": [
           "waiting_for_capacity",
@@ -9127,6 +9103,30 @@
         "required": [
           "context",
           "writeup_state"
+        ],
+        "type": "object"
+      },
+      "ReflectionPeriodRequest": {
+        "additionalProperties": false,
+        "description": "The period a reflection covers, as the page names it.",
+        "properties": {
+          "end": {
+            "description": "Exclusive end, RFC 3339 with an offset.",
+            "type": "string"
+          },
+          "start": {
+            "description": "Inclusive start, RFC 3339 with an offset.",
+            "type": "string"
+          },
+          "tz": {
+            "description": "The IANA time zone local days and hours are counted in.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "tz"
         ],
         "type": "object"
       },
@@ -13753,6 +13753,75 @@
           }
         },
         "summary": "A period's measured facts with its saved reflection writeup, current or stale. With no Mash Insights runtime it fails with recommended_action \"insights install\"."
+      }
+    },
+    "/api/insights/reflection/generate": {
+      "post": {
+        "operationId": "postApiInsightsReflectionGenerate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReflectionPeriodRequest"
+              }
+            }
+          },
+          "description": "The period a reflection covers, as the page names it.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reflection"
+                }
+              }
+            },
+            "description": "A period's facts with its saved writeup, if one is current."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Have Mashy write and save the period's reflection: one request to the configured model service, never retried, checked like save_reflection. Answers like the reflection read. Needs Mashy on, and beyond loopback a services configuration."
       }
     },
     "/api/insights/reports": {
