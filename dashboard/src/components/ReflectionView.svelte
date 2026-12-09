@@ -2,7 +2,8 @@
 import ChartBarIcon from "phosphor-svelte/lib/ChartBarIcon";
 import MoonIcon from "phosphor-svelte/lib/MoonIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { type Reflection, topicShares } from "../lib/reflection";
+import type { Reflection } from "../lib/api";
+import { topicsOf } from "../lib/reflection";
 import { contextFacts, type Facts } from "../lib/reflectionFacts";
 import type { Period } from "../lib/reflectionPeriod";
 import CommandCopy from "./CommandCopy.svelte";
@@ -51,7 +52,7 @@ let {
 } = $props();
 const writeup = $derived(reflection?.writeup ?? null);
 const shown = $derived(reflection ? contextFacts(reflection.context) : facts);
-const topics = $derived(reflection && writeup ? topicShares(reflection.context, writeup) : null);
+const topics = $derived(reflection && writeup ? topicsOf(reflection.context, writeup) : null);
 </script>
 
 <div class="month">
@@ -80,9 +81,9 @@ const topics = $derived(reflection && writeup ? topicShares(reflection.context, 
       {/if}
       <div style:order="9"><ReflectionFooter read={reflection?.context.read ?? null} {writeup} storageKey="mash.reflection.helpful.{period.start}" {refreshing} {onrefresh} /></div>
     </div>
-    {#if reflection && writeup}
+    {#if reflection && writeup && (writeup.suggestion.title || writeup.questions.length || writeup.time_pattern)}
       <div class="m-col">
-        {#if writeup.suggestion}<div style:order="6"><ReflectionSuggestion suggestion={writeup.suggestion} context={reflection.context} /></div>{/if}
+        {#if writeup.suggestion.title}<div style:order="6"><ReflectionSuggestion suggestion={writeup.suggestion} context={reflection.context} /></div>{/if}
         {#if writeup.questions.length}<div style:order="7"><ReflectionQuestions questions={writeup.questions} /></div>{/if}
         {#if writeup.time_pattern}
           <section class="card pattern" style:order="8" aria-labelledby="reflection-pattern"><h2 class="eyebrow" id="reflection-pattern">A pattern in your time</h2><p><Icon icon={MoonIcon} size={20} />{writeup.time_pattern}</p></section>

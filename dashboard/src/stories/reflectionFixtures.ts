@@ -1,7 +1,7 @@
 // The demo's monthly reflection in each state a story shows, read through
 // the same parser the dashboard reads `mash dash` with. Made up throughout.
 import { reflectionContext, reflectionWriteup } from "../demo/reflection";
-import { parseReflection } from "../lib/reflection";
+import { parseReflection } from "../lib/api";
 import type { Facts } from "../lib/reflectionFacts";
 import { defaultPeriod, periodChoices } from "../lib/reflectionPeriod";
 
@@ -15,21 +15,34 @@ const wirePeriod = {
 };
 const context = reflectionContext(wirePeriod);
 
+const written = reflectionWriteup(wirePeriod);
 export const reflectionCurrent = parseReflection({
   context,
-  writeup: reflectionWriteup(wirePeriod),
+  writeup: written,
   writeup_state: "current",
+  stale_reason: null,
+  saved_at: wirePeriod.end,
 });
 export const reflectionByMashy = parseReflection({
   context,
   writeup: reflectionWriteup(wirePeriod, "mashy"),
   writeup_state: "current",
+  stale_reason: null,
+  saved_at: wirePeriod.end,
 });
-export const reflectionNone = parseReflection({ context, writeup: null, writeup_state: "none" });
+export const reflectionNone = parseReflection({
+  context,
+  writeup: null,
+  writeup_state: "none",
+  stale_reason: null,
+  saved_at: null,
+});
 export const reflectionStale = parseReflection({
   context,
-  writeup: reflectionWriteup(wirePeriod),
+  writeup: written,
   writeup_state: "stale",
+  stale_reason: "history_changed",
+  saved_at: wirePeriod.end,
 });
 
 /** What a month without the Insights runtime counts with SQL alone. */

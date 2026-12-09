@@ -7,7 +7,7 @@ import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
 import * as Dialog from "$lib/components/ui/dialog";
 import { promptLinks } from "../lib/agentPrompt";
-import type { Observation, ReflectionContext, SuggestionAction } from "../lib/reflection";
+import type { ReflectionContext, Suggestion, SuggestionAction } from "../lib/reflection";
 import { type ActionSheet, actionLabel, actionSheet } from "../lib/reflectionActions";
 import ReflectionEvidence from "./ReflectionEvidence.svelte";
 
@@ -20,7 +20,7 @@ let {
   showEvidence = false,
   sheetIndex,
 }: {
-  suggestion: Observation & { readonly actions: readonly SuggestionAction[] };
+  suggestion: Suggestion;
   context: ReflectionContext;
   showEvidence?: boolean;
   /** An action whose sheet is open at first; for stories. */

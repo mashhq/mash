@@ -73,14 +73,33 @@ function chat(row: Wire["Chat"] | Wire["ChatHit"], localNode: string): ChatSumma
     ...(row.ssh_copy ? { sshCopy: true as const } : {}),
   };
 }
+/**
+ * A refusal Mash explained: its kind of error and, when there is one, the
+ * command that repairs it, as the server's typed failure names them.
+ */
+export class MashError extends Error {
+  readonly kind: Wire["ErrorKind"];
+  readonly recommendedAction: Wire["RecommendedAction"] | null;
+  /** The server's own words, without the status this dashboard adds. */
+  readonly detail: string;
+  constructor(message: string, body: Wire["ErrorBody"]) {
+    super(message);
+    this.name = "MashError";
+    this.detail = body.message;
+    this.kind = body.kind;
+    this.recommendedAction = body.recommended_action ?? null;
+  }
+}
 /** Read a route from the configured Mash service through this dashboard. */
 export async function read<P extends ReadPath>(
   path: P,
   params: URLSearchParams,
   signal: AbortSignal,
+  /** How long to wait for an answer; routes that analyse history take longer. */
+  timeoutMs = 20_000,
 ): Promise<Answer<P>> {
   const response = await send(`${path}?${params}`, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     cache: "no-store",
   }).catch((error: unknown) => {
     if (signal.aborted) throw error;
@@ -94,14 +113,20 @@ export async function read<P extends ReadPath>(
   if (!response.ok) {
     // A session can end while the page is open; ask again so the sign-in shows.
     if (response.status === 401) void check();
-    let detail = "Check that mash dash and the requested history source are available.";
+    let failure: Wire["ErrorBody"] | undefined;
     try {
-      const failure = (await response.json()) as Wire["Failure"];
-      detail = failure.error.message;
+      failure = ((await response.json()) as Wire["Failure"]).error;
     } catch {
       /* Non-JSON HTTP failures keep the safe fallback. */
     }
-    throw new Error(`Mash request failed (${response.status}). ${detail}`);
+    const detail =
+      typeof failure?.message === "string"
+        ? failure.message
+        : "Check that mash dash and the requested history source are available.";
+    const message = `Mash request failed (${response.status}). ${detail}`;
+    throw failure && typeof failure.kind === "string"
+      ? new MashError(message, failure)
+      : new Error(message);
   }
   // The server generates the contract these types come from, and the dashboard
   // is built into the same binary, so the two cannot be out of step.
@@ -373,4 +398,28 @@ export function laterPlace(last: ChatStretch): ChatPlace | undefined {
   if (first !== undefined && first < last.start) return undefined;
   const more = last.total === undefined ? last.end > last.start : last.end < last.total;
   return more ? { at: "offset", offset: last.end } : undefined;
+}
+
+/** A period's reflection as the page uses it: the facts, and a writeup to show. */
+export interface Reflection {
+  readonly context: Wire["Context"];
+  /** Shown while current, and while stale beside its warning. */
+  readonly writeup: Wire["Writeup"] | null;
+  readonly state: Wire["WriteupState"];
+  readonly staleReason: Wire["StaleReason"] | null;
+  readonly savedAt: string | null;
+}
+export function parseReflection(body: Answer<"/api/insights/reflection">): Reflection {
+  if (body.context.format_version !== 1)
+    throw new Error("This reflection needs a newer dashboard. Update Mash, then reload.");
+  const writeup = body.writeup_state === "none" ? null : (body.writeup ?? null);
+  if (writeup && writeup.format_version !== 1)
+    throw new Error("This reflection needs a newer dashboard. Update Mash, then reload.");
+  return {
+    context: body.context,
+    writeup,
+    state: body.writeup_state,
+    staleReason: body.stale_reason ?? null,
+    savedAt: body.saved_at ?? null,
+  };
 }

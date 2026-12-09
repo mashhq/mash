@@ -1,6 +1,6 @@
 <script module lang="ts">
 import { defineMeta } from "@storybook/addon-svelte-csf";
-import { topicShares } from "../lib/reflection";
+import { topicsOf } from "../lib/reflection";
 import { contextFacts } from "../lib/reflectionFacts";
 import Case from "../stories/Case.svelte";
 import Cases from "../stories/Cases.svelte";
@@ -10,7 +10,7 @@ import ReflectionTopics from "./ReflectionTopics.svelte";
 // What the month went to: named topics once written, repositories before.
 const facts = contextFacts(reflectionCurrent.context);
 const topics = reflectionCurrent.writeup
-  ? topicShares(reflectionCurrent.context, reflectionCurrent.writeup)
+  ? topicsOf(reflectionCurrent.context, reflectionCurrent.writeup)
   : null;
 const { Story } = defineMeta({
   title: "Blocks/ReflectionTopics",
