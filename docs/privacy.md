@@ -67,6 +67,30 @@ queue under its Mash directory. Unacknowledged payloads can contain history
 and remain available for retry. Acknowledged source checkpoints track what
 was accepted. [See what uninstall removes](uninstall.md)
 
+## The Insights runtime
+
+The Insights runtime is the Python program that draws charts and runs the
+numerical analysis behind themes, clusters, the project timeline and chart
+export. It is off until you run `mash insights install`, on every kind of
+service, and `mash insights uninstall` turns it off again.
+[What needs the runtime](insights.md#where-insights-runs)
+
+- **Where it runs:** on the computer that runs the Mash service, never on a
+  third-party service. Without containers it is a program of your user that
+  listens on 127.0.0.1 and answers only requests carrying a token that only
+  the Mash server holds. In containers it is a container on the stack's
+  internal network, with no published port and no route to the internet.
+- **What it reads:** only what the Mash server passes it for one request,
+  such as the rows of a query, a bounded selection of dialogue or the
+  embeddings your computer sent. It holds no database credentials and does
+  not read PostgreSQL or Qdrant itself.
+- **What it keeps:** saved reports and their results, one set for each group,
+  in `~/.mash/service/native/data/insights` or the `insights` volume. Reports
+  can contain history excerpts. Uninstalling the runtime keeps them.
+- **What it sends:** nothing leaves the service. Analysis needs no model key
+  and downloads nothing; installing it downloads Python and the analysis
+  libraries, or the runtime's container image, once.
+
 ## The usage log
 
 Mash keeps a log of every command and tool call in `usage.sqlite3`, beside

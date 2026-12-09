@@ -1,10 +1,10 @@
 # Run the Mash service
 
 The Mash service is the Mash server, PostgreSQL for your history and Qdrant
-for search, with the [Insights runtime](insights.md#where-insights-runs) for
-themes and charts. On a new computer
-[`mash init`](installation.md#start-the-mash-service) starts it as part of
-setup. To start it by itself, or to start a stopped service or upgrade it:
+for search, and, once you install it, the
+[Insights runtime](insights.md#where-insights-runs) for themes and charts.
+On a new computer [`mash init`](installation.md#start-the-mash-service)
+starts it as part of setup. To start it by itself, or to start a stopped service or upgrade it:
 
 ```sh
 mash services start
@@ -120,8 +120,8 @@ loginctl enable-linger
 
 Usage charts, the query builder, `mash query` and the trace view work as
 soon as the service runs. Themes, clusters, the project timeline and chart
-export need the Insights runtime, which a service without containers gets
-from one more command:
+export need the Insights runtime, which any service gets from one more
+command:
 
 ```sh
 mash insights install
@@ -151,8 +151,8 @@ and the next `mash services start` tries again.
 ## In containers
 
 On Windows, and for a service that an earlier release set up,
-the service runs Mash, PostgreSQL, Qdrant and the Insights runtime as
-containers, so the computer needs
+the service runs Mash, PostgreSQL, Qdrant and, once installed, the Insights
+runtime as containers, so the computer needs
 [Docker](https://docs.docker.com/get-started/get-docker/) or Podman with
 Compose. To run a new service in containers on Linux or Apple-silicon macOS
 instead of without them, name the runtime on its first start:

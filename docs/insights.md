@@ -9,25 +9,35 @@ and runs numerical analysis on bounded selections returned by that service.
 
 ## Where Insights runs
 
-Insights is part of the Mash service, so the dashboard, the CLI and connected
-agents need nothing extra installed on the computers that use it. SQL runs in
-the Mash server. A Python runtime beside the server draws charts and runs the
-numerical analysis.
+SQL runs in the Mash server, so most of Insights works as soon as the service
+runs. Themes, clusters, the project timeline and chart export also need the
+Insights runtime: a Python program beside the server that draws charts and
+runs the numerical analysis. The runtime is off until you install it, on every
+kind of service. [What the runtime can read](privacy.md#the-insights-runtime)
 
-| You want | Needs the runtime |
-| --- | --- |
-| Usage charts, the query builder, SQL in **Explore** and `mash query`, the trace view | No |
-| Themes, clusters, the project timeline, chart export | Yes |
+| Feature | Without the runtime | With the runtime |
+| --- | --- | --- |
+| SQL in **Explore** and `mash query` | Works | Works |
+| Measures and the query builder | Works | Works |
+| Usage charts in the dashboard and the trace view | Works | Works |
+| Agent query tools (`describe_analytics`, `query_analytics`, the builder tools, `query_silver`) | Rows work; a requested chart says the server has no runtime | Works |
+| Themes, clusters and related chats (`analyze_history`) | Says the server has no runtime | Works |
+| The [project timeline](themes.md#follow-a-projects-phases) (experimental) | Says the server has no runtime | Works |
+| Chart export and saved reports | Says the server has no runtime | Works |
+| Python analyses with `from mash import insights` | Run in a [local runtime](#use-a-local-runtime-instead) | Run in a local runtime |
 
-Whether the service has the runtime depends on how it runs:
+`mash insights install` turns the runtime on for the service on this
+computer:
 
-- **In containers** (Windows, a service set up by Mash 0.4, and
-  the [Docker Compose stack](../deployment/compose/README.md) on a server):
-  the runtime is one of the containers and is always there. It is reachable
-  only inside the stack.
-- **Without containers** (a new service on Linux or Apple-silicon macOS):
-  the runtime is not installed until you ask for it.
+- **Without containers** (a new service on Linux or Apple-silicon macOS), it
+  installs the runtime beside the service's other programs.
   [Install the runtime](#install-the-runtime)
+- **In containers** (Windows, a service set up by Mash 0.4, or
+  `--runtime docker`), it turns on the runtime's container, which Docker or
+  Podman downloads. [In containers](#in-containers)
+- **From the release bundle** on a server, set `MASH_INSIGHTS=on` in the
+  bundle's `.env` and run `./install.sh` again.
+  [The Insights runtime](../deployment/compose/README.md#the-insights-runtime)
 
 Each computer keeps computing embeddings with its own installed model and
 sends its requests through the Mash server, which signs the machine in and
@@ -37,11 +47,9 @@ Saved reports are kept on the service, one set for each group, so every
 computer in the group sees the same reports.
 
 If the dashboard or a command says the server has no Mash Insights runtime
-running: for a service without containers, run `mash insights install` on the
-computer that runs it. For a container service, upgrade it with
-`mash services start` or a current bundle's `./install.sh`, or rebuild and
-restart a source build. A Mash server you run yourself outside both needs the
-runtime's address in its configuration.
+running, run `mash insights install` on the computer that runs the service.
+A Mash server you run yourself outside both needs the runtime's address in
+its configuration.
 [Run the Insights runtime](../deployment/compose/README.md#the-insights-runtime)
 
 ### Install the runtime
@@ -95,10 +103,9 @@ asks once whether to run it; `mash init --yes` and the dashboard never do.
 | After upgrading Mash | `mash services start` rebuilds the runtime for the new release as one of its steps. If that fails, the service starts without the runtime and says why; run `mash insights install` again. |
 | The service is stopped | The runtime is installed, and the next `mash services start` runs it. |
 | The service was last started by another Mash release | Refused: run `mash services start` first. |
-| The service runs in containers | Nothing changes: the runtime is already one of the containers. |
+| The service runs in containers | Turns on the runtime's container. [In containers](#in-containers) |
 | No service on this computer | Refused: run `mash services start` or `mash init` first. |
 | Intel macOS | Refused: Mash supports macOS on Apple silicon only. |
-| Windows | Not installed by itself: the container service includes it. |
 
 `mash doctor` notes a service without containers that has no runtime, with
 this command as the repair.
@@ -113,6 +120,23 @@ It removes the environment, its Python and `uv`, restarts the service
 without the runtime and says how much space it freed. Saved reports stay in
 `~/.mash/service/native/data/insights` and are there again after a later
 install.
+
+### In containers
+
+On a service in containers, `mash insights install` records `MASH_INSIGHTS=on`
+in `~/.mash/service/.env` and, if the service is running, starts the
+runtime's container and restarts the server so it uses it. Docker or Podman
+downloads the runtime's image on that first start. A stopped service starts
+with the runtime at the next `mash services start`, and every later start
+keeps it. Run the command again to start a runtime container that stopped.
+
+`mash insights uninstall` records `MASH_INSIGHTS=off`, removes the runtime's
+container and image and restarts the server without it. Saved reports stay in
+the service's `insights` volume and are there again after a later install.
+
+A container service that an earlier Mash release set up ran the runtime
+always. Its settings record no choice, so it keeps the runtime on until you
+run `mash insights uninstall`.
 
 ### Use a local runtime instead
 

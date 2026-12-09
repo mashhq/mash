@@ -477,8 +477,9 @@ just analytics-install
 uv tool uninstall mashlytics
 ```
 
-Mash now uses the Insights runtime in the service's Compose stack unless your
-node configuration names a local one. Reports you saved with a local runtime
+Mash now uses the Mash service's Insights runtime, once
+[installed](insights.md#where-insights-runs), unless your node configuration
+names a local one. Reports you saved with a local runtime
 stay in files beside your configuration; keep `[analytics].executable` set to
 go on using them, since the service keeps its own reports.
 

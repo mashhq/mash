@@ -64,7 +64,8 @@ Without containers, the terminal wizard then asks once whether to install the
 [Insights runtime](insights.md#install-the-runtime), which themes, clusters,
 the project timeline and chart export need; everything else works without
 it, and `mash insights install` installs it later. `mash init --yes` and the
-dashboard never install it. A service in containers includes it.
+dashboard never install it. A service in containers starts without it too;
+`mash insights install` turns it on there.
 
 To set up in your browser instead, start the service by itself with
 `mash services start`, then [open the dashboard](#set-up-in-your-browser):
