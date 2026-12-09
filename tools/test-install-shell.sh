@@ -119,7 +119,7 @@ tr -d '\r' <"$scratch/output" | grep -Fq 'It starts the Mash service first.'
 : > "$TEST_INSTALL_STEPS"
 sh "$repository/install.sh" >"$scratch/output"
 [[ ! -s $TEST_INSTALL_STEPS ]]
-grep -Fxq 'Set Mash up with one command. It starts the Mash service, which needs Docker or Podman, then asks which chats to index.' "$scratch/output"
+grep -Fxq 'Set Mash up with one command. It starts the Mash service, then asks which chats to index.' "$scratch/output"
 grep -Fxq "  $expected init" "$scratch/output"
 grep -Fxq "  $expected dash" "$scratch/output"
 if grep -Fq 'services start' "$scratch/output"; then

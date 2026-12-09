@@ -46,7 +46,7 @@ Package: mash-cli
 Version: $version
 Architecture: $arch
 Depends: libc6 (>= 2.34), libgcc-s1, libstdc++6 (>= 11)
-Recommends: docker.io | docker-ce | podman, docker-compose-v2 | docker-compose-plugin | docker-compose (>= 2)
+Suggests: docker.io | docker-ce | podman, docker-compose-v2 | docker-compose-plugin | docker-compose (>= 2)
 Conflicts: mash
 Replaces: mash
 Maintainer: MashHQ <mash-release@users.noreply.github.com>

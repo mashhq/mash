@@ -45,14 +45,9 @@ package named `mash`; the command it installs is still `mash`. The two cannot
 be installed together, and apt offers to remove the other one.
 
 The [Mash service](installation.md#start-the-mash-service) runs without
-containers on Linux, so it does not need Docker. The package still recommends
-Docker with Compose, for a service you choose to run in containers, so apt
-installs them unless you already have Docker or Podman or pass
-`--no-install-recommends`:
-
-```sh
-sudo apt install --no-install-recommends mash-cli
-```
+containers on Linux, so the package does not install Docker. It suggests
+Docker with Compose for a service you choose to run in containers, which apt
+leaves for you to install.
 
 If you do run the service in Docker, add yourself to its group to use it
 without `sudo`, with `sudo usermod -aG docker $USER`, and sign in again.
