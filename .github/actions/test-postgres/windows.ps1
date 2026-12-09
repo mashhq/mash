@@ -1,6 +1,11 @@
 $ErrorActionPreference = 'Stop'
 
 # The runner supplies PostgreSQL 17; fail if it changes its major version.
+# The service itself runs PostgreSQL 19 (the Compose stack's image and the
+# native runtime's build), and the Linux jobs test against 19. This job stays
+# on the runner's own 17 on purpose: Windows users run the service in the
+# Linux container, so what this job checks is the client and the Rust code on
+# Windows, not a PostgreSQL that anyone runs there.
 # https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md
 $pgConfig = Join-Path $env:PGBIN 'pg_config.exe'
 $version = & $pgConfig --version
