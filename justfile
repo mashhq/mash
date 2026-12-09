@@ -365,6 +365,16 @@ legacy-index-check:
 protocol-tools:
     bash protocol/check.sh --install-tools
 
+# The native service end to end in a throwaway home, with the real programs:
+# builds `mash` and `mash-server`, then starts, indexes made-up chats,
+# searches, kills and restarts, installs the Insights runtime and uninstalls.
+# Downloads about 140 MB (PostgreSQL, Qdrant) and 230 MB (uv, Python, wheels)
+# on every run, so it is not part of CI or `validate-dev`.
+[group('quality')]
+native-check:
+    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo build-clif --locked --bin mash --bin mash-server
+    bash tools/native-service-check.sh "{{ DEV_TARGET_DIR }}/debug/mash"
+
 # The bounded protocol models in protocol/ and their expected counterexamples
 [group('quality')]
 protocol-check:
