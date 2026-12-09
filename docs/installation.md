@@ -14,40 +14,60 @@
 
 ## Start the Mash service
 
-Install [Docker](https://docs.docker.com/get-started/get-docker/) or Podman
-with Compose, then run setup. On a computer with no Mash service it starts
-one before it does anything else.
-
-On Windows a container runtime is required, and both Docker Desktop and
-Podman run on WSL 2. If WSL 2 is not set up yet, turn it on once with
-`wsl --install` in an administrator PowerShell and restart when Windows asks;
-Mash does not do this step for you. The service has been run on Linux and
-macOS and has not yet been run on Windows.
+Run setup. On a computer with no Mash service it starts one before it does
+anything else.
 
 ```sh
 mash init
 ```
 
+What the service needs depends on the computer:
+
+- **Linux (x86-64 or arm64) and Apple-silicon macOS:** nothing installed
+  beforehand. The service runs without containers, as ordinary programs of
+  your user, and the first start downloads Mash's own PostgreSQL and Qdrant,
+  about 140 MB on Linux and 120 MB on macOS (about 370 MB and 340 MB on
+  disk).
+- **Windows and Intel macOS:** install
+  [Docker](https://docs.docker.com/get-started/get-docker/) or Podman with
+  Compose first. The service runs in containers there, and the first start
+  downloads about 0.6 GB of images. On Windows both Docker Desktop and Podman
+  run on WSL 2. If WSL 2 is not set up yet, turn it on once with
+  `wsl --install` in an administrator PowerShell and restart when Windows
+  asks; Mash does not do this step for you.
+
+The service without containers has been run end to end on Linux x86-64, and
+not yet on Linux arm64 or macOS. The container service has been run on Linux
+and macOS and has not yet been run on Windows.
+
 ```text
-Starting the Mash service 0.4.1 on this computer. The first start downloads its images, about 0.6 GB.
-[1/4] Docker with Compose answers (0:00)
-[2/4] Downloading images: 2 of 4 ready, 212 MB received  0:41
+Starting the Mash service 0.5.0 on this computer, without containers. The first start downloads PostgreSQL and Qdrant, about 140 MB on Linux and 120 MB on macOS; they take about 370 MB on Linux and 340 MB on macOS on disk.
+[1/5] This computer can run the service (0:00)
+[2/5] Downloading PostgreSQL 17.12 and Qdrant 1.20.0: 64 of 139 MB
 ```
 
-The first start downloads about 0.6 GB of images, generates the service's
-credentials and waits until Mash, PostgreSQL, Qdrant and the
-Insights runtime are healthy. It shows which of its four steps it is on and
-the time so far, and ends with how long the start took. Only this computer
-can reach the service, and setup connects to it without asking for an address
-or a token, then goes on to [your histories](#set-up-in-a-terminal). Without
-Docker or Podman, `mash init` stops before changing anything and says how to
-install one. The installer's `--dashboard` and `--setup` options start the
-service for you too. [Run the Mash service](local-search.md)
+The first start downloads what the service runs, generates its credentials
+and waits until the Mash server answers. It shows which step it is on and the
+time so far, and ends with how long the start took. Only this computer can
+reach the service, and setup connects to it without asking for an address or
+a token, then goes on to [your histories](#set-up-in-a-terminal). Where the
+service needs Docker or Podman and neither answers, `mash init` stops before
+changing anything and says how to install one. The installer's `--dashboard`
+and `--setup` options start the service for you too.
+[Run the Mash service](local-search.md)
+
+Without containers, the terminal wizard then asks once whether to install the
+[Insights runtime](insights.md#install-the-runtime), which themes, clusters,
+the project timeline and chart export need; everything else works without
+it, and `mash insights install` installs it later. `mash init --yes` and the
+dashboard never install it. A service in containers includes it.
 
 To set up in your browser instead, start the service by itself with
 `mash services start`, then [open the dashboard](#set-up-in-your-browser):
-the dashboard never starts containers. `mash services start` also starts a
-stopped service and upgrades it after you upgrade Mash.
+the dashboard never starts or downloads the service. `mash services start`
+also starts a stopped service and upgrades it after you upgrade Mash, and its
+`--runtime` option chooses containers on a computer that would run without
+them. [A service keeps its runtime](local-search.md#a-service-keeps-its-runtime)
 
 To use a service that runs on another computer or a private server instead,
 [connect this computer to it](local-search.md#use-a-service-on-another-computer):
@@ -128,8 +148,10 @@ Word search needs no models. To add search by meaning, follow the
 ## What setup changes
 
 The binary installer checks the release checksum and installs `mash` and
-`mash-server`. The Compose setup runs the history and search service, with
-separate PostgreSQL, Qdrant and service-state volumes.
+`mash-server`. Starting the service puts its PostgreSQL history, Qdrant
+search data and service state under `~/.mash/service/native/data` when it
+runs without containers, and in separate Docker or Podman volumes when it
+runs in containers.
 [See where history is stored](local-search.md#where-history-is-stored).
 
 You choose what to index before Mash saves its settings. Mash uploads that
@@ -229,7 +251,7 @@ configuration and agent settings untouched.
 | Flag | Effect |
 | --- | --- |
 | `--no-index` | Save configuration without indexing. It needs no service and starts none. To choose folders yourself, edit the [configuration](configuration.md), connect to the service, then run `mash index`. |
-| `--no-services` | Never start the Mash service on this computer. For scripts that must not start containers: with no service configured or running, `mash init` then fails without changing anything. |
+| `--no-services` | Never start the Mash service on this computer. For scripts that must not start or download a service: with no service configured or running, `mash init` then fails without changing anything. |
 | `--no-agents` | Skip new agent connections. Existing connections remain. |
 | `--force` | Non-interactive setup keeps existing configuration unless this is passed. With `--yes`, regenerates configuration from detected histories. In the wizard, opens the settings review directly. |
 

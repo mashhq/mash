@@ -84,21 +84,26 @@ in one searchable place, and an agent that remembers your decisions.
 
 ### Start the Mash service
 
-Mash keeps your history in a service that runs in containers on your own
-computer, so install [Docker](https://docs.docker.com/get-started/get-docker/)
-or Podman with Compose first (on Windows both need
-[WSL 2](docs/installation.md#start-the-mash-service)). Setup starts the
-service for you: the install command below does, and so does the one command
-you run after installing with a package manager:
+Mash keeps your history in a service that runs on your own computer. Setup
+starts it for you: the install command below does, and so does the one
+command you run after installing with a package manager:
 
 ```bash
 mash init
 ```
 
-It starts Mash, PostgreSQL, Qdrant and the Insights runtime,
-reachable from this computer only, showing each step and the time so far,
-then connects to the service, sets up your histories and indexes them. The
-first start downloads about 0.6 GB of images.
+On Linux and Apple-silicon macOS the service needs nothing installed
+beforehand: it runs as ordinary programs of your user, and the first start
+downloads Mash's own PostgreSQL and Qdrant, about 140 MB on Linux and 120 MB
+on macOS. On Windows and Intel macOS it runs in containers, so install
+[Docker](https://docs.docker.com/get-started/get-docker/) or Podman with
+Compose first (on Windows both need
+[WSL 2](docs/installation.md#start-the-mash-service)); the first start there
+downloads about 0.6 GB of images.
+
+Either way the service is reachable from this computer only. Setup shows each
+step and the time so far, then connects to the service, sets up your
+histories and indexes them.
 `mash services start` starts the service by itself, after a restart or an
 upgrade, and `mash services stop` stops it and keeps your history. Coming from
 an earlier release? [Upgrade from Mash 0.4](docs/upgrades.md#upgrade-from-mash-04) ·

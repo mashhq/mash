@@ -1451,6 +1451,11 @@ its package is private: make both public once in the organization's package
 settings, or the bundle's first start cannot pull them. `just compose-check`
 tests the bundle and the installer against a stand-in for Docker;
 `deployment/compose/smoke.sh` boots a source build.
+`tools/native-service-check.sh` does the same for the service without
+containers that `mash services start` runs on Linux and Apple-silicon macOS:
+it starts one in a throwaway home with the real pinned PostgreSQL and Qdrant,
+installs the Insights runtime, and exercises stop, restart and recovery.
+[The service without containers](verification.md#the-service-without-containers)
 
 A version with a pre-release suffix, such as `0.4.0-rc.1`, is a pre-release:
 `tools/release.sh 0.4.0-rc.1` bumps, lands and tags like any release, and the

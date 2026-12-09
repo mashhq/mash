@@ -142,7 +142,14 @@ PostgreSQL database for a complete service backup.
 
 For a service that `mash services start` set up, upgrade the `mash` command and run
 `mash services start` again: it moves the service to that release and keeps its
-credentials and history.
+credentials and history. It keeps the service's runtime too: a service in
+containers stays in containers, and one without stays without. For a service
+without containers, the same start downloads any newer PostgreSQL or Qdrant
+build the release pins and rebuilds an installed
+[Insights runtime](insights.md#install-the-runtime) for the release. Mash
+refuses to start a history database with a PostgreSQL of another major
+version, changes nothing, and says to export with the release that created it
+and import with the new one.
 
 Preserve the Mash state volume, which holds enrollment and administrative
 state. Restore PostgreSQL and service state consistently when recovering
@@ -188,6 +195,21 @@ What you keep and what you do not:
 
 Upgrade the service and every computer that uses it together: the service and
 its clients must run the same release.
+
+Mash 0.5 is also the first release whose service can run
+[without containers](local-search.md#without-containers), and what you get
+depends on where you start:
+
+- **An upgraded 0.4 installation stays in containers.** Its settings in
+  `~/.mash/service` are a container service's, so `mash services start`
+  keeps using Docker or Podman, which you still need. Nothing about the steps
+  below changes.
+- **A new installation** on Linux or Apple-silicon macOS runs the service
+  without containers and needs no Docker or Podman. On Windows and Intel
+  macOS it runs in containers as before.
+
+To leave containers behind after upgrading,
+[move the service to the native runtime](#move-a-container-service-to-the-native-runtime).
 
 ### Upgrade and index again
 
@@ -272,6 +294,85 @@ With Podman, use `podman volume rm` and `podman image rm`. Do not remove
 `mash_history`, `mash_search`, `mash_mash` or `mash_insights`: those are the
 0.5 service's history, search data, service state and saved Insights reports.
 
+### Move a container service to the native runtime
+
+This is optional, and for Linux and Apple-silicon macOS only. A service keeps
+the runtime it was set up with: `mash services start --runtime native` is
+refused for a service that runs in containers, and Mash has no command that
+converts one. The history of a container service is in Docker or Podman
+volumes and that of a service without containers is in
+`~/.mash/service/native/data`; it crosses only as a
+[portable backup](backup.md#make-a-portable-backup). So you set up a new
+service and index or import into it.
+
+The upgrade from 0.4 is the moment to do it, because 0.5 starts with an empty
+history either way and reads every history again. Do these steps in place of
+[Upgrade and index again](#upgrade-and-index-again), before Mash 0.5 has
+started the service or indexed on this computer:
+
+1. With 0.4 still installed, export if you want saved memory, forgotten
+   chats or chats whose files are gone, then stop the service.
+
+   ```sh
+   mash export "/absolute/path/to/mash-0.4-history"
+   mash services stop
+   ```
+
+2. [Install the new version](#install-the-new-version) of `mash`.
+3. Move the container service's settings aside. Keep them: they hold the
+   credentials its volumes were created with, which starting it again needs.
+
+   ```sh
+   mv ~/.mash/service ~/.mash/service-containers
+   ```
+
+4. Start a service. With no settings in `~/.mash/service` this is a new one,
+   and on Linux and Apple-silicon macOS a new one runs without containers. It
+   generates new credentials and saves this computer's new token.
+
+   ```sh
+   mash services start
+   ```
+
+   If it prints an address other than the one the 0.4 service had, rerun
+   `mash init` and review the service connection.
+
+5. Import the backup, if you made one, **before the first `mash index`**.
+   Then index and check.
+
+   ```sh
+   mash import "/absolute/path/to/mash-0.4-history"
+   mash index
+   mash status
+   mash search 'a word you remember' --intent exact-mention
+   ```
+
+6. If you use themes, clusters, the project timeline or chart export, run
+   `mash insights install`: the container service included the Insights
+   runtime, and a service without containers has it only once installed.
+   Reports saved on the container service do not cross.
+
+The 0.4 containers and volumes are untouched. To go back, stop the new
+service, move its directory aside and the old one back, and run
+`mash services start`. When you no longer want them, remove the containers by
+running Compose in the directory you moved, then
+[remove the 0.4 history](#remove-the-04-history).
+
+```sh
+cd ~/.mash/service-containers
+docker compose down
+```
+
+Once Mash 0.5 has indexed into a container service, this computer's record of
+what it uploaded refers to that service, and `mash import` into a new service
+is refused, because an import needs a machine that has not uploaded yet.
+Moving at that point is not supported yet; stay on containers, which keep
+working.
+
+A service used by several computers should stay on the
+[Compose setup](../deployment/compose/README.md): running without containers
+is for the service on the computer you work at.
+
 ### A server you installed with `install.sh`
 
 Unpack the 0.5 bundle over the same directory and run `./install.sh`, as for
@@ -298,8 +399,9 @@ backup first, as above. Drop the old database when you no longer need it.
 
 Mash 0.3 and earlier kept your history in a file on each computer,
 `~/.mash/mash.sqlite3`, and ran its own search service. Mash 0.4 and later
-keep history in the [Mash service](local-search.md), which runs in Docker or
-Podman containers, and do not read that file. Move each computer over once.
+keep history in the [Mash service](local-search.md) and do not read that
+file. The service runs in Docker or Podman containers in 0.4, and from 0.5
+without containers on Linux and Apple-silicon macOS. Move each computer over once.
 These steps install the current release directly; the service they start is
 new, so the [upgrade from 0.4](#upgrade-from-mash-04) does not apply.
 

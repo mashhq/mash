@@ -89,8 +89,25 @@ If the page says the dashboard has not been built, install a release archive or
 ## Qdrant connection failed
 
 Run `mash doctor` and `mash status` to distinguish a failed connection to
-Mash from a search dependency failure. On the service host, open the Compose
-directory and inspect the services.
+Mash from a search dependency failure.
+
+For a service that runs without containers, `mash doctor` names the program
+that keeps exiting and the log it wrote. Read the newest lines of the logs,
+then start the service again: a start tries every program afresh.
+
+```sh
+tail -n 100 ~/.mash/service/native/logs/server.log
+tail -n 100 ~/.mash/service/native/logs/postgres.log
+tail -n 100 ~/.mash/service/native/logs/qdrant.log
+mash services start
+```
+
+If the start says the server exited and another program uses its port, set
+`MASH_PORT` in `~/.mash/service/.env` and start again.
+[Change the port](local-search.md#change-the-port)
+
+For a service in containers, open the Compose directory on the service host
+and inspect the services.
 
 ```sh
 docker compose ps
@@ -111,6 +128,23 @@ Keep existing storage and inspect the reported error before changing volumes.
 
 See [service setup](local-search.md) and
 [Compose operations](../deployment/compose/README.md).
+
+## The Mash service does not start or stops by itself
+
+`mash doctor` says whether the service answers and, for a service that runs
+without containers, which of its programs keeps exiting.
+
+| What you see | What to do |
+| --- | --- |
+| `mash services start` asks for Docker or Podman on Linux or an Apple-silicon Mac | The service on this computer was set up in containers, by Mash 0.4 or with `--runtime docker`, and stays there. Start Docker or Podman, or [move it to the native runtime](upgrades.md#move-a-container-service-to-the-native-runtime). |
+| The start says the service "was set up with" another runtime | `--runtime` named a runtime other than the service's. Run `mash services start` without it. [A service keeps its runtime](local-search.md#a-service-keeps-its-runtime) |
+| The start says the service cannot run without containers on Windows or an Intel Mac | Run `mash services start` without `--runtime native`, with Docker or Podman installed. |
+| A download fails or "is not the pinned" build | Check that this computer reaches github.com and run the command again. Nothing is installed from a download that does not match. |
+| PostgreSQL "was downloaded and does not run on this system" | Nothing was set up. Run the service in containers with `mash services start --runtime docker`, and [report it](#get-help). |
+| The service is gone after you log out of a Linux machine, or after it restarts | systemd stops a user's services at logout. Run `loginctl enable-linger`. [Starting at login](local-search.md#starting-at-login) |
+| The service is gone after a restart in a container, CI job or sandbox | There is no service manager to start it. Run `mash services start`. |
+| Themes, clusters, the project timeline or chart export say the server has no Mash Insights runtime | On a service without containers, run `mash insights install`. [Install the runtime](insights.md#install-the-runtime) |
+| The start says the Insights runtime could not be rebuilt | The service runs without it. Read the reason it gives, then run `mash insights install`. |
 
 ## Nothing is indexed yet
 

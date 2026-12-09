@@ -3,7 +3,10 @@
 Open **Insights → Themes** to see recurring subjects in your conversations or
 find chats that belong together. Choose **Change** to select all chats, a few
 chats or one conversation, then run either analysis. The Mash service's
-Insights runtime does the work. [Where Insights runs](insights.md#where-insights-runs)
+Insights runtime does the work. A service in containers includes it; a
+service that runs without containers, as a new one does on Linux and
+Apple-silicon macOS, gets it from `mash insights install`.
+[Where Insights runs](insights.md#where-insights-runs)
 
 ## Explore your history
 

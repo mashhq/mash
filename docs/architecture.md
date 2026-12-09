@@ -27,9 +27,11 @@ Each computer uses a machine identity and bearer token. Machines in the same
 configured group can search their combined histories. The dashboard can show
 every connected machine or one selected machine.
 
-The [Docker Compose setup](../deployment/compose/README.md) runs PostgreSQL,
-Qdrant and Mash together. Only the authenticated Mash HTTP service is exposed
-to clients. Search, transcripts and analytical queries require that service
+The Mash service is PostgreSQL, Qdrant and the Mash server together. On the
+computer you work at, `mash services start` runs them
+[without containers or in Docker or Podman](local-search.md); on a server for
+several computers, the [Docker Compose setup](../deployment/compose/README.md)
+runs them. Only the authenticated Mash HTTP service is exposed to clients. Search, transcripts and analytical queries require that service
 to be reachable.
 
 Read [how to connect machines](shared-index.md) and
