@@ -8,8 +8,8 @@ use aide::axum::{
 };
 use axum::{
     Json,
-    extract::{State, rejection::JsonRejection},
-    response::Response,
+    extract::{Query, State, rejection::JsonRejection},
+    response::{IntoResponse, Response},
 };
 use mash_app::core::{self, Operation, insights};
 use std::sync::Arc;
@@ -44,6 +44,16 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
                 changes::<insights::reports::Reports>(
                     "/api/insights/reports",
                     "Read and manage saved analytical report definitions.",
+                ),
+            ),
+        )
+        .api_route(
+            "/api/insights/reflection",
+            get_with(
+                reflection,
+                reads::<insights::reflection::Reflection>(
+                    "/api/insights/reflection",
+                    "A period's measured facts with its saved reflection writeup, if current.",
                 ),
             ),
         )
@@ -140,5 +150,54 @@ async fn analysis(
     match input {
         Ok(Json(query)) => run(state, insights::Request::Analysis(query)).await,
         Err(_) => crate::json_result(Err(AppError::usage("invalid analysis request"))),
+    }
+}
+
+/// The period a reflection covers, as the page names it.
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Period {
+    /// Inclusive start, RFC 3339 with an offset.
+    start: String,
+    /// Exclusive end, RFC 3339 with an offset.
+    end: String,
+    /// The IANA time zone local days and hours are counted in.
+    tz: String,
+}
+
+async fn reflection(
+    State(state): State<Arc<Dash>>,
+    input: Result<Query<Period>, axum::extract::rejection::QueryRejection>,
+) -> Response {
+    let Ok(Query(period)) = input else {
+        return crate::json_result(Err(AppError::usage("a reflection needs start, end and tz")));
+    };
+    let request = insights::analysis::Options {
+        action: insights::analysis::Action::Reflection,
+        selection: insights::analysis::Selection {
+            start: Some(period.start),
+            end: Some(period.end),
+            ..insights::analysis::Selection::default()
+        },
+        time_zone: Some(period.tz),
+        ..insights::analysis::Options::reflection()
+    };
+    let answer = core::execute(core::Request {
+        paths: state.paths.clone(),
+        operation: Operation::Analytics(insights::Request::Analysis(insights::analysis::Query {
+            nodes: None,
+            request,
+        })),
+    })
+    .await;
+    match answer {
+        Ok(core::Response::Analytics(insights::Response::Analysis(result))) => match *result {
+            insights::analysis::Result::ReflectionResult(reflection) => {
+                Json(reflection).into_response()
+            }
+            _ => crate::json_result(Err(AppError::internal("unexpected reflection answer"))),
+        },
+        Ok(_) => crate::json_result(Err(AppError::internal("unexpected reflection answer"))),
+        Err(error) => crate::json_result(Err(error)),
     }
 }

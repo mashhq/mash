@@ -23,6 +23,11 @@ pub(super) async fn run(
     query: Query,
 ) -> std::result::Result<Result, AppError> {
     validate(&query.request)?;
+    if query.request.action.reflects() {
+        return super::reflection::run(configuration, query)
+            .await
+            .map(|reflection| Result::ReflectionResult(Box::new(reflection)));
+    }
     let selection = selection(&query.request)?;
     let dataset = super::source(configuration, query.nodes.clone(), Some(selection)).await?;
     let source_revision = dataset.source_revision.clone();
@@ -141,6 +146,14 @@ pub(super) fn selection(
 }
 
 pub(super) fn validate(options: &Options) -> std::result::Result<(), AppError> {
+    if options.action.reflects() {
+        return super::reflection::period(options).map(|_| ());
+    }
+    if options.time_zone.is_some() || options.writeup.is_some() {
+        return Err(AppError::usage(
+            "time_zone and writeup apply only to reflection actions",
+        ));
+    }
     if let Some(timeline) = &options.timeline {
         timeline.validate(options.action)?;
     }

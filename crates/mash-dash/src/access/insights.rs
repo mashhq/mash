@@ -59,5 +59,35 @@ async fn analytics_post_routes_reach_handlers_behind_origin_and_sign_in_checks()
         assert_eq!(body["error"]["message"], message);
     }
     assert!(super::takes_post("/api/insights/interpret"));
+    // The reflection is a read: signed in, on an allowed host, by GET only.
+    let reflection = format!("http://{address}/api/insights/reflection?start=2026-11-01");
+    assert!(!super::takes_post("/api/insights/reflection"));
+    assert_eq!(
+        client.get(&reflection).send().await.unwrap().status(),
+        reqwest::StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        client
+            .get(&reflection)
+            .bearer_auth(TOKEN)
+            .header("Host", "foreign.invalid")
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        reqwest::StatusCode::MISDIRECTED_REQUEST
+    );
+    let response = client
+        .get(&reflection)
+        .bearer_auth(TOKEN)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::BAD_REQUEST);
+    let body: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(
+        body["error"]["message"],
+        "a reflection needs start, end and tz"
+    );
     server.abort();
 }
