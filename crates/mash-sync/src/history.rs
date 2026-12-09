@@ -9,9 +9,9 @@ mod archive;
 mod catalog;
 mod coverage;
 pub use catalog::SearchFact;
+mod earlier;
 mod forget;
 mod head;
-mod hypercore;
 pub use head::{Head, node_identity, now, token};
 mod ingestion;
 mod reading;
@@ -105,6 +105,39 @@ pub(super) fn database(error: sqlx::Error) -> AppError {
     }
 }
 
+/// The writer pool. Each connection advertises this build's schema, which the
+/// migration guards use to fence older pools.
+async fn connect(options: PgConnectOptions) -> Result<PgPool, AppError> {
+    PgPoolOptions::new()
+        .max_connections(12)
+        .acquire_timeout(Duration::from_secs(10))
+        .after_connect(|connection, _| {
+            Box::pin(async move {
+                // This is the build's embedded version, never a value read
+                // from the database.
+                sqlx::query("SELECT set_config('mash.writer_schema',$1,false)")
+                    .bind(schema_version().to_string())
+                    .execute(&mut *connection)
+                    .await?;
+                // SQLx's ledger is unqualified. Keep it in public even
+                // when the login itself is named like the mash schema.
+                sqlx::query("SET search_path = public")
+                    .execute(&mut *connection)
+                    .await?;
+                sqlx::query("SET statement_timeout = '30s'")
+                    .execute(&mut *connection)
+                    .await?;
+                sqlx::query("SET idle_in_transaction_session_timeout = '30s'")
+                    .execute(&mut *connection)
+                    .await?;
+                Ok(())
+            })
+        })
+        .connect_with(options)
+        .await
+        .map_err(database)
+}
+
 async fn migrate(pool: &PgPool, migrations: &sqlx::migrate::Migrator) -> Result<(), AppError> {
     let mut connection = pool.acquire().await.map_err(database)?;
     // This startup-only connection is never reused, including when its future
@@ -143,35 +176,8 @@ impl HistoryStore {
     pub async fn open(url: &str) -> Result<Self, AppError> {
         let options = connection_options(url)?;
         starting::accepting(&options, starting::LIMIT).await?;
-        let pool = PgPoolOptions::new()
-            .max_connections(12)
-            .acquire_timeout(Duration::from_secs(10))
-            .after_connect(|connection, _| {
-                Box::pin(async move {
-                    // This is the build's embedded version, never a value read
-                    // from the database. Migration guards fence older pools.
-                    sqlx::query("SELECT set_config('mash.writer_schema',$1,false)")
-                        .bind(schema_version().to_string())
-                        .execute(&mut *connection)
-                        .await?;
-                    // SQLx's ledger is unqualified. Keep it in public even
-                    // when the login itself is named like the mash schema.
-                    sqlx::query("SET search_path = public")
-                        .execute(&mut *connection)
-                        .await?;
-                    sqlx::query("SET statement_timeout = '30s'")
-                        .execute(&mut *connection)
-                        .await?;
-                    sqlx::query("SET idle_in_transaction_session_timeout = '30s'")
-                        .execute(&mut *connection)
-                        .await?;
-                    Ok(())
-                })
-            })
-            .connect_with(options)
-            .await
-            .map_err(database)?;
-        hypercore::check(&pool).await?;
+        let pool = connect(options).await?;
+        earlier::refuse(&pool).await?;
         migrate(&pool, &MIGRATIONS).await?;
         Ok(Self {
             pool,

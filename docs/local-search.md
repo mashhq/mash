@@ -1,6 +1,6 @@
 # Run the Mash service
 
-The Mash service runs Mash, PostgreSQL with TimescaleDB, Qdrant and the
+The Mash service runs Mash, PostgreSQL, Qdrant and the
 Insights runtime as containers, so the computer needs
 [Docker](https://docs.docker.com/get-started/get-docker/) or Podman with
 Compose. On a new computer [`mash init`](installation.md#start-the-mash-service)
@@ -41,7 +41,10 @@ than 2.21, Mash shows Compose's own output instead.
 
 Run `mash services start` again whenever the service is stopped, and after upgrading
 Mash: it moves the service to the release of the `mash` you run and keeps its
-credentials and history. `mash services stop` stops the containers and keeps
+credentials and history. The upgrade from Mash 0.4 is the exception: 0.5
+starts a new, empty history database and you index again.
+[Upgrade from Mash 0.4](upgrades.md#upgrade-from-mash-04)
+`mash services stop` stops the containers and keeps
 everything else. Mash prefers Docker and uses Podman when Docker is not
 running. With Podman, install a Compose provider as well, such as the
 `docker-compose` plugin or `podman-compose`.

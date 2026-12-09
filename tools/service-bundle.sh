@@ -29,7 +29,7 @@ trap 'rm -rf "$staging"' EXIT
 bundle=$staging/mash-service
 mkdir "$bundle"
 # Everything the service needs at run time, and nothing used only to build.
-for file in compose.yaml server.toml postgres-init.sh timescaledb-init.sql install.sh; do
+for file in compose.yaml server.toml postgres-init.sh install.sh; do
     cp "$source/$file" "$bundle/$file"
 done
 printf '%s\n' "$version" > "$bundle/VERSION"
@@ -38,7 +38,7 @@ cat > "$bundle/README.md" << README
 # Mash service $version
 
 This directory runs the Mash service with Docker Compose: the Mash server,
-PostgreSQL with TimescaleDB, Qdrant and the Insights runtime.
+PostgreSQL, Qdrant and the Insights runtime.
 
     ./install.sh --check    see whether this computer can run it
     ./install.sh            install it, or upgrade to this release

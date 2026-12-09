@@ -5,10 +5,14 @@ restore a separate copy. To save a conversation for reading or sharing, use
 [transcript export](dashboard.md#save-a-transcript).
 
 For a complete service backup, save its PostgreSQL database and Mash service
-state together. The database uses TimescaleDB Hypercore. A database restore
-requires the matching extension and its `timescaledb_pre_restore()` and
-`timescaledb_post_restore()` steps around `pg_restore`. Follow the tested
+state together. The database is ordinary PostgreSQL 17, so `pg_dump` and
+`pg_restore` back it up and restore it without extra steps. Restore into the
+same PostgreSQL major version, and follow the
 [Compose backup and restore procedure](../deployment/compose/README.md#back-up-and-restore-postgresql).
+A database backup made while the service ran Mash 0.4.2 or earlier restores
+only into that release's database image, and Mash 0.5 does not read the
+result. To move 0.4 history into 0.5, use a portable backup:
+[Upgrade from Mash 0.4](upgrades.md#upgrade-from-mash-04).
 
 ## Make a portable backup
 

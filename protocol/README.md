@@ -104,15 +104,20 @@ and delivery sequence together. `Replay` returns the stored receipt for matching
 bytes. Staged messages become canonical through `ingestion/commit.rs` only after
 the source's final count and active scan have been checked.
 
-Migration 18 adds the Hypercore message metadata projection. `finish_chat` in
+Schema 23 (`crates/mash-sync/migrations/23_history.sql`, the build's only
+migration) creates the message metadata projection, the table
+`mash.message_analytics`, as one ordinary PostgreSQL table. Releases through
+0.4.2 kept it in a TimescaleDB hypertable. `finish_chat` in
 `history/writing.rs` populates it after deriving turns and tool activity, through
 the same transaction connection. The projection's chat foreign key cascades
 deletions within that transaction. These writes belong to the existing `Apply`
 action. Projection failure therefore rolls back canonical changes and the
 receipt together. The model's actions and commit assumptions remain unchanged.
-Native columnstore conversion changes physical storage while PostgreSQL retains
-transactional visibility. Disposable database tests cover compressed replacement,
-cascading deletion and failed projection population at this boundary.
+Nothing creates storage for the projection at write time, and it is written
+and read with the transaction's ordinary visibility. The disposable database
+tests in `history/tests/message_analytics.rs` cover replacement, correction,
+forgetting, cascading deletion and failed projection population at this
+boundary.
 
 `NativeTransactionRetry` expands the internal deadlock, outer rollback and
 bounded retry steps within an ingestion call. `SourceIngestion` keeps `Apply`
@@ -143,6 +148,25 @@ early queue pruning and conflicting retries. The focused command
 `agent-test bash protocol/check.sh SourceIngestion` checks the positive case
 and all five expected counterexamples. The negative configurations deliberately
 change the model's contract. They complement the Rust boundary regressions.
+
+Outside the model, each computer's queue state carries a `generation`
+(`GENERATION` in `delivery.rs`). `Queue::open` discards a queue whose stored
+generation differs from the build's, including one written before the field
+existed, which counts as 0: it removes the queued job directories, creates a
+new installation identity with no acknowledgements or checkpoints, and every
+source is then read and uploaded again. `status::instance` and
+`status::inspect` report such a queue as absent. The generation was raised
+for 0.5, whose service starts a new, empty history database that holds none
+of what earlier queues recorded as uploaded. `SourceIngestion` starts from an
+empty queue and an empty server record for its machine, so a discarded queue
+re-enters the model at its initial state. That holds only under an assumption
+the model does not check and the code does not verify: a generation change
+always coincides with a service that has no record of this machine's uploads.
+A build that raised the generation against a service that kept its history
+would upload every source again under a new installation identity, which the
+model does not describe. `a_queue_about_an_earlier_history_database_is_replaced_when_opened`
+in `delivery/tests.rs` checks the discard, the absent status and that a
+queue of the current generation is kept.
 
 ### Rejected source delivery
 

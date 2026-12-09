@@ -21,6 +21,10 @@ pub fn instance(directory: &Path, target: &str) -> Result<Option<String>, AppErr
     };
     let state: State = serde_json::from_slice(&bytes)
         .map_err(|_| AppError::database_data("invalid upload queue state"))?;
+    if state.generation != super::GENERATION {
+        // A queue about an earlier history database is replaced when opened.
+        return Ok(None);
+    }
     if state.target != target {
         return Err(AppError::configuration(
             "upload queue belongs to another server or machine",
@@ -39,6 +43,9 @@ pub fn inspect(directory: &Path) -> Result<Option<Status>, AppError> {
         };
         let state: State = serde_json::from_slice(&before)
             .map_err(|_| AppError::database_data("invalid upload queue state"))?;
+        if state.generation != super::GENERATION {
+            return Ok(None);
+        }
         let mut status = Status {
             pending_commands: 0,
             pending_sources: 0,

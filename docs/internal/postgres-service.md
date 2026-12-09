@@ -7,15 +7,21 @@ protected views and reduced turn-selection cost. The combined implementation has
 passed functional, browser, operational and bounded concurrent-load checks.
 The optimized full workload passes exact results and concurrent-write checks,
 with multi-second tail latency remaining on expensive full-history queries.
-The user has selected PostgreSQL with TimescaleDB for the HTAP deployment.
+On December 6 the user selected PostgreSQL with TimescaleDB for the HTAP
+deployment, and releases 0.4.0 through 0.4.2 shipped that. On December 9
+TimescaleDB was removed: from 0.5.0 the service runs on stock PostgreSQL with
+no extension, in a new database that does not read the earlier one. [The decision](#2026-12-09-timescaledb-removed) records why; the
+TimescaleDB and Hypercore measurements below are kept as the record of the
+design through 0.4.2.
 Production cutover requires the source inventory and rollback procedure below.
 The user's December 5 requirement makes
 database-managed multi-table transactions mandatory.
 
 ## Decision and scope
 
-Mash uses one service-owned PostgreSQL history database with TimescaleDB
-and one derived Qdrant search index. Every client uses the authenticated Mash HTTP API. The
+Mash uses one service-owned PostgreSQL history database and one derived
+Qdrant search index. The database is stock PostgreSQL 17; releases through
+0.4.2 added the TimescaleDB extension for one analytical table. Every client uses the authenticated Mash HTTP API. The
 service can run on loopback for one machine or on another machine for several
 clients. A loopback installation works without external networking after its
 dependencies and any selected models are installed.
@@ -90,7 +96,7 @@ apply to their recorded version, layout and query shapes.
 On December 6, the user chose PostgreSQL with TimescaleDB as the implementation
 direction, prioritizing a manageable deployment alongside analytical performance.
 Remaining slow queries will be profiled and tuned within this architecture.
-TimescaleDB Hypercore 2.32.2 is the pinned implementation. Its hybrid
+TimescaleDB Hypercore 2.32.2 was the pinned implementation through 0.4.2. Its hybrid
 row and columnar storage supports PostgreSQL transactions and mutable compressed data.
 The bounded fixture uses a compact message-metadata projection inside the same
 database. The canonical heap schema stores identities, nullable provider
@@ -525,6 +531,103 @@ together. The physical projection is rebuildable from canonical metadata.
    Update the existing acceptance tasks with per-query median/p95 and remaining
    limitations, then run the stable release gates and complete the storage
    cleanup audit before merge.
+
+<span id="2026-12-09-timescaledb-removed"></span>
+
+### 2026-12-09: TimescaleDB removed
+
+Mash 0.5.0 keeps history in stock PostgreSQL 17 (`postgres:17.12-alpine`,
+pinned by digest in `deployment/compose/compose.yaml`) with no extension. The
+Hypercore sections above, and the later numbered steps that name TimescaleDB,
+describe the design that shipped in 0.4.0 through 0.4.2; their measurements
+are historical and are not rewritten.
+[Issue 205](https://github.com/mashhq/mash/issues/205)
+
+Why:
+
+- **Packaging for a native runtime.** Running the service without containers
+  needs a PostgreSQL that Mash can install on each supported platform. There
+  are no TimescaleDB binaries for macOS that Mash could ship, so the extension
+  tied the service to Linux container images.
+- **Licence conditions.** Hypercore is under the source-available Timescale
+  License, not an open-source licence. Distributing it made Mash carry a
+  `mash-postgres` image, a licence notice and a condition on its users (the
+  database schema may be changed only through Mash). Mash is MIT OR
+  Apache-2.0 again with no such condition.
+- **The measured cost.** On the real 1,638,837-message history at schema 22
+  (2026-12-08, Xenia, one dump restored into each arm, the SQL of that day),
+  the sum of the 130 statement-and-range cell medians was 104.0 s with
+  TimescaleDB, 116.1 s (+12%) with a weekly-partitioned plain table and
+  172.2 s (+66%) with one ordinary table. The heavy questions, whose time
+  goes on sorting, window functions and the tool and chat joins, were within
+  about 10% in every arm; TimescaleDB's lead was in sub-second metadata
+  queries. Almost all of the single table's extra cost was one-day ranges
+  (+18% without them): the generated SQL bounded a range on both `created_at`
+  and `partition_key`, the planner multiplied the two selectivities into an
+  estimate of one row, and chose a join order that took up to 12.1 s.
+  Compression had saved about 6% of the database (0.4 GiB of 6.2 to 6.6
+  GiB), because message text dominates it and was never in the hypertable.
+  Private evidence is under `plain-pg-vs-timescale-20261208`.
+
+  Schema 23 ships the one ordinary table, and `analytics/scope.sql` now
+  bounds a range once per side, on `partition_key`, and excludes undated
+  messages from a bounded range explicitly, which removes that estimate.
+  Re-measured on 2026-12-09 with that change (all three arms rebuilt from
+  one dump and alternated; TimescaleDB ran the unchanged SQL): 94.6 s with
+  TimescaleDB, 106.4 s (+12%) with the single table and 104.8 s with weekly
+  partitions. No cell exceeded 5 s in any arm (slowest 4.2, 4.3 and 4.1 s),
+  the 26 one-day cells took 8.8, 7.2 and 7.5 s, and all 130 cells returned
+  identical rows. The single table trails partitions only around 90-day
+  ranges on the light metadata questions, by 100 to 220 ms a query; on
+  ranges from an hour to three days it was the steadier of the two (no cell
+  over 1 s, where partitions had one at 1.9 s). Under load the two led
+  twice each within run-to-run spread. `analytics/source/selected.sql` and
+  `analytics/provenance.rs` had the same doubled bounds and were changed
+  the same way; those two were not measured.
+
+  The single table was preferred because nothing is created at write time:
+  with weekly partitions a fresh database produced 56 deadlocks (`40P01`)
+  across the database tests run in parallel, and with the single table the
+  same run produced none. Not measured: histories larger than 1.64 million
+  messages, where the 90-day gap should grow.
+  [Native transaction retry](../../protocol/native-transaction-retry.md)
+
+The upgrade is a clean break, chosen by the owner. An in-place conversion
+was built first and worked: a schema-23 migration that rebuilt the hypertable
+as plain tables and dropped the extension, with `mash services start` and
+`install.sh` starting the service once more on the TimescaleDB image so the
+server could migrate, checking the extension was gone, then starting again on
+stock PostgreSQL. It was set aside because it added a two-start upgrade path,
+a second form of a released migration and failure handling for databases
+whose extension could not be dropped, all of it code kept only for 0.4
+installs.
+
+What changed:
+
+- The server creates its schema in one step, a single migration at schema 23,
+  on stock PostgreSQL. A database whose migration ledger records any earlier
+  schema is refused before anything is applied and left unchanged
+  (`crates/mash-sync/src/history/earlier.rs`). The per-step migrations of
+  releases through 0.4.2 are no longer in the build.
+- `mash.message_analytics`, the one former hypertable, is one ordinary
+  PostgreSQL table. The server no longer requires, checks for or uses TimescaleDB, and
+  the reader's check against extension routines and its sparse bloom-index
+  setting are gone. The analytical reader role is still created by
+  `deployment/compose/postgres-init.sh`.
+- `deployment/compose/compose.yaml` mounts new volumes, `history` for
+  PostgreSQL and `search` for Qdrant. The earlier `postgres` and `qdrant`
+  volumes are not mounted, read or deleted; the `mash` and `insights` volumes
+  and `.env` (credentials, port, machine token) are kept.
+- The first `mash services start` after a release through 0.4
+  (`app/core/stack.rs`, `stack/files.rs`) and `install.sh` start the service
+  with an empty history and say so once. Each machine restores its history
+  with `mash index` from the agents' own files. Saved memory, forgotten-chat
+  decisions and chats whose source files are gone cross only through a
+  portable export made with 0.4 and imported into 0.5.
+  [What users see](../upgrades.md#upgrade-from-mash-04)
+- `postgres.Dockerfile`, `timescaledb-init.sql`, `LICENSE-TIMESCALE` and the
+  `mash-postgres` image are gone. A release publishes two images,
+  `mash-server` and `mash-insights`.
 
 ### Completed pg_duckdb feasibility checkpoint
 

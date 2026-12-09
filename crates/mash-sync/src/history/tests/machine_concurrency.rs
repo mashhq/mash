@@ -5,7 +5,7 @@ use mash_silver::{
     enrichment::{Evidence, Timestamps},
     ingestion::{Chat, Command, Receipt, Source, Stamp, Upload},
 };
-use sqlx::{AssertSqlSafe, PgConnection};
+use sqlx::PgConnection;
 use std::panic::AssertUnwindSafe;
 use tokio::task::JoinHandle;
 
@@ -132,11 +132,12 @@ async fn wait_for_gates(pool: &PgPool) {
     .expect("both native commits must reach the post-chat-write barrier");
 }
 
-async fn wait_for_creator(pool: &PgPool, first: &JoinHandle<Result<Receipt, AppError>>) {
+async fn wait_for_first_writer(pool: &PgPool, first: &JoinHandle<Result<Receipt, AppError>>) {
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            // A future implementation may avoid the FK DDL wait entirely.
-            // Otherwise observe the actual lock before releasing the peer.
+            // A writer that must first create storage referencing mash.chats
+            // waits here on its peer's chat write; observe that lock before
+            // releasing the peer. A writer with nothing to create finishes.
             let waiting: bool = sqlx::query_scalar(
                 "SELECT EXISTS(SELECT 1 FROM pg_locks
                  WHERE relation='mash.chats'::regclass
@@ -152,26 +153,10 @@ async fn wait_for_creator(pool: &PgPool, first: &JoinHandle<Result<Receipt, AppE
         }
     })
     .await
-    .expect("first chunk creator must reach its FK lock or finish");
-}
-
-async fn assert_original_chunk_absent(store: &HistoryStore) {
-    let existing: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM timescaledb_information.chunks
-         WHERE hypertable_schema='mash' AND hypertable_name='message_analytics'
-           AND range_start_integer<=1000 AND range_end_integer>1000)",
-    )
-    .fetch_one(&store.pool)
-    .await
-    .unwrap();
-    assert!(
-        !existing,
-        "the two-writer case must create its own new chunk"
-    );
+    .expect("the first writer must reach its chat lock wait or finish");
 }
 
 async fn concurrent_commits(store: &HistoryStore, identities: &[Identity; 2]) {
-    assert_original_chunk_absent(store).await;
     let commits = [
         stage(store, &identities[0]).await,
         stage(store, &identities[1]).await,
@@ -188,14 +173,14 @@ async fn concurrent_commits(store: &HistoryStore, identities: &[Identity; 2]) {
     // native ingestion after both transactions have modified chats, without
     // adding a production hook or changing their transaction boundaries.
     sqlx::raw_sql(
-        "CREATE FUNCTION mash.test_chunk_gate() RETURNS trigger LANGUAGE plpgsql AS $$
+        "CREATE FUNCTION mash.test_commit_gate() RETURNS trigger LANGUAGE plpgsql AS $$
          BEGIN
            PERFORM pg_advisory_xact_lock(CASE NEW.node_id
              WHEN 'first' THEN 81001::bigint ELSE 81002::bigint END);
            RETURN NEW;
          END $$;
-         CREATE TRIGGER test_chunk_gate AFTER INSERT ON mash.chats
-         FOR EACH ROW EXECUTE FUNCTION mash.test_chunk_gate()",
+         CREATE TRIGGER test_commit_gate AFTER INSERT ON mash.chats
+         FOR EACH ROW EXECUTE FUNCTION mash.test_commit_gate()",
     )
     .execute(&store.pool)
     .await
@@ -212,7 +197,7 @@ async fn concurrent_commits(store: &HistoryStore, identities: &[Identity; 2]) {
     let outcome = AssertUnwindSafe(async {
         wait_for_gates(&store.pool).await;
         release(&mut gate, FIRST_GATE).await;
-        wait_for_creator(&store.pool, &tasks[0]).await;
+        wait_for_first_writer(&store.pool, &tasks[0]).await;
         release(&mut gate, SECOND_GATE).await;
     })
     .catch_unwind()
@@ -240,14 +225,14 @@ async fn concurrent_commits(store: &HistoryStore, identities: &[Identity; 2]) {
             .into_iter()
             .map(Result::unwrap),
     ) {
-        let receipt = receipt.expect("independent first-chunk commits must both succeed");
+        let receipt = receipt.expect("independent machine commits must both succeed");
         assert_eq!(receipt.history_revision, 1);
         assert_eq!(store.ingest(identity, commit).await.unwrap(), receipt);
         assert_eq!(
             store.chat_messages(identity, "chat").await.unwrap()[0].content,
             identity.node_id
         );
-        super::hypercore::assert_projection(store, identity).await;
+        super::message_analytics::assert_projection(store, identity).await;
     }
     store.forget(&identities[0], "chat").await.unwrap();
     assert!(
@@ -266,90 +251,45 @@ async fn concurrent_commits(store: &HistoryStore, identities: &[Identity; 2]) {
         1
     );
     for identity in identities {
-        super::hypercore::assert_projection(store, identity).await;
+        super::message_analytics::assert_projection(store, identity).await;
     }
 }
 
-#[tokio::test]
-#[ignore = "requires disposable TimescaleDB with CREATEDB via MASH_TEST_POSTGRES_URL"]
-async fn postgres_hypercore_first_chunk_concurrent_machine_commits_preserve_receipts() {
+/// Ten machines commit together, two more commit through a barrier that
+/// makes each hold its chat write while the other proceeds, and the replay
+/// boundaries are then driven one by one.
+pub(super) async fn scenario(store: &HistoryStore) {
+    let identities = ["first", "second"].map(|node| Identity {
+        group_id: "commit-race".into(),
+        node_id: node.into(),
+        generation: String::new(),
+        dimensions: 384,
+    });
+    for identity in &identities {
+        store.admit(identity).await.unwrap();
+    }
+    crowded::commits(store).await;
+    concurrent_commits(store, &identities).await;
+    retries::assert_retry_boundaries(store).await;
+}
+
+/// Run `body` against the current schema in a database nothing has written.
+pub(super) async fn fresh(body: impl AsyncFnOnce(&HistoryStore)) {
     let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let options = connection_options(&url).unwrap();
-    let admin_options =
-        connection_options(&std::env::var("MASH_TEST_POSTGRES_ADMIN_URL").unwrap_or(url.clone()))
-            .unwrap();
-    let admin = PgPoolOptions::new()
-        .max_connections(1)
-        .connect_with(admin_options.clone())
-        .await
-        .unwrap();
-    let name = format!("mash_chunk_{}", &token().unwrap()[..24]);
-    let owner: String = sqlx::query_scalar("SELECT quote_ident($1)")
-        .bind(options.get_username())
-        .fetch_one(&admin)
-        .await
-        .unwrap();
-    sqlx::query(AssertSqlSafe(format!(
-        "CREATE DATABASE {name} OWNER {owner}"
-    )))
-    .execute(&admin)
-    .await
-    .unwrap();
-    let administrator = PgPoolOptions::new()
-        .max_connections(1)
-        .connect_with(admin_options.database(&name))
-        .await
-        .unwrap();
-    let mut isolated_url = reqwest::Url::parse(&url).unwrap();
-    isolated_url.set_path(&name);
-    let outcome = AssertUnwindSafe(async {
-        super::hypercore_migrations::install(&administrator, options.get_username()).await;
-        let store = HistoryStore::open(isolated_url.as_str()).await.unwrap();
-        let identities = ["first", "second"].map(|node| Identity {
-            group_id: "chunk-race".into(),
-            node_id: node.into(),
-            generation: String::new(),
-            dimensions: 384,
-        });
-        for identity in &identities {
-            store.admit(identity).await.unwrap();
-        }
-        let chunks: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM timescaledb_information.chunks
-             WHERE hypertable_schema='mash' AND hypertable_name='message_analytics'",
-        )
-        .fetch_one(&store.pool)
-        .await
-        .unwrap();
-        assert_eq!(chunks, 0, "fresh database must exercise chunk creation");
-        crowded::commits(&store).await;
-        let result = AssertUnwindSafe(concurrent_commits(&store, &identities))
-            .catch_unwind()
-            .await;
-        let boundaries = if result.is_ok() {
-            AssertUnwindSafe(retries::assert_retry_boundaries(&store))
-                .catch_unwind()
-                .await
-        } else {
-            Ok(())
-        };
+    let admin_url = std::env::var("MASH_TEST_POSTGRES_ADMIN_URL").unwrap_or_else(|_| url.clone());
+    super::scratch::Scratch::run("mash_commits", &url, &admin_url, async |scratch| {
+        let store = HistoryStore::open(&scratch.url).await.unwrap();
+        let outcome = AssertUnwindSafe(body(&store)).catch_unwind().await;
         store.pool.close().await;
-        if let Err(panic) = result {
-            std::panic::resume_unwind(panic);
-        }
-        if let Err(panic) = boundaries {
+        if let Err(panic) = outcome {
             std::panic::resume_unwind(panic);
         }
     })
-    .catch_unwind()
     .await;
-    administrator.close().await;
-    sqlx::query(AssertSqlSafe(format!("DROP DATABASE {name} WITH (FORCE)")))
-        .execute(&admin)
-        .await
-        .unwrap();
-    admin.close().await;
-    if let Err(panic) = outcome {
-        std::panic::resume_unwind(panic);
-    }
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL with CREATEDB via MASH_TEST_POSTGRES_URL"]
+async fn postgres_concurrent_machine_commits_preserve_receipts_and_replay_deadlocks() {
+    fresh(scenario).await;
 }

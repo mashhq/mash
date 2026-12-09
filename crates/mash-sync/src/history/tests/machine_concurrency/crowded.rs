@@ -75,7 +75,7 @@ pub(super) async fn commits(store: &HistoryStore) {
     .unwrap();
     synchronized.expect("all ten transactions must hold their chat writes together");
     for ((identity, command), receipt) in commands.iter().zip(completed.unwrap()) {
-        let receipt = receipt.unwrap().expect("fresh-chunk cohort must finish");
+        let receipt = receipt.unwrap().expect("crowded cohort must finish");
         assert_eq!(receipt.history_revision, 1);
         assert_eq!(store.ingest(identity, command).await.unwrap(), receipt);
         let messages = store.chat_messages(identity, "chat").await.unwrap();
@@ -83,6 +83,6 @@ pub(super) async fn commits(store: &HistoryStore) {
         assert_eq!(messages[0].id, "message");
         assert_eq!(messages[0].content, identity.node_id);
         assert_eq!(messages[0].created_at, Some(604_800_000 * 100));
-        super::super::hypercore::assert_projection(store, identity).await;
+        super::super::message_analytics::assert_projection(store, identity).await;
     }
 }

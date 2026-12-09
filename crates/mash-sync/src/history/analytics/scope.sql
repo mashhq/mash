@@ -29,10 +29,13 @@ WITH mash_query_nodes AS MATERIALIZED (
                         AND ref->>'turn_id'=m.turn_id))
 ), mash_query_selected_messages AS NOT MATERIALIZED (
     SELECT * FROM mash_query_candidate_messages
-    WHERE ($2->'selection'->>'start' IS NULL OR created_at_ms>=($2->'selection'->>'start')::bigint)
-      AND ($2->'selection'->>'end' IS NULL OR created_at_ms<($2->'selection'->>'end')::bigint)
-      AND ($2->'selection'->>'start' IS NULL OR partition_key>=($2->'selection'->>'start')::bigint)
+    -- One bound per side, on the indexed key. Bounding the timestamp as well
+    -- names the same value twice, and the planner multiplies the two
+    -- selectivities into an estimate of one row for a short range. An undated
+    -- message has key 0 and belongs to no range.
+    WHERE ($2->'selection'->>'start' IS NULL OR partition_key>=($2->'selection'->>'start')::bigint)
       AND ($2->'selection'->>'end' IS NULL OR partition_key<($2->'selection'->>'end')::bigint)
+      AND (($2->'selection'->>'start' IS NULL AND $2->'selection'->>'end' IS NULL) OR created_at_ms IS NOT NULL)
 ), mash_query_data_messages AS NOT MATERIALIZED (
     SELECT source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node_id AS node
     FROM mash_query_selected_messages

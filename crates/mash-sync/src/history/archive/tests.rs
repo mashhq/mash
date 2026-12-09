@@ -112,7 +112,7 @@ async fn postgres_archive_round_trip_preserves_canonical_identity_and_memory_rec
         .import_archive(&target, &request, &path)
         .await
         .unwrap();
-    crate::history::tests::hypercore::assert_projection(&store, &target).await;
+    crate::history::tests::message_analytics::assert_projection(&store, &target).await;
     assert_eq!(receipt.instance, target_instance);
     assert_ne!(receipt.instance, original.instance);
     assert_eq!(
@@ -186,7 +186,7 @@ async fn postgres_archive_failed_import_rolls_back_and_rejects_reuse_or_existing
     tokio::fs::write(&bad, bytes).await.unwrap();
     assert!(store.import_archive(&target, &request, &bad).await.is_err());
     assert_eq!(store.counts(&target).await.unwrap().messages, 0);
-    crate::history::tests::hypercore::assert_projection(&store, &target).await;
+    crate::history::tests::message_analytics::assert_projection(&store, &target).await;
     assert!(store.head(&target).await.unwrap().is_none());
     let receipt = store
         .import_archive(&target, &request, &path)
@@ -253,6 +253,6 @@ async fn postgres_archive_concurrent_imports_have_one_atomic_receipt() {
     .await
     .unwrap();
     assert_eq!(receipts, 1);
-    crate::history::tests::hypercore::assert_projection(&store, &target).await;
+    crate::history::tests::message_analytics::assert_projection(&store, &target).await;
     clean(&store, &source).await;
 }

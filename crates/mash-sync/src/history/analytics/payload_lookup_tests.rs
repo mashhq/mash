@@ -2,10 +2,7 @@ use super::{
     Scalar, Selection, SourceQuery, Text,
     tests::{fixture, query},
 };
-use crate::{
-    history::{HistoryStore, tests::hypercore::compress},
-    shared::server::Identity,
-};
+use crate::{history::HistoryStore, shared::server::Identity};
 
 async fn assert_view_privileges(store: &HistoryStore) {
     let protected: bool = sqlx::query_scalar(
@@ -58,7 +55,7 @@ async fn add_tombstoned_payload(store: &HistoryStore, identity: &Identity) {
 }
 
 #[tokio::test]
-#[ignore = "requires disposable TimescaleDB owner and restricted analytics reader URLs"]
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
 async fn postgres_analytics_payload_lookups_preserve_masks_and_missing_rows() {
     let (store, identity) = fixture().await;
     let chat = store.chat(&identity, "chat").await.unwrap().unwrap();
@@ -70,9 +67,6 @@ async fn postgres_analytics_payload_lookups_preserve_masks_and_missing_rows() {
         .await
         .unwrap();
     writer.commit().await.unwrap();
-    let mut connection = store.pool.acquire().await.unwrap();
-    compress(&mut connection, &identity).await;
-    drop(connection);
     let allowed = [identity.node_id.clone()];
     let safe_content =
         crate::history::value::analytical(&crate::redaction::Policy::ON.text(&messages[0].content));
@@ -148,7 +142,7 @@ async fn postgres_analytics_payload_lookups_preserve_masks_and_missing_rows() {
 }
 
 #[tokio::test]
-#[ignore = "requires disposable TimescaleDB owner and restricted analytics reader URLs"]
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
 async fn postgres_analytics_payload_lookups_enforce_scope_before_content_predicates() {
     let (store, identity) = fixture().await;
     assert_view_privileges(&store).await;
@@ -174,9 +168,6 @@ async fn postgres_analytics_payload_lookups_enforce_scope_before_content_predica
         writer.commit().await.unwrap();
     }
     add_tombstoned_payload(&store, &identity).await;
-    let mut connection = store.pool.acquire().await.unwrap();
-    compress(&mut connection, &identity).await;
-    drop(connection);
     let allowed = [identity.node_id.clone()];
     let sql = "SELECT sum(content::integer)::bigint FROM mash_analytics_v1.message_analytics";
     let mut session = store

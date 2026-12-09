@@ -98,6 +98,16 @@ this to another agent.
   machine. Scope primary keys and foreign keys accordingly. Search certification
   must match committed history and search recipes, and the index must remain
   replayable through `mash-server --replay-views`.
+- The history database is stock PostgreSQL. Do not add a PostgreSQL extension
+  or a database image of our own: every system Mash runs on must be able to use
+  PostgreSQL's official builds. Releases through 0.4 kept message analytics in
+  a TimescaleDB hypertable; 0.5 made a clean break. Its schema is created in
+  one step, schema 23 (`crates/mash-sync/migrations/`), which is the first
+  supported baseline: a database that records an earlier schema is refused
+  untouched (`crates/mash-sync/src/history/earlier.rs`), the Compose stack
+  mounts new volumes (`history`, `search`) and leaves the earlier ones alone,
+  and history comes back by indexing again or through export and import. Do
+  not add code that reads or converts a pre-23 database.
 - Model agent history directly as chats, messages, turns, and branch ancestry.
   Turns are derived on the service after every canonical write, never uploaded
   as client-owned canonical records.

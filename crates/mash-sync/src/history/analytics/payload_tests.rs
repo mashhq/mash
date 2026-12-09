@@ -1,5 +1,4 @@
 use super::tests::fixture;
-use sqlx::AssertSqlSafe;
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
@@ -62,49 +61,6 @@ async fn postgres_analytics_compact_metadata_matches_masked_payloads_and_replace
             .await
             .unwrap();
     assert_eq!(remaining, 0);
-}
-
-#[tokio::test]
-#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
-async fn postgres_analytics_metadata_migration_backfill_matches_canonical_writer() {
-    let (store, identity) = fixture().await;
-    let mut transaction = store.write(&identity).await.unwrap();
-    sqlx::query("CREATE TEMP TABLE old_messages ON COMMIT DROP AS SELECT * FROM mash.message_details WHERE group_id=$1")
-        .bind(&identity.group_id).execute(&mut *transaction).await.unwrap();
-    sqlx::query("UPDATE old_messages SET display_projection='é␀🙂',display_tools='{\"model\":{\"observed\":\"recorded\",\"requested\":\"requested\"}}'")
-        .execute(&mut *transaction).await.unwrap();
-    sqlx::query("CREATE TEMP TABLE compact_messages (LIKE mash.messages) ON COMMIT DROP")
-        .execute(&mut *transaction)
-        .await
-        .unwrap();
-    let migration = include_str!("../../../migrations/17_message_payloads.sql");
-    let backfill = migration
-        .split("INSERT INTO mash.message_metadata")
-        .nth(1)
-        .unwrap()
-        .split(';')
-        .next()
-        .unwrap();
-    let statement = format!(
-        "INSERT INTO compact_messages{}",
-        backfill.replace("FROM mash.messages", "FROM old_messages")
-    );
-    sqlx::query(AssertSqlSafe(statement))
-        .execute(&mut *transaction)
-        .await
-        .unwrap();
-    let rows: Vec<(i64, bool, String, String)> = sqlx::query_as(
-        "SELECT dialogue_characters,has_dialogue,model_id,requested_model_id FROM compact_messages",
-    )
-    .fetch_all(&mut *transaction)
-    .await
-    .unwrap();
-    assert_eq!(
-        rows,
-        vec![(3, true, "recorded".into(), "requested".into()); 3]
-    );
-    transaction.rollback().await.unwrap();
-    store.retire(&identity).await.unwrap();
 }
 
 #[tokio::test]

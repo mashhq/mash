@@ -129,24 +129,11 @@ impl Databases {
         let nonce = hex::encode(nonce);
         let postgres = Container::start(
             format!("mash-restart-pg-{nonce}"),
-            "timescale/timescaledb:2.32.2-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc",
+            "postgres:17.12-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0",
             "type=volume,dst=/var/lib/postgresql/data",
             &["127.0.0.1::5432"],
-            &[
-                "POSTGRES_PASSWORD=mash-restart-only",
-                "POSTGRES_DB=mash",
-                "TIMESCALEDB_TELEMETRY=off",
-                "NO_TS_TUNE=true",
-            ],
-            &[
-                "postgres",
-                "-c",
-                "shared_buffers=64MB",
-                "-c",
-                "max_worker_processes=16",
-                "-c",
-                "timescaledb.max_background_workers=4",
-            ],
+            &["POSTGRES_PASSWORD=mash-restart-only", "POSTGRES_DB=mash"],
+            &["postgres", "-c", "shared_buffers=64MB"],
         );
         let qdrant = Container::start(
             format!("mash-restart-qdrant-{nonce}"),
@@ -158,11 +145,8 @@ impl Databases {
         );
         let databases = Self { postgres, qdrant };
         databases.ready().await;
+        // What deployment/compose/postgres-init.sh does for the stack's volume.
         databases.sql("CREATE ROLE mash_analytics_reader LOGIN PASSWORD 'mash-reader-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; GRANT mash_analytics_reader TO postgres WITH INHERIT TRUE, SET FALSE;");
-        databases.sql(include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../deployment/compose/timescaledb-init.sql"
-        )));
         databases
     }
 
@@ -202,46 +186,24 @@ impl Databases {
         result
     }
 
-    fn compress_history(&self, allow_empty: bool) {
-        let statement = format!(
-            "DO $fixture$
-             DECLARE expected bigint; actual bigint; converted integer := 0; chunk regclass;
-             BEGIN
-                 SELECT count(*) INTO expected FROM mash.messages;
-                 SELECT count(*) INTO actual FROM mash.message_analytics;
-                 IF actual<>expected OR (expected=0 AND NOT {allow_empty}) THEN
-                     RAISE EXCEPTION 'columnstore fixture rows differ: canonical %, analytical %', expected, actual;
-                 END IF;
-                 FOR chunk IN SELECT DISTINCT tableoid::regclass FROM mash.message_analytics LOOP
-                     CALL public.convert_to_columnstore(chunk,if_not_columnstore=>true);
-                     converted := converted+1;
-                 END LOOP;
-                 IF expected>0 AND (converted=0 OR converted>(
-                     SELECT count(*) FROM timescaledb_information.chunks
-                     WHERE hypertable_schema='mash' AND hypertable_name='message_analytics'
-                       AND is_compressed)) THEN
-                     RAISE EXCEPTION 'populated analytical chunks were not compressed';
-                 END IF;
-                 RAISE NOTICE 'columnstore fixture has % rows across % populated chunks', actual, converted;
-             END $fixture$;"
-        );
-        let result = self.sql(&statement);
-        eprintln!("{}", String::from_utf8_lossy(&result.stderr).trim());
-    }
-
-    fn assert_compressed_history(&self, allow_empty: bool) {
+    /// Every canonical message has its analytical copy, column for column.
+    /// History is present unless the caller has just forgotten all of it.
+    fn assert_analytical_history(&self, allow_empty: bool) {
         self.sql(&format!(
             "DO $fixture$
-             DECLARE expected bigint; actual bigint; compressed bigint;
+             DECLARE expected bigint; differences bigint;
              BEGIN
                  SELECT count(*) INTO expected FROM mash.messages;
-                 SELECT count(*) INTO actual FROM mash.message_analytics;
-                 SELECT count(*) INTO compressed FROM timescaledb_information.chunks
-                 WHERE hypertable_schema='mash' AND hypertable_name='message_analytics'
-                   AND is_compressed;
-                 IF actual<>expected OR (expected=0 AND NOT {allow_empty})
-                    OR (actual>0 AND compressed=0) THEN
-                     RAISE EXCEPTION 'columnstore recovery differs: canonical %, analytical %, compressed chunks %', expected, actual, compressed;
+                 WITH canonical AS (
+                     SELECT to_jsonb(m) AS row FROM mash.messages m
+                 ), analytical AS (
+                     SELECT to_jsonb(m)-'partition_key' AS row FROM mash.message_analytics m
+                 ) SELECT count(*) INTO differences FROM (
+                     (SELECT * FROM canonical EXCEPT ALL SELECT * FROM analytical)
+                     UNION ALL (SELECT * FROM analytical EXCEPT ALL SELECT * FROM canonical)
+                 ) difference;
+                 IF differences<>0 OR (expected=0 AND NOT {allow_empty}) THEN
+                     RAISE EXCEPTION 'analytical history differs: % canonical rows, % differences', expected, differences;
                  END IF;
              END $fixture$;"
         ));
@@ -281,12 +243,12 @@ impl Databases {
 
     pub(super) async fn restart(&self, crash: bool) {
         // The last crash follows forgetting all history. Earlier restarts
-        // exercise compressed rows that the API verified before stopping.
-        self.compress_history(crash);
+        // carry rows that the API verified before stopping.
+        self.assert_analytical_history(crash);
         self.postgres.restart(crash);
         self.qdrant.restart(crash);
         self.ready().await;
-        self.assert_compressed_history(crash);
+        self.assert_analytical_history(crash);
     }
 
     pub(super) async fn lose_views(&self, group: &str) {

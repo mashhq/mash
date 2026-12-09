@@ -325,11 +325,8 @@ jobs:
           docker build "${labels[@]}" --tag "$registry/mash-insights:$version-$ARCH" \
             --file deployment/compose/insights.Dockerfile --build-context insights=insights \
             deployment/compose
-          docker build "${labels[@]}" --tag "$registry/mash-postgres:$version-$ARCH" \
-            --file deployment/compose/postgres.Dockerfile deployment/compose
           docker push "$registry/mash-server:$version-$ARCH"
           docker push "$registry/mash-insights:$version-$ARCH"
-          docker push "$registry/mash-postgres:$version-$ARCH"
 
   image-manifests:
     needs: images
@@ -344,7 +341,7 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          for image in mash-server mash-insights mash-postgres; do
+          for image in mash-server mash-insights; do
             docker buildx imagetools create --tag "$registry/$image:$version" \
               "$registry/$image:$version-amd64" "$registry/$image:$version-arm64"
             docker buildx imagetools inspect "$registry/$image:$version"

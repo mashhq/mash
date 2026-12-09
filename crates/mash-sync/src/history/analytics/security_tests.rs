@@ -13,11 +13,8 @@ async fn assert_forbidden_sql(store: &HistoryStore, group: &str, nodes: &[String
     for sql in [
         "SELECT content FROM mash.messages",
         "SELECT * FROM mash.message_analytics",
-        "SELECT mash.analytics_now()",
-        "SELECT public.show_chunks('mash.message_analytics'::regclass)",
-        "SELECT public.timescaledb_pre_restore()",
-        "SELECT _timescaledb_functions.bloom1_hash('untrusted'::text)",
-        "SELECT _timescaledb_functions.bloom1_contains_any_hashes(NULL,ARRAY[1::bigint])",
+        "SELECT * FROM mash.authorized_message_analytics",
+        "SELECT * FROM mash.message_payloads",
         "SELECT * FROM mash.analytics_context",
         "SELECT * FROM mash.analytics_identity",
         "UPDATE mash.analytics_context SET nodes=ARRAY['analytics']",
@@ -248,4 +245,59 @@ async fn postgres_analytics_concurrent_sessions_keep_independent_authorization()
     second.finish().await.unwrap();
     store.retire(&identity).await.unwrap();
     other.retire(&other_identity).await.unwrap();
+}
+
+/// The reader login opens against a new schema, and any grant beyond its
+/// contract stops the start with the remedy.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL admin, owner and restricted analytics reader URLs"]
+async fn postgres_analytics_reader_with_a_grant_beyond_its_contract_is_refused_with_the_remedy() {
+    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
+    let admin = std::env::var("MASH_TEST_POSTGRES_ADMIN_URL").unwrap_or_else(|_| url.clone());
+    crate::history::tests::scratch::Scratch::run("mash_reader", &url, &admin, async |scratch| {
+        let reader_url = scratch.reader_url();
+        for (change, restore) in [
+            ("SELECT 1", "SELECT 1"),
+            (
+                "GRANT USAGE ON SCHEMA mash TO mash_analytics_reader",
+                "REVOKE USAGE ON SCHEMA mash FROM mash_analytics_reader",
+            ),
+            (
+                "GRANT CREATE ON SCHEMA mash_analytics_v1 TO mash_analytics_reader",
+                "REVOKE CREATE ON SCHEMA mash_analytics_v1 FROM mash_analytics_reader",
+            ),
+        ] {
+            // The first round only creates the schema the grants name.
+            let history = HistoryStore::open_with_analytics(&scratch.url, &reader_url)
+                .await
+                .unwrap();
+            history.analytics_pool.as_ref().unwrap().close().await;
+            history.pool.close().await;
+            sqlx::query(change)
+                .execute(&scratch.administrator)
+                .await
+                .unwrap();
+            let outcome = HistoryStore::open_with_analytics(&scratch.url, &reader_url).await;
+            if change == restore {
+                let history = outcome.unwrap();
+                history.analytics_pool.as_ref().unwrap().close().await;
+                history.pool.close().await;
+            } else {
+                let error = outcome.err().unwrap();
+                assert!(
+                    error.error.message.contains("restricted reader contract")
+                        && error
+                            .error
+                            .message
+                            .contains("deployment/compose/postgres-init.sh"),
+                    "{error:?}"
+                );
+            }
+            sqlx::query(restore)
+                .execute(&scratch.administrator)
+                .await
+                .unwrap();
+        }
+    })
+    .await;
 }

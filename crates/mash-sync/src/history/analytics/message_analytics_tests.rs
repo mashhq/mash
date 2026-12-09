@@ -2,18 +2,15 @@ use super::{
     QueryScope, SCOPE, TOOLS, output,
     tests::{fixture, query},
 };
-use crate::history::tests::hypercore::compress;
+use crate::{history::HistoryStore, shared::server::Identity};
 use sqlx::{AssertSqlSafe, Executor, SqlSafeStr, Statement, postgres::PgTypeInfo, types::Json};
 
 #[tokio::test]
-#[ignore = "requires disposable TimescaleDB owner and restricted analytics reader URLs"]
-async fn postgres_hypercore_compressed_queries_preserve_heap_results_and_types() {
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
+async fn postgres_message_analytics_queries_preserve_canonical_results_and_types() {
     let (store, identity) = fixture().await;
-    let mut connection = store.pool.acquire().await.unwrap();
-    compress(&mut connection, &identity).await;
-    drop(connection);
     let nodes = [identity.node_id.clone()];
-    let heap_scope = SCOPE.replace(
+    let canonical_scope = SCOPE.replace(
         "SELECT m.* FROM mash_analytics_v1.message_analytics m",
         "SELECT m.*,coalesce(m.created_at_ms,0) AS partition_key FROM mash_analytics_v1.messages m",
     );
@@ -52,8 +49,10 @@ async fn postgres_hypercore_compressed_queries_preserve_heap_results_and_types()
                 .analytics_session(&identity.group_id, &nodes, 10_000)
                 .await
                 .unwrap();
-            let expected_sql =
-                format!("{heap_scope}{TOOLS} SELECT * FROM ({}) answer", checked.sql);
+            let expected_sql = format!(
+                "{canonical_scope}{TOOLS} SELECT * FROM ({}) answer",
+                checked.sql
+            );
             let statement = session
                 .connection()
                 .prepare_with(
@@ -95,9 +94,8 @@ async fn postgres_hypercore_compressed_queries_preserve_heap_results_and_types()
     store.retire(&identity).await.unwrap();
 }
 
-#[tokio::test]
-#[ignore = "requires disposable TimescaleDB owner and restricted analytics reader URLs"]
-async fn postgres_hypercore_protected_partition_bounds_prune_compressed_chunks() {
+/// One chat with a message in each of twelve consecutive weeks.
+pub(in crate::history) async fn twelve_weeks() -> (HistoryStore, Identity) {
     let (store, identity) = fixture().await;
     let chat = store.chat(&identity, "chat").await.unwrap().unwrap();
     let template = store.chat_messages(&identity, "chat").await.unwrap()[0].clone();
@@ -115,29 +113,47 @@ async fn postgres_hypercore_protected_partition_bounds_prune_compressed_chunks()
         .await
         .unwrap();
     transaction.commit().await.unwrap();
-    let mut connection = store.pool.acquire().await.unwrap();
-    compress(&mut connection, &identity).await;
-    drop(connection);
+    (store, identity)
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
+async fn postgres_message_analytics_date_bounds_select_weeks_without_reading_payloads() {
+    let (store, identity) = twelve_weeks().await;
     let nodes = [identity.node_id.clone()];
-    let mut scans = Vec::new();
-    for selection in [
-        None,
-        Some(QueryScope {
-            start: Some(3 * 604_800_000),
-            end: Some(4 * 604_800_000),
-            ..Default::default()
-        }),
+    for (selection, expected) in [
+        (None, 12),
+        (
+            Some(QueryScope {
+                start: Some(3 * 604_800_000),
+                end: Some(4 * 604_800_000),
+                ..Default::default()
+            }),
+            1,
+        ),
+        (
+            Some(QueryScope {
+                start: Some(3 * 604_800_000 + 1),
+                end: Some(5 * 604_800_000 + 1),
+                ..Default::default()
+            }),
+            2,
+        ),
+        (
+            Some(QueryScope {
+                start: Some(11 * 604_800_000 + 2),
+                ..Default::default()
+            }),
+            0,
+        ),
     ] {
         let mut request = query("SELECT count(*) AS messages FROM messages");
         request.selection.clone_from(&selection);
         let actual = store.analyze(&identity, &nodes, &request).await.unwrap();
         assert_eq!(
             actual.rows,
-            vec![vec![super::Scalar::Integer(if selection.is_some() {
-                1
-            } else {
-                12
-            })]]
+            vec![vec![super::Scalar::Integer(expected)]],
+            "{selection:?}"
         );
         let context = serde_json::json!({"nodes": nodes, "selection": selection});
         let mut session = store
@@ -147,41 +163,25 @@ async fn postgres_hypercore_protected_partition_bounds_prune_compressed_chunks()
         let sql = format!(
             "EXPLAIN {SCOPE} SELECT row_to_json(answer)::text FROM (SELECT count(*) FROM mash_query_data_messages) answer"
         );
-        let bloom: String =
-            sqlx::query_scalar("SELECT current_setting('timescaledb.enable_sparse_index_bloom')")
-                .fetch_one(session.connection())
-                .await
-                .unwrap();
-        assert_eq!(bloom, "off");
         let lines: Vec<String> = sqlx::query_scalar(AssertSqlSafe(sql))
             .bind(&identity.group_id)
             .bind(Json(&context))
             .fetch_all(session.connection())
             .await
             .unwrap();
-        assert!(!lines.iter().any(|line| line.contains("bloom1_")));
+        // Counting messages reads the analytical copy alone.
+        assert!(lines.iter().any(|line| line.contains("message_analytics")));
         assert!(!lines.iter().any(|line| line.contains("message_payloads")));
-        scans.push(
-            lines
-                .iter()
-                .filter(|line| line.contains("Custom Scan (ColumnarScan)"))
-                .count(),
-        );
         session.finish().await.unwrap();
     }
-    assert!(scans[0] >= 12, "unbounded plan scans {scans:?}");
-    assert_eq!(scans[1], 1, "bounded plan scans {scans:?}");
     store.retire(&identity).await.unwrap();
 }
 
 #[tokio::test]
-#[ignore = "requires disposable TimescaleDB owner and restricted analytics reader URLs"]
-async fn postgres_hypercore_repeatable_reader_preserves_atomic_replacement() {
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
+async fn postgres_message_analytics_repeatable_reader_preserves_atomic_replacement() {
     let (store, identity) = fixture().await;
     let nodes = [identity.node_id.clone()];
-    let mut connection = store.pool.acquire().await.unwrap();
-    compress(&mut connection, &identity).await;
-    drop(connection);
     let mut reader = store
         .analytics_session(&identity.group_id, &nodes, 10_000)
         .await
@@ -223,8 +223,8 @@ async fn postgres_hypercore_repeatable_reader_preserves_atomic_replacement() {
 }
 
 #[tokio::test]
-#[ignore = "requires disposable TimescaleDB owner and restricted analytics reader URLs"]
-async fn postgres_hypercore_nullable_date_pruning_preserves_source_warning_counts() {
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
+async fn postgres_message_analytics_nullable_date_bounds_preserve_source_warning_counts() {
     let (store, identity) = fixture().await;
     let chat = store.chat(&identity, "chat").await.unwrap().unwrap();
     let mut messages = store.chat_messages(&identity, "chat").await.unwrap();
@@ -240,9 +240,6 @@ async fn postgres_hypercore_nullable_date_pruning_preserves_source_warning_count
         .await
         .unwrap();
     transaction.commit().await.unwrap();
-    let mut connection = store.pool.acquire().await.unwrap();
-    compress(&mut connection, &identity).await;
-    drop(connection);
     let nodes = [identity.node_id.clone()];
     for (start, end) in [
         (Some(2500), None),

@@ -6,7 +6,10 @@ service state before changing binaries or database versions.
 
 - **Coming from Mash 0.3 or earlier?** [Upgrade from Mash 0.3](#upgrade-from-mash-03).
   Mash now keeps history in a service, so that upgrade has its own steps.
-- **Already on 0.4?** Follow the steps below.
+- **Coming from Mash 0.4?** [Upgrade from Mash 0.4](#upgrade-from-mash-04).
+  Mash 0.5 starts a new history database, so you index again, and saved
+  memory crosses only through a backup you make before upgrading.
+- **Already on 0.5?** Follow the steps below.
 
 ## Upgrade an existing installation
 
@@ -121,11 +124,11 @@ Keep PostgreSQL major-version upgrades separate from a Mash binary update.
 Back up its persistent volume and follow PostgreSQL's supported migration
 procedure for the chosen versions.
 
-The service also requires TimescaleDB 2.32.2 or newer. The Compose stack pins
-a tested extension image. Database administrators install or upgrade the
-extension before starting Mash, then reapply its restricted-reader permissions.
-Mash startup checks this dependency before applying its schema migrations.
-Follow the [Compose database upgrade procedure](../deployment/compose/README.md#data-and-maintenance)
+The service needs PostgreSQL 17 and no extension. The Compose stack pins a
+tested PostgreSQL image by digest. Mash 0.4 used TimescaleDB as well, and
+0.5 does not read a database that 0.4 created:
+[Upgrade from Mash 0.4](#upgrade-from-mash-04). Follow the
+[Compose maintenance notes](../deployment/compose/README.md#data-and-maintenance)
 when changing an existing deployment.
 
 <span id="upgrade-a-shared-index"></span>
@@ -153,14 +156,152 @@ the whole deployment.
 
 [Import into an unused service machine identity](backup.md#restore-without-replacing-your-current-history).
 
+## Upgrade from Mash 0.4
+
+Mash 0.5 keeps history in a new PostgreSQL database and does not read the one
+Mash 0.4 used, which was PostgreSQL with the TimescaleDB extension. After
+upgrading, the service starts with an empty history, and you index your
+agents' histories again:
+
+```sh
+mash services start
+mash index
+```
+
+No flag is needed. Each computer keeps a record of what it has uploaded, and
+0.5 discards the record it kept for the 0.4 service the first time it indexes,
+so every history is read and uploaded again.
+
+What you keep and what you do not:
+
+- **Kept as they are:** the service's credentials, its port and address, this
+  computer's token, your Mash configuration, and your agents' own history
+  files, which Mash only ever reads.
+- **Rebuilt by `mash index`:** every chat Mash can still read from those
+  files, and the search data for them.
+- **Not rebuilt by indexing:** saved memory, your decisions to forget chats,
+  and chats whose files the agent has since deleted. To keep these,
+  [carry them across with a portable backup](#carry-saved-memory-and-forgotten-chats-across).
+- **Left untouched:** the 0.4 history itself. It stays in its own Docker or
+  Podman volumes, which 0.5 neither reads nor deletes, until you
+  [remove it](#remove-the-04-history).
+
+Upgrade the service and every computer that uses it together: the service and
+its clients must run the same release.
+
+### Upgrade and index again
+
+1. If you want saved memory, forgotten chats or chats whose files are gone,
+   export each machine with 0.4 before going further:
+   [carry them across](#carry-saved-memory-and-forgotten-chats-across).
+2. [Install the new version](#install-the-new-version) of `mash`, then start
+   the service. `mash init` does the same when it starts the service.
+
+   ```sh
+   mash services start
+   ```
+
+   The first start on 0.5 downloads the PostgreSQL image (about 120 MB) and
+   says, once, that this release keeps history in a new PostgreSQL database
+   which starts empty, and that the earlier history is untouched in its own
+   volumes.
+
+3. Index, then search for something you remember. The first index reads all
+   the history in your configured range again, so allow as long as your first
+   index with 0.4 took.
+
+   ```sh
+   mash index
+   mash status
+   mash search 'a word you remember' --intent exact-mention
+   ```
+
+When several computers share one service, upgrade the service, then upgrade
+`mash` and run `mash index` on every computer: each one uploads its own
+histories again.
+
+### Carry saved memory and forgotten chats across
+
+A portable backup holds everything a machine's history has, including saved
+memory, forgotten chats and chats whose agent files are gone. Make it with
+0.4, while the service still runs 0.4, once on each machine:
+
+```sh
+mash --version
+mash export "/absolute/path/to/mash-0.4-history"
+```
+
+Then upgrade and start the service as above, and import **before the first
+`mash index`**: an import needs a machine with no history yet.
+
+```sh
+mash services start
+mash import "/absolute/path/to/mash-0.4-history"
+mash index
+```
+
+`mash index` afterwards checks the imported history against your agents'
+files and adds anything newer. Keep the backup private, and delete it when
+you are satisfied: it contains your chats in full.
+[Back up and restore your history](backup.md)
+
+If you have already upgraded, the 0.4 history is still there. Stop the
+service, install Mash 0.4.2 again, and run its `mash services start`, which
+starts the service on the earlier volumes; export, then upgrade again and
+import as above. If the 0.5 service has been indexed in the meantime, import
+into [a new machine identity](backup.md#restore-without-replacing-your-current-history)
+instead.
+
+### Remove the 0.4 history
+
+The earlier release's history is in two volumes named `postgres` and `qdrant`
+in the service's Compose project, which Docker and Podman list as
+`mash_postgres` and `mash_qdrant`, and its database image is
+`mash-postgres`. Nothing uses them after the upgrade. Removing them **deletes
+the 0.4 history for good**, including any saved memory and forgotten-chat
+decisions you did not export, so do it only when 0.5 has what you need.
+
+```sh
+docker volume ls --filter name=mash_
+docker volume rm mash_postgres mash_qdrant
+docker image ls | grep mash-postgres
+docker image rm ghcr.io/mashhq/mash-postgres:0.4.2
+```
+
+With Podman, use `podman volume rm` and `podman image rm`. Do not remove
+`mash_history`, `mash_search`, `mash_mash` or `mash_insights`: those are the
+0.5 service's history, search data, service state and saved Insights reports.
+
+### A server you installed with `install.sh`
+
+Unpack the 0.5 bundle over the same directory and run `./install.sh`, as for
+any [bundle upgrade](../deployment/compose/README.md#install-from-a-release).
+It keeps `.env`, starts the service on a new, empty database, and says so.
+Then every computer runs `mash index` again, or imports its backup first. The
+earlier volumes carry the Compose project's name as their prefix, `mash`
+unless you changed it; `docker volume ls` shows them.
+[Compose notes for this upgrade](../deployment/compose/README.md#upgrade-from-04)
+
+### A PostgreSQL that Mash's Compose files do not manage
+
+The 0.5 server refuses a database that 0.4 created and leaves it unchanged:
+it stops at startup saying the history database was created by Mash 0.4 or
+earlier, which this release does not read. Create a new, empty database on
+PostgreSQL 17 and point the server at it. It needs no extension, only the
+[analytics reader login](../deployment/compose/README.md#build-from-source)
+that the stack's `postgres-init.sh` creates. Then index again, or import a
+backup first, as above. Drop the old database when you no longer need it.
+
 <span id="replace-an-index-that-cannot-be-upgraded"></span>
 
 ## Upgrade from Mash 0.3
 
 Mash 0.3 and earlier kept your history in a file on each computer,
-`~/.mash/mash.sqlite3`, and ran its own search service. Mash 0.4 keeps
-history in the [Mash service](local-search.md), which runs in Docker or
-Podman containers, and does not read that file. Move each computer over once.
+`~/.mash/mash.sqlite3`, and ran its own search service. Mash 0.4 and later
+keep history in the [Mash service](local-search.md), which runs in Docker or
+Podman containers, and do not read that file. Move each computer over once.
+These steps install the current release directly; the service they start is
+new, so the [upgrade from 0.4](#upgrade-from-mash-04) does not apply.
 
 1. With the old version still installed, remove its search service. Add
    `--delete-storage` to delete its search data as well.
