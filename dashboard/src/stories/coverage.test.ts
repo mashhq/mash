@@ -58,6 +58,16 @@ const blocks = [
   "ServerHelp",
   "UsageFilters",
   "UsageEvidence",
+  "ReflectionEvidence",
+  "ReflectionFooter",
+  "ReflectionNumbers",
+  "ReflectionObservations",
+  "ReflectionPeriod",
+  "ReflectionQuestions",
+  "ReflectionSuggestion",
+  "ReflectionTopics",
+  "ReflectionView",
+  "ReflectionWrite",
 ];
 
 /** Composed pieces, whose stories live under src/stories/composed. */

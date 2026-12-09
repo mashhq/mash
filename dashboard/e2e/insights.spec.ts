@@ -194,7 +194,7 @@ test("offers server connection recovery when Insights is unavailable", async ({ 
       },
     }),
   );
-  await page.goto("/#/insights");
+  await page.goto("/#/insights?tab=overview");
   await expect(page.getByRole("heading", { name: "Insights is unavailable" })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Check your Mash server connection" }),
@@ -218,7 +218,7 @@ test("Vega-Lite six renders without eval and keeps SVG evidence identities on ph
   });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/#/insights");
+  await page.goto("/#/insights?tab=overview");
   const bars = page.locator(".chart svg .mark-rect.role-mark path");
   await expect(bars).toHaveCount(4);
   await bars.first().click();
@@ -232,7 +232,7 @@ test("Vega-Lite six renders without eval and keeps SVG evidence identities on ph
 
 test("shows a chart, traces evidence and saves an inspectable rolling report", async ({ page }) => {
   await fixture(page);
-  await page.goto("/#/insights");
+  await page.goto("/#/insights?tab=overview");
   await expect(page.getByRole("img", { name: "Conversations by week" })).toBeVisible();
   await expect(page.getByText(/Mashlytics|Powered by/i)).toHaveCount(0);
   await page.getByText("Inspect chart values", { exact: true }).click();
@@ -279,7 +279,7 @@ for (const kind of ["pie", "donut", "histogram", "horizontal"] as const) {
         },
       }),
     );
-    await page.goto("/#/insights");
+    await page.goto("/#/insights?tab=overview");
     const chart = page.getByRole("img", { name: result.visualization.title });
     await expect(chart.locator("svg")).toBeVisible();
     await expect(chart.locator('[role="graphics-symbol"]').first()).toBeVisible();
@@ -328,7 +328,7 @@ test("SQL errors remain actionable and bound parameters reach the query", async 
 
 test("source changes clear the displayed result until an explicit refresh", async ({ page }) => {
   await fixture(page);
-  await page.goto("/#/insights");
+  await page.goto("/#/insights?tab=overview");
   await expect(page.getByRole("img", { name: "Conversations by week" })).toBeVisible();
   await page.evaluate(() => {
     const changed = Reflect.get(window, "insightHistoryChanged");
@@ -352,7 +352,7 @@ test("phone layout exports charts under the dashboard image security policy", as
       headers: { ...response.headers(), "content-security-policy": "img-src 'self' data:" },
     });
   });
-  await page.goto("/#/insights");
+  await page.goto("/#/insights?tab=overview");
   await expect(page.getByRole("img", { name: "Conversations by week" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   for (const format of ["SVG", "CSV", "PNG"]) {
@@ -382,7 +382,7 @@ test("chart image failures produce an actionable export error", async ({ page })
       headers: { ...response.headers(), "content-security-policy": "img-src 'none'" },
     });
   });
-  await page.goto("/#/insights");
+  await page.goto("/#/insights?tab=overview");
   await page.getByRole("img", { name: "Conversations by week" }).waitFor();
   await page.getByRole("button", { name: "PNG", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText(
