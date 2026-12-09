@@ -36,9 +36,9 @@ What the service needs depends on the computer:
   `wsl --install` in an administrator PowerShell and restart when Windows
   asks; Mash does not do this step for you.
 
-The service without containers has been run end to end on Linux x86-64, and
-not yet on Linux arm64 or macOS. The container service has been run on Linux
-and macOS and has not yet been run on Windows.
+The service without containers has been run end to end on Linux x86-64 and
+on an Apple-silicon Mac, and not yet on Linux arm64. The container service
+has been run on Linux and macOS and has not yet been run on Windows.
 
 ```text
 Starting the Mash service 0.5.0 on this computer, without containers. The first start downloads PostgreSQL and Qdrant, about 140 MB on Linux and 120 MB on macOS; they take about 370 MB on Linux and 340 MB on macOS on disk.

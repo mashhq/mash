@@ -53,7 +53,7 @@ mash insights install
 ```
 
 ```text
-Installing the Mash Insights runtime 0.5.0 for the Mash service on this computer. A first install downloads Python and the analysis libraries, about 230 MB on Linux and 170 MB on macOS; they take about 0.7 GB on disk.
+Installing the Mash Insights runtime 0.5.0 for the Mash service on this computer. A first install downloads Python and the analysis libraries, about 230 MB on Linux and 170 MB on macOS; they take about 0.7 GB on Linux and 0.5 GB on macOS on disk.
 [1/5] The service here runs without containers (0:00)
 [2/5] Downloaded uv 0.13.13, 20 MB (0:01)
 [3/5] Installed Python 3.12 and the analysis libraries, 653 MB (0:05)
@@ -74,10 +74,11 @@ The install:
    runtime as a fourth program beside PostgreSQL, Qdrant and the server.
 
 It downloads about 230 MB on Linux and 170 MB on macOS and takes about 0.7 GB
-on disk, measured on Linux x86-64 and computed from the published packages
-for the others. On that Linux machine the install took 8 seconds with a fast
-connection; allow a few minutes on a slower one. It has not yet been run on
-Linux arm64 or macOS.
+on disk on Linux and 0.5 GB on macOS. The disk figures were measured on Linux
+x86-64 and an Apple-silicon Mac; the download figures were measured on Linux
+x86-64 and computed from the published packages for the others. The install
+took 8 seconds on that Linux machine and 13 on the Mac with a fast connection;
+allow a few minutes on a slower one. It has not yet been run on Linux arm64.
 
 The install never uses or changes a Python or `uv` that you have: it reads no
 `uv` configuration of yours, keeps no download cache and puts nothing on

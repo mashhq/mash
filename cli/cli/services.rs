@@ -44,7 +44,7 @@ pub(super) enum InsightsCommand {
         "Themes, clusters, the project timeline and chart export need the runtime; everything ",
         "else works without it. For a service that runs without containers, this downloads ",
         "Mash's own pinned, verified copy of `uv`, has it install Python 3.12 and the locked ",
-        "analysis libraries (about 230 MB on Linux and 170 MB on macOS to download, about 0.7 GB ",
+        "analysis libraries (about 230 MB on Linux and 170 MB on macOS to download, about 0.7 GB on Linux and 0.5 GB on macOS ",
         "on disk) under ~/.mash/service, and restarts the service so ",
         "it runs the runtime, on loopback behind a token only the Mash server holds. It never ",
         "uses or changes a Python or `uv` of your own. Run it again to repair the runtime; ",

@@ -14,7 +14,8 @@ pub const SERVICE_DISK: &str = "about 370 MB on Linux and 340 MB on macOS";
 /// the wheels are summed from the sizes `uv.lock` records for the files `uv`
 /// chooses, and a real install's received bytes agreed. On disk, measured:
 /// the environment 551 MB, Python 103 MB and `uv` 45 MB. The macOS download
-/// is not measured: 166 MB from the same asset and lock sizes. Its size on
-/// disk there is not known and is taken to be close to Linux's.
+/// is not measured: 166 MB from the same asset and lock sizes. On disk on an
+/// Apple-silicon Mac, measured on 2026-12-09: the environment 398 MB, Python
+/// 69 MB and `uv` 29 MB. The service's programs measured 352 MB there.
 pub const INSIGHTS_DOWNLOAD: &str = "about 230 MB on Linux and 170 MB on macOS";
-pub const INSIGHTS_DISK: &str = "about 0.7 GB";
+pub const INSIGHTS_DISK: &str = "about 0.7 GB on Linux and 0.5 GB on macOS";

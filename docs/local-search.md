@@ -88,8 +88,8 @@ is already on the computer: the service runs only its own copies, on its own
 ports, with its own data directory. The Linux builds carry their own C
 library, so they do not depend on the distribution's version.
 
-This runtime has been run end to end on Linux x86-64. It has not yet been run
-on Linux arm64 or on macOS.
+This runtime has been run end to end on Linux x86-64 and on an Apple-silicon
+Mac. It has not yet been run on Linux arm64.
 
 ### Starting at login
 
