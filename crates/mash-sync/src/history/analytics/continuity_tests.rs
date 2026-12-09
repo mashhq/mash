@@ -57,6 +57,31 @@ async fn postgres_analytics_memories_require_all_current_evidence_even_outside_s
     assert_eq!(before.evidence.len(), 1);
     assert_eq!(before.evidence[0].message_id, "message-0");
     assert_eq!(before.evidence[0].source_id, before.messages[0].source_id);
+    // A text selection, as Themes asks for, keeps the same memory and evidence.
+    let text = SourceQuery {
+        selection: Some(Selection {
+            end: Some(1500),
+            text: Some(Text::User),
+            ..Selection::default()
+        }),
+        ..SourceQuery::default()
+    };
+    let themed = store
+        .analytics_source(&identity, &allowed, &text)
+        .await
+        .unwrap();
+    assert_eq!(
+        themed.memories.iter().map(|m| &m.id).collect::<Vec<_>>(),
+        [&receipt.record_id]
+    );
+    assert_eq!(
+        themed
+            .evidence
+            .iter()
+            .map(|e| e.message_id.as_str())
+            .collect::<Vec<_>>(),
+        ["message-0"]
+    );
     for (content, role, quote) in [
         ("Changed content", "user", "Question 1"),
         ("Question 1", "assistant", "Question 1"),
