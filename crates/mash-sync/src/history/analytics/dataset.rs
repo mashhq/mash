@@ -21,6 +21,10 @@ pub struct Dataset {
     pub scope: Option<super::QueryScope>,
     #[serde(default, skip_serializing_if = "super::selection::is_zero")]
     pub excluded_undated_messages: u64,
+    /// User-role messages an agent or program wrote, which a text selection
+    /// leaves out.
+    #[serde(default, skip_serializing_if = "super::selection::is_zero")]
+    pub excluded_automated_messages: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -76,6 +80,12 @@ pub struct Message {
     pub model_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub requested_model_id: Option<String>,
+    /// Who put the message into the chat.
+    #[serde(
+        default,
+        skip_serializing_if = "mash_model::message_origin::MessageOrigin::is_person"
+    )]
+    pub origin: mash_model::message_origin::MessageOrigin,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

@@ -60,6 +60,7 @@ impl Dataset {
             evidence: Vec::new(),
             scope: None,
             excluded_undated_messages: 0,
+            excluded_automated_messages: 0,
         }
     }
 }

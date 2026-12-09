@@ -159,6 +159,7 @@ class PreviewFields(Record):
     warnings: list[str] = Field(default_factory=list)
     scope: QueryScope | None = None
     excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
+    excluded_automated_messages: Annotated[int, Field(ge=0)] = 0
     preparation_changes: PreparationChanges = Field(default_factory=PreparationChanges)
 
 
@@ -227,6 +228,7 @@ class AnalysisProvenance(Record):
     sources: list[Source]
     scope: QueryScope | None = None
     excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
+    excluded_automated_messages: Annotated[int, Field(ge=0)] = 0
     executed_at: str
     run_id: str
     request: AnalysisOptions

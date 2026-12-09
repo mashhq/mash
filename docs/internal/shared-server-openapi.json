@@ -2475,6 +2475,12 @@
             },
             "type": "array"
           },
+          "excluded_automated_messages": {
+            "description": "User-role messages an agent or program wrote, which a text selection\nleaves out.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "excluded_undated_messages": {
             "format": "uint64",
             "minimum": 0,
@@ -3973,6 +3979,14 @@
             "format": "int64",
             "type": "integer"
           },
+          "origin": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MessageOrigin"
+              }
+            ],
+            "description": "Who put the message into the chat."
+          },
           "requested_model_id": {
             "type": [
               "string",
@@ -4008,6 +4022,40 @@
           "search-projection"
         ],
         "type": "string"
+      },
+      "MessageOrigin": {
+        "oneOf": [
+          {
+            "const": "person",
+            "description": "Typed by the person, and every message no recorded evidence attributes\nto anything else. Messages in other roles keep this value.",
+            "type": "string"
+          },
+          {
+            "const": "harness",
+            "description": "The agent application wrote it itself: hook feedback, skill and command\ntext, host reminders, compaction summaries and interruption markers.",
+            "type": "string"
+          },
+          {
+            "const": "notification",
+            "description": "A background task the agent started reported back.",
+            "type": "string"
+          },
+          {
+            "const": "agent",
+            "description": "Another agent session sent it.",
+            "type": "string"
+          },
+          {
+            "const": "program",
+            "description": "A program sent it through the agent's SDK or headless mode.",
+            "type": "string"
+          },
+          {
+            "const": "schedule",
+            "description": "A scheduled task started the turn.",
+            "type": "string"
+          }
+        ]
       },
       "MessageReference": {
         "properties": {

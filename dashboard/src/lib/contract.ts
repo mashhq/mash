@@ -3003,6 +3003,8 @@ export interface components {
             embedding_model?: string | null;
             embedding_recipe?: string | null;
             /** Format: uint64 */
+            excluded_automated_messages?: number;
+            /** Format: uint64 */
             excluded_undated_messages?: number;
             executed_at: string;
             input_fingerprint: string;
@@ -3341,6 +3343,8 @@ export interface components {
         Result: {
             coverage: components["schemas"]["Coverage2"];
             /** Format: uint64 */
+            excluded_automated_messages?: number;
+            /** Format: uint64 */
             excluded_undated_messages?: number;
             /** @constant */
             kind: "preview";
@@ -3368,6 +3372,8 @@ export interface components {
             /** @default [] */
             acknowledgement_excluded: components["schemas"]["PreparedUnit"][];
             coverage: components["schemas"]["Coverage2"];
+            /** Format: uint64 */
+            excluded_automated_messages?: number;
             /** Format: uint64 */
             excluded_undated_messages?: number;
             /** @default [] */

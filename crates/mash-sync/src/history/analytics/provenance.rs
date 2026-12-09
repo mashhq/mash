@@ -45,6 +45,30 @@ pub(super) async fn undated(
     }
 }
 
+/// User messages with dialogue that an agent or program wrote, which a text
+/// selection leaves out: dated ones in its range and undated ones.
+pub(super) async fn automated(
+    connection: &mut PgConnection,
+    group: &str,
+    context: &serde_json::Value,
+) -> Result<u64, AppError> {
+    let sql = format!(
+        "{SCOPE} SELECT count(*) FROM mash_query_candidate_messages
+         WHERE origin<>'person' AND has_dialogue
+           AND ((created_at_ms IS NOT NULL
+                 AND ($2->'selection'->>'start' IS NULL OR partition_key>=($2->'selection'->>'start')::bigint)
+                 AND ($2->'selection'->>'end' IS NULL OR partition_key<($2->'selection'->>'end')::bigint))
+                OR (partition_key=0 AND created_at_ms IS NULL))"
+    );
+    let count: i64 = sqlx::query_scalar(AssertSqlSafe(sql))
+        .bind(group)
+        .bind(Json(context))
+        .fetch_one(&mut *connection)
+        .await
+        .map_err(database)?;
+    u64::try_from(count).map_err(|_| AppError::database_data("negative message count"))
+}
+
 pub(super) async fn revision(
     connection: &mut PgConnection,
     group: &str,
