@@ -205,9 +205,12 @@ naming the program that failed, in the error and in `mash doctor`;
 removing the programs and keeping the history. It prints timings, sizes on
 disk and idle resident memory, and ends with `PASSED`.
 
-It has passed on Linux x86-64 only. Linux arm64 and Apple-silicon macOS have
-pins and have not been run; launchd registration and the systemd user unit
-are not exercised by the script at all, because it runs detached.
+It has passed on Linux x86-64 and on an Apple-silicon Mac (macOS 26). Linux
+arm64 has pins and has not been run. The script runs detached, so it does not
+exercise registration with a service manager: launchd registration was
+checked by hand on that Mac on 2026-12-09 (start, a killed owner started
+again by launchd, stop removing the agent), and the systemd user unit has not
+been run.
 
 Keep model and transport measurements separate from end-to-end ingestion.
 Historical SQLite and direct-local benchmark captures describe their original
