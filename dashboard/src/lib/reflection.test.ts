@@ -61,6 +61,13 @@ describe("topicsOf", () => {
     });
     expect(unsaved?.share).toBeNull();
   });
+
+  it("puts the largest share first, whatever order the writer named them in", () => {
+    const shares = topicsOf(context, { ...writeup, topics: [...writeup.topics].reverse() }).map(
+      (topic) => topic.share ?? 0,
+    );
+    expect(shares).toEqual([...shares].sort((a, b) => b - a));
+  });
 });
 
 describe("the demo", () => {

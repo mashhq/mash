@@ -65,11 +65,12 @@ export interface Topic {
 }
 
 /**
- * The writeup's topics with the repository most of their chats are in, if
- * most are in one. Mash counts the shares; the model only names.
+ * The writeup's topics, largest share first, with the repository most of
+ * their chats are in, if most are in one. Mash counts the shares; the model
+ * only names.
  */
 export function topicsOf(context: ReflectionContext, writeup: ReflectionWriteup): Topic[] {
-  return writeup.topics.map((topic) => {
+  const topics = writeup.topics.map((topic) => {
     const chats = topic.chats.flatMap((ref) => findChat(context, ref) ?? []);
     const repositories = new Map<string, number>();
     for (const chat of chats)
@@ -83,4 +84,5 @@ export function topicsOf(context: ReflectionContext, writeup: ReflectionWriteup)
       repository: top && top[1] * 2 > chats.length ? top[0] : null,
     };
   });
+  return topics.sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
 }
