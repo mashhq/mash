@@ -376,11 +376,13 @@ def test_saved_writeup_is_current_until_its_history_changes(month, tmp_path):
     month.say(month.chats[1], "user", "One more November prompt", at(20, 12))
     stale = save(month.dataset(), tmp_path)
     assert (stale.writeup_state, stale.stale_reason) == ("stale", "history_changed")
-    assert stale.writeup is None
+    assert (
+        stale.writeup is not None and stale.writeup.headline == saved.writeup.headline
+    )
     assert len(list((tmp_path / "reflections").glob("*.json"))) == 1
 
 
-def test_forgotten_citations_delete_the_saved_writeup(month, tmp_path):
+def test_forgotten_citations_leave_the_saved_writeup(month, tmp_path):
     save(month.dataset(), tmp_path, writeup())
     month.messages = [m for m in month.messages if m.chat_id != "web"]
     month.chats = [c for c in month.chats if c.id != "web"]
@@ -389,8 +391,24 @@ def test_forgotten_citations_delete_the_saved_writeup(month, tmp_path):
         "stale",
         "cited_history_removed",
     )
-    assert list((tmp_path / "reflections").glob("*.json")) == []
-    assert save(month.dataset(), tmp_path).writeup_state == "none"
+    assert stale.writeup is not None
+    assert [len(topic.chats) for topic in stale.writeup.topics] == [1, 0, 1]
+    assert [topic.share for topic in stale.writeup.topics] == [1.0, 0.0, 1.0]
+    (stored,) = (tmp_path / "reflections").glob("*.json")
+    assert b'"web"' not in stored.read_bytes()
+    again = save(month.dataset(), tmp_path)
+    assert (again.writeup_state, again.stale_reason) == ("stale", "history_changed")
+
+
+def test_forgotten_quotes_leave_the_saved_writeup(month, tmp_path):
+    save(month.dataset(), tmp_path, writeup())
+    month.messages = [m for m in month.messages if m.id != "billing-m0"]
+    stale = save(month.dataset(), tmp_path)
+    assert stale.stale_reason == "cited_history_removed"
+    assert stale.writeup is not None
+    assert stale.writeup.observations[0].evidence == []
+    (stored,) = (tmp_path / "reflections").glob("*.json")
+    assert b'"quote":"half-even"' not in stored.read_bytes()
 
 
 def test_process_round_trip(month, tmp_path):
