@@ -114,9 +114,10 @@ pub async fn uninstall(host: &Host) -> Result<Response, AppError> {
 }
 
 /// What `mash doctor` says about the runtime of a service without
-/// containers here: `None` when it is installed for this release, or when
-/// the service is not one of those.
-pub fn note(host: &Host) -> Option<&'static str> {
+/// containers here, and whether it is a warning: one that a start could not
+/// rebuild for a new release. `None` when it is installed, or when the
+/// service is not one of those.
+pub fn note(host: &Host) -> Option<(&'static str, bool)> {
     #[cfg(unix)]
     if service(host) == Service::Native {
         return super::native::insights_note(host);

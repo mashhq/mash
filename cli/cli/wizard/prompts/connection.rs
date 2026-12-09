@@ -10,7 +10,11 @@ use inquire::Select;
 pub(in crate::cli::wizard) fn insights() -> bool {
     inquire::Confirm::new("Install the Mash Insights runtime now?")
         .with_default(false)
-        .with_help_message("Themes, clusters, the project timeline and chart export need it; everything else works without it. It downloads about 0.45 GB. `mash insights install` installs it later.")
+        .with_help_message(&format!(
+            "Themes, clusters, the project timeline and chart export need it; everything else works without it. It downloads {} and takes {} on disk. `mash insights install` installs it later.",
+            crate::core::stack::sizes::INSIGHTS_DOWNLOAD,
+            crate::core::stack::sizes::INSIGHTS_DISK
+        ))
         .prompt()
         .unwrap_or(false)
 }

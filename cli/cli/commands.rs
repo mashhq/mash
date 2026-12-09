@@ -13,7 +13,8 @@ pub(super) enum Command {
     /// The one command for a new computer. When no Mash service is configured
     /// and none runs here, setup starts one as `mash services start` does:
     /// on Linux and Apple-silicon macOS without containers (the first start
-    /// downloads PostgreSQL and Qdrant, about 120 to 140 MB), elsewhere with
+    /// downloads PostgreSQL and Qdrant, about 140 MB on Linux and 120 MB on
+    /// macOS), elsewhere with
     /// Docker or Podman (about 0.6 GB of images).
     /// --no-services never starts one, and --join connects to a
     /// service running elsewhere instead.

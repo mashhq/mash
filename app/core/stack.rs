@@ -25,6 +25,7 @@ pub mod native;
 mod progress;
 mod runtime;
 mod selection;
+pub mod sizes;
 #[cfg(test)]
 pub(in crate::core) mod tests;
 #[cfg(all(test, unix))]

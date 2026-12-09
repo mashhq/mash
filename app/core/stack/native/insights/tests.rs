@@ -122,7 +122,11 @@ async fn install_builds_the_environment_once_and_records_it() {
     let installation = Installation::new("", "exit 0").await;
     let host = &installation.fixture.host;
     assert!(commands::installable(host) && commands::offered(host));
-    assert!(commands::note(host).unwrap().contains("is not installed"));
+    assert_eq!(
+        commands::note(host).map(|(_, warning)| warning),
+        Some(false)
+    );
+    assert!(commands::note(host).unwrap().0.contains("is not installed"));
     let installed_now = commands::install(host).await.unwrap();
     assert_eq!(installed_now.outcome, Outcome::Installed);
     assert_eq!(installed_now.version, VERSION);
@@ -246,11 +250,9 @@ async fn a_runtime_that_does_not_run_or_is_from_another_release_is_built_again()
     }
     script(&home.join("env-0.0.1/bin/mash-insights"), "exit 0");
     std::fs::create_dir_all(installation.layout.programs().join("uv-0.1.0")).unwrap();
-    assert!(
-        commands::note(host)
-            .unwrap()
-            .contains("installed by an earlier Mash release")
-    );
+    // Doctor has nothing to say: the next start rebuilds it.
+    assert_eq!(commands::note(host), None);
+    assert!(outdated(&installation.layout));
     let upgraded = commands::install(host).await.unwrap();
     assert_eq!(upgraded.outcome, Outcome::Upgraded);
     assert_eq!(installation.builds(), 3);
@@ -561,4 +563,84 @@ fn removal_for_mash_uninstall_takes_everything_but_the_saved_reports() {
     assert!(!layout.programs().join("uv-0.13.13").exists());
     assert!(layout.programs().join("postgresql-17.12.0").exists());
     assert!(layout.insights_data().join("reports").exists());
+}
+
+/// A start is the upgrade of the whole service, the runtime included.
+#[tokio::test]
+async fn a_start_rebuilds_the_runtime_an_earlier_release_installed() {
+    let installation = Installation::new("", "exit 0").await;
+    let host = &installation.fixture.host;
+    let layout = &installation.layout;
+    commands::install(host).await.unwrap();
+    assert!(!outdated(layout));
+    let home = layout.insights();
+    let record = home.join("installed.json");
+    let earlier = std::fs::read_to_string(&record)
+        .unwrap()
+        .replace(VERSION, "0.0.1");
+    std::fs::write(&record, &earlier).unwrap();
+    std::fs::create_dir_all(home.join("env-0.0.1/bin")).unwrap();
+    script(&home.join("env-0.0.1/bin/mash-insights"), "exit 0");
+    assert!(outdated(layout));
+    let mut said = Vec::new();
+    rebuild(host, layout, &mut |what| said.push(what))
+        .await
+        .unwrap();
+    // `uv` was there already, so nothing was downloaded.
+    assert_eq!(said, Vec::<String>::new());
+    assert_eq!(installation.builds(), 2);
+    assert!(!outdated(layout));
+    assert_eq!(
+        installed(layout).unwrap().program,
+        installation.environment().join("bin/mash-insights")
+    );
+    assert!(!home.join("env-0.0.1").exists());
+    assert_eq!(commands::note(host), None);
+}
+
+/// When the rebuild fails the service starts without the runtime, and
+/// `mash doctor` says why until it is installed again.
+#[tokio::test]
+async fn a_failed_rebuild_leaves_no_runtime_and_a_reason() {
+    let installation = Installation::new("", "exit 0").await;
+    let host = &installation.fixture.host;
+    let layout = &installation.layout;
+    commands::install(host).await.unwrap();
+    let record = layout.insights().join("installed.json");
+    let earlier = std::fs::read_to_string(&record)
+        .unwrap()
+        .replace(VERSION, "0.0.1");
+    std::fs::write(
+        &record,
+        earlier.replace(&format!("env-{VERSION}"), "env-0.0.1"),
+    )
+    .unwrap();
+    std::fs::rename(
+        installation.environment(),
+        layout.insights().join("env-0.0.1"),
+    )
+    .unwrap();
+    assert!(outdated(layout));
+    let uv = layout.programs().join(Program::Uv.directory()).join("uv");
+    let working = std::fs::read_to_string(&uv).unwrap();
+    script(&uv, "echo 'error: network unreachable' >&2; exit 2");
+    let error = rebuild(host, layout, &mut |_| {}).await.unwrap_err();
+    assert!(error.error.message.contains("network unreachable"));
+    // Not recorded, so the owner that starts next runs three programs.
+    assert!(installed(layout).is_none() && !outdated(layout));
+    let (note, warning) = commands::note(host).unwrap();
+    assert!(warning);
+    assert!(
+        note.contains("could not be rebuilt for this Mash release"),
+        "{note}"
+    );
+    assert!(commands::installable(host));
+    // Installing it again is the repair, and ends the note.
+    std::fs::write(&uv, working).unwrap();
+    assert_eq!(
+        commands::install(host).await.unwrap().outcome,
+        Outcome::Installed
+    );
+    assert_eq!(commands::note(host), None);
+    assert!(!layout.insights().join("env-0.0.1").exists());
 }
