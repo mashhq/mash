@@ -390,7 +390,7 @@ mod tests {
     #[test]
     fn dashboard_task_guides_are_available() {
         assert!(page("insights"));
-        assert!(look_up("", "insights").contains("just analytics-install"));
+        assert!(look_up("", "insights").contains("mash insights install"));
         assert!(page("themes"));
         assert!(look_up("", "themes").contains("Recurring themes"));
         assert!(page("mashy") && page("dashboard-access"));
