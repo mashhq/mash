@@ -24,12 +24,14 @@ const CONCURRENT: usize = 2;
 /// The worker's address and the bounded way to it.
 pub(super) struct Runtime {
     url: String,
+    /// What a worker any local program can reach asks of every request.
+    token: Option<String>,
     client: reqwest::Client,
     capacity: tokio::sync::Semaphore,
 }
 
 impl Runtime {
-    pub(super) fn new(url: String) -> Result<Self, AppError> {
+    pub(super) fn new(url: String, token: Option<String>) -> Result<Self, AppError> {
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(5))
@@ -37,6 +39,7 @@ impl Runtime {
             .map_err(|_| AppError::internal("could not configure the Insights client"))?;
         Ok(Self {
             url,
+            token,
             client,
             capacity: tokio::sync::Semaphore::new(CONCURRENT),
         })
@@ -49,9 +52,11 @@ impl Runtime {
         timeout_ms: u32,
         body: axum::body::Bytes,
     ) -> Result<Vec<u8>, ApiError> {
-        let mut response = self
-            .client
-            .post(format!("{}/run", self.url))
+        let mut request = self.client.post(format!("{}/run", self.url));
+        if let Some(token) = &self.token {
+            request = request.bearer_auth(token);
+        }
+        let mut response = request
             .header(CONTENT_TYPE, "application/json")
             .header(RUNTIME_TIMEOUT_HEADER, timeout_ms)
             // A group's saved reports are kept under a name that is no path.
@@ -149,6 +154,15 @@ mod tests {
 
     async fn worker(State(seen): State<Seen>, headers: HeaderMap, body: String) -> Response {
         let header = |name: &str| headers[name].to_str().unwrap().to_owned();
+        // A worker that asks for a token, as one on a loopback port does.
+        if body == "guarded" {
+            let given = headers
+                .get("authorization")
+                .map(|value| value.to_str().unwrap());
+            if given != Some("Bearer worker-token") {
+                return StatusCode::UNAUTHORIZED.into_response();
+            }
+        }
         seen.lock().unwrap().push((
             header("x-mash-reports"),
             header(RUNTIME_TIMEOUT_HEADER),
@@ -163,7 +177,8 @@ mod tests {
     async fn served() -> (Runtime, Seen, tokio::task::JoinHandle<()>) {
         let seen = Seen::default();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let runtime = Runtime::new(format!("http://{}", listener.local_addr().unwrap())).unwrap();
+        let runtime =
+            Runtime::new(format!("http://{}", listener.local_addr().unwrap()), None).unwrap();
         let app = Router::new()
             .route("/run", post(worker))
             .with_state(seen.clone());
@@ -206,6 +221,28 @@ mod tests {
         };
         assert_eq!(absent.0, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(absent.1.error.kind, mash_model::ErrorKind::Configuration);
+    }
+
+    #[tokio::test]
+    async fn insights_token_is_sent_when_the_server_has_one() {
+        let (mut runtime, _seen, task) = served().await;
+        // Without the token the worker refuses, and the client is not told
+        // the runtime is missing.
+        let Err(refused) = runtime.forward("personal", 1000, "guarded".into()).await else {
+            panic!("a request without the token has no answer")
+        };
+        assert_ne!(refused.1.error.kind, mash_model::ErrorKind::Configuration);
+        runtime.token = Some("wrong".to_owned());
+        assert!(
+            runtime
+                .forward("personal", 1000, "guarded".into())
+                .await
+                .is_err()
+        );
+        runtime.token = Some("worker-token".to_owned());
+        let answer = runtime.forward("personal", 1000, "guarded".into()).await;
+        assert_eq!(answer.ok().unwrap(), br#"{"ok":true,"result":1}"#);
+        task.abort();
     }
 
     #[test]

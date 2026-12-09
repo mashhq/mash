@@ -107,11 +107,13 @@ async fn serve(
         uploads: Arc::new(tokio::sync::Semaphore::new(config.max_concurrent_uploads)),
         waiters: Arc::new(tokio::sync::Semaphore::new(admission::MAX_WAITERS)),
         presence: presence::Presence::default(),
-        insights: config
-            .insights_url()?
-            .map(insights::Runtime::new)
-            .transpose()?
-            .map(Arc::new),
+        insights: match config.insights_url()? {
+            Some(url) => Some(Arc::new(insights::Runtime::new(
+                url,
+                config.insights_token()?,
+            )?)),
+            None => None,
+        },
     };
     // The first status says the server runs; a file that does not apply
     // keeps the tokens it started with.
