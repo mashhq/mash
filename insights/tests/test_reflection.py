@@ -181,15 +181,15 @@ def test_context_reads_the_masked_dialogue_projection():
     built.say(
         item,
         "user",
-        "deploy with sk-secret-raw-value",
+        "deploy the billing service with sk-secret-raw-value",
         at(5, 12),
-        dialogue_text="deploy with [masked]",
+        dialogue_text="deploy the billing service with [masked]",
     )
     facts = context.build(history.read(built.dataset(), PERIOD), None)
     encoded = orjson.dumps(facts.model_dump(mode="json"))
     assert b"sk-secret-raw-value" not in encoded
-    assert facts.chats[0].first_prompt == "deploy with [masked]"
-    assert facts.sample[0].text == "deploy with [masked]"
+    assert facts.chats[0].first_prompt == "deploy the billing service with [masked]"
+    assert facts.sample[0].text == "deploy the billing service with [masked]"
     assert facts.interruptions is None
 
 
@@ -197,7 +197,7 @@ def test_context_lists_and_sample_are_capped():
     built = Builder()
     for index in range(context.MAX_CHATS + 5):
         item = built.add(chat("s-laptop", f"c{index:03}"))
-        built.say(item, "user", "x" * 1000, at(2 + index % 20, 12))
+        built.say(item, "user", "word " * 200, at(2 + index % 20, 12))
         built.say(item, "assistant", "reply", at(2 + index % 20, 13))
     facts = context.build(history.read(built.dataset(), PERIOD), None)
     assert facts.coverage.chats_in_period == context.MAX_CHATS + 5
@@ -225,12 +225,18 @@ def test_repeated_instructions_need_three_chats():
             at(6 + index, 9),
         )
         if index < 2:
-            built.say(item, "user", "Use British spelling in the docs", at(6, 10))
+            built.say(
+                item, "user", "Use British spelling in the docs", at(6, 10, index)
+            )
     for index in range(15):
         for copy in range(3):
             item = built.add(chat("s-desk", f"r{index}-{copy}"))
+            # Typed afresh in each chat, so at a different minute.
             built.say(
-                item, "user", f"Please repeat instruction number {index}", at(9, 9)
+                item,
+                "user",
+                f"Please repeat instruction number {index}",
+                at(9, 9, copy),
             )
     repeats = context.build(history.read(built.dataset(), PERIOD), None)
     found = repeats.repeated_instructions

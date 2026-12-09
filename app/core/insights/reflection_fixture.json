@@ -37,7 +37,7 @@
         "subagent_chats_excluded": 1,
         "undated_messages": 1,
         "messages_read": 8,
-        "sample_messages": 7
+        "sample_messages": 6
       },
       "read": {
         "chats": 2,
@@ -201,16 +201,6 @@
           },
           "role": "assistant",
           "text": "Added the regression test.",
-          "truncated": false
-        },
-        {
-          "ref": {
-            "source_id": "s-laptop",
-            "chat_id": "billing",
-            "message_id": "billing-m4"
-          },
-          "role": "user",
-          "text": "Ship it",
           "truncated": false
         }
       ]

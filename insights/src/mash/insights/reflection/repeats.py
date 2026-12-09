@@ -1,8 +1,11 @@
 """Instructions the person typed again and again, found as exact repeated lines.
 
 A line counts when the same words (ignoring case and spacing) appear in
-prompts of several chats. Short replies ("yes, go ahead") and long pastes are
-left out: the first are not instructions, the second are logs and code.
+prompts of several independent chats. Forks and resumes of one chat repeat
+its prompts without the person typing them again, so a lineage of chats counts
+once and its copied prompts not at all (see ``lineage.py``). Short replies
+("yes, go ahead") and long pastes are left out: the first are not
+instructions, the second are logs and code.
 """
 
 from __future__ import annotations
@@ -10,12 +13,13 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
-from .history import Prompt
+from .history import ChatKey, Prompt
+from .lineage import Lineage
 from .models import MessageRef, RepeatedInstruction
 
 MAX_REPEATED_INSTRUCTIONS = 10
 MAX_REPEAT_REFERENCES = 8
-# Fewer chats than this is coincidence, not a habit.
+# Fewer independent chats than this is coincidence, not a habit.
 MIN_REPEAT_CHATS = 3
 MIN_INSTRUCTION_CHARACTERS = 20
 MAX_INSTRUCTION_CHARACTERS = 280
@@ -37,9 +41,14 @@ def instruction_lines(text: str) -> dict[str, str]:
     return lines
 
 
-def repeated_instructions(prompts: list[Prompt]) -> list[RepeatedInstruction]:
-    chats: dict[str, set[tuple[str, str]]] = defaultdict(set)
+def repeated_instructions(
+    prompts: list[Prompt], lineage: Lineage
+) -> list[RepeatedInstruction]:
+    """Lines typed in at least three lineages, citing the first message in each."""
+    lineages: dict[str, set[ChatKey]] = defaultdict(set)
     messages: dict[str, list[MessageRef]] = defaultdict(list)
+    # Times typed afresh, lineages aside: the tie-break between equal lineages.
+    typed: dict[str, int] = defaultdict(int)
     shown: dict[str, str] = {}
     ordered = sorted(
         prompts,
@@ -51,9 +60,15 @@ def repeated_instructions(prompts: list[Prompt]) -> list[RepeatedInstruction]:
     )
     for prompt in ordered:
         message = prompt.message
+        if lineage.is_copy(message):
+            continue
+        root = lineage.root(message)
         for key, line in instruction_lines(prompt.text).items():
+            typed[key] += 1
+            if root in lineages[key]:
+                continue
             shown.setdefault(key, line)
-            chats[key].add((message.source_id, message.chat_id))
+            lineages[key].add(root)
             messages[key].append(
                 MessageRef(
                     source_id=message.source_id,
@@ -62,13 +77,13 @@ def repeated_instructions(prompts: list[Prompt]) -> list[RepeatedInstruction]:
                 )
             )
     repeated = sorted(
-        (key for key in chats if len(chats[key]) >= MIN_REPEAT_CHATS),
-        key=lambda key: (-len(chats[key]), -len(messages[key]), key),
+        (key for key in lineages if len(lineages[key]) >= MIN_REPEAT_CHATS),
+        key=lambda key: (-len(lineages[key]), -typed[key], key),
     )
     return [
         RepeatedInstruction(
             text=shown[key],
-            chats=len(chats[key]),
+            chats=len(lineages[key]),
             messages=messages[key][:MAX_REPEAT_REFERENCES],
         )
         for key in repeated[:MAX_REPEATED_INSTRUCTIONS]
