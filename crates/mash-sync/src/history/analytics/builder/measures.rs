@@ -28,6 +28,14 @@ pub(super) fn definition(name: &str) -> Result<super::MeasureDefinition, AppErro
         })
 }
 
+/// Dated user-role messages with dialogue: prompts, or automated messages.
+fn user_dialogue() -> Condition {
+    Cond::all()
+        .add(Expr::col(("r", "role")).eq("user"))
+        .add(Expr::col(("r", "has_dialogue")))
+        .add(Expr::col(("r", "created_at")).is_not_null())
+}
+
 pub(super) fn all() -> Condition {
     Expr::cust("TRUE").into_condition()
 }
@@ -35,10 +43,8 @@ pub(super) fn all() -> Condition {
 pub(super) fn named(measure: &Measure, grain: Grain) -> Result<Compiled, AppError> {
     let definition = definition(&measure.name)?;
     let mut eligible = match measure.name.as_str() {
-        "prompts" => Cond::all()
-            .add(Expr::col(("r", "role")).eq("user"))
-            .add(Expr::col(("r", "has_dialogue")))
-            .add(Expr::col(("r", "created_at")).is_not_null()),
+        "prompts" => user_dialogue().add(Expr::col(("r", "origin")).eq("person")),
+        "automated_messages" => user_dialogue().add(Expr::col(("r", "origin")).ne("person")),
         "responses" | "model_messages" | "response_characters_mean" => Cond::all()
             .add(Expr::col(("r", "role")).eq("assistant"))
             .add(Expr::col(("r", "has_dialogue"))),

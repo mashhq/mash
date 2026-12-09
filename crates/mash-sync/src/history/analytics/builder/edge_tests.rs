@@ -105,7 +105,7 @@ fn analytics_builder_limit_probe_reads_one_row_past_the_limit_only_when_it_can_s
     );
     let inspected = compile(&limited).unwrap().query;
     assert!(
-        inspected.sql.ends_with("LIMIT $value_3"),
+        inspected.sql.ends_with("LIMIT $value_5"),
         "{}",
         inspected.sql
     );

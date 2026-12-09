@@ -6,9 +6,11 @@
            (extract(epoch FROM created_at)*1000)::bigint AS created_at,
            model_id,requested_model_id
     FROM mash_query_candidate_messages
+    -- A text selection is what people and agents said: messages the agent or
+    -- another program wrote on the person's side are left out.
     WHERE ($2->'selection'->>'text' IS NULL
            OR ((role='user' OR ($2->'selection'->>'text'='dialogue' AND role='assistant'))
-               AND coalesce(dialogue_text,content)<>''))
+               AND origin='person' AND coalesce(dialogue_text,content)<>''))
       -- One bound per side, on the indexed key (see scope.sql). A dated
       -- message is kept by the range. An undated one has key 0, which keeps
       -- its arm on the same index, and is kept when there is no range or
