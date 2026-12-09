@@ -4,33 +4,56 @@
 # start again, and kill one program to see its owner start it again; and
 # `mash insights install` with the real `uv`, Python and packages.
 #
-#   tools/native-service-check.sh MASH_BINARY HISTORY_DIRECTORY [WORK_DIRECTORY]
+#   tools/native-service-check.sh MASH_BINARY [HISTORY_DIRECTORY|-] [WORK_DIRECTORY]
 #
-# MASH_BINARY has `mash-server` beside it. HISTORY_DIRECTORY is one Claude
-# Code project folder of made-up chats (it is copied, never changed).
+# MASH_BINARY has `mash-server` beside it (`just native-check` builds both).
+# The chats are two made-up Claude Code sessions this script writes. To use
+# others, name one Claude Code project folder as HISTORY_DIRECTORY (it is
+# copied, never changed) with MASH_CHECK_QUERY and MASH_CHECK_TITLE.
 # Everything happens in a throwaway home under WORK_DIRECTORY (default: a
 # new temporary directory), with MASH_SERVICE_SUPERVISOR=none, so nothing is
 # registered with this user's service manager and the real ~/.mash is not
 # touched. It downloads about 140 MB on Linux for the service and about
-# 0.4 GB for the Insights runtime, which it installs, uses and removes.
+# 230 MB for the Insights runtime, which it installs, uses and removes.
 set -euo pipefail
 
-mash_binary=${1:?usage: native-service-check.sh MASH_BINARY HISTORY_DIRECTORY [WORK_DIRECTORY]}
-history=${2:?usage: native-service-check.sh MASH_BINARY HISTORY_DIRECTORY [WORK_DIRECTORY]}
-work=${3:-$(mktemp -d)}
+mash_binary=${1:?usage: native-service-check.sh MASH_BINARY [HISTORY_DIRECTORY|-] [WORK_DIRECTORY]}
+history=${2:--}
+work=${3:-}
+kept=$work
+[ -n "$work" ] || work=$(mktemp -d)
 query=${MASH_CHECK_QUERY:-fsync stall}
 expected=${MASH_CHECK_TITLE:-Why does the fsync stall}
 
 [ -x "$mash_binary" ] || { echo "no executable at $mash_binary" >&2; exit 2; }
 [ -x "$(dirname "$mash_binary")/mash-server" ] || { echo "no mash-server beside $mash_binary" >&2; exit 2; }
-[ -d "$history" ] || { echo "no history directory at $history" >&2; exit 2; }
+[ "$history" = - ] || [ -d "$history" ] || { echo "no history directory at $history" >&2; exit 2; }
 
 home=$work/home
 service=$home/.mash/service
 native=$service/native
 mkdir -p "$home/.claude/projects"
-rm -rf "$home/.claude/projects/$(basename "$history")"
-cp -R "$history" "$home/.claude/projects/"
+if [ "$history" = - ]; then
+  # Two made-up sessions, as Claude Code writes them: a line for each message.
+  project=$home/.claude/projects/-home-you-demo
+  rm -rf "$project"
+  mkdir -p "$project"
+  session() {
+    printf '%s\n' \
+      "{\"type\":\"user\",\"sessionId\":\"$1\",\"uuid\":\"$1-1\",\"cwd\":\"/home/you/demo\",\"timestamp\":\"2026-11-0$2T09:00:00Z\",\"message\":{\"role\":\"user\",\"content\":\"$3\"}}" \
+      "{\"type\":\"assistant\",\"sessionId\":\"$1\",\"uuid\":\"$1-2\",\"parentUuid\":\"$1-1\",\"cwd\":\"/home/you/demo\",\"timestamp\":\"2026-11-0$2T09:00:30Z\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"$4\"}]}}" \
+      > "$project/$1.jsonl"
+  }
+  session 11111111-1111-4111-8111-111111111111 3 \
+    "Why does the fsync stall after every build on this machine?" \
+    "The build leaves gigabytes of dirty pages, and the next fsync waits for ext4 to write them back. Lowering vm.dirty_bytes shortens the stall."
+  session 22222222-2222-4222-8222-222222222222 4 \
+    "Rename the retry helper and keep its backoff cap." \
+    "Renamed it to retry_with_backoff; the cap stays at thirty seconds."
+else
+  rm -rf "$home/.claude/projects/$(basename "$history")"
+  cp -R "$history" "$home/.claude/projects/"
+fi
 
 # A plain environment: nothing of this user's Mash, PostgreSQL or XDG
 # settings reaches the service or the client.
@@ -113,10 +136,17 @@ printf '%s' '{"operation":"schema"}' > "$work/schema.json"
 grep -q 'mash insights install' "$work/answer.json" || fail "the refusal does not name the command: $(cat "$work/answer.json")"
 mash doctor 2> /dev/null | grep -q 'The Mash Insights runtime is not installed' || fail "doctor does not say the runtime is missing"
 
+# Bytes this computer has received on every interface but loopback; where
+# that cannot be read, nothing. Other traffic counts too, so it is an upper
+# bound on what a step downloaded.
+received() { awk -F'[: ]+' 'NR > 2 && $2 != "lo" { sum += $3 } END { print sum + 0 }' /proc/net/dev 2> /dev/null || echo 0; }
+
 echo "== mash insights install"
 began=$(now)
+before=$(received)
 mash insights install > "$work/insights.json" || fail "insights install"
-echo "install took $(since "$began")"
+echo "install took $(since "$began"); this computer received $(( ($(received) - before) / 1000000 )) MB meanwhile"
+echo "  packages installed: $(ls -d "$native"/insights/env-*/lib/python*/site-packages/*.dist-info | wc -l)"
 python3 -c 'import json, sys
 r = json.load(open(sys.argv[1]))
 assert r["outcome"] == "installed" and r["restarted"], r
@@ -254,4 +284,9 @@ if kill -0 "$owner" 2> /dev/null; then fail "the owner still runs after uninstal
 [ -f "$service/.env" ] || fail "uninstall removed the service's credentials"
 python3 -c 'import json, sys; print("  kept:", [k["reason"] for k in json.load(open(sys.argv[1]))["kept"] if "history:" in k["reason"]][0])' "$work/uninstall.json"
 trap - EXIT
-echo "PASSED. Work directory: $work"
+if [ -z "$kept" ]; then
+  rm -rf "$work"
+  echo "PASSED."
+else
+  echo "PASSED. Work directory: $work"
+fi
