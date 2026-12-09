@@ -1,6 +1,6 @@
 """Bounded controls shared by interactive analysis and saved definitions."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal, Self
 from unicodedata import category
 
 from pydantic import Field, field_validator, model_validator
@@ -104,6 +104,24 @@ class AnalysisControls(Record):
             raise ValueError("Category IDs must be unique.")
         return self
 
+    @classmethod
+    def cleaned(cls, **fields: Any) -> Self:
+        """Controls the SDK applies when a call supplies none.
+
+        They remove runtime notices, paragraphs repeated across three or more
+        chats (plugin and instruction boilerplate) and standalone
+        acknowledgements. The field defaults stay off, so a stored request that
+        predates these switches keeps its original meaning.
+        """
+        return cls.model_validate(
+            {
+                "exclude_runtime_notices": True,
+                "exclude_repeated_paragraphs": True,
+                "acknowledgement_mode": "exclude",
+                **fields,
+            }
+        )
+
 
 class DisplayLabel(Record):
     signature: Annotated[str, Field(min_length=1, max_length=256)]
@@ -122,9 +140,25 @@ class WordColor(Record):
 
 
 class TimelineOptions(Record):
+    """Phase thresholds per date bin.
+
+    These field defaults keep the meaning of stored requests. New SDK timelines
+    start stricter: three supporting units and twice an even topic share
+    (`even_share_threshold`), so a theme that merely holds its part of every
+    period does not form a phase.
+    """
+
     interval: Literal["day", "week", "month"] = "week"
     min_share: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] = 0.15
     min_units: Annotated[int, Field(ge=1, le=100_000)] = 1
+
+
+SDK_TIMELINE_MIN_UNITS = 3
+
+
+def even_share_threshold(topic_count: int | Literal["auto"]) -> float:
+    """Twice an even share of the requested themes; 0.25 when automatic."""
+    return 0.25 if topic_count == "auto" else min(1.0, 2 / topic_count)
 
 
 class AnalysisPresentation(Record):

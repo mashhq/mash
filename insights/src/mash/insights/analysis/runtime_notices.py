@@ -7,13 +7,19 @@ CLOSE = "</side-sessions-event>"
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 START = re.compile(r"^ {0,3}<side-sessions-event>")
 END = re.compile(r"</side-sessions-event>[ \t]*(?:\r?\n)?$")
+# Claude Code records an interrupted request as a user message of its own.
+INTERRUPTED = re.compile(
+    r"^ {0,3}\[Request interrupted by user(?: for tool use)?\][ \t]*(\r?\n)?$"
+)
 
 
 def remove_runtime_notices(content: str) -> tuple[str, int]:
     """Recognize exact tags outside Markdown code fences and quoted/indented lines.
 
-    Nested, incomplete and inline tags are preserved. A removed block leaves its
-    final newline so adjacent dialogue retains its original line boundaries.
+    A whole line reading "[Request interrupted by user]" (or "... for tool use")
+    is a notice too. Nested, incomplete and inline tags are preserved. A removed
+    block leaves its final newline so adjacent dialogue retains its original
+    line boundaries.
     """
     kept: list[str] = []
     pending: list[str] = []
@@ -43,6 +49,10 @@ def remove_runtime_notices(content: str) -> tuple[str, int]:
         elif marker:
             fence = marker[1]
             kept.append(line)
+            continue
+        elif interrupted := INTERRUPTED.match(line):
+            removed += 1
+            kept.append(interrupted[1] or "")
             continue
         elif START.match(line):
             pending = [line]

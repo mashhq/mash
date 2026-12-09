@@ -13,7 +13,21 @@ from mash.insights.analysis.worker import execute
 from mash.insights.models import Message, Turn
 
 
-@pytest.mark.parametrize("text", ["okok", "YES!", "yeah, yes", "thank you", "okay…"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "okok",
+        "YES!",
+        "yeah, yes",
+        "thank you",
+        "okay…",
+        "Sure!",
+        "ok, sounds good",
+        "Let's do it",
+        "go ahead",
+        "LGTM",
+    ],
+)
 def test_standalone_acknowledgements(text):
     assert is_acknowledgement(text)
 
@@ -25,6 +39,9 @@ def test_standalone_acknowledgements(text):
         "Use Rust",
         "no",
         "okay deployment failed",
+        "sounds good, but use Rust",
+        "go",
+        "good",
         "",
         "...",
         "`yes`",

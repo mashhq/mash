@@ -328,6 +328,13 @@ class TopicResult(Record):
                 color="label",
                 color_domain=[topic.label for topic in topics],
                 title="Themes over time",
+                # A unit counts once in every period it touched, so the axis
+                # counts unit-periods, not units.
+                y_title=(
+                    f"{self.unit}-{interval}s"
+                    if counts
+                    else f"weighted {self.unit}-{interval}s"
+                ).capitalize(),
             ),
             presentation,
         )

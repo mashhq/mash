@@ -8,7 +8,12 @@ from typing import Literal, Self
 from pydantic import TypeAdapter
 
 from . import source
-from .analysis.controls import AnalysisControls, TimelineOptions
+from .analysis.controls import (
+    SDK_TIMELINE_MIN_UNITS,
+    AnalysisControls,
+    TimelineOptions,
+    even_share_threshold,
+)
 from .analysis.models import (
     AnalysisLimits,
     AnalysisOptions,
@@ -219,7 +224,7 @@ class Session:
                 sample_size=sample_size,
                 seed=seed,
                 limits=limits or AnalysisLimits(),
-                controls=controls or AnalysisControls(),
+                controls=controls or AnalysisControls.cleaned(),
             )
         )
         assert isinstance(result, AnalysisPreview)
@@ -251,7 +256,7 @@ class Session:
                 sample_size=sample_size,
                 seed=seed,
                 limits=limits or AnalysisLimits(),
-                controls=controls or AnalysisControls(),
+                controls=controls or AnalysisControls.cleaned(),
                 timeline=timeline,
             ),
             cancel_event,
@@ -273,17 +278,24 @@ class Session:
         cancel_event: threading.Event | None = None,
         controls: AnalysisControls | None = None,
         interval: Interval = "week",
-        min_share: float = 0.15,
-        min_units: int = 1,
+        min_share: float | None = None,
+        min_units: int = SDK_TIMELINE_MIN_UNITS,
     ) -> ProjectTimeline:
         """Analyse canonical dialogue and return dated, source-linked project phases.
 
         Turn units keep changes within long chats visible. Supplied category
         controls can give the phases the caller's own workflow vocabulary.
         The default response budget is 8 MB to retain dated source evidence.
+        The default min_share is twice an even share of the topics (0.25 for
+        eight), so a theme that merely holds its part of every period does not
+        form a phase.
         """
         options = TimelineOptions(
-            interval=interval, min_share=min_share, min_units=min_units
+            interval=interval,
+            min_share=(
+                even_share_threshold(topic_count) if min_share is None else min_share
+            ),
+            min_units=min_units,
         )
         topics = self.topics(
             unit=unit,
@@ -327,7 +339,7 @@ class Session:
                 seed=seed,
                 limits=limits or AnalysisLimits(),
                 controls=controls
-                or AnalysisControls(
+                or AnalysisControls.cleaned(
                     cluster_algorithm="auto",
                     projection="umap",
                 ),
