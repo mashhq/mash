@@ -37,8 +37,26 @@ pub enum OriginKind {
     Human,
     TaskNotification,
     Peer,
+    Coordinator,
     #[serde(other)]
     Other,
+}
+
+impl Record {
+    /// Claude Code marks every record of a subagent's transcript.
+    pub fn in_subagent(&self) -> bool {
+        self.is_sidechain == Some(true)
+    }
+
+    /// The record itself says the person wrote it.
+    pub fn says_person(&self) -> bool {
+        matches!(
+            &self.origin,
+            Some(Origin::Known {
+                kind: Some(OriginKind::Human)
+            })
+        )
+    }
 }
 
 /// Claude Code's `turnOrigin`: what started the turn a record belongs to.
@@ -78,7 +96,7 @@ impl Record {
             _ => None,
         };
         match kind {
-            Some(OriginKind::Peer) => return MessageOrigin::Agent,
+            Some(OriginKind::Peer | OriginKind::Coordinator) => return MessageOrigin::Agent,
             Some(OriginKind::TaskNotification) => return MessageOrigin::Notification,
             _ if self.is_meta => return MessageOrigin::Harness,
             Some(OriginKind::Human) => return MessageOrigin::Person,

@@ -169,6 +169,13 @@ fn parse_jsonl(
             continue;
         }
         clean_projection(&mut extracted);
+        let subagent = match provider {
+            Provider::ClaudeCode => raw.in_subagent(),
+            _ => codex_subagent.is_some(),
+        };
+        if subagent && !raw.says_person() {
+            attribute_to_parent(&mut extracted);
+        }
         if provider == Provider::ClaudeCode {
             if let Err(error) = claude_identity.capture_session(extracted.session_id.take()) {
                 return rejected.unprovable(error);
@@ -293,6 +300,18 @@ impl RejectedRecords {
                 None
             }
         }
+    }
+}
+
+/// A subagent's own chat has no person in it: the agent that started it
+/// wrote the user-role dialogue that nothing else accounts for.
+fn attribute_to_parent(message: &mut ExtractedMessage) {
+    let dialogue = message.dialogue_text.as_deref().unwrap_or(&message.content);
+    if message.role == crate::role::Role::User
+        && message.origin.is_person()
+        && !dialogue.trim().is_empty()
+    {
+        message.origin = crate::MessageOrigin::Agent;
     }
 }
 
