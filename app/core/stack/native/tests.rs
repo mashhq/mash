@@ -86,10 +86,10 @@ fn source(base: String, body: &[u8], size: u64, sha256: Option<&str>) -> Source 
 }
 
 const POSTGRES_FILES: [(&str, &str); 4] = [
-    ("postgresql-17/bin/postgres", "#!/bin/sh\n"),
-    ("postgresql-17/bin/initdb", "#!/bin/sh\n"),
-    ("postgresql-17/bin/psql", "#!/bin/sh\n"),
-    ("postgresql-17/bin/pg_isready", "#!/bin/sh\n"),
+    ("postgresql-19/bin/postgres", "#!/bin/sh\n"),
+    ("postgresql-19/bin/initdb", "#!/bin/sh\n"),
+    ("postgresql-19/bin/psql", "#!/bin/sh\n"),
+    ("postgresql-19/bin/pg_isready", "#!/bin/sh\n"),
 ];
 
 fn entries(directory: &Path) -> Vec<String> {
@@ -120,26 +120,23 @@ async fn a_verified_download_is_unpacked_into_its_own_directory_and_reused() {
     assert_eq!(most, body.len() as u64);
     assert!(source.installed(root.path()));
     // The archive's own top directory is not kept, and no staging is left.
-    assert_eq!(entries(root.path()), ["postgresql-17.12.0"]);
-    let postgres = root.path().join("postgresql-17.12.0/bin/postgres");
+    assert_eq!(entries(root.path()), ["postgresql-19.0.0"]);
+    let postgres = root.path().join("postgresql-19.0.0/bin/postgres");
     assert_eq!(
         std::fs::metadata(postgres).unwrap().permissions().mode() & 0o111,
         0o111
     );
     // A newer release's pins sit beside the old until a start has worked.
-    std::fs::create_dir(root.path().join("postgresql-16.4.0")).unwrap();
+    std::fs::create_dir(root.path().join("postgresql-17.12.0")).unwrap();
     std::fs::create_dir(root.path().join(".download-abc")).unwrap();
     std::fs::create_dir(root.path().join("qdrant-1.20.0")).unwrap();
     install::remove_staging(root.path());
     assert_eq!(
         entries(root.path()),
-        ["postgresql-16.4.0", "postgresql-17.12.0", "qdrant-1.20.0"]
+        ["postgresql-17.12.0", "postgresql-19.0.0", "qdrant-1.20.0"]
     );
     install::remove_others(root.path());
-    assert_eq!(
-        entries(root.path()),
-        ["postgresql-17.12.0", "qdrant-1.20.0"]
-    );
+    assert_eq!(entries(root.path()), ["postgresql-19.0.0", "qdrant-1.20.0"]);
 }
 
 #[tokio::test]
@@ -156,7 +153,7 @@ async fn a_download_that_fails_verification_leaves_nothing_installed() {
                 size,
                 Some(&"0".repeat(64)),
             ),
-            "is not the pinned PostgreSQL 17.12 (SHA-256",
+            "is not the pinned PostgreSQL 19.0 (SHA-256",
         ),
         (
             source(serve(body.clone(), 200).await, &body, size + 1, None),
@@ -164,7 +161,7 @@ async fn a_download_that_fails_verification_leaves_nothing_installed() {
         ),
         (
             source(serve(body.clone(), 404).await, &body, size, None),
-            "Could not download PostgreSQL 17.12",
+            "Could not download PostgreSQL 19.0",
         ),
         (
             source("http://127.0.0.1:1".to_owned(), &body, size, None),
@@ -258,7 +255,7 @@ impl Tools {
         script(
             &bin.join("initdb"),
             &format!(
-                "{}\nmkdir -p \"$2\" && echo 17 > \"$2/PG_VERSION\"\nfor a in \"$@\"; do case $a in --pwfile=*) cat \"${{a#--pwfile=}}\" > '{}' ;; esac; done",
+                "{}\nmkdir -p \"$2\" && echo 19 > \"$2/PG_VERSION\"\nfor a in \"$@\"; do case $a in --pwfile=*) cat \"${{a#--pwfile=}}\" > '{}' ;; esac; done",
                 record("initdb"),
                 root.path().join("password-read").display()
             ),
@@ -345,7 +342,7 @@ async fn the_database_is_created_once_with_its_credentials_kept_off_command_line
     // Moved into place whole, with the build that made it recorded.
     assert_eq!(
         std::fs::read_to_string(data.join(database::BUILD_FILE)).unwrap(),
-        "17.12.0\n"
+        "19.0.0\n"
     );
     assert!(!staging.exists());
     for left in ["initdb.password", "schema.sql"] {
@@ -374,17 +371,18 @@ async fn a_database_that_could_not_be_prepared_is_not_left_in_place() {
 
 #[test]
 fn a_database_from_another_major_version_is_refused_untouched() {
+    // The native service ran PostgreSQL 17.12 before a release shipped.
     let root = tempfile::tempdir().unwrap();
     let layout = Layout::new(root.path());
     std::fs::create_dir_all(layout.postgres()).unwrap();
-    std::fs::write(layout.postgres().join("PG_VERSION"), "17\n").unwrap();
+    std::fs::write(layout.postgres().join("PG_VERSION"), "19\n").unwrap();
     assert!(database::existing(&layout).unwrap());
-    std::fs::write(layout.postgres().join(database::BUILD_FILE), "17.4.0\n").unwrap();
+    std::fs::write(layout.postgres().join(database::BUILD_FILE), "19.3.0\n").unwrap();
     assert!(database::existing(&layout).unwrap());
-    std::fs::write(layout.postgres().join(database::BUILD_FILE), "16.9.0\n").unwrap();
+    std::fs::write(layout.postgres().join(database::BUILD_FILE), "17.12.0\n").unwrap();
     let message = database::existing(&layout).unwrap_err().error.message;
     assert!(
-        message.contains("created by PostgreSQL 16.9.0"),
+        message.contains("created by PostgreSQL 17.12.0, and this Mash runs PostgreSQL 19"),
         "{message}"
     );
     assert!(message.contains("`mash export DIRECTORY`"), "{message}");
@@ -425,7 +423,7 @@ fn the_programs_get_what_the_compose_file_gives_its_containers() {
     let native = "/home/ada/.mash/service/native";
     assert_eq!(
         postgres.program,
-        PathBuf::from(format!("{native}/programs/postgresql-17.12.0/bin/postgres"))
+        PathBuf::from(format!("{native}/programs/postgresql-19.0.0/bin/postgres"))
     );
     assert_eq!(postgres.environment, []);
     assert_eq!(postgres.without, ["PG"]);
@@ -921,7 +919,7 @@ async fn stopping_tells_the_owner_and_removal_keeps_the_history() {
     )
     .unwrap();
     std::fs::create_dir_all(layout.postgres()).unwrap();
-    std::fs::write(layout.postgres().join("PG_VERSION"), "17\n").unwrap();
+    std::fs::write(layout.postgres().join("PG_VERSION"), "19\n").unwrap();
     std::fs::create_dir_all(layout.programs().join("qdrant-1.20.0")).unwrap();
     // Nothing runs: stopping is done at once and changes nothing.
     stop(&host).await.unwrap();

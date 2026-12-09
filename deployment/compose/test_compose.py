@@ -128,8 +128,8 @@ class ComposeContract(unittest.TestCase):
         self.assertTrue(bootstrap["read_only"])
         # PostgreSQL is the stock image, pinned by digest, with no extension.
         pinned = (
-            "postgres:17.12-alpine@sha256:"
-            "cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0"
+            "postgres:19.0-alpine@sha256:"
+            "5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa"
         )
         text = (ROOT / "compose.yaml").read_text()
         self.assertIn(f"${{MASH_POSTGRES_IMAGE:-{pinned}}}", text)

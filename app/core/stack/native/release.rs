@@ -22,9 +22,9 @@ pub(super) struct Asset {
 }
 
 /// `PostgreSQL`'s major version: data one major wrote, another cannot read.
-pub(super) const POSTGRES_MAJOR: &str = "17";
+pub(super) const POSTGRES_MAJOR: &str = "19";
 /// The build that initialises a new data directory.
-pub(super) const POSTGRES_VERSION: &str = "17.12.0";
+pub(super) const POSTGRES_VERSION: &str = "19.0.0";
 /// The Qdrant the Compose file pins too.
 pub(super) const QDRANT_VERSION: &str = "1.20.0";
 /// The newest `uv` release when it was pinned, 2026-12-09.
@@ -46,7 +46,7 @@ impl Program {
     /// What a person calls it.
     pub(super) const fn title(self) -> &'static str {
         match self {
-            Self::Postgres => "PostgreSQL 17.12",
+            Self::Postgres => "PostgreSQL 19.0",
             Self::Qdrant => "Qdrant 1.20.0",
             Self::Uv => "uv 0.13.13",
         }
@@ -88,18 +88,18 @@ impl Program {
 
     /// The archive for `platform`, where one is pinned.
     ///
-    /// `PostgreSQL`: release `17.12.0` of
+    /// `PostgreSQL`: release `19.0.0` of
     /// <https://github.com/theseus-rs/postgresql-binaries>. Each digest is the
     /// one in the release's own `NAME.sha256` file and the one GitHub's
-    /// release API reports for the asset, read on 2026-12-09
-    /// (`gh api repos/theseus-rs/postgresql-binaries/releases/tags/17.12.0`).
+    /// release API reports for the asset, read on 2026-12-10
+    /// (`gh api repos/theseus-rs/postgresql-binaries/releases/tags/19.0.0`).
     /// Linux uses the release's musl builds, which carry their own C
     /// library and run on any Linux. Its glibc builds need glibc 2.36 or
     /// newer, which Ubuntu 22.04 and RHEL 9 do not have: the choice trades
     /// about 65 MB of download for running everywhere.
     ///
     /// Qdrant: release `v1.20.0` of <https://github.com/qdrant/qdrant>, sizes
-    /// and digests from GitHub's release API on the same day
+    /// and digests from GitHub's release API on 2026-12-09
     /// (`gh api repos/qdrant/qdrant/releases/tags/v1.20.0`). Linux uses the
     /// statically linked musl builds: the `x86_64` glibc build needs glibc
     /// 2.39, and aarch64 has only a musl build.
@@ -112,19 +112,19 @@ impl Program {
     pub(super) const fn asset(self, platform: Platform) -> Option<Asset> {
         let (name, size, sha256) = match (self, platform) {
             (Self::Postgres, Platform::LinuxX86_64) => (
-                "postgresql-17.12.0-x86_64-unknown-linux-musl.tar.gz",
-                104_667_994,
-                "7d8c14c474d12d3521847a35d139e19af874802505965e05d5e939e267717c50",
+                "postgresql-19.0.0-x86_64-unknown-linux-musl.tar.gz",
+                104_513_505,
+                "5bbea18a2a2d68ac33918a996d0d7f5dc7a1088d4dbddb21260e12126ab11076",
             ),
             (Self::Postgres, Platform::LinuxAarch64) => (
-                "postgresql-17.12.0-aarch64-unknown-linux-musl.tar.gz",
-                102_853_529,
-                "82c5331d3c9b3c3041c6bb19369f5d07372045141e44793e22c37fa7d1562db4",
+                "postgresql-19.0.0-aarch64-unknown-linux-musl.tar.gz",
+                102_619_414,
+                "baefb622ca278e5568dac317e10ef8b2d5321eefa5c09c8cf01398766d709d32",
             ),
             (Self::Postgres, Platform::MacosAarch64) => (
-                "postgresql-17.12.0-aarch64-apple-darwin.tar.gz",
-                90_196_480,
-                "2f752033b208f9a6a12ef64a9ee23bf19149cff160841980db1e221bf7d24809",
+                "postgresql-19.0.0-aarch64-apple-darwin.tar.gz",
+                89_923_330,
+                "3165a453906bb345f54e189f65db828a76d60e7696191afd26fca6dc73ba51a4",
             ),
             (Self::Qdrant, Platform::LinuxX86_64) => (
                 "qdrant-x86_64-unknown-linux-musl.tar.gz",

@@ -36,7 +36,7 @@ impl Databases {
             "-d",
             "mash",
             "--format=custom",
-            "--file=/var/lib/postgresql/data/fixture.dump",
+            "--file=/var/lib/postgresql/fixture.dump",
         ]);
         assert!(
             dump.status.success(),
@@ -114,7 +114,7 @@ impl Databases {
             "-d",
             "mash",
             "--exit-on-error",
-            "/var/lib/postgresql/data/fixture.dump",
+            "/var/lib/postgresql/fixture.dump",
         ]);
         assert!(
             restored.status.success(),

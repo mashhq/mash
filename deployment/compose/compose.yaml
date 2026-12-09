@@ -8,7 +8,7 @@ name: mash
 services:
   postgres:
     # Stock PostgreSQL, pinned.
-    image: '${MASH_POSTGRES_IMAGE:-postgres:17.12-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0}'
+    image: '${MASH_POSTGRES_IMAGE:-postgres:19.0-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa}'
     restart: unless-stopped
     environment:
       POSTGRES_DB: mash
@@ -17,7 +17,9 @@ services:
       MASH_ANALYTICS_POSTGRES_PASSWORD: ${MASH_ANALYTICS_POSTGRES_PASSWORD:?Set MASH_ANALYTICS_POSTGRES_PASSWORD in .env}
     command: [postgres, -c, shared_buffers=256MB]
     volumes:
-      - history:/var/lib/postgresql/data
+      # The image keeps its data in a directory named for its major version
+      # (/var/lib/postgresql/19/docker) and declares this path as its volume.
+      - history:/var/lib/postgresql
       - ./postgres-init.sh:/docker-entrypoint-initdb.d/mash-analytics.sh:ro
     networks: [storage]
     mem_limit: '${MASH_POSTGRES_MEMORY:-2g}'

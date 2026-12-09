@@ -98,7 +98,7 @@ async fn stack_first_start_writes_private_credentials_starts_and_saves_the_token
     let compose = std::fs::read_to_string(fixture.host.directory.join("compose.yaml")).unwrap();
     assert!(compose.contains("${MASH_SERVER_IMAGE:?"));
     assert!(!compose.contains("build:"));
-    assert!(compose.contains("postgres:17.12-alpine@sha256:"));
+    assert!(compose.contains("postgres:19.0-alpine@sha256:"));
     assert!(!compose.contains("timescaledb:"));
     for name in ["server.toml", "postgres-init.sh"] {
         assert!(fixture.host.directory.join(name).is_file(), "{name}");
@@ -381,7 +381,7 @@ async fn stack_upgrade_from_a_timescaledb_release_starts_a_new_database() {
     assert!(!fixture.host.directory.join("timescaledb-init.sql").exists());
     // Its volumes are not the ones this release mounts, so they stay as they were.
     let compose = std::fs::read_to_string(fixture.host.directory.join("compose.yaml")).unwrap();
-    assert!(compose.contains("- history:/var/lib/postgresql/data"));
+    assert!(compose.contains("- history:/var/lib/postgresql\n"));
     assert!(compose.contains("- search:/qdrant/storage"));
     assert!(!compose.contains("- postgres:/var/lib/postgresql/data"));
     assert!(NEW_DATABASE.contains("mash_postgres") && NEW_DATABASE.contains("mash index"));
