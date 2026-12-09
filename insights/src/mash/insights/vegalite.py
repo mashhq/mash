@@ -123,6 +123,14 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
     )
     temporal_y = spec.type == "heatmap" or horizontal
     temporal_y = temporal_y and y_type == "temporal"
+    # A heatmap's rows interleave both axes, so their order cannot order both:
+    # numbers and dates become bands sorted ascending, while text keeps the
+    # order the query gave it.
+    ascending = (
+        {axis for axis, kind in (("x", x_type), ("y", y_type)) if kind != "nominal"}
+        if spec.type == "heatmap"
+        else set()
+    )
     if temporal_bars:
         # Keep SQL groups as full-width bands with their exact ISO keys, including
         # fractions finer than JavaScript dates retain.
@@ -157,7 +165,7 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
         if cluster_map
         else spec.x_title or titles.get(spec.x, spec.x.replace("_", " ")),
         scale=alt.Scale(zero=False) if cluster_map else scale(x_type),
-        sort=order(x_type),
+        sort="ascending" if "x" in ascending else order(x_type),
         axis=None if cluster_map else axis(x_type, temporal_bars, same_color),
         stack=None if horizontal and spec.type == "bar" else alt.Undefined,
     )
@@ -168,7 +176,7 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
         if cluster_map
         else spec.y_title or titles.get(spec.y, spec.y.replace("_", " ")),
         scale=alt.Scale(zero=False) if cluster_map else scale(y_type),
-        sort=order(y_type),
+        sort="ascending" if "y" in ascending else order(y_type),
         axis=None if cluster_map else axis(y_type, temporal_y, False),
         stack=None if spec.type in {"bar", "range_bar"} else alt.Undefined,
     )
@@ -307,6 +315,10 @@ def chart_spec(result: QueryResult, spec: ChartSpec) -> dict:
     config = configuration()
     if cluster_map and spec.facet is not None:
         config.view = alt.ViewConfig(stroke="#38352e", cornerRadius=6)
+    if spec.type == "heatmap":
+        # A combination with no row draws no cell. The grid's own colour shows
+        # it as empty, where the dark background would read as a black value.
+        config.view = alt.ViewConfig(stroke=None, fill="#38352e")
     chart = chart.properties(
         config=config,
         usermeta={"mash.insights": result.provenance.model_dump(mode="json")},
