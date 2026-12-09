@@ -6,6 +6,7 @@ import { chats, type DemoChat, type DemoMessage, localMachine } from "./history"
 import { insightDemo, insightReads } from "./insights";
 import { record, recordList } from "./memory";
 import { records } from "./records";
+import { reflectionDemo } from "./reflection";
 import { messageMatcher, searchSnippet, terms } from "./search";
 import { firstRun, fleet, fleetJobs, machine, server, settings, status } from "./system";
 import tools from "./tools.json";
@@ -256,13 +257,15 @@ export function respond(url: string, method: string, now: number): Reply {
 export const transport: Transport = (path, init) => {
   const url = new URL(path, "http://demo.invalid");
   const answer =
-    init.method === "POST" && url.pathname.startsWith("/api/insights/")
-      ? insightDemo(
-          url.pathname,
-          typeof init.body === "string" ? JSON.parse(init.body) : null,
-          Date.now(),
-        )
-      : respond(path, init.method ?? "GET", Date.now());
+    url.pathname === "/api/insights/reflection" && (init.method ?? "GET") === "GET"
+      ? reflectionDemo(url.searchParams)
+      : init.method === "POST" && url.pathname.startsWith("/api/insights/")
+        ? insightDemo(
+            url.pathname,
+            typeof init.body === "string" ? JSON.parse(init.body) : null,
+            Date.now(),
+          )
+        : respond(path, init.method ?? "GET", Date.now());
   return Promise.resolve(
     new Response(JSON.stringify(answer.body), {
       status: answer.status,

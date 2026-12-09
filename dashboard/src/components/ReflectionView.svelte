@@ -1,0 +1,115 @@
+<script lang="ts">
+import ChartBarIcon from "phosphor-svelte/lib/ChartBarIcon";
+import MoonIcon from "phosphor-svelte/lib/MoonIcon";
+import Icon from "$lib/components/Icon.svelte";
+import { type Reflection, topicShares } from "../lib/reflection";
+import { contextFacts, type Facts } from "../lib/reflectionFacts";
+import type { Period } from "../lib/reflectionPeriod";
+import CommandCopy from "./CommandCopy.svelte";
+import ReflectionFooter from "./ReflectionFooter.svelte";
+import ReflectionNumbers from "./ReflectionNumbers.svelte";
+import ReflectionObservations from "./ReflectionObservations.svelte";
+import ReflectionPeriod from "./ReflectionPeriod.svelte";
+import ReflectionQuestions from "./ReflectionQuestions.svelte";
+import ReflectionSuggestion from "./ReflectionSuggestion.svelte";
+import ReflectionTopics from "./ReflectionTopics.svelte";
+import ReflectionWrite from "./ReflectionWrite.svelte";
+
+// "Your month" as it is drawn: the period, the written part or the way to
+// write it, and the facts Mash counts. Without the Insights runtime only the
+// facts SQL can count are shown, with how to install it. On a phone the
+// sections are one column, in reading order; wider, the suggestions sit
+// beside the facts.
+let {
+  period,
+  choices,
+  reflection,
+  facts = null,
+  runtimeMissing = "",
+  mashy,
+  generating = false,
+  failure = "",
+  refreshing = false,
+  onperiod,
+  ongenerate,
+  onrefresh,
+}: {
+  period: Period;
+  choices: readonly Period[];
+  reflection: Reflection | null;
+  /** The facts counted without the runtime, when `reflection` is null. */
+  facts?: Facts | null;
+  /** Why there is no reflection: the server's word that the runtime is missing. */
+  runtimeMissing?: string;
+  mashy: boolean;
+  generating?: boolean;
+  failure?: string;
+  refreshing?: boolean;
+  onperiod: (period: Period) => void;
+  ongenerate: () => void;
+  onrefresh: () => void;
+} = $props();
+const writeup = $derived(reflection?.writeup ?? null);
+const shown = $derived(reflection ? contextFacts(reflection.context) : facts);
+const topics = $derived(reflection && writeup ? topicShares(reflection.context, writeup) : null);
+</script>
+
+<div class="month">
+  <header><h1 class="eyebrow">Your month</h1><ReflectionPeriod {choices} value={period} onchange={onperiod} /></header>
+  <div class="m-cols">
+    <div class="m-col">
+      {#if runtimeMissing}
+        <section class="card runtime" style:order="1" aria-labelledby="reflection-runtime">
+          <h2 id="reflection-runtime"><Icon icon={ChartBarIcon} size={18} />Install Insights to reflect on your month</h2>
+          <p>{runtimeMissing}</p>
+          <p>The numbers below need only Mash. What you worked on, where you work well and what to try next are read by the Insights runtime. Run this on the computer that runs the Mash service:</p>
+          <CommandCopy text="mash insights install" />
+        </section>
+      {:else if writeup}
+        <section class="card hero" style:order="1" aria-labelledby="reflection-headline"><h2 id="reflection-headline">{writeup.headline}</h2><p>{writeup.summary}</p></section>
+      {/if}
+      {#if reflection && (reflection.state !== "current" || !writeup)}
+        <div style:order="2"><ReflectionWrite {period} {mashy} stale={reflection.state === "stale"} {generating} {failure} {ongenerate} /></div>
+      {/if}
+      {#if shown}
+        <div style:order="3"><ReflectionNumbers facts={shown} /></div>
+        <div style:order="4"><ReflectionTopics {topics} facts={shown} /></div>
+      {/if}
+      {#if reflection && writeup?.observations.length}
+        <div style:order="5"><ReflectionObservations observations={writeup.observations} context={reflection.context} /></div>
+      {/if}
+      <div style:order="9"><ReflectionFooter read={reflection?.context.read ?? null} {writeup} storageKey="mash.reflection.helpful.{period.start}" {refreshing} {onrefresh} /></div>
+    </div>
+    {#if reflection && writeup}
+      <div class="m-col">
+        {#if writeup.suggestion}<div style:order="6"><ReflectionSuggestion suggestion={writeup.suggestion} context={reflection.context} /></div>{/if}
+        {#if writeup.questions.length}<div style:order="7"><ReflectionQuestions questions={writeup.questions} /></div>{/if}
+        {#if writeup.time_pattern}
+          <section class="card pattern" style:order="8" aria-labelledby="reflection-pattern"><h2 class="eyebrow" id="reflection-pattern">A pattern in your time</h2><p><Icon icon={MoonIcon} size={20} />{writeup.time_pattern}</p></section>
+        {/if}
+      </div>
+    {/if}
+  </div>
+</div>
+
+<style>
+  .month { display: grid; gap: 16px; container-type: inline-size; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { margin: 0; }
+  .m-cols { display: flex; flex-direction: column; gap: 14px; }
+  .m-col { display: contents; }
+  .hero h2 { margin: 0 0 8px; font-size: 26px; line-height: 1.2; letter-spacing: -0.03em; color: var(--text-strong); text-wrap: balance; }
+  .hero p, .runtime p, .pattern p { margin: 0; color: var(--text-muted); font-size: 15px; line-height: 1.6; }
+  .runtime { display: grid; gap: 10px; }
+  .runtime h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; color: var(--text-strong); }
+  .runtime p { font-size: 13.5px; }
+  .pattern h2 { margin: 0 0 8px; }
+  .pattern p { display: flex; align-items: flex-start; gap: 10px; color: var(--text-body); }
+  .pattern p :global(svg) { flex: none; color: var(--text-muted); }
+  @container (min-width: 900px) {
+    .m-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 16px; }
+    .m-col { display: flex; flex-direction: column; gap: 14px; }
+    .m-cols:has(> .m-col:only-child) { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
+  }
+  @media (max-width: 600px) { .hero h2 { font-size: 22px; } }
+</style>

@@ -1,0 +1,78 @@
+<script lang="ts">
+import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
+import Icon from "$lib/components/Icon.svelte";
+import { agents } from "../lib/agents";
+import { isAgent } from "../lib/api";
+import type { Share, Topic } from "../lib/reflection";
+import { type Facts, percent } from "../lib/reflectionFacts";
+
+// What the month went to. Topics are named by the writer and counted by Mash
+// as their share of the month's chats; before anything is written, the
+// repositories stand in. Agents and machines are a fold below.
+let {
+  topics,
+  facts,
+  breakdown = false,
+}: { topics: readonly Topic[] | null; facts: Facts; breakdown?: boolean } = $props();
+let open = $state(false);
+$effect(() => {
+  open = breakdown;
+});
+const rows = $derived(
+  topics ??
+    facts.repositories.map((repository) => ({
+      name: repository.name,
+      share: repository.share,
+      description: "",
+      repository: null,
+    })),
+);
+const agentName = (name: string): string => (isAgent(name) ? agents[name].name : name);
+</script>
+
+{#snippet bar(share: number, label: string)}<div class="share-bar" role="img" aria-label="{label}: {percent(share)}"><i style:width="{Math.max(share * 100, 1)}%"></i></div>{/snippet}
+{#snippet mini(items: readonly Share[], name: (value: string) => string)}
+  {#each items as item (item.name)}<div class="mini"><span>{name(item.name)}</span>{@render bar(item.share, name(item.name))}<span class="num">{percent(item.share)}</span></div>{/each}
+{/snippet}
+
+<section class="card topics" aria-labelledby="reflection-worked">
+  <h2 class="eyebrow" id="reflection-worked">What you worked on</h2>
+  {#if rows.length === 0}<p class="empty-note">No chats in this period.</p>{/if}
+  {#each rows as row (row.name)}
+    <div class="topic">
+      <div class="top"><b>{row.name}</b>{#if row.repository}<span class="mchip">{row.repository}</span>{/if}<span class="num">{percent(row.share)}</span></div>
+      {@render bar(row.share, row.name)}
+      {#if row.description}<p>{row.description}</p>{/if}
+    </div>
+  {/each}
+  {#if !topics && rows.length}<p class="note">By share of prompts in each repository. Topics appear once the month is written.</p>{/if}
+  <button class="toggle" type="button" aria-expanded={open} onclick={() => (open = !open)}>By agent and machine<Icon icon={CaretRightIcon} size={14} /></button>
+  {#if open}
+    <div class="split">
+      <div><h3>Agent</h3>{@render mini(facts.agents, agentName)}</div>
+      <div><h3>Machine</h3>{@render mini(facts.machines, (name) => name)}</div>
+    </div>
+  {/if}
+</section>
+
+<style>
+  .topics { display: grid; gap: 14px; }
+  h2 { margin: 0; }
+  .topic { display: grid; gap: 6px; }
+  .top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .top b { min-width: 0; overflow-wrap: anywhere; color: var(--text-strong); font-weight: var(--weight-strong); }
+  .top .num { margin-left: auto; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .mchip { font-size: 11.5px; }
+  p { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+  .note, .empty-note { font-size: 12.5px; color: var(--text-faint); }
+  .share-bar { height: 6px; border-radius: var(--radius-pill); background: var(--surface-muted); overflow: hidden; }
+  .share-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+  .toggle { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: none; color: var(--text-body); font-weight: var(--weight-label); cursor: pointer; }
+  .toggle:hover { color: var(--text-strong); }
+  .toggle[aria-expanded="true"] :global(svg) { transform: rotate(90deg); }
+  .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 24px; }
+  h3 { margin: 0 0 6px; font-size: 12px; color: var(--text-muted); font-weight: var(--weight-label); }
+  .mini { display: grid; grid-template-columns: minmax(84px, 9em) minmax(0, 1fr) 3.2em; align-items: center; gap: 10px; padding: 3px 0; font-size: 13px; }
+  .mini span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini .num { text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+</style>

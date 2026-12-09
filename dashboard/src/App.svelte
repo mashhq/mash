@@ -76,6 +76,7 @@ $effect(() => {
     client.removeQueries({ queryKey: ["insights", "evidence"], type: "inactive" });
     client.removeQueries({ queryKey: ["insights", "reports"], type: "inactive" });
     client.removeQueries({ queryKey: ["insights", "usage"], type: "inactive" });
+    client.removeQueries({ queryKey: ["insights", "reflection"], type: "inactive" });
     refresh();
     if (change.all || change.records) memories();
   });

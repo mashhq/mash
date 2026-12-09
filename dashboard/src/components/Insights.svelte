@@ -32,13 +32,27 @@ import InsightResultView from "./InsightResult.svelte";
 import InsightSave from "./InsightSave.svelte";
 import InsightTable from "./InsightTable.svelte";
 import QueryError from "./QueryError.svelte";
+import Reflection from "./Reflection.svelte";
 import Themes from "./Themes.svelte";
 import Usage from "./Usage.svelte";
 
 let { params }: { params: string } = $props();
 const client = useQueryClient();
 const status = createQuery(() => insightStatusOptions);
-const tab = $derived(new URLSearchParams(params).get("tab") ?? "overview");
+// Insights opens on "Your month"; the earlier pages are its advanced tools.
+// A report link without a tab still opens the overview it belongs to.
+const tab = $derived(
+  new URLSearchParams(params).get("tab") ??
+    (new URLSearchParams(params).has("report") ? "overview" : "month"),
+);
+const advanced = [
+  { id: "overview", label: "Overview", href: "#/insights?tab=overview" },
+  { id: "usage", label: "Usage", href: "#/insights?tab=usage" },
+  { id: "explore", label: "Explore", href: "#/insights?tab=explore" },
+  { id: "themes", label: "Themes", href: "#/insights?tab=themes" },
+  { id: "timeline", label: "Project timeline", href: "#/insights?tab=timeline" },
+  { id: "saved", label: "Saved reports", href: "#/insights?tab=saved" },
+] as const;
 const report = $derived(new URLSearchParams(params).get("report") ?? "activity");
 const reportInfo = $derived(reportKinds.find((item) => item.id === report));
 let filters = $state(defaultInsightFilters());
@@ -170,13 +184,14 @@ function showEvidence(row: number): void {
 </script>
 
 <div class="insights">
-  {#if tab !== "themes" && tab !== "timeline"}<header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div></header>{/if}
-  <nav aria-label="Insights pages"><a href="#/insights" aria-current={tab === "overview" ? "page" : undefined}>Overview</a><a href="#/insights?tab=usage" aria-current={tab === "usage" ? "page" : undefined}>Usage</a><a href="#/insights?tab=explore" aria-current={tab === "explore" ? "page" : undefined}>Explore</a><a href="#/insights?tab=themes" aria-current={tab === "themes" ? "page" : undefined}>Themes</a><a href="#/insights?tab=timeline" aria-current={tab === "timeline" ? "page" : undefined}>Project timeline</a><a href="#/insights?tab=saved" aria-current={tab === "saved" ? "page" : undefined}>Saved reports</a></nav>
+  {#if tab !== "themes" && tab !== "timeline" && tab !== "month"}<header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div></header>{/if}
+  <nav aria-label="Insights pages"><a href="#/insights" aria-current={tab === "month" ? "page" : undefined}>Your month</a><span class="advanced" role="group" aria-label="Advanced"><span class="group" aria-hidden="true">Advanced</span>{#each advanced as page (page.id)}<a href={page.href} aria-current={tab === page.id ? "page" : undefined}>{page.label}</a>{/each}</span></nav>
   <QueryError title="Could not check Mash Insights" query={status} />
   {#if status.isPending}<p role="status">Checking Mash Insights…</p>
   {:else if status.data && !status.data.available}<section class="unavailable"><Icon icon={ChartBarIcon} size={36} /><h2>Insights is unavailable</h2><p>{status.data.message}</p><p><a href="#/settings">Check your Mash server connection</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
   {:else if status.data?.available}
-    {#if tab === "usage"}<Usage />
+    {#if tab === "month"}<Reflection />
+    {:else if tab === "usage"}<Usage />
     {:else if tab === "themes" || tab === "timeline"}{#key tab}<Themes timeline={tab === "timeline"} />{/key}
     {:else if tab === "saved"}<InsightReports />
     {:else}
@@ -212,6 +227,8 @@ function showEvidence(row: number): void {
   p { color: var(--text-muted); font-size: 13px; line-height: 1.6; margin: 6px 0 0; }
   nav { display: flex; gap: 24px; border-bottom: var(--border-divider); overflow-x: auto; }
   nav a { white-space: nowrap; }
+  .advanced { display: contents; }
+  nav .group { align-self: center; padding-left: 16px; border-left: var(--border-divider); font-size: 11px; font-weight: var(--weight-strong); letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-faint); white-space: nowrap; }
   nav a { padding: 10px 0 12px; font-size: 13px; color: var(--text-muted); text-decoration: none; }
   nav a[aria-current] { color: var(--text-strong); border-bottom: 2px solid var(--accent); }
   .unavailable { text-align: center; padding: 60px 24px; border: var(--border-outline); border-radius: var(--radius-box); }

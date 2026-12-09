@@ -93,6 +93,10 @@ test("real service setup, history, analytics and restart recovery", async ({
       (response) => new URL(response.url()).pathname === "/api/insights/query",
     );
     await followRail(page, "Insights");
+    await page
+      .getByRole("navigation", { name: "Insights pages" })
+      .getByRole("link", { name: "Overview", exact: true })
+      .click();
     const response = await queried;
     expect(response.status(), await response.text()).toBe(200);
     await expect(page.getByRole("img", { name: "Conversations by week" })).toBeVisible();

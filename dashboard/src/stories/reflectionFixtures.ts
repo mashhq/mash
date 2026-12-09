@@ -1,0 +1,61 @@
+// The demo's monthly reflection in each state a story shows, read through
+// the same parser the dashboard reads `mash dash` with. Made up throughout.
+import { reflectionContext, reflectionWriteup } from "../demo/reflection";
+import { parseReflection } from "../lib/reflection";
+import type { Facts } from "../lib/reflectionFacts";
+import { defaultPeriod, periodChoices } from "../lib/reflectionPeriod";
+
+/** A fixed day, so a story's months never move. */
+export const reflectionChoices = periodChoices(Date.UTC(2026, 11, 9, 12), "UTC");
+export const reflectionPeriod = defaultPeriod(reflectionChoices);
+const wirePeriod = {
+  start: reflectionPeriod.start,
+  end: reflectionPeriod.end,
+  time_zone: reflectionPeriod.timeZone,
+};
+const context = reflectionContext(wirePeriod);
+
+export const reflectionCurrent = parseReflection({
+  context,
+  writeup: reflectionWriteup(wirePeriod),
+  writeup_state: "current",
+});
+export const reflectionByMashy = parseReflection({
+  context,
+  writeup: reflectionWriteup(wirePeriod, "mashy"),
+  writeup_state: "current",
+});
+export const reflectionNone = parseReflection({ context, writeup: null, writeup_state: "none" });
+export const reflectionStale = parseReflection({
+  context,
+  writeup: reflectionWriteup(wirePeriod),
+  writeup_state: "stale",
+});
+
+/** What a month without the Insights runtime counts with SQL alone. */
+export const reflectionSqlFacts: Facts = {
+  busiestWeekday: "tuesday",
+  peakHour: null,
+  daysActive: 18,
+  daysInPeriod: 30,
+  prompts: 812,
+  repositories: [
+    { name: "billing-service", share: 0.39 },
+    { name: "storefront", share: 0.32 },
+    { name: "mobile-app", share: 0.2 },
+    { name: "infra", share: 0.09 },
+  ],
+  agents: [
+    { name: "claude-code", share: 0.46 },
+    { name: "codex", share: 0.31 },
+    { name: "cursor", share: 0.23 },
+  ],
+  machines: [
+    { name: "laptop", share: 0.54 },
+    { name: "workstation", share: 0.46 },
+  ],
+};
+
+/** The runtime's absence as the server words it. */
+export const runtimeMissingMessage =
+  "The Mash server has no Insights runtime running, so it cannot read this month's chats.";
