@@ -4,7 +4,7 @@
 use super::super::install::{PYTHON, Source};
 use super::super::layout::Layout;
 use super::super::release::{Program, UV_VERSION};
-use super::{LOG, MANIFEST, Manifest, environment, others, source};
+use super::{LOG, MANIFEST, Manifest, environment, others, readiness, source};
 use crate::AppError;
 use crate::core::stack::Host;
 use std::path::PathBuf;
@@ -82,14 +82,14 @@ pub(super) async fn environment(
     .await
 }
 
-/// Check that what was built starts, and record it as installed. One that
-/// does not start is removed.
+/// Check that what was built answers a small analysis, and record it as
+/// installed. One that does not is removed.
 pub(super) async fn record(layout: &Layout, target: &Target) -> Result<(), AppError> {
-    if !environment::runs(&target.environment).await {
+    if let Err(failed) = readiness::check(&target.environment).await {
         let _ = std::fs::remove_dir_all(&target.environment);
         let _ = std::fs::remove_dir_all(&target.source);
         return Err(AppError::shared(format!(
-            "The Mash Insights runtime was built and does not start, so it was removed. What `uv` said while building it is in {}. Run `mash insights install` again, and report it if this persists.",
+            "The Mash Insights runtime was built and does not work, so it was removed: checked on made-up history, {failed}. What `uv` said while building it is in {}. Run `mash insights install` again, and report it if this persists.",
             layout.log(LOG).display()
         )));
     }

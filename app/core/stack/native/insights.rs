@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 mod build;
 pub(super) mod environment;
+mod readiness;
 mod removal;
 pub(super) mod source;
 #[cfg(test)]
@@ -256,7 +257,9 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
     let outcome = match manifest(&layout) {
         None => Outcome::Installed,
         Some(previous) if previous.version != version => Outcome::Upgraded,
-        Some(previous) if previous == target.manifest && environment::runs(&environment).await => {
+        Some(previous)
+            if previous == target.manifest && readiness::check(&environment).await.is_ok() =>
+        {
             Outcome::Current
         }
         Some(_) => Outcome::Repaired,
