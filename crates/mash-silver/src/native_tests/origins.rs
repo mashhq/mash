@@ -171,3 +171,141 @@ fn codex_origins_follow_its_content_item_kinds() {
         &[MessageOrigin::Person; 3],
     );
 }
+
+#[test]
+fn claude_code_subagent_prompts_come_from_the_parent_agent() {
+    let user = |uuid: &str, parent: Option<&str>, extra: serde_json::Value, text: &str| {
+        let mut record = serde_json::json!({
+            "type":"user","sessionId":"parent","agentId":"worker","isSidechain":true,
+            "uuid":uuid,"parentUuid":parent,"timestamp":"2026-12-09T10:00:00Z",
+            "message":{"role":"user","content":text}
+        });
+        record
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        record
+    };
+    let lines = [
+        user(
+            "task",
+            None,
+            serde_json::json!({}),
+            "Review the parser change",
+        ),
+        user(
+            "reminder",
+            Some("task"),
+            serde_json::json!({"isMeta":true}),
+            "Your final report must name every file",
+        ),
+        user(
+            "coordinator",
+            Some("reminder"),
+            serde_json::json!({"isMeta":true,"origin":{"kind":"coordinator"}}),
+            "The coordinator sent a message",
+        ),
+        user(
+            "notice",
+            Some("coordinator"),
+            serde_json::json!({"origin":{"kind":"task-notification"}}),
+            "<task-notification>tests passed</task-notification> tests passed",
+        ),
+        user(
+            "stopped",
+            Some("notice"),
+            serde_json::json!({}),
+            "[Request interrupted by user]",
+        ),
+        user(
+            "typed",
+            Some("stopped"),
+            serde_json::json!({"origin":{"kind":"human"}}),
+            "also check the docs",
+        ),
+        user(
+            "results",
+            Some("typed"),
+            serde_json::json!({}),
+            "<system-reminder>context only</system-reminder>",
+        ),
+    ];
+    check(
+        Provider::ClaudeCode,
+        &lines,
+        &[
+            MessageOrigin::Agent,
+            MessageOrigin::Harness,
+            MessageOrigin::Agent,
+            MessageOrigin::Notification,
+            MessageOrigin::Harness,
+            MessageOrigin::Person,
+            // No dialogue: nobody's prompt.
+            MessageOrigin::Person,
+        ],
+        // Without origin fields every sidechain prompt is the parent's.
+        &[
+            MessageOrigin::Agent,
+            MessageOrigin::Harness,
+            MessageOrigin::Harness,
+            MessageOrigin::Agent,
+            MessageOrigin::Harness,
+            MessageOrigin::Agent,
+            MessageOrigin::Person,
+        ],
+    );
+}
+
+#[test]
+fn codex_subagent_rollouts_take_their_prompts_from_the_parent_agent() {
+    let meta = |id: &str, source: serde_json::Value| {
+        serde_json::json!({"type":"session_meta","payload":{
+            "id":id,"session_id":"parent","cwd":"/repo","source":source}})
+    };
+    let message = |id: &str, role: &str, kinds: &[&str], text: &str| {
+        serde_json::json!({"type":"response_item","timestamp":"2026-12-09T10:00:00Z","payload":{
+            "type":"message","id":id,"role":role,"content":[{"type":"input_text","text":text}],
+            "internal_chat_message_metadata_passthrough":{"content_item_kinds":kinds}
+        }})
+    };
+    let spawned =
+        serde_json::json!({"subagent":{"thread_spawn":{"parent_thread_id":"parent","depth":1}}});
+    let lines = [
+        meta("child", spawned),
+        message(
+            "context",
+            "user",
+            &["environments.environment_context"],
+            "<environment_context>cwd</environment_context> repo",
+        ),
+        message("task", "user", &["user.text"], "Update the README"),
+        message("answer", "assistant", &[], "Updated"),
+    ];
+    check(
+        Provider::Codex,
+        &lines,
+        &[
+            MessageOrigin::Harness,
+            MessageOrigin::Agent,
+            MessageOrigin::Person,
+        ],
+        &[
+            MessageOrigin::Agent,
+            MessageOrigin::Agent,
+            MessageOrigin::Person,
+        ],
+    );
+    // The same messages in a rollout the person started stay theirs.
+    let mut own = lines.clone();
+    own[0] = meta("child", serde_json::json!("vscode"));
+    check(
+        Provider::Codex,
+        &own,
+        &[
+            MessageOrigin::Harness,
+            MessageOrigin::Person,
+            MessageOrigin::Person,
+        ],
+        &[MessageOrigin::Person; 3],
+    );
+}
