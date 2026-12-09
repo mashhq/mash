@@ -277,7 +277,7 @@ jobs:
         run: cargo build --locked --bin mash --bin mash-server
       - name: Preload owned database recovery fixtures
         run: |
-          docker pull timescale/timescaledb:2.32.2-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc
+          docker pull postgres:17.12-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
           docker pull qdrant/qdrant:v1.20.0
       - name: Configure explicit test model directory
         run: echo "MASH_TEST_MODELS_DIR=$RUNNER_TEMP/mash-test-models" >> "$GITHUB_ENV"

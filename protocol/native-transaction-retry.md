@@ -26,7 +26,7 @@ Paths beginning `history` or `shared` are relative to `crates/mash-sync/src/`.
 | `Accept` | `history/ingestion.rs::accept` rereads installation, sequence and revision after admission. A matching digest returns the stored receipt. Conflicting bytes return an error. A new command stages canonical changes, projection, revision, sequence and receipt in the same transaction. |
 | `AcceptFailure` | `history.rs::database` attaches the private typed `TransactionAbort::Deadlock` marker only for native SQLSTATE `40P01`. Other errors retain their existing public error information. |
 | `Rollback` | `ingest` awaits rollback of the complete outer transaction on every `accept` error. `CommitSource` has an inner savepoint in `history/ingestion/rejection.rs`, so a failed inner operation still requires this outer rollback. |
-| `Retry` | The retry branch requires the typed deadlock marker, successful rollback and fewer than `MAX_TRANSACTION_ATTEMPTS`, currently eight total attempts. It awaits a bounded randomized delay. The next iteration repeats validation, machine admission and all receipt checks. After admission and before `accept`, a replay takes `SHARE ROW EXCLUSIVE` on `mash.chats` (`serialize_chat_writers`), the lock first-chunk creation needs, so it waits for chat writers in flight and then runs alone among them; a first attempt never takes it. A failure to take it is an `AcceptFailure`. |
+| `Retry` | The retry branch requires the typed deadlock marker, successful rollback and fewer than `MAX_TRANSACTION_ATTEMPTS`, currently eight total attempts. It awaits a bounded randomized delay. The next iteration repeats validation, machine admission and all receipt checks. After admission and before `accept`, a replay takes `SHARE ROW EXCLUSIVE` on `mash.chats` (`serialize_chat_writers`), which conflicts with every other transaction's chat writes, so it waits for chat writers in flight and then runs alone among them; a first attempt never takes it. A failure to take it is an `AcceptFailure`. |
 | `RollbackFailure`, `Stop` | A rollback error returns immediately. Other accept errors and an exhausted deadlock budget return an error after rollback. |
 | `Commit`, `CommitUnknown`, `CommitDeadlock` | `transaction.commit()` is outside the retry branch. Every error from this boundary returns directly, including a native `40P01` and a connection error with an uncertain durable outcome. |
 | `PeerCommit` | A different invocation may acquire the machine lock and atomically commit while the first caller has released it between attempts. Existing concurrent-receipt regressions exercise this boundary. |
@@ -69,10 +69,21 @@ logic that chooses statements and their values.
 [PostgreSQL transaction retry](https://www.postgresql.org/docs/17/mvcc-serialization-failure-handling.html)
 
 The competing operation is represented by one atomic `PeerCommit`. It is
-disabled while the modeled caller holds its machine lock. The extension's
-first-chunk/FK lock cycle is an external source of `AcceptFailure`, supported
-by the deterministic PostgreSQL regression. The model abstracts PostgreSQL's
-victim selection and extension-internal lock acquisition.
+disabled while the modeled caller holds its machine lock. A lock cycle inside
+PostgreSQL is an external source of `AcceptFailure`: chat writers that each
+hold a chat write and wait for one another form a cycle, and PostgreSQL ends
+one of them with `40P01`. The replay and its lock on `mash.chats` are the
+general safeguard for that, whatever closes the cycle. The model abstracts
+PostgreSQL's victim selection and lock acquisition.
+
+The one cycle that has been observed is historical. Through 0.4.2 the
+projection was a TimescaleDB hypertable, and the first insert for a new week
+created a chunk: one writer then waited for `SHARE ROW EXCLUSIVE` on
+`mash.chats` to attach the chunk's foreign key while another waited for the
+lock on the hypertable that the first held. In schema 23 the projection is
+one ordinary table and nothing is created at write time, so that cause is
+gone. This does not show that chat writers can no longer deadlock, and the
+replay is kept.
 
 `CommitUnknown` includes both persisted and unpersisted outcomes after a lost
 response. Neither permits an automatic retry within this invocation. A later
@@ -115,45 +126,61 @@ PostgreSQL transaction atomicity and constraint enforcement remain assumptions.
 
 ## Implementation evidence and bounds
 
-`history/tests/chunk_concurrency.rs` reproduces the first-chunk deadlock between
-two ordinary ingestion transactions on independent machines. The pre-fix run
-returned native `40P01`. PostgreSQL's log recorded one writer waiting for
-SHARE ROW EXCLUSIVE on chats and the other waiting for SHARE UPDATE EXCLUSIVE
-on the analytics hypertable. The regression checks both receipts, canonical
-rows and projection after the retry correction.
+`postgres_concurrent_machine_commits_preserve_receipts_and_replay_deadlocks`
+in `history/tests/machine_concurrency.rs` is the current regression. It runs
+three parts against a fresh database, and none of them now depends on a
+native deadlock occurring:
 
-The same regression's `chunk_concurrency/crowded.rs` helper synchronizes ten
-independent groups after their chat writes against one previously empty chunk.
-Its 12-connection pool leaves two connections for the gate and observation.
-It checks each committed receipt, exact receipt replay, canonical message
-identity, content and timestamp, and projection parity.
-An earlier six-writer cohort reproduced exhaustion of three immediate
-attempts. A subsequent three-attempt policy with 100- and 200-millisecond
-delays still exhausted under the parallel Linux CLI suite. The ten-writer
-case exercises the expanded attempt budget and randomized delays.
-That policy alone still failed about one run in ten: twenty repetitions on the
-pinned image recorded 315 deadlocks and two cohorts that did not finish within
-30 seconds, and the parallel CLI suite exhausted eight attempts in the merge
-queue. Replays now serialize among chat writers, after which forty repetitions
-passed. The model's actions are unchanged: the lock is acquired and released
-inside one attempt's transaction, and the delay still holds nothing. Trusted
-deadlock errors also include the ingestion phase and transaction attempt to
-distinguish admission, accept exhaustion, rollback and COMMIT failures.
+- `machine_concurrency/crowded.rs` holds ten independent groups together
+  after their chat writes, behind a test-only trigger and advisory lock, then
+  releases them. Its 12-connection pool leaves two connections for the gate
+  and observation. Every transaction must finish within 30 seconds. It checks
+  each committed receipt, exact receipt replay, canonical message identity,
+  content and timestamp, and projection parity.
+- `concurrent_commits` gates two machines of one group so that each holds its
+  chat write while the other proceeds. Both must commit; it checks both
+  receipts, receipt replay, canonical rows and the projection, then that
+  forgetting one machine's chat leaves the other's.
+- `machine_concurrency/retries.rs` injects failures with a test-only trigger.
+  Injected precommit `40P01` reaches eight attempts. Injected `40001`, `08006`
+  and deferred COMMIT `40P01` each reach one. A PostgreSQL sequence
+  independently counts attempts across rollback, and each failure preserves
+  the staged source, delivery sequence, receipts and canonical state. The same
+  upload succeeds after removing the fault and replays its receipt. A separate
+  trigger aborts the first seven transactions and permits the eighth. That
+  trigger also fails the upload unless the first attempt holds no
+  `SHARE ROW EXCLUSIVE` lock on chats and every replay does. That case checks
+  eighth-attempt success, exact receipt replay and a single canonical message
+  with matching projection.
 
 `history/ingestion/concurrency_tests.rs` checks matching concurrent receipt
-reuse, changed-command rejection and machine/group isolation. The
-`postgres_hypercore_first_chunk_concurrent_machine_commits_preserve_receipts`
-test includes the retry matrix in `history/tests/chunk_concurrency/retries.rs`.
-Injected precommit `40P01` reaches eight attempts. Injected `40001`, `08006` and
-deferred COMMIT `40P01` each reach one. A PostgreSQL sequence independently
-counts attempts across rollback, and each failure preserves the staged source,
-delivery sequence, receipts and canonical state. The same upload succeeds after
-removing the fault and replays its receipt. A separate trigger aborts the first
-seven transactions and permits the eighth. That trigger also fails the upload unless
-the first attempt holds no `SHARE ROW EXCLUSIVE` lock on chats and every replay
-does. That case checks eighth-attempt
-success, exact receipt replay and a single canonical message with matching
-projection.
+reuse, changed-command rejection and machine/group isolation.
+
+With the single table, one run of the database tests in parallel on a fresh
+database recorded no `40P01`. The same run against a weekly-partitioned
+candidate for the table, which created storage at write time, recorded 56.
+That is one run on one host: it supports removing the cause above and is not
+evidence that deadlocks cannot occur.
+
+The retry policy itself was sized on releases through 0.4.2, against the
+chunk-creation cycle. That regression, then `chunk_concurrency.rs`, reproduced
+the deadlock between two ordinary ingestion transactions on independent
+machines: the pre-fix run returned native `40P01`, and PostgreSQL's log
+recorded one writer waiting for SHARE ROW EXCLUSIVE on chats and the other
+waiting for SHARE UPDATE EXCLUSIVE on the analytics hypertable. An earlier
+six-writer cohort reproduced exhaustion of three immediate attempts. A
+subsequent three-attempt policy with 100- and 200-millisecond delays still
+exhausted under the parallel Linux CLI suite, which led to the eight-attempt
+budget and randomized delays. That policy alone still failed about one run in
+ten: twenty repetitions of the ten-writer cohort on the pinned TimescaleDB
+image recorded 315 deadlocks and two cohorts that did not finish within 30
+seconds, and the parallel CLI suite exhausted eight attempts in the merge
+queue. Replays were then serialized among chat writers, after which forty
+repetitions passed. The model's actions are unchanged: the lock is acquired
+and released inside one attempt's transaction, and the delay still holds
+nothing. Trusted deadlock errors also include the ingestion phase and
+transaction attempt to distinguish admission, accept exhaustion, rollback and
+COMMIT failures.
 
 `native_transaction_abort_never_survives_error_json` checks the typed marker's
 wire exclusion, including forged incoming JSON. The regression matrix injects

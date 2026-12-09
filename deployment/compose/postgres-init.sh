@@ -7,5 +7,4 @@ psql --set ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <
 CREATE ROLE mash_analytics_reader LOGIN PASSWORD :'reader_password'
     NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 GRANT mash_analytics_reader TO :"writer_name" WITH INHERIT TRUE, SET FALSE;
-\i /etc/mash/timescaledb-init.sql
 SQL

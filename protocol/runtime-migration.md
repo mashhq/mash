@@ -6,6 +6,23 @@ attempt on a single machine. Each writer has at most one transaction. The
 checked properties concern admission, statement rejection and committed state
 across the migration.
 
+**Status.** The transitions below, schema 17 to 18 through 21 to 22, are the
+runtime migrations that releases through 0.4.2 applied to a live history
+database, and this note records them in the present tense of those releases.
+The numbered migration files it names (`18_message_analytics.sql` through
+`22_tool_endpoint_times.sql`) were theirs and are no longer in the tree.
+The current build performs none of them: it creates its schema in one step, a
+single migration at schema 23 (`crates/mash-sync/migrations/23_history.sql`),
+on a database with no earlier schema, and
+refuses a database whose ledger records an earlier one untouched
+(`history/earlier.rs`), so no writer of an earlier schema can hold a
+connection to a database it migrates. What it keeps is the fencing mechanism
+the model checks: `HistoryStore::open` still marks each connection with the
+build's schema, and `mash.require_current_writer` still rejects a statement
+whose marker is not the installed literal, now `23`. The model and its
+configurations are unchanged and remain the specification for the next
+in-place migration after schema 23. [Current evidence](#implementation-evidence-and-limits)
+
 | Configuration | Transition | Projection behavior |
 | --- | --- | --- |
 | `RuntimeMigration` | Schema 17 to 18 | The migration creates and backfills the projection. Earlier writers have no projection to maintain. |
@@ -13,8 +30,7 @@ across the migration.
 
 `PreviousSchema` and `CurrentSchema` select the connection markers and schema
 ledger values. `ExistingProjection` selects the two source behaviors above.
-The schema-19 configuration maps to `19_analytics_payload_lookup.sql` and its
-native PostgreSQL upgrade regression.
+The schema-19 configuration maps to `19_analytics_payload_lookup.sql`.
 
 Schema 19 to 20 (`20_chat_parent_index.sql`) is a further instance of
 `RuntimeMigrationViewUpdate` with the markers one higher, and has no
@@ -22,10 +38,6 @@ configuration of its own. It takes the same first lock on machines, adds an
 index on chats and an `ANALYZE` in place of the view replacement, and installs
 the literal-20 guard in that transaction. No writer behavior changes: earlier
 and current writers maintain the same rows, and PostgreSQL maintains the index.
-`postgres_chat_parent_index_migration_preserves_listing_and_fences_schema19_writers`
-in `history/tests/chat_parent_index.rs` checks rollback of a failed attempt, the
-unchanged chat listing, `MSH01` on a retained marker-19 connection and a guarded
-write by the current build.
 
 Schema 20 to 21 (`21_derived_tool_durations.sql`) is another instance of
 `RuntimeMigrationViewUpdate` with no configuration of its own. After the same
@@ -35,11 +47,6 @@ literal-21 guard in that transaction. It rewrites no row. The current writer
 stores `derived` durations that schema 20 refuses, which is a derivation
 inside the existing chat transaction and adds no interleaving: ordering,
 admission and the guard are unchanged, so the model is unchanged.
-`postgres_tool_duration_migration_preserves_rows_and_fences_schema20_writers`
-in `history/tests/tool_duration_migration.rs` checks that schema 20 refuses the
-new vocabulary, rollback of a failed attempt, unchanged history and tool rows,
-`MSH01` on a retained marker-20 connection and a guarded write by the current
-build.
 
 Schema 21 to 22 (`22_tool_endpoint_times.sql`) is again
 `RuntimeMigrationViewUpdate` with no configuration of its own. After the same
@@ -57,12 +64,12 @@ already deleted and rewritten whenever its chat's messages changed. Ordering,
 admission, the guard and what a commit publishes are unchanged, so the model
 is unchanged. A schema-21 build cannot write after the migration (`MSH01`), so
 it cannot store a row without them.
-`postgres_tool_endpoint_migration_fills_stored_rows_and_fences_schema21_writers`
-in `history/tests/tool_endpoint_migration.rs` checks rollback of a failed
-attempt, unchanged history and earlier tool columns, the filled values against
-the chat's messages, the replaced view, `MSH01` on a retained marker-21
-connection, a guarded write by the current build that stores the same values,
-and a repeated start.
+
+Each of these transitions had a disposable-PostgreSQL regression in releases
+through 0.4.2, which checked rollback of a failed attempt, unchanged rows,
+`MSH01` on a retained connection of the earlier marker and a guarded write by
+the then-current build. Those regressions were removed with the migrations
+they ran.
 
 ## Source mapping
 
@@ -75,7 +82,7 @@ Paths beginning `history` are relative to `crates/mash-sync/src/`.
 | `AcquireTable` | `SELECT ... FROM mash.machines ... FOR UPDATE` acquires the machine-table lock before machine-row admission. |
 | `Admit` | The same query obtains the machine row lock. Its transaction retains the table and row locks. |
 | `Stage` | Earlier writes within a canonical mutation remain transaction-local. A memory or receipt operation can touch other relations before its final guarded machine update. |
-| `GuardedStatement` | `mash.require_current_writer` compares the session marker with the installed build's literal schema. Migration 18 installs `18`. Migrations 19 to 22 replace it with their own versions. Its statement triggers cover INSERT, UPDATE, DELETE and TRUNCATE on machines, chats and messages. A mismatch raises `MSH01`. |
+| `GuardedStatement` | `mash.require_current_writer` compares the session marker with the installed build's literal schema. Migration 18 installed `18`, and migrations 19 to 22 replaced it with their own versions. The current build's schema 23 (`23_history.sql`) creates the function with the literal `23` and its `current_writer` statement triggers. Its statement triggers cover INSERT, UPDATE, DELETE and TRUNCATE on machines, chats and messages. A mismatch raises `MSH01`. |
 | `Commit` | The native transaction commits canonical changes, applicable receipts and revisions together. Schema-17 writers have no projection. Schema-18 and schema-19 writers maintain it in that same transaction. |
 | `Rollback` | A database error, cancellation or connection closure discards uncommitted changes and releases its locks. |
 | `RequestMigration`, `AcquireMigration` | The first statements of `18_message_analytics.sql` and `19_analytics_payload_lookup.sql` request `EXCLUSIVE` on machines and wait for existing conflicting holders. |
@@ -165,47 +172,52 @@ DDL lock conflicts or claim a complete schedule for an alternative migration.
 
 ## Implementation evidence and limits
 
-The disposable PostgreSQL regression
-`postgres_hypercore_migration_checks_installation_and_backfills_atomically`
-in `history/tests/hypercore_migrations.rs` exercises the actual migration. Its
-`upgrade_after_admitted_writer` helper waits for an ungranted ExclusiveLock in
-`pg_locks`, permits the old admitted writer to change metadata and commit, and
-checks that the backfill includes those changes. A transaction begun before
-migration stages a payload update afterward, then fails its guarded chat
-deletion. Its rollback restores the payload. A retained unmarked pool also
-fails a later machine update. The same regression checks migration rollback
-and exact projection backfill.
-The current-writer replacement checks live in
-`history/tests/hypercore.rs`.
+Current evidence covers the fencing mechanism and the one-step schema, in
+`history/tests/schema.rs` and `history/earlier.rs`:
 
-`19_analytics_payload_lookup.sql` retains the projection while replacing the
-protected payload view and the guard literal. The
-`postgres_analytics_payload_lookup_migration_preserves_fencing_and_rollback`
-regression in `history/tests/payload_lookup_migrations.rs` starts with compressed
-projection data. It rolls back a failed migration, verifies the private inner
-view was removed, and compares the previous view, guard, ledger and projection.
-It also waits for the migration's pending
-EXCLUSIVE lock, commits an admitted marker-18 correction, and checks canonical
-and projection parity after upgrade. A retained marker-18 connection must fail
-with `MSH01`. A transaction begun before migration stages a payload change,
-hits the new guard, rolls back, and must preserve the admitted correction.
-The current runtime then performs a guarded retirement. Both model
-configurations and their expected counterexamples pass TLC. The selected
-schema-19 definition has a private security-barrier metadata view and an outer
-view with masked scalar payload lookups. Its upgrade and protected-reader
-regressions passed in a nine-case PostgreSQL gate. The reader checks cover
-private-view and raw-table denial, ownership and barrier settings, hostile
-content predicates, tombstones, masking, missing payloads and metadata-only
-column pruning. The model's migration boundary covers the atomic view
-replacement, writer drain and guard publication. SQL authorization and planner
-behavior are covered by the backend regressions.
+- `postgres_history_writer_guard_fences_connections_of_another_schema` opens
+  the current store, commits a guarded write, then connects with marker 22,
+  marker 24 and no marker. Each guarded statement on machines, chats and
+  messages fails with `MSH01`; work staged in a transaction before a refused
+  statement rolls back with it; reads are not fenced.
+- `postgres_history_empty_database_opens_to_one_ledger_row_and_reopening_changes_nothing`
+  and `postgres_history_failed_first_migration_leaves_no_schema_and_can_be_repeated`
+  check `CommitMigration` and `RollbackMigration` for the only migration there
+  is: the schema and its ledger row appear together or not at all.
+- `postgres_history_earlier_database_is_refused_and_left_unchanged` and
+  `postgres_history_opens_with_no_ledger_an_empty_one_or_only_this_schema`
+  check that a database of an earlier schema is never migrated.
+
+Draining an admitted writer during an upgrade (`RequestMigration`,
+`AcquireMigration`, `MigrationWaitsForWriters`,
+`AdmittedOldFinishesBeforeMigration`) is currently untested against
+PostgreSQL, because the build has no upgrade step to run under a live writer.
+It must be tested again with the first migration after schema 23.
+
+The transitions the model was written for were exercised by regressions in
+releases through 0.4.2, removed with their migrations. For schema 17 to 18,
+a helper waited for an ungranted ExclusiveLock in `pg_locks`, let the old
+admitted writer change metadata and commit, and checked that the backfill
+included those changes; a transaction begun before migration staged a payload
+update afterward and failed its guarded chat deletion, its rollback restoring
+the payload; a retained unmarked pool failed a later machine update; and
+migration rollback and exact projection backfill were checked. For schema 18
+to 19, the regression started with stored projection data, rolled back a
+failed migration, compared the previous view, guard, ledger and projection,
+waited for the migration's pending EXCLUSIVE lock, committed an admitted
+marker-18 correction and checked canonical and projection parity after the
+upgrade; a retained marker-18 connection failed with `MSH01`, and a
+transaction begun before migration that hit the new guard rolled back and
+preserved the admitted correction. Both model configurations and their
+expected counterexamples pass TLC. SQL authorization and planner behavior are
+covered by the backend regressions for
+[analytics authorization](analytics-authorization.md).
 
 The model abstracts each successful canonical mutation into one immutable
 batch identifier and receipt. Projection backfill is a set copy in the
 schema-17 configuration. The schema-18 configuration preserves the existing
 projection without a backfill action. Payload parsing, schema column values,
-automatic columnstore policy execution,
-compression, foreign keys, authentication, machine deletion and search
+the projection's physical storage, foreign keys, authentication, machine deletion and search
 certification have separate checks. It does not cover savepoint-based recovery
 from the guard, sequential or competing migrations in one run, hostile
 administrator SQL, transaction poolers that change session settings, power loss

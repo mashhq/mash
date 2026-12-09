@@ -304,7 +304,7 @@ async fn postgres_ingestion_receipts_and_interrupted_source_replacement() {
     let receipt = store.ingest(&identity, &commit).await.unwrap();
     assert_eq!(receipt.history_revision, 1);
     assert_eq!(store.ingest(&identity, &commit).await.unwrap(), receipt);
-    crate::history::tests::hypercore::assert_projection(&store, &identity).await;
+    crate::history::tests::message_analytics::assert_projection(&store, &identity).await;
     store
         .ingest(&identity, &upload(5, begin("scan", "replacement")))
         .await
@@ -337,7 +337,7 @@ async fn postgres_ingestion_receipts_and_interrupted_source_replacement() {
     let mut transaction = store.write(&identity).await.unwrap();
     accept(&mut transaction, &identity, &commit).await.unwrap();
     transaction.rollback().await.unwrap();
-    crate::history::tests::hypercore::assert_projection(&store, &identity).await;
+    crate::history::tests::message_analytics::assert_projection(&store, &identity).await;
     assert_eq!(
         store.chat_messages(&identity, "chat").await.unwrap()[0].content,
         "first"
@@ -354,7 +354,7 @@ async fn postgres_ingestion_receipts_and_interrupted_source_replacement() {
         store.chat_messages(&identity, "chat").await.unwrap()[0].content,
         "replacement"
     );
-    crate::history::tests::hypercore::assert_projection(&store, &identity).await;
+    crate::history::tests::message_analytics::assert_projection(&store, &identity).await;
     store
         .ingest(
             &identity,

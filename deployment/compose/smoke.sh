@@ -11,11 +11,10 @@ mkdir -p "$artifact_root"
 run_dir=$(mktemp -d "$artifact_root/smoke.XXXXXXXX")
 project="mash-smoke-$(date +%s)-$$"
 cp "$source_dir/compose.yaml" "$source_dir/compose.build.yaml" "$source_dir/Dockerfile" \
-    "$source_dir/insights.Dockerfile" "$source_dir/postgres.Dockerfile" \
-    "$source_dir/LICENSE-TIMESCALE" \
+    "$source_dir/insights.Dockerfile" \
     "$source_dir/entrypoint.sh" \
     "$source_dir/server.toml" "$source_dir/.dockerignore" \
-    "$source_dir/postgres-init.sh" "$source_dir/timescaledb-init.sql" "$run_dir/"
+    "$source_dir/postgres-init.sh" "$run_dir/"
 mkdir "$run_dir/bin"
 cp "$1" "$run_dir/bin/mash-server"
 umask 077
@@ -27,7 +26,6 @@ umask 077
     printf 'MASH_BIND_ADDRESS=127.0.0.1\nMASH_PORT=0\n'
     printf 'MASH_SERVER_IMAGE=%s\n' "$project"
     printf 'MASH_INSIGHTS_IMAGE=%s-insights\n' "$project"
-    printf 'MASH_POSTGRES_IMAGE=%s-postgres\n' "$project"
     printf 'MASH_INSIGHTS_SOURCE=%s\n' "$(cd "$source_dir/../../insights" && pwd)"
 } > "$run_dir/.env"
 compose=(docker compose --project-name "$project" --project-directory "$run_dir"

@@ -13,7 +13,7 @@ and at most one imported history.
 | `Acquire` | `HistoryStore::write` obtains the machine row lock. |
 | `Inspect` | `archive/importing.rs` checks the stored operation receipt and then the untouched-machine predicate within that transaction. |
 | Staged phase | The importer reads bounded typed rows into the still-uncommitted transaction and validates the footer and whole-file digest. |
-| `Commit` | Canonical rows, the Hypercore message metadata projection, recalculated history head and `archive_imports` receipt commit together. |
+| `Commit` | Canonical rows, the message metadata projection (`mash.message_analytics`), recalculated history head and `archive_imports` receipt commit together. |
 | `Upload` | The first ingestion transaction obtains the same machine row lock and advances its ingestion sequence. |
 | `Abort` | Malformed input, a failed database operation or dropped transaction rolls back every imported row. |
 | `LoseResponse` | A committed response is lost while the durable receipt remains available. |

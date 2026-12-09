@@ -7,22 +7,18 @@ name: mash
 
 services:
   postgres:
-    # A release's image is Timescale's with only this TimescaleDB version
-    # (postgres.Dockerfile); without one named, Timescale's own.
-    image: '${MASH_POSTGRES_IMAGE:-timescale/timescaledb:2.32.2-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc}'
+    # Stock PostgreSQL, pinned.
+    image: '${MASH_POSTGRES_IMAGE:-postgres:17.12-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0}'
     restart: unless-stopped
     environment:
       POSTGRES_DB: mash
       POSTGRES_USER: mash
       POSTGRES_PASSWORD: ${MASH_POSTGRES_PASSWORD:?Set MASH_POSTGRES_PASSWORD in .env}
       MASH_ANALYTICS_POSTGRES_PASSWORD: ${MASH_ANALYTICS_POSTGRES_PASSWORD:?Set MASH_ANALYTICS_POSTGRES_PASSWORD in .env}
-      TIMESCALEDB_TELEMETRY: 'off'
-      NO_TS_TUNE: 'true'
-    command: [postgres, -c, shared_buffers=256MB, -c, max_worker_processes=16, -c, timescaledb.max_background_workers=4]
+    command: [postgres, -c, shared_buffers=256MB]
     volumes:
-      - postgres:/var/lib/postgresql/data
+      - history:/var/lib/postgresql/data
       - ./postgres-init.sh:/docker-entrypoint-initdb.d/mash-analytics.sh:ro
-      - ./timescaledb-init.sql:/etc/mash/timescaledb-init.sql:ro
     networks: [storage]
     mem_limit: '${MASH_POSTGRES_MEMORY:-2g}'
     # A parallel hash join keeps its table in shared memory. A container's
@@ -43,7 +39,7 @@ services:
       QDRANT__SERVICE__API_KEY: ${MASH_QDRANT_KEY:?Set MASH_QDRANT_KEY in .env}
       QDRANT__TELEMETRY_DISABLED: 'true'
     volumes:
-      - qdrant:/qdrant/storage
+      - search:/qdrant/storage
     networks: [storage]
     mem_limit: 2g
     cpus: 2
@@ -131,14 +127,20 @@ services:
       interval: 5s
       timeout: 6s
       retries: 30
+      # The server answers only after its migrations. Failures while a long
+      # one runs are not counted.
+      start_period: 30m
 
 networks:
   storage:
     internal: true
   api: {}
 
+# Releases through 0.4 kept history in TimescaleDB, in volumes named `postgres`
+# and `qdrant`. This release does not read them and starts new ones, so those
+# stay as they were until their owner removes them.
 volumes:
-  postgres: {}
-  qdrant: {}
+  history: {}
+  search: {}
   mash: {}
   insights: {}

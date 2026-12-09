@@ -1,7 +1,7 @@
 //! `mash services start` and `mash services stop`: the Mash service on this computer. `start`
 //! writes the service's Compose files into Mash's own directory, generates
 //! its credentials once, and has Docker or Podman run the stack: the Mash
-//! server, `PostgreSQL` with `TimescaleDB`, Qdrant and the Insights runtime. The
+//! server, `PostgreSQL`, Qdrant and the Insights runtime. The
 //! images are the ones published with this release, so upgrading `mash` and
 //! running `start` again upgrades the service. `stop` stops the containers.
 //! Neither ever deletes data: the history lives in the stack's named volumes.
@@ -16,47 +16,27 @@ use std::{
     time::Duration,
 };
 
+mod files;
 mod progress;
 mod runtime;
 #[cfg(test)]
 pub(in crate::core) mod tests;
+#[cfg(test)]
+use files::SECRETS;
+#[cfg(test)]
+use files::VERSION_FILE;
+use files::{Prepared, SETTINGS, prepare, setting};
 pub(crate) use runtime::Runtime;
 use runtime::{Found, runtime};
 
-/// The stack's files, as `deployment/compose` has them.
-const FILES: &[(&str, &str)] = &[
-    (
-        "compose.yaml",
-        include_str!("../../deployment/compose/compose.yaml"),
-    ),
-    (
-        "server.toml",
-        include_str!("../../deployment/compose/server.toml"),
-    ),
-    (
-        "postgres-init.sh",
-        include_str!("../../deployment/compose/postgres-init.sh"),
-    ),
-    (
-        "timescaledb-init.sql",
-        include_str!("../../deployment/compose/timescaledb-init.sql"),
-    ),
-];
-const SETTINGS: &str = ".env";
-const VERSION_FILE: &str = "VERSION";
 /// What Compose said during the last start.
 const LOG_FILE: &str = "start.log";
-const REGISTRY: &str = "ghcr.io/mashhq";
 /// The machine the starter `server.toml` authorizes, and where its token goes.
 const GROUP: &str = "personal";
 const NODE: &str = "desktop";
 pub(crate) const TOKEN: &str = "MASH_NODE_TOKEN";
-const SECRETS: [&str; 4] = [
-    "MASH_POSTGRES_PASSWORD",
-    "MASH_ANALYTICS_POSTGRES_PASSWORD",
-    "MASH_QDRANT_KEY",
-    TOKEN,
-];
+/// Said once, on the first start after a release through 0.4.
+const NEW_DATABASE: &str = "This release keeps history in a new PostgreSQL database, which starts empty. The history the earlier release indexed is untouched in its own volumes (`mash_postgres` and `mash_qdrant`), which this release does not read. Run `mash index` to index your agents' histories again. To bring saved notes across, or to remove the old volumes, see https://getmash.io/upgrades/#upgrade-from-mash-04";
 const START: Duration = Duration::from_mins(30);
 
 /// Where the service's files live and where a container runtime is looked for.
@@ -164,14 +144,6 @@ pub fn default_connection() -> crate::config::SharedConfig {
     }
 }
 
-fn setting<'a>(settings: &'a str, name: &str) -> Option<&'a str> {
-    settings
-        .lines()
-        .rev()
-        .find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
-        .filter(|value| !value.is_empty())
-}
-
 fn url(settings: &str) -> String {
     let address = setting(settings, "MASH_BIND_ADDRESS").unwrap_or("127.0.0.1");
     // A service bound to every address is reached on this computer by loopback.
@@ -182,53 +154,6 @@ fn url(settings: &str) -> String {
     };
     let port = setting(settings, "MASH_PORT").map_or(PORT.to_string(), str::to_owned);
     format!("http://{address}:{port}")
-}
-
-fn secret() -> Result<String, AppError> {
-    use std::fmt::Write as _;
-    let mut bytes = [0_u8; 32];
-    getrandom::fill(&mut bytes).map_err(|_| AppError::internal("create service credential"))?;
-    Ok(bytes.iter().fold(String::new(), |mut text, byte| {
-        let _ = write!(text, "{byte:02x}");
-        text
-    }))
-}
-
-/// The settings file for this release: its images, and every credential and
-/// address already there kept as it is, because the database and the
-/// machines already hold those values.
-fn settings(previous: &str, version: &str, first_port: fn() -> u16) -> Result<String, AppError> {
-    use std::fmt::Write as _;
-    let registry = std::env::var("MASH_IMAGE_REGISTRY").unwrap_or_else(|_| REGISTRY.to_owned());
-    let image = |name: &str, variable: &str| {
-        std::env::var(variable).unwrap_or_else(|_| format!("{registry}/{name}:{version}"))
-    };
-    let mut text = format!(
-        "# Written by `mash services start` for Mash {version}. Keep this file private.\nMASH_SERVER_IMAGE={}\nMASH_INSIGHTS_IMAGE={}\nMASH_POSTGRES_IMAGE={}\n",
-        image("mash-server", "MASH_SERVER_IMAGE"),
-        image("mash-insights", "MASH_INSIGHTS_IMAGE"),
-        image("mash-postgres", "MASH_POSTGRES_IMAGE"),
-    );
-    for name in SECRETS {
-        let value = match setting(previous, name) {
-            Some(value) => value.to_owned(),
-            None => secret()?,
-        };
-        let _ = writeln!(text, "{name}={value}");
-    }
-    let address = setting(previous, "MASH_BIND_ADDRESS").unwrap_or("127.0.0.1");
-    let port = match setting(previous, "MASH_PORT") {
-        Some(port) => port.to_owned(),
-        None => first_port().to_string(),
-    };
-    let _ = writeln!(text, "MASH_BIND_ADDRESS={address}\nMASH_PORT={port}");
-    // Limits the reader raised, for a history too large for the defaults.
-    for name in ["MASH_POSTGRES_MEMORY", "MASH_SERVER_MEMORY"] {
-        if let Some(value) = setting(previous, name) {
-            let _ = writeln!(text, "{name}={value}");
-        }
-    }
-    Ok(text)
 }
 
 fn compose(directory: &Path, rest: &[&str]) -> Vec<OsString> {
@@ -259,17 +184,54 @@ pub(crate) async fn start_from(host: &Host, again: &str) -> Result<StartResponse
     );
     let mut display = progress::Display::new(std::io::stderr(), std::io::stderr().is_terminal());
     display.doing(1, "Checking for Docker or Podman");
+    let found = runtime(host, again).await?;
+    display.did(
+        1,
+        &format!("{} with Compose answers", found.runtime.name()),
+        began.elapsed(),
+    );
+    let Prepared {
+        outcome,
+        settings,
+        new_database,
+    } = prepare(host, version).await?;
+    up(host, &found, display, began, again).await?;
+    if new_database {
+        eprintln!("{NEW_DATABASE}");
+    }
+    let Found { runtime, .. } = found;
+    let token = setting(&settings, TOKEN)
+        .ok_or_else(|| AppError::internal("the service settings hold no machine token"))?
+        .to_owned();
+    let tokens = host.tokens.clone();
+    crate::blocking(move || crate::config::save_token(&tokens, TOKEN, &token)).await?;
+    Ok(StartResponse {
+        outcome,
+        version: version.to_owned(),
+        runtime,
+        url: url(&settings),
+        group_id: GROUP.to_owned(),
+        node_id: NODE.to_owned(),
+        token_env: TOKEN.to_owned(),
+        directory: host.directory.clone(),
+        elapsed_ms: crate::progress::milliseconds(began),
+        recommended_action: crate::Action::Init,
+    })
+}
+
+/// Have Compose bring the stack up and wait until it is healthy.
+async fn up(
+    host: &Host,
+    found: &Found,
+    mut display: progress::Display<std::io::Stderr>,
+    began: std::time::Instant,
+    again: &str,
+) -> Result<(), AppError> {
     let Found {
         runtime,
         program,
         events,
-    } = runtime(host, again).await?;
-    display.did(
-        1,
-        &format!("{} with Compose answers", runtime.name()),
-        began.elapsed(),
-    );
-    let (outcome, settings) = prepare(host, version).await?;
+    } = found;
     let up = [
         "up",
         "--detach",
@@ -278,11 +240,11 @@ pub(crate) async fn start_from(host: &Host, again: &str) -> Result<StartResponse
         "900",
         "--remove-orphans",
     ];
-    let said = if events {
+    let said = if *events {
         let mut arguments = compose(&host.directory, &up);
         arguments.splice(1..1, ["--progress".into(), "json".into()]);
         let started =
-            crate::platform::process::watch(&program, &arguments, &host.directory, START, |line| {
+            crate::platform::process::watch(program, &arguments, &host.directory, START, |line| {
                 display.event(line, began.elapsed());
             })
             .await?;
@@ -305,73 +267,18 @@ pub(crate) async fn start_from(host: &Host, again: &str) -> Result<StartResponse
         // A Compose without the events format shows its own output.
         let arguments = compose(&host.directory, &up);
         let started =
-            crate::platform::process::run(&program, &arguments, &host.directory, true, START)
+            crate::platform::process::run(program, &arguments, &host.directory, true, START)
                 .await?;
         (!started.success).then(|| format!("{} said why above.", runtime.name()))
     };
-    if let Some(said) = said {
-        return Err(AppError::shared(format!(
+    match said {
+        None => Ok(()),
+        Some(said) => Err(AppError::shared(format!(
             "The Mash service did not start. {} If another program uses its port, set MASH_PORT in {settings} and run `{again}` again. Nothing was deleted.",
             said.trim_start(),
             settings = host.directory.join(SETTINGS).display(),
-        )));
+        ))),
     }
-    let token = setting(&settings, TOKEN)
-        .ok_or_else(|| AppError::internal("the service settings hold no machine token"))?
-        .to_owned();
-    let tokens = host.tokens.clone();
-    crate::blocking(move || crate::config::save_token(&tokens, TOKEN, &token)).await?;
-    Ok(StartResponse {
-        outcome,
-        version: version.to_owned(),
-        runtime,
-        url: url(&settings),
-        group_id: GROUP.to_owned(),
-        node_id: NODE.to_owned(),
-        token_env: TOKEN.to_owned(),
-        directory: host.directory.clone(),
-        elapsed_ms: crate::progress::milliseconds(began),
-        recommended_action: crate::Action::Init,
-    })
-}
-
-/// Write the service's files for this release, keeping what it already has,
-/// and say what kind of start this is.
-async fn prepare(host: &Host, version: &'static str) -> Result<(StartOutcome, String), AppError> {
-    let directory = host.directory.clone();
-    let first_port = host.first_port;
-    crate::blocking(move || {
-        let previous = std::fs::read_to_string(directory.join(SETTINGS)).unwrap_or_default();
-        let earlier = std::fs::read_to_string(directory.join(VERSION_FILE)).unwrap_or_default();
-        // Settings without a machine token were prepared by hand before a
-        // first start, to choose a port for example: still a first start.
-        let outcome = if setting(&previous, TOKEN).is_none() {
-            StartOutcome::Installed
-        } else if earlier.trim() == version {
-            StartOutcome::Started
-        } else {
-            StartOutcome::Upgraded
-        };
-        let settings = settings(&previous, version, first_port)?;
-        let mut builder = std::fs::DirBuilder::new();
-        builder.recursive(true);
-        crate::platform::private_directory(&mut builder);
-        builder.create(&directory).map_err(AppError::io)?;
-        for (name, text) in FILES {
-            crate::platform::write_private(&directory.join(name), text, 0o644)
-                .map_err(AppError::io)?;
-        }
-        crate::platform::write_private(&directory.join(SETTINGS), &settings, 0o600)
-            .map_err(AppError::io)?;
-        crate::platform::write_private(
-            &directory.join(VERSION_FILE),
-            &format!("{version}\n"),
-            0o644,
-        )
-        .map_err(AppError::io)?;
-        Ok((outcome, settings))
-    })
-    .await
 }
 
 /// Whether `mash services start` has set a service up on this computer.

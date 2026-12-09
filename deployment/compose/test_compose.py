@@ -91,7 +91,7 @@ class ComposeContract(unittest.TestCase):
             int(self.model["services"]["postgres"]["shm_size"]), 512 * 1024**2
         )
         self.assertEqual(
-            set(self.model["volumes"]), {"postgres", "qdrant", "mash", "insights"}
+            set(self.model["volumes"]), {"history", "search", "mash", "insights"}
         )
 
     def test_server_uses_configured_dependencies_and_explicit_tls_mode(self) -> None:
@@ -126,30 +126,16 @@ class ComposeContract(unittest.TestCase):
         )
         self.assertEqual(Path(bootstrap["source"]), ROOT / "postgres-init.sh")
         self.assertTrue(bootstrap["read_only"])
-        # A release names its own PostgreSQL image. That image is built from
-        # Timescale's, pinned by digest, which is also what runs when no
-        # image is named.
+        # PostgreSQL is the stock image, pinned by digest, with no extension.
         pinned = (
-            "timescale/timescaledb:2.32.2-pg17@sha256:"
-            "844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc"
+            "postgres:17.12-alpine@sha256:"
+            "cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0"
         )
-        self.assertIn(
-            f"${{MASH_POSTGRES_IMAGE:-{pinned}}}", (ROOT / "compose.yaml").read_text()
-        )
-        recipe = (ROOT / "postgres.Dockerfile").read_text()
-        self.assertIn(f"ARG TIMESCALEDB_IMAGE={pinned}", recipe)
-        self.assertIn("ARG TIMESCALEDB_VERSION=2.32.2", recipe)
-        self.assertEqual(
-            services["postgres"]["environment"]["TIMESCALEDB_TELEMETRY"], "off"
-        )
-        self.assertEqual(services["postgres"]["environment"]["NO_TS_TUNE"], "true")
-        extension = next(
-            volume
-            for volume in services["postgres"]["volumes"]
-            if volume["target"] == "/etc/mash/timescaledb-init.sql"
-        )
-        self.assertEqual(Path(extension["source"]), ROOT / "timescaledb-init.sql")
-        self.assertTrue(extension["read_only"])
+        text = (ROOT / "compose.yaml").read_text()
+        self.assertIn(f"${{MASH_POSTGRES_IMAGE:-{pinned}}}", text)
+        self.assertNotIn("timescaledb:", text)
+        self.assertNotIn("shared_preload_libraries", text)
+        self.assertFalse((ROOT / "postgres.Dockerfile").exists())
         self.assertEqual(services["qdrant"]["image"], "qdrant/qdrant:v1.20.0")
         self.assertEqual(
             self.config["views"]["build"]["representations"], "lexical-only"
@@ -187,7 +173,7 @@ class ComposeContract(unittest.TestCase):
         services = json.loads(result.stdout)["services"]
         self.assertEqual(
             {name for name, service in services.items() if "build" in service},
-            {"mash", "insights", "postgres"},
+            {"mash", "insights"},
         )
         build = services["insights"]["build"]
         self.assertEqual(Path(build["dockerfile"]).name, "insights.Dockerfile")
@@ -289,7 +275,6 @@ class ServiceBundle(unittest.TestCase):
                 "compose.yaml",
                 "server.toml",
                 "postgres-init.sh",
-                "timescaledb-init.sql",
                 "install.sh",
                 "README.md",
                 "VERSION",
@@ -309,9 +294,8 @@ class ServiceBundle(unittest.TestCase):
         self.assertEqual(
             settings["MASH_INSIGHTS_IMAGE"], "ghcr.io/mashhq/mash-insights:1.2.3"
         )
-        self.assertEqual(
-            settings["MASH_POSTGRES_IMAGE"], "ghcr.io/mashhq/mash-postgres:1.2.3"
-        )
+        self.assertNotIn("MASH_POSTGRES_IMAGE", settings)
+        self.assertNotIn("new PostgreSQL database", result.stdout)
         secrets = [settings[name] for name in SECRETS]
         self.assertEqual(len(set(secrets)), 4)
         for secret in secrets:
@@ -348,15 +332,39 @@ class ServiceBundle(unittest.TestCase):
         self.assertEqual(
             after["MASH_SERVER_IMAGE"], "ghcr.io/mashhq/mash-server:1.3.0"
         )
-        self.assertEqual(
-            after["MASH_POSTGRES_IMAGE"], "ghcr.io/mashhq/mash-postgres:1.3.0"
-        )
+        self.assertNotIn("MASH_POSTGRES_IMAGE", after)
+        self.assertNotIn("new PostgreSQL database", result.stdout)
         for name in SECRETS:
             self.assertEqual(after[name], before[name])
         self.assertEqual(
             (after["MASH_BIND_ADDRESS"], after["MASH_PORT"]), ("100.64.0.7", "9000")
         )
         self.assertIn("now running 1.3.0 at http://100.64.0.7:9000", result.stdout)
+
+    def test_upgrade_from_a_timescaledb_release_starts_a_new_database_and_says_so(
+        self,
+    ) -> None:
+        bundle = self.unpack("1.2.3")
+        self.assertEqual(self.install(bundle).returncode, 0)
+        with (bundle / ".env").open("a") as env:
+            env.write("MASH_POSTGRES_IMAGE=ghcr.io/mashhq/mash-postgres:0.4.2\n")
+        (bundle / "timescaledb-init.sql").write_text("-- old\n")
+        before = self.settings(bundle)
+        result = self.install(bundle)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("new PostgreSQL database, which starts empty", result.stdout)
+        self.assertIn("upgrades/#upgrade-from-mash-04", result.stdout)
+        after = self.settings(bundle)
+        self.assertNotIn("MASH_POSTGRES_IMAGE", after)
+        for name in SECRETS:
+            self.assertEqual(after[name], before[name])
+        self.assertFalse((bundle / "timescaledb-init.sql").exists())
+        # Said once: the settings no longer name the earlier database.
+        self.assertNotIn("new PostgreSQL database", self.install(bundle).stdout)
+        # The earlier release's volumes are not this release's.
+        text = (bundle / "compose.yaml").read_text()
+        self.assertNotIn("- postgres:/var/lib/postgresql/data", text)
+        self.assertNotIn("- qdrant:/qdrant/storage", text)
 
     def test_check_changes_nothing_and_a_missing_docker_says_what_to_install(
         self,

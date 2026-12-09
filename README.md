@@ -95,13 +95,14 @@ you run after installing with a package manager:
 mash init
 ```
 
-It starts Mash, PostgreSQL with TimescaleDB, Qdrant and the Insights runtime,
+It starts Mash, PostgreSQL, Qdrant and the Insights runtime,
 reachable from this computer only, showing each step and the time so far,
 then connects to the service, sets up your histories and indexes them. The
 first start downloads about 0.6 GB of images.
 `mash services start` starts the service by itself, after a restart or an
 upgrade, and `mash services stop` stops it and keeps your history. Coming from
-Mash 0.3? [Upgrade from Mash 0.3](docs/upgrades.md#upgrade-from-mash-03).
+an earlier release? [Upgrade from Mash 0.4](docs/upgrades.md#upgrade-from-mash-04) ·
+[Upgrade from Mash 0.3](docs/upgrades.md#upgrade-from-mash-03).
 [What starting the service does](docs/local-search.md)
 
 To keep the service on a private server instead, follow the
@@ -281,11 +282,3 @@ To fix a guide, improve a translation, or send a code change, see [Contributing]
 
 Mash is licensed under either the [MIT licence](LICENSE-MIT) or the
 [Apache License 2.0](LICENSE-APACHE), at your option.
-
-The Mash service keeps history in PostgreSQL with TimescaleDB. The TimescaleDB
-modules that the service's database image includes are not covered by Mash's
-licences: your use of them is subject to the
-[Timescale License](https://github.com/timescale/timescaledb/blob/main/tsl/LICENSE-TIMESCALE).
-Mash creates and manages that database's schema. You may not define, redefine
-or modify the schema or other structural aspects of its database objects
-except through Mash.

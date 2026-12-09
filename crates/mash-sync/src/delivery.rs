@@ -42,9 +42,18 @@ pub struct Checkpoint {
     pub stamp: Stamp,
 }
 
+/// Which history database a queue's record of uploads is about. It is raised
+/// only by a release whose service starts a new, empty history database, as
+/// 0.5 did when it left `TimescaleDB`: that service has none of what earlier
+/// queues say was uploaded, so such a queue is discarded and every source is
+/// read again. A state written before this field existed counts as 0.
+const GENERATION: u32 = 1;
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {
+    #[serde(default)]
+    generation: u32,
     target: String,
     instance: String,
     acknowledged: u64,
@@ -80,14 +89,28 @@ impl Queue {
             .map_err(AppError::io)?
             .ok_or_else(|| AppError::usage("another ingestion client owns the upload queue"))?;
         let path = directory.join("state.json");
-        let state = match durable::read(&path, MAX_STATE_BYTES) {
-            Ok(bytes) => serde_json::from_slice::<State>(&bytes)
-                .map_err(|_| AppError::database_data("invalid upload queue state"))?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+        let stored = match durable::read(&path, MAX_STATE_BYTES) {
+            Ok(bytes) => Some(
+                serde_json::from_slice::<State>(&bytes)
+                    .map_err(|_| AppError::database_data("invalid upload queue state"))?,
+            ),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(AppError::io(error)),
+        };
+        let state = match stored {
+            Some(state) if state.generation == GENERATION => state,
+            earlier => {
+                if earlier.is_some() {
+                    // Uploads queued for the earlier database go with its record.
+                    for path in durable::directories(directory).map_err(AppError::io)? {
+                        durable::remove_directory(&path).map_err(AppError::io)?;
+                    }
+                }
                 let mut random = [0u8; 32];
                 getrandom::fill(&mut random)
                     .map_err(|_| AppError::internal("could not create ingestion identity"))?;
                 let state = State {
+                    generation: GENERATION,
                     target: target.into(),
                     instance: blake3::hash(&random).to_hex().to_string(),
                     acknowledged: 0,
@@ -99,7 +122,6 @@ impl Queue {
                 write(&path, &state)?;
                 state
             }
-            Err(error) => return Err(AppError::io(error)),
         };
         if state.target != target {
             return Err(AppError::configuration(
@@ -309,6 +331,7 @@ impl Queue {
             .first()
             .ok_or_else(|| AppError::database_data("missing upload job"))?;
         let mut next = State {
+            generation: self.state.generation,
             target: self.state.target.clone(),
             instance: self.state.instance.clone(),
             acknowledged: receipt.sequence,

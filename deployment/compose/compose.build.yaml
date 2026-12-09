@@ -1,15 +1,9 @@
 # Builds the Mash images from this repository instead of pulling a release's:
-# the server from the binary placed at bin/mash-server, the Insights runtime
-# from the insights package, and PostgreSQL from Timescale's image with only
-# the TimescaleDB version Mash uses.
+# the server from the binary placed at bin/mash-server and the Insights runtime
+# from the insights package. PostgreSQL and Qdrant are the pinned public images.
 #
 #   docker compose -f compose.yaml -f compose.build.yaml up --build --wait
 services:
-  postgres:
-    build:
-      context: .
-      dockerfile: postgres.Dockerfile
-
   insights:
     build:
       context: .

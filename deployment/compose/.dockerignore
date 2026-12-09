@@ -2,4 +2,3 @@
 !bin/
 !bin/mash-server
 !entrypoint.sh
-!LICENSE-TIMESCALE

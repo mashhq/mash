@@ -1,5 +1,5 @@
-name: Disposable PostgreSQL with TimescaleDB
-description: Prepare the Hypercore database, writer and restricted analytics reader for acceptance tests
+name: Disposable PostgreSQL
+description: Prepare the history database, writer and restricted analytics reader for acceptance tests
 runs:
   using: composite
   steps:
@@ -12,12 +12,10 @@ runs:
           --memory 1g --cpus 2 \
           --publish 127.0.0.1:5432:5432 \
           --env POSTGRES_PASSWORD=mash-test-only --env POSTGRES_DB=mash_test \
-          --env TIMESCALEDB_TELEMETRY=off --env NO_TS_TUNE=true \
           --volume "$RUNNER_TEMP/mash-test-postgres:/var/lib/postgresql/data" \
           --volume "$GITHUB_WORKSPACE:/workspace:ro" \
-          timescale/timescaledb:2.32.2-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc \
-          postgres -c shared_buffers=128MB -c max_worker_processes=16 \
-          -c timescaledb.max_background_workers=4
+          postgres:17.12-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0 \
+          postgres -c shared_buffers=128MB
         for attempt in {1..60}; do
           # The image starts a temporary socket-only server before creating
           # POSTGRES_DB. Wait for the final TCP server and the actual database.

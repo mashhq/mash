@@ -1,9 +1,10 @@
 use super::*;
+use sqlx::AssertSqlSafe;
 
 pub(super) async fn assert_retry_boundaries(store: &HistoryStore) {
     sqlx::raw_sql(
-        "DROP TRIGGER test_chunk_gate ON mash.chats;
-         DROP FUNCTION mash.test_chunk_gate();
+        "DROP TRIGGER test_commit_gate ON mash.chats;
+         DROP FUNCTION mash.test_commit_gate();
          CREATE SEQUENCE mash.test_retry_attempts",
     )
     .execute(&store.pool)
@@ -19,7 +20,7 @@ pub(super) async fn assert_retry_boundaries(store: &HistoryStore) {
     .enumerate()
     {
         let identity = Identity {
-            group_id: "chunk-race".into(),
+            group_id: "commit-race".into(),
             node_id: format!("retry-boundary-{index}"),
             generation: String::new(),
             dimensions: 384,
@@ -56,14 +57,14 @@ pub(super) async fn assert_retry_boundaries(store: &HistoryStore) {
         let receipt = store.ingest(&identity, &commit).await.unwrap();
         assert_eq!(receipt.history_revision, 1);
         assert_eq!(store.ingest(&identity, &commit).await.unwrap(), receipt);
-        super::super::hypercore::assert_projection(store, &identity).await;
+        super::super::message_analytics::assert_projection(store, &identity).await;
     }
     last_attempt_recovers(store).await;
 }
 
 async fn last_attempt_recovers(store: &HistoryStore) {
     let identity = Identity {
-        group_id: "chunk-race".into(),
+        group_id: "commit-race".into(),
         node_id: "last-attempt".into(),
         generation: String::new(),
         dimensions: 384,
@@ -105,7 +106,7 @@ async fn last_attempt_recovers(store: &HistoryStore) {
         store.chat_messages(&identity, "chat").await.unwrap().len(),
         1
     );
-    super::super::hypercore::assert_projection(store, &identity).await;
+    super::super::message_analytics::assert_projection(store, &identity).await;
 }
 
 async fn install_abort(pool: &PgPool, state: &str, deferred: bool) {
@@ -157,5 +158,5 @@ async fn assert_rollback(store: &HistoryStore, identity: &Identity) {
             .unwrap()
             .is_empty()
     );
-    super::super::hypercore::assert_projection(store, identity).await;
+    super::super::message_analytics::assert_projection(store, identity).await;
 }

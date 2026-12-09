@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs or upgrades the Mash service on this computer with Docker Compose:
-# the Mash server, PostgreSQL with TimescaleDB, Qdrant and the Insights runtime.
+# the Mash server, PostgreSQL, Qdrant and the Insights runtime.
 #
 #   ./install.sh            install, or upgrade to this bundle's release
 #   ./install.sh --check    only check this computer; change nothing
@@ -79,13 +79,18 @@ keep() {
 }
 first_install=no
 [[ -f .env ]] || first_install=yes
+# A release through 0.4 kept history in TimescaleDB, in volumes this release
+# does not read. Its settings name that database's image.
+new_database=no
+case $(setting MASH_POSTGRES_IMAGE) in *mash-postgres* | *timescaledb*) new_database=yes ;; esac
 {
     say "# Written by install.sh for Mash $version. Keep this file private."
     # The images always follow the bundle, which is how an upgrade happens;
     # an image named in the environment wins, for a private registry or a test.
     say "MASH_SERVER_IMAGE=${MASH_SERVER_IMAGE:-$registry/mash-server:$version}"
     say "MASH_INSIGHTS_IMAGE=${MASH_INSIGHTS_IMAGE:-$registry/mash-insights:$version}"
-    say "MASH_POSTGRES_IMAGE=${MASH_POSTGRES_IMAGE:-$registry/mash-postgres:$version}"
+    # compose.yaml pins stock PostgreSQL.
+    [[ -z ${MASH_POSTGRES_IMAGE:-} ]] || say "MASH_POSTGRES_IMAGE=$MASH_POSTGRES_IMAGE"
     for name in MASH_POSTGRES_PASSWORD MASH_ANALYTICS_POSTGRES_PASSWORD MASH_QDRANT_KEY MASH_NODE_TOKEN; do
         keep "$name" "$(openssl rand -hex 32)"
     done
@@ -99,6 +104,15 @@ chmod 600 .env
 say "Starting Mash $version. The first start downloads its images, about 0.6 GB..."
 docker compose up --detach --wait --wait-timeout 900 --remove-orphans
 
+rm -f timescaledb-init.sql
+if [[ $new_database == yes ]]; then
+    say ''
+    say "This release keeps history in a new PostgreSQL database, which starts empty."
+    say "The history the earlier release held is untouched in its own volumes (postgres and"
+    say "qdrant of this Compose project), which this release does not read. Have each"
+    say "computer run 'mash index' again. To bring saved notes across, or to remove the old"
+    say "volumes, see https://getmash.io/upgrades/#upgrade-from-mash-04"
+fi
 address=$(setting MASH_BIND_ADDRESS):$(setting MASH_PORT)
 say ''
 if [[ $first_install == yes ]]; then

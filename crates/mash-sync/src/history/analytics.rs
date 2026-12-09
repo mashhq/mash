@@ -11,7 +11,7 @@ pub mod declarative;
 mod derived_duration_tests;
 mod execution;
 #[cfg(test)]
-mod hypercore_tests;
+pub(super) mod message_analytics_tests;
 #[cfg(test)]
 mod node_tests;
 mod output;

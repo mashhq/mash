@@ -35,7 +35,7 @@ Starting the Mash service 0.4.1 on this computer. The first start downloads its 
 ```
 
 The first start downloads about 0.6 GB of images, generates the service's
-credentials and waits until Mash, PostgreSQL with TimescaleDB, Qdrant and the
+credentials and waits until Mash, PostgreSQL, Qdrant and the
 Insights runtime are healthy. It shows which of its four steps it is on and
 the time so far, and ends with how long the start took. Only this computer
 can reach the service, and setup connects to it without asking for an address

@@ -16,21 +16,27 @@ be delayed indefinitely, and process interruption can omit it entirely.
 
 The implementation lives in
 `crates/mash-sync/src/history/analytics/security.rs`. The protected context and
-scoped views are installed by
-`crates/mash-sync/migrations/11_analytics_authorization.sql`. Migration 16 makes
-the authorization function stable within each SQL statement and compares the
-deadline with that statement's start time. Prepared statements recheck it on
-every execution. This lets PostgreSQL prune unused text columns and inline the
-read-only analytical CTEs.
+scoped views are installed by schema 23
+(`crates/mash-sync/migrations/23_history.sql`, the build's only migration):
+the table `mash.analytics_context`, the function
+`mash_analytics_v1.authorized_scope()` and the `mash_analytics_v1` views. The
+authorization function is `STABLE`, so it is evaluated once within each SQL
+statement, and it compares the deadline with that statement's start time
+(`statement_timestamp()`). Prepared statements recheck it on every execution.
+This lets PostgreSQL prune unused text columns and inline the read-only
+analytical CTEs.
 
-Migration 18's Hypercore projection view uses the same authorization function,
-group and machine filters, and tombstone exclusion. It participates in the
-reader's existing repeatable-read transaction. Startup also verifies that the
-restricted reader has no execution privileges on TimescaleDB extension routines.
-Its connections disable sparse bloom-index planning, whose generated predicates
-call extension helpers. Columnar scans and partition pruning remain available.
-These additions preserve the modeled `Read` and privilege boundaries. The model
-requires no new action or assumption for the alternative physical storage.
+The message metadata projection's views, `mash.authorized_message_analytics`
+and `mash_analytics_v1.message_analytics`, use the same authorization
+function, group and machine filters, and tombstone exclusion. They participate
+in the reader's existing repeatable-read transaction. The projection table
+`mash.message_analytics` is one ordinary PostgreSQL table on which the reader
+holds no privilege; it reads only through the outer view. Releases through
+0.4.2 kept the projection in a TimescaleDB hypertable and also verified that
+the reader could execute no extension routine; with no extension in use that
+check and the reader's extension-specific planner setting are gone. The
+modeled `Read` and privilege boundaries are unchanged, and the model requires
+no action or assumption about the physical storage.
 
 | Model action | Application or PostgreSQL boundary |
 | --- | --- |

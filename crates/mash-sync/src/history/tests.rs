@@ -153,12 +153,11 @@ pub(super) fn message(id: &str, ordinal: i64, role: Role) -> MessageRecord {
 }
 
 mod chat_parent_index;
-mod chunk_concurrency;
-pub(super) mod hypercore;
-mod hypercore_migrations;
+mod machine_concurrency;
+pub(super) mod message_analytics;
 mod metadata;
-mod migrations;
-mod payload_lookup_migrations;
+mod schema;
+pub(super) mod scratch;
 mod transcript;
 
 #[tokio::test]
@@ -409,5 +408,3 @@ async fn postgres_history_tool_activity_preserves_branches_and_exact_durations()
         .await
         .unwrap();
 }
-mod tool_duration_migration;
-mod tool_endpoint_migration;

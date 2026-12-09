@@ -8,7 +8,7 @@ use sqlx::{
 };
 use std::time::Duration;
 
-const PRIVILEGE_GUIDANCE: &str = "analytics login privileges do not match the restricted TimescaleDB contract. Apply deployment/compose/timescaledb-init.sql as the database administrator";
+const PRIVILEGE_GUIDANCE: &str = "analytics login privileges do not match the restricted reader contract. Create mash_analytics_reader as deployment/compose/postgres-init.sh does, as the database administrator";
 
 const RESTRICTED_LOGIN: &str = "
 SELECT current_user='mash_analytics_reader' AND session_user=current_user
@@ -16,14 +16,6 @@ SELECT current_user='mash_analytics_reader' AND session_user=current_user
    AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_auth_members WHERE member=r.oid)
    AND NOT pg_catalog.has_schema_privilege(current_user,'mash','USAGE')
    AND NOT pg_catalog.has_schema_privilege(current_user,'mash_analytics_v1','CREATE')
-   AND NOT EXISTS (
-       SELECT 1 FROM pg_catalog.pg_proc p
-       JOIN pg_catalog.pg_depend d ON d.classid='pg_catalog.pg_proc'::regclass
-            AND d.objid=p.oid AND d.deptype='e'
-       JOIN pg_catalog.pg_extension e ON e.oid=d.refobjid
-            AND d.refclassid='pg_catalog.pg_extension'::regclass
-       WHERE e.extname='timescaledb'
-         AND pg_catalog.has_function_privilege(current_user,p.oid,'EXECUTE'))
 FROM pg_catalog.pg_roles r WHERE rolname=current_user";
 
 const AUTHORIZE: &str = "
@@ -190,9 +182,7 @@ impl HistoryStore {
         }
         // Scope parameters can select one turn or the entire history. A generic
         // prepared plan cannot specialize those membership and date predicates.
-        // Sparse bloom predicates call extension hash routines unavailable to
-        // this reader. Columnar scans and partition/min-max pruning remain on.
-        sqlx::query("SELECT set_config('statement_timeout',$1,true),set_config('search_path','pg_catalog',true),set_config('TimeZone','UTC',true),set_config('work_mem','4MB',true),set_config('jit','off',true),set_config('plan_cache_mode','force_custom_plan',true),set_config('timescaledb.enable_sparse_index_bloom','off',true)")
+        sqlx::query("SELECT set_config('statement_timeout',$1,true),set_config('search_path','pg_catalog',true),set_config('TimeZone','UTC',true),set_config('work_mem','4MB',true),set_config('jit','off',true),set_config('plan_cache_mode','force_custom_plan',true)")
             .bind(format!("{timeout_ms}ms")).execute(session.connection()).await.map_err(database)?;
         Ok(session)
     }

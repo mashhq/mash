@@ -58,7 +58,7 @@ impl HistoryStore {
                         && attempts < MAX_TRANSACTION_ATTEMPTS
                     {
                         // Immediate re-entry can repeatedly lose the same
-                        // first-chunk lock cycle. Back off with equal jitter
+                        // lock cycle. Back off with equal jitter
                         // and no transaction held. Entropy failure uses the cap.
                         // The replay then takes its turn among chat writers,
                         // so it cannot join another cycle.
@@ -84,13 +84,12 @@ impl HistoryStore {
 }
 
 /// Make a transaction replayed after a deadlock the only chat writer until
-/// it ends. A message whose week has no analytics chunk yet makes the hypertable
-/// create one, and the chunk's foreign key to `mash.chats` needs a lock that
-/// conflicts with every other transaction's chat writes: several first
-/// writers each hold a chat write and wait for the others. This lock is the
-/// one that step needs, taken before the replay writes anything, so the
-/// replay waits for writers in flight and then runs alone. Readers are not
-/// blocked, and a transaction that never deadlocks never takes it.
+/// it ends. Chat writers that each hold a chat write and wait for one
+/// another form a cycle, and PostgreSQL ends one of them. This lock
+/// conflicts with every other transaction's chat writes and is taken before
+/// the replay writes anything, so the replay waits for writers in flight and
+/// then runs alone. Readers are not blocked, and a transaction that never
+/// deadlocks never takes it.
 async fn serialize_chat_writers(connection: &mut PgConnection) -> Result<(), AppError> {
     sqlx::query("LOCK TABLE mash.chats IN SHARE ROW EXCLUSIVE MODE")
         .execute(connection)

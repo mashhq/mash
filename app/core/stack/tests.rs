@@ -71,10 +71,8 @@ async fn stack_first_start_writes_private_credentials_starts_and_saves_the_token
         setting(&settings, "MASH_INSIGHTS_IMAGE").unwrap(),
         format!("ghcr.io/mashhq/mash-insights:{version}")
     );
-    assert_eq!(
-        setting(&settings, "MASH_POSTGRES_IMAGE").unwrap(),
-        format!("ghcr.io/mashhq/mash-postgres:{version}")
-    );
+    // The Compose file pins stock PostgreSQL, so the settings name no image.
+    assert_eq!(setting(&settings, "MASH_POSTGRES_IMAGE"), None);
     let secrets: std::collections::BTreeSet<_> = SECRETS
         .iter()
         .map(|name| setting(&settings, name).unwrap())
@@ -91,7 +89,9 @@ async fn stack_first_start_writes_private_credentials_starts_and_saves_the_token
     let compose = std::fs::read_to_string(fixture.host.directory.join("compose.yaml")).unwrap();
     assert!(compose.contains("${MASH_SERVER_IMAGE:?"));
     assert!(!compose.contains("build:"));
-    for name in ["server.toml", "postgres-init.sh", "timescaledb-init.sql"] {
+    assert!(compose.contains("postgres:17.12-alpine@sha256:"));
+    assert!(!compose.contains("timescaledb:"));
+    for name in ["server.toml", "postgres-init.sh"] {
         assert!(fixture.host.directory.join(name).is_file(), "{name}");
     }
     // The runtime was probed, then asked to bring the stack up and wait.
@@ -343,4 +343,48 @@ async fn stack_failed_start_says_what_compose_said_and_keeps_its_output() {
         include_str!("progress/docker-failed-pull.jsonl")
     );
     assert!(!fixture.host.tokens.exists());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn stack_upgrade_from_a_timescaledb_release_starts_a_new_database() {
+    let fixture = Fixture::new(&["docker"], "none");
+    assert!(!start_prepared(&fixture).await);
+    // An earlier release left settings naming its database image, and the
+    // file only that image used.
+    let earlier = format!(
+        "{}MASH_POSTGRES_IMAGE=ghcr.io/mashhq/mash-postgres:0.4.2\n",
+        fixture.settings()
+    );
+    std::fs::write(fixture.host.directory.join(SETTINGS), &earlier).unwrap();
+    std::fs::write(fixture.host.directory.join(VERSION_FILE), "0.4.2\n").unwrap();
+    std::fs::write(
+        fixture.host.directory.join("timescaledb-init.sql"),
+        "-- old",
+    )
+    .unwrap();
+    assert!(start_prepared(&fixture).await);
+    let after = fixture.settings();
+    assert_eq!(setting(&after, "MASH_POSTGRES_IMAGE"), None);
+    for name in SECRETS {
+        assert_eq!(setting(&after, name), setting(&earlier, name), "{name}");
+    }
+    assert!(!fixture.host.directory.join("timescaledb-init.sql").exists());
+    // Its volumes are not the ones this release mounts, so they stay as they were.
+    let compose = std::fs::read_to_string(fixture.host.directory.join("compose.yaml")).unwrap();
+    assert!(compose.contains("- history:/var/lib/postgresql/data"));
+    assert!(compose.contains("- search:/qdrant/storage"));
+    assert!(!compose.contains("- postgres:/var/lib/postgresql/data"));
+    assert!(NEW_DATABASE.contains("mash_postgres") && NEW_DATABASE.contains("mash index"));
+    // Said once.
+    assert!(!start_prepared(&fixture).await);
+}
+
+/// Prepare a start and say whether it begins a new database.
+#[cfg(unix)]
+async fn start_prepared(fixture: &Fixture) -> bool {
+    prepare(&fixture.host, env!("CARGO_PKG_VERSION"))
+        .await
+        .unwrap()
+        .new_database
 }

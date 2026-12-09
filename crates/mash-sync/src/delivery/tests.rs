@@ -253,3 +253,39 @@ proptest::proptest! {
         proptest::prop_assert!(queue.front().unwrap().is_none());
     }
 }
+
+#[test]
+fn a_queue_about_an_earlier_history_database_is_replaced_when_opened() {
+    let directory = tempfile::tempdir().unwrap();
+    let queue = directory.path().join("ingestion");
+    let earlier = Queue::open(&queue, "target").unwrap();
+    let instance = earlier.instance().to_owned();
+    drop(earlier);
+    // What a release before the field left: no generation, uploads recorded,
+    // a job still queued.
+    let path = queue.join("state.json");
+    let mut state: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let fields = state.as_object_mut().unwrap();
+    assert_eq!(fields.remove("generation"), Some(GENERATION.into()));
+    fields.insert("acknowledged".into(), 10.into());
+    fields.insert("history_revision".into(), 2.into());
+    std::fs::write(&path, serde_json::to_vec(&state).unwrap()).unwrap();
+    std::fs::create_dir(queue.join("job-00000000000000000011")).unwrap();
+    // Nothing reads it as this database's record.
+    assert_eq!(status::instance(&queue, "target").unwrap(), None);
+    assert!(status::inspect(&queue).unwrap().is_none());
+
+    let replaced = Queue::open(&queue, "target").unwrap();
+    assert_ne!(replaced.instance(), instance);
+    replaced.require_pristine().unwrap();
+    assert!(!queue.join("job-00000000000000000011").exists());
+    let replaced_instance = replaced.instance().to_owned();
+    drop(replaced);
+    // A queue of this generation is kept.
+    assert_eq!(
+        Queue::open(&queue, "target").unwrap().instance(),
+        replaced_instance
+    );
+    assert!(status::inspect(&queue).unwrap().is_some());
+}

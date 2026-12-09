@@ -6,7 +6,7 @@ pub(super) enum ServicesCommand {
     /// Run the Mash service on this computer with Docker or Podman.
     #[command(long_about = concat!(
         "Run the Mash service on this computer with Docker or Podman.\n\n",
-        "The service is four containers: the Mash server, PostgreSQL with TimescaleDB for your ",
+        "The service is four containers: the Mash server, PostgreSQL for your ",
         "history, Qdrant for search, and the Insights runtime. The first run writes their Compose ",
         "files and freshly generated credentials to ~/.mash/service, downloads this release's images ",
         "(about 0.6 GB) and starts them on 127.0.0.1:8787; this machine's token is saved in ",

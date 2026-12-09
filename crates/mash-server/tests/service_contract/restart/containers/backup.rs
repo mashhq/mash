@@ -26,7 +26,7 @@ fn client() -> reqwest::Client {
 
 impl Databases {
     pub(in super::super) async fn backup(&self, group: &str) -> Backup {
-        self.compress_history(false);
+        self.assert_analytical_history(false);
         let dump = docker(&[
             "exec",
             &self.postgres.name,
@@ -105,7 +105,6 @@ impl Databases {
                 String::from_utf8_lossy(&result.stderr)
             );
         }
-        self.sql("CREATE EXTENSION IF NOT EXISTS timescaledb VERSION '2.32.2'; SELECT timescaledb_pre_restore();");
         let restored = docker(&[
             "exec",
             &self.postgres.name,
@@ -122,8 +121,7 @@ impl Databases {
             "{}",
             String::from_utf8_lossy(&restored.stderr)
         );
-        self.sql("SELECT timescaledb_post_restore();");
-        self.assert_compressed_history(false);
+        self.assert_analytical_history(false);
         let client = client();
         for (collection, bytes) in backup.collections {
             let url = format!("{}/collections/{collection}", self.endpoints().qdrant);
