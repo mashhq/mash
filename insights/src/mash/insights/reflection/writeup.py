@@ -70,7 +70,7 @@ def validate(
     writeup: ReflectionWriteup, period: Period, history: PeriodHistory
 ) -> None:
     """Raise ``invalid_writeup`` naming the first field that does not hold."""
-    if writeup.period != period:
+    if not writeup.period.same_as(period):
         raise invalid("period", "must be the period being saved.")
     text("source_revision", writeup.source_revision, LABEL)
     text("generated_at", writeup.generated_at, LABEL)

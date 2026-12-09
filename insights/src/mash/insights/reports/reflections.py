@@ -41,7 +41,7 @@ class SavedReflection(Record):
 
 def key(nodes: list[str] | None, period: Period) -> str:
     """One name per machine selection and period; the group is the directory."""
-    identity = [sorted(nodes) if nodes is not None else None, period.model_dump()]
+    identity = [sorted(nodes) if nodes is not None else None, list(period.identity())]
     return hashlib.sha256(orjson.dumps(identity)).hexdigest()
 
 
@@ -76,7 +76,7 @@ class ReflectionStore:
             raise AnalyticsError(
                 "invalid_reflection", "The saved reflection format is unsupported."
             ) from error
-        if saved.period != period or saved.nodes != nodes:
+        if not saved.period.same_as(period) or saved.nodes != nodes:
             raise AnalyticsError(
                 "invalid_reflection", "The saved reflection identity does not match."
             )
