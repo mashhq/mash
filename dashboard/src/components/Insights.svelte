@@ -53,6 +53,17 @@ const advanced = [
   { id: "timeline", label: "Project timeline", href: "#/insights?tab=timeline" },
   { id: "saved", label: "Saved reports", href: "#/insights?tab=saved" },
 ] as const;
+// On a phone the tabs scroll sideways; keep the current one in view.
+let tabs = $state<HTMLElement>();
+$effect(() => {
+  void tab;
+  const current = tabs?.querySelector<HTMLElement>("[aria-current]");
+  if (!tabs || !current) return;
+  const shown = tabs.getBoundingClientRect();
+  const place = current.getBoundingClientRect();
+  if (place.left < shown.left || place.right > shown.right)
+    tabs.scrollLeft += place.left - shown.left - 16;
+});
 const report = $derived(new URLSearchParams(params).get("report") ?? "activity");
 const reportInfo = $derived(reportKinds.find((item) => item.id === report));
 let filters = $state(defaultInsightFilters());
@@ -185,7 +196,7 @@ function showEvidence(row: number): void {
 
 <div class="insights">
   {#if tab !== "themes" && tab !== "timeline" && tab !== "month"}<header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div></header>{/if}
-  <nav aria-label="Insights pages"><a href="#/insights" aria-current={tab === "month" ? "page" : undefined}>Your month</a><span class="advanced" role="group" aria-label="Advanced"><span class="group" aria-hidden="true">Advanced</span>{#each advanced as page (page.id)}<a href={page.href} aria-current={tab === page.id ? "page" : undefined}>{page.label}</a>{/each}</span></nav>
+  <nav aria-label="Insights pages" bind:this={tabs}><a href="#/insights" aria-current={tab === "month" ? "page" : undefined}>Your month</a><span class="advanced" role="group" aria-label="Advanced"><span class="group" aria-hidden="true">Advanced</span>{#each advanced as page (page.id)}<a href={page.href} aria-current={tab === page.id ? "page" : undefined}>{page.label}</a>{/each}</span></nav>
   <QueryError title="Could not check Mash Insights" query={status} />
   {#if status.isPending}<p role="status">Checking Mash Insights…</p>
   {:else if status.data && !status.data.available}<section class="unavailable"><Icon icon={ChartBarIcon} size={36} /><h2>Insights is unavailable</h2><p>{status.data.message}</p><p><a href="#/settings">Check your Mash server connection</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
