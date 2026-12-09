@@ -345,7 +345,7 @@ test("visitors can inspect the installer and read about privacy before setup", a
   await expect(page.getByRole("heading", { name: "Uninstall Mash", exact: true })).toBeInViewport();
   await expect(page.getByRole("link", { name: "Preserve your service connection" })).toBeVisible();
   await expect(page.locator(".sl-markdown-content")).toContainText(
-    "Retained service history belongs to the Compose deployment",
+    "The history the Mash service retains is never removed by",
   );
 });
 
