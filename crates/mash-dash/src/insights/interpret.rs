@@ -1,5 +1,5 @@
 //! Explicitly consented, source-grounded model assistance for Insights.
-mod model;
+pub(super) mod model;
 mod selection;
 #[cfg(test)]
 mod tests;
@@ -42,32 +42,10 @@ fn error(failure: AppError) -> HttpResponse {
     (StatusCode::BAD_REQUEST, Json(failure)).into_response()
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "keeps consent, source revision checks and the bounded model call in order"
-)]
 async fn run(state: &Dash, request: Request) -> Result<Response, AppError> {
     validate(&request)?;
-    let _permit = state.questions.try_acquire().map_err(|_| {
-        AppError::configuration("The model is busy. Wait for the current question to finish.")
-    })?;
-    let path = state.paths.config.clone();
-    let (configuration, assistant, token) = tokio::task::spawn_blocking(move || {
-        let configuration = config::load(path.as_deref())?;
-        let assistant = configuration
-            .assistant
-            .clone()
-            .filter(|assistant| assistant.enabled)
-            .ok_or_else(|| {
-                AppError::configuration("Enable Mashy and configure your own model API key first.")
-            })?;
-        let token = assistant
-            .token()
-            .ok_or_else(|| AppError::configuration("Set the configured Mashy API key first."))?;
-        Ok::<_, AppError>((configuration, assistant, token))
-    })
-    .await
-    .map_err(|_| AppError::internal("load analytical assistant configuration"))??;
+    let _permit = permit(state)?;
+    let (configuration, assistant, token) = assistant(state).await?;
     let nodes = (!request.filters.nodes.is_empty()).then(|| request.filters.nodes.clone());
     let (selected, source_revision, sources) = if request.kind == Kind::Sql {
         (
@@ -152,6 +130,36 @@ async fn run(state: &Dash, request: Request) -> Result<Response, AppError> {
         sql: interpretation.sql,
         groups: interpretation.groups,
     })
+}
+
+/// One of the questions Mashy answers at once, or the reason there is none.
+pub(super) fn permit(state: &Dash) -> Result<tokio::sync::SemaphorePermit<'_>, AppError> {
+    state.questions.try_acquire().map_err(|_| {
+        AppError::configuration("The model is busy. Wait for the current question to finish.")
+    })
+}
+
+/// The configuration with Mashy's model service and key, when Mashy is on.
+pub(super) async fn assistant(
+    state: &Dash,
+) -> Result<(config::ResolvedConfig, config::Assistant, String), AppError> {
+    let path = state.paths.config.clone();
+    tokio::task::spawn_blocking(move || {
+        let configuration = config::load(path.as_deref())?;
+        let assistant = configuration
+            .assistant
+            .clone()
+            .filter(|assistant| assistant.enabled)
+            .ok_or_else(|| {
+                AppError::configuration("Enable Mashy and configure your own model API key first.")
+            })?;
+        let token = assistant
+            .token()
+            .ok_or_else(|| AppError::configuration("Set the configured Mashy API key first."))?;
+        Ok::<_, AppError>((configuration, assistant, token))
+    })
+    .await
+    .map_err(|_| AppError::internal("load analytical assistant configuration"))?
 }
 
 fn validate(request: &Request) -> Result<(), AppError> {

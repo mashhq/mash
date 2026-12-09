@@ -91,6 +91,23 @@ pub async fn interpret(
             "Selected model input exceeds 512 KiB. Narrow the source filters.",
         ));
     }
+    let content = ask(assistant, token, INSTRUCTIONS, &input, 8000).await?;
+    serde_json::from_str(&content).map_err(|_| invalid())
+}
+
+fn invalid() -> AppError {
+    AppError::configuration("The model returned an invalid analytical response.")
+}
+
+/// Ask the configured model service once and read its reply's text. Nothing
+/// is retried: a failure, a refusal or a cut-off reply is reported as it is.
+pub(in crate::insights) async fn ask(
+    assistant: &Assistant,
+    token: &str,
+    instructions: &str,
+    input: &str,
+    max_tokens: u32,
+) -> Result<String, AppError> {
     let client = crate::assistant::CLIENT
         .as_ref()
         .map_err(|_| AppError::configuration("The model client is unavailable."))?;
@@ -103,15 +120,15 @@ pub async fn interpret(
             messages: [
                 Message {
                     role: "system",
-                    content: INSTRUCTIONS,
+                    content: instructions,
                 },
                 Message {
                     role: "user",
-                    content: &input,
+                    content: input,
                 },
             ],
             stream: false,
-            max_tokens: 8000,
+            max_tokens,
         })
         .send()
         .await
@@ -140,15 +157,21 @@ pub async fn interpret(
         }
         bytes.extend_from_slice(&chunk);
     }
-    decode(&bytes)
+    content(&bytes).ok_or_else(|| {
+        AppError::configuration("The model's reply was cut off or unreadable. It was not retried.")
+    })
 }
 
+/// The text of a complete, single-choice reply.
+fn content(bytes: &[u8]) -> Option<String> {
+    let response: CompletionResponse = serde_json::from_slice(bytes).ok()?;
+    let [choice]: [Choice; 1] = response.choices.try_into().ok()?;
+    (choice.finish_reason.as_deref() == Some("stop") && choice.message.content.len() <= 64 * 1024)
+        .then_some(choice.message.content)
+}
+
+#[cfg(test)]
 pub(super) fn decode(bytes: &[u8]) -> Result<Interpretation, AppError> {
-    let invalid = || AppError::configuration("The model returned an invalid analytical response.");
-    let response: CompletionResponse = serde_json::from_slice(bytes).map_err(|_| invalid())?;
-    let [choice]: [Choice; 1] = response.choices.try_into().map_err(|_| invalid())?;
-    if choice.finish_reason.as_deref() != Some("stop") || choice.message.content.len() > 64 * 1024 {
-        return Err(invalid());
-    }
-    serde_json::from_str(&choice.message.content).map_err(|_| invalid())
+    let content = content(bytes).ok_or_else(invalid)?;
+    serde_json::from_str(&content).map_err(|_| invalid())
 }
