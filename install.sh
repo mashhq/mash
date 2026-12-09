@@ -47,6 +47,7 @@ case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
   Linux-aarch64 | Linux-arm64) target=aarch64-unknown-linux-gnu ;;
   Darwin-arm64) target=aarch64-apple-darwin ;;
+  Darwin-x86_64) echo "mash: Mash supports macOS on Apple silicon only, and this is an Intel Mac. Nothing was installed." >&2; exit 1 ;;
   *) echo "mash: no prebuilt binary for $(uname -s) $(uname -m); build from source with cargo" >&2; exit 1 ;;
 esac
 # The Linux binaries are built against glibc 2.34; say so before downloading

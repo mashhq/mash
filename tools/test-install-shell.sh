@@ -21,7 +21,7 @@ cp "$TEST_INSTALL_RELEASES/${url##*/}" "$output"
 SH
 cat > "$scratch/bin/uname" <<'SH'
 #!/usr/bin/env bash
-if [[ $1 == -s ]]; then echo Linux; else echo x86_64; fi
+if [[ $1 == -s ]]; then echo "${TEST_INSTALL_SYSTEM:-Linux}"; else echo x86_64; fi
 SH
 # The C library the fixture machine claims to have; empty stands for musl.
 cat > "$scratch/bin/getconf" <<'SH'
@@ -59,6 +59,11 @@ for libc in 'glibc 2.33' 'glibc 1.99' ''; do
     grep -q 'glibc 2.34 or newer' "$scratch/output"
 done
 TEST_INSTALL_LIBC='glibc 2.41' sh "$repository/install.sh" >/dev/null
+# An Intel Mac is told what Mash supports, before anything is downloaded.
+if TEST_INSTALL_SYSTEM=Darwin sh "$repository/install.sh" >"$scratch/output" 2>&1; then
+    echo 'Installed on an Intel Mac.' >&2; exit 1
+fi
+grep -Fxq 'mash: Mash supports macOS on Apple silicon only, and this is an Intel Mac. Nothing was installed.' "$scratch/output"
 # A missing companion must be detected before replacing either installed file.
 printf 'replacement\n' > "$scratch/archive/mash"
 package mash
