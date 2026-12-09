@@ -20,7 +20,7 @@ database-managed multi-table transactions mandatory.
 ## Decision and scope
 
 Mash uses one service-owned PostgreSQL history database and one derived
-Qdrant search index. The database is stock PostgreSQL 17; releases through
+Qdrant search index. The database is stock PostgreSQL 19; releases through
 0.4.2 added the TimescaleDB extension for one analytical table. Every client uses the authenticated Mash HTTP API. The
 service can run on loopback for one machine or on another machine for several
 clients. A loopback installation works without external networking after its
@@ -536,11 +536,25 @@ together. The physical projection is rebuildable from canonical metadata.
 
 ### 2026-12-09: TimescaleDB removed
 
-Mash 0.5.0 keeps history in stock PostgreSQL 17 (`postgres:17.12-alpine`,
-pinned by digest in `deployment/compose/compose.yaml`) with no extension. The
+Mash 0.5.0 keeps history in stock PostgreSQL (`postgres:17.12-alpine` on
+this date, PostgreSQL 19 from the next entry on, pinned by digest in
+`deployment/compose/compose.yaml`) with no extension. The
 Hypercore sections above, and the later numbered steps that name TimescaleDB,
 describe the design that shipped in 0.4.0 through 0.4.2; their measurements
 are historical and are not rewritten.
+
+### 2026-12-10: PostgreSQL 19
+
+Mash 0.5.0 ships on PostgreSQL 19 instead: `postgres:19.0-alpine` in the
+Compose stack and the `theseus-rs/postgresql-binaries` 19.0.0 builds in the
+native runtime. 0.5 starts every installation on a new, empty database, so
+this was the last release in which the major version could change at no
+cost; there is no in-place major upgrade. The schema in
+`crates/mash-sync/migrations/23_history.sql` applies unchanged. The image
+keeps its data in `/var/lib/postgresql/19/docker` and declares
+`/var/lib/postgresql` as its volume, so the `history` volume is mounted
+there. The Windows CI job still tests against the runner's PostgreSQL 17,
+because nobody runs the service's PostgreSQL on Windows.
 [Issue 205](https://github.com/mashhq/mash/issues/205)
 
 Why:
