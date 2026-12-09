@@ -1,6 +1,7 @@
 //! Turn parsed command-line arguments into the typed core request.
 use super::{
-    AppError, Cli, Command, IndexRequest, ModelsCommand, Operation, Paths, Request, ServicesCommand,
+    AppError, Cli, Command, IndexRequest, InsightsCommand, ModelsCommand, Operation, Paths,
+    Request, ServicesCommand,
 };
 use crate::provider::Provider;
 
@@ -266,6 +267,12 @@ impl Cli {
             Command::Services {
                 command: ServicesCommand::Stop,
             } => Operation::ServiceStop,
+            Command::Insights {
+                command: InsightsCommand::Install,
+            } => Operation::InsightsInstall,
+            Command::Insights {
+                command: InsightsCommand::Uninstall,
+            } => Operation::InsightsUninstall,
             Command::Uninstall { yes } => {
                 Operation::Uninstall(crate::core::uninstall::Request { apply: yes })
             }

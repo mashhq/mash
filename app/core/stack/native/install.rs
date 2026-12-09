@@ -24,17 +24,20 @@ pub(super) struct Source {
 }
 
 impl Source {
-    /// The publishers' releases for `platform`.
+    /// The publisher's release of `program` for `platform`.
+    pub(super) fn of(program: Program, platform: Platform) -> Option<Self> {
+        Some(Self {
+            program,
+            base: program.base(),
+            asset: program.asset(platform)?,
+        })
+    }
+
+    /// The publishers' releases of what the service runs, for `platform`.
     pub(super) fn pinned(platform: Platform) -> Option<Vec<Self>> {
-        Program::ALL
+        Program::SERVICE
             .into_iter()
-            .map(|program| {
-                Some(Self {
-                    program,
-                    base: program.base(),
-                    asset: program.asset(platform)?,
-                })
-            })
+            .map(|program| Self::of(program, platform))
             .collect()
     }
 
@@ -218,10 +221,24 @@ fn root(unpacked: &Path) -> Result<PathBuf, AppError> {
     }
 }
 
+/// The Python that the pinned `uv` installs for the Insights runtime.
+pub(super) const PYTHON: &str = "python";
+
 /// Remove what a newer `mash` no longer uses, once the service has started
-/// with the pinned programs: earlier versions and stopped downloads.
+/// with the pinned programs: earlier versions and stopped downloads. What
+/// the Insights runtime was installed with stays until that is upgraded.
 pub(super) fn remove_others(programs: &Path) {
-    let current: Vec<String> = Program::ALL.into_iter().map(Program::directory).collect();
+    let mut current: Vec<String> = Program::SERVICE
+        .into_iter()
+        .map(Program::directory)
+        .collect();
+    current.push(PYTHON.to_owned());
+    for entry in std::fs::read_dir(programs).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with("uv-") {
+            current.push(name);
+        }
+    }
     for entry in std::fs::read_dir(programs).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         if !current.contains(&name) {

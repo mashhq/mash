@@ -39,14 +39,23 @@ pub(super) struct Database<'a> {
     pub(super) reader_password: &'a str,
 }
 
-/// A command for one of `PostgreSQL`'s programs. Variables such as `PGDATA`
-/// and `PGPORT` in this user's environment are for another `PostgreSQL`.
-pub(super) fn without_postgres_variables(command: &mut tokio::process::Command) {
+/// Variables such as `PGDATA` and `PGPORT` in this user's environment are
+/// for another `PostgreSQL`.
+pub(super) const POSTGRES_VARIABLES: &[&str] = &["PG"];
+
+/// Keep from a program the variables of this user's environment whose names
+/// start with one of `prefixes`.
+pub(super) fn without_variables(command: &mut tokio::process::Command, prefixes: &[&str]) {
     for (name, _) in std::env::vars_os() {
-        if name.to_string_lossy().starts_with("PG") {
-            command.env_remove(name);
+        let name_text = name.to_string_lossy();
+        if prefixes.iter().any(|prefix| name_text.starts_with(prefix)) {
+            command.env_remove(&name);
         }
     }
+}
+
+fn without_postgres_variables(command: &mut tokio::process::Command) {
+    without_variables(command, POSTGRES_VARIABLES);
 }
 
 /// Whether a prepared data directory is there. One that another major

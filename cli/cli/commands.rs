@@ -1,5 +1,6 @@
 use super::{
-    DashCommand, ModelsCommand, SearchArguments, ServicesCommand, analytics, request, usage,
+    DashCommand, InsightsCommand, ModelsCommand, SearchArguments, ServicesCommand, analytics,
+    request, usage,
 };
 use crate::provider::Provider;
 use clap::Subcommand;
@@ -238,6 +239,11 @@ pub(super) enum Command {
     Services {
         #[command(subcommand)]
         command: ServicesCommand,
+    },
+    /// Install or remove the Mash Insights runtime of the Mash service this computer runs.
+    Insights {
+        #[command(subcommand)]
+        command: InsightsCommand,
     },
     /// Remove what Mash created on this machine; without --yes, only list it.
     #[command(long_about = concat!(

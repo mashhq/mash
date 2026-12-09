@@ -15,13 +15,16 @@ use sha2::Digest as _;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
-fn script(path: &Path, body: &str) {
+/// The programs of a service with no Insights runtime installed.
+const THREE: [Child; 3] = [Child::Postgres, Child::Qdrant, Child::Server];
+
+pub(super) fn script(path: &Path, body: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-fn lines(path: &Path) -> Vec<String> {
+pub(super) fn lines(path: &Path) -> Vec<String> {
     std::fs::read_to_string(path)
         .unwrap_or_default()
         .lines()
@@ -29,7 +32,7 @@ fn lines(path: &Path) -> Vec<String> {
         .collect()
 }
 
-async fn until(what: &str, mut met: impl FnMut() -> bool) {
+pub(super) async fn until(what: &str, mut met: impl FnMut() -> bool) {
     let began = Instant::now();
     while !met() {
         assert!(began.elapsed() < Duration::from_secs(30), "never: {what}");
@@ -391,7 +394,7 @@ fn a_database_from_another_major_version_is_refused_untouched() {
 
 // --- What the programs are given ------------------------------------------
 
-const SETTINGS_TEXT: &str = "MASH_RUNTIME=native\nMASH_POSTGRES_PASSWORD=writer-secret\nMASH_ANALYTICS_POSTGRES_PASSWORD=reader-secret\nMASH_QDRANT_KEY=search-secret\nMASH_NODE_TOKEN=machine-secret\nMASH_BIND_ADDRESS=127.0.0.1\nMASH_PORT=8787\nMASH_POSTGRES_PORT=5999\nMASH_QDRANT_PORT=6999\nMASH_QDRANT_GRPC_PORT=7999\n";
+pub(super) const SETTINGS_TEXT: &str = "MASH_RUNTIME=native\nMASH_POSTGRES_PASSWORD=writer-secret\nMASH_ANALYTICS_POSTGRES_PASSWORD=reader-secret\nMASH_QDRANT_KEY=search-secret\nMASH_NODE_TOKEN=machine-secret\nMASH_BIND_ADDRESS=127.0.0.1\nMASH_PORT=8787\nMASH_POSTGRES_PORT=5999\nMASH_QDRANT_PORT=6999\nMASH_QDRANT_GRPC_PORT=7999\n";
 
 #[test]
 fn the_programs_get_what_the_compose_file_gives_its_containers() {
@@ -400,6 +403,7 @@ fn the_programs_get_what_the_compose_file_gives_its_containers() {
         &layout,
         SETTINGS_TEXT,
         Path::new("/opt/mash/mash-server"),
+        None,
         "9.9.9",
     )
     .unwrap();
@@ -409,11 +413,12 @@ fn the_programs_get_what_the_compose_file_gives_its_containers() {
             server: 8787,
             postgres: 5999,
             qdrant: 6999,
-            qdrant_grpc: 7999
+            qdrant_grpc: 7999,
+            insights: None
         }
     );
     let order: Vec<Child> = plan.launches.iter().map(|launch| launch.child).collect();
-    assert_eq!(order, Child::ORDER);
+    assert_eq!(order, THREE);
     let [postgres, qdrant, server] = &plan.launches[..] else {
         panic!("three programs");
     };
@@ -422,7 +427,8 @@ fn the_programs_get_what_the_compose_file_gives_its_containers() {
         postgres.program,
         PathBuf::from(format!("{native}/programs/postgresql-17.12.0/bin/postgres"))
     );
-    assert!(postgres.environment.is_empty() && postgres.postgres);
+    assert_eq!(postgres.environment, []);
+    assert_eq!(postgres.without, ["PG"]);
     assert_eq!(postgres.stop, Signal::Interrupt);
     assert_eq!(
         qdrant.program,
@@ -481,7 +487,7 @@ fn the_programs_get_what_the_compose_file_gives_its_containers() {
 #[test]
 fn the_server_configuration_is_the_compose_stacks_with_its_own_address_and_data() {
     let layout = Layout::new(Path::new("/home/ada/.mash/service"));
-    let config: toml::Table = children::server_config(&layout, SETTINGS_TEXT)
+    let config: toml::Table = children::server_config(&layout, SETTINGS_TEXT, false)
         .unwrap()
         .parse()
         .unwrap();
@@ -503,36 +509,36 @@ fn the_server_configuration_is_the_compose_stacks_with_its_own_address_and_data(
     assert_eq!(ours, compose);
 
     let missing = SETTINGS_TEXT.replace("MASH_QDRANT_PORT=6999\n", "");
-    let error = children::plan(&layout, &missing, Path::new("x"), "1")
+    let error = children::plan(&layout, &missing, Path::new("x"), None, "1")
         .err()
         .unwrap();
     assert!(error.error.message.contains("holds no MASH_QDRANT_PORT"));
     let named = SETTINGS_TEXT.replace("=127.0.0.1", "=localhost");
-    let error = children::server_config(&layout, &named).unwrap_err();
+    let error = children::server_config(&layout, &named, false).unwrap_err();
     assert!(error.error.message.contains("must be an IP address"));
 }
 
 // --- The owner ------------------------------------------------------------
 
-struct Service {
-    root: tempfile::TempDir,
-    layout: Layout,
+pub(super) struct Service {
+    pub(super) root: tempfile::TempDir,
+    pub(super) layout: Layout,
 }
 
 impl Service {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
         let layout = Layout::new(root.path());
         layout.create().unwrap();
         Self { root, layout }
     }
 
-    fn calls(&self) -> Vec<String> {
+    pub(super) fn calls(&self) -> Vec<String> {
         lines(&self.root.path().join("calls"))
     }
 
     /// A program that records its start and its stop, and runs until told.
-    fn steady(&self, child: Child) -> String {
+    pub(super) fn steady(&self, child: Child) -> String {
         let calls = self.root.path().join("calls");
         format!(
             "echo 'start {name}' >> '{calls}'\ntrap 'echo \"stop {name}\" >> \"{calls}\"; exit 0' INT TERM\nwhile :; do sleep 0.02; done",
@@ -542,9 +548,13 @@ impl Service {
     }
 
     fn plan(&self, bodies: [String; 3]) -> Plan {
-        let launches = Child::ORDER
+        self.plan_of(THREE.into_iter().zip(bodies).collect())
+    }
+
+    /// An owner's plan for stand-in programs with these bodies.
+    pub(super) fn plan_of(&self, programs: Vec<(Child, String)>) -> Plan {
+        let launches = programs
             .into_iter()
-            .zip(bodies)
             .map(|(child, body)| {
                 let program = self.root.path().join("bin").join(child.name());
                 script(&program, &body);
@@ -553,7 +563,7 @@ impl Service {
                     program,
                     arguments: Vec::new(),
                     environment: vec![("GIVEN".to_owned(), child.name().to_owned())],
-                    postgres: child == Child::Postgres,
+                    without: &[],
                     directory: self.root.path().to_path_buf(),
                     // Nothing listens here, so nothing is taken for a leftover.
                     port: 1,
@@ -574,29 +584,30 @@ impl Service {
                 postgres: 1,
                 qdrant: 1,
                 qdrant_grpc: 1,
+                insights: None,
             },
             launches,
         }
     }
 
-    fn phase(&self, child: Child) -> Option<Phase> {
+    pub(super) fn phase(&self, child: Child) -> Option<Phase> {
         Some(State::read(&self.layout)?.child(child)?.phase)
     }
 }
 
-const QUICK: Policy = Policy {
+pub(super) const QUICK: Policy = Policy {
     first_delay: Duration::from_millis(20),
     longest_delay: Duration::from_millis(50),
     limit: 3,
     window: Duration::from_secs(60),
 };
 
-type Running = (
+pub(super) type Running = (
     tokio::sync::oneshot::Sender<()>,
     tokio::task::JoinHandle<Result<(), AppError>>,
 );
 
-fn run(plan: Plan, policy: Policy) -> Running {
+pub(super) fn run(plan: Plan, policy: Policy) -> Running {
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
     let task = tokio::spawn(owner::run(plan, policy, async move {
         let _ = stopped.await;
@@ -607,10 +618,10 @@ fn run(plan: Plan, policy: Policy) -> Running {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_owner_starts_in_order_records_its_state_and_stops_in_reverse() {
     let service = Service::new();
-    let plan = service.plan(Child::ORDER.map(|child| service.steady(child)));
+    let plan = service.plan(THREE.map(|child| service.steady(child)));
     let (stop, owner) = run(plan, QUICK);
     until("all three run", || {
-        Child::ORDER
+        THREE
             .iter()
             .all(|child| service.phase(*child) == Some(Phase::Running))
     })
@@ -639,7 +650,7 @@ async fn the_owner_starts_in_order_records_its_state_and_stops_in_reverse() {
     assert!(service.layout.log("postgres").exists());
 
     // A second owner for the same service is refused and disturbs nothing.
-    let second = service.plan(Child::ORDER.map(|child| service.steady(child)));
+    let second = service.plan(THREE.map(|child| service.steady(child)));
     let error = owner::run(second, QUICK, std::future::pending())
         .await
         .unwrap_err();
@@ -773,13 +784,14 @@ async fn programs_left_by_a_killed_owner_are_stopped_before_new_ones_start() {
         .unwrap();
     let mut earlier = State::new(
         "9.9.8",
-        service.plan(Child::ORDER.map(|_| String::new())).ports,
+        service.plan(THREE.map(|_| String::new())).ports,
+        &THREE,
     );
     earlier.children[1].pid = Some(recorded);
     // Recorded too, but nothing answers on its port: not taken for ours.
     earlier.children[2].pid = Some(unrelated.id());
     earlier.write(&service.layout).unwrap();
-    let mut plan = service.plan(Child::ORDER.map(|child| service.steady(child)));
+    let mut plan = service.plan(THREE.map(|child| service.steady(child)));
     plan.launches[1].port = port;
     let (stop, owner) = run(plan, QUICK);
     until("the new programs run", || {
@@ -797,7 +809,7 @@ async fn programs_left_by_a_killed_owner_are_stopped_before_new_ones_start() {
 
 // --- Registration with the user's service manager -------------------------
 
-fn host(directory: &Path) -> Host {
+pub(super) fn host(directory: &Path) -> Host {
     Host {
         directory: directory.to_path_buf(),
         path: std::ffi::OsString::new(),

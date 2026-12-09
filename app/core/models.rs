@@ -127,6 +127,11 @@ pub enum Operation {
     ServiceStart {
         runtime: super::stack::Choice,
     },
+    /// Install the Mash Insights runtime into that service, or repair or
+    /// upgrade it.
+    InsightsInstall,
+    /// Remove that runtime; saved reports stay.
+    InsightsUninstall,
     /// Stop that service; data and settings stay.
     ServiceStop,
     /// Remove what Mash created on this machine, or report that plan.
@@ -184,6 +189,7 @@ pub enum Response {
     ModelsInstall(ModelsInstallResponse),
     ServiceStart(super::stack::StartResponse),
     ServiceStop(super::stack::StopResponse),
+    Insights(super::stack::insights::Response),
     Uninstall(super::uninstall::Response),
     ExportSilver(super::archive::Exported),
     ImportSilver(super::archive::Imported),

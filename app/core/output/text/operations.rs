@@ -142,6 +142,38 @@ pub(super) fn service_started(out: &mut String, value: &crate::core::stack::Star
     line(out, "Next: mash init");
 }
 
+pub(super) fn insights_runtime(out: &mut String, value: &crate::core::stack::insights::Response) {
+    use crate::core::stack::insights::Outcome;
+    let megabytes = (value.environment_bytes + value.python_bytes + value.uv_bytes) / 1_000_000;
+    line(
+        out,
+        &match value.outcome {
+            Outcome::Installed => format!("The Mash Insights runtime {} is installed.", safe(&value.version)),
+            Outcome::Upgraded => format!("The Mash Insights runtime was upgraded to {}.", safe(&value.version)),
+            Outcome::Repaired => format!("The Mash Insights runtime {} was repaired.", safe(&value.version)),
+            Outcome::Current => format!(
+                "The Mash Insights runtime {} is already installed; nothing changed.",
+                safe(&value.version)
+            ),
+            Outcome::Included => "The Mash service on this computer runs in containers, and the Mash Insights runtime is one of them; nothing changed.".to_owned(),
+            Outcome::Removed => format!("The Mash Insights runtime was removed, freeing {megabytes} MB. Saved reports were kept."),
+            Outcome::NotInstalled => "No Mash Insights runtime is installed here; nothing changed.".to_owned(),
+        },
+    );
+    if let Some(directory) = &value.directory {
+        line(
+            out,
+            &format!(
+                "It is in {} and takes {megabytes} MB with its Python.",
+                safe(&directory.display().to_string())
+            ),
+        );
+    }
+    if value.restarted {
+        line(out, "The Mash service was restarted.");
+    }
+}
+
 pub(super) fn exported(
     out: &mut String,
     value: &crate::core::archive::Exported,

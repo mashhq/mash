@@ -66,6 +66,11 @@ pub(super) const NATIVE_PORTS: [&str; 3] = [
     "MASH_QDRANT_PORT",
     "MASH_QDRANT_GRPC_PORT",
 ];
+/// Where the Insights runtime of a service without containers listens once
+/// `mash insights install` installed it, and the token only it and the
+/// server hold: any local program can reach a loopback port.
+pub(super) const INSIGHTS_PORT: &str = "MASH_INSIGHTS_PORT";
+pub(super) const INSIGHTS_TOKEN: &str = "MASH_INSIGHTS_TOKEN";
 
 /// Ports nothing on this computer listens on, each different.
 fn free_ports<const N: usize>() -> Result<[u16; N], AppError> {
@@ -129,11 +134,16 @@ fn settings(
     let _ = writeln!(text, "MASH_BIND_ADDRESS={address}\nMASH_PORT={port}");
     if native {
         // Chosen free once and kept: the programs' own files name them.
-        let free = free_ports::<3>()?;
-        for (name, free) in NATIVE_PORTS.into_iter().zip(free) {
+        let free = free_ports::<4>()?;
+        for (name, free) in NATIVE_PORTS.into_iter().chain([INSIGHTS_PORT]).zip(free) {
             let port = setting(previous, name).map_or(free.to_string(), str::to_owned);
             let _ = writeln!(text, "{name}={port}");
         }
+        let token = match setting(previous, INSIGHTS_TOKEN) {
+            Some(token) => token.to_owned(),
+            None => secret()?,
+        };
+        let _ = writeln!(text, "{INSIGHTS_TOKEN}={token}");
     }
     // Limits the reader raised, for a history too large for the defaults.
     for name in ["MASH_POSTGRES_MEMORY", "MASH_SERVER_MEMORY"] {

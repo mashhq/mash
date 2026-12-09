@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # End-to-end check of the Mash service without containers, with the real
 # pinned PostgreSQL and Qdrant: start, index made-up chats, search, stop,
-# start again, and kill one program to see its owner start it again.
+# start again, and kill one program to see its owner start it again; and
+# `mash insights install` with the real `uv`, Python and packages.
 #
 #   tools/native-service-check.sh MASH_BINARY HISTORY_DIRECTORY [WORK_DIRECTORY]
 #
@@ -10,8 +11,8 @@
 # Everything happens in a throwaway home under WORK_DIRECTORY (default: a
 # new temporary directory), with MASH_SERVICE_SUPERVISOR=none, so nothing is
 # registered with this user's service manager and the real ~/.mash is not
-# touched. It downloads about 140 MB on Linux the first time; a WORK_DIRECTORY
-# used before keeps the downloaded programs.
+# touched. It downloads about 140 MB on Linux for the service and about
+# 0.4 GB for the Insights runtime, which it installs, uses and removes.
 set -euo pipefail
 
 mash_binary=${1:?usage: native-service-check.sh MASH_BINARY HISTORY_DIRECTORY [WORK_DIRECTORY]}
@@ -42,6 +43,18 @@ now() { date +%s.%N; }
 since() { awk -v a="$1" -v b="$(now)" 'BEGIN { printf "%.1f s", b - a }'; }
 state() { python3 -c 'import json, sys; s = json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$native/state.json" "$1"; }
 fail() { echo "FAILED: $*" >&2; exit 1; }
+# One of a program's fields in the owner's state, by the program's name.
+child() { state "next(c for c in s['children'] if c['child'] == '$1').get('$2', 0)"; }
+children() { state "' '.join(c['child'] for c in s['children'])"; }
+setting() { sed -n "s/^$1=//p" "$service/.env"; }
+# A request to the server as this machine; the body is a file or '-'.
+server() {
+  curl --silent --max-time 120 --output "$work/answer.json" --write-out '%{http_code}' \
+    --request POST "http://127.0.0.1:$(setting MASH_PORT)/v1/analytics/runtime" \
+    --header "Authorization: Bearer $(setting MASH_NODE_TOKEN)" \
+    --header 'x-mash-group: personal' --header 'x-mash-node: desktop' \
+    --header 'content-type: application/json' --data-binary "@$1"
+}
 
 stop_on_exit() { mash services stop > /dev/null 2>&1 || true; }
 trap stop_on_exit EXIT
@@ -76,28 +89,77 @@ else
   echo "query failed (exit $?): $(tr '\n' ' ' < "$work/query.err" | cut -c1-400)"
 fi
 
+# Resident memory of the owner and of each program with its helper processes.
+memory() {
+  owner=$(state 's["pid"]')
+  total=$(ps -o rss= -p "$owner" | awk '{ print $1 }')
+  echo "  owner: $(( total / 1024 )) MB"
+  for name in $(children); do
+    pid=$(child "$name" pid)
+    rss=$(ps -o rss= -p "$pid" $(pgrep -P "$pid" | sed 's/^/-p /') 2> /dev/null | awk '{ sum += $1 } END { print sum + 0 }')
+    echo "  $name: $(( rss / 1024 )) MB"
+    total=$(( total + rss ))
+  done
+  echo "  total: $(( total / 1024 )) MB"
+}
+
 echo "== idle memory (resident, after 20 s without requests)"
 sleep 20
-owner=$(state 's["pid"]')
-total=0
-for entry in "owner:$owner" "postgres:$(state 's["children"][0]["pid"]')" "qdrant:$(state 's["children"][1]["pid"]')" "server:$(state 's["children"][2]["pid"]')"; do
-  name=${entry%%:*}; pid=${entry##*:}
-  # PostgreSQL's helper processes count with it.
-  rss=$(ps -o rss= -p "$pid" $(pgrep -P "$pid" | sed 's/^/-p /' | grep -v "^-p $owner\$" || true) 2> /dev/null | awk '{ sum += $1 } END { print sum + 0 }')
-  [ "$name" = owner ] && rss=$(ps -o rss= -p "$pid" | awk '{ print $1 }')
-  echo "  $name: $(( rss / 1024 )) MB"
-  total=$(( total + rss ))
+memory
+
+echo "== the Insights runtime: not installed, so the server says how to get it"
+printf '%s' '{"operation":"schema"}' > "$work/schema.json"
+[ "$(server "$work/schema.json")" = 503 ] || fail "a server without the runtime answered $(cat "$work/answer.json")"
+grep -q 'mash insights install' "$work/answer.json" || fail "the refusal does not name the command: $(cat "$work/answer.json")"
+mash doctor 2> /dev/null | grep -q 'The Mash Insights runtime is not installed' || fail "doctor does not say the runtime is missing"
+
+echo "== mash insights install"
+began=$(now)
+mash insights install > "$work/insights.json" || fail "insights install"
+echo "install took $(since "$began")"
+python3 -c 'import json, sys
+r = json.load(open(sys.argv[1]))
+assert r["outcome"] == "installed" and r["restarted"], r
+sizes = [r[key] // 1000000 for key in ("environment_bytes", "python_bytes", "uv_bytes")]
+print("  on disk: environment %d MB, Python %d MB, uv %d MB" % tuple(sizes))' "$work/insights.json"
+[ "$(children)" = "postgres qdrant insights server" ] || fail "the owner runs: $(children)"
+for left in .cache .local .config; do
+  [ ! -e "$home/$left" ] || fail "the install wrote $home/$left"
 done
-echo "  total: $(( total / 1024 )) MB"
+mash insights install > "$work/insights-again.json" 2> /dev/null
+grep -q '"outcome":"current"' "$work/insights-again.json" || fail "a second install was not a no-op: $(cat "$work/insights-again.json")"
+
+echo "== a chart, which only the runtime draws, through the server"
+mash query --sql 'SELECT role, count(*) AS n FROM messages GROUP BY role' > "$work/rows.json"
+python3 -c 'import json, sys
+json.dump({"operation": "chart", "result": json.load(open(sys.argv[1])), "chart": {"type": "bar", "x": "role", "y": "n"}}, open(sys.argv[2], "w"))' "$work/rows.json" "$work/chart.json"
+[ "$(server "$work/chart.json")" = 200 ] || fail "the chart request: $(cat "$work/answer.json")"
+python3 -c 'import json, sys
+r = json.load(open(sys.argv[1]))
+assert r["ok"] and r["result"]["visualization"]["type"] == "bar", r
+print("  the server returned a validated bar chart of", len(r["result"]["rows"]), "rows")' "$work/answer.json"
+
+echo "== the runtime's own port refuses a request without the server's token"
+port=$(setting MASH_INSIGHTS_PORT)
+reports=$(printf 'a%.0s' $(seq 64))
+direct() { curl --silent --output /dev/null --write-out '%{http_code}' --request POST "http://127.0.0.1:$port/run" --header "x-mash-reports: $reports" "$@" --data '{"operation":"schema"}'; }
+[ "$(direct)" = 401 ] || fail "the runtime answered a request with no token"
+[ "$(direct --header 'Authorization: Bearer wrong')" = 401 ] || fail "the runtime answered a wrong token"
+[ "$(direct --header "Authorization: Bearer $(setting MASH_INSIGHTS_TOKEN)")" = 200 ] || fail "the runtime refused its own token"
+[ "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:$port/healthz")" = 200 ] || fail "the health check needs a token"
+echo "  no token: 401; wrong token: 401; the server's token: 200; health check: 200"
+
+echo "== idle memory with the runtime (after 20 s without requests)"
+sleep 20
+memory
 
 echo "== stop"
 began=$(now)
 mash services stop > /dev/null
 echo "stop took $(since "$began")"
 if kill -0 "$owner" 2> /dev/null; then fail "the owner still runs after stop"; fi
-for child in 0 1 2; do
-  pid=$(state "s['children'][$child]['pid'] if 'pid' in s['children'][$child] else 0")
-  [ "$pid" = 0 ] || fail "a program is still recorded as running after stop"
+for name in $(children); do
+  [ "$(child "$name" pid)" = 0 ] || fail "$name is still recorded as running after stop"
 done
 [ -d "$native/data/postgres" ] || fail "stop removed the history"
 
@@ -116,17 +178,16 @@ echo "a start while running took $(since "$began") and restarted nothing"
 
 echo "== a killed program is started again by the owner"
 owner=$(state 's["pid"]')
-for child in 0 1 2; do
-  name=$(state "s['children'][$child]['child']")
-  before=$(state "s['children'][$child]['pid']")
+for name in $(children); do
+  before=$(child "$name" pid)
   kill -9 "$before"
   began=$(now)
   deadline=$(( $(date +%s) + 60 ))
-  until [ "$(state "s['children'][$child].get('pid', $before) != $before and s['children'][$child]['phase'] == 'running'")" = True ]; do
+  until [ "$(child "$name" pid)" != "$before" ] && [ "$(child "$name" pid)" != 0 ] && [ "$(child "$name" phase)" = running ]; do
     [ "$(date +%s)" -lt "$deadline" ] || fail "$name was not started again"
     sleep 0.2
   done
-  echo "  $name: killed process $before, running again as $(state "s['children'][$child]['pid']") after $(since "$began") (restarts: $(state "s['children'][$child]['restarts']"))"
+  echo "  $name: killed process $before, running again as $(child "$name" pid) after $(since "$began") (restarts: $(child "$name" restarts))"
 done
 [ "$(state 's["pid"]')" = "$owner" ] || fail "the owner changed"
 deadline=$(( $(date +%s) + 90 ))
@@ -137,7 +198,7 @@ done
 echo "search answers again"
 
 echo "== an owner that is killed leaves its programs; the next start replaces them"
-left=$(state 's["children"][0]["pid"]')
+left=$(child postgres pid)
 kill -9 "$owner"
 began=$(now)
 mash services start > "$work/recovered.json" 2> "$work/recovered.err"
@@ -170,6 +231,18 @@ mash services start > /dev/null 2>&1 || fail "the service did not start once the
 mash search "$query" 2> /dev/null | grep -q "$expected" || fail "search does not answer after the failed start"
 owner=$(state 's["pid"]')
 echo "started once the port was free"
+
+echo "== mash insights uninstall: the service goes on without the runtime, saved reports stay"
+[ "$(server "$work/chart.json")" = 200 ] || fail "the chart request after the restarts: $(cat "$work/answer.json")"
+[ -d "$native/data/insights/reports" ] || fail "the runtime made no reports directory"
+mash insights uninstall > "$work/insights-removed.json" || fail "insights uninstall"
+grep -q '"outcome":"removed"' "$work/insights-removed.json" || fail "$(cat "$work/insights-removed.json")"
+[ "$(children)" = "postgres qdrant server" ] || fail "the owner still runs: $(children)"
+[ "$(server "$work/schema.json")" = 503 ] || fail "the server still reaches a runtime"
+[ ! -e "$native/programs/python" ] && [ -z "$(ls "$native/insights")" ] || fail "the runtime's files were left"
+[ -d "$native/data/insights/reports" ] || fail "uninstalling the runtime removed saved reports"
+mash search "$query" 2> /dev/null | grep -q "$expected" || fail "search does not answer after the runtime was removed"
+owner=$(state 's["pid"]')
 
 echo "== uninstall stops the service and removes the programs, not the history"
 mash uninstall > "$work/uninstall-plan.json"

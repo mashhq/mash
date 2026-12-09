@@ -26,9 +26,9 @@ pub(super) struct Launch {
     pub(super) arguments: Vec<OsString>,
     /// Its settings and credentials: never on its command line.
     pub(super) environment: Vec<(String, String)>,
-    /// Whether to drop this user's `PG…` variables, which are for another
-    /// `PostgreSQL`.
-    pub(super) postgres: bool,
+    /// Variables of this user's environment it must not see, by the start
+    /// of their names: `PG` for `PostgreSQL`, whose own are for another one.
+    pub(super) without: &'static [&'static str],
     pub(super) directory: PathBuf,
     pub(super) port: u16,
     pub(super) stop: Signal,
@@ -90,9 +90,7 @@ impl Board {
 
 fn spawn(launch: &Launch, layout: &Layout) -> std::io::Result<tokio::process::Child> {
     let mut command = tokio::process::Command::new(&launch.program);
-    if launch.postgres {
-        super::database::without_postgres_variables(&mut command);
-    }
+    super::database::without_variables(&mut command, launch.without);
     let log = super::database::append(&layout.log(launch.child.name()))
         .map_err(|error| std::io::Error::other(error.error.message))?;
     command
@@ -299,7 +297,8 @@ pub(super) async fn run(
     let previous = State::read(&plan.layout);
     stop_leftovers(&plan, previous.as_ref()).await;
     set_aside_large_logs(&plan.layout);
-    let state = State::new(&plan.version, plan.ports);
+    let children: Vec<Child> = plan.launches.iter().map(|launch| launch.child).collect();
+    let state = State::new(&plan.version, plan.ports, &children);
     state.write(&plan.layout).map_err(AppError::io)?;
     let board = Arc::new(Board {
         layout: plan.layout.clone(),

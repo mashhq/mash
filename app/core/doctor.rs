@@ -34,6 +34,8 @@ pub enum Check {
     SharedCopy,
     Integrations,
     Retention,
+    /// The Mash Insights runtime of a service without containers here.
+    Insights,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -164,6 +166,9 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
                 service.cause = Some(said);
             }
             findings.push(service);
+            if let Some(note) = host.as_ref().and_then(super::stack::insights::note) {
+                findings.push(Finding::ok(Check::Insights, note).repair("mash insights install"));
+            }
             if let Some(host) = &host
                 && let Some((note, command)) = super::stack::lingering(host).await
             {

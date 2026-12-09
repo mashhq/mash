@@ -99,3 +99,24 @@ fn init_without_a_container_runtime_changes_nothing_and_says_how_to_get_one() {
     assert!(!home.join(".mash").exists());
     assert!(!home.join("calls.log").exists());
 }
+
+/// The Insights runtime is installed into a service: with none set up the
+/// command says what to run first, and downloads nothing.
+#[test]
+fn insights_commands_need_a_service_and_leave_a_computer_without_one_alone() {
+    let (root, env) = fixture(false);
+    let home = root.path();
+    let (code, stdout, error) = mash(&env, &["insights", "install"]);
+    assert_ne!(code, 0);
+    assert!(stdout.is_null(), "{stdout}");
+    assert_eq!(error["error"]["kind"], "configuration", "{error}");
+    let message = error["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("Run `mash services start` or `mash init` first"),
+        "{message}"
+    );
+    let (code, removed, _) = mash(&env, &["insights", "uninstall"]);
+    assert_eq!(code, 0);
+    assert_eq!(removed["outcome"], "not_installed", "{removed}");
+    assert!(!home.join(".mash/service").exists());
+}

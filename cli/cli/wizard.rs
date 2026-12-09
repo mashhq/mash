@@ -58,9 +58,35 @@ pub(super) async fn run(cli: Cli) -> Result<Response, AppError> {
                 if let core::Response::Init(report) = &mut response {
                     report.with_service(service);
                 }
+                offer_insights().await;
                 return Ok(Response::Setup(Box::new(response)));
             }
         }
+    }
+}
+
+/// Once setup is done, ask whether to install the Mash Insights runtime
+/// into a service without containers on this computer that has none. Asked
+/// once: an answer of no is remembered, and `mash insights install` stays.
+/// A failed install is said and does not undo the setup.
+async fn offer_insights() {
+    use core::stack::{Host, insights};
+    let Ok(host) = Host::system() else {
+        return;
+    };
+    if !insights::offered(&host) {
+        return;
+    }
+    let wanted = crate::blocking(move || Ok(prompts::connection::insights())).await;
+    match wanted {
+        Ok(true) => {
+            if let Err(error) = insights::install(&host).await {
+                eprintln!("{}", error.error.message);
+            }
+        }
+        // Cancelling the question is not an answer.
+        Ok(false) => insights::decline(&host),
+        Err(_) => {}
     }
 }
 

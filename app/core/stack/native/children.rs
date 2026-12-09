@@ -1,7 +1,7 @@
 //! What each program of a service without containers is given: the same
 //! settings the Compose file passes its containers, with loopback addresses
 //! in place of container names. Credentials go through the environment.
-use super::super::files::{NATIVE_PORTS, setting};
+use super::super::files::{INSIGHTS_PORT, INSIGHTS_TOKEN, NATIVE_PORTS, setting};
 use super::super::{GROUP, NODE, TOKEN};
 use super::layout::Layout;
 use super::owner::{Launch, Plan};
@@ -28,20 +28,35 @@ fn port(settings: &str, name: &str) -> Result<u16, AppError> {
     })
 }
 
-/// The ports the settings name.
-pub(super) fn ports(settings: &str) -> Result<Ports, AppError> {
+/// The ports the settings name; the Insights runtime's only when
+/// `insights` says the owner runs one.
+pub(super) fn ports(settings: &str, insights: bool) -> Result<Ports, AppError> {
     let [postgres, qdrant, qdrant_grpc] = NATIVE_PORTS;
     Ok(Ports {
         server: port(settings, "MASH_PORT")?,
         postgres: port(settings, postgres)?,
         qdrant: port(settings, qdrant)?,
         qdrant_grpc: port(settings, qdrant_grpc)?,
+        insights: if insights {
+            Some(port(settings, INSIGHTS_PORT)?)
+        } else {
+            None
+        },
     })
 }
 
+/// The variables of this user's environment the Insights runtime must not
+/// see: they would point its Python at packages that are not its own.
+pub(super) const PYTHON_VARIABLES: &[&str] = &["PYTHON", "VIRTUAL_ENV", "PIP_", "UV_", "CONDA_"];
+
 /// The server's configuration: `deployment/compose/server.toml` with the
-/// service's own address and data directory, and no Insights runtime.
-pub(super) fn server_config(layout: &Layout, settings: &str) -> Result<String, AppError> {
+/// service's own address and data directory. With `insights` it names the
+/// Insights runtime and the token that runtime asks for.
+pub(super) fn server_config(
+    layout: &Layout,
+    settings: &str,
+    insights: bool,
+) -> Result<String, AppError> {
     let address = required(settings, "MASH_BIND_ADDRESS")?;
     let listen = format!("{address}:{}", port(settings, "MASH_PORT")?);
     if listen.parse::<std::net::SocketAddr>().is_err() {
@@ -56,13 +71,18 @@ pub(super) fn server_config(layout: &Layout, settings: &str) -> Result<String, A
             data.display()
         ))
     })?;
+    let insights = if insights {
+        "insights_url_env = \"MASH_INSIGHTS_URL\"\ninsights_token_env = \"MASH_INSIGHTS_TOKEN\"\n"
+    } else {
+        ""
+    };
     Ok(format!(
         "# Written by the Mash service each time it starts.\n\
          version = 1\n\
          listen = \"{listen}\"\n\
          database_url_env = \"MASH_DATABASE_URL\"\n\
          analytics_database_url_env = \"MASH_ANALYTICS_DATABASE_URL\"\n\
-         data_dir = {}\n\
+         {insights}data_dir = {}\n\
          qdrant_url_env = \"MASH_QDRANT_URL\"\n\
          qdrant_grpc_url_env = \"MASH_QDRANT_GRPC_URL\"\n\
          qdrant_api_key_env = \"MASH_QDRANT_KEY\"\n\n\
@@ -76,14 +96,51 @@ pub(super) fn server_config(layout: &Layout, settings: &str) -> Result<String, A
     ))
 }
 
+/// The Insights runtime as the container image runs it, on a loopback
+/// port and behind `token`, which only it and the server are given.
+fn insights_launch(layout: &Layout, program: &Path, port: u16, token: &str) -> Launch {
+    let data = layout.insights_data();
+    let pair = |name: &str, value: String| (name.to_owned(), value);
+    let path = |path: std::path::PathBuf| path.to_string_lossy().into_owned();
+    Launch {
+        child: Child::Insights,
+        program: program.to_path_buf(),
+        arguments: vec![
+            "--serve".into(),
+            format!("127.0.0.1:{port}").into(),
+            "--reports-root".into(),
+            data.join("reports").into(),
+        ],
+        environment: vec![
+            pair(INSIGHTS_TOKEN, token.to_owned()),
+            pair("NUMBA_CACHE_DIR", path(data.join("numba"))),
+            pair("OPENBLAS_NUM_THREADS", "2".to_owned()),
+            pair("OMP_NUM_THREADS", "2".to_owned()),
+            pair("MKL_NUM_THREADS", "2".to_owned()),
+        ],
+        without: PYTHON_VARIABLES,
+        directory: data,
+        port,
+        stop: Signal::Terminate,
+        grace: Duration::from_secs(20),
+    }
+}
+
 /// How the owner starts and stops each program, in starting order.
+/// `insights` is the installed Insights runtime's executable, when
+/// `mash insights install` installed one.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one launch description for each program, read side by side"
+)]
 pub(super) fn plan(
     layout: &Layout,
     settings: &str,
     server: &Path,
+    insights: Option<&Path>,
     version: &str,
 ) -> Result<Plan, AppError> {
-    let ports = ports(settings)?;
+    let ports = ports(settings, insights.is_some())?;
     let programs = layout.programs();
     let password = required(settings, "MASH_POSTGRES_PASSWORD")?;
     let reader = required(settings, "MASH_ANALYTICS_POSTGRES_PASSWORD")?;
@@ -98,8 +155,13 @@ pub(super) fn plan(
     };
     let qdrant = layout.qdrant();
     let path = |path: std::path::PathBuf| path.to_string_lossy().into_owned();
+    let insights_token = match insights {
+        Some(_) => Some(required(settings, INSIGHTS_TOKEN)?),
+        None => None,
+    };
     let launches = Child::ORDER
         .into_iter()
+        .filter(|child| *child != Child::Insights || insights.is_some())
         .map(|child| match child {
             Child::Postgres => Launch {
                 child,
@@ -108,7 +170,7 @@ pub(super) fn plan(
                     .join("bin/postgres"),
                 arguments: super::database::server_arguments(&layout.postgres(), ports.postgres),
                 environment: Vec::new(),
-                postgres: true,
+                without: super::database::POSTGRES_VARIABLES,
                 directory: layout.data(),
                 port: ports.postgres,
                 // A fast shutdown: sessions are ended and everything is
@@ -135,40 +197,58 @@ pub(super) fn plan(
                     ),
                     pair("QDRANT__TELEMETRY_DISABLED", "true".to_owned()),
                 ],
-                postgres: false,
+                without: &[],
                 directory: qdrant.clone(),
                 port: ports.qdrant,
                 stop: Signal::Terminate,
                 grace: Duration::from_secs(30),
             },
-            Child::Server => Launch {
-                child,
-                program: server.to_path_buf(),
-                arguments: vec!["--server-config".into(), layout.server_config().into()],
-                environment: vec![
-                    pair("MASH_DATABASE_URL", database("mash", password)),
-                    pair(
-                        "MASH_ANALYTICS_DATABASE_URL",
-                        database("mash_analytics_reader", reader),
-                    ),
-                    pair(
-                        "MASH_QDRANT_URL",
-                        format!("http://127.0.0.1:{}", ports.qdrant),
-                    ),
-                    pair(
-                        "MASH_QDRANT_GRPC_URL",
-                        format!("http://127.0.0.1:{}", ports.qdrant_grpc),
-                    ),
-                    pair("MASH_QDRANT_KEY", key.to_owned()),
-                    pair(TOKEN, token.to_owned()),
-                ],
-                postgres: false,
-                directory: layout.server(),
-                port: ports.server,
-                // What the Compose file stops it with.
-                stop: Signal::Interrupt,
-                grace: Duration::from_secs(30),
-            },
+            Child::Insights => insights_launch(
+                layout,
+                insights.unwrap_or(Path::new("")),
+                ports.insights.unwrap_or_default(),
+                insights_token.unwrap_or_default(),
+            ),
+            Child::Server => {
+                Launch {
+                    child,
+                    program: server.to_path_buf(),
+                    arguments: vec!["--server-config".into(), layout.server_config().into()],
+                    environment: vec![
+                        pair("MASH_DATABASE_URL", database("mash", password)),
+                        pair(
+                            "MASH_ANALYTICS_DATABASE_URL",
+                            database("mash_analytics_reader", reader),
+                        ),
+                        pair(
+                            "MASH_QDRANT_URL",
+                            format!("http://127.0.0.1:{}", ports.qdrant),
+                        ),
+                        pair(
+                            "MASH_QDRANT_GRPC_URL",
+                            format!("http://127.0.0.1:{}", ports.qdrant_grpc),
+                        ),
+                        pair("MASH_QDRANT_KEY", key.to_owned()),
+                        pair(TOKEN, token.to_owned()),
+                    ]
+                    .into_iter()
+                    .chain(ports.insights.zip(insights_token).into_iter().flat_map(
+                        |(port, token)| {
+                            [
+                                pair("MASH_INSIGHTS_URL", format!("http://127.0.0.1:{port}")),
+                                pair(INSIGHTS_TOKEN, token.to_owned()),
+                            ]
+                        },
+                    ))
+                    .collect(),
+                    without: &[],
+                    directory: layout.server(),
+                    port: ports.server,
+                    // What the Compose file stops it with.
+                    stop: Signal::Interrupt,
+                    grace: Duration::from_secs(30),
+                }
+            }
         })
         .collect();
     Ok(Plan {
