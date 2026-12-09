@@ -102,6 +102,7 @@ pub(super) fn append() -> Command {
                 created_at: Some((i64::try_from(index).unwrap() + 1) * 1000),
                 attachments: Vec::new(),
                 tools: Activity::default(),
+                origin: mash_model::message_origin::MessageOrigin::Person,
             })
             .collect(),
     }

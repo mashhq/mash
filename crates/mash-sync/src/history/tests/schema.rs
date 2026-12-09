@@ -27,22 +27,23 @@ async fn ledger(scratch: &Scratch) -> Vec<(i64, bool)> {
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL with CREATEDB via MASH_TEST_POSTGRES_URL"]
-async fn postgres_history_empty_database_opens_to_one_ledger_row_and_reopening_changes_nothing() {
+async fn postgres_history_empty_database_opens_to_this_builds_ledger_and_reopening_changes_nothing()
+{
     let (url, admin) = urls();
     Scratch::run("mash_first", &url, &admin, async |scratch| {
         let empty = scratch.snapshot().await;
         assert_eq!(empty["ledger"], serde_json::Value::Null);
         assert_eq!(empty["catalog"]["schemas"], serde_json::json!(["public"]));
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(schema_version(), 23);
-        assert_eq!(ledger(scratch).await, [(schema_version(), true)]);
+        assert_eq!(schema_version(), 24);
+        assert_eq!(ledger(scratch).await, [(23, true), (24, true)]);
         let guard: String = sqlx::query_scalar(
             "SELECT pg_get_functiondef('mash.require_current_writer()'::regprocedure)",
         )
         .fetch_one(&store.pool)
         .await
         .unwrap();
-        assert!(guard.contains("IS DISTINCT FROM '23'"), "{guard}");
+        assert!(guard.contains("IS DISTINCT FROM '24'"), "{guard}");
         // The new schema serves a write at once.
         let identity = Identity {
             group_id: "first".into(),
@@ -106,7 +107,7 @@ async fn postgres_history_failed_first_migration_leaves_no_schema_and_can_be_rep
             .await
             .unwrap();
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(ledger(scratch).await, [(schema_version(), true)]);
+        assert_eq!(ledger(scratch).await, [(23, true), (24, true)]);
         store.pool.close().await;
     })
     .await;
@@ -160,8 +161,8 @@ async fn postgres_history_writer_guard_fences_connections_of_another_schema() {
             .await
             .unwrap();
         for (pool, name) in [
-            (scratch.writer(22, 1).await, "22"),
-            (scratch.writer(24, 1).await, "24"),
+            (scratch.writer(23, 1).await, "23"),
+            (scratch.writer(25, 1).await, "25"),
             (unmarked, "unmarked"),
         ] {
             for statement in GUARDED {

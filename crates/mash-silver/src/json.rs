@@ -123,45 +123,16 @@ pub struct Record {
     /// The summary Claude Code wrote when it compacted the chat.
     #[serde(rename = "isCompactSummary", default)]
     pub is_compact_summary: bool,
-    pub origin: Option<Origin>,
+    pub origin: Option<origin::Origin>,
+    /// What started the turn a user record belongs to.
+    #[serde(
+        rename = "turnOrigin",
+        default,
+        deserialize_with = "crate::subagent::lenient"
+    )]
+    pub turn_origin: Option<origin::TurnOrigin>,
     #[serde(flatten)]
     pub metadata: Metadata,
-}
-
-impl Record {
-    /// A record the agent wrote into the person's side of the chat. It stays
-    /// in history and is never their dialogue.
-    pub fn injected(&self) -> bool {
-        self.is_meta
-            || self.is_compact_summary
-            || matches!(
-                self.origin,
-                Some(Origin::Known {
-                    kind: Some(OriginKind::TaskNotification)
-                })
-            )
-    }
-}
-
-/// Who a user record came from. Any other shape under this name is accepted
-/// and ignored, so a provider reusing the field never rejects a record.
-#[derive(Deserialize)]
-#[serde(untagged)]
-pub enum Origin {
-    Known {
-        #[serde(default)]
-        kind: Option<OriginKind>,
-    },
-    Unrecognized(serde::de::IgnoredAny),
-}
-
-#[derive(PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum OriginKind {
-    Human,
-    TaskNotification,
-    #[serde(other)]
-    Other,
 }
 
 #[derive(Default, PartialEq, Eq, Deserialize)]
@@ -236,12 +207,16 @@ pub struct Payload {
     pub agent_nickname: Option<String>,
     #[serde(default, deserialize_with = "crate::subagent::lenient")]
     pub agent_role: Option<String>,
+    /// Codex's description of a message's parts, on its `response_item`.
+    #[serde(default, deserialize_with = "crate::subagent::lenient")]
+    pub internal_chat_message_metadata_passthrough: Option<origin::Passthrough>,
     #[serde(flatten)]
     pub metadata: Metadata,
 }
 
 mod completed;
 pub use completed::{AgentText, CompletedItem, UserText};
+pub mod origin;
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub enum Content {

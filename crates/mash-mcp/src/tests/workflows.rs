@@ -35,6 +35,7 @@ pub(super) async fn decision_history(
             created_at: Some(1000),
             attachments: vec![],
             tools: crate::tools::Activity::default(),
+            origin: mash_model::message_origin::MessageOrigin::Person,
         },
     )
     .collect::<Vec<_>>();

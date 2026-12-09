@@ -83,6 +83,7 @@ async fn stage_at(store: &HistoryStore, identity: &Identity, created_at: Option<
                 created_at: created_at.or(row.created_at),
                 attachments: Vec::new(),
                 tools: row.tools,
+                origin: mash_model::message_origin::MessageOrigin::Person,
             }],
         },
     ];

@@ -293,6 +293,7 @@ pub fn read(store: &mut Store, root: &Root, id: &str) -> Result<Vec<NormalizedMe
                 dialogue_text: Some(part.text.projection),
                 created_at,
                 tools: part.tools,
+                origin: crate::MessageOrigin::Person,
             });
         }
     }

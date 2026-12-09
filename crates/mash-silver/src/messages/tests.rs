@@ -20,6 +20,7 @@ fn fixtures() -> Vec<NormalizedMessage> {
             dialogue_text: projection.map(str::to_owned),
             created_at: Some(i64::MAX - i64::try_from(index).unwrap()),
             tools: crate::tools::Activity::default(),
+            origin: crate::MessageOrigin::Person,
         })
         .collect()
 }

@@ -13,6 +13,7 @@ fn message(tools: Activity) -> NormalizedMessage {
         created_at: Some(123),
         tools,
         attachments: Vec::new(),
+        origin: crate::MessageOrigin::Person,
     }
 }
 

@@ -1,5 +1,6 @@
 use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::{AppError, attachments, message_context::MessageContext, role::Role, tools::Activity};
+use mash_model::message_origin::MessageOrigin;
 use sqlx::{FromRow, types::Json};
 
 #[derive(FromRow)]
@@ -53,6 +54,25 @@ pub(super) struct MessageRow {
     pub created_at: Option<i64>,
     pub tools: Json<Activity>,
     pub attachments: Json<Vec<attachments::Metadata>>,
+    pub origin: Origin,
+}
+
+/// A stored origin. The column's check admits only the names this build writes.
+pub(super) struct Origin(MessageOrigin);
+
+impl sqlx::Type<sqlx::Postgres> for Origin {
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        <String as sqlx::Type<sqlx::Postgres>>::type_info()
+    }
+}
+
+impl<'r> sqlx::Decode<'r, sqlx::Postgres> for Origin {
+    fn decode(value: sqlx::postgres::PgValueRef<'r>) -> Result<Self, sqlx::error::BoxDynError> {
+        let name = <&str as sqlx::Decode<sqlx::Postgres>>::decode(value)?;
+        MessageOrigin::parse(name)
+            .map(Self)
+            .ok_or_else(|| "invalid message origin".into())
+    }
 }
 
 impl From<MessageRow> for MessageRecord {
@@ -68,6 +88,7 @@ impl From<MessageRow> for MessageRecord {
             created_at: row.created_at,
             tools: row.tools.0,
             attachments: row.attachments.0,
+            origin: row.origin.0,
             generation: None,
             vector: None,
         }

@@ -24,6 +24,7 @@ fn row(id: &str, ordinal: i64, content: &str, created_at: Option<i64>) -> Normal
         created_at,
         attachments: Vec::new(),
         tools: Activity::default(),
+        origin: mash_model::message_origin::MessageOrigin::Person,
     }
 }
 

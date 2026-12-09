@@ -61,6 +61,7 @@ fn selected_message_boundaries_are_traceable_and_legacy_evidence_is_not_invented
                     dialogue_text: None,
                     created_at: Some(timestamp),
                     tools: crate::tools::Activity::default(),
+                    origin: crate::MessageOrigin::Person,
                 },
             )
             .collect::<Vec<_>>()

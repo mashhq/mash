@@ -337,6 +337,7 @@ fn normalize(
                 dialogue_text: Some(row.projection),
                 created_at: row.created_at,
                 tools: row.tools,
+                origin: crate::MessageOrigin::Person,
             })?;
             ordinal = ordinal
                 .checked_add(1)

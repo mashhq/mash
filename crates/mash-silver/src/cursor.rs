@@ -128,6 +128,7 @@ impl Messages {
                 dialogue_text: Some(text.projection),
                 created_at: evidence.and_then(|e| e.timestamp),
                 tools: entry.tools,
+                origin: crate::MessageOrigin::Person,
             });
         }
         Ok(())

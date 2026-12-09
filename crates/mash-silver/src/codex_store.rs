@@ -373,6 +373,7 @@ pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
             created_at: Some(created),
             attachments: text.attachments,
             tools: text.tools,
+            origin: crate::MessageOrigin::Person,
         })?;
     }
     Ok(ParsedFile {

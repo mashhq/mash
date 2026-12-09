@@ -25,6 +25,7 @@ async fn seed(service: &Service, provider: Provider, sequence: &mut u64) {
         created_at: None,
         attachments: Vec::new(),
         tools: mash_model::tools::Activity::default(),
+        origin: mash_model::message_origin::MessageOrigin::Person,
     })
     .collect();
     seed_messages(service, provider, chat_id, messages, sequence).await;

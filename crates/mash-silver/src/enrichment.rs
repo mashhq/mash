@@ -373,6 +373,7 @@ mod tests {
                 dialogue_text: None,
                 created_at: None,
                 tools: crate::tools::Activity::default(),
+                origin: crate::MessageOrigin::Person,
             }]
             .into(),
         };

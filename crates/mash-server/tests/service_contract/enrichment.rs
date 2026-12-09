@@ -89,6 +89,7 @@ fn message() -> NormalizedMessage {
         created_at: Some(1000),
         attachments: Vec::new(),
         tools: mash_model::tools::Activity::default(),
+        origin: mash_model::message_origin::MessageOrigin::Person,
     }
 }
 

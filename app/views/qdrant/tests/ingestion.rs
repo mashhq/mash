@@ -75,6 +75,7 @@ pub(super) fn source_uploads(
                         .map(|metadata| crate::attachments::Source::Retained { metadata })
                         .collect(),
                     tools: message.tools.clone(),
+                    origin: mash_model::message_origin::MessageOrigin::Person,
                 })
                 .collect(),
         });

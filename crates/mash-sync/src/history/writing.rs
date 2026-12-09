@@ -136,6 +136,11 @@ pub(super) async fn write_message(
     if message.ordinal < 0 || !message.context.valid(&message.id) {
         return Err(AppError::usage("invalid message identity or ordinal"));
     }
+    if !message.origin.is_person() && message.role != crate::role::Role::User {
+        return Err(AppError::usage(
+            "only a user-role message can have an origin other than the person",
+        ));
+    }
     let mut display_tools = message.tools.clone();
     policy.tools(&mut display_tools);
     let mut display_attachments = message.attachments.clone();
@@ -169,6 +174,7 @@ pub(super) async fn write_message(
                 || contains_nul(&message.tools)?
                 || contains_nul(&message.attachments)?,
         )
+        .bind(message.origin.as_str())
         .execute(&mut *connection)
         .await
         .map_err(database)?;

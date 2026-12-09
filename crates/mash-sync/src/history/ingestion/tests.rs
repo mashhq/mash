@@ -59,6 +59,7 @@ pub(super) fn message(text: &str) -> NormalizedMessage {
         created_at: Some(1000),
         attachments: Vec::new(),
         tools: Activity::default(),
+        origin: mash_model::message_origin::MessageOrigin::Person,
     }
 }
 

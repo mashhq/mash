@@ -4,6 +4,7 @@ use crate::{AppError, ParsedFile, diagnostics, provider::Provider};
 use std::{fs, io::Write, path::Path};
 
 mod ancestry;
+mod origins;
 mod parsing_tests;
 mod privacy;
 mod replay;

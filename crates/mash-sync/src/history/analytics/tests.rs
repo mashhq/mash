@@ -59,6 +59,7 @@ pub(super) async fn fixture() -> (HistoryStore, Identity) {
             tools: crate::tools::Activity::default(),
             generation: None,
             vector: None,
+            origin: mash_model::message_origin::MessageOrigin::Person,
         })
         .collect::<Vec<_>>();
     let mut transaction = store.write(&identity).await.unwrap();
