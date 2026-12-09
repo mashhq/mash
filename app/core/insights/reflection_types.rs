@@ -100,6 +100,7 @@ pub struct Numbers {
     pub days_in_period: u64,
     pub prompts: u64,
     pub automated_messages_excluded: u64,
+    pub copied_prompts_excluded: u64,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

@@ -10,6 +10,7 @@ many chats it was split into.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 
 from ..models import Message
@@ -32,20 +33,17 @@ class Lineage:
 def lineage(prompts: list[Prompt]) -> Lineage:
     """Mark every occurrence after the first as a copy and join their chats.
 
-    The first occurrence is the one in the chat whose first prompt is
-    earliest, then the lowest chat key: a fork's copied opening shares its
-    time, so which copy stands first is a fixed choice, not a claim.
+    Copies share their original's time, so which one stands first is a fixed
+    choice, not a claim: the chat with the most prompts in the period, then
+    the lowest chat key. The longest chat of a lineage keeps the history its
+    forks copied, and a chat of nothing but copies counts no prompts.
     """
-    started: dict[ChatKey, int] = {}
-    for prompt in prompts:
-        key = chat_key(prompt.message)
-        created_at = prompt.message.created_at or 0
-        started[key] = min(started.get(key, created_at), created_at)
+    sizes = Counter(chat_key(prompt.message) for prompt in prompts)
     ordered = sorted(
         prompts,
         key=lambda prompt: (
             prompt.message.created_at or 0,
-            started[chat_key(prompt.message)],
+            -sizes[chat_key(prompt.message)],
             chat_key(prompt.message),
             prompt.message.ordinal,
         ),

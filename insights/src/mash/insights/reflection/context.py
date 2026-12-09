@@ -2,7 +2,10 @@
 
 Every list is capped so the context stays small enough for a model to read in
 one request; the caps are below. Shares are fractions of the period's prompts,
-rounded to four places. Text is the service's masked text, cut, never altered.
+rounded to four places. A prompt a fork or resume copied from another chat
+(see ``lineage.py``) is counted once, in the chat it was first typed in; a
+chat of only copies is still read and listed, with no prompts of its own.
+Text is the service's masked text, cut, never altered.
 """
 
 from __future__ import annotations
@@ -56,12 +59,17 @@ def build(
 ) -> ReflectionContext:
     dataset = history.dataset
     by_chat = history.prompts_by_chat()
-    total = len(history.prompts)
+    copied = lineage(history.prompts)
+    typed = [prompt for prompt in history.prompts if not copied.is_copy(prompt.message)]
+    own: dict[ChatKey, list[Prompt]] = {
+        key: [prompt for prompt in prompts if not copied.is_copy(prompt.message)]
+        for key, prompts in by_chat.items()
+    }
+    total = len(typed)
     listed = sorted(
         history.chats,
-        key=lambda key: (-len(by_chat[key]), first_time(by_chat[key]), key),
+        key=lambda key: (-len(own[key]), first_time(by_chat[key]), key),
     )[:MAX_CHATS]
-    copied = lineage(history.prompts)
     samples = sample(
         history,
         by_chat,
@@ -89,12 +97,12 @@ def build(
             agents=sorted({chat.agent for chat in history.chats.values()}),
             machines=sorted({machine(history, key) for key in history.chats}),
         ),
-        numbers=numbers(history),
+        numbers=numbers(history, typed, len(history.prompts) - total),
         repositories=[
             RepositoryShare(
                 name=name, share=share(prompts, total), chats=chats, prompts=prompts
             )
-            for name, chats, prompts in tally(history, by_chat, repository_of)[
+            for name, chats, prompts in tally(history, own, repository_of)[
                 :MAX_REPOSITORIES
             ]
         ],
@@ -102,25 +110,23 @@ def build(
             AgentShare(
                 agent=name, share=share(prompts, total), chats=chats, prompts=prompts
             )
-            for name, chats, prompts in tally(
-                history, by_chat, lambda _, chat: chat.agent
-            )
+            for name, chats, prompts in tally(history, own, lambda _, chat: chat.agent)
         ],
         machines=[
             MachineShare(
                 node=name, share=share(prompts, total), chats=chats, prompts=prompts
             )
-            for name, chats, prompts in tally(history, by_chat, machine_of)[
-                :MAX_MACHINES
-            ]
+            for name, chats, prompts in tally(history, own, machine_of)[:MAX_MACHINES]
         ],
-        chats=[context_chat(history, key, by_chat[key]) for key in listed],
+        chats=[
+            context_chat(history, key, by_chat[key], len(own[key])) for key in listed
+        ],
         repeated_instructions=repeats,
         # Commands live in tool payloads, which a dialogue selection does not
         # carry; grouping them in the service took most of a minute a month.
         repeated_commands=[],
         interruptions=interrupted(history, interruptions),
-        late_sessions=late_sessions(history, by_chat),
+        late_sessions=late_sessions(history, own),
         sample=samples,
     )
 
@@ -178,9 +184,9 @@ def tally(
     )
 
 
-def numbers(history: PeriodHistory) -> Numbers:
-    weekdays = Counter(prompt.local.weekday() for prompt in history.prompts)
-    hours = Counter(prompt.local.hour for prompt in history.prompts)
+def numbers(history: PeriodHistory, prompts: list[Prompt], copies: int) -> Numbers:
+    weekdays = Counter(prompt.local.weekday() for prompt in prompts)
+    hours = Counter(prompt.local.hour for prompt in prompts)
     zone = history.period.zone
     start, end = history.period.bounds_ms()
     first = datetime.fromtimestamp(start / 1000, zone).date()
@@ -191,10 +197,11 @@ def numbers(history: PeriodHistory) -> Numbers:
         if weekdays
         else None,
         peak_hour=min(hours, key=lambda hour: (-hours[hour], hour)) if hours else None,
-        days_active=len({prompt.local.date() for prompt in history.prompts}),
+        days_active=len({prompt.local.date() for prompt in prompts}),
         days_in_period=(last - first).days + 1,
-        prompts=len(history.prompts),
+        prompts=len(prompts),
         automated_messages_excluded=history.dataset.excluded_automated_messages,
+        copied_prompts_excluded=copies,
     )
 
 
@@ -203,8 +210,9 @@ def clip(text: str, limit: int) -> str:
 
 
 def context_chat(
-    history: PeriodHistory, key: ChatKey, prompts: list[Prompt]
+    history: PeriodHistory, key: ChatKey, prompts: list[Prompt], typed: int
 ) -> ContextChat:
+    """A chat's row: its opening as shown, copied or not; ``typed`` prompts its own."""
     chat = history.chats[key]
     first = min(prompts, key=lambda prompt: prompt.message.created_at or 0)
     started = chat.started_at if chat.started_at is not None else first_time(prompts)
@@ -215,7 +223,7 @@ def context_chat(
         repository=repository_of(history, chat),
         agent=chat.agent,
         machine=machine(history, key),
-        prompts=len(prompts),
+        prompts=typed,
         started_at=datetime.fromtimestamp(
             started / 1000, history.period.zone
         ).isoformat(timespec="seconds"),

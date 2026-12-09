@@ -82,6 +82,7 @@ class Numbers(Record):
     days_in_period: int
     prompts: int
     automated_messages_excluded: int
+    copied_prompts_excluded: int
 
 
 class RepositoryShare(Record):

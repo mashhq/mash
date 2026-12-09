@@ -55,7 +55,9 @@ def test_independent_repeats_count_once_per_lineage():
     [found] = facts.repeated_instructions
     assert found.text == HABIT
     assert found.chats == 3
-    assert [ref.chat_id for ref in found.messages] == ["own0", "own1", "own2"]
+    # One reference per lineage; own0 and its fork share one.
+    cited = [ref.chat_id for ref in found.messages]
+    assert len(cited) == 3 and cited[1:] == ["own1", "own2"]
 
 
 def test_two_lineages_are_not_a_habit():
@@ -130,3 +132,46 @@ def test_picks_rotate_from_opening_to_middle_to_late():
         for offset in range(3)
     ]
     assert order == [[0, 2, 4, 1, 3], [2, 4, 0, 1, 3], [4, 0, 2, 1, 3]]
+
+
+def test_copied_prompts_count_once_in_every_number():
+    built = Builder()
+    repository = "https://github.com/acme/parser.git"
+    opening = ("user", "Set up the parser module", at(3, 16))
+    middle = ("user", "Add a tokenizer for numbers", at(3, 20))
+    late = ("user", "Late fix for the lexer", at(4, 1))
+    original = built.add(chat("s-laptop", "orig", repository=repository))
+    for role, text, created_at in (opening, middle, late):
+        built.say(original, role, text, created_at)
+    built.say(original, "user", "Document the parser errors", at(6, 9))
+    branch = built.add(chat("s-laptop", "branch", repository=repository))
+    for role, text, created_at in (opening, middle):
+        built.say(branch, role, text, created_at)
+    built.say(branch, "user", "Try a hand-written lexer instead", at(5, 10))
+    mirror = built.add(chat("s-desk", "mirror", repository=repository))
+    for role, text, created_at in (opening, late):
+        built.say(mirror, role, text, created_at)
+    facts = context.build(history.read(built.dataset(), PERIOD), None)
+    numbers = facts.numbers
+    assert (numbers.prompts, numbers.copied_prompts_excluded) == (5, 4)
+    assert numbers.days_active == 4
+    # Copied, 16:00 would lead three to one; typed, each hour has one prompt.
+    assert numbers.peak_hour == 1
+    assert numbers.busiest_weekday == "tuesday"
+    assert facts.late_sessions.sessions == 1
+    rows = {item.ref.chat_id: item for item in facts.chats}
+    assert {key: item.prompts for key, item in rows.items()} == {
+        "orig": 4,
+        "branch": 1,
+        "mirror": 0,
+    }
+    assert [item.ref.chat_id for item in facts.chats] == ["orig", "branch", "mirror"]
+    assert rows["mirror"].first_prompt == "Set up the parser module"
+    assert facts.read.chats == facts.coverage.chats_listed == 3
+    assert [
+        (item.name, item.share, item.chats, item.prompts) for item in facts.repositories
+    ] == [("parser", 1.0, 3, 5)]
+    assert [(item.node, item.prompts, item.chats) for item in facts.machines] == [
+        ("laptop", 5, 2),
+        ("workstation", 0, 1),
+    ]

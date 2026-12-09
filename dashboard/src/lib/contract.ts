@@ -2857,6 +2857,8 @@ export interface components {
             automated_messages_excluded: number;
             busiest_weekday?: components["schemas"]["Weekday"] | null;
             /** Format: uint64 */
+            copied_prompts_excluded: number;
+            /** Format: uint64 */
             days_active: number;
             /** Format: uint64 */
             days_in_period: number;
