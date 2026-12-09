@@ -7,7 +7,9 @@ import orjson
 from .codec import Writer
 
 
-def export_memory(database: sqlite3.Connection, writer: Writer) -> None:
+def export_memory(database: sqlite3.Connection, writer: Writer) -> int:
+    """Write the memory rows and return how many dangling receipts were left out."""
+
     def emit(row_type: str, **fields: object) -> None:
         writer.write({"type": "memory", "row": {"type": row_type, **fields}})
 
@@ -55,17 +57,18 @@ def export_memory(database: sqlite3.Connection, writer: Writer) -> None:
             message_id=row["message_id"],
             confirmed_at=row["confirmed_at"],
         )
+    revisions = {row["id"]: row["revision"] for row in database.execute("SELECT * FROM records")}
+    omitted = 0
     for table, kind in [
         ("record_operations", "operation"),
         ("record_extractions", "extraction_operation"),
     ]:
         for row in database.execute(f"SELECT * FROM {table} ORDER BY operation_id"):
-            emit(
-                kind,
-                id=row["operation_id"],
-                digest=row["request_digest"],
-                result=orjson.loads(row["result"]),
-            )
+            result = orjson.loads(row["result"])
+            if not receipt_resolves(result, kind, revisions):
+                omitted += 1
+                continue
+            emit(kind, id=row["operation_id"], digest=row["request_digest"], result=result)
     for row in database.execute("SELECT * FROM record_checkpoints ORDER BY scope,chat_id"):
         emit(
             "checkpoint",
@@ -73,3 +76,25 @@ def export_memory(database: sqlite3.Connection, writer: Writer) -> None:
             chat_id=row["chat_id"],
             source_fingerprint=row["source_fingerprint"],
         )
+    return omitted
+
+
+def receipt_resolves(result: dict, kind: str, revisions: dict[str, int]) -> bool:
+    """Whether every record a receipt names still exists at that revision or later.
+
+    A receipt only lets a retried request return its first answer, so one that
+    names a deleted record cannot be replayed. The service rejects such an
+    archive; the converter leaves the receipt out and reports the count.
+    """
+    receipts = result.get("records", []) if kind == "extraction_operation" else [result]
+    for receipt in receipts:
+        related = receipt.get("related") or {}
+        targets = [(receipt.get("record_id"), receipt.get("revision"))]
+        if related.get("id") is not None:
+            targets.append((related["id"], related.get("revision")))
+        for record_id, revision in targets:
+            if not isinstance(revision, int) or revision < 1:
+                return False
+            if revisions.get(record_id, 0) < revision:
+                return False
+    return True
