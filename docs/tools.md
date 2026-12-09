@@ -216,8 +216,10 @@ history.
 </details>
 
 <details class="mash-tool read" id="tool-analyze_history">
-<summary><span class="badge">READ</span><code>analyze_history</code><span class="about">Discover themes or cluster related chats and turns from canonical dialogue.</span></summary>
+<summary><span class="badge">READ</span><code>analyze_history</code><span class="about">Discover themes or cluster related chats and turns from canonical dialogue, or reflect on a period.</span></summary>
 <ul>
+<li>For a reflection, set action reflection with selection.start, selection.end (RFC 3339) and time_zone: it returns measured facts, a bounded dialogue sample and the saved writeup if current.</li>
+<li>Write a writeup citing exact quotes from that period's messages, then save it with action reflection_save and writeup; rejections name the field to fix.</li>
 <li>Preview the selected scope first.</li>
 <li>Choose NMF or LDA for overlapping word-based themes, or BERTopic for semantic topic assignments.</li>
 <li>BERTopic topic_count accepts auto for density-based discovery with unclassified units or an integer for fixed-count grouping.</li>
