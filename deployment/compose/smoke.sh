@@ -27,6 +27,8 @@ umask 077
     printf 'MASH_SERVER_IMAGE=%s\n' "$project"
     printf 'MASH_INSIGHTS_IMAGE=%s-insights\n' "$project"
     printf 'MASH_INSIGHTS_SOURCE=%s\n' "$(cd "$source_dir/../../insights" && pwd)"
+    # The Insights runtime is off unless turned on, as `mash insights install` does.
+    printf 'MASH_INSIGHTS=on\nCOMPOSE_PROFILES=insights\nMASH_INSIGHTS_URL=http://insights:8790\n'
 } > "$run_dir/.env"
 compose=(docker compose --project-name "$project" --project-directory "$run_dir"
     --file "$run_dir/compose.yaml" --file "$run_dir/compose.build.yaml")

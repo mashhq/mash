@@ -1,7 +1,8 @@
 //! `mash services start` and `mash services stop`: the Mash service on this computer. `start`
 //! writes the service's Compose files into Mash's own directory, generates
 //! its credentials once, and has Docker or Podman run the stack: the Mash
-//! server, `PostgreSQL`, Qdrant and the Insights runtime. The
+//! server, `PostgreSQL`, Qdrant and, once `mash insights install` turned it
+//! on, the Insights runtime. The
 //! images are the ones published with this release, so upgrading `mash` and
 //! running `start` again upgrades the service. `stop` stops the containers.
 //! Neither ever deletes data: the history lives in the stack's named volumes.

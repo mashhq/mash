@@ -24,10 +24,22 @@ TEST_ENV = {
 }
 
 
+# What `mash insights install` (or MASH_INSIGHTS=on for install.sh) adds to .env.
+INSIGHTS_ON = {
+    "MASH_INSIGHTS": "on",
+    "COMPOSE_PROFILES": "insights",
+    "MASH_INSIGHTS_URL": "http://insights:8790",
+}
+
+
 def compose_config(
-    missing: str | None = None, *, build: bool = False
+    missing: str | None = None, *, build: bool = False, insights: bool = True
 ) -> subprocess.CompletedProcess[str]:
-    environment = os.environ | TEST_ENV
+    environment = {
+        key: value for key, value in os.environ.items() if key not in INSIGHTS_ON
+    } | TEST_ENV
+    if insights:
+        environment |= INSIGHTS_ON
     if missing:
         environment.pop(missing)
     files = ["compose.yaml", "compose.build.yaml"] if build else ["compose.yaml"]
@@ -141,11 +153,11 @@ class ComposeContract(unittest.TestCase):
             self.config["views"]["build"]["representations"], "lexical-only"
         )
         # The server reaches its own Insights runtime by name, inside the
-        # internal network, and waits for it like its other dependencies.
+        # internal network, and starts without it.
         self.assertEqual(
             environment[self.config["insights_url_env"]], "http://insights:8790"
         )
-        self.assertIn("insights", services["mash"]["depends_on"])
+        self.assertNotIn("insights", services["mash"]["depends_on"])
         self.assertEqual(services["mash"]["stop_signal"], "SIGINT")
         # The server starts with its dependencies and waits for them itself;
         # `up --wait` still returns only once every service is healthy.
@@ -155,15 +167,57 @@ class ComposeContract(unittest.TestCase):
         for service in services.values():
             self.assertNotIn("python", " ".join(service["healthcheck"]["test"]))
 
+    def test_the_insights_runtime_runs_only_when_turned_on(self) -> None:
+        self.assertEqual(self.model["services"]["insights"]["profiles"], ["insights"])
+        result = compose_config(insights=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        model = json.loads(result.stdout)
+        services = model["services"]
+        self.assertEqual(set(services), {"postgres", "qdrant", "mash"})
+        # An empty address: the server's entry point then configures none.
+        self.assertEqual(
+            services["mash"]["environment"][self.config["insights_url_env"]], ""
+        )
+        # Its saved reports keep their volume while it is off: nothing that
+        # turns it off removes volumes.
+        self.assertIn("  insights: {}", (ROOT / "compose.yaml").read_text())
+        entrypoint = (ROOT / "entrypoint.sh").read_text()
+        self.assertIn('if [ -n "${MASH_INSIGHTS_URL:-}" ]', entrypoint)
+        self.assertIn("grep -v '^insights_url_env", entrypoint)
+
+    def test_the_entry_point_configures_no_runtime_without_an_address(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "etc").mkdir()
+            (root / "data").mkdir()
+            (root / "bin").mkdir()
+            (root / "etc/server.toml").write_text((ROOT / "server.toml").read_text())
+            (root / "bin/mash-server").write_text("#!/bin/sh\nexit 0\n")
+            (root / "bin/mash-server").chmod(0o755)
+            script = (
+                (ROOT / "entrypoint.sh")
+                .read_text()
+                .replace("/etc/mash", str(root / "etc"))
+                .replace("/var/lib/mash", str(root / "data"))
+            )
+            for address, configured in (("", False), ("http://insights:8790", True)):
+                subprocess.run(
+                    ["sh", "-c", script],
+                    env={
+                        "PATH": f"{root / 'bin'}:/usr/bin:/bin",
+                        "MASH_INSIGHTS_URL": address,
+                    },
+                    check=True,
+                )
+                written = tomllib.loads((root / "data/server.toml").read_text())
+                self.assertEqual("insights_url_env" in written, configured)
+                self.assertEqual(written["nodes"], self.config["nodes"])
+
     def test_release_images_are_named_and_nothing_is_built(self) -> None:
         services = self.model["services"]
         self.assertEqual(services["mash"]["image"], TEST_ENV["MASH_SERVER_IMAGE"])
-        self.assertEqual(
-            services["insights"]["image"], TEST_ENV["MASH_INSIGHTS_IMAGE"]
-        )
-        self.assertEqual(
-            services["postgres"]["image"], TEST_ENV["MASH_POSTGRES_IMAGE"]
-        )
+        self.assertEqual(services["insights"]["image"], TEST_ENV["MASH_INSIGHTS_IMAGE"])
+        self.assertEqual(services["postgres"]["image"], TEST_ENV["MASH_POSTGRES_IMAGE"])
         for service in services.values():
             self.assertNotIn("build", service)
 
@@ -205,6 +259,7 @@ case "$*" in
     "info --format {{.MemTotal}}") echo 17179869184 ;;
     info) ;;
     "compose up --detach --wait --wait-timeout 900 --remove-orphans") ;;
+    "compose --profile insights rm --stop --force insights") ;;
     *) echo "unexpected docker $*" >&2; exit 64 ;;
 esac
 """
@@ -296,6 +351,11 @@ class ServiceBundle(unittest.TestCase):
         )
         self.assertNotIn("MASH_POSTGRES_IMAGE", settings)
         self.assertNotIn("new PostgreSQL database", result.stdout)
+        # A new service runs without the Insights runtime until turned on.
+        self.assertEqual(settings["MASH_INSIGHTS"], "off")
+        self.assertNotIn("COMPOSE_PROFILES", settings)
+        self.assertNotIn("MASH_INSIGHTS_URL", settings)
+        self.assertIn("MASH_INSIGHTS=on", result.stdout)
         secrets = [settings[name] for name in SECRETS]
         self.assertEqual(len(set(secrets)), 4)
         for secret in secrets:
@@ -329,9 +389,7 @@ class ServiceBundle(unittest.TestCase):
         result = self.install(bundle)
         self.assertEqual(result.returncode, 0, result.stderr)
         after = self.settings(bundle)
-        self.assertEqual(
-            after["MASH_SERVER_IMAGE"], "ghcr.io/mashhq/mash-server:1.3.0"
-        )
+        self.assertEqual(after["MASH_SERVER_IMAGE"], "ghcr.io/mashhq/mash-server:1.3.0")
         self.assertNotIn("MASH_POSTGRES_IMAGE", after)
         self.assertNotIn("new PostgreSQL database", result.stdout)
         for name in SECRETS:
@@ -340,6 +398,58 @@ class ServiceBundle(unittest.TestCase):
             (after["MASH_BIND_ADDRESS"], after["MASH_PORT"]), ("100.64.0.7", "9000")
         )
         self.assertIn("now running 1.3.0 at http://100.64.0.7:9000", result.stdout)
+
+    def test_the_insights_runtime_is_turned_on_and_off_and_kept_on_upgrade(
+        self,
+    ) -> None:
+        bundle = self.unpack("1.2.3")
+        self.assertEqual(self.install(bundle).returncode, 0)
+        # Turned on from .env, and kept by the next run.
+        with (bundle / ".env").open("a") as env:
+            env.write("MASH_INSIGHTS=on\n")
+        for _ in range(2):
+            result = self.install(bundle)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            settings = self.settings(bundle)
+            self.assertEqual(
+                {name: settings.get(name) for name in INSIGHTS_ON}, INSIGHTS_ON
+            )
+        calls = self.log.read_text().splitlines()
+        self.assertEqual(
+            calls[-1], "compose up --detach --wait --wait-timeout 900 --remove-orphans"
+        )
+        self.assertNotIn("rm --stop", calls[-2])
+        # Turned off from the environment: its container goes first.
+        self.environment["MASH_INSIGHTS"] = "off"
+        result = self.install(bundle)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.settings(bundle)["MASH_INSIGHTS"], "off")
+        self.assertNotIn("COMPOSE_PROFILES", self.settings(bundle))
+        calls = self.log.read_text().splitlines()
+        self.assertEqual(
+            calls[-2:],
+            [
+                "compose --profile insights rm --stop --force insights",
+                "compose up --detach --wait --wait-timeout 900 --remove-orphans",
+            ],
+        )
+        self.environment["MASH_INSIGHTS"] = "maybe"
+        self.assertNotEqual(self.install(bundle).returncode, 0)
+        # Settings from a release that always ran it, and made no choice.
+        del self.environment["MASH_INSIGHTS"]
+        lines = (bundle / ".env").read_text().splitlines()
+        (bundle / ".env").write_text(
+            "".join(
+                f"{line}\n" for line in lines if not line.startswith("MASH_INSIGHTS")
+            )
+        )
+        self.unpack("1.3.0")
+        result = self.install(bundle)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        settings = self.settings(bundle)
+        self.assertEqual(
+            {name: settings.get(name) for name in INSIGHTS_ON}, INSIGHTS_ON
+        )
 
     def test_upgrade_from_a_timescaledb_release_starts_a_new_database_and_says_so(
         self,
