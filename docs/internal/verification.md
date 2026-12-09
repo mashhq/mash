@@ -12,7 +12,7 @@ The entry points are:
 | Revision/freshness mutation audit | `just mutation-check` | Explicit `just mutation-tools` installation |
 | Dashboard service auth/schema audit | `just mutation-services` | Explicit `just mutation-tools` installation |
 | Visual baselines of the dashboard and the site | `bash tools/visual.sh` | Podman or Docker, and `node_modules` in `dashboard/` and `site/` |
-| The service without containers, end to end | `tools/native-service-check.sh MASH_BINARY HISTORY_DIRECTORY [WORK_DIRECTORY]` | A built `mash` with `mash-server` beside it, a folder of made-up chats, and network access to GitHub and PyPI |
+| The service without containers, end to end | `just native-check` | Network access to GitHub and PyPI; it builds `mash` and `mash-server` itself |
 
 Mutation audits remain explicit because they rebuild and retest each variant.
 On Xenia the just recipes use `agent-test` for heavy work. No check installs
@@ -170,18 +170,27 @@ the pins in `native/release.rs`, the owner process, or the Insights
 installer, and on each platform a pin is added for.
 
 ```sh
-tools/native-service-check.sh \
-  /home/james/scratch/achi-targets/integrated/debug/mash \
-  /absolute/path/to/a/claude-project-folder-of-made-up-chats \
-  /home/james/scratch/mash-artifacts/native-runtime/check
+just native-check
+```
+
+The recipe builds the debug `mash` and `mash-server` and runs the script on
+them. To run it on other binaries, or to keep its work directory, call the
+script: `MASH_BINARY` needs `mash-server` beside it, `-` for the history
+means the two made-up Claude Code chats the script writes itself, and the
+work directory defaults to a new temporary one.
+
+```sh
+tools/native-service-check.sh MASH_BINARY [HISTORY_DIRECTORY|-] [WORK_DIRECTORY]
 ```
 
 It works in a throwaway home under the work directory, with a bare
 environment and `MASH_SERVICE_SUPERVISOR=none`, so it registers nothing with
-the user's service manager and never touches the real `~/.mash`. It downloads
-about 140 MB for the service and about 230 MB for the Insights runtime on
-Linux. `MASH_CHECK_QUERY` and `MASH_CHECK_TITLE` name the search and the chat
-title it must find (the defaults suit the `upgrade-033` demo history).
+the user's service manager and never touches the real `~/.mash`. Every run
+downloads about 140 MB for the service and about 230 MB for the Insights
+runtime on Linux, so it is not part of CI or `just validate-dev`. To index
+other chats, name one Claude Code project folder as the history, which is
+copied and never changed, and set `MASH_CHECK_QUERY` and `MASH_CHECK_TITLE`
+to a search and the chat title it must find.
 
 In order it checks: a first start (download, database creation, the server
 answering); that another `--runtime` is refused; `init`, index, search and
