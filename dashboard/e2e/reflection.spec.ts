@@ -45,6 +45,8 @@ test("Insights opens on a written month whose claims link to their messages", as
       context: reflectionContext(period),
       writeup: reflectionWriteup(period),
       writeup_state: "current",
+      stale_reason: null,
+      saved_at: period.end,
     },
   }));
   await page.goto("/#/insights");
@@ -76,7 +78,13 @@ test("an unwritten month offers Mashy and says plainly when it cannot write yet"
 }) => {
   await serve(page, (period) => ({
     status: 200,
-    json: { context: reflectionContext(period), writeup: null, writeup_state: "none" },
+    json: {
+      context: reflectionContext(period),
+      writeup: null,
+      writeup_state: "none",
+      stale_reason: null,
+      saved_at: null,
+    },
   }));
   await page.goto("/#/insights");
   await expect(page.getByRole("heading", { name: /is not written yet/ })).toBeVisible();
@@ -86,6 +94,40 @@ test("an unwritten month offers Mashy and says plainly when it cannot write yet"
   );
   await page.getByRole("button", { name: "Generate with Mashy" }).click();
   await expect(page.getByRole("alert")).toContainText("cannot have Mashy write a reflection yet");
+});
+
+test("without the Insights runtime the page counts what SQL can and says how to install it", async ({
+  page,
+}) => {
+  await serve(page, () => ({
+    status: 503,
+    json: {
+      error: {
+        kind: "configuration",
+        message: "This Mash server has no Mash Insights runtime running.",
+        recommended_action: "insights install",
+        retryable: false,
+      },
+    },
+  }));
+  await page.goto("/#/insights");
+  await expect(
+    page.getByRole("heading", { name: "Install Insights to reflect on your month" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("This Mash server has no Mash Insights runtime running."),
+  ).toBeVisible();
+  await expect(page.getByText("mash insights install", { exact: true })).toBeVisible();
+});
+
+test("another failure is shown as one, not as a missing runtime", async ({ page }) => {
+  await serve(page, () => ({
+    status: 500,
+    json: { error: { kind: "internal", message: "Something broke.", retryable: false } },
+  }));
+  await page.goto("/#/insights");
+  await expect(page.getByText("Could not read your month")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Install Insights/ })).toHaveCount(0);
 });
 
 test("old report links still open the overview", async ({ page }) => {

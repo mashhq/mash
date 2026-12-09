@@ -21,14 +21,14 @@ export interface Facts {
 export function contextFacts(context: ReflectionContext): Facts {
   const { numbers } = context;
   return {
-    busiestWeekday: numbers.busiest_weekday,
-    peakHour: numbers.peak_hour,
+    busiestWeekday: numbers.busiest_weekday ?? null,
+    peakHour: numbers.peak_hour ?? null,
     daysActive: numbers.days_active,
     daysInPeriod: numbers.days_in_period,
     prompts: numbers.prompts,
-    repositories: context.repositories,
-    agents: context.agents,
-    machines: context.machines,
+    repositories: context.repositories.map(({ name, share }) => ({ name, share })),
+    agents: context.agents.map(({ agent, share }) => ({ name: agent, share })),
+    machines: context.machines.map(({ node, share }) => ({ name: node, share })),
   };
 }
 

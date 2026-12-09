@@ -2,9 +2,8 @@
 // storefront, billing service, mobile app and infrastructure. Every quote is
 // a message of the demo's history, word for word, as Mash requires.
 //
-// PENDING CONTRACT: answered here, outside the typed `reads`, until the
-// server's contract has `/api/insights/reflection`.
 import { projectLabel } from "../lib/browse";
+import type { Answer, Wire } from "../lib/routes";
 import { chats, localMachine } from "./history";
 
 const source = "demo";
@@ -16,51 +15,66 @@ const quote = (chat_id: string, position: number, text: string) => ({
   quote: text,
 });
 
-interface DemoPeriod {
-  readonly start: string;
-  readonly end: string;
-  readonly time_zone: string;
+type DemoPeriod = Wire["Period"];
+const prompts = (chat: (typeof own)[number]): number =>
+  chat.messages.filter((message) => message.role === "user").length;
+const totalPrompts = own.reduce((sum, chat) => sum + prompts(chat), 0);
+/** Chats and prompts by one of a chat's fields, with each one's share of prompts. */
+function tally(key: (chat: (typeof own)[number]) => string) {
+  const totals = new Map<string, { chats: number; prompts: number }>();
+  for (const chat of own) {
+    const entry = totals.get(key(chat)) ?? { chats: 0, prompts: 0 };
+    totals.set(key(chat), { chats: entry.chats + 1, prompts: entry.prompts + prompts(chat) });
+  }
+  return [...totals]
+    .map(([name, entry]) => ({ key: name, ...entry, share: entry.prompts / totalPrompts }))
+    .sort((left, right) => right.share - left.share || left.key.localeCompare(right.key));
 }
+const source_ = {
+  id: source,
+  node: localMachine,
+  revision: 1,
+  record_revision: "demo-1",
+  schema_version: 62,
+  coverage: "complete" as const,
+};
 
-export function reflectionContext(period: DemoPeriod) {
+export function reflectionContext(period: DemoPeriod): Wire["Context"] {
   return {
     kind: "reflection_context",
     format_version: 1,
     period,
     source_revision: "demo-1",
-    coverage: { complete: true },
+    history_fingerprint: "demo-1",
+    coverage: {
+      chats_in_period: own.length,
+      chats_listed: own.length,
+      messages_read: 812,
+      sample_messages: 0,
+      sources: [source_],
+      subagent_chats_excluded: chats.length - own.length,
+      undated_messages: 0,
+      warnings: [],
+    },
     read: {
       chats: own.length,
-      agents: ["claude-code", "codex", "cursor", "antigravity", "copilot", "opencode"],
-      machines: [localMachine, "workstation", "build-box"],
+      agents: [...new Set(own.map((chat) => chat.agent))],
+      machines: [...new Set(own.map((chat) => chat.machine))],
     },
     numbers: {
       busiest_weekday: "tuesday",
       peak_hour: 16,
       days_active: 18,
       days_in_period: 30,
-      prompts: 812,
-      automated_messages_excluded: 1204,
+      prompts: totalPrompts,
+      automated_messages_excluded: 64,
     },
-    repositories: [
-      { name: "billing-service", share: 0.39, chats: 16, prompts: 318 },
-      { name: "storefront", share: 0.32, chats: 13, prompts: 260 },
-      { name: "mobile-app", share: 0.2, chats: 8, prompts: 162 },
-      { name: "infra", share: 0.09, chats: 4, prompts: 72 },
-    ],
-    agents: [
-      { agent: "claude-code", share: 0.46 },
-      { agent: "codex", share: 0.27 },
-      { agent: "cursor", share: 0.15 },
-      { agent: "antigravity", share: 0.05 },
-      { agent: "copilot", share: 0.05 },
-      { agent: "opencode", share: 0.02 },
-    ],
-    machines: [
-      { node: localMachine, share: 0.54 },
-      { node: "workstation", share: 0.34 },
-      { node: "build-box", share: 0.12 },
-    ],
+    repositories: tally((chat) => projectLabel(chat.project)).map(({ key, ...rest }) => ({
+      name: key,
+      ...rest,
+    })),
+    agents: tally((chat) => chat.agent).map(({ key, ...rest }) => ({ agent: key, ...rest })),
+    machines: tally((chat) => chat.machine).map(({ key, ...rest }) => ({ node: key, ...rest })),
     chats: own.map((chat) => ({
       ref: ref(chat.id),
       title: chat.title,
@@ -69,19 +83,32 @@ export function reflectionContext(period: DemoPeriod) {
       repository: projectLabel(chat.project),
       agent: chat.agent,
       machine: chat.machine,
-      prompts: chat.messages.filter((message) => message.role === "user").length,
+      prompts: prompts(chat),
       started_at: period.start,
       cluster: null,
     })),
     repeated_instructions: [],
     repeated_commands: [],
     interruptions: { count: 9, chats: 6 },
-    late_sessions: { after_hour: 0, sessions: 7, top_repository: "billing-service" },
+    late_sessions: {
+      after_hour: 0,
+      before_hour: 5,
+      sessions: 7,
+      top_repository: "billing-service",
+    },
     sample: [],
   };
 }
 
-export function reflectionWriteup(period: DemoPeriod, by: "agent" | "mashy" = "agent") {
+/** A topic as Mash stores it: named by the writer, its share counted by Mash. */
+function topic(name: string, description: string, ids: readonly string[]): Wire["Topic2"] {
+  return { name, description, chats: ids.map(ref), share: ids.length / own.length };
+}
+
+export function reflectionWriteup(
+  period: DemoPeriod,
+  by: "agent" | "mashy" = "agent",
+): Wire["Writeup"] {
   return {
     kind: "reflection",
     format_version: 1,
@@ -89,33 +116,31 @@ export function reflectionWriteup(period: DemoPeriod, by: "agent" | "mashy" = "a
     source_revision: "demo-1",
     generated_by:
       by === "agent"
-        ? { via: "agent", agent: "claude-code" }
+        ? { via: "agent", agent: "claude-code", model: null }
         : { via: "mashy", agent: null, model: "demo-model" },
     generated_at: period.end,
     headline: "Moving billing to safer ground and sign-in to short-lived tokens",
     summary:
       "Most of the month went to the billing service and the storefront's sign-in. You ask for options first, then choose, and you keep agents to the part of a plan you agreed to.",
     topics: [
-      {
-        name: "Billing data and exports",
-        description: "Invoice export jobs, renamed tables, refund rounding",
-        chats: ["invoice-export-queue", "rename-billing-tables", "refund-rounding"].map(ref),
-      },
-      {
-        name: "Sign-in on web and mobile",
-        description: "Short-lived tokens, keychain storage, service authentication",
-        chats: ["sign-in-tokens", "mobile-keychain-follow-up", "service-authentication"].map(ref),
-      },
-      {
-        name: "Checkout and search speed",
-        description: "A flaky checkout test, the product search query",
-        chats: ["flaky-checkout-test", "product-search-speed"].map(ref),
-      },
-      {
-        name: "Offline mobile",
-        description: "An offline cart that syncs, push permissions",
-        chats: ["offline-cart", "notification-permissions"].map(ref),
-      },
+      topic("Billing data and exports", "Invoice export jobs, renamed tables, refund rounding", [
+        "invoice-export-queue",
+        "rename-billing-tables",
+        "refund-rounding",
+      ]),
+      topic(
+        "Sign-in on web and mobile",
+        "Short-lived tokens, keychain storage, service authentication",
+        ["sign-in-tokens", "mobile-keychain-follow-up", "service-authentication"],
+      ),
+      topic("Checkout and search speed", "A flaky checkout test, the product search query", [
+        "flaky-checkout-test",
+        "product-search-speed",
+      ]),
+      topic("Offline mobile", "An offline cart that syncs, push permissions", [
+        "offline-cart",
+        "notification-permissions",
+      ]),
     ],
     observations: [
       {
@@ -196,22 +221,18 @@ export function reflectionWriteup(period: DemoPeriod, by: "agent" | "mashy" = "a
   };
 }
 
-/** The demo's answer to `GET /api/insights/reflection`. */
-export function reflectionDemo(params: URLSearchParams): { status: number; body: unknown } {
-  const start = params.get("start");
-  const end = params.get("end");
-  const time_zone = params.get("tz");
-  if (!start || !end || !time_zone)
-    return { status: 400, body: { error: { message: "Choose a period for the reflection." } } };
-  const period = { start, end, time_zone };
+/** The demo's answer to `GET /api/insights/reflection` for a period. */
+export function reflectionDemo(
+  period: DemoPeriod,
+  now: number,
+): Answer<"/api/insights/reflection"> {
   // The month in progress has not been written yet; finished months have.
-  const written = Date.parse(end) <= Date.now();
+  const written = Date.parse(period.end) <= now;
   return {
-    status: 200,
-    body: {
-      context: reflectionContext(period),
-      writeup: written ? reflectionWriteup(period) : null,
-      writeup_state: written ? "current" : "none",
-    },
+    context: reflectionContext(period),
+    writeup: written ? reflectionWriteup(period) : null,
+    writeup_state: written ? "current" : "none",
+    stale_reason: null,
+    saved_at: written ? period.end : null,
   };
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
 import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 import { onDestroy } from "svelte";
+import { MashError } from "../lib/api";
 import { assistantOptions } from "../lib/assistant";
 import { generateReflection, reflectionOptions } from "../lib/reflection";
 import { factsOptions } from "../lib/reflectionFacts";
@@ -17,10 +18,12 @@ const choices = periodChoices(Date.now(), readerTimeZone());
 let period = $state<Period>(defaultPeriod(choices));
 const reflection = createQuery(() => reflectionOptions(period));
 const assistant = createQuery(() => assistantOptions);
-// The server says so when the Insights runtime is what is missing; then
-// the facts that need only SQL are counted instead.
+// The server names the Insights runtime as what is missing with its typed
+// error; then the facts that need only SQL are counted instead.
 const runtimeMissing = $derived(
-  reflection.error && /runtime/i.test(reflection.error.message) ? reflection.error.message : "",
+  reflection.error instanceof MashError && reflection.error.recommendedAction === "insights install"
+    ? reflection.error.detail
+    : "",
 );
 const facts = createQuery(() => factsOptions(period, runtimeMissing !== ""));
 let generating = $state(false);
@@ -41,8 +44,8 @@ async function generate(): Promise<void> {
   generating = true;
   failure = "";
   try {
-    const written = await generateReflection(asked, controller.signal);
-    client.setQueryData(reflectionOptions(asked).queryKey, written);
+    await generateReflection(asked, controller.signal);
+    await client.invalidateQueries({ queryKey: reflectionOptions(asked).queryKey });
   } catch (error) {
     if (!controller.signal.aborted)
       failure = error instanceof Error ? error.message : "Mashy could not write the reflection.";

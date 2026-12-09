@@ -18,14 +18,16 @@ let open = $state(false);
 $effect(() => {
   open = breakdown;
 });
+const named = $derived(topics !== null && topics.length > 0);
 const rows = $derived(
-  topics ??
-    facts.repositories.map((repository) => ({
-      name: repository.name,
-      share: repository.share,
-      description: "",
-      repository: null,
-    })),
+  named && topics
+    ? topics
+    : facts.repositories.map((repository) => ({
+        name: repository.name,
+        share: repository.share,
+        description: "",
+        repository: null,
+      })),
 );
 const agentName = (name: string): string => (isAgent(name) ? agents[name].name : name);
 </script>
@@ -40,14 +42,14 @@ const agentName = (name: string): string => (isAgent(name) ? agents[name].name :
   {#if rows.length === 0}<p class="empty-note">No chats in this period.</p>{/if}
   {#each rows as row (row.name)}
     <div class="topic">
-      <div class="top"><b>{row.name}</b>{#if row.repository}<span class="mchip">{row.repository}</span>{/if}<span class="num">{percent(row.share)}</span></div>
-      {@render bar(row.share, row.name)}
+      <div class="top"><b>{row.name}</b>{#if row.repository}<span class="mchip">{row.repository}</span>{/if}{#if row.share !== null}<span class="num">{percent(row.share)}</span>{/if}</div>
+      {#if row.share !== null}{@render bar(row.share, row.name)}{/if}
       {#if row.description}<p>{row.description}</p>{/if}
     </div>
   {/each}
-  {#if !topics && rows.length}<p class="note">By share of prompts in each repository. Topics appear once the month is written.</p>{/if}
-  <button class="toggle" type="button" aria-expanded={open} onclick={() => (open = !open)}>By agent and machine<Icon icon={CaretRightIcon} size={14} /></button>
-  {#if open}
+  {#if !named && rows.length}<p class="note">By repository. Topics appear once the month is written.</p>{/if}
+  {#if facts.agents.length || facts.machines.length}<button class="toggle" type="button" aria-expanded={open} onclick={() => (open = !open)}>By agent and machine<Icon icon={CaretRightIcon} size={14} /></button>{/if}
+  {#if open && (facts.agents.length || facts.machines.length)}
     <div class="split">
       <div><h3>Agent</h3>{@render mini(facts.agents, agentName)}</div>
       <div><h3>Machine</h3>{@render mini(facts.machines, (name) => name)}</div>

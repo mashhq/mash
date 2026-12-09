@@ -185,9 +185,14 @@ type Read<P extends ReadPath> = (params: URLSearchParams, now: number) => Answer
 // Every contracted read route must have a typed demo answer or refusal.
 const reads: { readonly [P in ReadPath]: Read<P> } = {
   ...insightReads,
+  "/api/insights/reflection": (params, now) => {
+    const [start, end, time_zone] = ["start", "end", "tz"].map((key) => params.get(key));
+    return start && end && time_zone
+      ? reflectionDemo({ start, end, time_zone }, now)
+      : refuse(400, "Choose a period for the reflection.");
+  },
   "/api/insights/builder/catalog": () =>
     refuse(403, "Builder catalog discovery is available in an installed Mash instance."),
-  "/api/insights/reflection": () => refuse(404, "The demo has no reflection yet."),
   "/api/health": () => ({ build: tools.build_revision }),
   "/api/assistant": () => ({ enabled: false, model: null }), // the demo has no model to ask
   "/api/assistant/models": () => refuse(404, "No assistant is configured in the demo."),
@@ -257,15 +262,13 @@ export function respond(url: string, method: string, now: number): Reply {
 export const transport: Transport = (path, init) => {
   const url = new URL(path, "http://demo.invalid");
   const answer =
-    url.pathname === "/api/insights/reflection" && (init.method ?? "GET") === "GET"
-      ? reflectionDemo(url.searchParams)
-      : init.method === "POST" && url.pathname.startsWith("/api/insights/")
-        ? insightDemo(
-            url.pathname,
-            typeof init.body === "string" ? JSON.parse(init.body) : null,
-            Date.now(),
-          )
-        : respond(path, init.method ?? "GET", Date.now());
+    init.method === "POST" && url.pathname.startsWith("/api/insights/")
+      ? insightDemo(
+          url.pathname,
+          typeof init.body === "string" ? JSON.parse(init.body) : null,
+          Date.now(),
+        )
+      : respond(path, init.method ?? "GET", Date.now());
   return Promise.resolve(
     new Response(JSON.stringify(answer.body), {
       status: answer.status,
