@@ -247,6 +247,10 @@ pub(super) const FILES: &[(&str, &str)] = &[
         include_str!("../../../../../insights/src/mash/insights/vegalite.py"),
     ),
     (
+        "src/mash/insights/warm.py",
+        include_str!("../../../../../insights/src/mash/insights/warm.py"),
+    ),
+    (
         "src/mash/insights/wordcloud.json",
         include_str!("../../../../../insights/src/mash/insights/wordcloud.json"),
     ),
