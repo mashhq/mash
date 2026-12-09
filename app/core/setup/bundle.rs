@@ -80,6 +80,7 @@ const SOURCES: &[Source] = &[
     source!("skills/handoff/SKILL.md"),
     source!("skills/history/SKILL.md"),
     source!("skills/history/contract.json"),
+    source!("skills/reflect/SKILL.md"),
     source!("skills/results/SKILL.md"),
     source!("skills/resume/SKILL.md"),
     source!("skills/review-memory/SKILL.md"),
