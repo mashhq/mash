@@ -50,6 +50,31 @@ Antigravity uses recorded model names where available, with positive native
 enum values retained as `antigravity:model:N` or `antigravity:alias:N`.
 Display labels never supply model identity.
 
+A message's `origin` says who put it into the chat. Agents store their own text
+as user-role records too. A user-role message gets the origin its provider
+record attributes it to; every other role, and every record no field
+explains, is `person`. Analytics counts `person` user messages with dialogue
+as prompts and leaves the rest out of text selections. Identity, ancestry,
+dialogue and search do not depend on it; schema 24 stores it.
+
+| Origin | Claude Code evidence | Codex evidence |
+| --- | --- | --- |
+| `harness` | `isCompactSummary`; `isMeta`; `turnOrigin` `host_synthetic` or `system`; a message that is exactly `[Request interrupted by user]` or `[Request interrupted by user for tool use]` | Every `content_item_kinds` entry is `goal.`, `agents_md.`, `environments.`, `additional_content.` or `skills.` context |
+| `notification` | `origin.kind` `task-notification`; `turnOrigin` `task_notification` | None |
+| `agent` | `origin.kind` `peer` or `coordinator`; `turnOrigin` `peer`; remaining dialogue in a record marked `isSidechain` | Remaining user dialogue in a rollout whose own `session_meta` names a subagent source |
+| `program` | `turnOrigin` `sdk` | None |
+| `schedule` | `turnOrigin` `scheduled` | None |
+
+Claude Code's record-level `origin.kind` decides before `isMeta` and
+`turnOrigin`, so a prompt the person queued into a turn something else started
+stays theirs, and `origin.kind` `human` is never reattributed in a subagent. A
+Codex message with any `user.` part, or a part of a kind not listed, is the
+person's outside a subagent. The subagent rule applies only to user messages
+with dialogue that no other field classified. OpenCode records its synthetic
+text as system messages; Copilot, Cursor and Antigravity record no such
+evidence, so their messages are `person`. Interpretation version 5 introduced
+origins: history stored earlier reads `person` until it is read again.
+
 These mappings cover Cursor Agent's September 28, 2026 native descriptors,
 Cursor IDE 3.22.12, Antigravity 2.5.5 protobuf descriptors, and VS Code's
 persisted Copilot session schema at commit

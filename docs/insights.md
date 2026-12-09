@@ -395,6 +395,7 @@ with insights.connect(scope=scope, exclude_subagents=True) as mash:
         FROM messages m
         JOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id
         WHERE m.role = 'user'
+          AND m.origin = 'person'
           AND nullif(coalesce(m.dialogue_text, m.content), '') IS NOT NULL
         GROUP BY c.agent
         ORDER BY prompts DESC
@@ -481,6 +482,37 @@ prompts.chart(
 nonnegative and have a positive total. Horizontal bars use a numeric x axis and
 a category or date y axis. HTML exports fit phone screens, with values available
 by hover or tap.
+
+### Count prompts and automated messages
+
+A prompt is a dated user message with dialogue that you wrote. Agents also
+store their own text on your side of a chat: hook output, task notifications,
+messages from other sessions or from the agent that started a subagent,
+scripted and scheduled prompts, and markers such as “[Request interrupted by
+user]”. The `prompts` measure leaves those out and the `automated_messages`
+measure counts them, so the two together cover every dated user message with
+dialogue. Themes and other text selections leave automated messages out too,
+and report how many they left out.
+
+The `origin` field of `messages` says who put each message into the chat:
+`person`, or for user messages an agent or program wrote, `harness`,
+`notification`, `agent`, `program` or `schedule`. Group by it to see where your
+user messages come from:
+
+```python
+with insights.connect(scope=scope) as mash:
+    origins = mash.sql("""
+        SELECT origin, count(*) AS messages
+        FROM messages
+        WHERE role = 'user' AND has_dialogue
+        GROUP BY origin
+        ORDER BY messages DESC
+    """)
+    split = mash.query().measure("prompts", "automated_messages").group_by("agent").run()
+```
+
+History indexed before Mash recorded origins counts as `person` until the first
+`mash index` after the upgrade has read it again.
 
 ### Compare tool runtimes and model usage
 

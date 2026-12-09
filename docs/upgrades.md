@@ -116,9 +116,17 @@ for the checks above.
 ### If the database format changes
 
 `mash --version-info` and `mash-server --version-info` report
-`postgres_schema`. An unsupported newer schema requires a compatible service
-binary. Preserve the database and use the version that wrote it or the
-documented upgrade path for that release.
+`postgres_schema`. A newer service upgrades a database it supports in place
+when it starts; an older service then refuses to write to it. An unsupported
+newer schema requires a compatible service binary. Preserve the database and
+use the version that wrote it or the documented upgrade path for that release.
+
+Schema 24 records who wrote each message, so analytics can count prompts apart
+from text your agents add on your side of a chat. The first `mash index` after
+the upgrade reads every agent history once more and replaces each chat, which
+takes about as long as the first index did; message identities, saved memory
+and search results are kept. Until it finishes, `mash status` reports the
+history as outdated and Insights counts automated messages as prompts.
 
 Keep PostgreSQL major-version upgrades separate from a Mash binary update.
 Back up its persistent volume and follow PostgreSQL's supported migration
