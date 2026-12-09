@@ -129,8 +129,8 @@ impl Databases {
         let nonce = hex::encode(nonce);
         let postgres = Container::start(
             format!("mash-restart-pg-{nonce}"),
-            "postgres:17.12-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0",
-            "type=volume,dst=/var/lib/postgresql/data",
+            "postgres:19.0-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa",
+            "type=volume,dst=/var/lib/postgresql",
             &["127.0.0.1::5432"],
             &["POSTGRES_PASSWORD=mash-restart-only", "POSTGRES_DB=mash"],
             &["postgres", "-c", "shared_buffers=64MB"],

@@ -552,7 +552,7 @@ fn removal_for_mash_uninstall_takes_everything_but_the_saved_reports() {
         layout.insights().join("source-1"),
         layout.programs().join("python"),
         layout.programs().join("uv-0.13.13"),
-        layout.programs().join("postgresql-17.12.0"),
+        layout.programs().join("postgresql-19.0.0"),
         layout.insights_data().join("reports"),
     ] {
         std::fs::create_dir_all(directory).unwrap();
@@ -561,7 +561,7 @@ fn removal_for_mash_uninstall_takes_everything_but_the_saved_reports() {
     assert!(!layout.insights().exists());
     assert!(!layout.programs().join("python").exists());
     assert!(!layout.programs().join("uv-0.13.13").exists());
-    assert!(layout.programs().join("postgresql-17.12.0").exists());
+    assert!(layout.programs().join("postgresql-19.0.0").exists());
     assert!(layout.insights_data().join("reports").exists());
 }
 
