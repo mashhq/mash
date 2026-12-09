@@ -145,8 +145,16 @@ fn settings(
         };
         let _ = writeln!(text, "{INSIGHTS_TOKEN}={token}");
     }
-    // Limits the reader raised, for a history too large for the defaults.
-    for name in ["MASH_POSTGRES_MEMORY", "MASH_SERVER_MEMORY"] {
+    // Settings the reader added: limits raised for a history too large for
+    // the defaults, and search by meaning for a service without containers.
+    for name in [
+        "MASH_POSTGRES_MEMORY",
+        "MASH_SERVER_MEMORY",
+        "MASH_EMBEDDINGS",
+        "MASH_EMBEDDINGS_URL",
+        "MASH_EMBEDDING_TOKEN",
+        "MASH_MODELS_DIR",
+    ] {
         if let Some(value) = setting(previous, name) {
             let _ = writeln!(text, "{name}={value}");
         }

@@ -20,6 +20,7 @@ mod launch;
 mod layout;
 mod owner;
 mod release;
+mod search;
 mod state;
 #[cfg(test)]
 mod tests;

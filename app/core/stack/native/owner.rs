@@ -24,6 +24,8 @@ pub(super) struct Launch {
     pub(super) child: Child,
     pub(super) program: PathBuf,
     pub(super) arguments: Vec<OsString>,
+    /// Further arguments for its first start only, never for a restart.
+    pub(super) once: Vec<OsString>,
     /// Its settings and credentials: never on its command line.
     pub(super) environment: Vec<(String, String)>,
     /// Variables of this user's environment it must not see, by the start
@@ -88,13 +90,18 @@ impl Board {
     }
 }
 
-fn spawn(launch: &Launch, layout: &Layout) -> std::io::Result<tokio::process::Child> {
+fn spawn(
+    launch: &Launch,
+    once: &[OsString],
+    layout: &Layout,
+) -> std::io::Result<tokio::process::Child> {
     let mut command = tokio::process::Command::new(&launch.program);
     super::database::without_variables(&mut command, launch.without);
     let log = super::database::append(&layout.log(launch.child.name()))
         .map_err(|error| std::io::Error::other(error.error.message))?;
     command
         .args(&launch.arguments)
+        .args(once)
         .envs(launch.environment.iter().map(|(name, value)| (name, value)))
         .current_dir(&launch.directory)
         .stdin(Stdio::null())
@@ -139,9 +146,12 @@ async fn supervise(
     let mut started = Some(started);
     let mut exits: VecDeque<Instant> = VecDeque::new();
     let mut delay = policy.first_delay;
+    let mut once = launch.once.clone();
     loop {
         let began = Instant::now();
-        let error = match spawn(&launch, &board.layout) {
+        let spawned = spawn(&launch, &once, &board.layout);
+        once.clear();
+        let error = match spawned {
             Err(error) => format!("could not be started: {error}"),
             Ok(mut process) => {
                 let pid = process.id();

@@ -69,6 +69,11 @@ impl Layout {
         self.root.join("server.toml")
     }
 
+    /// The search settings the server was last started with.
+    pub(super) fn search_applied(&self) -> PathBuf {
+        self.server().join("search.applied")
+    }
+
     /// Create the directories, each private to this user.
     pub(super) fn create(&self) -> std::io::Result<()> {
         let mut builder = std::fs::DirBuilder::new();
