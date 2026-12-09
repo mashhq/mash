@@ -8,8 +8,8 @@ Mash is open source and self-hosted. The prebuilt releases include its browser
 dashboard. Installation needs no Mash account.
 The default service setup runs Mash, PostgreSQL and Qdrant together on this
 computer: as ordinary programs of the person's user on Linux and
-Apple-silicon macOS, and through Docker or Podman with Compose on Windows and
-Intel macOS. It can also run on a private host the person controls. If a
+Apple-silicon macOS, and through Docker or Podman with Compose on Windows.
+Intel Macs are not supported. It can also run on a private host the person controls. If a
 connected agent looks up history, the messages it receives enter that agent's
 context. See the [source](https://github.com/mashhq/mash) and
 [privacy guide](https://getmash.io/privacy/).
@@ -162,9 +162,12 @@ first:
   registered to start at login; in a container, CI job or sandbox without
   one it runs detached, and `mash services start` starts it again after a
   restart.
-- **Windows and Intel macOS:** it requires Docker or Podman with Compose, and
+- **Windows:** it requires Docker or Podman with Compose, and
   the first start downloads about 0.6 GB of images: check that one of them
-  answers (`docker info` or `podman info`). On Windows both run on WSL 2.
+  answers (`docker info` or `podman info`). Both run on WSL 2.
+- **Intel macOS:** not supported. Mash supports macOS on Apple silicon
+  only; the installers and `mash init` stop and say so. Do not look for a
+  workaround.
 - **A computer whose service was set up by Mash 0.4 or earlier** keeps
   running it in containers, whatever the system, and needs Docker or Podman
   as before.

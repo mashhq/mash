@@ -15,7 +15,7 @@ How the service runs depends on the computer:
 | Computer | A new service runs | Needs |
 | --- | --- | --- |
 | Linux (x86-64 or arm64), Apple-silicon macOS | [Without containers](#without-containers), as ordinary programs of your user | Nothing installed beforehand |
-| Windows, Intel macOS | [In containers](#in-containers) | Docker or Podman with Compose; on Windows both run on WSL 2 |
+| Windows | [In containers](#in-containers) | Docker or Podman with Compose, both on WSL 2 |
 
 Mash releases through 0.4 ran the service in containers everywhere. A
 service that one of them set up stays in containers after you upgrade:
@@ -150,7 +150,7 @@ and the next `mash services start` tries again.
 
 ## In containers
 
-On Windows and Intel macOS, and for a service that an earlier release set up,
+On Windows, and for a service that an earlier release set up,
 the service runs Mash, PostgreSQL, Qdrant and the Insights runtime as
 containers, so the computer needs
 [Docker](https://docs.docker.com/get-started/get-docker/) or Podman with
@@ -193,14 +193,16 @@ in that runtime's storage, and Mash never switches or mixes runtimes by
 itself.
 
 - `auto` starts an existing service with the runtime it has. For a new one it
-  chooses `native` on Linux and Apple-silicon macOS and containers elsewhere.
+  chooses `native` on Linux and Apple-silicon macOS and containers on
+  Windows.
 - Asking for a different runtime than the service has is refused, with
   nothing changed.
 - A service set up by Mash 0.4 or earlier is a container service and stays
   one; `--runtime native` is refused for it.
 - `--runtime native` is refused on Windows, which needs a container runtime
-  on WSL 2 for now, and on Intel macOS, which Mash pins no PostgreSQL and
-  Qdrant builds for.
+  on WSL 2 for now.
+- On an Intel Mac every runtime is refused: Mash supports
+  [macOS on Apple silicon only](installation.md#start-the-mash-service).
 
 History moves from one runtime to the other only through a
 [portable backup](backup.md#make-a-portable-backup): `mash export` from the

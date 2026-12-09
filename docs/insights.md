@@ -21,7 +21,7 @@ numerical analysis.
 
 Whether the service has the runtime depends on how it runs:
 
-- **In containers** (Windows, Intel macOS, a service set up by Mash 0.4, and
+- **In containers** (Windows, a service set up by Mash 0.4, and
   the [Docker Compose stack](../deployment/compose/README.md) on a server):
   the runtime is one of the containers and is always there. It is reachable
   only inside the stack.
@@ -97,7 +97,7 @@ asks once whether to run it; `mash init --yes` and the dashboard never do.
 | The service was last started by another Mash release | Refused: run `mash services start` first. |
 | The service runs in containers | Nothing changes: the runtime is already one of the containers. |
 | No service on this computer | Refused: run `mash services start` or `mash init` first. |
-| Intel macOS | Refused: Numba, which the analyses need, publishes no build for it. Use the container service, which includes the runtime. |
+| Intel macOS | Refused: Mash supports macOS on Apple silicon only. |
 | Windows | Not installed by itself: the container service includes it. |
 
 `mash doctor` notes a service without containers that has no runtime, with

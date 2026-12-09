@@ -8,7 +8,7 @@ database and a derived Qdrant search index. A shared service on a server runs
 all three through `deployment/compose`, with persistent disk volumes and
 explicit resource limits; the service on the computer you work at runs them
 natively on Linux and Apple-silicon macOS and through the same Compose files
-elsewhere. A release publishes that stack as a service bundle
+on Windows; Intel macOS is not supported. A release publishes that stack as a service bundle
 (`tools/service-bundle.sh`, the asset `mash-service.tar.gz`) with the two Mash
 images on `ghcr.io/mashhq`; the bundle's `install.sh` generates credentials
 once, keeps them and every data volume on an upgrade, and never deletes data.
@@ -27,8 +27,10 @@ Apple-silicon macOS runs natively: pinned, SHA-256-verified PostgreSQL and
 Qdrant builds downloaded by this command alone, and the `mash-server` beside
 `mash`, as this user's processes under one owner process, the internal
 `mash __service-owner DIRECTORY`, which is not part of the command line.
-Elsewhere it runs through Docker or Podman Compose from the files built into
-the executable. The runtime is saved as `MASH_RUNTIME` and never changed or
+On Windows it runs through Docker or Podman Compose from the files built into
+the executable, as it does on Linux and Apple-silicon macOS when a container
+runtime is named. Intel macOS is not supported: there the start, and
+`insights install`, are refused for every runtime. The runtime is saved as `MASH_RUNTIME` and never changed or
 mixed: history moves between runtimes only by `export` and `import`) with its
 matching `services stop` (stops it; never deletes data), `insights install`
 (the one command that first installs the Mash Insights runtime into a native

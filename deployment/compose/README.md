@@ -10,8 +10,7 @@ CLI and agents to the same server.
 
 On the computer you work at, `mash services start` sets the service up for
 you, with generated credentials, in `~/.mash/service`: as this same stack on
-Windows and Intel macOS, and without containers on Linux and Apple-silicon
-macOS.
+Windows, and without containers on Linux and Apple-silicon macOS.
 [Run the Mash service](../../docs/local-search.md) Follow this guide to run
 the service on a server, to build it from source, or to operate it by hand.
 
