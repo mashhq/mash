@@ -20,9 +20,12 @@ def test_serialized_datasets_without_origins_still_load(dataset):
 
 def test_messages_accept_only_known_origins(dataset):
     fields = dataset.messages[0].model_dump()
-    assert Message(**{**fields, "origin": "notification"}).origin == "notification"
+    assert (
+        Message.model_validate({**fields, "origin": "notification"}).origin
+        == "notification"
+    )
     with pytest.raises(ValidationError):
-        Message(**{**fields, "origin": "robot"})
+        Message.model_validate({**fields, "origin": "robot"})
 
 
 def test_prepared_analysis_reports_the_automated_messages_left_out(dataset):
