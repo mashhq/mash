@@ -41,7 +41,7 @@ fn a_new_service_runs_without_containers_where_programs_are_pinned() {
             Selected::Native
         );
     }
-    for platform in [Platform::Windows, Platform::MacosX86_64, Platform::Other] {
+    for platform in [Platform::Windows, Platform::Other] {
         assert_eq!(chosen(platform, Choice::Auto, None, ""), ANY);
     }
 }
@@ -80,11 +80,6 @@ fn native_is_refused_where_no_programs_are_pinned() {
         windows.contains("needs a container runtime on WSL 2 for now"),
         "{windows}"
     );
-    let intel = refused(Platform::MacosX86_64, Choice::Native, None, "");
-    assert!(
-        intel.contains("Intel Mac") && intel.contains("pins no"),
-        "{intel}"
-    );
     // Asking for containers there is what `auto` does anyway.
     assert_eq!(
         chosen(Platform::Windows, Choice::Docker, None, ""),
@@ -93,6 +88,36 @@ fn native_is_refused_where_no_programs_are_pinned() {
             save: true
         }
     );
+}
+
+#[test]
+fn an_intel_mac_is_refused_whatever_runtime_is_asked_for_or_saved() {
+    let intel = Platform::MacosX86_64;
+    assert!(!intel.runs_without_containers());
+    let docker = format!("{SET_UP}MASH_RUNTIME=docker\n");
+    for choice in [Choice::Auto, Choice::Native, Choice::Docker, Choice::Podman] {
+        for (environment, previous) in [
+            (None, ""),
+            (Some("docker"), ""),
+            (None, SET_UP),
+            (None, docker.as_str()),
+        ] {
+            assert_eq!(
+                refused(intel, choice, environment, previous),
+                APPLE_SILICON_ONLY
+            );
+        }
+    }
+    assert!(APPLE_SILICON_ONLY.contains("macOS on Apple silicon only"));
+    for platform in [
+        Platform::LinuxX86_64,
+        Platform::LinuxAarch64,
+        Platform::MacosAarch64,
+        Platform::Windows,
+        Platform::Other,
+    ] {
+        assert_eq!(platform.unsupported(), None);
+    }
 }
 
 #[test]

@@ -13,10 +13,10 @@ pub(super) enum ServicesCommand {
         "PostgreSQL and Qdrant (about 140 MB on Linux and 120 MB on macOS; about 370 MB on Linux ",
         "and 340 MB on macOS on disk) into ~/.mash/service, ",
         "keeps the history under ~/.mash/service/native/data, and starts the service at login ",
-        "where your user has a service manager. Elsewhere, or with --runtime docker or podman, ",
+        "where your user has a service manager. On Windows, or with --runtime docker or podman, ",
         "it runs as containers with the Insights runtime: the first run writes their Compose ",
         "files, downloads this release's images (about 0.6 GB) and needs Docker or Podman with ",
-        "Compose. Either way the first run writes freshly generated credentials to ",
+        "Compose. Intel Macs are not supported: on macOS Mash needs Apple silicon. Either way the first run writes freshly generated credentials to ",
         "~/.mash/service and starts the service on 127.0.0.1:8787; this machine's token is ",
         "saved in ~/.mash/node.env, so `mash init` can connect without asking for it. ",
         "Run it again to start a stopped service, or after upgrading Mash to move the service to ",
@@ -28,7 +28,7 @@ pub(super) enum ServicesCommand {
         /// What runs the service. A service keeps the runtime it was set up
         /// with: history moves to another only through `mash export` and
         /// `mash import`. `auto` is that runtime, or for a new service
-        /// `native` on Linux and Apple-silicon macOS and containers elsewhere.
+        /// `native` on Linux and Apple-silicon macOS and containers on Windows.
         #[arg(long, value_enum, default_value_t, value_name = "RUNTIME")]
         runtime: mash_app::core::stack::Choice,
     },

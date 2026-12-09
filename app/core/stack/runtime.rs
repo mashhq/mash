@@ -71,7 +71,7 @@ impl Runtime {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
 pub enum Choice {
     /// The runtime the service was set up with; for a new service, native
-    /// processes on Linux and Apple-silicon macOS and containers elsewhere.
+    /// processes on Linux and Apple-silicon macOS and containers on Windows.
     #[default]
     Auto,
     /// Ordinary processes of this user, with no container runtime.

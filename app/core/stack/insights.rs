@@ -80,6 +80,9 @@ fn service(host: &Host) -> Service {
 /// Install the runtime into a service without containers, or repair or
 /// upgrade the one there.
 pub async fn install(host: &Host) -> Result<Response, AppError> {
+    if let Some(reason) = host.platform.unsupported() {
+        return Err(AppError::configuration(reason));
+    }
     match service(host) {
         Service::NotSetUp => Err(AppError::configuration(
             "No Mash service is set up on this computer, and the Mash Insights runtime is installed into one. Run `mash services start` or `mash init` first, then `mash insights install`.",
