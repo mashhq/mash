@@ -12,7 +12,7 @@ from sklearn.cluster import HDBSCAN, KMeans
 from sklearn.feature_extraction.text import CountVectorizer
 
 from ..errors import AnalyticsError
-from .fit_common import terms
+from .fit_common import STOP_WORDS, STOP_WORDS_VERSION, terms
 from .models import AnalysisOptions, PreparedAnalysis, PreparedUnit, Topic
 from .qualification import qualify, signature
 
@@ -62,7 +62,7 @@ def discover(
         max_features=20_000,
         ngram_range=(1, 2),
         strip_accents="unicode",
-        stop_words="english",
+        stop_words=STOP_WORDS,
     )
     try:
         vocabulary = vectorizer.fit_transform(contents)
@@ -139,7 +139,8 @@ def discover(
     )
     algorithm = (
         f"bertopic-{version('bertopic')};{recipe};"
-        "ctfidf-unicode-1-2gram-20000-english-stopwords;exclusive-assignment"
+        f"ctfidf-unicode-1-2gram-20000-{STOP_WORDS_VERSION}-stopwords;"
+        "exclusive-assignment"
     )
     words = model.vectorizer_model.get_feature_names_out()
     summaries = []

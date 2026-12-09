@@ -36,11 +36,14 @@ THEME_TEXTS = [
     "Analyze stellar spectra and the brightness of distant stars.",
     "Track planetary motion across the night sky with a telescope.",
 ]
+# Each outlier shares two words with another, so all three survive the
+# two-document minimum without matching any theme.
 OUTLIERS = [
-    "Prepare a sourdough bread recipe with flour starter and overnight fermentation.",
-    "Knit wool socks using circular needles and a ribbed stitch pattern.",
-    "Interpret the lease agreement clauses governing tenant security deposits.",
+    "Prepare a sourdough bread recipe with flour starter and wool tea towels.",
+    "Knit wool socks using circular needles while reading the lease.",
+    "Interpret the lease agreement clauses about baking bread in the flat.",
 ]
+OUTLIER_IDS = {"72", "73", "74"}
 
 
 @pytest.fixture
@@ -131,30 +134,29 @@ def test_typed_worker_retains_unresolved_units_in_other(nmf_corpus, curated):
     assert isinstance(result, insights.TopicResult)
     assert len(result.units) == result.coverage.analysed_units == 75
     assert result.coverage.unusable_units == 0
-    assert result.coverage.unclassified_units == 2
-    assert {unit.ref.chat_id for unit in result.unclassified} == {"72", "74"}
+    assert result.coverage.unclassified_units == 3
+    assert {unit.ref.chat_id for unit in result.unclassified} == OUTLIER_IDS
     assert all(unit.ref.source_id == "test" for unit in result.units)
     for index, unit in enumerate(result.units):
         total = sum(weights[index] for weights in result.topic_weights.values())
-        assert total == pytest.approx(0 if unit.ref.chat_id in {"72", "74"} else 1)
+        assert total == pytest.approx(0 if unit.ref.chat_id in OUTLIER_IDS else 1)
     summary = result.other_summary()
-    assert summary.unassigned_units == summary.other_units == 2
+    assert summary.unassigned_units == summary.other_units == 3
     assert summary.unaccounted_units == summary.filtering.unusable_units == 0
-    assert summary.qualified_units == 73
+    assert summary.qualified_units == 72
     other = result.other_members(reason="unassigned")
-    assert {member.ref.chat_id for member in other.members} == {"72", "74"}
+    assert {member.ref.chat_id for member in other.members} == OUTLIER_IDS
     assert {member.first_message_id for member in other.members} == {
-        "message-72",
-        "message-74",
+        f"message-{chat_id}" for chat_id in OUTLIER_IDS
     }
     assert "nmf-zero-baseline-eps-v1" in result.provenance.algorithm
     assert any(
-        "Too little topic evidence to assign a theme to 2 turns." in text
+        "Too little topic evidence to assign a theme to 3 turns." in text
         for text in result.warnings
     )
     timeline = result.project_timeline()
     evidence = {i for phase in timeline.phases for i in phase.unit_indices}
-    assert {result.units[i].ref.chat_id for i in evidence}.isdisjoint({"72", "74"})
+    assert {result.units[i].ref.chat_id for i in evidence}.isdisjoint(OUTLIER_IDS)
     assert timeline.coverage.analysed_units == timeline.coverage.dated_units == 75
     assert len(timeline.activity) == 75
     restored = insights.TopicResult.model_validate_json(result.model_dump_json())
@@ -166,7 +168,7 @@ def test_typed_worker_retains_unresolved_units_in_other(nmf_corpus, curated):
 def test_public_sdk_applies_support_rule(nmf_corpus, analysis_session):
     with analysis_session(dataset=nmf_corpus) as session:
         result = session.topics(topic_count=4)
-    assert result.other_summary().unassigned_units == 2
+    assert result.other_summary().unassigned_units == 3
     assert len(result.units) == 75
 
 

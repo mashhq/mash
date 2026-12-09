@@ -10,7 +10,7 @@ from sklearn.manifold import TSNE
 
 from ..errors import AnalyticsError
 from .cluster_labels import keywords
-from .fit_common import provenance
+from .fit_common import STOP_WORDS_VERSION, provenance
 from .fit_common import vocabulary as vocabulary
 from .manifold import reduce
 from .models import (
@@ -169,7 +169,8 @@ def clusters(
         algorithm
         + ";"
         + projection_recipe
-        + "labels=grouped-tfidf-sublinear-unicode-1-2gram-20000-english-stopwords",
+        + "labels=grouped-tfidf-sublinear-unicode-1-2gram-20000-"
+        + f"{STOP_WORDS_VERSION}-stopwords",
     )
     details.embedding_recipe = batch.recipe
     details.embedding_model = batch.model
