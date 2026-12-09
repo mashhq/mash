@@ -44,9 +44,8 @@ async fn current(State(seen): State<Seen>, Json(request): Json<Value>) -> Json<V
     Json(json!({"source_revision":revision(), "sources":[]}))
 }
 
-fn options(action: analysis::Action) -> analysis::Options {
+fn options() -> analysis::Options {
     analysis::Options {
-        action,
         selection: analysis::Selection {
             start: Some("2026-11-01T00:00:00-04:00".into()),
             end: Some("2026-12-01T00:00:00-05:00".into()),
@@ -62,9 +61,7 @@ fn writeup() -> Box<reflection::Writeup> {
     serde_json::from_value(fixture["result"]["writeup"].clone()).unwrap()
 }
 
-async fn reflect(
-    request: analysis::Options,
-) -> (reflection::Reflection, Vec<(&'static str, Value)>) {
+async fn reflect(request: Request) -> (reflection::Reflection, Vec<(&'static str, Value)>) {
     let seen = Seen::default();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -81,29 +78,39 @@ async fn reflect(
         .route("/v1/analytics/revision", post(current))
         .with_state(seen.clone());
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    let answer = run(
-        &configuration,
-        Request::Analysis(analysis::Query {
-            nodes: Some(vec!["laptop".into()]),
-            request,
-        }),
-    )
-    .await
-    .unwrap();
+    let answer = run(&configuration, request).await.unwrap();
     server.abort();
-    let Response::Analysis(result) = answer else {
-        panic!("expected an analysis answer")
-    };
-    let analysis::Result::ReflectionResult(reflection) = *result else {
-        panic!("expected a reflection")
+    let reflection = match answer {
+        Response::Reflection(reflection) => *reflection,
+        Response::Analysis(result) => {
+            let analysis::Result::ReflectionResult(reflection) = *result else {
+                panic!("expected a reflection")
+            };
+            *reflection
+        }
+        _ => panic!("expected a reflection"),
     };
     let seen = seen.lock().unwrap().clone();
-    (*reflection, seen)
+    (reflection, seen)
+}
+
+fn read() -> Request {
+    Request::Analysis(analysis::Query {
+        nodes: Some(vec!["laptop".into()]),
+        request: options(),
+    })
+}
+
+fn save() -> Request {
+    Request::ReflectionSave(Box::new(reflection::Save {
+        nodes: Some(vec!["laptop".into()]),
+        writeup: writeup(),
+    }))
 }
 
 #[tokio::test]
 async fn reflection_reads_dialogue_and_interruptions_and_passes_them_on() {
-    let (reflection, seen) = reflect(options(analysis::Action::Reflection)).await;
+    let (reflection, seen) = reflect(read()).await;
     assert_eq!(reflection.writeup_state, reflection::WriteupState::Current);
     assert_eq!(reflection.context.numbers.prompts, 4);
     assert_eq!(reflection.writeup.unwrap().topics[0].share, Some(0.5));
@@ -126,53 +133,40 @@ async fn reflection_reads_dialogue_and_interruptions_and_passes_them_on() {
 }
 
 #[tokio::test]
-async fn saving_sends_the_writeup() {
-    let mut request = options(analysis::Action::ReflectionSave);
-    request.writeup = Some(writeup());
-    let (_, seen) = reflect(request).await;
+async fn saving_reads_the_writeups_period_and_sends_the_writeup() {
+    let (_, seen) = reflect(save()).await;
     let names: Vec<_> = seen.iter().map(|(name, _)| *name).collect();
     assert_eq!(names, ["source", "query", "runtime"]);
-    assert_eq!(seen[2].1["writeup"]["kind"], "reflection");
-    assert_eq!(seen[2].1["writeup"]["topics"].as_array().unwrap().len(), 3);
+    assert_eq!(seen[0].1["selection"]["start"], 1_793_505_600_000_i64);
+    assert_eq!(seen[0].1["nodes"], json!(["laptop"]));
+    let runtime = &seen[2].1;
+    assert_eq!(runtime["period"]["time_zone"], "America/New_York");
+    assert_eq!(runtime["writeup"]["kind"], "reflection");
+    assert_eq!(runtime["writeup"]["topics"].as_array().unwrap().len(), 3);
 }
 
 #[test]
 fn reflection_requests_name_what_they_lack() {
-    let mut missing_zone = options(analysis::Action::Reflection);
+    let mut missing_zone = options();
     missing_zone.time_zone = None;
     let error = analysis::validate(&missing_zone).unwrap_err();
     assert!(error.error.message.contains("time_zone"));
-    let save_without_writeup = options(analysis::Action::ReflectionSave);
-    assert!(
-        analysis::validate(&save_without_writeup)
-            .unwrap_err()
-            .error
-            .message
-            .contains("writeup")
-    );
-    let mut read_with_writeup = options(analysis::Action::Reflection);
-    read_with_writeup.writeup = Some(writeup());
-    assert!(analysis::validate(&read_with_writeup).is_err());
-    let mut topics = options(analysis::Action::Topics);
-    topics.writeup = None;
+    let mut topics = options();
+    topics.action = analysis::Action::Topics;
     assert!(analysis::validate(&topics).is_err());
+    // Saving is not an analysis action.
+    let saving = json!({"action": "reflection_save"});
+    assert!(serde_json::from_value::<analysis::Options>(saving).is_err());
 }
 
 #[test]
-fn reflection_types_refuse_unknown_fields_and_saving_writes() {
+fn reflection_types_refuse_unknown_fields_and_only_saving_writes() {
     let mut value: Value = serde_json::from_str(FIXTURE).unwrap();
     value["result"]["writeup"]["mood"] = json!("great");
     assert!(serde_json::from_value::<reflection::Reflection>(value["result"].clone()).is_err());
-    let read = crate::core::Operation::Analytics(Request::Analysis(analysis::Query {
-        nodes: None,
-        request: options(analysis::Action::Reflection),
-    }));
-    assert!(!read.writes());
-    let mut save = options(analysis::Action::ReflectionSave);
-    save.writeup = Some(writeup());
-    let save = crate::core::Operation::Analytics(Request::Analysis(analysis::Query {
-        nodes: None,
-        request: save,
-    }));
-    assert!(save.writes());
+    assert!(!crate::core::Operation::Analytics(read()).writes());
+    assert!(crate::core::Operation::Analytics(save()).writes());
+    let wire = serde_json::to_value(save()).unwrap();
+    assert_eq!(wire["operation"], "reflection_save");
+    assert_eq!(wire["writeup"]["kind"], "reflection");
 }

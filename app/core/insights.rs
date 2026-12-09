@@ -46,7 +46,7 @@ pub async fn run_with_models(
         Request::Analysis(query) => query.request.limits.timeout_ms,
         Request::Query(query) => query.limits.timeout_ms,
         Request::BuilderQuery(query) => query.request.limits.timeout_ms,
-        Request::Report { .. } => 120_000,
+        Request::Report { .. } | Request::ReflectionSave(_) => 120_000,
         _ => 30_000,
     };
     tokio::time::timeout(
@@ -122,6 +122,9 @@ async fn execute(
         Request::Report { nodes, request } => reports::run(configuration, models, nodes, request)
             .await
             .map(|report| Response::Report(Box::new(report))),
+        Request::ReflectionSave(request) => reflection::save(configuration, *request)
+            .await
+            .map(|reflection| Response::Reflection(Box::new(reflection))),
     }
 }
 

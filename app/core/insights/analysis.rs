@@ -149,10 +149,8 @@ pub(super) fn validate(options: &Options) -> std::result::Result<(), AppError> {
     if options.action.reflects() {
         return super::reflection::period(options).map(|_| ());
     }
-    if options.time_zone.is_some() || options.writeup.is_some() {
-        return Err(AppError::usage(
-            "time_zone and writeup apply only to reflection actions",
-        ));
+    if options.time_zone.is_some() {
+        return Err(AppError::usage("time_zone applies only to reflections"));
     }
     if let Some(timeline) = &options.timeline {
         timeline.validate(options.action)?;

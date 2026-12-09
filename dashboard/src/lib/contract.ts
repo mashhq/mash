@@ -783,7 +783,7 @@ export interface components {
             /** @description `GROUP/NODE`. */
             target: string;
         };
-        Action2: ("preview" | "prepare" | "topics" | "clusters") | "reflection" | "reflection_save";
+        Action2: ("preview" | "prepare" | "topics" | "clusters") | "reflection";
         /** @description What the person may choose to do; nothing here is applied by Mash. */
         Action3: {
             /** @constant */
@@ -2952,8 +2952,6 @@ export interface components {
             topic_count: components["schemas"]["GroupCount"];
             /** @default chat */
             unit: components["schemas"]["Unit2"];
-            /** @description `reflection_save` only: the writeup to check and keep. */
-            writeup?: components["schemas"]["Writeup"] | null;
         };
         Origin: {
             /** @constant */
@@ -3654,7 +3652,7 @@ export interface components {
             topic_weights: {
                 [key: string]: number[];
             };
-            topics: components["schemas"]["Topic2"][];
+            topics: components["schemas"]["Topic"][];
             /** @default [] */
             unclassified: components["schemas"]["Member2"][];
             unit: components["schemas"]["Unit2"];
@@ -4182,8 +4180,7 @@ export interface components {
         Speaker: "user" | "assistant";
         /** @enum {string} */
         Stage: "local-exact" | "shared-candidates" | "context" | "embed" | "rerank" | "fusion" | "local-metadata" | "shared-metadata" | "metadata-merge" | "local-candidates";
-        /** @enum {string} */
-        StaleReason: "history_changed" | "cited_history_removed";
+        StaleReason: "history_changed";
         /** @description Whether this dashboard has an assistant. */
         Status: {
             enabled: boolean;
@@ -4427,17 +4424,6 @@ export interface components {
             is_error?: boolean | null;
         };
         Topic: {
-            chats: components["schemas"]["ChatRef3"][];
-            description: string;
-            name: string;
-            /**
-             * Format: double
-             * @description Counted by Mash: the topic's chats as a fraction of the period's chats.
-             * @default null
-             */
-            share: number | null;
-        };
-        Topic2: {
             id: string;
             keywords: string[];
             label: string;
@@ -4458,6 +4444,17 @@ export interface components {
             terms: components["schemas"]["TopicTerm"][];
             /** Format: double */
             weighted_units?: number | null;
+        };
+        Topic2: {
+            chats: components["schemas"]["ChatRef3"][];
+            description: string;
+            name: string;
+            /**
+             * Format: double
+             * @description Counted by Mash: the topic's chats as a fraction of the period's chats.
+             * @default null
+             */
+            share: number | null;
         };
         /** @enum {string} */
         TopicAlgorithm: "nmf" | "lda" | "bertopic";
@@ -4606,7 +4603,7 @@ export interface components {
             summary: string;
             /** @default null */
             time_pattern: string | null;
-            topics: components["schemas"]["Topic"][];
+            topics: components["schemas"]["Topic2"][];
         };
         /** @enum {string} */
         WriteupKind: "reflection";

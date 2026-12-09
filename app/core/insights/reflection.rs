@@ -19,7 +19,7 @@ const MAX_INTERRUPTED_CHATS: u32 = 10_000;
 impl analysis::Action {
     /// Whether this action is a reflection, answered by its own runtime operation.
     pub const fn reflects(self) -> bool {
-        matches!(self, Self::Reflection | Self::ReflectionSave)
+        matches!(self, Self::Reflection)
     }
 }
 
@@ -40,29 +40,56 @@ impl analysis::Options {
             controls: analysis::Controls::default(),
             timeline: None,
             time_zone: None,
-            writeup: None,
         }
     }
 }
+
+/// The period's facts and its saved writeup, if any.
 pub(super) async fn run(
     configuration: &ResolvedConfig,
     query: analysis::Query,
 ) -> Result<Reflection, AppError> {
-    let options = query.request;
-    let period = period(&options)?;
+    let period = period(&query.request)?;
+    reflect(configuration, query.nodes, period, None).await
+}
+
+/// Check a writeup against its period's history and keep it.
+pub(super) async fn save(
+    configuration: &ResolvedConfig,
+    request: Save,
+) -> Result<Reflection, AppError> {
+    let period = request.writeup.period.clone();
+    reflect(configuration, request.nodes, period, Some(request.writeup)).await
+}
+
+async fn reflect(
+    configuration: &ResolvedConfig,
+    nodes: Option<Vec<String>>,
+    period: Period,
+    writeup: Option<Box<Writeup>>,
+) -> Result<Reflection, AppError> {
+    let options = analysis::Options {
+        selection: analysis::Selection {
+            start: Some(period.start.clone()),
+            end: Some(period.end.clone()),
+            ..analysis::Selection::default()
+        },
+        time_zone: Some(period.time_zone.clone()),
+        ..analysis::Options::reflection()
+    };
     let mut selection = analysis::selection(&options)?;
     selection.text = Some(analytics::Text::Dialogue);
-    let dataset = super::source(configuration, query.nodes.clone(), Some(selection)).await?;
+    let dataset = super::source(configuration, nodes.clone(), Some(selection)).await?;
     let expected = dataset.source_revision.clone();
-    let interruptions = interruptions(configuration, query.nodes.clone(), &period).await?;
+    let interruptions = interruptions(configuration, nodes.clone(), &period).await?;
     let answer: analysis::Result = runtime::invoke(
         configuration,
         ProcessRequest::Reflection {
             dataset,
             period,
-            nodes: query.nodes.clone(),
+            nodes,
             interruptions,
-            writeup: options.writeup,
+            writeup,
         },
         options.limits.timeout_ms,
     )
@@ -87,23 +114,14 @@ pub(super) async fn run(
 
 pub(super) fn period(options: &analysis::Options) -> Result<Period, AppError> {
     let selection = &options.selection;
-    let saving = options.action == analysis::Action::ReflectionSave;
-    match (
-        &selection.start,
-        &selection.end,
-        &options.time_zone,
-        options.writeup.is_some(),
-    ) {
-        (Some(start), Some(end), Some(time_zone), writeup) if writeup == saving => Ok(Period {
+    match (&selection.start, &selection.end, &options.time_zone) {
+        (Some(start), Some(end), Some(time_zone)) => Ok(Period {
             start: start.clone(),
             end: end.clone(),
             time_zone: time_zone.clone(),
         }),
-        _ if saving => Err(AppError::usage(
-            "reflection_save requires selection.start, selection.end, time_zone and writeup",
-        )),
         _ => Err(AppError::usage(
-            "reflection requires selection.start, selection.end and time_zone, and takes no writeup",
+            "reflection requires selection.start, selection.end and time_zone",
         )),
     }
 }

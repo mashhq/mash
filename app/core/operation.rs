@@ -56,10 +56,8 @@ impl Operation {
     pub fn writes(&self) -> bool {
         match self {
             Self::Analytics(super::insights::Request::Report { request, .. }) => request.writes(),
-            Self::Analytics(super::insights::Request::Analysis(query)) => {
-                query.request.action == super::insights::analysis::Action::ReflectionSave
-            }
-            Self::Index(_)
+            Self::Analytics(super::insights::Request::ReflectionSave(_))
+            | Self::Index(_)
             | Self::RecordMutation(_)
             | Self::ExtractRecords(_)
             | Self::Forget { .. }
