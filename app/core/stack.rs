@@ -21,9 +21,9 @@ mod progress;
 mod runtime;
 #[cfg(test)]
 pub(in crate::core) mod tests;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use files::SECRETS;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use files::VERSION_FILE;
 use files::{Prepared, SETTINGS, prepare, setting};
 pub(crate) use runtime::Runtime;
