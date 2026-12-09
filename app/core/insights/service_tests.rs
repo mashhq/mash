@@ -159,7 +159,7 @@ async fn analytics_service_without_a_runtime_says_how_to_get_one() {
     .await
     .unwrap_err();
     assert_eq!(error.error.kind, crate::ErrorKind::Configuration);
-    assert!(error.error.message.contains("insights service"));
+    assert!(error.error.message.contains("mash insights install"));
     assert!(error.error.message.contains("[analytics].executable"));
     server.abort();
 }

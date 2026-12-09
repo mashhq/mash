@@ -11,7 +11,9 @@ const COMPOSE: &str = include_str!("../../../../../deployment/compose/compose.ya
 const SERVER_TOML: &str = include_str!("../../../../../deployment/compose/server.toml");
 const INSIGHTS_IMAGE: &str = include_str!("../../../../../deployment/compose/insights.Dockerfile");
 
-const SETTINGS: &str = "MASH_RUNTIME=native\nMASH_POSTGRES_PASSWORD=writer-secret\nMASH_ANALYTICS_POSTGRES_PASSWORD=reader-secret\nMASH_QDRANT_KEY=search-secret\nMASH_NODE_TOKEN=machine-secret\nMASH_BIND_ADDRESS=127.0.0.1\nMASH_PORT=8787\nMASH_POSTGRES_PORT=5999\nMASH_QDRANT_PORT=6999\nMASH_QDRANT_GRPC_PORT=7999\nMASH_INSIGHTS_PORT=8999\nMASH_INSIGHTS_TOKEN=runtime-secret\n";
+/// A service with the Insights runtime on. `MASH_INSIGHTS_URL` is what a
+/// container service's settings hold then; the native service ignores it.
+const SETTINGS: &str = "MASH_RUNTIME=native\nMASH_POSTGRES_PASSWORD=writer-secret\nMASH_ANALYTICS_POSTGRES_PASSWORD=reader-secret\nMASH_QDRANT_KEY=search-secret\nMASH_NODE_TOKEN=machine-secret\nMASH_BIND_ADDRESS=127.0.0.1\nMASH_PORT=8787\nMASH_POSTGRES_PORT=5999\nMASH_QDRANT_PORT=6999\nMASH_QDRANT_GRPC_PORT=7999\nMASH_INSIGHTS_PORT=8999\nMASH_INSIGHTS_TOKEN=runtime-secret\nMASH_INSIGHTS_URL=http://insights:8790\n";
 
 /// Where a container reaches each of the others, and where the native
 /// service's programs listen instead: service names on the stack's network
@@ -49,6 +51,8 @@ fn environment(name: &str) -> BTreeMap<String, String> {
     let found: BTreeMap<String, String> = lines[start + 1..]
         .iter()
         .take_while(|line| line.starts_with("      "))
+        // A comment explains a variable; it is not one.
+        .filter(|line| !line.trim_start().starts_with('#'))
         .map(|line| {
             let (key, value) = line.trim().split_once(": ").expect("KEY: value");
             (key.to_owned(), value.trim_matches('\'').to_owned())
