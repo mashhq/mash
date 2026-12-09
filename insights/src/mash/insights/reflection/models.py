@@ -8,7 +8,7 @@ the field it concerns; these models fix the shape.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -58,6 +58,21 @@ class Period(Record):
     @property
     def zone(self) -> ZoneInfo:
         return ZoneInfo(self.time_zone)
+
+    def identity(self) -> tuple[str, str, str]:
+        """The period's instants in UTC and its zone, however its text is written.
+
+        ``2026-11-01T00:00:00+01:00`` and ``2026-10-31T23:00:00.000Z`` name
+        one start, so a writeup saved with one is found when asked with the other.
+        """
+        return (
+            parse_instant(self.start, "start").astimezone(UTC).isoformat(),
+            parse_instant(self.end, "end").astimezone(UTC).isoformat(),
+            self.time_zone,
+        )
+
+    def same_as(self, other: Period) -> bool:
+        return self.identity() == other.identity()
 
     def bounds_ms(self) -> tuple[int, int]:
         start = parse_instant(self.start, "start")

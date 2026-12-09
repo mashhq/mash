@@ -382,6 +382,23 @@ def test_saved_writeup_is_current_until_its_history_changes(month, tmp_path):
     assert len(list((tmp_path / "reflections").glob("*.json"))) == 1
 
 
+def test_a_saved_writeup_is_found_however_its_period_is_written(month, tmp_path):
+    save(month.dataset(), tmp_path, writeup())
+    utc = Period(
+        start="2026-11-01T04:00:00.000Z",
+        end="2026-12-01T05:00:00.000Z",
+        time_zone="America/New_York",
+    )
+    assert utc.same_as(PERIOD) and utc != PERIOD
+    found = execute(
+        ReflectionRequest(operation="reflection", dataset=month.dataset(), period=utc),
+        tmp_path,
+    )
+    assert found.writeup_state == "current"
+    other_zone = utc.model_copy(update={"time_zone": "Europe/Berlin"})
+    assert not other_zone.same_as(PERIOD)
+
+
 def test_a_forgotten_cited_chat_deletes_the_saved_writeup(month, tmp_path):
     save(month.dataset(), tmp_path, writeup())
     month.messages = [m for m in month.messages if m.chat_id != "web"]
