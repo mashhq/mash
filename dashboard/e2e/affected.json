@@ -107,6 +107,7 @@
     "frame.spec.ts": ["overview", "chat"],
     "highlight.spec.ts": ["chat"],
     "insights.spec.ts": ["insights"],
+    "reflection.spec.ts": ["insights"],
     "live.spec.ts": ["chat"],
     "mashy.spec.ts": ["overview", "chat", "assistant"],
     "navigation.spec.ts": [
