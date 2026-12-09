@@ -195,6 +195,10 @@ pub(super) const FILES: &[(&str, &str)] = &[
         include_str!("../../../../../insights/src/mash/insights/reflection/history.py"),
     ),
     (
+        "src/mash/insights/reflection/lineage.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/lineage.py"),
+    ),
+    (
         "src/mash/insights/reflection/models.py",
         include_str!("../../../../../insights/src/mash/insights/reflection/models.py"),
     ),
