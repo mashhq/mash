@@ -2,26 +2,34 @@
 //! directory created once with the pinned build, holding what the Compose
 //! stack's `postgres-init.sh` creates. It is prepared beside its final place
 //! and moved there whole, so a start that was interrupted begins again.
+use super::cluster::{Purpose, TOOL, Tools, psql_arguments};
 use super::layout::Layout;
 use super::release::{POSTGRES_MAJOR, POSTGRES_VERSION};
 use crate::AppError;
-use crate::platform::daemon::{self, Signal};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::time::Duration;
 
 /// Which `PostgreSQL` build created the data directory, kept inside it.
 pub(super) const BUILD_FILE: &str = "MASH_POSTGRES_BUILD";
 /// What the pinned build's tools say while the database is prepared.
 const LOG: &str = "prepare";
-const TOOL: Duration = Duration::from_mins(5);
-const READY: Duration = Duration::from_mins(1);
-const STOP: Duration = Duration::from_mins(1);
+
+/// How every data directory is created: owned by `mash`, with its password,
+/// and text ordered by code point, by `PostgreSQL` itself, so the order
+/// does not depend on this system's C library or ICU and cannot change
+/// under an index when either is upgraded.
+pub(super) const INITDB: [&str; 6] = [
+    "--username=mash",
+    "--auth=scram-sha-256",
+    "--encoding=UTF8",
+    "--locale-provider=builtin",
+    "--builtin-locale=C.UTF-8",
+    "--locale=C",
+];
 
 /// The database and the analytics reader, as `postgres-init.sh` makes them
 /// in the Compose stack. The reader's password comes from the environment.
-const SCHEMA: &str = "CREATE DATABASE mash;
+pub(super) const SCHEMA: &str = "CREATE DATABASE mash;
 \\connect mash
 \\getenv reader_password MASH_ANALYTICS_POSTGRES_PASSWORD
 CREATE ROLE mash_analytics_reader LOGIN PASSWORD :'reader_password'
@@ -54,68 +62,137 @@ pub(super) fn without_variables(command: &mut tokio::process::Command, prefixes:
     }
 }
 
-fn without_postgres_variables(command: &mut tokio::process::Command) {
-    without_variables(command, POSTGRES_VARIABLES);
+/// Written into a data directory that an upgrade kept beside the one it
+/// upgraded: it shares that one's files and must never be started again.
+pub(super) const KEPT_FILE: &str = "MASH_UPGRADED";
+
+/// What is in a data directory, as against the major version this release
+/// runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Found {
+    Missing,
+    Current,
+    /// An earlier major's, which an upgrade moves to this one in place.
+    Earlier {
+        major: u32,
+        build: String,
+    },
+    /// A newer major's, or one whose version cannot be read.
+    Other {
+        build: String,
+    },
+    /// An earlier major's directory that an upgrade with links left behind.
+    Kept {
+        build: String,
+    },
+}
+
+/// The build that created a data directory: its own record, or the major
+/// version `PostgreSQL` writes into every one.
+pub(super) fn build(directory: &Path) -> Option<String> {
+    let major = std::fs::read_to_string(directory.join("PG_VERSION")).ok()?;
+    let build =
+        std::fs::read_to_string(directory.join(BUILD_FILE)).unwrap_or_else(|_| major.clone());
+    Some(build.trim().to_owned())
+}
+
+/// The major version of a build such as `19.0.0`.
+pub(super) fn major(build: &str) -> Option<u32> {
+    build.split('.').next()?.parse().ok()
+}
+
+pub(super) fn found(directory: &Path, current: u32) -> Found {
+    let Some(build) = build(directory) else {
+        return Found::Missing;
+    };
+    let global = directory.join("global");
+    if directory.join(KEPT_FILE).exists()
+        || (!global.join("pg_control").exists() && global.join("pg_control.old").exists())
+    {
+        return Found::Kept { build };
+    }
+    match major(&build) {
+        Some(major) if major == current => Found::Current,
+        Some(major) if major < current => Found::Earlier { major, build },
+        _ => Found::Other { build },
+    }
+}
+
+/// The refusal for a data directory this release cannot start.
+pub(super) fn refusal(directory: &Path, found: &Found) -> AppError {
+    let place = directory.display();
+    match found {
+        Found::Kept { build } => AppError::configuration(format!(
+            "{place} holds the PostgreSQL {build} history database that an upgrade kept. It shares its files with the upgraded one, so it must never be started again, and Mash refuses to. Nothing was changed. Put the upgraded database back in its place, or restore the backup the upgrade made: https://getmash.io/upgrades/#restore-the-upgrades-backup"
+        )),
+        Found::Earlier { build, .. } | Found::Other { build } => AppError::configuration(format!(
+            "The history database in {place} was created by PostgreSQL {build}, and this Mash runs PostgreSQL {POSTGRES_MAJOR}, which cannot read it in place. Nothing was changed. With the Mash release that created it, run `mash export DIRECTORY`; then move that directory aside, run `mash services start` with this release and `mash import DIRECTORY`."
+        )),
+        Found::Missing | Found::Current => AppError::internal("no refusal for this database"),
+    }
 }
 
 /// Whether a prepared data directory is there. One that another major
-/// version of `PostgreSQL` created is refused: it cannot be read in place.
+/// version of `PostgreSQL` created is refused: an earlier one is upgraded
+/// before this is asked.
 pub(super) fn existing(layout: &Layout) -> Result<bool, AppError> {
     let directory = layout.postgres();
-    let Ok(major) = std::fs::read_to_string(directory.join("PG_VERSION")) else {
-        return Ok(false);
-    };
-    let build =
-        std::fs::read_to_string(directory.join(BUILD_FILE)).unwrap_or_else(|_| major.clone());
-    let found = build.trim().split('.').next().unwrap_or_default();
-    if found != POSTGRES_MAJOR {
-        return Err(AppError::configuration(format!(
-            "The history database in {} was created by PostgreSQL {}, and this Mash runs PostgreSQL {POSTGRES_MAJOR}, which cannot read it in place. Nothing was changed. With the Mash release that created it, run `mash export DIRECTORY`; then move that directory aside, run `mash services start` with this release and `mash import DIRECTORY`.",
-            directory.display(),
-            build.trim(),
-        )));
+    match found(&directory, current_major()) {
+        Found::Missing => Ok(false),
+        Found::Current => Ok(true),
+        other => Err(refusal(&directory, &other)),
     }
-    Ok(true)
+}
+
+/// The major version this release runs.
+pub(super) fn current_major() -> u32 {
+    major(POSTGRES_MAJOR).unwrap_or_default()
+}
+
+/// Create an empty data directory at `data` with `tools`'s `initdb`, with
+/// `password` for `mash` and `extra` arguments. The password reaches
+/// `initdb` through a private file under `root`, never its command line.
+pub(super) async fn initdb(
+    tools: &Tools<'_>,
+    root: &Path,
+    data: &Path,
+    password: &str,
+    extra: &[&str],
+) -> Result<(), AppError> {
+    let file = root.join("initdb.password");
+    crate::platform::write_private(&file, password, 0o600).map_err(AppError::io)?;
+    let mut arguments: Vec<OsString> = vec!["--pgdata".into(), data.into()];
+    arguments.extend(INITDB.iter().chain(extra).map(OsString::from));
+    let mut option: OsString = "--pwfile=".into();
+    option.push(&file);
+    arguments.push(option);
+    let created = tools.run("initdb", &arguments, &[], TOOL).await;
+    let _ = std::fs::remove_file(&file);
+    created
+}
+
+/// Run the psql `script` against the server at `port`, connected to the
+/// `postgres` database, with `environment`. The script goes through a
+/// private file under `root`.
+pub(super) async fn script(
+    tools: &Tools<'_>,
+    root: &Path,
+    port: u16,
+    text: &str,
+    environment: &[(&str, &str)],
+) -> Result<(), AppError> {
+    let file = root.join("schema.sql");
+    crate::platform::write_private(&file, text, 0o600).map_err(AppError::io)?;
+    let mut option: OsString = "--file=".into();
+    option.push(&file);
+    let mut arguments = psql_arguments(port, "postgres", &[]);
+    arguments.push(option);
+    let ran = tools.run("psql", &arguments, environment, TOOL).await;
+    let _ = std::fs::remove_file(&file);
+    ran
 }
 
 impl Database<'_> {
-    fn tool(&self, name: &str) -> PathBuf {
-        self.program.join("bin").join(name)
-    }
-
-    fn failed(&self, what: &str) -> AppError {
-        AppError::shared(format!(
-            "The history database was not prepared: {what}. What PostgreSQL said is in {}. Nothing else was changed; run the command again once the cause is put right.",
-            self.layout.log(LOG).display()
-        ))
-    }
-
-    /// Run one of the pinned tools to its end, its output kept in the log.
-    async fn run(
-        &self,
-        name: &str,
-        arguments: &[OsString],
-        environment: &[(&str, &str)],
-    ) -> Result<(), AppError> {
-        let mut command = tokio::process::Command::new(self.tool(name));
-        without_postgres_variables(&mut command);
-        let log = append(&self.layout.log(LOG))?;
-        let status = command
-            .args(arguments)
-            .envs(environment.iter().copied())
-            .stdin(Stdio::null())
-            .stdout(log.try_clone().map_err(AppError::io)?)
-            .stderr(log)
-            .kill_on_drop(true)
-            .status();
-        match tokio::time::timeout(TOOL, status).await {
-            Ok(Ok(status)) if status.success() => Ok(()),
-            Ok(Ok(_)) => Err(self.failed(&format!("`{name}` failed"))),
-            Ok(Err(error)) => Err(self.failed(&format!("`{name}` could not be run ({error})"))),
-            Err(_) => Err(self.failed(&format!("`{name}` did not finish"))),
-        }
-    }
-
     /// Create the data directory when there is none. Returns whether it did.
     pub(super) async fn prepare(&self) -> Result<bool, AppError> {
         if existing(self.layout)? {
@@ -125,32 +202,23 @@ impl Database<'_> {
         if staging.exists() {
             std::fs::remove_dir_all(&staging).map_err(AppError::io)?;
         }
-        // `initdb` reads the superuser's password from a file, never from
-        // its command line.
-        let password = self.layout.root.join("initdb.password");
-        crate::platform::write_private(&password, self.password, 0o600).map_err(AppError::io)?;
-        let mut arguments: Vec<OsString> = vec!["--pgdata".into(), staging.clone().into()];
-        arguments.extend(
-            [
-                "--username=mash",
-                "--auth=scram-sha-256",
-                "--encoding=UTF8",
-                // Text is ordered by code point, by PostgreSQL itself: the
-                // order does not depend on this system's C library or ICU,
-                // so it cannot change under an index when either is upgraded.
-                "--locale-provider=builtin",
-                "--builtin-locale=C.UTF-8",
-                "--locale=C",
-            ]
-            .map(OsString::from),
-        );
-        let mut file: OsString = "--pwfile=".into();
-        file.push(&password);
-        arguments.push(file);
-        let created = self.run("initdb", &arguments, &[]).await;
-        let _ = std::fs::remove_file(&password);
-        created?;
-        self.create_schema(&staging).await?;
+        let log = self.layout.log(LOG);
+        let tools = Tools {
+            program: &self.program,
+            log: &log,
+            purpose: Purpose::Prepare,
+        };
+        initdb(&tools, &self.layout.root, &staging, self.password, &[]).await?;
+        let server = tools.serve(&staging, self.port).await?;
+        let environment = [
+            ("PGPASSWORD", self.password),
+            ("MASH_ANALYTICS_POSTGRES_PASSWORD", self.reader_password),
+        ];
+        let made = script(&tools, &self.layout.root, self.port, SCHEMA, &environment).await;
+        // A fast shutdown, so everything created is on disk before the move.
+        let stopped = server.stop().await;
+        made?;
+        stopped?;
         let (build, target) = (staging.join(BUILD_FILE), self.layout.postgres());
         crate::blocking(move || {
             crate::platform::write_private(&build, &format!("{POSTGRES_VERSION}\n"), 0o600)
@@ -163,70 +231,6 @@ impl Database<'_> {
         })
         .await?;
         Ok(true)
-    }
-
-    /// Run the new database long enough to create what the server expects.
-    async fn create_schema(&self, data: &Path) -> Result<(), AppError> {
-        let port = self.port.to_string();
-        let mut command = tokio::process::Command::new(self.tool("postgres"));
-        without_postgres_variables(&mut command);
-        let log = append(&self.layout.log(LOG))?;
-        let mut server = command
-            .args(server_arguments(data, self.port))
-            .stdin(Stdio::null())
-            .stdout(log.try_clone().map_err(AppError::io)?)
-            .stderr(log)
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|error| self.failed(&format!("`postgres` could not be run ({error})")))?;
-        let made = async {
-            let address = ["--host=127.0.0.1".into(), format!("--port={port}").into()];
-            let began = std::time::Instant::now();
-            let mut ready = address.to_vec();
-            ready.push("--timeout=2".into());
-            while self.run("pg_isready", &ready, &[]).await.is_err() {
-                if began.elapsed() > READY || matches!(server.try_wait(), Ok(Some(_)) | Err(_)) {
-                    return Err(
-                        self.failed(&format!("PostgreSQL did not start on 127.0.0.1:{port}"))
-                    );
-                }
-                tokio::time::sleep(Duration::from_millis(200)).await;
-            }
-            let script = self.layout.root.join("schema.sql");
-            crate::platform::write_private(&script, SCHEMA, 0o600).map_err(AppError::io)?;
-            let mut arguments = address.to_vec();
-            arguments.extend(
-                [
-                    "--no-psqlrc",
-                    "--quiet",
-                    "--set=ON_ERROR_STOP=1",
-                    "--username=mash",
-                    "--dbname=postgres",
-                ]
-                .map(OsString::from),
-            );
-            let mut file: OsString = "--file=".into();
-            file.push(&script);
-            arguments.push(file);
-            let environment = [
-                ("PGPASSWORD", self.password),
-                ("MASH_ANALYTICS_POSTGRES_PASSWORD", self.reader_password),
-            ];
-            let ran = self.run("psql", &arguments, &environment).await;
-            let _ = std::fs::remove_file(&script);
-            ran
-        }
-        .await;
-        // A fast shutdown, so everything created is on disk before the move.
-        if let Some(process) = server.id() {
-            let _ = daemon::signal(process, Signal::Interrupt);
-        }
-        let stopped = tokio::time::timeout(STOP, server.wait()).await;
-        made?;
-        match stopped {
-            Ok(Ok(status)) if status.success() => Ok(()),
-            _ => Err(self.failed("PostgreSQL did not shut down cleanly")),
-        }
     }
 }
 

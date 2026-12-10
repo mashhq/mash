@@ -65,7 +65,16 @@ impl Program {
     /// The files an unpacked copy must have to be used.
     pub(super) const fn executables(self) -> &'static [&'static str] {
         match self {
-            Self::Postgres => &["bin/postgres", "bin/initdb", "bin/psql", "bin/pg_isready"],
+            // The last three upgrade a database an earlier major wrote.
+            Self::Postgres => &[
+                "bin/postgres",
+                "bin/initdb",
+                "bin/psql",
+                "bin/pg_isready",
+                "bin/pg_dump",
+                "bin/pg_restore",
+                "bin/pg_upgrade",
+            ],
             Self::Qdrant => &["qdrant"],
             Self::Uv => &["uv"],
         }

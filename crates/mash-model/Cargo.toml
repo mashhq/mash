@@ -32,9 +32,10 @@ testcontainers = { version = "0.28.0", default-features = false, features = ["bl
 tokio = { version = "1", features = ["rt", "sync", "macros", "time", "net", "process", "io-util"] }
 url = "2.5.8"
 
-# Signals and sessions for the processes of a service run without containers.
+# Signals and sessions for the processes of a service run without containers,
+# and the free space its database upgrade checks first.
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1.1", features = ["process"] }
+rustix = { version = "1.1", features = ["fs", "process"] }
 
 [lints.rust]
 unsafe_code = "forbid"

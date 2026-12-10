@@ -86,11 +86,14 @@ fn source(base: String, body: &[u8], size: u64, sha256: Option<&str>) -> Source 
     }
 }
 
-const POSTGRES_FILES: [(&str, &str); 4] = [
+const POSTGRES_FILES: [(&str, &str); 7] = [
     ("postgresql-19/bin/postgres", "#!/bin/sh\n"),
     ("postgresql-19/bin/initdb", "#!/bin/sh\n"),
     ("postgresql-19/bin/psql", "#!/bin/sh\n"),
     ("postgresql-19/bin/pg_isready", "#!/bin/sh\n"),
+    ("postgresql-19/bin/pg_dump", "#!/bin/sh\n"),
+    ("postgresql-19/bin/pg_restore", "#!/bin/sh\n"),
+    ("postgresql-19/bin/pg_upgrade", "#!/bin/sh\n"),
 ];
 
 fn entries(directory: &Path) -> Vec<String> {

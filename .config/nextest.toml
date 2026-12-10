@@ -48,6 +48,12 @@ slow-timeout = { period = "60s", terminate-after = 3 }
 filter = 'test(/^watch_flow::qdrant_watcher_/)'
 slow-timeout = { period = "60s", terminate-after = 3 }
 
+[[profile.default.overrides]]
+# Four real PostgreSQL 18 to 19 upgrades, each with its own database, backup
+# and checks, plus the two downloads on a first run. Ignored by default.
+filter = 'test(=core::stack::native::upgrade::tests::real::postgres_18_is_upgraded_to_19_in_place_and_survives_interruptions)'
+slow-timeout = { period = "60s", terminate-after = 10 }
+
 [profile.ci]
 fail-fast = false
 test-threads = "num-cpus"
