@@ -65,6 +65,11 @@ step, and never edit the file to make a failing test pass; see
 `docs/internal/raycast-contract.md`.
 The HTTP service has its own `mash-server` executable; keep its process
 arguments separate from the local CLI and share the typed server implementation.
+One protocol number versions the API between them: a service serves clients at
+its protocol and the one before, the service upgrades first, and within that
+window the API only grows (never rename, remove or retype, and never send a
+field an older client refuses). Raise the number only to branch on it; see
+"Protocol versions" in `docs/internal/shared-api.md`.
 Embedding uses the fastest engine available: Core ML inside Mash on Apple
 Silicon and DirectML inside Mash on a Windows GPU (the defaults there;
 DirectML falls back to the CPU before indexing starts when no usable GPU is

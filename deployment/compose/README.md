@@ -50,8 +50,10 @@ To verify the download first, compare it with the release's `SHA256SUMS`.
 
 To upgrade, unpack a newer bundle over the same directory and run
 `./install.sh` again. It keeps `.env` and every data volume, and moves the
-service to that release's images. Keep the `mash` command on each computer at
-the same release as the service. Back up first:
+service to that release's images. Upgrade the service before the `mash`
+command on each computer: computers a protocol version behind the service keep
+working, and one newer than the service is refused until the service catches
+up. Back up first:
 [back up and restore PostgreSQL](#back-up-and-restore-postgresql).
 An upgrade from 0.4.2 or earlier is different: it keeps `.env` and
 [starts a new, empty history database](#upgrade-from-04).
