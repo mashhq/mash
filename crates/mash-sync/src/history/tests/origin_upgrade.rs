@@ -310,9 +310,19 @@ async fn postgres_history_later_schema_than_this_build_is_refused_untouched() {
         .await
         .unwrap();
         let before = scratch.snapshot().await;
-        let error = HistoryStore::open(&scratch.url).await.err().unwrap();
-        assert_eq!(error.error.kind, crate::ErrorKind::SchemaIncompatible);
-        assert_eq!(scratch.snapshot().await, before);
+        // Twice: a refused start writes nothing a second start would meet.
+        for _ in 0..2 {
+            let error = HistoryStore::open(&scratch.url).await.err().unwrap();
+            assert_eq!(error.error.kind, crate::ErrorKind::SchemaIncompatible);
+            let message = &error.error.message;
+            assert!(
+                message.contains(&format!("schema {}", schema_version() + 1))
+                    && message.contains("newer Mash")
+                    && message.contains("left unchanged"),
+                "{message}"
+            );
+            assert_eq!(scratch.snapshot().await, before);
+        }
     })
     .await;
 }

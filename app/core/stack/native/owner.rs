@@ -151,6 +151,9 @@ async fn supervise(
         let began = Instant::now();
         let spawned = spawn(&launch, &once, &board.layout);
         once.clear();
+        // A database the server refuses to migrate stays refused: starting
+        // it again cannot help, and the server said what to do instead.
+        let mut refused = None;
         let error = match spawned {
             Err(error) => format!("could not be started: {error}"),
             Ok(mut process) => {
@@ -165,7 +168,14 @@ async fn supervise(
                 }
                 tokio::select! {
                     status = process.wait() => match status {
-                        Ok(status) => format!("exited ({status})"),
+                        Ok(status) => {
+                            refused = super::refusal::schema(
+                                child,
+                                status.code(),
+                                &board.layout.log(child.name()),
+                            );
+                            format!("exited ({status})")
+                        }
                         Err(error) => format!("could not be waited for: {error}"),
                     },
                     () = told(&mut stopping) => {
@@ -183,20 +193,17 @@ async fn supervise(
         if let Some(started) = started.take() {
             let _ = started.send(());
         }
-        let now = Instant::now();
-        if now.duration_since(began) > policy.window {
-            // It ran well for a while: this exit begins a new count.
-            exits.clear();
-            delay = policy.first_delay;
-        }
-        exits.push_back(now);
-        while exits
-            .front()
-            .is_some_and(|first| now.duration_since(*first) > policy.window)
-        {
-            exits.pop_front();
-        }
+        count_exit(&mut exits, &mut delay, began, policy);
         let log = board.layout.log(child.name());
+        if let Some(message) = refused {
+            let error = format!(
+                "refused the history database, so it is not started again. {message} Its output is in {}",
+                log.display()
+            );
+            give_up(&board, child, error);
+            told(&mut stopping).await;
+            return;
+        }
         if exits.len() >= policy.limit {
             let error = format!(
                 "{error}; it exited {} times within {} s, so it is not started again. Its output is in {}",
@@ -204,12 +211,7 @@ async fn supervise(
                 policy.window.as_secs(),
                 log.display()
             );
-            eprintln!("mash service: {} {error}", child.name());
-            board.update(child, |entry| {
-                entry.phase = Phase::Failed;
-                entry.pid = None;
-                entry.last_error = Some(error);
-            });
+            give_up(&board, child, error);
             told(&mut stopping).await;
             return;
         }
@@ -233,6 +235,34 @@ async fn supervise(
         }
         delay = (delay * 2).min(policy.longest_delay);
     }
+}
+
+/// Count an exit of a program started at `began` among those within the
+/// policy's window.
+fn count_exit(exits: &mut VecDeque<Instant>, delay: &mut Duration, began: Instant, policy: Policy) {
+    let now = Instant::now();
+    if now.duration_since(began) > policy.window {
+        // It ran well for a while: this exit begins a new count.
+        exits.clear();
+        *delay = policy.first_delay;
+    }
+    exits.push_back(now);
+    while exits
+        .front()
+        .is_some_and(|first| now.duration_since(*first) > policy.window)
+    {
+        exits.pop_front();
+    }
+}
+
+/// Record that `child` is not started again, and why.
+fn give_up(board: &Board, child: Child, error: String) {
+    eprintln!("mash service: {} {error}", child.name());
+    board.update(child, |entry| {
+        entry.phase = Phase::Failed;
+        entry.pid = None;
+        entry.last_error = Some(error);
+    });
 }
 
 fn answers(port: u16) -> bool {

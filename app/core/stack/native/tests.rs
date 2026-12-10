@@ -775,6 +775,42 @@ async fn a_program_that_keeps_exiting_is_given_up_on_and_the_rest_keep_running()
     );
 }
 
+/// A server that refuses the history database (one from before Mash 0.5, or
+/// from a newer Mash) is not started again, and what it said is recorded.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_refuses_the_history_database_is_not_started_again() {
+    let service = Service::new();
+    let attempts = service.root.path().join("attempts");
+    let refusal = serde_json::to_string(&AppError::schema(
+        "The history database was created by Mash 0.4 or earlier (schema 22) and was left unchanged.",
+    ))
+    .unwrap();
+    let plan = service.plan([
+        service.steady(Child::Postgres),
+        service.steady(Child::Qdrant),
+        format!(
+            "echo attempt >> '{}'\necho '{refusal}' >&2\nexit 7",
+            attempts.display()
+        ),
+    ]);
+    let (stop, owner) = run(plan, QUICK);
+    until("the server is given up on", || {
+        service.phase(Child::Server) == Some(Phase::Failed)
+    })
+    .await;
+    let state = State::read(&service.layout).unwrap();
+    let (child, error) = state.failure().unwrap();
+    assert_eq!(child, Child::Server);
+    assert!(error.contains("refused the history database"), "{error}");
+    assert!(error.contains("Mash 0.4 or earlier (schema 22)"), "{error}");
+    assert!(error.contains("server.log"), "{error}");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(lines(&attempts).len(), 1, "never started again");
+    assert_eq!(state.child(Child::Server).unwrap().restarts, 0);
+    stop.send(()).unwrap();
+    owner.await.unwrap().unwrap();
+}
+
 /// An owner that was killed leaves its programs running. The next owner
 /// stops a recorded one whose port still answers before starting its own.
 #[tokio::test(flavor = "multi_thread")]

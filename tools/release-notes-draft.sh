@@ -57,7 +57,9 @@ cat <<NOTES
      Rewrite each section in plain language: what changed for the person using
      Mash, most noticeable first, with a bold lead sentence per theme. Drop
      what nobody would notice, name any schema upgrade or "upgrade every
-     machine together" step, then delete these comments. -->
+     machine together" step, say when the first `mash index` afterwards
+     rereads every chat (an interpretation change), then delete these
+     comments. -->
 Mash searches the chats your coding agents already saved (Claude Code, Codex, GitHub Copilot, Cursor, OpenCode and Antigravity) on every machine you use, so you can find the message behind a decision and pick up work in another agent. It is open source and self-hosted: indexing and search stay on your machine and need no account. [Try the demo](https://getmash.io/demo/) · [Quick start](https://github.com/$repo#quick-start) · [Docs](https://getmash.io/guides/)
 
 ## What's new in $version
@@ -75,6 +77,7 @@ cat <<NOTES
 - **The app:** [download it for macOS, Windows or Linux](https://getmash.io/downloads/). The Mac app is signed and notarized.
 - **Homebrew:** \`brew install mashhq/tap/mash\`
 - **Everything else:** see [install methods](https://getmash.io/install-methods/) and [upgrading](https://getmash.io/upgrades/).
+- **Upgrading from 0.4 or earlier:** Mash 0.5 is a required stop. From 0.5 on, every release upgrades the history database in place; earlier releases move once, as [the upgrade path](https://getmash.io/upgrades/#upgrade-path) describes.
 
 **Full Changelog**: https://github.com/$repo/compare/$previous...v$version
 NOTES

@@ -11,6 +11,30 @@ service state before changing binaries or database versions.
   memory crosses only through a backup you make before upgrading.
 - **Already on 0.5?** Follow the steps below.
 
+## Upgrade path
+
+Mash 0.5 is a required stop. From 0.5 on, every release upgrades an
+installation in place: the service migrates its history database when it
+starts and keeps your history, saved memory and search data. You can skip
+releases after 0.5. Earlier releases move to 0.5 or later once, their own way:
+
+| From | Move with |
+| --- | --- |
+| 0.4 | [Upgrade from Mash 0.4](#upgrade-from-mash-04): a new, empty history database that you index again, with saved memory carried in a backup made with 0.4 |
+| 0.3 or earlier | [Upgrade from Mash 0.3](#upgrade-from-mash-03): convert the old index and import it |
+
+A service never changes a history database it cannot upgrade in place. It
+stops at startup, leaves the database as it was, and names the versions
+involved: a database from Mash 0.4 or earlier needs the move above, and one
+that a newer Mash has already upgraded needs that release or a newer one,
+because Mash never downgrades a database. For a service on this computer
+without containers, `mash services start`, `mash status` and `mash doctor`
+repeat what it said; in containers, `docker compose logs mash` shows it.
+
+Some upgrades also change how Mash reads your agents' history, and the first
+`mash index` afterwards reads every chat again.
+[After an upgrade that rereads history](#after-an-upgrade-that-rereads-history)
+
 ## Upgrade an existing installation
 
 1. Stop client watchers and let active indexing finish. Close connected agents
@@ -117,9 +141,9 @@ for the checks above.
 
 `mash --version-info` and `mash-server --version-info` report
 `postgres_schema`. A newer service upgrades a database it supports in place
-when it starts; an older service then refuses to write to it. An unsupported
-newer schema requires a compatible service binary. Preserve the database and
-use the version that wrote it or the documented upgrade path for that release.
+when it starts; an older service then refuses to start on it and leaves it
+unchanged. Preserve the database and use the release that wrote it or a newer
+one; see the [upgrade path](#upgrade-path).
 
 Schema 24 records who wrote each message, so analytics can count prompts apart
 from text your agents add on your side of a chat. The first `mash index` after
@@ -409,7 +433,7 @@ unless you changed it; `docker volume ls` shows them.
 
 The 0.5 server refuses a database that 0.4 created and leaves it unchanged:
 it stops at startup saying the history database was created by Mash 0.4 or
-earlier, which this release does not read. Create a new, empty database on
+earlier, and that it upgrades databases in place only from Mash 0.5 on. Create a new, empty database on
 PostgreSQL 19 and point the server at it. It needs no extension, only the
 [analytics reader login](../deployment/compose/README.md#build-from-source)
 that the stack's `postgres-init.sh` creates. Then index again, or import a

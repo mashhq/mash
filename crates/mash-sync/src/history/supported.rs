@@ -1,15 +1,36 @@
-//! History databases from before this schema. Releases through 0.4 built
-//! theirs in 22 steps on `TimescaleDB`. This release creates its schema in one
-//! step on stock `PostgreSQL` and reads no earlier one: such a database is
-//! left exactly as it is, and its history moves through a portable archive.
+//! The history databases this build migrates in place: those Mash 0.5 or a
+//! later release created, from schema 23 up to this build's own. Releases
+//! through 0.4 built theirs in 22 steps on `TimescaleDB`, and 0.5 started over
+//! in one step on stock `PostgreSQL`, so 0.5 is the required stop on the
+//! upgrade path. A database from before it, or one a newer Mash has already
+//! migrated past this build, is refused before anything is applied to it and
+//! left exactly as it is.
 use super::{AppError, PgPool, database};
 
-/// The first schema this build's migrations contain.
+/// The first schema this build's migrations contain: Mash 0.5's.
 const FIRST: i64 = 23;
-const GUIDANCE: &str = "history database was created by Mash 0.4 or earlier, which this release does not read, and it was left unchanged. Start this release with a new, empty database and index again; to carry saved notes and forgotten chats across, export with the earlier release and import here. See https://getmash.io/upgrades/#upgrade-from-mash-04";
+/// Where the upgrade guide explains the required stop.
+const GUIDE: &str = "https://getmash.io/upgrades/#upgrade-path";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// What to do with a database from Mash 0.4 or earlier, whose newest
+/// recorded schema is `found`.
+fn earlier(found: i64) -> String {
+    format!(
+        "The history database was created by Mash 0.4 or earlier (schema {found}) and was left unchanged. Mash {VERSION} upgrades history databases in place only from Mash 0.5 (schema {FIRST}) on: 0.5 is the required stop, and it does not read a 0.4 database either. Export the history with Mash 0.4 (`mash export DIRECTORY`), point this service at a new, empty database, then on each computer run `mash import DIRECTORY` before `mash index`. See {GUIDE}"
+    )
+}
+
+/// What to do with a database a newer Mash has migrated to schema `found`.
+fn later(found: i64) -> String {
+    format!(
+        "The history database is at schema {found}, which a newer Mash wrote, and was left unchanged. Mash {VERSION} reads schemas {FIRST} to {}. Install the Mash release that last started this service, or a newer one, and start the service again. See {GUIDE}",
+        super::schema_version()
+    )
+}
 
 /// Refuse a database whose migration ledger records a schema older than this
-/// build's first, before anything is applied to it.
+/// build's first or newer than its last, before anything is applied to it.
 pub(super) async fn refuse(pool: &PgPool) -> Result<(), AppError> {
     let recorded: bool =
         sqlx::query_scalar("SELECT pg_catalog.to_regclass('public._sqlx_migrations') IS NOT NULL")
@@ -19,16 +40,20 @@ pub(super) async fn refuse(pool: &PgPool) -> Result<(), AppError> {
     if !recorded {
         return Ok(());
     }
-    let earlier: bool =
-        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM public._sqlx_migrations WHERE version<$1)")
-            .bind(FIRST)
-            .fetch_one(pool)
-            .await
-            .map_err(database)?;
-    if earlier {
-        return Err(AppError::schema(GUIDANCE));
+    let (earliest, latest): (Option<i64>, Option<i64>) = sqlx::query_as(
+        "SELECT max(version) FILTER(WHERE version<$1),max(version) FROM public._sqlx_migrations",
+    )
+    .bind(FIRST)
+    .fetch_one(pool)
+    .await
+    .map_err(database)?;
+    if let Some(found) = earliest {
+        return Err(AppError::schema(earlier(found)));
     }
-    Ok(())
+    match latest {
+        Some(found) if found > super::schema_version() => Err(AppError::schema(later(found))),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -42,7 +67,33 @@ mod tests {
             .map(|migration| migration.version)
             .min();
         assert_eq!(oldest, Some(FIRST));
-        assert!(GUIDANCE.contains("left unchanged"));
+    }
+
+    #[test]
+    fn refusals_name_the_versions_the_required_stop_and_what_to_run() {
+        let message = earlier(22);
+        for expected in [
+            "Mash 0.4 or earlier (schema 22)",
+            "left unchanged",
+            "Mash 0.5 (schema 23)",
+            "required stop",
+            "mash export DIRECTORY",
+            "mash import DIRECTORY",
+            GUIDE,
+        ] {
+            assert!(message.contains(expected), "{expected}: {message}");
+        }
+        let newer = super::super::schema_version() + 1;
+        let message = later(newer);
+        for expected in [
+            format!("schema {newer}"),
+            "left unchanged".to_owned(),
+            format!("schemas {FIRST} to {}", super::super::schema_version()),
+            format!("Mash {VERSION}"),
+            GUIDE.to_owned(),
+        ] {
+            assert!(message.contains(&expected), "{expected}: {message}");
+        }
     }
 
     use crate::ErrorKind;
@@ -98,7 +149,7 @@ mod tests {
         let (url, admin) = urls();
         // A database at the last earlier schema, one that stopped part way
         // there, and one whose ledger also holds this build's schema.
-        for versions in [&[22_i64][..], &[1, 2, 3], &[22, 23]] {
+        for (versions, found) in [(&[22_i64][..], 22), (&[1, 2, 3], 3), (&[22, 23], 22)] {
             Scratch::run("mash_earlier", &url, &admin, async |scratch| {
                 earlier_database(scratch, versions).await;
                 let before = (scratch.snapshot().await, kept(scratch).await);
@@ -106,7 +157,7 @@ mod tests {
                 for _ in 0..2 {
                     let error = HistoryStore::open(&scratch.url).await.err().unwrap();
                     assert_eq!(error.error.kind, ErrorKind::SchemaIncompatible);
-                    assert_eq!(error.error.message, GUIDANCE);
+                    assert_eq!(error.error.message, earlier(found));
                     assert_eq!((scratch.snapshot().await, kept(scratch).await), before);
                 }
                 assert_eq!(

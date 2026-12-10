@@ -9,9 +9,9 @@ mod archive;
 mod catalog;
 mod coverage;
 pub use catalog::SearchFact;
-mod earlier;
 mod forget;
 mod head;
+mod supported;
 pub use head::{Head, node_identity, now, token};
 mod ingestion;
 mod reading;
@@ -177,7 +177,7 @@ impl HistoryStore {
         let options = connection_options(url)?;
         starting::accepting(&options, starting::LIMIT).await?;
         let pool = connect(options).await?;
-        earlier::refuse(&pool).await?;
+        supported::refuse(&pool).await?;
         migrate(&pool, &MIGRATIONS).await?;
         Ok(Self {
             pool,
