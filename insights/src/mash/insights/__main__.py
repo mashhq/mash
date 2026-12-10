@@ -18,10 +18,16 @@ from .chart import Chart
 from .errors import AnalyticsError
 from .models import Error, Failure
 from .protocol import ChartRequest, ProcessRequest
-from .reflection.models import ReflectionFactsRequest, ReflectionRequest
+from .reflection.models import (
+    ReflectionFactsRequest,
+    ReflectionForgetRequest,
+    ReflectionForgetResult,
+    ReflectionRequest,
+)
 from .reflection.service import cached as cached_reflection
 from .reflection.service import execute as run_reflection
 from .reports.models import ReportInspectRequest, ReportRequest
+from .reports.reflections import forget as forget_reflections
 from .reports.service import execute as execute_report
 from .reports.service import inspect as inspect_report
 from .schema import describe_schema
@@ -45,6 +51,15 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
             "ok": True,
             "result": None if kept is None else kept.model_dump(mode="json"),
         }
+    if isinstance(request, ReflectionForgetRequest):
+        # Without saved report storage there is nothing kept to remove.
+        removed = (
+            0
+            if reports_dir is None
+            else forget_reflections(reports_dir, set(request.chat_ids))
+        )
+        result = ReflectionForgetResult(removed=removed)
+        return {"ok": True, "result": result.model_dump(mode="json")}
     if isinstance(request, (ReportRequest, ReportInspectRequest)):
         if reports_dir is None:
             raise AnalyticsError(

@@ -3,16 +3,19 @@
 A writeup is kept beside the group's saved reports, one file per machine
 selection and period, and replaced when a new one is saved. It is served as
 current while the period's history is unchanged and as stale once it grows or
-changes. It keeps the period's chats: when one of them, or a cited message, has
-been forgotten, the writeup is deleted when next read, so nothing written from
-forgotten history lingers here.
+changes. It keeps the period's chats: forgetting one of them deletes the
+writeup at once (``forget``, which Mash asks for after the forget commits), and
+a writeup that still names a forgotten chat or cited message, saved while the
+forget ran or left by a runtime that was not reachable, is deleted when next
+read, so nothing written from forgotten history lingers here.
 
 Beside it, ``<key>.facts.json`` keeps the period's facts with the fingerprint
 Mash's service computed for the period's history when they were measured, so a
 period whose history is unchanged is served without reading it again. It is
-replaced whenever the facts are measured again, and like the writeup it holds
-forgotten history only until the period is next read: forgetting changes the
-fingerprint, so the copy is measured again rather than served.
+replaced whenever the facts are measured again. Forgetting any chat deletes
+every facts copy at once, since they are only a cache. A copy saved afterwards
+from a read begun before the forget carries the old fingerprint, so its period
+is measured again rather than served when next read.
 """
 
 from __future__ import annotations
@@ -188,3 +191,42 @@ class ReflectionStore:
         with self.lock:
             self._path(nodes, period).unlink(missing_ok=True)
             sync_directory(self.directory)
+
+
+def forget(reports_directory: str | Path, chat_ids: set[str]) -> int:
+    """Delete every copy that may hold one of ``chat_ids``; return how many.
+
+    A writeup goes when its saved chats name one of them, or when it cannot be
+    read to tell. Facts copies (``*.facts.json``) all go: they only spare a
+    read, and the next one measures them again. A directory that does not
+    exist holds nothing and is not created.
+    """
+    directory = Path(reports_directory) / "reflections"
+    if not directory.is_dir():
+        return 0
+    removed = 0
+    with FileLock(directory / ".lock", timeout=10, mode=0o600):
+        # A save writes its temporary file under this lock, so any left now
+        # was left by an interrupted save and may hold the forgotten text.
+        for leftover in directory.glob(".report-*"):
+            leftover.unlink(missing_ok=True)
+        for path in directory.glob("*.json"):
+            if path.name.endswith(FACTS_SUFFIX) or _names(path, chat_ids):
+                path.unlink(missing_ok=True)
+                removed += 1
+        if removed:
+            sync_directory(directory)
+    return removed
+
+
+def _names(path: Path, chat_ids: set[str]) -> bool:
+    """Whether the writeup at ``path`` names a chat, or cannot be read to tell."""
+    try:
+        if path.is_symlink():
+            return True
+        with path.open("rb") as handle:
+            raw = handle.read(MAX_REFLECTION_BYTES + 1)
+        saved = SavedReflection.model_validate_json(raw)
+    except (OSError, ValidationError):
+        return True
+    return any(chat.chat_id in chat_ids for chat in saved.chats)
