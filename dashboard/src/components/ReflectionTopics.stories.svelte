@@ -12,6 +12,11 @@ const facts = contextFacts(reflectionCurrent.context);
 const topics = reflectionCurrent.writeup
   ? topicsOf(reflectionCurrent.context, reflectionCurrent.writeup)
   : null;
+// A month spread over twelve repositories, most of them under one percent.
+const spread = [0.34, 0.22, 0.14, 0.1, 0.07, 0.05, 0.03, 0.02, 0.01, 0.008, 0.006, 0.006].map(
+  (share, index) => ({ name: `demo/project-${index + 1}`, share }),
+);
+const many = { ...facts, repositories: spread };
 const { Story } = defineMeta({
   title: "Blocks/ReflectionTopics",
   component: ReflectionTopics,
@@ -25,6 +30,7 @@ const { Story } = defineMeta({
   <Cases width={640}>
     <Case label="written: topics with share and repository"><ReflectionTopics {topics} {facts} /></Case>
     <Case label="not written: repositories"><ReflectionTopics topics={null} {facts} /></Case>
+    <Case label="not written: twelve repositories, six shown and Other"><ReflectionTopics topics={null} facts={many} /></Case>
     <Case label="by agent and machine open"><ReflectionTopics topics={null} facts={reflectionSqlFacts} breakdown /></Case>
     <Case label="no chats"><ReflectionTopics topics={null} facts={{ ...reflectionSqlFacts, repositories: [], agents: [], machines: [] }} /></Case>
   </Cases>
