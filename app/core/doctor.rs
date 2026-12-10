@@ -193,15 +193,22 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
                     .repair("mash index")
                 });
             }
+            findings.extend(rereads(&status.rereads));
             if status.history.is_some() && !status.ready {
-                findings.push(
-                    Finding::found(
-                        Check::Search,
-                        State::Problem,
-                        "The service has not made search current for every machine.",
-                    )
-                    .repair("Inspect the Mash service's search readiness and logs."),
+                let finding = Finding::found(
+                    Check::Search,
+                    State::Problem,
+                    "The service has not made search current for every machine.",
                 );
+                findings.push(match status.rereads.first() {
+                    // Search waits for history an earlier release read.
+                    Some(reread) => finding
+                        .cause(
+                            "History an earlier release of Mash read has not been read again yet.",
+                        )
+                        .repair(reread.command.clone()),
+                    None => finding.repair("Inspect the Mash service's search readiness and logs."),
+                });
             }
         }
         Err(error) => findings.push(
@@ -240,6 +247,20 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
         );
     }
     Response::new(findings)
+}
+
+/// A machine's history that an upgrade asks to be read again, with what to
+/// run and where.
+fn rereads(rereads: &[super::inspection::Reread]) -> impl Iterator<Item = Finding> + '_ {
+    rereads.iter().map(|reread| {
+        Finding::found(Check::History, State::Warning, reread.summary.clone())
+            .cause("This release reads agents' history differently from the release that read these sources.")
+            .repair(if reread.here {
+                reread.command.clone()
+            } else {
+                format!("{} on {}", reread.command, reread.node_id)
+            })
+    })
 }
 
 /// What there is to say about a service without containers on this

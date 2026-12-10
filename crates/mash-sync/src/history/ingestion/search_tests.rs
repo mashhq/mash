@@ -309,6 +309,11 @@ async fn postgres_empty_scan_and_retained_source_versions_control_view_readiness
             .unwrap();
     }
     assert!(store.views_current(&identity).await.unwrap());
+    // Every source was read by this build: nothing to read again.
+    assert_eq!(
+        store.freshness(&identity).await.unwrap().nodes[0].reread,
+        None
+    );
     // Operator imports can retain a source whose interpreter is unknown.
     // Replaying the search index must never certify that source as current.
     sqlx::query("UPDATE mash.source_contributions SET interpretation_version=0 WHERE group_id=$1")
@@ -345,6 +350,14 @@ async fn postgres_empty_scan_and_retained_source_versions_control_view_readiness
     );
     assert!(!freshness.nodes[0].lexical_current);
     assert!(!freshness.nodes[0].views_current);
+    // Status and doctor name the sources an earlier reading left.
+    assert_eq!(
+        freshness.nodes[0].reread,
+        Some(crate::shared::Reread {
+            sources: 1,
+            total: 1
+        })
+    );
     assert!(
         views
             .node_views(&identity)

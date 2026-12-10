@@ -54,7 +54,19 @@ pub(in crate::core) async fn status(
         Some(scope) => Some(crate::core::coverage::server(configuration, scope).await?),
         None => None,
     };
+    let rereads = history.as_ref().map_or_else(Vec::new, |history| {
+        super::reread::advice(
+            configuration
+                .shared
+                .as_ref()
+                .map(|shared| shared.node_id.as_str()),
+            configuration.since_days.is_some(),
+            history,
+            uploads.as_ref(),
+        )
+    });
     Ok(StatusResponse {
+        rereads,
         installation: crate::core::installation::summary(&configuration.connected_agents),
         ready,
         server,

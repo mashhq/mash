@@ -3009,6 +3009,11 @@ export interface components {
             /** Format: int64 */
             messages: number;
             node_id: string;
+            /**
+             * @description Absent when every source was read by this release's rules, or when
+             *     the service is older and does not say.
+             */
+            reread?: components["schemas"]["Reread"] | null;
             /** Format: int64 */
             revision: number;
             silver_revision?: components["schemas"]["IdentityState"] | null;
@@ -3810,6 +3815,46 @@ export interface components {
             token_env: string;
             url: string;
         };
+        /**
+         * @description A machine's sources whose stored history an earlier release's reading
+         *     rules produced. Its coverage stays unverified until `mash index` reads
+         *     them again with this release's rules.
+         */
+        Reread: {
+            /**
+             * Format: uint64
+             * @description Sources read by an earlier release.
+             */
+            sources: number;
+            /**
+             * Format: uint64
+             * @description Every source the machine has contributed.
+             */
+            total: number;
+        };
+        /** @description One machine whose history an earlier release read. */
+        Reread2: {
+            /** @description What to run, on that machine. */
+            command: string;
+            /**
+             * @description Whether it is this computer's history; another machine's is read
+             *     again on that machine.
+             */
+            here: boolean;
+            node_id: string;
+            /**
+             * Format: uint64
+             * @description Sources read by an earlier release.
+             */
+            sources: number;
+            /** @description The same in a sentence a person reads. */
+            summary: string;
+            /**
+             * Format: uint64
+             * @description Every source the machine has contributed.
+             */
+            total: number;
+        };
         Result: {
             coverage: components["schemas"]["Coverage2"];
             /** Format: uint64 */
@@ -4475,6 +4520,12 @@ export interface components {
             pending_commands: number;
             /** Format: uint64 */
             pending_sources: number;
+            /**
+             * Format: uint64
+             * @description Sources this computer last read with an earlier release's rules,
+             *     which its next `mash index` reads again whatever their age.
+             */
+            reread_sources: number;
         };
         Status3: {
             available: boolean;
@@ -4486,6 +4537,8 @@ export interface components {
             history?: components["schemas"]["Freshness"] | null;
             installation: components["schemas"]["Summary"];
             ready: boolean;
+            /** @description Machines whose history an upgrade asks to be read again. */
+            rereads?: components["schemas"]["Reread2"][];
             server?: components["schemas"]["ServerConnection"] | null;
             upload_error?: string | null;
             uploads?: components["schemas"]["Status2"] | null;

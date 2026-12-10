@@ -26,6 +26,8 @@ pub struct Member<'a> {
     pub artifacts: Option<&'a crate::views::readiness::Artifacts>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_silver: Option<&'a crate::silver::certificate::Certificate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reread: Option<&'a super::Reread>,
 }
 
 impl Freshness {
@@ -48,6 +50,7 @@ impl Freshness {
                     views_current: node.views_current,
                     artifacts: node.artifacts.as_ref(),
                     source_silver: node.source_silver.as_ref(),
+                    reread: node.reread.as_ref(),
                 })
                 .collect(),
         }

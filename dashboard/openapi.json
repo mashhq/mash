@@ -7499,6 +7499,17 @@
           "node_id": {
             "type": "string"
           },
+          "reread": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reread"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent when every source was read by this release's rules, or when\nthe service is older and does not say."
+          },
           "revision": {
             "format": "int64",
             "type": "integer"
@@ -10049,6 +10060,69 @@
           }
         ]
       },
+      "Reread": {
+        "description": "A machine's sources whose stored history an earlier release's reading\nrules produced. Its coverage stays unverified until `mash index` reads\nthem again with this release's rules.",
+        "properties": {
+          "sources": {
+            "description": "Sources read by an earlier release.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "description": "Every source the machine has contributed.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sources",
+          "total"
+        ],
+        "type": "object"
+      },
+      "Reread2": {
+        "description": "One machine whose history an earlier release read.",
+        "properties": {
+          "command": {
+            "description": "What to run, on that machine.",
+            "type": "string"
+          },
+          "here": {
+            "description": "Whether it is this computer's history; another machine's is read\nagain on that machine.",
+            "type": "boolean"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "sources": {
+            "description": "Sources read by an earlier release.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "summary": {
+            "description": "The same in a sentence a person reads.",
+            "type": "string"
+          },
+          "total": {
+            "description": "Every source the machine has contributed.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_id",
+          "sources",
+          "total",
+          "here",
+          "command",
+          "summary"
+        ],
+        "type": "object"
+      },
       "Result": {
         "oneOf": [
           {
@@ -12261,13 +12335,20 @@
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
+          },
+          "reread_sources": {
+            "description": "Sources this computer last read with an earlier release's rules,\nwhich its next `mash index` reads again whatever their age.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "pending_commands",
           "pending_sources",
           "acknowledged",
-          "history_revision"
+          "history_revision",
+          "reread_sources"
         ],
         "type": "object"
       },
@@ -12317,6 +12398,13 @@
           },
           "ready": {
             "type": "boolean"
+          },
+          "rereads": {
+            "description": "Machines whose history an upgrade asks to be read again.",
+            "items": {
+              "$ref": "#/components/schemas/Reread2"
+            },
+            "type": "array"
           },
           "server": {
             "anyOf": [

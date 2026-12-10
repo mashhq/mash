@@ -141,6 +141,7 @@ const tiles = $derived([
   <p class="ov-sum">{summary}<ScopeNote scoped={catalogue.data} /></p>
 </div>
 {#if status.data && !status.data.configuration.loaded}<p class="card tight warn" style:display="flex" style:gap="10px" style:align-items="flex-start"><Icon icon={WarningIcon} size={17} style="flex:none;margin-top:2px" state="strong" /><span>Mash is not set up on this machine yet. <a class="a" href="#/setup">Set it up here</a>: choose which agent histories to index and connect your agents.</span></p>{/if}
+{#each status.data?.rereads ?? [] as reread (reread.summary)}<p class="card tight warn" role="status" style:display="flex" style:gap="10px" style:align-items="flex-start"><Icon icon={WarningIcon} size={17} style="flex:none;margin-top:2px" state="strong" /><span>{reread.summary}</span></p>{/each}
 <QueryError title="Couldn’t load chats" query={catalogue} />
 {#if latest && catalogue.data}
   <OverviewResume chat={latest} local={onThisMachine(latest, localNode)} />

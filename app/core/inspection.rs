@@ -2,7 +2,9 @@
 use super::{ViewResponse, required_shared};
 use crate::{AppError, config::ResolvedConfig, shared};
 
+mod reread;
 mod status;
+pub use reread::Reread;
 pub(super) use status::status;
 
 pub(super) fn source_node(

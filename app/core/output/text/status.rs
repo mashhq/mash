@@ -67,6 +67,9 @@ pub(super) fn status(out: &mut String, value: &Status<'_>) -> Result<(), serde_j
     if let Some(history) = &value.history {
         freshness(out, history)?;
     }
+    for reread in value.rereads {
+        warning(out, "history needs reading again", Some(&reread.summary));
+    }
     if let Some(report) = value.coverage {
         coverage(out, report)?;
     }

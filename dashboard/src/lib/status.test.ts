@@ -65,4 +65,19 @@ describe("status", () => {
     const empty = parseStatus({ ...body, history: { nodes: [] } });
     expect(empty.chats).toBe(0);
   });
+
+  it("names history an upgrade asks to be read again, and nothing otherwise", () => {
+    expect(parseStatus(body).rereads).toEqual([]);
+    const reread = {
+      node_id: "xenia",
+      sources: 3,
+      total: 10,
+      here: true,
+      command: "mash index",
+      summary: "3 of 10 sources on this computer were read by an earlier release of Mash.",
+    };
+    expect(parseStatus({ ...body, rereads: [reread] }).rereads).toEqual([
+      { here: true, command: "mash index", summary: reread.summary },
+    ]);
+  });
 });

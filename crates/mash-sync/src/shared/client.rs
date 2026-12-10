@@ -36,12 +36,14 @@ impl Admission {
 // consume those slots, and queued readers do not buffer response bodies.
 static ADMISSION: Admission = Admission::new(8, 1);
 
-/// What a 503 answer says: the service is starting or stopping, or its
-/// mutation capacity, wait queue or database connections are taken.
-const BUSY: &str = "Mash service is unavailable or its mutation capacity is busy; inspect `mash status` activity for the active node, phase and progress before retrying";
+/// What the service's own retryable 503 says: its mutation capacity, wait
+/// queue or database connections are taken.
+const BUSY: &str = "Mash service mutation capacity is busy; inspect `mash status` activity for the active node, phase and progress before retrying";
+/// What any other 503 says, such as a proxy's for a service that is down.
+const UNAVAILABLE: &str = "Mash service is unavailable or its mutation capacity is busy; inspect `mash status` activity for the active node, phase and progress before retrying";
 
-/// Whether the service answered that it is busy. Only an upload that the
-/// service resolves from its receipt may be resent on this answer.
+/// Whether the service itself answered that it is busy. Only an upload that
+/// the service resolves from its receipt is resent on this answer.
 pub(super) fn busy(error: &AppError) -> bool {
     error.error.kind == crate::ErrorKind::SharedIndex && error.error.message == BUSY
 }
@@ -290,7 +292,7 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
             let query = matches!(endpoint, Endpoint::Query);
             if (search || query)
                 && status == reqwest::StatusCode::BAD_REQUEST
-                && let Some(error) = recognized
+                && let Some(error) = recognized.guidance
             {
                 return Err(error);
             }
@@ -316,7 +318,8 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
                     "Mash service revision or node identity conflict; retry indexing or choose a new node_id"
                 }
                 400 | 413 | 422 => "Mash service rejected invalid or oversized data",
-                503 => BUSY,
+                503 if recognized.busy => BUSY,
+                503 => UNAVAILABLE,
                 _ => "Mash service is unavailable; retry later",
             };
             let mut error = AppError::shared(message);

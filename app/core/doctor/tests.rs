@@ -66,3 +66,34 @@ fn a_stopped_service_started_here_is_repaired_with_mash_start() {
     assert_eq!(repair(None, None), "mash init");
     assert_eq!(repair(None, Some(local.api_url.as_str())), "mash init");
 }
+
+#[test]
+fn history_an_earlier_release_read_is_a_warning_naming_the_command_and_machine() {
+    let reread = |here: bool, command: &str| crate::core::inspection::Reread {
+        node_id: if here { "laptop" } else { "desktop" }.into(),
+        sources: 3,
+        total: 10,
+        here,
+        command: command.into(),
+        summary: "3 of 10 sources were read by an earlier release of Mash.".into(),
+    };
+    let findings: Vec<Finding> = rereads(&[
+        reread(true, "mash index --all-history"),
+        reread(false, "mash index"),
+    ])
+    .collect();
+    assert_eq!(findings.len(), 2);
+    for finding in &findings {
+        assert_eq!(
+            (finding.check, finding.state),
+            (Check::History, State::Warning)
+        );
+        assert!(finding.summary.contains("3 of 10 sources"));
+        assert!(finding.cause.as_deref().unwrap().contains("differently"));
+    }
+    assert_eq!(
+        findings[0].repair.as_deref(),
+        Some("mash index --all-history")
+    );
+    assert_eq!(findings[1].repair.as_deref(), Some("mash index on desktop"));
+}

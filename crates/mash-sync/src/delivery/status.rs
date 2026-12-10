@@ -9,6 +9,9 @@ pub struct Status {
     pub pending_sources: u64,
     pub acknowledged: u64,
     pub history_revision: u64,
+    /// Sources this computer last read with an earlier release's rules,
+    /// which its next `mash index` reads again whatever their age.
+    pub reread_sources: u64,
 }
 
 /// Read the durable machine identity without taking writer admission or
@@ -51,6 +54,13 @@ pub fn inspect(directory: &Path) -> Result<Option<Status>, AppError> {
             pending_sources: 0,
             acknowledged: state.acknowledged,
             history_revision: state.history_revision,
+            reread_sources: state
+                .checkpoints
+                .values()
+                .filter(|stamp| {
+                    stamp.interpretation_version != mash_silver::certificate::INTERPRETATION_VERSION
+                })
+                .count() as u64,
         };
         for job_path in durable::directories(directory).map_err(AppError::io)? {
             if !job_path

@@ -113,6 +113,9 @@ pub struct StatusResponse {
     pub(in crate::core) coverage: Option<crate::core::coverage::Report>,
     pub(in crate::core) watcher: Option<crate::watch::Service>,
     pub(in crate::core) configuration: ConfigurationStatus,
+    /// Machines whose history an upgrade asks to be read again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(in crate::core) rereads: Vec<crate::core::inspection::Reread>,
 }
 
 pub type ForgetResponse = shared::protocol::ForgetResult;

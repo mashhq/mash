@@ -89,6 +89,17 @@ pub struct Freshness {
     pub nodes: Vec<NodeFreshness>,
 }
 
+/// A machine's sources whose stored history an earlier release's reading
+/// rules produced. Its coverage stays unverified until `mash index` reads
+/// them again with this release's rules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+pub struct Reread {
+    /// Sources read by an earlier release.
+    pub sources: u64,
+    /// Every source the machine has contributed.
+    pub total: u64,
+}
+
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct NodeFreshness {
     /// None means the service did not report artifact publication states.
@@ -107,6 +118,10 @@ pub struct NodeFreshness {
     /// Retained source-node certificate, not the server-owned canonical revision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_silver: Option<crate::silver::certificate::Certificate>,
+    /// Absent when every source was read by this release's rules, or when
+    /// the service is older and does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reread: Option<Reread>,
     pub node_id: String,
     /// The durable upload identity that owns this machine's history.
     pub instance: String,

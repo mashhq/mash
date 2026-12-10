@@ -3,15 +3,35 @@ use crate::{AppError, ErrorKind};
 
 const MAX_BYTES: usize = 16 * 1024;
 
-pub(super) async fn recognize(
-    response: &mut reqwest::Response,
-) -> Result<Option<AppError>, AppError> {
+/// What a failed response said that this client acts on.
+#[derive(Default)]
+pub(super) struct Recognized {
+    /// Content-free guidance rebuilt locally from a recognized error.
+    pub(super) guidance: Option<AppError>,
+    /// The Mash service itself answered 503 with a retryable error of its
+    /// own: its mutation capacity, wait queue or database connections were
+    /// taken. A bare 503, such as a proxy's for a service that is down, is
+    /// not this. It decides only whether to wait, never what was committed.
+    pub(super) busy: bool,
+}
+
+pub(super) async fn recognize(response: &mut reqwest::Response) -> Result<Recognized, AppError> {
     if response.status().is_success() || response.status() == reqwest::StatusCode::UNAUTHORIZED {
-        return Ok(None);
+        return Ok(Recognized::default());
     }
-    match read(response).await {
+    let unavailable = response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE;
+    let Some(error) = read(response).await else {
+        return Ok(Recognized::default());
+    };
+    let busy = unavailable
+        && error.error.retryable
+        && matches!(
+            error.error.kind,
+            ErrorKind::SharedIndex | ErrorKind::Database
+        );
+    match guidance(&error) {
         Some(error) if error.error.kind == ErrorKind::SchemaIncompatible => Err(error),
-        other => Ok(other),
+        guidance => Ok(Recognized { guidance, busy }),
     }
 }
 
@@ -23,7 +43,10 @@ async fn read(response: &mut reqwest::Response) -> Option<AppError> {
         }
         bytes.extend_from_slice(&chunk);
     }
-    let error: AppError = serde_json::from_slice(&bytes).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn guidance(error: &AppError) -> Option<AppError> {
     if error.error.kind == ErrorKind::SchemaIncompatible {
         return Some(AppError::new(
             5,

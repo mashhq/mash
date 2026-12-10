@@ -13,6 +13,15 @@ struct Server {
     applied: usize,
 }
 
+/// What the service answers when its mutation capacity is taken.
+fn busy() -> (StatusCode, String) {
+    let error = AppError::shared("Mash service mutation capacity is busy; retry later");
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        serde_json::to_string(&error).unwrap(),
+    )
+}
+
 async fn receive(
     State(state): State<Arc<Mutex<Server>>>,
     axum::Json(upload): axum::Json<Upload>,
@@ -20,7 +29,7 @@ async fn receive(
     let mut state = state.lock().unwrap();
     if state.busy > 0 {
         state.busy -= 1;
-        return (StatusCode::SERVICE_UNAVAILABLE, String::new());
+        return busy();
     }
     // Receipt replay: a sequence already received changes nothing again.
     if !state
@@ -45,7 +54,7 @@ async fn receive(
     };
     state.received.push(upload);
     if std::mem::take(&mut state.lose_ack) {
-        return (StatusCode::SERVICE_UNAVAILABLE, String::new());
+        return busy();
     }
     (StatusCode::OK, serde_json::to_string(&receipt).unwrap())
 }
@@ -272,6 +281,37 @@ async fn a_refused_upload_is_not_resent() {
         panic!("a refused upload ends the pass");
     };
     assert!(!error.error.retryable);
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    server.abort();
+}
+
+#[tokio::test]
+async fn a_bare_unavailable_answer_is_not_taken_for_a_busy_service() {
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = calls.clone();
+    let app = Router::new().route(
+        "/v1/ingestion",
+        post(move || {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            async { (StatusCode::SERVICE_UNAVAILABLE, String::new()) }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let config = SharedConfig {
+        group_id: "group".into(),
+        node_id: "machine".into(),
+        api_url: format!("http://{address}"),
+        token_env: "MASH_TEST_API_TOKEN".into(),
+        publication_redaction: crate::redaction::Policy::ON,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let Err(error) = drain_with(&config, finish_scan(dir.path()), BRIEF).await else {
+        panic!("a service that is down ends the pass");
+    };
+    assert!(error.error.retryable);
+    assert!(error.error.message.contains("is unavailable"));
     assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
     server.abort();
 }
