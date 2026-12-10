@@ -337,6 +337,8 @@ struct Status<'a> {
     upload_error: Option<&'a str>,
     coverage: Option<&'a super::coverage::Report>,
     watcher: Option<&'a crate::watch::Service>,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    rereads: &'a [super::inspection::Reread],
 }
 
 impl<'a> From<&'a StatusResponse> for Status<'a> {
@@ -353,6 +355,7 @@ impl<'a> From<&'a StatusResponse> for Status<'a> {
             upload_error: value.upload_error.as_deref(),
             coverage: value.coverage.as_ref(),
             watcher: value.watcher.as_ref(),
+            rereads: &value.rereads,
         }
     }
 }

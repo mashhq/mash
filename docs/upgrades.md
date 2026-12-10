@@ -150,7 +150,8 @@ from text your agents add on your side of a chat. The first `mash index` after
 the upgrade reads every agent history once more and replaces each chat, which
 takes about as long as the first index did; message identities, saved memory
 and search results are kept. Until it finishes, `mash status` reports the
-history as outdated and Insights counts automated messages as prompts.
+history as [needing a reread](#after-an-upgrade-that-rereads-history) and
+Insights counts automated messages as prompts.
 
 Schema 25 records how each chat began: opened by you in an agent's own app,
 or started headless by a script or another agent (`codex exec`, a Claude Code
@@ -176,6 +177,30 @@ tested PostgreSQL image by digest. Mash 0.4 used TimescaleDB as well, and
 [Upgrade from Mash 0.4](#upgrade-from-mash-04). Follow the
 [Compose maintenance notes](../deployment/compose/README.md#data-and-maintenance)
 when changing an existing deployment.
+
+### After an upgrade that rereads history
+
+Some releases change how Mash reads your agents' history, as schemas 24 and
+25 did. Every chat read by the earlier release is then read again, and until
+that is done search is not ready and `mash status` and `mash doctor` say how
+many sources wait and what to run. The dashboard's overview says the same.
+
+```text
+Warning — history needs reading again: 1519 of 1519 sources on this computer were read by an earlier release of Mash, so search is not ready until they are read again. Run `mash index`; it takes about as long as the first index did.
+```
+
+Plain `mash index` does the reread: it reads again every source this computer
+last read with an earlier release, including those older than your indexing
+range. It shows each agent's progress as sources done of found, time elapsed
+and an estimate from the rate so far. A rerun picks up where an interrupted
+one stopped. While the service is busy with other machines' uploads, it
+waits, for up to 30 minutes, and shows `shared-waiting`, instead of failing.
+
+An imported history needs `mash index --all-history` once: this computer did
+not read those sources itself, so a plain run reads only those within your
+indexing range. `mash status` names that command when it applies. A history
+indexed on another computer is read again by running `mash index` there, with
+the upgraded Mash.
 
 <span id="upgrade-a-shared-index"></span>
 

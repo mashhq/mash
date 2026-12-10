@@ -186,8 +186,8 @@ in `delivery/tests.rs` checks the discard, the absent status and that a
 queue of the current generation is kept.
 
 `drain` in `shared/client/ingestion.rs` resends the front command when the
-service answers 503 (busy: mutation capacity, its wait queue, or a database
-lock or connection not free in time), pausing with bounded doubling and
+service answers busy (its own retryable 503: mutation capacity, its wait
+queue, or a database connection not free in time), pausing with bounded doubling and
 giving up after a total deadline, instead of ending the pass. This adds no
 model action: a busy answer before `Apply` is a `Crash` that loses the
 in-flight request, one that hides a committed `Apply` is a `Crash` that loses

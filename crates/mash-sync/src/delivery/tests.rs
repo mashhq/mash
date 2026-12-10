@@ -290,3 +290,32 @@ fn a_queue_about_an_earlier_history_database_is_replaced_when_opened() {
     );
     assert!(status::inspect(&queue).unwrap().is_some());
 }
+
+#[test]
+fn delivery_status_counts_sources_an_earlier_release_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
+    for key in ["a", "b", "c"] {
+        let mut checkpoint = checkpoint();
+        checkpoint.source.key = key.repeat(64);
+        queue
+            .enqueue(
+                [Ok(Command::ObserveSource {
+                    scan: "scan".into(),
+                    source: checkpoint.source.clone(),
+                    stamp: checkpoint.stamp.clone(),
+                })],
+                Some(checkpoint),
+            )
+            .unwrap();
+        let upload = queue.front().unwrap().unwrap();
+        queue.acknowledge(&receipt(&upload)).unwrap();
+    }
+    assert_eq!(inspect(dir.path()).unwrap().unwrap().reread_sources, 0);
+    // As an upgrade leaves them: two read by the earlier release's rules.
+    for stamp in queue.state.checkpoints.values_mut().take(2) {
+        stamp.interpretation_version -= 1;
+    }
+    write(&dir.path().join("state.json"), &queue.state).unwrap();
+    assert_eq!(inspect(dir.path()).unwrap().unwrap().reread_sources, 2);
+}

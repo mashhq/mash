@@ -38,8 +38,9 @@ impl Patience {
 }
 
 /// Send the front command, waiting while the service answers that it is busy
-/// (503: its mutation capacity or wait queue is full, or a database lock or
-/// connection was not free in time). Resending is safe because the command
+/// (its own retryable 503: its mutation capacity or wait queue is full, or a
+/// database connection was not free in time). A bare 503, such as a proxy's
+/// for a service that is down, ends the pass as before. Resending is safe because the command
 /// is immutable and durably queued, and the service commits each command's
 /// effect, delivery sequence and digest-bound receipt in one transaction:
 /// either nothing was committed and the resend applies it once, or it was

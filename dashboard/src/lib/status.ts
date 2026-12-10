@@ -19,6 +19,12 @@ export interface Status {
     readonly meaningReady: boolean;
   }[];
   readonly uploads: Answer<"/api/status">["uploads"];
+  /** Machines whose history an upgrade asks to be read again, this one first. */
+  readonly rereads: readonly {
+    readonly here: boolean;
+    readonly summary: string;
+    readonly command: string;
+  }[];
   readonly uploadError: string | null;
   readonly watching: boolean;
   readonly configuration: {
@@ -50,6 +56,7 @@ export function parseStatus(body: Answer<"/api/status">): Status {
     messages: history ? machines.reduce((sum, machine) => sum + machine.messages, 0) : null,
     machines,
     uploads: body.uploads,
+    rereads: (body.rereads ?? []).map(({ here, summary, command }) => ({ here, summary, command })),
     uploadError: body.upload_error ?? null,
     watching: body.watcher?.running === true,
     configuration: {

@@ -323,6 +323,7 @@ impl Store {
                 views_current,
                 silver_revision: head.silver_revision.clone(),
                 source_silver: head.source_silver.clone(),
+                reread: self.history.reread(&node).await?,
                 node_id,
                 instance: self
                     .history

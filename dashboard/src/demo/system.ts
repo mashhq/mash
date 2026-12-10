@@ -47,7 +47,13 @@ export function status(): Answer<"/api/status"> {
         };
       }),
     },
-    uploads: { pending_commands: 0, pending_sources: 0, acknowledged: 12, history_revision: 12 },
+    uploads: {
+      pending_commands: 0,
+      pending_sources: 0,
+      acknowledged: 12,
+      history_revision: 12,
+      reread_sources: 0,
+    },
     upload_error: null,
     coverage: null,
     watcher: { definition: "/home/sam/.config/systemd/user/mash-watch.service", running: true },

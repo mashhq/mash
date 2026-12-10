@@ -53,6 +53,28 @@ impl HistoryStore {
             .map_err(database)
     }
 
+    /// The machine's sources an earlier release read, when there are any.
+    pub async fn reread(
+        &self,
+        identity: &Identity,
+    ) -> Result<Option<crate::shared::Reread>, AppError> {
+        let (sources, total): (i64, i64) = sqlx::query_as(
+            "SELECT count(*) FILTER(WHERE interpretation_version<>$3),count(*)
+             FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2",
+        )
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(i64::from(mash_silver::certificate::INTERPRETATION_VERSION))
+        .fetch_one(&self.pool)
+        .await
+        .map_err(database)?;
+        let count = |value| {
+            u64::try_from(value).map_err(|_| AppError::database_data("invalid source count"))
+        };
+        let (sources, total) = (count(sources)?, count(total)?);
+        Ok((sources > 0).then_some(crate::shared::Reread { sources, total }))
+    }
+
     pub async fn counts(&self, identity: &Identity) -> Result<Counts, AppError> {
         let (chats, messages, searchable, users): (i64, i64, i64, i64) = sqlx::query_as(
             "SELECT (SELECT count(*) FROM mash.chats WHERE group_id=$1 AND node_id=$2),
