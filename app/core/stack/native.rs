@@ -12,6 +12,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 mod children;
+mod cluster;
 mod database;
 mod entry;
 mod insights;
@@ -25,6 +26,7 @@ mod search;
 mod state;
 #[cfg(test)]
 mod tests;
+mod upgrade;
 
 pub use entry::entry;
 pub(super) use insights::{install as insights_install, uninstall as insights_uninstall};
@@ -229,6 +231,40 @@ async fn rebuild_runtime(
     }
 }
 
+/// Step 3: upgrade the history database when an earlier major version of
+/// `PostgreSQL` wrote it, or create it when there is none. Returns the
+/// upgrade, which ends once the server answers on the upgraded database.
+async fn history_database(
+    database: &database::Database<'_>,
+    display: &mut Display<std::io::Stderr>,
+    began: Instant,
+) -> Result<Option<upgrade::Upgrade>, AppError> {
+    display.doing(3, "Preparing the history database");
+    let job = upgrade::Job {
+        layout: database.layout,
+        program: database.program.clone(),
+        build: release::POSTGRES_VERSION,
+        port: database.port,
+        password: database.password,
+        reader_password: database.reader_password,
+        hooks: upgrade::Hooks::default(),
+    };
+    let mut progress =
+        |what: &str| display.doing(3, &format!("Upgrading the history database: {what}"));
+    let upgraded = job.run(&mut progress).await?;
+    let created = database.prepare().await?;
+    display.did(
+        3,
+        match (&upgraded, created) {
+            (Some(_), _) => "Upgraded the history database",
+            (None, true) => "Created the history database",
+            (None, false) => "The history database is in place",
+        },
+        began.elapsed(),
+    );
+    Ok(upgraded)
+}
+
 /// Set the service up if it is not, bring it to this release, and start it.
 /// Returns what kind of start it was and the settings as written.
 pub(super) async fn start(
@@ -270,7 +306,10 @@ pub(super) async fn start(
     // left running; any other is stopped first, and a new one started in
     // its place, which also tries again a program the old one gave up on
     // and runs the Insights runtime if that was installed meanwhile.
-    let current = launch::running(&layout)
+    // An upgrade of the history database a stopped start left unfinished
+    // is finished first, with the owner stopped.
+    let current = !upgrade::pending(&layout)
+        && launch::running(&layout)
         && State::read(&layout).is_some_and(|state| {
             state.version == version && state.ports == ports && state.failure().is_none()
         })
@@ -283,32 +322,23 @@ pub(super) async fn start(
     } else {
         State::read(&layout).map(|state| state.pid)
     };
-    display.doing(3, "Preparing the history database");
     let secret = |name: &str| {
         setting(&settings, name)
             .ok_or_else(|| AppError::internal(format!("the service settings hold no {name}")))
     };
-    let created = database::Database {
+    let database = database::Database {
         layout: &layout,
         program: layout.programs().join(Program::Postgres.directory()),
         port: ports.postgres,
         password: secret("MASH_POSTGRES_PASSWORD")?,
         reader_password: secret("MASH_ANALYTICS_POSTGRES_PASSWORD")?,
     };
-    let created = if current {
-        false
+    let upgraded = if current {
+        display.did(3, "The history database is in place", began.elapsed());
+        None
     } else {
-        created.prepare().await?
+        history_database(&database, &mut display, began).await?
     };
-    display.did(
-        3,
-        if created {
-            "Created the history database"
-        } else {
-            "The history database is in place"
-        },
-        began.elapsed(),
-    );
     let without_runtime = if rebuild {
         rebuild_runtime(host, &layout, &mut display, steps, began).await
     } else {
@@ -328,6 +358,9 @@ pub(super) async fn start(
     answer(host, &layout, secret(TOKEN)?, again, earlier).await?;
     display.did(steps, "The server answers", began.elapsed());
     display.finish(true, began.elapsed());
+    if let Some(upgrade) = upgraded {
+        eprintln!("{}", upgrade::told(&upgrade.finish(&layout, true)?));
+    }
     if let Some(why) = without_runtime {
         eprintln!(
             "The service runs without the Mash Insights runtime, which could not be rebuilt for this release. {why}\nRun `mash insights install` to install it again."

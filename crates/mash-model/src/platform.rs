@@ -104,6 +104,23 @@ pub fn sync_directory(path: &Path) -> io::Result<()> {
     }
 }
 
+/// The bytes this user may still write on the filesystem that holds `path`.
+pub fn available_space(path: &Path) -> io::Result<u64> {
+    #[cfg(unix)]
+    {
+        let stat = rustix::fs::statvfs(path)?;
+        Ok(stat.f_bavail.saturating_mul(stat.f_frsize))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "free space is read on Unix only",
+        ))
+    }
+}
+
 /// Flush a file's contents to disk. Windows flushes only through a handle
 /// opened for writing; the file's bytes are not changed.
 pub fn sync_file(path: &Path) -> io::Result<()> {
