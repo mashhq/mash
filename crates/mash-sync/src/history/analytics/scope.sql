@@ -37,7 +37,7 @@ WITH mash_query_nodes AS MATERIALIZED (
       AND ($2->'selection'->>'end' IS NULL OR partition_key<($2->'selection'->>'end')::bigint)
       AND (($2->'selection'->>'start' IS NULL AND $2->'selection'->>'end' IS NULL) OR created_at_ms IS NOT NULL)
 ), mash_query_data_messages AS NOT MATERIALIZED (
-    SELECT source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node_id AS node,origin
+    SELECT source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node_id AS node,origin,content_fingerprint
     FROM mash_query_selected_messages
 ), mash_query_data_chats AS NOT MATERIALIZED (
     SELECT c.source_id,c.id,c.agent,c.title,c.project,c.repository,c.started_at,c.updated_at,c.is_subagent,c.node_id AS node,c.started,c.started_via

@@ -6,13 +6,13 @@ use super::super::*;
 use super::scratch::Scratch;
 use mash_model::chat_start::{ChatStart, StartMode};
 
-fn urls() -> (String, String) {
+pub(super) fn urls() -> (String, String) {
     let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
     let admin = std::env::var("MASH_TEST_POSTGRES_ADMIN_URL").unwrap_or_else(|_| url.clone());
     (url, admin)
 }
 
-fn code(error: &sqlx::Error) -> Option<String> {
+pub(super) fn code(error: &sqlx::Error) -> Option<String> {
     error
         .as_database_error()
         .and_then(sqlx::error::DatabaseError::code)
@@ -20,7 +20,7 @@ fn code(error: &sqlx::Error) -> Option<String> {
 }
 
 /// An owner's pool that advertises `schema`, as that build's writers do.
-async fn writer(scratch: &Scratch, schema: i64) -> PgPool {
+pub(super) async fn writer(scratch: &Scratch, schema: i64) -> PgPool {
     PgPoolOptions::new()
         .max_connections(1)
         .after_connect(move |connection, _| {
@@ -83,7 +83,7 @@ async fn history(scratch: &Scratch) -> serde_json::Value {
     .unwrap()
 }
 
-async fn ledger(scratch: &Scratch) -> Vec<(i64, bool)> {
+pub(super) async fn ledger(scratch: &Scratch) -> Vec<(i64, bool)> {
     sqlx::query_as("SELECT version,success FROM public._sqlx_migrations ORDER BY version")
         .fetch_all(&scratch.administrator)
         .await
@@ -109,7 +109,10 @@ async fn postgres_history_schema_25_upgrades_24_in_place_and_keeps_history() {
         assert_eq!(ledger(scratch).await, [(23, true), (24, true)]);
 
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(ledger(scratch).await, [(23, true), (24, true), (25, true)]);
+        assert_eq!(
+            ledger(scratch).await,
+            [(23, true), (24, true), (25, true), (26, true)]
+        );
         assert_eq!(history(scratch).await, before);
         let identity = identity();
         let read = store.chat(&identity, "chat").await.unwrap().unwrap();
@@ -236,7 +239,10 @@ async fn postgres_history_interrupted_schema_25_upgrade_leaves_schema_24_unchang
             .await
             .unwrap();
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(ledger(scratch).await, [(23, true), (24, true), (25, true)]);
+        assert_eq!(
+            ledger(scratch).await,
+            [(23, true), (24, true), (25, true), (26, true)]
+        );
         assert_eq!(history(scratch).await, rows);
         store.pool.close().await;
     })

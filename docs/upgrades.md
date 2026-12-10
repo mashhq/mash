@@ -135,6 +135,13 @@ agent history once more, as for schema 24, and keeps message identities, saved
 memory and search results. Until it finishes, every chat's start reads
 `unknown` and Your month treats headless chats' prompts like your own.
 
+Schema 26 changes no stored history and needs no reindex: it adds each
+message's content fingerprint to the analytical views and an index over each
+period's dialogue, which let Your month tell in a fraction of a second whether
+a month changed since it last read it. Building the index holds writes for a
+few seconds on a large history. Until the service is upgraded, Your month
+reads the whole month each time, as before.
+
 Keep PostgreSQL major-version upgrades separate from a Mash binary update.
 Back up its persistent volume and follow PostgreSQL's supported migration
 procedure for the chosen versions.

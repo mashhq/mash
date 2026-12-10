@@ -118,7 +118,10 @@ async fn postgres_history_schema_24_upgrades_23_in_place_and_keeps_history() {
         assert_eq!(ledger(scratch).await, [(23, true)]);
 
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(ledger(scratch).await, [(23, true), (24, true), (25, true)]);
+        assert_eq!(
+            ledger(scratch).await,
+            [(23, true), (24, true), (25, true), (26, true)]
+        );
         assert_eq!(history(scratch).await, before);
         let origins: Vec<(String, String, String)> = sqlx::query_as(
             "SELECT m.id,m.origin,a.origin FROM mash.messages m
@@ -277,7 +280,10 @@ async fn postgres_history_interrupted_schema_24_upgrade_leaves_schema_23_unchang
             .await
             .unwrap();
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(ledger(scratch).await, [(23, true), (24, true), (25, true)]);
+        assert_eq!(
+            ledger(scratch).await,
+            [(23, true), (24, true), (25, true), (26, true)]
+        );
         assert_eq!(history(scratch).await, rows);
         store.pool.close().await;
     })

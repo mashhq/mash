@@ -291,6 +291,10 @@ async fn assert_keys_and_checks(store: &HistoryStore, identity: &Identity) {
     let keys = [
         ("message_analytics_chat", "(group_id, node_id, chat_id)"),
         (
+            "message_analytics_dialogue_time",
+            "(group_id, partition_key) INCLUDE (node_id, chat_id, id, role, origin, ordinal, created_at, dialogue_characters, content_fingerprint) WHERE has_dialogue",
+        ),
+        (
             "message_analytics_partition_key_idx",
             "(partition_key DESC)",
         ),

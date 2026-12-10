@@ -112,6 +112,7 @@ def test_schema_and_revision_do_not_fetch_records(monkeypatch, dataset):
                 ("dialogue_characters", "BIGINT"),
                 ("has_dialogue", "BOOLEAN"),
                 ("node", "TEXT"),
+                ("content_fingerprint", "TEXT"),
             ],
         ),
     ],

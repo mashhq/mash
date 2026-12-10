@@ -114,7 +114,13 @@ writer guard in the same transaction as the columns, the fencing every schema
 change already uses. Schema 25 adds each chat's start to `mash.chats` the same
 way: `begin_chat` writes it in the chat's own insert, inside the existing
 `Apply` transaction, and the migration replaces the guard in its own
-transaction, so neither adds a modeled step. Releases through
+transaction, so neither adds a modeled step. Schema 26 adds no write at all:
+it appends each message's stored content fingerprint to the analytical views
+and builds a partial index on the projection, in one migration transaction
+that replaces the guard first. Your month's kept facts are an Insights-side
+copy keyed by a fingerprint read through the restricted reader; they are not a
+views store, never certified, and a stale copy is only re-measured, so they add
+no modeled state either. Releases through
 0.4.2 kept it in a TimescaleDB hypertable. `finish_chat` in
 `history/writing.rs` populates it after deriving turns and tool activity, through
 the same transaction connection. The projection's chat foreign key cascades
