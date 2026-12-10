@@ -40,7 +40,8 @@ Prefer evidence the person clearly typed themselves in their own chats. A short 
 A strength in observations needs support from at least two chats, or one clearly representative exchange, not a single remark. Do not use the same thing as both a strength and the suggestion. \
 Draw the questions from measured patterns, such as interruptions, late sessions, or chats that begin by recovering earlier work, not from a to-do list. \
 Write only what the cited messages show. Be specific and useful. \
-Never score, rank or compare the person with anyone. Counts are recorded activity: make no claims about hours worked, effort or productivity.";
+Never score, rank or compare the person with anyone. Counts are recorded activity: make no claims about hours worked, effort or productivity. \
+Write to the person about their work only: never mention lookups, tools, failed searches, the sample or how this reflection was made.";
 
 /// What is said after the lookups run out.
 pub(super) const WRITE_NOW: &str =
