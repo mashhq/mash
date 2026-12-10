@@ -1,9 +1,9 @@
-"""The reflection data contract: facts Mash measures and the writeup a model writes.
+"""The facts of a reflection: the period it reads and what Mash measures in it.
 
 Mash computes every number and share in ``ReflectionContext``; a model only
-names topics and cites messages in ``ReflectionWriteup``. Lengths, counts and
-citations of a writeup are checked in ``writeup.py`` so each rejection names
-the field it concerns; these models fix the shape.
+names topics, tags areas and cites messages in the writeup
+(``writeup_models.py``), whose lengths, counts and citations are checked in
+``writeup.py`` and ``sections.py``.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, model_validator
 
-from ..models import ChatRef, Dataset, Record, Source
+from ..models import ChatRef, Record, Source
 
 # A reflection reads one period's dialogue whole; a year is the longest.
 MAX_PERIOD_DAYS = 366
@@ -146,6 +146,52 @@ class MachineShare(Record):
     prompts: int
 
 
+# after_interruption and re_ask are structural; phrase_match is an
+# English-only heuristic (``friction.py``).
+Signal = Literal["after_interruption", "re_ask", "phrase_match"]
+
+
+class SignalCount(Record):
+    prompts: int
+    chats: int
+
+
+class FrictionCounts(Record):
+    """Friction signals in chats a person began; see ``friction.py``.
+
+    ``after_interruption`` is null when interruptions were not counted.
+    ``phrase_matches`` is a heuristic: English phrases a correction opens
+    with, never the headline count.
+    """
+
+    after_interruption: SignalCount | None
+    re_asks: SignalCount
+    phrase_matches: SignalCount
+
+
+class FrictionPrompt(Record):
+    ref: MessageRef
+    signals: list[Signal]
+    text: str
+    truncated: bool = False
+
+
+class FrictionFacts(FrictionCounts):
+    """The period's signals, with a bounded sample of the prompts for a writer.
+
+    ``prompts_read`` counts the prompts the signals were looked for in.
+    """
+
+    prompts_read: int
+    sample: list[FrictionPrompt]
+
+
+class ChatFriction(Record):
+    after_interruption: int | None
+    re_asks: int
+    phrase_matches: int
+
+
 class ContextChat(Record):
     ref: ChatRef
     title: str
@@ -162,11 +208,30 @@ class ContextChat(Record):
     started: Literal["interactive", "headless"] | None = None
     # Cheap clustering is not available yet; the field stays for the contract.
     cluster: str | None = None
+    # Interruption markers in the chat; null when the service did not count them.
+    interruptions: int | None = None
+    # Its friction signals (``friction.py``); null in a headless chat.
+    friction: ChatFriction | None = None
 
 
 class RepeatedInstruction(Record):
+    """One line typed in several independent lines of work."""
+
     text: str
+    # Independent lineages it was typed in, and times typed afresh in all.
     chats: int
+    times: int
+    messages: list[MessageRef]
+
+
+class SimilarInstruction(Record):
+    """Lines that say nearly the same thing in different words (``similar.py``)."""
+
+    # The wording typed most often, the earliest on a tie.
+    text: str
+    variants: int
+    chats: int
+    times: int
     messages: list[MessageRef]
 
 
@@ -176,9 +241,32 @@ class RepeatedCommand(Record):
     messages: list[MessageRef]
 
 
+class SampleMessage(Record):
+    ref: MessageRef
+    role: Literal["user", "assistant"]
+    text: str
+    truncated: bool = False
+
+
 class Interruptions(Record):
     count: int
     chats: int
+
+
+class Project(Record):
+    """One of the period's largest repositories, with its own habits' facts.
+
+    ``interruptions`` is null when the service did not count them.
+    """
+
+    name: str
+    chats: int
+    # Chats a person began here: not started headless.
+    person_chats: int
+    prompts: int
+    share: float
+    interruptions: Interruptions | None
+    friction: FrictionCounts
 
 
 class LateSessions(Record):
@@ -186,13 +274,6 @@ class LateSessions(Record):
     before_hour: int
     sessions: int
     top_repository: str | None
-
-
-class SampleMessage(Record):
-    ref: MessageRef
-    role: Literal["user", "assistant"]
-    text: str
-    truncated: bool = False
 
 
 class ReflectionCoverage(Record):
@@ -208,7 +289,7 @@ class ReflectionCoverage(Record):
 
 class ReflectionContext(Record):
     kind: Literal["reflection_context"] = "reflection_context"
-    format_version: Literal[1] = 1
+    format_version: Literal[2] = 2
     period: Period
     source_revision: str
     # Changes only when the period's own dialogue changes; see fingerprint().
@@ -221,85 +302,14 @@ class ReflectionContext(Record):
     machines: list[MachineShare]
     chats: list[ContextChat]
     repeated_instructions: list[RepeatedInstruction]
+    similar_instructions: list[SimilarInstruction]
+    # Always empty: see ``context.py``. Kept so the contract can carry them.
     repeated_commands: list[RepeatedCommand]
     interruptions: Interruptions | None
+    friction: FrictionFacts
+    projects: list[Project]
     late_sessions: LateSessions
     sample: list[SampleMessage]
-
-
-class Generator(Record):
-    via: Literal["agent", "mashy"]
-    agent: str | None = None
-    model: str | None = None
-
-
-class TopicWriteup(Record):
-    name: str
-    description: str
-    chats: list[ChatRef]
-    # Mash's count: the topic's chats as a fraction of the period's chats.
-    # Any value a writer sends is replaced.
-    share: float | None = None
-
-
-class Quote(MessageRef):
-    quote: str
-
-
-class Observation(Record):
-    title: str
-    detail: str
-    evidence: list[Quote]
-
-
-class MemoryAction(Record):
-    kind: Literal["memory"]
-    statement: str
-
-
-class SkillAction(Record):
-    kind: Literal["skill"]
-    name: str
-    body: str
-
-
-class AgentsMdAction(Record):
-    kind: Literal["agents_md"]
-    path: str
-    diff: str
-
-
-Action = Annotated[
-    MemoryAction | SkillAction | AgentsMdAction, Field(discriminator="kind")
-]
-
-
-class Suggestion(Record):
-    title: str
-    detail: str
-    evidence: list[Quote]
-    actions: list[Action] = Field(default_factory=list)
-
-
-class Question(Record):
-    text: str
-    prompt: str
-
-
-class ReflectionWriteup(Record):
-    kind: Literal["reflection"] = "reflection"
-    format_version: Literal[1] = 1
-    period: Period
-    source_revision: str
-    generated_by: Generator
-    generated_at: str
-    headline: str
-    summary: str
-    topics: list[TopicWriteup]
-    observations: list[Observation]
-    suggestion: Suggestion
-    questions: list[Question]
-    time_pattern: str | None = None
 
 
 class InterruptedChat(ChatRef):
@@ -309,6 +319,11 @@ class InterruptedChat(ChatRef):
     """
 
     count: Annotated[int, Field(ge=1)]
+    # Where the markers are, by message ordinal. A host that does not send
+    # them leaves the prompts after interruptions uncounted (null).
+    ordinals: Annotated[list[int], Field(max_length=10_000)] = Field(
+        default_factory=list
+    )
 
 
 # The service's fingerprint of a period's history: opaque, bounded text.

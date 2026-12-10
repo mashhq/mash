@@ -1,0 +1,218 @@
+"""The writeup a model writes about a period, and the requests that carry it.
+
+A model names topics, tags areas, cites messages and proposes changes; Mash
+fills in every number (topic and area shares, how often a repeat was typed).
+Lengths, counts and citations are checked in ``writeup.py`` and
+``sections.py`` so each rejection names the field it concerns; these models
+fix the shape. Format 2 added areas, per-project habits, friction with its
+fixes and automations, and retired the single suggestion; a format 1 writeup
+is no longer served (see ``reports/reflections.py``).
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal, get_args
+
+from pydantic import Field
+
+from ..models import ChatRef, Dataset, Record
+from .models import InterruptedChat, MessageRef, Period, ReflectionContext
+
+# What a chat's work attended to, beyond its subject. A writer tags each chat
+# with up to two; Mash counts each area's share of the period's chats. The
+# list is documented in docs/insights.md and Mashy's instructions
+# (crates/mash-dash/src/insights/reflection/model.rs).
+Area = Literal[
+    "ui_ux",
+    "performance",
+    "reliability",
+    "code_quality",
+    "testing",
+    "docs",
+    "tooling_deploy",
+    "security_privacy",
+    "product_strategy",
+    "data_research",
+    "communication",
+]
+AREAS: tuple[str, ...] = get_args(Area)
+
+
+class Generator(Record):
+    via: Literal["agent", "mashy"]
+    agent: str | None = None
+    model: str | None = None
+
+
+class TopicWriteup(Record):
+    name: str
+    description: str
+    chats: list[ChatRef]
+    # Mash's count: the topic's chats as a fraction of the period's chats.
+    # Any value a writer sends is replaced.
+    share: float | None = None
+
+
+class ProjectShare(Record):
+    """An area's share of one project's chats, counted by Mash."""
+
+    name: str
+    share: float
+    chats: int
+
+
+class AreaWriteup(Record):
+    area: Area
+    chats: list[ChatRef]
+    # Mash's counts: the area's chats as a fraction of the period's chats,
+    # and of each project's (the projects the writeup's habits name).
+    share: float | None = None
+    projects: list[ProjectShare] = Field(default_factory=list)
+
+
+class Quote(MessageRef):
+    quote: str
+
+
+class Observation(Record):
+    title: str
+    detail: str
+    evidence: list[Quote]
+
+
+class ProjectHabits(Record):
+    """Tendencies in one of the context's projects, cited from its own chats."""
+
+    repository: str
+    tendencies: list[Observation]
+
+
+class MemoryAction(Record):
+    kind: Literal["memory"]
+    statement: str
+
+
+class SkillAction(Record):
+    kind: Literal["skill"]
+    name: str
+    body: str
+
+
+class AgentsMdAction(Record):
+    kind: Literal["agents_md"]
+    path: str
+    diff: str
+
+
+Action = Annotated[
+    MemoryAction | SkillAction | AgentsMdAction, Field(discriminator="kind")
+]
+
+
+class Fix(Record):
+    title: str
+    detail: str
+    actions: list[Action] = Field(default_factory=list)
+
+
+class Friction(Record):
+    """Something that keeps slowing the work, and how to get around it."""
+
+    title: str
+    detail: str
+    evidence: list[Quote]
+    fix: Fix
+
+
+class RepeatSource(Record):
+    """The repeat an automation rests on: the context's item numbered ``n`` from 1."""
+
+    kind: Literal["instruction", "similar"]
+    n: Annotated[int, Field(ge=1)]
+
+
+class AutomationDraft(Record):
+    kind: Literal["agents_md_rule", "skill", "hook", "script", "memory"]
+    title: str
+    detail: str
+    # The rule, skill, hook, script or note itself, for the person to adapt.
+    draft: str
+
+
+class Automation(Record):
+    """Something the person keeps asking for, and a way to stop asking."""
+
+    based_on: RepeatSource
+    # The writer's paraphrase of what is asked.
+    instruction: str
+    # Mash's counts from the repeat it rests on; a writer's values are replaced.
+    times: int = 0
+    chats: int = 0
+    evidence: list[Quote]
+    automation: AutomationDraft
+
+
+class Question(Record):
+    text: str
+    prompt: str
+
+
+class ReflectionWriteup(Record):
+    kind: Literal["reflection"] = "reflection"
+    format_version: Literal[2] = 2
+    period: Period
+    source_revision: str
+    generated_by: Generator
+    generated_at: str
+    headline: str
+    summary: str
+    topics: list[TopicWriteup]
+    areas: list[AreaWriteup]
+    observations: list[Observation]
+    projects: list[ProjectHabits]
+    frictions: list[Friction]
+    automations: list[Automation]
+    questions: list[Question]
+    time_pattern: str | None = None
+
+
+# The service's fingerprint of a period's history: opaque, bounded text.
+Fingerprint = Annotated[str, Field(min_length=1, max_length=512)]
+
+
+class ReflectionRequest(Record):
+    operation: Literal["reflection"]
+    dataset: Dataset
+    period: Period
+    nodes: list[str] | None = None
+    interruptions: list[InterruptedChat] | None = None
+    # Present to validate and keep a writeup; absent to read the period.
+    writeup: ReflectionWriteup | None = None
+    # The fingerprint of the history in ``dataset``, when Mash has one: the
+    # facts are kept under it, to be served while it is unchanged.
+    fingerprint: Fingerprint | None = None
+
+
+class ReflectionFactsRequest(Record):
+    """Serve the period's kept facts if they were measured on this history.
+
+    Answers the reflection, or nothing when the period must be read again.
+    """
+
+    operation: Literal["reflection_facts"]
+    period: Period
+    nodes: list[str] | None = None
+    fingerprint: Fingerprint
+
+
+WriteupState = Literal["none", "current", "stale"]
+StaleReason = Literal["history_changed"]
+
+
+class ReflectionResult(Record):
+    kind: Literal["reflection_result"] = "reflection_result"
+    context: ReflectionContext
+    writeup: ReflectionWriteup | None
+    writeup_state: WriteupState
+    stale_reason: StaleReason | None = None
+    saved_at: str | None = None

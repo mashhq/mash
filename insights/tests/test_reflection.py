@@ -12,13 +12,12 @@ from mash.insights.__main__ import respond
 from mash.insights.errors import AnalyticsError
 from mash.insights.models import Chat, Dataset, Message, Source
 from mash.insights.reflection import context, history
-from mash.insights.reflection.models import (
-    InterruptedChat,
-    Period,
+from mash.insights.reflection.models import InterruptedChat, Period
+from mash.insights.reflection.service import execute
+from mash.insights.reflection.writeup_models import (
     ReflectionRequest,
     ReflectionWriteup,
 )
-from mash.insights.reflection.service import execute
 
 ZONE = ZoneInfo("America/New_York")
 PERIOD = Period(
@@ -269,6 +268,10 @@ def writeup(**changes) -> ReflectionWriteup:
             {"name": "Front end", "description": "Header.", "chats": refs[1:]},
             {"name": "Everything", "description": "All of it.", "chats": refs},
         ],
+        "areas": [
+            {"area": "reliability", "chats": refs[:1]},
+            {"area": "ui_ux", "chats": refs[1:]},
+        ],
         "observations": [
             {
                 "title": "Precise asks",
@@ -276,15 +279,27 @@ def writeup(**changes) -> ReflectionWriteup:
                 "evidence": [quote],
             }
         ],
-        "suggestion": {
-            "title": "Write the rule down",
-            "detail": "Put rounding in AGENTS.md.",
-            "evidence": [quote],
-            "actions": [
-                {"kind": "memory", "statement": "Invoices round half-even."},
-                {"kind": "agents_md", "path": "billing-api/AGENTS.md", "diff": "+ x"},
-            ],
-        },
+        "projects": [],
+        "frictions": [
+            {
+                "title": "Rounding comes up again",
+                "detail": "You state the rule in each chat.",
+                "evidence": [quote],
+                "fix": {
+                    "title": "Write the rule down",
+                    "detail": "Put rounding in AGENTS.md.",
+                    "actions": [
+                        {"kind": "memory", "statement": "Invoices round half-even."},
+                        {
+                            "kind": "agents_md",
+                            "path": "billing-api/AGENTS.md",
+                            "diff": "+ x",
+                        },
+                    ],
+                },
+            }
+        ],
+        "automations": [],
         "questions": [
             {"text": "Why half-even?", "prompt": "Explain the rounding."},
             {"text": "What next?", "prompt": "Plan the next step."},
@@ -349,7 +364,7 @@ def test_a_rejection_names_every_failing_field_one_per_line(month, tmp_path):
     base = writeup().model_dump(mode="json")
     base["headline"] = "x" * 91
     base["observations"][0]["evidence"][0]["quote"] = "half-odd"
-    base["suggestion"]["evidence"][0]["message_id"] = "nope"
+    base["frictions"][0]["evidence"][0]["message_id"] = "nope"
     with pytest.raises(AnalyticsError) as error:
         save(
             month.dataset(),
@@ -360,7 +375,7 @@ def test_a_rejection_names_every_failing_field_one_per_line(month, tmp_path):
     assert [line.split(":")[0] for line in lines] == [
         "headline",
         "observations[0].evidence[0]",
-        "suggestion.evidence[0]",
+        "frictions[0].evidence[0]",
     ]
 
 
@@ -401,10 +416,12 @@ def test_topics_must_hold_nearly_every_listed_chat(month, tmp_path):
 
 def test_agents_md_actions_stay_relative(month, tmp_path):
     base = writeup().model_dump(mode="json")
-    base["suggestion"]["actions"] = [
+    base["frictions"][0]["fix"]["actions"] = [
         {"kind": "agents_md", "path": "../AGENTS.md", "diff": "+ x"}
     ]
-    with pytest.raises(AnalyticsError, match=r"^suggestion\.actions\[0\]\.path:"):
+    with pytest.raises(
+        AnalyticsError, match=r"^frictions\[0\]\.fix\.actions\[0\]\.path:"
+    ):
         save(
             month.dataset(),
             tmp_path,

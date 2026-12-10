@@ -9,14 +9,19 @@
 mod fingerprint;
 #[path = "reflection_types.rs"]
 mod types;
+#[path = "reflection_writeup.rs"]
+mod writeup;
 use super::{analysis, runtime, types::ProcessRequest};
 use crate::{AppError, analytics, config::ResolvedConfig};
 use std::collections::BTreeMap;
 pub use types::*;
+pub use writeup::*;
 
 /// Interruption markers are written by the agent application, so a text
-/// selection leaves them out; count them per chat in the service instead.
-const INTERRUPTIONS: &str = "SELECT source_id, chat_id, count(*) AS interruptions FROM messages \
+/// selection leaves them out; count them per chat in the service instead,
+/// with their ordinals, so Insights finds the prompt that followed each.
+const INTERRUPTIONS: &str = "SELECT source_id, chat_id, count(*) AS interruptions, \
+     string_agg(CAST(ordinal AS VARCHAR), ',' ORDER BY ordinal) AS ordinals FROM messages \
      WHERE role = 'user' AND created_at >= CAST($from AS TIMESTAMPTZ) \
      AND created_at < CAST($to AS TIMESTAMPTZ) \
      AND content LIKE '[Request interrupted by user%' GROUP BY source_id, chat_id";
@@ -230,9 +235,28 @@ fn interrupted_chat(row: &[analytics::Scalar]) -> Result<InterruptedChat, AppErr
             source_id: source_id.clone(),
             chat_id: chat_id.clone(),
             count,
+            ordinals: ordinals(row.get(3), count),
         }),
         _ => Err(AppError::usage(
             "the service returned an invalid interruption count",
         )),
     }
+}
+
+/// The markers' ordinals, when the service sent one for each marker; none
+/// otherwise, and Insights then leaves the prompts after them uncounted.
+pub(super) fn ordinals(value: Option<&analytics::Scalar>, count: u64) -> Vec<u64> {
+    let Some(analytics::Scalar::Text(text)) = value else {
+        return Vec::new();
+    };
+    let parsed: Option<Vec<u64>> = text
+        .split(',')
+        .map(|part| part.trim().parse().ok())
+        .collect();
+    parsed
+        .filter(|ordinals| {
+            ordinals.len() <= 10_000
+                && u64::try_from(ordinals.len()).is_ok_and(|length| length == count)
+        })
+        .unwrap_or_default()
 }

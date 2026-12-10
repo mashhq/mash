@@ -11,6 +11,7 @@
 //! period lacks. Writing is a derived cache of the reader's own history, not
 //! a settings change, so any signed-in dashboard on an allowed origin may ask
 //! for it.
+mod areas;
 mod conversation;
 mod model;
 #[cfg(test)]

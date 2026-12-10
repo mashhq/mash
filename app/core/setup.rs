@@ -26,6 +26,7 @@ mod join;
 mod terminal;
 pub(super) use agents::run;
 pub use agents::{on_path, which};
+pub use bundle::skills as plugin_skills;
 pub use connect::present;
 pub use join::join_plan;
 pub(super) use join::preflight_with_join;

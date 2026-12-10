@@ -26,6 +26,7 @@ from .reflection.models import (
 )
 from .reflection.service import cached as cached_reflection
 from .reflection.service import execute as run_reflection
+from .reflection.writeup_models import ReflectionFactsRequest, ReflectionRequest
 from .reports.models import ReportInspectRequest, ReportRequest
 from .reports.reflections import forget as forget_reflections
 from .reports.service import execute as execute_report

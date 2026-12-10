@@ -187,8 +187,16 @@ pub(super) const FILES: &[(&str, &str)] = &[
         include_str!("../../../../../insights/src/mash/insights/reflection/__init__.py"),
     ),
     (
+        "src/mash/insights/reflection/checks.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/checks.py"),
+    ),
+    (
         "src/mash/insights/reflection/context.py",
         include_str!("../../../../../insights/src/mash/insights/reflection/context.py"),
+    ),
+    (
+        "src/mash/insights/reflection/friction.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/friction.py"),
     ),
     (
         "src/mash/insights/reflection/history.py",
@@ -203,6 +211,10 @@ pub(super) const FILES: &[(&str, &str)] = &[
         include_str!("../../../../../insights/src/mash/insights/reflection/models.py"),
     ),
     (
+        "src/mash/insights/reflection/projects.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/projects.py"),
+    ),
+    (
         "src/mash/insights/reflection/repeats.py",
         include_str!("../../../../../insights/src/mash/insights/reflection/repeats.py"),
     ),
@@ -211,12 +223,24 @@ pub(super) const FILES: &[(&str, &str)] = &[
         include_str!("../../../../../insights/src/mash/insights/reflection/sample.py"),
     ),
     (
+        "src/mash/insights/reflection/sections.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/sections.py"),
+    ),
+    (
         "src/mash/insights/reflection/service.py",
         include_str!("../../../../../insights/src/mash/insights/reflection/service.py"),
     ),
     (
+        "src/mash/insights/reflection/similar.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/similar.py"),
+    ),
+    (
         "src/mash/insights/reflection/writeup.py",
         include_str!("../../../../../insights/src/mash/insights/reflection/writeup.py"),
+    ),
+    (
+        "src/mash/insights/reflection/writeup_models.py",
+        include_str!("../../../../../insights/src/mash/insights/reflection/writeup_models.py"),
     ),
     (
         "src/mash/insights/regions.py",
