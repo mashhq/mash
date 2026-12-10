@@ -14,7 +14,7 @@ mash-mcp = { path = "../mash-mcp" }
 mash-model = { path = "../mash-model" }
 mash-silver = { path = "../mash-silver" }
 blake3 = "1.8.5"
-jiff = { version = "1.0.1", default-features = false, features = ["std"] }
+jiff = { version = "1.0.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 regex = "1.12"
 rusqlite = { version = "0.41.0", features = ["bundled", "modern_sqlite", "blob", "functions", "hooks"] }
 toml = "1.1"
