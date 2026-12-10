@@ -284,7 +284,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A period's measured facts with its saved reflection writeup, current or stale. With no Mash Insights runtime it fails with recommended_action "insights install". */
+        /** A period's measured facts with its saved reflection writeup, current or stale, and whether Mashy is writing it or failed to. With no Mash Insights runtime it fails with recommended_action "insights install". */
         get: operations["getApiInsightsReflection"];
         put?: never;
         post?: never;
@@ -303,7 +303,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Have Mashy write and save the period's reflection: one request to the configured model service, never retried, checked like save_reflection. Answers like the reflection read. Needs Mashy on, and beyond loopback a services configuration. */
+        /** Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction, never retried. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on. */
         post: operations["postApiInsightsReflectionGenerate"];
         delete?: never;
         options?: never;
@@ -3494,8 +3494,8 @@ export interface components {
              */
             publication: boolean;
         };
-        /** @description A period's facts with its saved writeup, if one is current. */
-        Reflection: {
+        /** @description The reflection, with how its writing stands. */
+        ReflectionPage: {
             context: components["schemas"]["Context"];
             /** @default null */
             saved_at: string | null;
@@ -3503,6 +3503,8 @@ export interface components {
             stale_reason: components["schemas"]["StaleReason"] | null;
             writeup?: components["schemas"]["Writeup"] | null;
             writeup_state: components["schemas"]["WriteupState"];
+            /** @description Mashy writing this month, or its last failure; null when neither. */
+            writing?: components["schemas"]["ReflectionWriting"] | null;
         };
         /** @description The period a reflection covers, as the page names it. */
         ReflectionPeriodRequest: {
@@ -3512,6 +3514,17 @@ export interface components {
             start: string;
             /** @description The IANA time zone local days and hours are counted in. */
             tz: string;
+        };
+        /** @description A month's writing, as the page is told about it. */
+        ReflectionWriting: {
+            started_at: string;
+            /** @constant */
+            state: "writing";
+        } | {
+            at: string;
+            reason: string;
+            /** @constant */
+            state: "failed";
         };
         /** @enum {string} */
         Refresh: "manual" | "on_open";
@@ -5357,13 +5370,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A period's facts with its saved writeup, if one is current. */
+            /** @description The reflection, with how its writing stands. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Reflection"];
+                    "application/json": components["schemas"]["ReflectionPage"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */
@@ -5391,13 +5404,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description A period's facts with its saved writeup, if one is current. */
+            /** @description A month's writing, as the page is told about it. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Reflection"];
+                    "application/json": components["schemas"]["ReflectionWriting"];
                 };
             };
             /** @description Failed to parse the request body as JSON */

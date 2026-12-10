@@ -260,7 +260,7 @@ def writeup(**changes) -> ReflectionWriteup:
     value = {
         "period": PERIOD.model_dump(),
         "source_revision": "revision-1",
-        "generated_by": {"via": "agent", "agent": "claude-code"},
+        "generated_by": {"via": "mashy", "model": "fixture/model"},
         "generated_at": "2026-12-02T10:00:00Z",
         "headline": "A month of billing fixes",
         "summary": "Mostly invoices, some front end.",
@@ -343,6 +343,38 @@ def test_evidence_must_quote_a_period_message(month, tmp_path, quote, problem):
         )
     assert str(error.value).startswith("observations[0].evidence[0]:")
     assert problem in str(error.value)
+
+
+def test_a_rejection_names_every_failing_field_one_per_line(month, tmp_path):
+    base = writeup().model_dump(mode="json")
+    base["headline"] = "x" * 91
+    base["observations"][0]["evidence"][0]["quote"] = "half-odd"
+    base["suggestion"]["evidence"][0]["message_id"] = "nope"
+    with pytest.raises(AnalyticsError) as error:
+        save(
+            month.dataset(),
+            tmp_path,
+            ReflectionWriteup.model_validate_json(orjson.dumps(base)),
+        )
+    lines = str(error.value).splitlines()
+    assert [line.split(":")[0] for line in lines] == [
+        "headline",
+        "observations[0].evidence[0]",
+        "suggestion.evidence[0]",
+    ]
+
+
+def test_only_mashs_own_writeups_are_kept_or_shown(month, tmp_path):
+    by_agent = writeup(generated_by={"via": "agent", "agent": "claude-code"})
+    with pytest.raises(AnalyticsError, match=r"^generated_by:"):
+        save(month.dataset(), tmp_path, by_agent)
+    save(month.dataset(), tmp_path, writeup())
+    (stored,) = (tmp_path / "reflections").glob("*.json")
+    saved = orjson.loads(stored.read_bytes())
+    saved["writeup"]["generated_by"] = {"via": "agent", "agent": "codex"}
+    stored.write_bytes(orjson.dumps(saved))
+    shown = save(month.dataset(), tmp_path)
+    assert (shown.writeup_state, shown.writeup) == ("none", None)
 
 
 def test_agents_md_actions_stay_relative(month, tmp_path):

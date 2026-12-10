@@ -197,6 +197,7 @@ fn assistant_revision(
             configured.as_ref().map(|assistant| &assistant.model),
             "model",
         )?,
+        reflection_model: configured.and_then(|assistant| assistant.reflection_model),
         enabled: true,
     };
     assistant.validate()?;

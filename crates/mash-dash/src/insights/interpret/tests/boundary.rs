@@ -117,6 +117,7 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
         services: crate::services::Services::load(None).unwrap(),
         live: crate::live::Live::new(None),
         questions: Arc::new(tokio::sync::Semaphore::new(2)),
+        reflections: crate::insights::Writings::default(),
     };
     Fixture {
         state: Arc::new(state),

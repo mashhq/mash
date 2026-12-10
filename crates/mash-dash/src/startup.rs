@@ -80,6 +80,7 @@ async fn serve(
         console: crate::mcp::console::Console::new(paths.clone()),
         live: live::Live::new(upstream),
         questions: Arc::new(tokio::sync::Semaphore::new(assistant::MAX_QUESTIONS)),
+        reflections: crate::insights::Writings::default(),
         paths,
         hosts,
         loopback,

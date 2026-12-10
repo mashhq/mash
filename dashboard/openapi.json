@@ -9067,9 +9067,8 @@
         },
         "type": "object"
       },
-      "Reflection": {
-        "additionalProperties": false,
-        "description": "A period's facts with its saved writeup, if one is current.",
+      "ReflectionPage": {
+        "description": "The reflection, with how its writing stands.",
         "properties": {
           "context": {
             "$ref": "#/components/schemas/Context"
@@ -9104,6 +9103,17 @@
           },
           "writeup_state": {
             "$ref": "#/components/schemas/WriteupState"
+          },
+          "writing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReflectionWriting"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mashy writing this month, or its last failure; null when neither."
           }
         },
         "required": [
@@ -9135,6 +9145,49 @@
           "tz"
         ],
         "type": "object"
+      },
+      "ReflectionWriting": {
+        "description": "A month's writing, as the page is told about it.",
+        "oneOf": [
+          {
+            "description": "Mashy is writing the month.",
+            "properties": {
+              "started_at": {
+                "type": "string"
+              },
+              "state": {
+                "const": "writing",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "started_at"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The last writing ended without a saved reflection.",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "state": {
+                "const": "failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "reason",
+              "at"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Refresh": {
         "enum": [
@@ -13741,11 +13794,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Reflection"
+                  "$ref": "#/components/schemas/ReflectionPage"
                 }
               }
             },
-            "description": "A period's facts with its saved writeup, if one is current."
+            "description": "The reflection, with how its writing stands."
           },
           "default": {
             "content": {
@@ -13758,7 +13811,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "A period's measured facts with its saved reflection writeup, current or stale. With no Mash Insights runtime it fails with recommended_action \"insights install\"."
+        "summary": "A period's measured facts with its saved reflection writeup, current or stale, and whether Mashy is writing it or failed to. With no Mash Insights runtime it fails with recommended_action \"insights install\"."
       }
     },
     "/api/insights/reflection/generate": {
@@ -13780,11 +13833,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Reflection"
+                  "$ref": "#/components/schemas/ReflectionWriting"
                 }
               }
             },
-            "description": "A period's facts with its saved writeup, if one is current."
+            "description": "A month's writing, as the page is told about it."
           },
           "400": {
             "content": {
@@ -13827,7 +13880,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Have Mashy write and save the period's reflection: one request to the configured model service, never retried, checked like save_reflection. Answers like the reflection read. Needs Mashy on, and beyond loopback a services configuration."
+        "summary": "Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction, never retried. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on."
       }
     },
     "/api/insights/reports": {

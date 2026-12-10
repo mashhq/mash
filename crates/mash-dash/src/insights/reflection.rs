@@ -1,16 +1,25 @@
-//! The monthly reflection: a period's facts with its saved writeup, and
-//! "Generate with Mashy", which has the configured model write one.
+//! The monthly reflection: a period's facts with its saved writeup and how
+//! its writing stands, and having Mashy write it.
 //!
-//! Generating mirrors the interpretation path: Mashy must be on, the key stays
-//! here, the model service is asked once with a bounded prompt and nothing is
-//! retried. Its reply is untrusted: Mash fills in what the writeup claims
-//! about itself (period, revision, author) and saves it through the same
-//! checks as `save_reflection`, which reject any citation the period lacks.
+//! Mash is the only writer. Writing mirrors the interpretation path: Mashy
+//! must be on, the key stays here, and the configured service gets the
+//! measured context, at most ten read-only lookups (`conversation`) and one
+//! correction; nothing is retried beyond that, and one month is written once
+//! at a time (`writing`). The reply is untrusted: Mash fills in what the
+//! writeup claims about itself (period, revision, author) and saves it
+//! through the Insights runtime's checks, which reject any citation the
+//! period lacks. Writing is a derived cache of the reader's own history, not
+//! a settings change, so any signed-in dashboard on an allowed origin may ask
+//! for it.
+mod conversation;
 mod model;
 #[cfg(test)]
 mod tests;
+mod writing;
 
-use crate::{AppError, Dash};
+pub(crate) use writing::Writings;
+
+use crate::{AppError, Dash, assistant::Lookups};
 use aide::axum::{
     ApiRouter,
     routing::{get_with, post_with},
@@ -27,8 +36,6 @@ use mash_app::core::{self, Operation, insights, insights::reflection};
 use std::sync::Arc;
 
 const NEEDS_PERIOD: &str = "a reflection needs start, end and tz";
-const CHANGES_HERE: &str =
-    "reflection changes require a local dashboard or configured services access";
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
     use crate::contract::{changes, reads};
@@ -37,9 +44,9 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
             "/api/insights/reflection",
             get_with(
                 show,
-                reads::<reflection::Reflection>(
+                reads::<Page>(
                     "/api/insights/reflection",
-                    "A period's measured facts with its saved reflection writeup, current or stale. With no Mash Insights runtime it fails with recommended_action \"insights install\".",
+                    "A period's measured facts with its saved reflection writeup, current or stale, and whether Mashy is writing it or failed to. With no Mash Insights runtime it fails with recommended_action \"insights install\".",
                 ),
             ),
         )
@@ -47,16 +54,16 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
             "/api/insights/reflection/generate",
             post_with(
                 generate_route,
-                changes::<reflection::Reflection>(
+                changes::<writing::Writing>(
                     "/api/insights/reflection/generate",
-                    "Have Mashy write and save the period's reflection: one request to the configured model service, never retried, checked like save_reflection. Answers like the reflection read. Needs Mashy on, and beyond loopback a services configuration.",
+                    "Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction, never retried. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on.",
                 ),
             ),
         )
 }
 
 /// The period a reflection covers, as the page names it.
-#[derive(serde::Deserialize, schemars::JsonSchema)]
+#[derive(Clone, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "ReflectionPeriodRequest")]
 struct Period {
@@ -68,6 +75,16 @@ struct Period {
     tz: String,
 }
 
+/// The reflection, with how its writing stands.
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[schemars(rename = "ReflectionPage")]
+struct Page {
+    #[serde(flatten)]
+    reflection: reflection::Reflection,
+    /// Mashy writing this month, or its last failure; null when neither.
+    writing: Option<writing::Writing>,
+}
+
 async fn show(
     State(state): State<Arc<Dash>>,
     input: Result<Query<Period>, QueryRejection>,
@@ -75,7 +92,15 @@ async fn show(
     let Ok(Query(period)) = input else {
         return crate::json_result(Err(AppError::usage(NEEDS_PERIOD)));
     };
-    answer(read(&state, period).await)
+    let writing = state.reflections.of(&period);
+    match read(&state, period).await {
+        Ok(reflection) => Json(Page {
+            reflection,
+            writing,
+        })
+        .into_response(),
+        Err(error) => crate::json_result(Err(error)),
+    }
 }
 
 async fn generate_route(
@@ -85,12 +110,8 @@ async fn generate_route(
     let Ok(Json(period)) = input else {
         return crate::json_result(Err(AppError::usage(NEEDS_PERIOD)));
     };
-    answer(generate(&state, period).await)
-}
-
-fn answer(result: Result<reflection::Reflection, AppError>) -> Response {
-    match result {
-        Ok(reflection) => Json(reflection).into_response(),
+    match writing::start(state, period).await {
+        Ok(writing) => Json(writing).into_response(),
         Err(error) => crate::json_result(Err(error)),
     }
 }
@@ -100,7 +121,7 @@ async fn read(state: &Dash, period: Period) -> Result<reflection::Reflection, Ap
         selection: insights::analysis::Selection {
             start: Some(period.start),
             end: Some(period.end),
-            ..insights::analysis::Selection::default()
+            ..insights::analysis::Options::reflection().selection
         },
         time_zone: Some(period.tz),
         ..insights::analysis::Options::reflection()
@@ -122,21 +143,66 @@ async fn read(state: &Dash, period: Period) -> Result<reflection::Reflection, Ap
     }
 }
 
-/// Read the period, have the model write it once, and keep what passes.
+/// Read the month and, unless it is already written or has no chats, have
+/// Mashy write it.
 async fn generate(state: &Dash, period: Period) -> Result<reflection::Reflection, AppError> {
-    if !state.loopback && !state.services.managed() {
-        return Err(AppError::configuration(CHANGES_HERE));
-    }
-    let _permit = super::interpret::permit(state)?;
-    let (_, assistant, token) = super::interpret::assistant(state).await?;
+    let (key, offset) = (writing::key(&period)?, utc_offset(&period.start));
+    let (configuration, assistant, token) = super::interpret::assistant(state).await?;
     let current = read(state, period).await?;
+    if current.writeup_state == reflection::WriteupState::Current {
+        return Ok(current);
+    }
     if current.context.read.chats == 0 {
         return Err(AppError::usage(
-            "This period has no chats to reflect on, so Mashy was not asked.",
+            "This month has no chats to reflect on, so Mashy was not asked.",
         ));
     }
-    let draft = model::write(&assistant, &token, &current.context).await?;
-    let writeup = draft.into_writeup(&current.context, &assistant.model, &now());
+    // Wait for a free turn with the model rather than fail: the page asks
+    // without the reader clicking, and the questions ahead are bounded.
+    let _permit = state
+        .questions
+        .acquire()
+        .await
+        .map_err(|_| AppError::internal("the model queue closed"))?;
+    let node = configuration
+        .shared
+        .as_ref()
+        .map_or_else(|| "local".to_owned(), |shared| shared.node_id.clone());
+    let mut writer = conversation::Writer {
+        state,
+        assistant: &assistant,
+        token: &token,
+        lookups: Lookups::new(key.0, key.1, offset, node),
+    };
+    conversation::write(&mut writer, &current.context, &writing::now()).await
+}
+
+/// The offset an RFC 3339 time is written with, in minutes.
+fn utc_offset(time: &str) -> i32 {
+    let Some(tail) = time.get(time.len().saturating_sub(6)..) else {
+        return 0;
+    };
+    let sign = match tail.as_bytes().first() {
+        Some(b'+') => 1,
+        Some(b'-') => -1,
+        _ => return 0,
+    };
+    let hours: i32 = tail
+        .get(1..3)
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(0);
+    let minutes: i32 = tail
+        .get(4..6)
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(0);
+    sign * (hours * 60 + minutes)
+}
+
+/// Keep a writeup, through the Insights runtime's checks.
+async fn save(
+    state: &Dash,
+    writeup: reflection::Writeup,
+) -> Result<reflection::Reflection, AppError> {
     let saved = execute(
         state,
         insights::Request::ReflectionSave(Box::new(reflection::Save {
@@ -144,8 +210,7 @@ async fn generate(state: &Dash, period: Period) -> Result<reflection::Reflection
             writeup: Box::new(writeup),
         })),
     )
-    .await
-    .map_err(rejected)?;
+    .await?;
     match saved {
         insights::Response::Reflection(reflection) => Ok(*reflection),
         _ => Err(unexpected()),
@@ -164,25 +229,6 @@ async fn execute(state: &Dash, request: insights::Request) -> Result<insights::R
     }
 }
 
-/// A writeup Mash's checks turned down is the model's mistake, not the
-/// reader's: say so, and that it was not tried again.
-fn rejected(mut error: AppError) -> AppError {
-    if error.error.message.contains("invalid_writeup") {
-        error.error.message = format!(
-            "Mashy's reflection did not pass Mash's checks, so it was not saved and not retried: {}",
-            error.error.message
-        );
-    }
-    error
-}
-
 fn unexpected() -> AppError {
     AppError::internal("unexpected reflection answer")
-}
-
-/// Now, in RFC 3339 to the second.
-fn now() -> String {
-    jiff::Timestamp::now()
-        .strftime("%Y-%m-%dT%H:%M:%SZ")
-        .to_string()
 }

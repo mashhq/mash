@@ -16,6 +16,7 @@ async fn analytics_post_routes_reach_handlers_behind_origin_and_sign_in_checks()
         services: crate::services::Services::load(None).unwrap(),
         live: crate::live::Live::new(None),
         questions: Arc::new(tokio::sync::Semaphore::new(2)),
+        reflections: crate::insights::Writings::default(),
     });
     let server =
         tokio::spawn(async move { axum::serve(listener, crate::router(state)).await.unwrap() });

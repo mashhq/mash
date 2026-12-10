@@ -1,0 +1,154 @@
+//! Mashy writing one month: the context, up to [`MAX_LOOKUPS`] read-only
+//! lookups, a draft, Mash's checks, and at most one correction. Nothing is
+//! retried beyond that, and nothing is saved that did not pass.
+use super::{model, save};
+use crate::{
+    AppError, Dash,
+    assistant::{Lookups, Message},
+    config::Assistant,
+};
+use mash_app::core::insights::reflection::{Context, Reflection};
+
+/// Lookups the model may make in all.
+pub(super) const MAX_LOOKUPS: usize = 10;
+/// Replies the model may give while looking things up: room for one lookup
+/// a reply, and for the reply that writes.
+const MAX_ROUNDS: usize = MAX_LOOKUPS + 2;
+
+/// What Mashy works with for one month.
+pub(super) struct Writer<'a> {
+    pub(super) state: &'a Dash,
+    pub(super) assistant: &'a Assistant,
+    pub(super) token: &'a str,
+    pub(super) lookups: Lookups,
+}
+
+/// Have the model write the month and keep what passes Mash's checks.
+pub(super) async fn write(
+    writer: &mut Writer<'_>,
+    context: &Context,
+    now: &str,
+) -> Result<Reflection, AppError> {
+    let input = serde_json::to_string(context)
+        .map_err(|_| AppError::internal("encode the reflection context"))?;
+    if input.len() > model::MAX_INPUT {
+        return Err(AppError::usage(
+            "This period's reflection context is too large to send. Choose a shorter period.",
+        ));
+    }
+    let tools = Lookups::tools();
+    let mut messages = vec![
+        Message::text("system", model::INSTRUCTIONS.to_owned()),
+        Message::text("user", input),
+    ];
+    let reply = draft(writer, &mut messages, &tools).await?;
+    let problems = match attempt(writer, context, now, &reply).await {
+        Ok(reflection) => return Ok(reflection),
+        Err(Rejection::Problems(problems)) => problems,
+        Err(Rejection::Failed(error)) => return Err(error),
+    };
+    // One correction, naming every field that failed; then no more.
+    messages.push(Message::text("assistant", reply));
+    messages.push(Message::text(
+        "user",
+        format!(
+            "Mash rejected these fields. Return the whole corrected JSON object only, with no other text:\n{problems}"
+        ),
+    ));
+    let corrected = model::exchange(writer.assistant, writer.token, &messages, &tools, false)
+        .await?
+        .text
+        .unwrap_or_default();
+    match attempt(writer, context, now, &corrected).await {
+        Ok(reflection) => Ok(reflection),
+        Err(Rejection::Problems(problems)) => Err(AppError::configuration(format!(
+            "Mashy's reflection did not pass Mash's checks after one correction, so nothing was saved:\n{problems}"
+        ))),
+        Err(Rejection::Failed(error)) => Err(error),
+    }
+}
+
+/// Converse until the model writes: it may look things up until the
+/// lookups run out, and then must write.
+async fn draft(
+    writer: &mut Writer<'_>,
+    messages: &mut Vec<Message>,
+    tools: &[crate::assistant::Tool],
+) -> Result<String, AppError> {
+    let mut used = 0;
+    for _ in 0..MAX_ROUNDS {
+        let look = used < MAX_LOOKUPS;
+        let turn = model::exchange(writer.assistant, writer.token, messages, tools, look).await?;
+        if turn.calls.is_empty() || !look {
+            return Ok(turn.text.unwrap_or_default());
+        }
+        messages.push(Message {
+            role: "assistant",
+            content: turn.text,
+            tool_calls: turn.calls.clone(),
+            tool_call_id: None,
+        });
+        for call in turn.calls {
+            let answer = if used < MAX_LOOKUPS {
+                used += 1;
+                let function = &call.function;
+                writer
+                    .lookups
+                    .run(writer.state, &function.name, &function.arguments)
+                    .await
+            } else {
+                model::WRITE_NOW.to_owned()
+            };
+            messages.push(Message {
+                role: "tool",
+                content: Some(answer),
+                tool_calls: Vec::new(),
+                tool_call_id: Some(call.id),
+            });
+        }
+        if used >= MAX_LOOKUPS {
+            messages.push(Message::text("user", model::WRITE_NOW.to_owned()));
+        }
+    }
+    Err(AppError::configuration(
+        "Mashy kept looking things up and did not write the reflection. Nothing was saved, and it was not retried.",
+    ))
+}
+
+enum Rejection {
+    /// What Mash's checks or the reader found wrong, one field a line: the
+    /// model may correct these once.
+    Problems(String),
+    Failed(AppError),
+}
+
+/// Read the reply as a draft and save it through Mash's checks.
+async fn attempt(
+    writer: &Writer<'_>,
+    context: &Context,
+    now: &str,
+    reply: &str,
+) -> Result<Reflection, Rejection> {
+    let draft = model::read(reply).map_err(|_| {
+        Rejection::Problems(
+            "reply: must be one JSON object with exactly the fields asked for.".to_owned(),
+        )
+    })?;
+    let writeup = draft.into_writeup(context, writer.assistant.reflection_model(), now);
+    save(writer.state, writeup).await.map_err(|error| {
+        if error.error.message.contains("invalid_writeup") {
+            Rejection::Problems(problems(&error.error.message))
+        } else {
+            Rejection::Failed(error)
+        }
+    })
+}
+
+/// The field lines of an `invalid_writeup` refusal, without its code.
+fn problems(message: &str) -> String {
+    message
+        .split_once("invalid_writeup")
+        .map_or(message, |(_, rest)| rest)
+        .trim_start_matches([':', ' '])
+        .to_owned()
+}

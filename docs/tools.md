@@ -219,7 +219,7 @@ history.
 <summary><span class="badge">READ</span><code>analyze_history</code><span class="about">Discover themes or cluster related chats and turns from canonical dialogue, or reflect on a period.</span></summary>
 <ul>
 <li>For a reflection, set action reflection with selection.start, selection.end (RFC 3339) and time_zone: it returns measured facts, a bounded dialogue sample and the saved writeup with its state (none, current or stale).</li>
-<li>To keep a writeup, cite exact quotes from that period's messages and pass it to save_reflection.</li>
+<li>Mash writes reflections itself in the dashboard; agents only read them.</li>
 <li>Preview the selected scope first.</li>
 <li>Choose NMF or LDA for overlapping word-based themes, or BERTopic for semantic topic assignments.</li>
 <li>BERTopic topic_count accepts auto for density-based discovery with unclassified units or an integer for fixed-count grouping.</li>
@@ -233,20 +233,6 @@ history.
 <div class="params">
 <div class="param"><span class="name"><code>request</code><small>object</small><b>required</b></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about"></span></div>
-</div>
-</details>
-
-<details class="mash-tool write" id="tool-save_reflection">
-<summary><span class="badge">WRITE</span><code>save_reflection</code><span class="about">Save a reflection writeup for a period, replacing the period's previous one.</span></summary>
-<ul>
-<li>First read the period with analyze_history action reflection; write 3-8 topics naming the period's chats, 1-3 observations and one suggestion, each citing exact quotes from that period's messages, and 2-3 questions.</li>
-<li>Mash checks every citation and length, counts each topic's share of the period's chats and keeps the writeup until the period's history changes; a rejection names the field to fix.</li>
-<li>Pass the same nodes as the read, or omit them for all machines.</li>
-</ul>
-<h4>Parameters</h4>
-<div class="params">
-<div class="param"><span class="name"><code>writeup</code><small>object</small><b>required</b></span><span class="about">A reflection written by a model; Mash checks its citations and counts its topics.</span></div>
-<div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about">The machines the writeup reflects on, as given when reading it; omit for all.</span></div>
 </div>
 </details>
 

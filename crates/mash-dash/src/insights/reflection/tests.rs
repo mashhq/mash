@@ -1,27 +1,38 @@
-//! Generate with Mashy against a made-up service: the history service and
+//! Mashy writing a month against a made-up service: the history service and
 //! Insights runtime answer with the made-up November of
 //! `insights/tests/test_reflection.py`, and a fake model writes about it.
-use super::{CHANGES_HERE, Period, generate, model};
+use super::{Period, generate, model, writing};
 use crate::{Dash, core};
 use axum::{Json, Router, routing::post};
 use serde_json::{Value, json};
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicUsize, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
 const FIXTURE: &str = include_str!("../../../../../app/core/insights/reflection_fixture.json");
+const MISQUOTED: &str = "observations[0].evidence[0]: quote is not in that message; copy its exact words.\nsuggestion.evidence[1]: is not a message of this period.";
 
 #[derive(Clone, Copy)]
 enum Mode {
     /// The model writes a valid reflection and Mash keeps it.
     Writes,
+    /// As `Writes`, after a pause long enough for other requests to arrive.
+    WritesSlowly,
+    /// The model asks for lookups for as long as it is offered them, then writes.
+    Looks,
     /// The model service fails.
     Fails,
-    /// The model answers with something that is not a reflection.
+    /// The model answers with something that is not a reflection, every time.
     Rambles,
-    /// The model writes one, and Mash's checks turn it down.
+    /// Mash's checks turn the first draft down, and accept the correction.
+    MisquotesOnce,
+    /// Mash's checks turn every draft down.
     Misquotes,
+    /// A reasoning model spends its whole budget thinking.
+    CutOff,
+    /// The service wants more credits (HTTP 402).
+    NoCredits,
 }
 
 struct Fixture {
@@ -29,7 +40,7 @@ struct Fixture {
     _directory: tempfile::TempDir,
     task: tokio::task::JoinHandle<()>,
     model_calls: Arc<AtomicUsize>,
-    asked: Arc<Mutex<Option<Value>>>,
+    asked: Arc<Mutex<Vec<Value>>>,
     runtime: Arc<Mutex<Vec<Value>>>,
 }
 
@@ -61,15 +72,34 @@ fn completion(content: &str) -> Json<Value> {
     Json(json!({"choices":[{"message":{"content":content},"finish_reason":"stop"}]}))
 }
 
-fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Option<Value>>>) -> Router {
+fn written() -> (axum::http::StatusCode, Json<Value>) {
+    (
+        axum::http::StatusCode::OK,
+        completion(&format!("```json\n{}\n```", draft())),
+    )
+}
+
+fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Vec<Value>>>) -> Router {
     Router::new().route(
         "/chat/completions",
         post(
             move |headers: axum::http::HeaderMap, Json(body): Json<Value>| async move {
                 assert!(headers.contains_key("authorization"));
-                calls.fetch_add(1, Ordering::SeqCst);
-                *asked.lock().unwrap() = Some(body);
+                let call = calls.fetch_add(1, Ordering::SeqCst);
+                let offered = body["tool_choice"] == "auto";
+                asked.lock().unwrap().push(body);
                 match mode {
+                    Mode::WritesSlowly => {
+                        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                        written()
+                    }
+                    Mode::Looks if offered => (
+                        axum::http::StatusCode::OK,
+                        Json(json!({"choices":[{"message":{"content":null,"tool_calls":[
+                            {"id":format!("a{call}"),"type":"function","function":{"name":"read_chat","arguments":"{}"}},
+                            {"id":format!("b{call}"),"type":"function","function":{"name":"search","arguments":"{}"}}
+                        ]},"finish_reason":"tool_calls"}]})),
+                    ),
                     Mode::Fails => (
                         axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                         Json(json!({"error": "fixture failure"})),
@@ -78,17 +108,26 @@ fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Option<Value>>>) 
                         axum::http::StatusCode::OK,
                         completion("What a month you had!"),
                     ),
-                    Mode::Writes | Mode::Misquotes => (
+                    Mode::CutOff => (
                         axum::http::StatusCode::OK,
-                        completion(&format!("```json\n{}\n```", draft())),
+                        Json(json!({"choices":[{"message":{"content":"","reasoning":"thinking"},"finish_reason":"length"}]})),
                     ),
+                    Mode::NoCredits => (
+                        axum::http::StatusCode::PAYMENT_REQUIRED,
+                        Json(json!({"error":{"message":"account 12345 has no credits"}})),
+                    ),
+                    Mode::Writes | Mode::Looks | Mode::MisquotesOnce | Mode::Misquotes => written(),
                 }
             },
         ),
     )
 }
 
+/// The service and runtime; the runtime keeps what it saved, so a read after
+/// a save finds the month written.
 fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
+    let saved = Arc::new(AtomicBool::new(false));
+    let refused = Arc::new(AtomicUsize::new(0));
     Router::new()
         .route("/v1/analytics/source", post(|| async {
             Json(json!({
@@ -106,14 +145,18 @@ fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
         .route("/v1/analytics/runtime", post(move |Json(request): Json<Value>| async move {
             let saving = !request["writeup"].is_null();
             seen.lock().unwrap().push(request);
-            if saving && matches!(mode, Mode::Misquotes) {
-                return Json(json!({"ok":false,"error":{
-                    "code":"invalid_writeup",
-                    "message":"observations[0].evidence[0]: quote is not in that message; copy its exact words."
-                }}));
+            let turned_down = match mode {
+                Mode::Misquotes => true,
+                Mode::MisquotesOnce => saving && refused.fetch_add(1, Ordering::SeqCst) == 0,
+                _ => false,
+            };
+            if saving && turned_down {
+                return Json(json!({"ok":false,"error":{"code":"invalid_writeup","message":MISQUOTED}}));
             }
             let mut answer: Value = serde_json::from_str(FIXTURE).unwrap();
-            if !saving {
+            if saving {
+                saved.store(true, Ordering::SeqCst);
+            } else if !saved.load(Ordering::SeqCst) {
                 answer["result"]["writeup"] = Value::Null;
                 answer["result"]["writeup_state"] = json!("none");
             }
@@ -126,7 +169,7 @@ async fn fixture(mode: Mode, enabled: bool) -> Fixture {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let model_calls = Arc::new(AtomicUsize::new(0));
-    let asked = Arc::new(Mutex::new(None));
+    let asked = Arc::new(Mutex::new(Vec::new()));
     let runtime = Arc::new(Mutex::new(Vec::new()));
     let service =
         model(mode, model_calls.clone(), asked.clone()).merge(history(mode, runtime.clone()));
@@ -136,7 +179,7 @@ async fn fixture(mode: Mode, enabled: bool) -> Fixture {
         &config,
         format!(
             "version = 1\n[providers]\n[server]\ngroup_id='fixture'\nnode_id='home'\napi_url='http://{address}'\ntoken_env='HOME'\n\
-             [assistant]\nbase_url = 'http://{address}'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmodel = 'fixture/model'\nenabled = {enabled}\n"
+             [assistant]\nbase_url = 'http://{address}'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmodel = 'fixture/chat'\nreflection_model = 'fixture/model'\nenabled = {enabled}\n"
         ),
     )
     .unwrap();
@@ -154,6 +197,7 @@ async fn fixture(mode: Mode, enabled: bool) -> Fixture {
         services: crate::services::Services::load(None).unwrap(),
         live: crate::live::Live::new(None),
         questions: Arc::new(tokio::sync::Semaphore::new(2)),
+        reflections: crate::insights::Writings::default(),
     };
     Fixture {
         state: Arc::new(state),
@@ -173,78 +217,212 @@ fn november() -> Period {
     }
 }
 
+fn saves(fixture: &Fixture) -> usize {
+    fixture
+        .runtime
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|request| !request["writeup"].is_null())
+        .count()
+}
+
 #[tokio::test]
-async fn generating_asks_the_model_once_and_saves_the_writeup_as_mashys() {
+async fn writing_asks_the_reflection_model_and_saves_the_writeup_as_mashys() {
     let fixture = fixture(Mode::Writes, true).await;
     let reflection = generate(&fixture.state, november()).await.unwrap();
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
     assert!(reflection.writeup.is_some());
-    // The model read the measured context, as data, and nothing else.
-    let asked = fixture.asked.lock().unwrap().clone().unwrap();
+    let asked = fixture.asked.lock().unwrap()[0].clone();
+    assert_eq!(asked["model"], "fixture/model");
     assert_eq!(asked["stream"], false);
-    assert!(asked.get("tools").is_none());
+    assert_eq!(asked["max_tokens"], 24_000);
+    // Two lookups are offered, and nothing else.
+    let tools: Vec<&str> = asked["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["function"]["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(tools, ["read_chat", "search"]);
     let instructions = asked["messages"][0]["content"].as_str().unwrap();
-    assert!(instructions.contains("Never score, rank or compare"));
+    for rule in [
+        "Never score, rank or compare",
+        "put each chat in the topic",
+        "weak evidence",
+        "at least two chats",
+        "where it ran, not necessarily what it was about",
+    ] {
+        assert!(instructions.contains(rule), "{rule}");
+    }
     let input: Value =
         serde_json::from_str(asked["messages"][1]["content"].as_str().unwrap()).unwrap();
     assert_eq!(input["kind"], "reflection_context");
-    assert_eq!(input["period"]["time_zone"], "America/New_York");
     // Read, then saved: Mash, not the reply, says who wrote it and for when.
     let runtime = fixture.runtime.lock().unwrap();
     assert_eq!(runtime.len(), 2);
-    assert!(runtime[0]["writeup"].is_null());
     let saved = &runtime[1]["writeup"];
-    assert_eq!(runtime[1]["operation"], "reflection");
     assert_eq!(
         saved["generated_by"],
         json!({"via":"mashy","agent":null,"model":"fixture/model"})
     );
     assert_eq!(saved["period"]["start"], "2026-11-01T00:00:00-04:00");
     assert_eq!(saved["source_revision"], "revision-1");
-    assert_eq!(saved["headline"], "A month of billing fixes");
-    assert!(
-        saved["topics"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|topic| topic["share"].is_null())
-    );
     assert!(saved["generated_at"].as_str().unwrap().ends_with('Z'));
 }
 
 #[tokio::test]
-async fn generating_needs_mashy_on_and_asks_nothing_otherwise() {
-    let fixture = fixture(Mode::Writes, false).await;
-    let error = generate(&fixture.state, november()).await.unwrap_err();
-    assert!(error.error.message.contains("Enable Mashy"));
-    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 0);
-    assert!(fixture.runtime.lock().unwrap().is_empty());
+async fn lookups_stop_at_ten_and_then_the_model_must_write() {
+    let fixture = fixture(Mode::Looks, true).await;
+    generate(&fixture.state, november()).await.unwrap();
+    let asked = fixture.asked.lock().unwrap();
+    let last = asked.last().unwrap();
+    assert_eq!(last["tool_choice"], "none");
+    let answered = last["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|message| message["role"] == "tool")
+        .count();
+    assert_eq!(answered, 10);
+    // Two lookups a reply: five replies used them up, the sixth wrote.
+    assert_eq!(asked.len(), 6);
+    assert!(
+        asked[..5]
+            .iter()
+            .all(|request| request["tool_choice"] == "auto")
+    );
 }
 
 #[tokio::test]
-async fn generating_never_retries_a_failed_or_unreadable_reply_and_saves_nothing() {
-    for mode in [Mode::Fails, Mode::Rambles] {
-        let fixture = fixture(mode, true).await;
-        assert!(generate(&fixture.state, november()).await.is_err());
-        assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
-        // Only the read reached the runtime.
-        assert_eq!(fixture.runtime.lock().unwrap().len(), 1);
-    }
+async fn a_rejected_draft_gets_one_correction_naming_every_field() {
+    let fixture = fixture(Mode::MisquotesOnce, true).await;
+    let reflection = generate(&fixture.state, november()).await.unwrap();
+    assert!(reflection.writeup.is_some());
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
+    let asked = fixture.asked.lock().unwrap();
+    let correction = asked[1]["messages"].as_array().unwrap().last().unwrap();
+    assert_eq!(correction["role"], "user");
+    let text = correction["content"].as_str().unwrap();
+    assert!(text.contains("observations[0].evidence[0]: quote is not in that message"));
+    assert!(text.contains("suggestion.evidence[1]: is not a message of this period"));
+    assert_eq!(asked[1]["tool_choice"], "none");
 }
 
 #[tokio::test]
-async fn generating_reports_a_writeup_mash_turned_down_without_retrying() {
+async fn a_draft_rejected_twice_is_not_saved_or_retried() {
     let fixture = fixture(Mode::Misquotes, true).await;
     let error = generate(&fixture.state, november()).await.unwrap_err();
     assert!(
         error
             .error
             .message
-            .starts_with("Mashy's reflection did not pass Mash's checks")
+            .starts_with("Mashy's reflection did not pass Mash's checks after one correction")
     );
-    assert!(error.error.message.contains("observations[0].evidence[0]"));
+    assert!(error.error.message.contains("suggestion.evidence[1]"));
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
+    assert_eq!(saves(&fixture), 2);
+    let fixture = self::fixture(Mode::Rambles, true).await;
+    assert!(generate(&fixture.state, november()).await.is_err());
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
+    assert_eq!(saves(&fixture), 0);
+}
+
+#[tokio::test]
+async fn a_failed_cut_off_or_unpaid_request_is_named_and_not_retried() {
+    for (mode, words) in [
+        (Mode::Fails, "refused the request"),
+        (Mode::CutOff, "ran out of room before finishing"),
+        (Mode::NoCredits, "needs more credits"),
+    ] {
+        let fixture = fixture(mode, true).await;
+        let error = generate(&fixture.state, november()).await.unwrap_err();
+        assert!(
+            error.error.message.contains(words),
+            "{}",
+            error.error.message
+        );
+        assert!(!error.error.message.contains("12345"));
+        assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(saves(&fixture), 0);
+    }
+}
+
+#[tokio::test]
+async fn writing_needs_mashy_on_and_asks_nothing_otherwise() {
+    let fixture = fixture(Mode::Writes, false).await;
+    let error = writing::start(fixture.state.clone(), november())
+        .await
+        .unwrap_err();
+    assert!(error.error.message.contains("Enable Mashy"));
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 0);
+    assert!(fixture.runtime.lock().unwrap().is_empty());
+}
+
+/// Wait until the month's writing has ended, and say how.
+async fn ended(fixture: &Fixture) -> Option<writing::Writing> {
+    for _ in 0..200 {
+        match fixture.state.reflections.of(&november()) {
+            Some(writing::Writing::Writing { .. }) => {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+            other => return other,
+        }
+    }
+    panic!("the writing did not end");
+}
+
+#[tokio::test]
+async fn a_month_is_written_once_at_a_time_and_its_failure_is_kept() {
+    let fixture = fixture(Mode::WritesSlowly, true).await;
+    let state = fixture.state.clone();
+    let (first, second) = tokio::join!(
+        writing::start(state.clone(), november()),
+        writing::start(state.clone(), november()),
+    );
+    assert!(matches!(first.unwrap(), writing::Writing::Writing { .. }));
+    assert!(matches!(second.unwrap(), writing::Writing::Writing { .. }));
+    assert_eq!(ended(&fixture).await, None);
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(fixture.runtime.lock().unwrap().len(), 2);
+    // Written: asking again finds it current and does not ask the model.
+    writing::start(state, november()).await.unwrap();
+    assert_eq!(ended(&fixture).await, None);
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
+
+    let failing = self::fixture(Mode::Fails, true).await;
+    writing::start(failing.state.clone(), november())
+        .await
+        .unwrap();
+    let Some(writing::Writing::Failed { reason, .. }) = ended(&failing).await else {
+        panic!("the failure was not kept");
+    };
+    assert!(reason.contains("refused the request"));
+    // Kept until the reader asks again, which is one new attempt.
+    assert_eq!(failing.model_calls.load(Ordering::SeqCst), 1);
+    writing::start(failing.state.clone(), november())
+        .await
+        .unwrap();
+    assert!(ended(&failing).await.is_some());
+    assert_eq!(failing.model_calls.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn a_period_that_is_not_one_is_refused_before_anything_runs() {
+    let fixture = fixture(Mode::Writes, true).await;
+    for (start, end, tz) in [
+        ("yesterday", "2026-12-01T00:00:00Z", "UTC"),
+        ("2026-12-01T00:00:00Z", "2026-11-01T00:00:00Z", "UTC"),
+        ("2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z", "../etc"),
+        ("2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z", "UTC; rm"),
+    ] {
+        let period = Period {
+            start: start.into(),
+            end: end.into(),
+            tz: tz.into(),
+        };
+        assert!(writing::start(fixture.state.clone(), period).await.is_err());
+    }
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 0);
 }
 
 #[test]
@@ -255,8 +433,7 @@ fn a_reply_is_read_only_as_a_reflection_draft() {
         "{}".to_owned(),
         json!({"headline": "Only a headline"}).to_string(),
     ] {
-        let error = model::read(&reply).err().unwrap();
-        assert!(error.error.message.contains("not retried"));
+        assert!(model::read(&reply).is_err());
     }
     let mut extra = draft();
     extra["topics"][0]["mood"] = json!("great");
@@ -264,7 +441,7 @@ fn a_reply_is_read_only_as_a_reflection_draft() {
 }
 
 #[tokio::test]
-async fn generating_is_a_change_held_to_sign_in_origin_and_services_access() {
+async fn writing_beyond_loopback_needs_sign_in_and_an_allowed_origin_but_no_services() {
     let mut fixture = fixture(Mode::Writes, true).await;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -273,6 +450,7 @@ async fn generating_is_a_change_held_to_sign_in_origin_and_services_access() {
     state.hosts = crate::allowed_hosts(address);
     state.loopback = false;
     state.access = crate::access::Access::new(Some(token));
+    assert!(!state.services.managed());
     let router = crate::router(fixture.state.clone());
     let task = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
     let client = reqwest::Client::new();
@@ -289,6 +467,8 @@ async fn generating_is_a_change_held_to_sign_in_origin_and_services_access() {
         .await
         .unwrap();
     assert_eq!(foreign.status(), reqwest::StatusCode::FORBIDDEN);
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 0);
+    assert!(fixture.runtime.lock().unwrap().is_empty());
     let send = |body: Value| {
         client
             .post(&url)
@@ -301,12 +481,25 @@ async fn generating_is_a_change_held_to_sign_in_origin_and_services_access() {
         .await
         .unwrap();
     assert_eq!(unnamed.status(), reqwest::StatusCode::BAD_REQUEST);
-    // Beyond loopback, without a services configuration, nothing is written.
-    let remote = send(body).await.unwrap();
-    assert_eq!(remote.status(), reqwest::StatusCode::BAD_REQUEST);
-    let answer: Value = remote.json().await.unwrap();
-    assert_eq!(answer["error"]["message"], CHANGES_HERE);
-    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 0);
-    assert!(fixture.runtime.lock().unwrap().is_empty());
+    // Signed in on an allowed origin, without a services configuration, it
+    // is written: a derived cache, not a settings change.
+    let started = send(body).await.unwrap();
+    assert_eq!(started.status(), reqwest::StatusCode::OK);
+    let answer: Value = started.json().await.unwrap();
+    assert_eq!(answer["state"], "writing");
+    assert_eq!(ended(&fixture).await, None);
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
+    // The read says how the writing stands beside the reflection.
+    let read = client
+        .get(format!(
+            "http://{address}/api/insights/reflection?start=2026-11-01T00:00:00-04:00&end=2026-12-01T00:00:00-05:00&tz=America/New_York"
+        ))
+        .bearer_auth(token)
+        .send()
+        .await
+        .unwrap();
+    let page: Value = read.json().await.unwrap();
+    assert_eq!(page["writeup_state"], "current");
+    assert_eq!(page["writing"], Value::Null);
     task.abort();
 }
