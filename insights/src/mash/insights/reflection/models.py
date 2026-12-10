@@ -8,6 +8,7 @@ the field it concerns; these models fix the shape.
 
 from __future__ import annotations
 
+import math
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -32,6 +33,25 @@ def parse_instant(value: str, field: str) -> datetime:
     if instant.utcoffset() is None:
         raise ValueError(f"{field} must include a time zone offset.")
     return instant
+
+
+def offset_fingerprint(zone: ZoneInfo, start: datetime, end: datetime) -> str:
+    """The zone's UTC offset at each whole hour from ``start`` until ``end``.
+
+    Written as runs, ``seconds@hour`` where the offset changes, so a month
+    without a change is one entry. A period spans at most 366 days, so at most
+    8,784 hours are read. The dashboard keys its writings by the same rule.
+    """
+    runs: list[str] = []
+    previous: int | None = None
+    hours = math.ceil((end - start) / timedelta(hours=1))
+    for hour in range(hours):
+        offset = (start + timedelta(hours=hour)).astimezone(zone).utcoffset()
+        seconds = int(offset.total_seconds()) if offset is not None else 0
+        if seconds != previous:
+            runs.append(f"{seconds}@{hour}")
+            previous = seconds
+    return ";".join(runs)
 
 
 class Period(Record):
@@ -60,15 +80,20 @@ class Period(Record):
         return ZoneInfo(self.time_zone)
 
     def identity(self) -> tuple[str, str, str]:
-        """The period's instants in UTC and its zone, however its text is written.
+        """The period's instants in UTC and its zone's offsets, however written.
 
         ``2026-11-01T00:00:00+01:00`` and ``2026-10-31T23:00:00.000Z`` name
-        one start, so a writeup saved with one is found when asked with the other.
+        one start, so a writeup saved with one is found when asked with the
+        other. The zone counts by its offsets over the period, not its name:
+        ``Asia/Saigon`` and ``Asia/Ho_Chi_Minh`` read the same local days, as do
+        two zones that keep the same clock for the whole period.
         """
+        start = parse_instant(self.start, "start").astimezone(UTC)
+        end = parse_instant(self.end, "end").astimezone(UTC)
         return (
-            parse_instant(self.start, "start").astimezone(UTC).isoformat(),
-            parse_instant(self.end, "end").astimezone(UTC).isoformat(),
-            self.time_zone,
+            start.isoformat(),
+            end.isoformat(),
+            offset_fingerprint(self.zone, start, end),
         )
 
     def same_as(self, other: Period) -> bool:

@@ -52,7 +52,10 @@ Agents read a month's facts with `analyze_history` (`action: "reflection"`)
 but do not write reflections; Mash is the only writer.
 
 Mash keeps one written reflection for each month and set of machines, beside
-the service's saved reports, and writing a new one replaces it. When the
+the service's saved reports, and writing a new one replaces it. A month is
+known by its start, its end and the clock its time zone keeps through it, not
+by the zone's name: a phone that reports `Asia/Saigon` finds the month written
+for `Asia/Ho_Chi_Minh`, and Berlin and Paris share their months. When the
 month's history changes, for example a chat added later, it is shown marked
 as out of date, with **Write again**; Mashy does not rewrite it by itself. When a chat from that month or a
 quoted message is forgotten, the written reflection is deleted, so nothing

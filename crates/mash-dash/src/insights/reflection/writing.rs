@@ -27,8 +27,14 @@ pub(crate) enum Writing {
 }
 
 /// The dashboard reads only its own machine's history, so a month is named
-/// by its instants and zone, however its bounds are written.
+/// by its instants and its zone's offsets over it, however its bounds are
+/// written and whichever name the zone goes by: `Asia/Saigon` and
+/// `Asia/Ho_Chi_Minh` are one month. The Insights runtime names a saved
+/// writeup by the same rule (`Period.identity` in `reflection/models.py`).
 pub(super) type Key = (jiff::Timestamp, jiff::Timestamp, String);
+
+/// The longest period a reflection reads, as the Insights runtime allows.
+const MAX_PERIOD_DAYS: i64 = 366;
 
 /// The writings this dashboard has started, by month.
 #[derive(Default)]
@@ -54,8 +60,8 @@ impl Writings {
     }
 }
 
-/// The period checked: two RFC 3339 instants, the first before the second,
-/// and a time zone named the IANA way.
+/// The period checked: two RFC 3339 instants, the first before the second
+/// and at most a year apart, and a time zone named the IANA way.
 pub(super) fn key(period: &Period) -> Result<Key, AppError> {
     let instant = |text: &str| {
         (text.len() <= 40)
@@ -70,12 +76,43 @@ pub(super) fn key(period: &Period) -> Result<Key, AppError> {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '_' | '-' | '+'))
         && !zone.starts_with(['/', '-', '+'])
         && !zone.split('/').any(str::is_empty);
+    let longest = jiff::SignedDuration::from_hours(24 * MAX_PERIOD_DAYS);
     match (instant(&period.start), instant(&period.end)) {
-        (Some(start), Some(end)) if named && start < end => Ok((start, end, zone.clone())),
+        (Some(start), Some(end))
+            if named && start < end && start.duration_until(end) <= longest =>
+        {
+            Ok((start, end, offsets(zone, start, end)))
+        }
         _ => Err(AppError::usage(
-            "a reflection's period needs RFC 3339 start and end and an IANA time zone",
+            "a reflection's period needs RFC 3339 start and end at most a year apart and an IANA time zone",
         )),
     }
+}
+
+/// The zone's UTC offset at each whole hour from `start` until `end`, as runs
+/// of `seconds@hour` where it changes; at most 8,784 hours are read. A zone
+/// this build does not know keeps its name, and the Insights runtime decides.
+fn offsets(zone: &str, start: jiff::Timestamp, end: jiff::Timestamp) -> String {
+    let Ok(time_zone) = jiff::tz::TimeZone::get(zone) else {
+        return format!("zone:{zone}");
+    };
+    let mut runs = Vec::new();
+    let mut previous = None;
+    let mut at = start;
+    let mut hour = 0_u32;
+    while at < end {
+        let seconds = time_zone.to_offset(at).seconds();
+        if previous != Some(seconds) {
+            runs.push(format!("{seconds}@{hour}"));
+            previous = Some(seconds);
+        }
+        let Ok(next) = at.checked_add(jiff::SignedDuration::from_hours(1)) else {
+            break;
+        };
+        at = next;
+        hour += 1;
+    }
+    runs.join(";")
 }
 
 /// Start writing the month, or report the writing already under way.
@@ -136,4 +173,49 @@ pub(super) fn now() -> String {
     jiff::Timestamp::now()
         .strftime("%Y-%m-%dT%H:%M:%SZ")
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Period, key};
+
+    fn month(start: &str, end: &str, tz: &str) -> Period {
+        Period {
+            start: start.into(),
+            end: end.into(),
+            tz: tz.into(),
+        }
+    }
+
+    const NOVEMBER: (&str, &str) = ("2026-11-01T00:00:00+07:00", "2026-11-30T17:00:00.000Z");
+
+    #[test]
+    fn zone_names_with_the_same_offsets_are_one_month() {
+        let (start, end) = NOVEMBER;
+        let saigon = key(&month(start, end, "Asia/Saigon")).unwrap();
+        assert_eq!(saigon, key(&month(start, end, "Asia/Ho_Chi_Minh")).unwrap());
+        assert_eq!(saigon.2, "25200@0");
+        let (start, end) = ("2026-11-01T00:00:00+01:00", "2026-12-01T00:00:00+01:00");
+        assert_eq!(
+            key(&month(start, end, "Europe/Berlin")).unwrap(),
+            key(&month(start, end, "Europe/Paris")).unwrap()
+        );
+    }
+
+    #[test]
+    fn a_clock_change_in_one_zone_only_is_another_month() {
+        let (start, end) = ("2026-03-01T00:00:00+01:00", "2026-04-01T00:00:00+02:00");
+        let berlin = key(&month(start, end, "Europe/Berlin")).unwrap();
+        // The same runs the Insights runtime writes for this month.
+        assert_eq!(berlin.2, "3600@0;7200@674");
+        assert_ne!(berlin, key(&month(start, end, "Africa/Lagos")).unwrap());
+    }
+
+    #[test]
+    fn a_period_longer_than_a_year_is_refused() {
+        let year = month("2026-01-01T00:00:00Z", "2027-01-02T00:00:00Z", "UTC");
+        assert!(key(&year).is_ok());
+        let longer = month("2026-01-01T00:00:00Z", "2027-01-03T00:00:00Z", "UTC");
+        assert!(key(&longer).is_err());
+    }
 }
