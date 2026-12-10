@@ -25,6 +25,7 @@ fn change(text: &str) -> Change {
         memory_capture: true,
         hide_credentials: crate::redaction::Settings::default(),
         assistant: None,
+        time_zone: None,
     }
 }
 
@@ -177,6 +178,33 @@ fn a_change_edits_only_what_it_names_and_keeps_the_rest_of_the_file() {
     assert!(view.hide_credentials.output && !view.hide_credentials.publication);
     // A setting the page does not offer survives the rewrite.
     assert!(updated.contains("limit = 7"));
+}
+
+#[test]
+fn the_home_time_zone_is_set_and_cleared_against_the_file() {
+    let file = &file();
+    let mut request = change(file);
+    request.time_zone = Some("Asia/Ho_Chi_Minh".into());
+    let updated = revise(file, &request, &detected()).unwrap();
+    assert!(updated.contains("[analytics]\ntime_zone = \"Asia/Ho_Chi_Minh\""));
+    let view = describe(Path::new("/c.toml"), &updated, &detected()).unwrap();
+    assert_eq!(view.home_time_zone.time_zone, "Asia/Ho_Chi_Minh");
+    assert_eq!(
+        view.home_time_zone.source,
+        crate::config::HomeTimeZoneSource::Configured
+    );
+    // Cleared, the machine's own zone is used again and the key is gone.
+    let cleared = revise(&updated, &change(&updated), &detected()).unwrap();
+    assert!(!cleared.contains("time_zone"));
+    let view = describe(Path::new("/c.toml"), &cleared, &detected()).unwrap();
+    assert_ne!(
+        view.home_time_zone.source,
+        crate::config::HomeTimeZoneSource::Configured
+    );
+    let mut unknown = change(file);
+    unknown.time_zone = Some("Asia/Atlantis".into());
+    let error = revise(file, &unknown, &detected()).unwrap_err();
+    assert!(error.error.message.contains("IANA time zone"));
 }
 
 #[test]

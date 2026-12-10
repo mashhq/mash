@@ -18,6 +18,8 @@ blake3 = "1.8.5"
 directories = "6.0.0"
 futures-util = "0.3"
 indicatif = "0.18.6"
+# IANA time zone names and this machine's zone, for Insights' home zone.
+jiff = { version = "1.0.1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-always"] }
 clap = { version = "4.6.1", features = ["derive"] }
 regex = "1.12"
 rusqlite = { version = "0.41.0", features = ["bundled", "modern_sqlite", "blob", "functions", "hooks"] }

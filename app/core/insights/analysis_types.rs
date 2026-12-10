@@ -152,7 +152,8 @@ pub struct Options {
     pub controls: Controls,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeline: Option<super::TimelineOptions>,
-    /// Reflections only: the IANA zone the period's local days are read in.
+    /// Reflections only: the IANA zone the period's local days are read in,
+    /// normally the node's home zone (`[analytics] time_zone`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_zone: Option<String>,
 }

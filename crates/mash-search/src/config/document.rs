@@ -116,6 +116,8 @@ pub(super) struct Edit<'a> {
     /// Whether the assistant is on and which model it uses, when the request
     /// says. Its service and key are never set here.
     pub(super) assistant: Option<(bool, &'a str)>,
+    /// Insights' home time zone; `None` leaves it to this machine's zone.
+    pub(super) time_zone: Option<&'a str>,
 }
 
 /// Apply `edit` to the file's text, preserving every other typed field. The
@@ -140,6 +142,7 @@ pub(super) fn edit(text: &str, edit: &Edit) -> Result<String, AppError> {
     document.index.all_history = edit.since_days.is_none();
     document.records.enabled = edit.memory_capture;
     document.redaction = edit.redaction;
+    document.analytics.time_zone = edit.time_zone.map(str::to_owned);
     if let Some((enabled, model)) = edit.assistant {
         let assistant = document.assistant.as_mut().ok_or_else(|| {
             AppError::configuration(

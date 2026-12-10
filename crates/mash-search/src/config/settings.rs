@@ -1,6 +1,6 @@
 //! The settings a person changes from the dashboard: which agents are
-//! indexed, how far back, where history goes, memory capture and credential
-//! masking. Every other setting in the file is kept as written, and history
+//! indexed, how far back, where history goes, memory capture, credential
+//! masking and Insights' home time zone. Every other setting in the file is kept as written, and history
 //! locations come from this machine's own detection, never from the request.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -24,6 +24,8 @@ pub struct View {
     hide_credentials: crate::redaction::Settings,
     /// The dashboard assistant, when the file configures a service for it.
     assistant: Option<Assistant>,
+    /// The time zone Insights counts months, days and hours in.
+    home_time_zone: super::HomeTimeZone,
 }
 
 /// The assistant's switch and model. Its service and key stay in the file.
@@ -54,6 +56,10 @@ pub struct Change {
     /// Left out, the assistant's settings stay as they are.
     #[serde(default)]
     assistant: Option<Assistant>,
+    /// Insights' home time zone, an IANA name; null or left out, this
+    /// machine's own zone.
+    #[serde(default)]
+    time_zone: Option<String>,
 }
 
 fn read(path: &Path) -> Result<String, AppError> {
@@ -101,6 +107,7 @@ fn describe(path: &Path, text: &str, detected: &ProviderRoots) -> Result<View, A
             enabled: assistant.enabled,
             model: assistant.model,
         }),
+        home_time_zone: document.analytics.home_time_zone(),
     })
 }
 
@@ -210,6 +217,9 @@ fn revise(text: &str, change: &Change, detected: &ProviderRoots) -> Result<Strin
             "the configuration file changed since these settings were loaded; reload them and try again",
         ));
     }
+    if let Some(name) = &change.time_zone {
+        super::analytics::validate_time_zone(name)?;
+    }
     let mut providers = parse_document(text.as_bytes())?.providers;
     for (provider, indexed) in &change.agents {
         if !indexed {
@@ -237,6 +247,7 @@ fn revise(text: &str, change: &Change, detected: &ProviderRoots) -> Result<Strin
                 .assistant
                 .as_ref()
                 .map(|assistant| (assistant.enabled, assistant.model.as_str())),
+            time_zone: change.time_zone.as_deref(),
         },
     )
 }

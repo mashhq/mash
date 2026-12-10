@@ -362,6 +362,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/time-zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The home time zone Your month counts months, days and hours in: [analytics] time_zone in this machine's configuration, else the zone this machine is set to, else UTC. */
+        get: operations["getApiInsightsTimeZone"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/open-in": {
         parameters: {
             query?: never;
@@ -937,6 +954,12 @@ export interface components {
              *     without a shell. Unset, the Mash server's own runtime does the work.
              */
             executable?: string | null;
+            /**
+             * @description The IANA time zone Insights counts months, days and hours in, such as
+             *     `Asia/Ho_Chi_Minh`, whichever device reads them. Unset, this
+             *     machine's own zone is used.
+             */
+            time_zone?: string | null;
         };
         AnalyticsBuilderAdvice: {
             code: string;
@@ -1452,6 +1475,12 @@ export interface components {
             revision: string;
             /** Format: uint32 */
             since_days?: number | null;
+            /**
+             * @description Insights' home time zone, an IANA name; null or left out, this
+             *     machine's own zone.
+             * @default null
+             */
+            time_zone: string | null;
         };
         ChangeAnswer: {
             /** @description A new join string, for an addition or a replaced credential. */
@@ -1735,6 +1764,8 @@ export interface components {
             analytics: components["schemas"]["Analytics"];
             attachments: components["schemas"]["AttachmentConfiguration"];
             embeddings: components["schemas"]["Embeddings"];
+            /** @description The time zone Insights counts months, days and hours in. */
+            home_time_zone: components["schemas"]["HomeTimeZone"];
             index: components["schemas"]["IndexStatus"];
             loaded: boolean;
             path: string;
@@ -2362,6 +2393,13 @@ export interface components {
         Health: {
             build: string;
         };
+        /** @description The time zone Insights counts in, and where it comes from. */
+        HomeTimeZone: {
+            source: components["schemas"]["HomeTimeZoneSource"];
+            /** @description An IANA time zone name. */
+            time_zone: string;
+        };
+        HomeTimeZoneSource: "configured" | "machine" | "fallback";
         /**
          * @description A URL pointing to an icon resource or a base64-encoded data URI.
          *
@@ -2969,7 +3007,10 @@ export interface components {
             selection: components["schemas"]["Selection2"];
             /** @default user */
             text: components["schemas"]["Text"];
-            /** @description Reflections only: the IANA zone the period's local days are read in. */
+            /**
+             * @description Reflections only: the IANA zone the period's local days are read in,
+             *     normally the node's home zone (`[analytics] time_zone`).
+             */
             time_zone?: string | null;
             timeline?: components["schemas"]["TimelineOptions"] | null;
             /** @default 8 */
@@ -4071,6 +4112,8 @@ export interface components {
             assistant?: components["schemas"]["AssistantSettings"] | null;
             editable: boolean;
             hide_credentials: components["schemas"]["RedactionSettings"];
+            /** @description The time zone Insights counts months, days and hours in. */
+            home_time_zone: components["schemas"]["HomeTimeZone"];
             memory_capture: boolean;
             path: string;
             /**
@@ -5564,6 +5607,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Status3"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiInsightsTimeZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The time zone Insights counts in, and where it comes from. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeTimeZone"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

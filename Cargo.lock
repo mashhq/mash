@@ -2411,6 +2411,7 @@ dependencies = [
  "directories",
  "futures-util",
  "indicatif",
+ "jiff 1.0.1",
  "regex",
  "rusqlite",
  "rustix",
