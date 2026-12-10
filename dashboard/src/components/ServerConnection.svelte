@@ -3,7 +3,7 @@ import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 import HardDrivesIcon from "phosphor-svelte/lib/HardDrivesIcon";
 import KeyIcon from "phosphor-svelte/lib/KeyIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { machineLine, type ServerView, setAdminKey } from "../lib/server";
+import { machineLine, releaseLine, type ServerView, setAdminKey } from "../lib/server";
 import { serverViewOptions } from "../lib/serverStatus";
 import JoinServer from "./JoinServer.svelte";
 import MachineDot from "./MachineDot.svelte";
@@ -51,6 +51,7 @@ async function forgetKey(): Promise<void> {
       <dt>Group</dt><dd>{data.group_id}</dd>
       <dt>This machine</dt><dd>{data.node_id}</dd>
       {#if data.status}<dt>Server build</dt><dd><code class="i">{data.status.build.slice(0, 8)}</code></dd>{/if}
+      {#if data.service}<dt>Server release</dt><dd>{releaseLine(data.service)}</dd>{/if}
     </dl>
     {#if data.problem}
       <p class="warn" role="alert">{data.problem.message}</p>

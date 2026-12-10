@@ -8591,6 +8591,26 @@
         ],
         "type": "object"
       },
+      "ProtocolCompatibility": {
+        "description": "Whether a client and a service work together.",
+        "oneOf": [
+          {
+            "const": "compatible",
+            "description": "The client's protocol is inside the service's window.",
+            "type": "string"
+          },
+          {
+            "const": "upgrade-service",
+            "description": "The client is newer than the service: upgrade the service first.",
+            "type": "string"
+          },
+          {
+            "const": "upgrade-client",
+            "description": "The service no longer serves the client's protocol: upgrade the client.",
+            "type": "string"
+          }
+        ]
+      },
       "Provenance": {
         "anyOf": [
           {
@@ -11404,6 +11424,17 @@
           "node": {
             "type": "string"
           },
+          "service": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceRelease"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The service's release and protocol window, as its answers state\nthem, and whether it serves this machine. Absent when it did not\nanswer, or runs a Mash from before protocol versions."
+          },
           "state": {
             "$ref": "#/components/schemas/ConnectionState"
           },
@@ -11479,6 +11510,17 @@
               "string",
               "null"
             ]
+          },
+          "service": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceRelease"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The server's release and protocol window, and whether it serves this\nmachine, when its answer said."
           },
           "status": {
             "anyOf": [
@@ -11656,6 +11698,44 @@
           "unknown"
         ],
         "type": "string"
+      },
+      "ServiceRelease": {
+        "description": "A Mash service as its answers describe it.",
+        "properties": {
+          "compatibility": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProtocolCompatibility"
+              }
+            ],
+            "description": "Whether it serves this machine, and if not, which side to upgrade."
+          },
+          "oldest_protocol": {
+            "description": "The oldest client protocol it serves.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "protocol": {
+            "description": "The protocol it speaks.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "description": "Its release, such as `0.5.0`, when it said.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "protocol",
+          "oldest_protocol",
+          "compatibility"
+        ],
+        "type": "object"
       },
       "ServiceState": {
         "enum": [

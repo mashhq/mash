@@ -12,6 +12,17 @@ export type Machine = Schemas["SharedMachine"];
 export type JoinView = Schemas["JoinAnswerView"];
 export type NewJoin = Schemas["JoinAnswer"];
 
+/** The server's release and protocol, and whether it serves this machine. */
+export function releaseLine(service: Schemas["ServiceRelease"]): string {
+  const release = service.version ? `Mash ${service.version}, ` : "";
+  const verdict = {
+    compatible: "serves this machine",
+    "upgrade-service": "older than this machine: upgrade the server first",
+    "upgrade-client": "no longer serves this machine: upgrade Mash here",
+  }[service.compatibility];
+  return `${release}protocol ${service.protocol} · ${verdict}`;
+}
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   const response = await send(path, {
     method: "POST",
