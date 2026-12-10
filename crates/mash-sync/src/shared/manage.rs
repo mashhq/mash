@@ -13,13 +13,31 @@ use crate::{AppError, config::SharedConfig};
 use serde::de::DeserializeOwned;
 use std::time::Duration;
 
-fn client() -> Result<reqwest::Client, AppError> {
+fn client() -> Result<Client, AppError> {
     reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(15))
         .build()
+        .map(Client)
         .map_err(|_| AppError::shared("could not configure HTTP client"))
+}
+
+/// Every request names this build's protocol and release.
+struct Client(reqwest::Client);
+
+impl Client {
+    fn get(&self, url: String) -> reqwest::RequestBuilder {
+        super::client::window::stamp(self.0.get(url))
+    }
+
+    fn post(&self, url: String) -> reqwest::RequestBuilder {
+        super::client::window::stamp(self.0.post(url))
+    }
+
+    fn request(&self, method: reqwest::Method, url: String) -> reqwest::RequestBuilder {
+        super::client::window::stamp(self.0.request(method, url))
+    }
 }
 
 fn bearer(secret: &str) -> Result<reqwest::header::HeaderValue, AppError> {
@@ -33,6 +51,7 @@ async fn answer<T: DeserializeOwned>(
     config: &SharedConfig,
     response: reqwest::Response,
 ) -> Result<T, AppError> {
+    super::client::window::check(&response)?;
     let status = response.status();
     let bytes = response.bytes().await.map_err(|_| {
         AppError::shared(format!(
@@ -86,6 +105,7 @@ pub async fn status(config: &SharedConfig) -> Result<GroupStatus, AppError> {
         .send()
         .await
         .map_err(|_| unreachable(config))?;
+    super::client::window::check(&response)?;
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
         return Err(super::client::unauthorized_answer(response).await);
     }
@@ -108,6 +128,7 @@ pub async fn heartbeat(config: &SharedConfig) -> Result<Heartbeat, AppError> {
         .send()
         .await
         .map_err(|_| unreachable(config))?;
+    super::client::window::check(&response)?;
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
         return Err(super::client::unauthorized_answer(response).await);
     }

@@ -238,13 +238,12 @@ async fn endpoints(configuration: &crate::config::ResolvedConfig) -> Vec<Service
     };
     let mut checks = Vec::new();
     if let Some(shared) = &configuration.shared {
-        let mut request = client
-            .get(format!(
-                "{}/v1/freshness",
-                shared.api_url.trim_end_matches('/')
-            ))
-            .header("x-mash-group", &shared.group_id)
-            .header("x-mash-node", &shared.node_id);
+        let mut request = mash_app::shared::client::window::stamp(client.get(format!(
+            "{}/v1/freshness",
+            shared.api_url.trim_end_matches('/')
+        )))
+        .header("x-mash-group", &shared.group_id)
+        .header("x-mash-node", &shared.node_id);
         if let Some(token) = shared.token() {
             request = request.bearer_auth(token);
         }

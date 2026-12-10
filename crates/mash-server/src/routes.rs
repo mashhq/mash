@@ -16,10 +16,10 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         info: aide::openapi::Info {
             title: "mash-server".into(),
             description: Some(
-                "The Mash service API. Every history request carries a machine's bearer token. Generated from the server's routes."
+                "The Mash service API. Every history request carries a machine's bearer token. Requests name the client's protocol in `x-mash-protocol` and release in `x-mash-version`; answers name the service's protocol, the oldest client protocol it serves (`x-mash-oldest-protocol`) and its release. Generated from the server's routes."
                     .into(),
             ),
-            version: "1".into(),
+            version: mash_model::service_protocol::PROTOCOL.to_string(),
             ..Default::default()
         },
         ..Default::default()
@@ -127,6 +127,9 @@ pub(crate) fn router(app: App) -> Router {
             app.clone(),
             super::authorize,
         ))
+        // Outermost, so every answer names the service's protocol, even a
+        // refused credential's.
+        .layer(axum::middleware::from_fn(super::window::negotiate))
         .with_state(app)
 }
 

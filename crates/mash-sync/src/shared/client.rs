@@ -1,5 +1,5 @@
-//! Authenticated pooled HTTP transport and typed read endpoints.
-use super::{Freshness, protocol};
+//! Authenticated pooled HTTP transport; the typed endpoints are in [`reads`].
+use super::protocol;
 use crate::{AppError, config::SharedConfig};
 use serde::Serialize;
 use std::{sync::LazyLock, time::Duration};
@@ -10,8 +10,14 @@ mod body;
 mod contexts;
 pub mod ingestion;
 mod query_error;
+mod reads;
 pub mod records;
 mod revocation;
+pub use reads::{
+    catalog, chat_page, coverage, events, fingerprints, forget, freshness, get_record, list_chats,
+    list_records, query, query_with_token, view,
+};
+pub mod window;
 pub(super) use contexts::read as context_batch;
 pub(crate) use revocation::unauthorized as unauthorized_answer;
 pub use revocation::{freshness_with_token, revoked_credential};
@@ -46,22 +52,6 @@ const UNAVAILABLE: &str = "Mash service is unavailable or its mutation capacity 
 /// the service resolves from its receipt is resent on this answer.
 pub(super) fn busy(error: &AppError) -> bool {
     error.error.kind == crate::ErrorKind::SharedIndex && error.error.message == BUSY
-}
-
-pub async fn freshness(config: &SharedConfig) -> Result<Freshness, AppError> {
-    get(config, Endpoint::Freshness).await
-}
-
-pub async fn coverage(
-    config: &SharedConfig,
-    request: &protocol::coverage::Request,
-) -> Result<Vec<protocol::coverage::Member>, AppError> {
-    post(config, Endpoint::Coverage, request).await
-}
-
-/// Group-wide duplicate-history report keyed by canonical fingerprints.
-pub async fn fingerprints(config: &SharedConfig) -> Result<super::FingerprintReport, AppError> {
-    get(config, Endpoint::Fingerprints).await
 }
 
 mod endpoints;
@@ -113,6 +103,7 @@ fn request_with_token(
         protocol::SUBAGENT_MARKERS_HEADER,
         reqwest::header::HeaderValue::from_static("1"),
     );
+    window::insert(&mut headers);
     let client = HTTP_CLIENT
         .as_ref()
         .map_err(|_| AppError::shared("could not configure HTTP client"))?;
@@ -251,6 +242,7 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
             }
         })?;
         tracing::Span::current().record("status", response.status().as_u16());
+        window::check(&response)?;
         let recognized = query_error::recognize(&mut response).await?;
         let busy = retry && response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE;
         let changed = search && attempts == 0 && response.status() == reqwest::StatusCode::CONFLICT;
@@ -347,104 +339,5 @@ pub async fn post<T: serde::de::DeserializeOwned + Send + 'static>(
     .await
 }
 
-pub async fn list_records(
-    config: &SharedConfig,
-    input: &crate::records::List,
-) -> Result<crate::records::Page, AppError> {
-    post(config, Endpoint::Records, input).await
-}
-
-pub async fn get_record(
-    config: &SharedConfig,
-    input: &crate::records::Get,
-) -> Result<crate::records::Record, AppError> {
-    post(config, Endpoint::Record, input).await
-}
-
-pub async fn list_chats(
-    config: &SharedConfig,
-    input: &crate::chat_catalog::Request,
-) -> Result<crate::chat_catalog::Page, AppError> {
-    input.validate()?;
-    post(config, Endpoint::Chats, input).await
-}
-/// Opens the stream of `change` events for this node's group. The caller
-/// reads it and reconnects; nothing here retries.
-pub async fn events(config: &SharedConfig) -> Result<reqwest::Response, AppError> {
-    let response = request(config, reqwest::Method::GET, Endpoint::Events)?
-        .send()
-        .await
-        .map_err(|_| AppError::shared("could not reach the Mash service for live changes"))?;
-    if response.status().is_success() {
-        Ok(response)
-    } else {
-        Err(AppError::shared("the Mash service offers no live changes"))
-    }
-}
-
-pub async fn catalog(config: &SharedConfig) -> Result<Vec<crate::chat_catalog::Chat>, AppError> {
-    get(config, Endpoint::Catalog).await
-}
-
-pub async fn chat_page(
-    config: &SharedConfig,
-    input: &protocol::ChatPage,
-) -> Result<protocol::HistoryWindow, AppError> {
-    post(config, Endpoint::ChatPage, input).await
-}
-pub async fn view(
-    config: &SharedConfig,
-    node: &str,
-    id: &str,
-    context: u32,
-) -> Result<protocol::HistoryWindow, AppError> {
-    post(
-        config,
-        Endpoint::View,
-        &protocol::View {
-            node_id: node.to_owned(),
-            id: id.to_owned(),
-            context,
-            content: crate::storage::MessageContent::Canonical,
-        },
-    )
-    .await
-}
-
-#[derive(serde::Serialize)]
-struct QueryBody<'a> {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    node: Option<&'a str>,
-    request: &'a crate::silver_query::Request,
-}
-
-/// Run a typed, read-only query against canonical history in the service.
-pub async fn query(
-    config: &SharedConfig,
-    node: Option<&str>,
-    request: &crate::silver_query::Request,
-) -> Result<serde_json::Value, AppError> {
-    let token = config.required_token()?;
-    query_with_token(config, &token, node, request).await
-}
-
-pub async fn query_with_token(
-    config: &SharedConfig,
-    token: &str,
-    node: Option<&str>,
-    request: &crate::silver_query::Request,
-) -> Result<serde_json::Value, AppError> {
-    let builder = request_with_token(config, reqwest::Method::POST, Endpoint::Query, token)?
-        .json(&QueryBody { node, request });
-    response(builder, Endpoint::Query).await
-}
-
 #[cfg(test)]
 mod admission_tests;
-
-pub async fn forget(
-    config: &SharedConfig,
-    request: &protocol::Forget,
-) -> Result<protocol::ForgetResult, AppError> {
-    post(config, Endpoint::Forget, request).await
-}

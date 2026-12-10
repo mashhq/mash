@@ -56,6 +56,7 @@ pub(in crate::shared) async fn read(
                 AppError::shared("shared context HTTP request failed; check API and network")
             })?;
             span.record("status", response.status().as_u16());
+            super::window::check(&response)?;
             if !response.status().is_success() {
                 return Err(AppError::shared("shared context request was rejected"));
             }

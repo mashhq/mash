@@ -130,6 +130,20 @@ refused 'malformed version' 'usage|tools/release.sh' release "v$next"
 git -C "$tree" checkout --quiet --detach HEAD~1
 refused 'not origin/main' 'not at origin/main' release "$next"
 git -C "$tree" checkout --quiet --detach origin/main
+# A service contract kept for this protocol that is not the one being released.
+protocol=$(sed -n 's/^pub const PROTOCOL: u32 = \([0-9][0-9]*\);$/\1/p' "$tree/crates/mash-model/src/service_protocol.rs")
+echo '{}' > "$tree/crates/mash-server/compatibility/protocol-$protocol.json"
+git -C "$tree" commit --quiet -am 'Fixture: a stale protocol contract'
+stale=$(git -C "$tree" rev-parse HEAD)
+git -C "$scratch/remote.git" fetch --quiet "$tree" "$stale"
+git -C "$scratch/remote.git" update-ref refs/heads/main "$stale"
+git -C "$tree" fetch --quiet origin
+mark ci.yml "$stale" 'completed success 1'
+mark windows.yml "$stale" 'completed success 2'
+refused 'stale protocol contract' 'is not the service contract this release ships' release "$next"
+git -C "$scratch/remote.git" update-ref refs/heads/main "$base"
+git -C "$tree" fetch --quiet origin
+git -C "$tree" checkout --quiet --detach origin/main
 [[ $(remote main) == "$base" && $(git -C "$tree" rev-parse HEAD) == "$base" ]] || fail 'a refused release changed something'
 
 # --- The merge queue rejects the bump: main is untouched, and --resume queues it again. ---

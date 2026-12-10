@@ -102,6 +102,7 @@ pub async fn runtime(
             .send()
             .await
             .map_err(|_| AppError::shared("Mash analytics service is unavailable"))?;
+        super::window::check(&response)?;
         if response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE {
             return Err(AppError::with_action(
                 9,
@@ -198,6 +199,7 @@ async fn receive<T: DeserializeOwned + Send + 'static>(
             .send()
             .await
             .map_err(|_| AppError::shared("Mash analytics service is unavailable"))?;
+        super::window::check(&response)?;
         let status = response.status();
         if status == reqwest::StatusCode::UNAUTHORIZED {
             return Err(super::revocation::unauthorized(response).await);

@@ -18,6 +18,7 @@ mod native;
 mod restart;
 mod startup;
 mod subagents;
+mod window;
 
 use fixture::{FIRST, OTHER, SECOND, Service};
 use mash_app::shared::protocol;

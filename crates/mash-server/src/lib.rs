@@ -17,6 +17,8 @@ mod analytics;
 mod archive;
 mod attachments;
 mod chats;
+#[cfg(test)]
+mod compatibility;
 mod contexts;
 mod coverage;
 mod events;
@@ -28,6 +30,7 @@ mod machines;
 mod presence;
 mod roster;
 mod routes;
+pub mod window;
 #[cfg(test)]
 use routes::document;
 use routes::router;
