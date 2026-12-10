@@ -252,6 +252,7 @@ async fn writing_asks_the_reflection_model_and_saves_the_writeup_as_mashys() {
         "weak evidence",
         "at least two chats",
         "where it ran, not necessarily what it was about",
+        "never mention lookups",
     ] {
         assert!(instructions.contains(rule), "{rule}");
     }
