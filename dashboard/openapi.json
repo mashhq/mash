@@ -3705,6 +3705,18 @@
               "null"
             ]
           },
+          "started": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Started"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How the chat began, when the history records it."
+          },
           "started_at": {
             "type": [
               "string",
@@ -11531,6 +11543,14 @@
             "type": "string"
           }
         ]
+      },
+      "Started": {
+        "description": "Whether a person began a chat in the agent's app, or a program ran the\nagent headless (`claude -p`, `codex exec`).",
+        "enum": [
+          "interactive",
+          "headless"
+        ],
+        "type": "string"
       },
       "Status": {
         "description": "Whether this dashboard has an assistant.",

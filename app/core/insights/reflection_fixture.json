@@ -114,6 +114,7 @@
           "machine": "laptop",
           "prompts": 3,
           "started_at": "2026-11-03T16:00:00-05:00",
+          "started": null,
           "cluster": null
         },
         {
@@ -128,6 +129,7 @@
           "machine": "workstation",
           "prompts": 1,
           "started_at": "2026-11-10T01:30:00-05:00",
+          "started": null,
           "cluster": null
         }
       ],

@@ -1796,6 +1796,11 @@ export interface components {
             prompts: number;
             ref: components["schemas"]["ChatRef3"];
             repository?: string | null;
+            /**
+             * @description How the chat began, when the history records it.
+             * @default null
+             */
+            started: components["schemas"]["Started"] | null;
             started_at?: string | null;
             title: string;
         };
@@ -4213,6 +4218,12 @@ export interface components {
         /** @enum {string} */
         Stage: "local-exact" | "shared-candidates" | "context" | "embed" | "rerank" | "fusion" | "local-metadata" | "shared-metadata" | "metadata-merge" | "local-candidates";
         StaleReason: "history_changed";
+        /**
+         * @description Whether a person began a chat in the agent's app, or a program ran the
+         *     agent headless (`claude -p`, `codex exec`).
+         * @enum {string}
+         */
+        Started: "interactive" | "headless";
         /** @description Whether this dashboard has an assistant. */
         Status: {
             enabled: boolean;
