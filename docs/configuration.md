@@ -190,6 +190,23 @@ messages and what up to ten lookups read. Each question, and each month
 written, makes a few requests, which that service bills to your key; a failed
 request is never retried.
 
+## Insights' home time zone
+
+[Your month](insights.md#your-month) counts months, days and hours in one home
+time zone, so every device that opens the dashboard sees the same months. It
+is the zone of the machine running the dashboard, or UTC when Mash cannot tell
+that zone. To choose another, pick it under **Settings › Insights**, or set an
+IANA time zone name:
+
+```toml
+[analytics]
+time_zone = "Europe/Berlin"
+```
+
+Mash refuses a name its time zone database does not know, such as
+`Berlin` or `+01:00`. Remove the line to go back to the machine's zone.
+`mash status` reports the zone in use as `configuration.home_time_zone`.
+
 ## GPU embedding on Windows
 
 When the embedding process runs natively on Windows, it can use DirectML. It works
