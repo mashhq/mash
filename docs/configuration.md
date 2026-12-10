@@ -190,6 +190,45 @@ messages and what up to ten lookups read. Each question, and each month
 written, makes a few requests, which that service bills to your key; a failed
 request is never retried.
 
+## Friction decisions
+
+[Your month](insights.md#priorities-habits-friction-and-repeats) counts
+friction, the prompts where you pushed back on or corrected an agent, only
+with a decision service. It is off unless you add this table:
+
+```toml
+[decisions]
+service = "typesafe"
+model = "jev-latest"
+token_env = "TYPESAFE_API_KEY"
+```
+
+- `service` is the decision service: `typesafe`, which answers at
+  `https://api.typesafe.ai`.
+- `model` is the decision model's name as that service knows it.
+- `token_env` names the variable that holds the API key. Set it for the
+  process that runs `mash dash`, or keep the key in `~/.mash/node.env`, one
+  `NAME=key` line, readable only by you. A variable that is set wins.
+- `max_prompts_per_month` (optional, default 6000, at most 12000) bounds how
+  many prompts one month may send. A month with more is written without
+  friction counts.
+
+A key alone never turns it on; the table does, and it needs Mashy on, since
+friction is counted only when Mashy writes a month. Opening a month never
+sends anything by itself.
+
+**What is sent.** For each prompt you typed in a chat you began, except a
+chat's first prompt and prompts an app composed for you, Mash sends its first
+600 characters and the last 300 characters of the agent's message before it,
+with recognizable credentials masked, and nothing else. A month of about
+5000 such prompts is about 3 million input tokens, which the service bills to
+your key. A month is judged once and kept with its facts until its history
+changes; changing `model` judges it again. Up to four requests run at once;
+one that never reached the service is tried once more, and any refusal, such
+as a key the service rejects (401), no credit left (402) or too many requests
+(429), stops the writing with that reason and nothing is saved. Remove the
+table to write months without friction counts.
+
 ## Insights' home time zone
 
 [Your month](insights.md#your-month) counts months, days and hours in one home
