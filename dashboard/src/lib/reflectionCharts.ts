@@ -1,7 +1,7 @@
 // The pictures on "Your month": the Insights charts the other tabs draw, asked
 // for the month's period and the machines the reflection read. The weekday
-// and hour heatmap is one read-only query; the project timeline and the map
-// of related chats are the Themes analyses, which take a while.
+// and hour heatmap is one read-only query; the map of related chats is the
+// Themes analysis, which takes a while.
 import { completeClusterCharts } from "./clusterMap";
 import type { ChartPoint } from "./insightChart";
 import type { InsightQuery, InsightResult } from "./insights";
@@ -78,19 +78,15 @@ export function activitySpec(points: readonly ChartPoint[]): VegaChartSpec | nul
   };
 }
 
-/** The Themes request for the month: the project timeline by turn, or the map of chats. */
-export function monthThemes(
-  period: Period,
-  sources: MonthSources,
-  action: "timeline" | "clusters",
-): ThemeOptions {
+/** The Themes request for the month's map of related chats. */
+export function monthThemes(period: Period, sources: MonthSources): ThemeOptions {
   const selection = {
     start: period.start,
     end: period.end,
     sources: sources ? sources.map((source) => source.id) : null,
   };
-  const base = defaultThemeOptions(action === "timeline" ? "topics" : "clusters");
-  const scoped: ThemeOptions = {
+  const base = defaultThemeOptions("clusters");
+  return withClusterBudget({
     ...base,
     selection,
     ...(base.controls
@@ -98,19 +94,7 @@ export function monthThemes(
           controls: { ...base.controls, qualification: startingThemeQualification(selection) },
         }
       : {}),
-  };
-  if (action === "clusters") return withClusterBudget(scoped);
-  return {
-    ...scoped,
-    unit: "turn",
-    timeline: { interval: "day", min_share: 0.15, min_units: 1 },
-    limits: {
-      max_units: 10_000,
-      max_text_bytes: 8_000_000,
-      timeout_ms: 120_000,
-      max_response_bytes: 8_000_000,
-    },
-  };
+  });
 }
 
 const chatKey = (source: unknown, chat: unknown): string => JSON.stringify([source, chat]);

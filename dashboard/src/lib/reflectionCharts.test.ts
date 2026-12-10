@@ -61,18 +61,12 @@ describe("the month's weekday and hour heatmap", () => {
 
 describe("the month's Themes requests", () => {
   it("select the period and the reflection's sources", () => {
-    const timeline = monthThemes(november, sources, "timeline");
-    expect(timeline.selection).toEqual({
+    expect(monthThemes(november, sources).selection).toEqual({
       start: november.start,
       end: november.end,
       sources: ["demo-laptop", "demo-workstation"],
     });
-    expect(timeline).toMatchObject({
-      action: "topics",
-      unit: "turn",
-      timeline: { interval: "day" },
-    });
-    const map = monthThemes(november, null, "clusters");
+    const map = monthThemes(november, null);
     expect(map).toMatchObject({
       action: "clusters",
       unit: "chat",

@@ -32,7 +32,7 @@ let {
   lazy?: boolean;
 } = $props();
 let seen = $state(untrack(() => !lazy));
-const options = $derived(monthThemes(period, sources, "clusters"));
+const options = $derived(monthThemes(period, sources));
 const analysis = createQuery(() => ({
   ...stableRead,
   queryKey: ["insights", "reflection-map", options],

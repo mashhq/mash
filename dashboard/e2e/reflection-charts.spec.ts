@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { reflectionContext, reflectionWriteup } from "../src/demo/reflection";
 
-// The Insights pictures on "Your month": the weekday and hour heatmap, the
-// project timeline and the map of chats, each asked for the month shown and
+// The Insights pictures on "Your month": the weekday and hour heatmap and the
+// map of chats, each asked for the month shown and
 // the machines its reflection read. Answered by the demo's own fixtures.
 type Period = { start: string; end: string; time_zone: string };
 interface Sent {
@@ -70,16 +70,14 @@ function asked(sent: readonly Sent[]) {
     .map((item) => item.body.request as Record<string, unknown>);
   return {
     query,
-    timeline: themes.filter((request) => request.timeline).at(-1),
+    themes,
     map: themes.filter((request) => request.action === "clusters").at(-1),
   };
 }
 
 test.use({ timezoneId: "Europe/Berlin" });
 
-test("the month shows its heatmap, timeline and map in their sections, for its period", async ({
-  page,
-}) => {
+test("the month shows its heatmap and map in their sections, for its period", async ({ page }) => {
   const sent = await serve(page);
   await page.goto("/#/insights");
   await expect(page.getByRole("heading", { name: /Moving billing to safer ground/ })).toBeVisible();
@@ -92,8 +90,6 @@ test("the month shows its heatmap, timeline and map in their sections, for its p
   await expect(pattern.locator(".chart svg")).toBeVisible();
 
   const worked = page.getByRole("region", { name: "What you worked on" });
-  await worked.locator(".month-timeline").scrollIntoViewIfNeeded();
-  await expect(worked.getByRole("group", { name: "Project phases" })).toBeVisible();
   await worked.locator(".month-map").scrollIntoViewIfNeeded();
   const key = worked.getByRole("list", { name: "Map key" });
   await expect(key).toContainText("Billing data and exports");
@@ -105,7 +101,7 @@ test("the month shows its heatmap, timeline and map in their sections, for its p
   // November 2026 in Berlin, on the machines the reflection read.
   const start = "2026-10-31T23:00:00.000Z";
   const end = "2026-11-30T23:00:00.000Z";
-  const { query, timeline, map } = asked(sent);
+  const { query, themes, map } = asked(sent);
   expect(query?.selection).toEqual({ start: Date.parse(start), end: Date.parse(end) });
   expect(query?.parameters).toEqual({ tz: "Europe/Berlin" });
   expect([...((query?.nodes as string[]) ?? [])].sort()).toEqual([
@@ -113,16 +109,17 @@ test("the month shows its heatmap, timeline and map in their sections, for its p
     "laptop",
     "workstation",
   ]);
-  for (const request of [timeline, map]) {
-    const selection = request?.selection as Record<string, unknown>;
-    expect(selection.start).toBe(start);
-    expect(selection.end).toBe(end);
-    expect([...(selection.sources as string[])].sort()).toEqual([
-      "demo-build-box",
-      "demo-laptop",
-      "demo-workstation",
-    ]);
-  }
+  // The map is the month's one Themes run: no project timeline is built.
+  expect(themes.every((request) => request.action === "clusters" && !request.timeline)).toBe(true);
+  await expect(worked.getByRole("group", { name: "Project phases" })).toHaveCount(0);
+  const selection = map?.selection as Record<string, unknown>;
+  expect(selection.start).toBe(start);
+  expect(selection.end).toBe(end);
+  expect([...(selection.sources as string[])].sort()).toEqual([
+    "demo-build-box",
+    "demo-laptop",
+    "demo-workstation",
+  ]);
 
   // Another month asks again, for that month.
   await page.getByRole("combobox", { name: "Month to reflect on" }).click();
@@ -160,6 +157,5 @@ test("the text is read while the slow charts are still being made", async ({ pag
   await expect(
     page.getByRole("status").filter({ hasText: "Finding related chats…" }),
   ).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Building timeline…" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Where you work well" })).toBeVisible();
 });

@@ -67,7 +67,6 @@ const blocks = [
   "ReflectionPeriod",
   "ReflectionQuestions",
   "ReflectionSuggestion",
-  "ReflectionTimeline",
   "ReflectionTopics",
   "ReflectionView",
   "ReflectionWrite",
