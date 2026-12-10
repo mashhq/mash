@@ -32,6 +32,31 @@ export function contextFacts(context: ReflectionContext): Facts {
   };
 }
 
+/** A list of shares as the page shows it: the largest first, at most this many rows. */
+const SHOWN_SHARES = 6;
+
+/** A share row, or the rest of the list folded into one. */
+export interface ShownShare extends Share {
+  /** How many names an "Other" row folds; 0 for a named row. */
+  readonly folded: number;
+}
+
+/**
+ * The largest shares, and the rest folded into one "Other" row with their
+ * summed share, so a month in twelve repositories reads as seven rows. A list
+ * one longer than the limit is shown whole: folding one row hides a name for
+ * nothing.
+ */
+export function topShares(items: readonly Share[], limit = SHOWN_SHARES): ShownShare[] {
+  const sorted = [...items].sort((a, b) => b.share - a.share || a.name.localeCompare(b.name));
+  if (sorted.length <= limit + 1) return sorted.map((item) => ({ ...item, folded: 0 }));
+  const rest = sorted.slice(limit);
+  return [
+    ...sorted.slice(0, limit).map((item) => ({ ...item, folded: 0 })),
+    { name: "Other", share: rest.reduce((sum, item) => sum + item.share, 0), folded: rest.length },
+  ];
+}
+
 /** Prompts by local day, agent, machine and project over the period. */
 export function factsRequest(period: Period): BuilderRequest {
   return {

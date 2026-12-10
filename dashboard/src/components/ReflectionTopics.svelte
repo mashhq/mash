@@ -5,12 +5,13 @@ import Icon from "$lib/components/Icon.svelte";
 import { agents } from "../lib/agents";
 import { isAgent } from "../lib/api";
 import type { Share, Topic } from "../lib/reflection";
-import { type Facts, percent } from "../lib/reflectionFacts";
+import { type Facts, percent, topShares } from "../lib/reflectionFacts";
 
 // What the month went to. Topics are named by the writer and counted by Mash
 // as their share of the month's chats; before anything is written, the
-// repositories stand in. The month's pictures, when there are any, follow
-// the list. Agents and machines are a fold below.
+// repositories stand in, the six largest and the rest as "Other". The
+// month's map follows the list. Agents and machines are a fold below, cut
+// the same way.
 let {
   topics,
   facts,
@@ -20,7 +21,7 @@ let {
   topics: readonly Topic[] | null;
   facts: Facts;
   breakdown?: boolean;
-  /** The timeline and map of the month, under the list. */
+  /** The map of the month, under the list. */
   children?: Snippet;
 } = $props();
 let open = $state(false);
@@ -31,10 +32,12 @@ const named = $derived(topics !== null && topics.length > 0);
 const rows = $derived(
   named && topics
     ? topics
-    : facts.repositories.map((repository) => ({
+    : topShares(facts.repositories).map((repository) => ({
         name: repository.name,
         share: repository.share,
-        description: "",
+        description: repository.folded
+          ? `${repository.folded} more ${repository.folded === 1 ? "repository" : "repositories"}`
+          : "",
         repository: null,
       })),
 );
@@ -43,13 +46,13 @@ const agentName = (name: string): string => (isAgent(name) ? agents[name].name :
 
 {#snippet bar(share: number, label: string)}<div class="share-bar" role="img" aria-label="{label}: {percent(share)}"><i style:width="{Math.max(share * 100, 1)}%"></i></div>{/snippet}
 {#snippet mini(items: readonly Share[], name: (value: string) => string)}
-  {#each items as item (item.name)}<div class="mini"><span>{name(item.name)}</span>{@render bar(item.share, name(item.name))}<span class="num">{percent(item.share)}</span></div>{/each}
+  {#each topShares(items) as item, index (index)}{@const label = item.folded ? "Other" : name(item.name)}<div class="mini"><span>{label}</span>{@render bar(item.share, label)}<span class="num">{percent(item.share)}</span></div>{/each}
 {/snippet}
 
 <section class="card topics" aria-labelledby="reflection-worked">
   <h2 class="eyebrow" id="reflection-worked">What you worked on</h2>
   {#if rows.length === 0}<p class="empty-note">No chats in this period.</p>{/if}
-  {#each rows as row (row.name)}
+  {#each rows as row, index (index)}
     <div class="topic">
       <div class="top"><b>{row.name}</b>{#if row.repository}<span class="mchip">{row.repository}</span>{/if}{#if row.share !== null}<span class="num">{percent(row.share)}</span>{/if}</div>
       {#if row.share !== null}{@render bar(row.share, row.name)}{/if}
