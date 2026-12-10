@@ -311,6 +311,10 @@ class InterruptedChat(ChatRef):
     count: Annotated[int, Field(ge=1)]
 
 
+# The service's fingerprint of a period's history: opaque, bounded text.
+Fingerprint = Annotated[str, Field(min_length=1, max_length=512)]
+
+
 class ReflectionRequest(Record):
     operation: Literal["reflection"]
     dataset: Dataset
@@ -319,6 +323,21 @@ class ReflectionRequest(Record):
     interruptions: list[InterruptedChat] | None = None
     # Present to validate and keep a writeup; absent to read the period.
     writeup: ReflectionWriteup | None = None
+    # The fingerprint of the history in ``dataset``, when Mash has one: the
+    # facts are kept under it, to be served while it is unchanged.
+    fingerprint: Fingerprint | None = None
+
+
+class ReflectionFactsRequest(Record):
+    """Serve the period's kept facts if they were measured on this history.
+
+    Answers the reflection, or nothing when the period must be read again.
+    """
+
+    operation: Literal["reflection_facts"]
+    period: Period
+    nodes: list[str] | None = None
+    fingerprint: Fingerprint
 
 
 WriteupState = Literal["none", "current", "stale"]

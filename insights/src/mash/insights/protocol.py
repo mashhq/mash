@@ -9,7 +9,11 @@ from pydantic import Field, TypeAdapter
 from .analysis.models import AnalysisRequest
 from .analysis.results import AnalysisResult
 from .models import ChartSpec, Failure, Limits, Record, SchemaRequest
-from .reflection.models import ReflectionRequest, ReflectionResult
+from .reflection.models import (
+    ReflectionFactsRequest,
+    ReflectionRequest,
+    ReflectionResult,
+)
 from .reports.models import ReportInspectRequest, ReportRequest, ReportResponse
 from .result import QueryResult
 from .schema import Schema
@@ -47,13 +51,21 @@ class ReflectionSuccess(Record):
     result: ReflectionResult
 
 
+class ReflectionFactsSuccess(Record):
+    """The kept reflection, or null when the period must be read again."""
+
+    ok: Literal[True] = True
+    result: ReflectionResult | None
+
+
 ProcessRequest = Annotated[
     SchemaRequest
     | ChartRequest
     | ReportRequest
     | ReportInspectRequest
     | AnalysisRequest
-    | ReflectionRequest,
+    | ReflectionRequest
+    | ReflectionFactsRequest,
     Field(discriminator="operation"),
 ]
 Response = (
@@ -62,6 +74,7 @@ Response = (
     | ReportSuccess
     | AnalysisSuccess
     | ReflectionSuccess
+    | ReflectionFactsSuccess
     | Failure
 )
 

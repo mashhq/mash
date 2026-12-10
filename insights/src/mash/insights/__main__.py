@@ -18,7 +18,8 @@ from .chart import Chart
 from .errors import AnalyticsError
 from .models import Error, Failure
 from .protocol import ChartRequest, ProcessRequest
-from .reflection.models import ReflectionRequest
+from .reflection.models import ReflectionFactsRequest, ReflectionRequest
+from .reflection.service import cached as cached_reflection
 from .reflection.service import execute as run_reflection
 from .reports.models import ReportInspectRequest, ReportRequest
 from .reports.service import execute as execute_report
@@ -38,6 +39,12 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
     if isinstance(request, ReflectionRequest):
         result = run_reflection(request, reports_dir)
         return {"ok": True, "result": result.model_dump(mode="json")}
+    if isinstance(request, ReflectionFactsRequest):
+        kept = cached_reflection(request, reports_dir)
+        return {
+            "ok": True,
+            "result": None if kept is None else kept.model_dump(mode="json"),
+        }
     if isinstance(request, (ReportRequest, ReportInspectRequest)):
         if reports_dir is None:
             raise AnalyticsError(

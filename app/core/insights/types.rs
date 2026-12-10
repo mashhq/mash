@@ -294,6 +294,15 @@ pub(super) enum ProcessRequest {
         nodes: Option<Vec<String>>,
         interruptions: Option<Vec<super::reflection::InterruptedChat>>,
         writeup: Option<Box<super::reflection::Writeup>>,
+        /// Only for a runtime that answered `ReflectionFacts`: older ones
+        /// refuse a field they do not know.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        fingerprint: Option<String>,
+    },
+    ReflectionFacts {
+        period: super::reflection::Period,
+        nodes: Option<Vec<String>>,
+        fingerprint: String,
     },
 }
 
