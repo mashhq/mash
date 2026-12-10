@@ -36,21 +36,23 @@ pub(super) async fn invoke<T: serde::de::DeserializeOwned + Send + 'static>(
             .await
             .map_err(|error| here(error, &server.api_url))?
     };
-    crate::blocking(move || {
-        let response: ProcessResponse<T> = serde_json::from_slice(&output)
-            .map_err(|_| AppError::usage("Mash Insights returned an incompatible response"))?;
-        match response {
-            ProcessResponse::Success { ok: true, result } => Ok(result),
-            ProcessResponse::Failure { ok: false, error } => Err(AppError::usage(format!(
-                "Mash Insights {}: {}",
-                error.code, error.message
-            ))),
-            _ => Err(AppError::usage(
-                "Mash Insights returned an invalid success marker",
-            )),
-        }
-    })
-    .await
+    crate::blocking(move || decode(&output)).await
+}
+
+/// The result in one encoded answer, or the runtime's own error.
+pub(super) fn decode<T: serde::de::DeserializeOwned>(output: &[u8]) -> Result<T, AppError> {
+    let response: ProcessResponse<T> = serde_json::from_slice(output)
+        .map_err(|_| AppError::usage("Mash Insights returned an incompatible response"))?;
+    match response {
+        ProcessResponse::Success { ok: true, result } => Ok(result),
+        ProcessResponse::Failure { ok: false, error } => Err(AppError::usage(format!(
+            "Mash Insights {}: {}",
+            error.code, error.message
+        ))),
+        _ => Err(AppError::usage(
+            "Mash Insights returned an invalid success marker",
+        )),
+    }
 }
 
 /// A server without a runtime is the service on this computer more often

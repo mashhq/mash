@@ -14,11 +14,23 @@ pub(super) async fn forget(
     if id.trim().is_empty() {
         return Err(AppError::usage("history ID cannot be empty"));
     }
-    shared::client::forget(
+    let result = shared::client::forget(
         required_shared(configuration)?,
         &shared::protocol::Forget { id, node_id: None },
     )
-    .await
+    .await?;
+    // The server removes its own runtime's reflection copies; a local runtime
+    // keeps its copies here. The forget has committed either way, and a copy
+    // left behind is still deleted when its period is next read.
+    if result.forgotten
+        && let Err(error) = super::insights::forget::local(configuration, &result.id).await
+    {
+        tracing::warn!(
+            error = %error.error.message,
+            "the local Insights runtime did not remove its reflection copies"
+        );
+    }
+    Ok(result)
 }
 
 pub(super) async fn install_models(

@@ -90,6 +90,32 @@ impl Runtime {
     }
 }
 
+impl Runtime {
+    /// After a forget commits: remove the group's reflection copies that may
+    /// hold the chat, within a short bound, and say how many went. A copy
+    /// left behind, by a runtime that is busy, absent or older, is still
+    /// deleted when its period is next read, so a failure is only logged.
+    pub(super) async fn forget_reflections(&self, group: &str, chat_id: &str) -> Option<u64> {
+        use mash_app::core::insights::forget;
+        let body = forget::encoded(chat_id).ok()?;
+        let answer = tokio::time::timeout(
+            Duration::from_millis(u64::from(forget::TIMEOUT_MS)),
+            self.forward(group, forget::TIMEOUT_MS, body.into()),
+        )
+        .await;
+        let failure = match answer {
+            Err(_) => "the runtime did not answer in time".to_owned(),
+            Ok(Err(ApiError(_, error))) => error.error.message,
+            Ok(Ok(bytes)) => match forget::removed(&bytes) {
+                Ok(removed) => return Some(removed),
+                Err(error) => error.error.message,
+            },
+        };
+        tracing::warn!(error = %failure, "Insights kept its reflection copies after a forget");
+        None
+    }
+}
+
 /// A server with no runtime, or one that does not answer, says so with a
 /// status its clients tell apart from a refused request.
 fn unavailable() -> ApiError {
@@ -173,6 +199,10 @@ mod tests {
         if body == "refuse" {
             return StatusCode::BAD_REQUEST.into_response();
         }
+        if body.contains("reflection_forget") {
+            return r#"{"ok":true,"result":{"kind":"reflection_forget_result","removed":2}}"#
+                .into_response();
+        }
         r#"{"ok":true,"result":1}"#.into_response()
     }
 
@@ -245,6 +275,26 @@ mod tests {
         let answer = runtime.forward("personal", 1000, "guarded".into()).await;
         assert_eq!(answer.ok().unwrap(), br#"{"ok":true,"result":1}"#);
         task.abort();
+    }
+
+    #[tokio::test]
+    async fn insights_forget_asks_the_groups_runtime_and_survives_its_absence() {
+        let (runtime, seen, task) = served().await;
+        assert_eq!(
+            runtime.forget_reflections("personal", "chat-1").await,
+            Some(2)
+        );
+        {
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen[0].0, blake3::hash(b"personal").to_hex().as_str());
+            assert_eq!(
+                seen[0].2.as_bytes(),
+                mash_app::core::insights::forget::encoded("chat-1").unwrap()
+            );
+        }
+        task.abort();
+        let _ = task.await;
+        assert_eq!(runtime.forget_reflections("personal", "chat-1").await, None);
     }
 
     #[test]

@@ -168,8 +168,11 @@ mash forget CHAT_ID
 ```
 
 Mash removes the owning machine's retained chat and its associated memory
-evidence, then updates search data. A persistent deletion record prevents
-subsequent indexing from restoring that chat. Check the command's result
+evidence, then updates search data. It also deletes every written
+[Your month](insights.md#your-month) reflection whose month held the chat, and
+every month's kept facts, on the service and on a computer with its own
+Insights runtime. A persistent deletion record
+prevents subsequent indexing from restoring that chat. Check the command's result
 for any pending search cleanup.
 
 The agent's original files, earlier backups and independently ingested

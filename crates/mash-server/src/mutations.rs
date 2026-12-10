@@ -63,7 +63,24 @@ pub(super) async fn forget(
     Extension(identity): Extension<Identity>,
     request: Request,
 ) -> Result<Json<protocol::ForgetResult>, ApiError> {
-    run(app, identity, request, Kind::Forget, |store, identity, input: protocol::Forget| async move {
-        store.forget(&identity, input).await
-    }).await.map(Json).map_err(Into::into)
+    let runtime = app.insights.clone();
+    let group = identity.group_id.clone();
+    let result =
+        run(
+            app,
+            identity,
+            request,
+            Kind::Forget,
+            |store, identity, input: protocol::Forget| async move {
+                store.forget(&identity, input).await
+            },
+        )
+        .await?;
+    // Silver has committed: now the Insights copies that may hold the chat.
+    if result.forgotten
+        && let Some(runtime) = runtime
+    {
+        runtime.forget_reflections(&group, &result.id).await;
+    }
+    Ok(Json(result))
 }

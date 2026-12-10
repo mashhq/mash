@@ -304,6 +304,9 @@ pub(super) enum ProcessRequest {
         nodes: Option<Vec<String>>,
         fingerprint: String,
     },
+    ReflectionForget {
+        chat_ids: Vec<String>,
+    },
 }
 
 #[derive(Deserialize)]
