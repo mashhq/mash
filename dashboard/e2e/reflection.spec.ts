@@ -65,7 +65,10 @@ test("Insights opens on a written month whose claims link to their messages", as
     "aria-current",
     "page",
   );
-  await expect(nav.getByRole("group", { name: "Advanced" }).getByRole("link")).toHaveCount(6);
+  // One row of pages, Your month first, with no group label.
+  await expect(nav.getByRole("link")).toHaveCount(7);
+  await expect(nav.getByRole("link").first()).toHaveText("Your month");
+  await expect(nav.getByText("Advanced")).toHaveCount(0);
   await page.getByRole("button", { name: /You keep agents to the part of a plan/ }).click();
   await expect(page.getByRole("link", { name: /Cut staging database costs/ })).toHaveAttribute(
     "href",

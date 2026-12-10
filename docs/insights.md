@@ -5,7 +5,7 @@ short reflection on a month of your agent chats, with what you worked on,
 where you work well, one thing to try and a few questions, each backed by
 quotes from your messages. [Read your month](#your-month)
 
-Under **Advanced**, chart activity across agents, projects and machines. Use
+The tabs after it chart activity: **Usage** across agents, projects and machines. Use
 **Explore** to ask a quantitative question with SQL, choose a chart and save
 the query as a report. **Themes** finds recurring subjects and groups related
 chats. SQL executes in the Mash service against PostgreSQL logical views. A
