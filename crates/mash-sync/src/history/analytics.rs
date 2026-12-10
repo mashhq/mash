@@ -52,7 +52,8 @@ pub use source_types::*;
 pub use types::{Column, Limits, Provenance, Query, ResultSet, Scalar};
 
 /// One row that changes whenever anything a period's reflection reads changes:
-/// its dialogue messages, the chats they belong to and the machines' coverage.
+/// its dialogue messages, the chats they belong to and which machine each
+/// source is. Not coverage, which flips while a machine publishes.
 /// Counts and order-independent hash sums, read through the scoped logical
 /// tables like any query; run it with the period as the selection's bounds.
 pub const REFLECTION_FINGERPRINT: &str = include_str!("analytics/reflection_fingerprint.sql");

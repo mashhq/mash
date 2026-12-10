@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 
 /// The fixture's chat has prompts at 1000 and 2000 ms and an undated one.
 const PERIOD: (i64, i64) = (500, 2500);
+/// A second machine of the fixture's group, read with it.
+const OTHER: &str = "other";
 
 async fn fingerprint(store: &HistoryStore, identity: &Identity) -> (Vec<Scalar>, u64) {
     let request = super::Query {
@@ -23,7 +25,11 @@ async fn fingerprint(store: &HistoryStore, identity: &Identity) -> (Vec<Scalar>,
         limits: super::Limits::default(),
     };
     let mut result = store
-        .analyze(identity, std::slice::from_ref(&identity.node_id), &request)
+        .analyze(
+            identity,
+            &[identity.node_id.clone(), OTHER.into()],
+            &request,
+        )
         .await
         .unwrap();
     assert_eq!(result.rows.len(), 1);
@@ -68,6 +74,41 @@ fn appended(messages: &mut Vec<MessageRecord>, id: &str, created_at: i64) {
     });
 }
 
+/// A publication in flight, here or on the other machine, leaves an
+/// unchanged period's row unchanged, though coverage reads partial meanwhile;
+/// the machines' heads are put back afterwards.
+async fn publishing_leaves_it(store: &HistoryStore, identity: &Identity, initial: &[Scalar]) {
+    let heads: Vec<(String, Option<String>)> =
+        sqlx::query_as("SELECT node_id,head::text FROM mash.machines WHERE group_id=$1")
+            .bind(&identity.group_id)
+            .fetch_all(&store.pool)
+            .await
+            .unwrap();
+    for completeness in ["pending", "incomplete", "complete", "pending"] {
+        let flipped = sqlx::query("UPDATE mash.machines SET revision=revision+1,head=jsonb_set(coalesce(head,'{}'),'{source_silver}',coalesce(head->'source_silver','{}')||jsonb_build_object('completeness',$2::text)) WHERE group_id=$1")
+            .bind(&identity.group_id)
+            .bind(completeness)
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        assert_eq!(flipped.rows_affected(), 2);
+        assert_eq!(
+            fingerprint(store, identity).await.0,
+            *initial,
+            "{completeness}"
+        );
+    }
+    for (node, head) in heads {
+        sqlx::query("UPDATE mash.machines SET head=$3::jsonb WHERE group_id=$1 AND node_id=$2")
+            .bind(&identity.group_id)
+            .bind(node)
+            .bind(head)
+            .execute(&store.pool)
+            .await
+            .unwrap();
+    }
+}
+
 #[test]
 fn reflection_fingerprint_is_an_ordinary_checked_query() {
     let checked = sql::check(REFLECTION_FINGERPRINT, &[]).unwrap();
@@ -79,6 +120,11 @@ fn reflection_fingerprint_is_an_ordinary_checked_query() {
 #[ignore = "requires disposable PostgreSQL owner and analytical reader URLs"]
 async fn postgres_reflection_fingerprint_changes_with_what_a_period_reads() {
     let (store, identity) = fixture().await;
+    let other = Identity {
+        node_id: OTHER.into(),
+        ..identity.clone()
+    };
+    store.admit(&other).await.unwrap();
     let (initial, undated) = fingerprint(&store, &identity).await;
     assert_eq!(initial[0], Scalar::Integer(2), "{initial:?}");
     assert_eq!(initial[2], Scalar::Integer(1), "{initial:?}");
@@ -94,6 +140,8 @@ async fn postgres_reflection_fingerprint_changes_with_what_a_period_reads() {
     })
     .await;
     assert_eq!(fingerprint(&store, &identity).await.0, initial);
+
+    publishing_leaves_it(&store, &identity, &initial).await;
 
     let mut seen = vec![initial];
     let mut changed = async |store: &HistoryStore, what: &str| {
@@ -166,5 +214,6 @@ async fn postgres_reflection_fingerprint_changes_with_what_a_period_reads() {
     assert_eq!(forgotten[0], Scalar::Integer(0), "{forgotten:?}");
     assert_eq!(forgotten[2], Scalar::Integer(0), "{forgotten:?}");
     changed(&store, "forgetting").await;
+    store.retire(&other).await.unwrap();
     store.retire(&identity).await.unwrap();
 }
