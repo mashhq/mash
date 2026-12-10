@@ -51,6 +51,16 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
             ),
         )
         .api_route(
+            "/api/insights/time-zone",
+            get_with(
+                home_time_zone,
+                reads::<mash_app::config::HomeTimeZone>(
+                    "/api/insights/time-zone",
+                    "The home time zone Your month counts months, days and hours in: [analytics] time_zone in this machine's configuration, else the zone this machine is set to, else UTC.",
+                ),
+            ),
+        )
+        .api_route(
             "/api/insights/reflection/generate",
             post_with(
                 generate_route,
@@ -99,6 +109,21 @@ async fn show(
             writing,
         })
         .into_response(),
+        Err(error) => crate::json_result(Err(error)),
+    }
+}
+
+/// The zone every device's Your month uses, so a month is the same month
+/// wherever it is read.
+async fn home_time_zone(State(state): State<Arc<Dash>>) -> Response {
+    let path = state.paths.config.clone();
+    let zone = tokio::task::spawn_blocking(move || {
+        mash_app::config::load(path.as_deref()).map(|config| config.analytics.home_time_zone())
+    })
+    .await
+    .unwrap_or_else(|_| Err(AppError::internal("read the home time zone")));
+    match zone {
+        Ok(zone) => Json(zone).into_response(),
         Err(error) => crate::json_result(Err(error)),
     }
 }

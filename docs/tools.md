@@ -218,7 +218,7 @@ history.
 <details class="mash-tool read" id="tool-analyze_history">
 <summary><span class="badge">READ</span><code>analyze_history</code><span class="about">Discover themes or cluster related chats and turns from canonical dialogue, or reflect on a period.</span></summary>
 <ul>
-<li>For a reflection, set action reflection with selection.start, selection.end (RFC 3339) and time_zone: it returns measured facts, a bounded dialogue sample and the saved writeup with its state (none, current or stale).</li>
+<li>For a reflection, set action reflection with selection.start, selection.end (RFC 3339) and time_zone, normally the home zone status reports as configuration.home_time_zone, which the dashboard's Your month uses: it returns measured facts, a bounded dialogue sample and the saved writeup with its state (none, current or stale).</li>
 <li>Mash writes reflections itself in the dashboard; agents only read them.</li>
 <li>Preview the selected scope first.</li>
 <li>Choose NMF or LDA for overlapping word-based themes, or BERTopic for semantic topic assignments.</li>

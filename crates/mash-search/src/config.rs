@@ -22,7 +22,7 @@ pub mod setup;
 mod tests;
 
 pub use agent::{Agent, PluginSource, Removal};
-pub use analytics::Analytics;
+pub use analytics::{Analytics, HomeTimeZone, HomeTimeZoneSource};
 pub use assistant::Assistant;
 pub use connection::{ConnectionState, ServerConnection};
 pub use document::validate_identifier;
@@ -143,6 +143,8 @@ pub fn save_token(path: &std::path::Path, name: &str, token: &str) -> Result<(),
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct ConfigurationStatus {
     analytics: Analytics,
+    /// The time zone Insights counts months, days and hours in.
+    home_time_zone: HomeTimeZone,
     embeddings: Embeddings,
     reranking: Reranking,
     qdrant: QdrantConfig,
@@ -172,6 +174,7 @@ impl ResolvedConfig {
     pub fn status(&self) -> ConfigurationStatus {
         ConfigurationStatus {
             analytics: self.analytics.clone(),
+            home_time_zone: self.analytics.home_time_zone(),
             embeddings: self.embeddings.clone(),
             reranking: self.reranking.clone(),
             qdrant: self.qdrant.clone(),

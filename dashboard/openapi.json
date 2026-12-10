@@ -579,6 +579,13 @@
               "string",
               "null"
             ]
+          },
+          "time_zone": {
+            "description": "The IANA time zone Insights counts months, days and hours in, such as\n`Asia/Ho_Chi_Minh`, whichever device reads them. Unset, this\nmachine's own zone is used.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -2362,6 +2369,14 @@
               "integer",
               "null"
             ]
+          },
+          "time_zone": {
+            "default": null,
+            "description": "Insights' home time zone, an IANA name; null or left out, this\nmachine's own zone.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3449,6 +3464,14 @@
           "embeddings": {
             "$ref": "#/components/schemas/Embeddings"
           },
+          "home_time_zone": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeTimeZone"
+              }
+            ],
+            "description": "The time zone Insights counts months, days and hours in."
+          },
           "index": {
             "$ref": "#/components/schemas/IndexStatus"
           },
@@ -3510,6 +3533,7 @@
         },
         "required": [
           "analytics",
+          "home_time_zone",
           "embeddings",
           "reranking",
           "qdrant",
@@ -5476,6 +5500,42 @@
         ],
         "type": "object"
       },
+      "HomeTimeZone": {
+        "description": "The time zone Insights counts in, and where it comes from.",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/HomeTimeZoneSource"
+          },
+          "time_zone": {
+            "description": "An IANA time zone name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone",
+          "source"
+        ],
+        "type": "object"
+      },
+      "HomeTimeZoneSource": {
+        "oneOf": [
+          {
+            "const": "configured",
+            "description": "`[analytics] time_zone` in the configuration file.",
+            "type": "string"
+          },
+          {
+            "const": "machine",
+            "description": "Not configured: the zone this machine is set to.",
+            "type": "string"
+          },
+          {
+            "const": "fallback",
+            "description": "Not configured, and this machine's zone could not be told: UTC.",
+            "type": "string"
+          }
+        ]
+      },
       "Icon": {
         "description": "A URL pointing to an icon resource or a base64-encoded data URI.\n\nClients that support rendering icons MUST support at least the following MIME types:\n- image/png - PNG images (safe, universal compatibility)\n- image/jpeg (and image/jpg) - JPEG images (safe, universal compatibility)\n\nClients that support rendering icons SHOULD also support:\n- image/svg+xml - SVG images (scalable but requires security precautions)\n- image/webp - WebP images (modern, efficient format)",
         "properties": {
@@ -7386,7 +7446,7 @@
             "default": "user"
           },
           "time_zone": {
-            "description": "Reflections only: the IANA zone the period's local days are read in.",
+            "description": "Reflections only: the IANA zone the period's local days are read in,\nnormally the node's home zone (`[analytics] time_zone`).",
             "type": [
               "string",
               "null"
@@ -11054,6 +11114,14 @@
           "hide_credentials": {
             "$ref": "#/components/schemas/RedactionSettings"
           },
+          "home_time_zone": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeTimeZone"
+              }
+            ],
+            "description": "The time zone Insights counts months, days and hours in."
+          },
           "memory_capture": {
             "type": "boolean"
           },
@@ -11089,6 +11157,7 @@
           "agents",
           "memory_capture",
           "hide_credentials",
+          "home_time_zone",
           "editable"
         ],
         "type": "object"
@@ -14025,6 +14094,34 @@
           }
         },
         "summary": "Availability of the Mash Insights engine."
+      }
+    },
+    "/api/insights/time-zone": {
+      "get": {
+        "operationId": "getApiInsightsTimeZone",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeTimeZone"
+                }
+              }
+            },
+            "description": "The time zone Insights counts in, and where it comes from."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "The home time zone Your month counts months, days and hours in: [analytics] time_zone in this machine's configuration, else the zone this machine is set to, else UTC."
       }
     },
     "/api/open-in": {

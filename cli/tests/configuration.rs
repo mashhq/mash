@@ -40,6 +40,8 @@ fn legacy_provider_root_environment_variables_are_ignored() {
         .env("MASH_COPILOT_ROOTS", &injected)
         .env("MASH_HERMES_ROOTS", &injected)
         .env("MASH_PI_ROOTS", &injected)
+        // Insights' home zone defaults to the machine's, which TZ sets.
+        .env("TZ", "Asia/Ho_Chi_Minh")
         .arg("status")
         .output()
         .expect("status");
@@ -55,6 +57,7 @@ fn legacy_provider_root_environment_variables_are_ignored() {
             "path": home.join(".mash/config.toml"),
             "loaded": false,
             "analytics": {},
+            "home_time_zone": {"time_zone": "Asia/Ho_Chi_Minh", "source": "machine"},
             "records": {"enabled": true, "backfill_since": null},
             "attachments": {"allowed_roots": [], "share_files": false},
             "embeddings": {"backend": "local"},
