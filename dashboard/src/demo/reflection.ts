@@ -86,6 +86,7 @@ export function reflectionContext(period: DemoPeriod): Wire["Context"] {
       machine: chat.machine,
       prompts: prompts(chat),
       started_at: period.start,
+      started: null,
       cluster: null,
     })),
     repeated_instructions: [],

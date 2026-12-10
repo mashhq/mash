@@ -142,7 +142,19 @@ pub struct ContextChat {
     pub machine: String,
     pub prompts: u64,
     pub started_at: Option<String>,
+    /// How the chat began, when the history records it.
+    #[serde(default)]
+    pub started: Option<Started>,
     pub cluster: Option<String>,
+}
+
+/// Whether a person began a chat in the agent's app, or a program ran the
+/// agent headless (`claude -p`, `codex exec`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Started {
+    Interactive,
+    Headless,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
