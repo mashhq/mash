@@ -7,6 +7,8 @@ use mash_silver::{
 };
 use std::{path::Path, time::SystemTime};
 
+mod progress;
+
 #[derive(Debug, Default, serde::Serialize)]
 pub struct Summary {
     pub scanned_sources: u64,
@@ -49,6 +51,8 @@ pub async fn run(
         .await?;
         let layout = discovery::source_layout(&discovered.sources);
         let mut complete = discovered.complete;
+        let mut progress =
+            progress::Sources::start(std::time::Instant::now(), discovered.sources.len() as u64);
         queue = command(
             queue,
             Command::StartScan {
@@ -83,6 +87,7 @@ pub async fn run(
                 summary.record_diagnostics.record(issue);
             }
             complete &= outcome.state != SourceState::Rejected;
+            progress.advance();
         }
         if authoritative {
             complete &= crate::blocking(move || {
