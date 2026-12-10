@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 
 /// Every tool, grouped by what a reader wants to do. A tool missing from these
 /// groups fails generation, so a new tool cannot go undocumented.
-const GROUPS: &[(&str, &[&str])] = &[
+pub(crate) const GROUPS: &[(&str, &[&str])] = &[
     (
         "Search and read chats",
         &[

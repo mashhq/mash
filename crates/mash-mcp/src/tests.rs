@@ -366,7 +366,13 @@ fn the_lean_set_offers_only_tools_that_find_and_read() {
         size(&lean),
         size(&all)
     );
-    assert_eq!(all.len(), 28);
+    // Every tool is placed once in the reference's groups (reference.rs), so
+    // that list, not a number kept here by hand, says how many there are.
+    let grouped: usize = crate::reference::GROUPS
+        .iter()
+        .map(|(_, names)| names.len())
+        .sum();
+    assert_eq!(all.len(), grouped);
 }
 
 mod discovery;
