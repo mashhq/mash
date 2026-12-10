@@ -39,6 +39,7 @@ async fn download_inner(config: &SharedConfig, path: &Path) -> Result<archive::M
         .send()
         .await
         .map_err(|_| AppError::shared("could not download archive from the Mash service"))?;
+    super::window::check(&response)?;
     if !response.status().is_success() {
         if response.status() == reqwest::StatusCode::UNAUTHORIZED {
             return Err(super::unauthorized_answer(response).await);

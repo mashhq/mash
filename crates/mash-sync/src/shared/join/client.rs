@@ -70,12 +70,14 @@ async fn post<I: Serialize, O: serde::de::DeserializeOwned>(
     route: &str,
     input: &I,
 ) -> Result<O, AppError> {
-    let response = client()?
-        .post(format!("{}/v1/{route}", join.api_url))
-        .json(input)
-        .send()
-        .await
-        .map_err(|_| unreachable(join))?;
+    let response = crate::shared::client::window::stamp(
+        client()?.post(format!("{}/v1/{route}", join.api_url)),
+    )
+    .json(input)
+    .send()
+    .await
+    .map_err(|_| unreachable(join))?;
+    crate::shared::client::window::check(&response)?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Err(AppError::shared(format!(
             "{} does not check join strings; it may run an older Mash than this machine",

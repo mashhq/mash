@@ -15,7 +15,9 @@
 # Run it in a clean checkout of origin/main (tools/worktree.sh deploy-tree).
 # The steps, each skipped by --resume when already done:
 #   1. Refuse unless the checkout is clean, is origin/main, and ci.yml and
-#      windows.yml passed for that commit: the rule release.yml enforces.
+#      windows.yml passed for that commit: the rule release.yml enforces; and
+#      unless the service contract kept for this protocol
+#      (crates/mash-server/compatibility) is the one being released.
 #   2. cargo release version/replace/commit: "Release X.Y.Z" changing the
 #      workspace version, the desktop app's manifest and both lockfiles.
 #   3. Push that commit as the branch release/vX.Y.Z and land it through the
@@ -102,6 +104,16 @@ check_bump() {
     for manifest in Cargo.toml desktop/src-tauri/Cargo.toml; do
         grep -qx "version = \"$version\"" "$tree/$manifest" || die "$manifest is not at $version after the bump."
     done
+}
+# The service contract kept for this build's protocol must be the one this
+# release ships, so later builds are held to it: see "Protocol versions" in
+# docs/internal/shared-api.md.
+check_protocol_contract() {
+    local protocol
+    protocol=$(sed -n 's/^pub const PROTOCOL: u32 = \([0-9][0-9]*\);$/\1/p' "$tree/crates/mash-model/src/service_protocol.rs")
+    [[ -n $protocol ]] || die 'could not read PROTOCOL from crates/mash-model/src/service_protocol.rs.'
+    cmp -s "$tree/docs/internal/shared-server-openapi.json" "$tree/crates/mash-server/compatibility/protocol-$protocol.json" ||
+        die "crates/mash-server/compatibility/protocol-$protocol.json is not the service contract this release ships. Write it with MASH_WRITE_PROTOCOL_FIXTURE=1 on mash-server's every_served_protocol_keeps_its_contract test, land that, then release."
 }
 bump() {
     (cd "$tree" &&
@@ -231,6 +243,7 @@ else
     current=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$tree/Cargo.toml")
     [[ $current != "$version" ]] || die "the version is already $version."
     newer "$version" "$current" || die "$version is older than the current $current."
+    check_protocol_contract
     bump
 fi
 commit=$(git -C "$tree" rev-parse HEAD)

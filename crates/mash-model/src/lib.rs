@@ -19,6 +19,7 @@ pub mod provider;
 pub mod redaction;
 pub mod role;
 pub mod scratch;
+pub mod service_protocol;
 pub mod test_support;
 pub mod tools;
 
