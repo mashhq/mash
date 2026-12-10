@@ -374,6 +374,21 @@ def test_sdk_native_work_is_cancellable_and_times_out(corpus, analysis_session):
             cancel_event=None,
             maximum=100,
         )
+    # Diagnostics, however long, are no part of the answer.
+    assert (
+        invoke(
+            [
+                sys.executable,
+                "-c",
+                "import sys; sys.stderr.write('x' * 1000000); sys.stdout.write('ok')",
+            ],
+            b"",
+            deadline=time.monotonic() + 5,
+            cancel_event=None,
+            maximum=100,
+        )
+        == b"ok"
+    )
     with pytest.raises(insights.AnalyticsError, match="mash models install"):
         invoke(
             [

@@ -72,11 +72,12 @@ def invoke(
                     pass  # The worker may exit before reading a rejected request.
 
             def read_errors() -> None:
+                # Diagnostics are kept up to 64 KiB for a failure's message;
+                # the rest is drained, never counted against the answer.
                 assert process.stderr is not None
-                errors.extend(process.stderr.read(64 * 1024 + 1))
-                if len(errors) > 64 * 1024:
-                    overflow.set()
-                    process.kill()
+                errors.extend(process.stderr.read(64 * 1024))
+                while process.stderr.read(64 * 1024):
+                    pass
 
             reader = threading.Thread(target=read_output)
             writer = threading.Thread(target=write_input)

@@ -58,12 +58,8 @@ pub async fn exchange_with_environment(
             Ok(())
         };
         let wait = async { child.wait().await.map_err(AppError::io) };
-        let ((), output, _, status) = tokio::try_join!(
-            write,
-            read(stdout, max_output),
-            read(stderr, 64 * 1024),
-            wait
-        )?;
+        let ((), output, (), status) =
+            tokio::try_join!(write, read(stdout, max_output), discard(stderr), wait)?;
         if !status.success() {
             return Err(AppError::usage(
                 "runtime process did not complete successfully",
@@ -205,6 +201,19 @@ pub async fn watch(
     })
     .await
     .map_err(|_| AppError::usage("program exceeded its time budget"))?
+}
+
+/// Drain a child's standard error without keeping it. It is diagnostic and
+/// never part of the answer, and its size says nothing about the answer's:
+/// a dashboard run with `MASH_TRACE=1` passes that on to the embedding child,
+/// whose traces for one month's chats are half a megabyte. It is read to the
+/// end only so the child never blocks on a full pipe; the deadline bounds it.
+async fn discard(stream: impl AsyncRead + Unpin) -> Result<(), AppError> {
+    let mut stream = stream;
+    tokio::io::copy(&mut stream, &mut tokio::io::sink())
+        .await
+        .map_err(AppError::io)?;
+    Ok(())
 }
 
 async fn read(stream: impl AsyncRead + Unpin, limit: u64) -> Result<Vec<u8>, AppError> {
