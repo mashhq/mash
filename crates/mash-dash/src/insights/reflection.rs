@@ -15,6 +15,7 @@ mod areas;
 mod conversation;
 mod decisions;
 mod model;
+mod scoring;
 #[cfg(test)]
 mod tests;
 mod topics;

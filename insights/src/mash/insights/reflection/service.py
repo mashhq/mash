@@ -13,12 +13,14 @@ from ..reports.reflections import (
     ReflectionStore,
     SavedFacts,
     SavedReflection,
+    SavedScores,
     StaleWriteup,
 )
 from . import context, history, sections, writeup
-from .models import Period, ReflectionContext
+from .models import ReflectionContext
 from .writeup_models import (
     CandidatePrompt,
+    Pushback,
     ReflectionFactsRequest,
     ReflectionPromptsRequest,
     ReflectionPromptsResult,
@@ -56,28 +58,22 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
 
     With the history's fingerprint, the facts are kept under it with the
     writeup's state, so ``cached`` can answer while the history is unchanged.
-    Friction scored for that same history is kept with them: a request
-    without scores, such as saving the writeup they were written for, keeps
-    it rather than dropping it.
+    Scores a decision service gave are kept for the period on their own
+    (``reports/reflections.py``) before anything else, and every later read of
+    the period, saving its writeup included, counts friction from them: a read
+    that replaces the facts copy cannot lose them.
     """
-    period_history = history.read(request.dataset, request.period)
-    facts = context.build(period_history, request.interruptions, request.pushback)
     nodes = sorted(request.nodes) if request.nodes is not None else None
-    if reports_dir is not None and request.pushback is None:
-        facts = kept_friction(
-            ReflectionStore(reports_dir),
-            nodes,
-            request.period,
-            request.fingerprint,
-            facts,
-        )
-    if reports_dir is None:
+    store = ReflectionStore(reports_dir) if reports_dir is not None else None
+    scores, scores_digest = kept_scores(store, nodes, request)
+    period_history = history.read(request.dataset, request.period)
+    facts = context.build(period_history, request.interruptions, scores)
+    if store is None:
         if request.writeup is not None:
             raise AnalyticsError(
                 "reports_unavailable", "Saved report storage is not configured."
             )
         return ReflectionResult(context=facts, writeup=None, writeup_state="none")
-    store = ReflectionStore(reports_dir)
     result = judged(request, store, nodes, facts, period_history)
     if request.fingerprint is not None:
         store.save_facts(
@@ -86,12 +82,44 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
                 period=request.period,
                 fingerprint=request.fingerprint,
                 code=facts_code(),
-                saved_at=datetime.now(UTC).isoformat(timespec="seconds"),
+                saved_at=now(),
                 context=facts,
                 stale_writeup=stale_writeup(result),
+                scores=scores_digest,
             )
         )
     return result
+
+
+def kept_scores(
+    store: ReflectionStore | None,
+    nodes: list[str] | None,
+    request: ReflectionRequest,
+) -> tuple[Pushback | None, str | None]:
+    """The scores to count friction from, and the digest of their kept copy.
+
+    Scores sent with the request are kept first, so a failure later in the
+    read loses nothing that was paid for; without them, the period's kept
+    scores count.
+    """
+    if store is None:
+        return request.pushback, None
+    if request.pushback is not None:
+        saved = SavedScores(
+            nodes=nodes,
+            period=request.period,
+            saved_at=now(),
+            pushback=request.pushback,
+        )
+        return request.pushback, store.save_scores(saved)
+    kept = store.scores(nodes, request.period)
+    if kept is None:
+        return None, None
+    return kept.pushback, kept.digest
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def prompts(request: ReflectionPromptsRequest) -> ReflectionPromptsResult:
@@ -112,58 +140,15 @@ def prompts(request: ReflectionPromptsRequest) -> ReflectionPromptsResult:
     )
 
 
-def kept_friction(
-    store: ReflectionStore,
-    nodes: list[str] | None,
-    period: Period,
-    fingerprint: str | None,
-    facts: ReflectionContext,
-) -> ReflectionContext:
-    """``facts`` with the friction kept for the same history by the same code."""
-    if fingerprint is None:
-        return facts
-    kept = store.facts(nodes, period)
-    if (
-        kept is None
-        or kept.fingerprint != fingerprint
-        or kept.code != facts_code()
-        or kept.context.history_fingerprint != facts.history_fingerprint
-        or kept.context.friction_unmeasured == "not_scored"
-    ):
-        return facts
-    old = kept.context
-    by_chat = {
-        (chat.ref.source_id, chat.ref.chat_id): chat.pushback for chat in old.chats
-    }
-    by_project = {project.name: project.pushback for project in old.projects}
-    return facts.model_copy(
-        update={
-            "friction": old.friction,
-            "friction_unmeasured": old.friction_unmeasured,
-            "chats": [
-                chat.model_copy(
-                    update={
-                        "pushback": by_chat.get((chat.ref.source_id, chat.ref.chat_id))
-                    }
-                )
-                for chat in facts.chats
-            ],
-            "projects": [
-                project.model_copy(update={"pushback": by_project.get(project.name)})
-                for project in facts.projects
-            ],
-        }
-    )
-
-
 def cached(
     request: ReflectionFactsRequest, reports_dir: Path | None
 ) -> ReflectionResult | None:
     """The kept facts and writeup if the period's history is still as measured.
 
     Nothing when no facts are kept for this fingerprint and this code, or when
-    the saved writeup was not judged against them: the period is then read
-    again. A writeup is current only if it was found current for this very
+    the saved writeup was not judged against them, or when they were not
+    measured with the period's kept scores: the period is then read again. A
+    writeup is current only if it was found current for this very
     fingerprint; one found stale is served stale with the shares measured
     then. Forgetting history changes the fingerprint, so a writeup that lost
     history is always judged, and deleted, by a fresh read.
@@ -177,6 +162,8 @@ def cached(
         kept is None
         or kept.fingerprint != request.fingerprint
         or kept.code != facts_code()
+        # Measured before the period's scores were kept, or with others.
+        or kept.scores != store.scores_digest(nodes, request.period)
     ):
         return None
     facts = kept.context.model_copy(update={"period": request.period})
@@ -232,7 +219,7 @@ def judged(
             period=request.period,
             history_fingerprint=facts.history_fingerprint,
             source_revision=facts.source_revision,
-            saved_at=datetime.now(UTC).isoformat(timespec="seconds"),
+            saved_at=now(),
             chats=[
                 ChatRef(source_id=source_id, chat_id=chat_id)
                 for source_id, chat_id in period_history.chats

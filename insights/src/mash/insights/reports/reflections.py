@@ -17,6 +17,14 @@ every facts copy at once, since they are only a cache. A copy saved afterwards
 from a read begun before the forget carries the old fingerprint, so its period
 is measured again rather than served when next read.
 
+``<key>.scores.json`` keeps the decision service's friction scores for the
+period, as Mash sent them when Mashy wrote it. Scoring a month costs real
+money, so the scores do not live only in the facts copy, which any read may
+replace: every read of the period counts friction from them, and a facts copy
+is served only while it was measured with the scores kept now (its
+``scores`` digest). They name messages and hold numbers, never text;
+forgetting a chat removes its scores and keeps the rest.
+
 A writeup saved in format 1, before areas, habits by project, friction and
 automations, is not served: the period reads as written by no one, so the
 page has Mashy write it again in the current format, and the new writeup
@@ -38,7 +46,7 @@ from pydantic import ValidationError
 from ..errors import AnalyticsError
 from ..models import ChatRef, Record
 from ..reflection.models import Period, ReflectionContext
-from ..reflection.writeup_models import ReflectionWriteup, StaleReason
+from ..reflection.writeup_models import Pushback, ReflectionWriteup, StaleReason
 from .store import sync_directory, write_atomically
 
 MAX_REFLECTION_BYTES = 2 * 1024 * 1024
@@ -47,6 +55,9 @@ MAX_REFLECTIONS = 1000
 MAX_FACTS_BYTES = 4 * 1024 * 1024
 MAX_FACTS = 1000
 FACTS_SUFFIX = ".facts.json"
+# At most 12,000 scores of a message reference and a number each.
+MAX_SCORES_BYTES = 4 * 1024 * 1024
+SCORES_SUFFIX = ".scores.json"
 
 
 # Saved writeups in this format are served; older ones read as none.
@@ -87,6 +98,26 @@ class SavedFacts(Record):
     saved_at: str
     context: ReflectionContext
     stale_writeup: StaleWriteup | None = None
+    # The digest of the kept scores the facts counted friction from; none
+    # when no scores were kept for the period.
+    scores: str | None = None
+
+
+class SavedScores(Record):
+    format_version: Literal[1] = 1
+    nodes: list[str] | None
+    period: Period
+    saved_at: str
+    pushback: Pushback
+
+
+class KeptScores(Record):
+    pushback: Pushback
+    digest: str
+
+
+def digest(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
 
 
 def key(nodes: list[str] | None, period: Period) -> str:
@@ -115,6 +146,9 @@ class ReflectionStore:
 
     def _facts_path(self, nodes: list[str] | None, period: Period) -> Path:
         return self.directory / f"{key(nodes, period)}{FACTS_SUFFIX}"
+
+    def _scores_path(self, nodes: list[str] | None, period: Period) -> Path:
+        return self.directory / f"{key(nodes, period)}{SCORES_SUFFIX}"
 
     def _read(self, path: Path, limit: int) -> bytes | None:
         with self.lock:
@@ -183,6 +217,52 @@ class ReflectionStore:
                 return
             write_atomically(self.directory, path, raw)
 
+    def scores_digest(self, nodes: list[str] | None, period: Period) -> str | None:
+        """The digest of the period's kept scores file, without reading it in."""
+        raw = self._read(self._scores_path(nodes, period), MAX_SCORES_BYTES)
+        return None if raw is None else digest(raw)
+
+    def scores(self, nodes: list[str] | None, period: Period) -> KeptScores | None:
+        """The period's kept scores; a damaged file fails rather than reading as none.
+
+        Reading it as none would count the month without friction, silently.
+        """
+        raw = self._read(self._scores_path(nodes, period), MAX_SCORES_BYTES)
+        if raw is None:
+            return None
+        try:
+            saved = SavedScores.model_validate_json(raw)
+        except ValidationError as error:
+            raise AnalyticsError(
+                "invalid_reflection", "The kept friction scores cannot be read."
+            ) from error
+        if not saved.period.same_as(period) or saved.nodes != nodes:
+            raise AnalyticsError(
+                "invalid_reflection",
+                "The kept friction scores' identity does not match.",
+            )
+        return KeptScores(pushback=saved.pushback, digest=digest(raw))
+
+    def save_scores(self, saved: SavedScores) -> str:
+        """Keep the period's scores, replacing earlier ones; their digest."""
+        raw = orjson.dumps(saved.model_dump(mode="json"))
+        if len(raw) > MAX_SCORES_BYTES:
+            raise AnalyticsError(
+                "reflection_limit", "The friction scores exceed the saved size limit."
+            )
+        path = self._scores_path(saved.nodes, saved.period)
+        with self.lock:
+            if (
+                not path.exists()
+                and sum(1 for _ in self.directory.glob(f"*{SCORES_SUFFIX}"))
+                >= MAX_REFLECTIONS
+            ):
+                raise AnalyticsError(
+                    "reflection_limit", "Too many periods' friction scores are kept."
+                )
+            write_atomically(self.directory, path, raw)
+        return digest(raw)
+
     def save(self, saved: SavedReflection) -> None:
         raw = orjson.dumps(saved.model_dump(mode="json"))
         if len(raw) > MAX_REFLECTION_BYTES:
@@ -196,7 +276,7 @@ class ReflectionStore:
                 and sum(
                     1
                     for name in self.directory.glob("*.json")
-                    if not name.name.endswith(FACTS_SUFFIX)
+                    if not name.name.endswith((FACTS_SUFFIX, SCORES_SUFFIX))
                 )
                 >= MAX_REFLECTIONS
             ):
@@ -214,8 +294,10 @@ def forget(reports_directory: str | Path, chat_ids: set[str]) -> int:
 
     A writeup goes when its saved chats name one of them, or when it cannot be
     read to tell. Facts copies (``*.facts.json``) all go: they only spare a
-    read, and the next one measures them again. A directory that does not
-    exist holds nothing and is not created.
+    read, and the next one measures them again. Kept scores lose those chats'
+    scores and keep the rest, which cost money to get; a scores file that
+    cannot be read to tell goes. A directory that does not exist holds nothing
+    and is not created.
     """
     directory = Path(reports_directory) / "reflections"
     if not directory.is_dir():
@@ -226,7 +308,11 @@ def forget(reports_directory: str | Path, chat_ids: set[str]) -> int:
         # was left by an interrupted save and may hold the forgotten text.
         for leftover in directory.glob(".report-*"):
             leftover.unlink(missing_ok=True)
+        for path in directory.glob(f"*{SCORES_SUFFIX}"):
+            removed += _forget_scores(directory, path, chat_ids)
         for path in directory.glob("*.json"):
+            if path.name.endswith(SCORES_SUFFIX):
+                continue
             if path.name.endswith(FACTS_SUFFIX) or _names(path, chat_ids):
                 path.unlink(missing_ok=True)
                 removed += 1
@@ -246,3 +332,25 @@ def _names(path: Path, chat_ids: set[str]) -> bool:
     except (OSError, ValidationError):
         return True
     return any(chat.chat_id in chat_ids for chat in saved.chats)
+
+
+def _forget_scores(directory: Path, path: Path, chat_ids: set[str]) -> int:
+    """Drop the forgotten chats' scores from one kept file; 1 if it changed."""
+    try:
+        if path.is_symlink():
+            raise ValueError
+        with path.open("rb") as handle:
+            raw = handle.read(MAX_SCORES_BYTES + 1)
+        saved = SavedScores.model_validate_json(raw)
+    except (OSError, ValueError):
+        path.unlink(missing_ok=True)
+        return 1
+    kept = [
+        score for score in saved.pushback.scores if score.ref.chat_id not in chat_ids
+    ]
+    if len(kept) == len(saved.pushback.scores):
+        return 0
+    pushback = saved.pushback.model_copy(update={"scores": kept})
+    trimmed = saved.model_copy(update={"pushback": pushback})
+    write_atomically(directory, path, orjson.dumps(trimmed.model_dump(mode="json")))
+    return 1
