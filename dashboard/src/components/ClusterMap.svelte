@@ -46,8 +46,8 @@ let {
   view?: MapViewport;
   /** The row identity of the selected point. */
   selected?: number | null;
-  /** Show everything in a group (a group ID, or "ungrouped"). */
-  ongroup: (group: string) => void;
+  /** Show everything in a group (a group ID, or "ungrouped"); without it a group is only named. */
+  ongroup?: ((group: string) => void) | null | undefined;
 } = $props();
 
 let frame = $state<HTMLElement>();
@@ -195,7 +195,7 @@ function fill(): void {
 function group(id: string): void {
   // A dialog opens on the page, which a full-screen map would cover.
   if (document.fullscreenElement) void document.exitFullscreen();
-  ongroup(id);
+  ongroup?.(id);
 }
 const gestures = mapGestures({
   view: () => view,
@@ -241,10 +241,10 @@ const gestures = mapGestures({
     {/if}
     {#if chat}
       <aside class="chat" aria-label={`Selected ${unit}`} data-map-ui>
-        <div class="chat-head"><button class="group" type="button" onclick={() => group(chat.group)}><i style:background={color(chat.color)}></i><span>{chat.label}</span></button><button class="btn sm icon" type="button" aria-label="Clear the selection" onclick={() => selected = null}><Icon icon={XIcon} size={14} /></button></div>
+        <div class="chat-head">{#if ongroup}<button class="group" type="button" onclick={() => group(chat.group)}><i style:background={color(chat.color)}></i><span>{chat.label}</span></button>{:else}<span class="group"><i style:background={color(chat.color)}></i><span>{chat.label}</span></span>{/if}<button class="btn sm icon" type="button" aria-label="Clear the selection" onclick={() => selected = null}><Icon icon={XIcon} size={14} /></button></div>
         <strong>{chat.title}</strong>
         {#if chat.project || chat.updated !== null || chat.turn}<p>{[chat.project?.split("/").filter(Boolean).at(-1), chat.updated === null ? null : new Date(chat.updated).toLocaleDateString(), chat.turn ? `Turn ${chat.turn}` : null].filter(Boolean).join(" · ")}</p>{/if}
-        <div class="chat-acts"><a class="btn sm p" href={chat.href}>Open {unit}<Icon icon={ArrowSquareOutIcon} size={14} state="strong" /></a><button class="btn sm" type="button" onclick={() => group(chat.group)}>View group</button></div>
+        <div class="chat-acts"><a class="btn sm p" href={chat.href}>Open {unit}<Icon icon={ArrowSquareOutIcon} size={14} state="strong" /></a>{#if ongroup}<button class="btn sm" type="button" onclick={() => group(chat.group)}>View group</button>{/if}</div>
       </aside>
     {/if}
   </div>
@@ -271,9 +271,10 @@ const gestures = mapGestures({
   i { flex-shrink: 0; width: 8px; height: 8px; border-radius: var(--radius-round); }
   .chat { position: absolute; left: 10px; bottom: 10px; display: grid; gap: 8px; width: min(340px, calc(100% - 20px)); padding: 12px; border: var(--border-outline); border-radius: var(--radius-6); background: var(--surface-raised); box-shadow: var(--shadow-float); user-select: text; -webkit-user-select: text; }
   .chat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .group { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+  .group { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; text-align: left; }
+  button.group { cursor: pointer; }
   .group span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .group:hover { color: var(--text-strong); }
+  button.group:hover { color: var(--text-strong); }
   .chat > strong { color: var(--text-strong); font-size: 14px; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow-wrap: anywhere; }
   .chat p { margin: 0; color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
   .chat-acts { display: flex; flex-wrap: wrap; gap: 6px; }
