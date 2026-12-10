@@ -13,6 +13,8 @@ from .reflection.writeup_models import (
     ReflectionFactsRequest,
     ReflectionForgetRequest,
     ReflectionForgetResult,
+    ReflectionPromptsRequest,
+    ReflectionPromptsResult,
     ReflectionRequest,
     ReflectionResult,
 )
@@ -60,6 +62,11 @@ class ReflectionFactsSuccess(Record):
     result: ReflectionResult | None
 
 
+class ReflectionPromptsSuccess(Record):
+    ok: Literal[True] = True
+    result: ReflectionPromptsResult
+
+
 class ReflectionForgetSuccess(Record):
     ok: Literal[True] = True
     result: ReflectionForgetResult
@@ -73,6 +80,7 @@ ProcessRequest = Annotated[
     | AnalysisRequest
     | ReflectionRequest
     | ReflectionFactsRequest
+    | ReflectionPromptsRequest
     | ReflectionForgetRequest,
     Field(discriminator="operation"),
 ]
@@ -83,6 +91,7 @@ Response = (
     | AnalysisSuccess
     | ReflectionSuccess
     | ReflectionFactsSuccess
+    | ReflectionPromptsSuccess
     | ReflectionForgetSuccess
     | Failure
 )

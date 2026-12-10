@@ -80,20 +80,29 @@ async fn query(State(mock): State<Mock>, Json(request): Json<Value>) -> axum::re
     }
     mock.seen.lock().unwrap().push(("query", request));
     Json(result_set(
-        &json!([{"name":"source_id","type":"TEXT"},{"name":"chat_id","type":"TEXT"},{"name":"interruptions","type":"INT8"},{"name":"ordinals","type":"TEXT"}]),
-        &json!([["s-desk","web",2,"2,7"]]),
+        &json!([{"name":"source_id","type":"TEXT"},{"name":"chat_id","type":"TEXT"},{"name":"interruptions","type":"INT8"}]),
+        &json!([["s-desk","web",2]]),
     ))
     .into_response()
 }
 
 async fn runtime(State(mock): State<Mock>, Json(request): Json<Value>) -> Json<Value> {
     let kept = request["operation"] == "reflection_facts";
+    let prompts = request["operation"] == "reflection_prompts";
     mock.seen
         .lock()
         .unwrap()
         .push((if kept { "kept" } else { "runtime" }, request));
     if kept {
         return Json(mock.kept.lock().unwrap().clone());
+    }
+    if prompts {
+        let reference = json!({"source_id": "s-desk", "chat_id": "web", "message_id": "m2"});
+        return Json(json!({"ok": true, "result": {
+            "kind": "reflection_prompts_result",
+            "prompts": 1,
+            "candidates": [{"ref": reference, "agent_said": "Done.", "person_wrote": "No, the other one"}]
+        }}));
     }
     Json(serde_json::from_str(FIXTURE).unwrap())
 }
@@ -128,6 +137,21 @@ async fn reflect_with(
     request: Request,
     mock: Mock,
 ) -> (reflection::Reflection, Vec<(&'static str, Value)>) {
+    let (answer, seen) = serve(request, mock).await;
+    let reflection = match answer {
+        Response::Reflection(reflection) => *reflection,
+        Response::Analysis(result) => {
+            let analysis::Result::ReflectionResult(reflection) = *result else {
+                panic!("expected a reflection")
+            };
+            *reflection
+        }
+        _ => panic!("expected a reflection"),
+    };
+    (reflection, seen)
+}
+
+async fn serve(request: Request, mock: Mock) -> (Response, Vec<(&'static str, Value)>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let directory = tempfile::tempdir().unwrap();
@@ -145,18 +169,8 @@ async fn reflect_with(
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let answer = run(&configuration, request).await.unwrap();
     server.abort();
-    let reflection = match answer {
-        Response::Reflection(reflection) => *reflection,
-        Response::Analysis(result) => {
-            let analysis::Result::ReflectionResult(reflection) = *result else {
-                panic!("expected a reflection")
-            };
-            *reflection
-        }
-        _ => panic!("expected a reflection"),
-    };
     let seen = mock.seen.lock().unwrap().clone();
-    (reflection, seen)
+    (answer, seen)
 }
 
 fn read() -> Request {
@@ -193,10 +207,85 @@ async fn reflection_reads_dialogue_and_interruptions_and_passes_them_on() {
     assert_eq!(runtime["nodes"], json!(["laptop"]));
     assert_eq!(
         runtime["interruptions"],
-        json!([{"source_id":"s-desk","chat_id":"web","count":2,"ordinals":[2,7]}])
+        json!([{"source_id":"s-desk","chat_id":"web","count":2}])
     );
     assert_eq!(runtime["writeup"], Value::Null);
     assert!(runtime.get("fingerprint").is_none());
+    assert!(runtime.get("pushback").is_none());
+}
+
+fn pushback() -> reflection::Pushback {
+    reflection::Pushback {
+        service: reflection::DecisionService::Typesafe,
+        model: "jev-latest".into(),
+        scorer: "scorer-1".into(),
+        threshold: 0.5,
+        input_tokens: 575,
+        scores: vec![reflection::PromptScore {
+            reference: reflection::MessageRef {
+                source_id: "s-desk".into(),
+                chat_id: "web".into(),
+                message_id: "m2".into(),
+            },
+            score: 0.9,
+        }],
+        skipped: None,
+    }
+}
+
+#[tokio::test]
+async fn scores_are_sent_with_a_fresh_read_never_answered_from_kept_facts() {
+    let kept = serde_json::from_str::<Value>(FIXTURE).unwrap();
+    let request = Request::ReflectionScored(Box::new(reflection::Scored {
+        nodes: Some(vec!["laptop".into()]),
+        period: reflection::period(&options()).unwrap(),
+        pushback: pushback(),
+    }));
+    let (reflection, seen) = reflect_with(
+        request,
+        Mock::with(&[fingerprint_row(3), fingerprint_row(3)], kept),
+    )
+    .await;
+    assert!(reflection.context.friction.is_some());
+    let names: Vec<_> = seen.iter().map(|(name, _)| *name).collect();
+    assert_eq!(
+        names,
+        [
+            "fingerprint",
+            "kept",
+            "source",
+            "query",
+            "fingerprint",
+            "runtime"
+        ]
+    );
+    let runtime = &seen[5].1;
+    assert_eq!(runtime["pushback"]["scores"][0]["score"], 0.9);
+    assert_eq!(runtime["pushback"]["service"], "typesafe");
+    assert!(runtime["pushback"].get("skipped").is_none());
+    assert_eq!(runtime["fingerprint"], "1:1:3:-12:2:34:5");
+}
+
+#[tokio::test]
+async fn candidate_prompts_are_read_from_the_periods_dialogue() {
+    let request = Request::ReflectionPrompts(Box::new(reflection::Prompts {
+        nodes: None,
+        period: reflection::period(&options()).unwrap(),
+        limit: 6000,
+    }));
+    let (answer, seen) = serve(request, Mock::default()).await;
+    let Response::ReflectionPrompts(found) = answer else {
+        panic!("expected candidates")
+    };
+    assert_eq!(found.prompts, 1);
+    assert_eq!(found.candidates[0].person_wrote, "No, the other one");
+    let names: Vec<_> = seen.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, ["source", "runtime"]);
+    assert_eq!(seen[0].1["selection"]["text"], "dialogue");
+    let runtime = &seen[1].1;
+    assert_eq!(runtime["operation"], "reflection_prompts");
+    assert_eq!(runtime["limit"], 6000);
+    assert_eq!(runtime["period"]["time_zone"], "America/New_York");
 }
 
 #[tokio::test]
@@ -318,23 +407,4 @@ fn reflection_types_refuse_unknown_fields_and_only_saving_writes() {
     let wire = serde_json::to_value(save()).unwrap();
     assert_eq!(wire["operation"], "reflection_save");
     assert_eq!(wire["writeup"]["kind"], "reflection");
-}
-
-#[test]
-fn interruption_ordinals_are_kept_only_when_one_is_sent_for_each_marker() {
-    use crate::analytics::Scalar;
-    assert_eq!(
-        reflection::ordinals(Some(&Scalar::Text("3,9".into())), 2),
-        [3, 9]
-    );
-    let none: [u64; 0] = [];
-    assert_eq!(
-        reflection::ordinals(Some(&Scalar::Text("3".into())), 2),
-        none
-    );
-    assert_eq!(
-        reflection::ordinals(Some(&Scalar::Text("3,x".into())), 2),
-        none
-    );
-    assert_eq!(reflection::ordinals(None, 2), none);
 }

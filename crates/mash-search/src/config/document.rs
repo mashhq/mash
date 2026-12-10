@@ -15,6 +15,7 @@ pub(super) struct ParsedDocument {
     pub(super) embeddings: super::Embeddings,
     pub(super) reranking: super::Reranking,
     pub(super) assistant: Option<super::Assistant>,
+    pub(super) decisions: Option<super::Decisions>,
     pub(super) qdrant: super::QdrantConfig,
     pub(super) attachments: crate::attachments::Configuration,
     pub(super) redaction: crate::redaction::Settings,
@@ -39,6 +40,8 @@ struct RawDocument {
     reranking: super::Reranking,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     assistant: Option<super::Assistant>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    decisions: Option<super::Decisions>,
     #[serde(default)]
     records: crate::records::capture::Policy,
     #[serde(default)]
@@ -180,6 +183,9 @@ fn validate_tables(raw: &RawDocument) -> Result<(), AppError> {
     raw.assistant
         .as_ref()
         .map_or(Ok(()), super::Assistant::validate)?;
+    raw.decisions
+        .as_ref()
+        .map_or(Ok(()), super::Decisions::validate)?;
     raw.views.validate()?;
     raw.attachments.validate()
 }
@@ -266,6 +272,7 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
         embeddings: raw.embeddings,
         reranking: raw.reranking,
         assistant: raw.assistant,
+        decisions: raw.decisions,
         qdrant: raw.qdrant,
         attachments: raw.attachments,
         redaction: raw.redaction,

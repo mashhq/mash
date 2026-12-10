@@ -5,8 +5,10 @@ from test_reflection import PERIOD, at, november, writeup
 
 from mash.insights.__main__ import respond
 from mash.insights.reflection import service
-from mash.insights.reflection.models import Period
+from mash.insights.reflection.models import MessageRef, Period
 from mash.insights.reflection.writeup_models import (
+    PromptScore,
+    Pushback,
     ReflectionFactsRequest,
     ReflectionRequest,
     ReflectionWriteup,
@@ -245,3 +247,66 @@ def test_process_round_trip_of_the_kept_facts(tmp_path):
     assert hit["result"]["writeup_state"] == "current"
     empty = orjson.loads(respond(orjson.dumps(request | {"fingerprint": ""})))
     assert empty["error"]["code"] == "invalid_request"
+
+
+def judged(built, limit=100):
+    """The period's candidates, each scored 0.9 as a decision service might."""
+    request = {
+        "operation": "reflection_prompts",
+        "dataset": built.dataset().model_dump(mode="json"),
+        "period": PERIOD.model_dump(),
+        "limit": limit,
+    }
+    answer = orjson.loads(respond(orjson.dumps(request)))
+    assert answer["ok"], answer
+    result = answer["result"]
+    assert result["kind"] == "reflection_prompts_result"
+    return result, Pushback(
+        service="typesafe",
+        model="jev-latest",
+        scorer="scorer-1",
+        threshold=0.5,
+        input_tokens=575 * len(result["candidates"]),
+        scores=[
+            PromptScore(ref=MessageRef(**item["ref"]), score=0.9)
+            for item in result["candidates"]
+        ],
+    )
+
+
+def test_candidates_are_withheld_over_the_limit():
+    built = november()
+    result, _ = judged(built)
+    assert result["prompts"] == len(result["candidates"]) > 0
+    first = result["candidates"][0]
+    assert set(first) == {"ref", "agent_said", "person_wrote"}
+    over, _ = judged(built, limit=result["prompts"] - 1)
+    assert (over["prompts"], over["candidates"]) == (result["prompts"], [])
+
+
+def test_scored_friction_stays_with_the_facts_of_the_same_history(tmp_path):
+    built = november()
+    result, scores = judged(built)
+    scored = service.execute(
+        ReflectionRequest(
+            operation="reflection",
+            dataset=built.dataset(),
+            period=PERIOD,
+            fingerprint="f1",
+            pushback=scores,
+        ),
+        tmp_path,
+    )
+    friction = scored.context.friction
+    assert friction is not None
+    assert friction.pushback.prompts == result["prompts"]
+    hit = kept(tmp_path)
+    assert hit is not None and hit.context.friction == friction
+    # Saving the writeup sends no scores: the same history keeps them.
+    saved = read(built, tmp_path, value=writeup())
+    assert saved.context.friction == friction
+    assert saved.context.chats == scored.context.chats
+    # Other history is measured again, without them.
+    other = read(built, tmp_path, fingerprint="f2")
+    assert other.context.friction is None
+    assert other.context.friction_unmeasured == "not_scored"

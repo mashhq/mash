@@ -10,6 +10,7 @@ mod agent;
 mod analytics;
 mod assistant;
 mod connection;
+mod decisions;
 mod document;
 mod embeddings;
 pub mod init;
@@ -25,6 +26,7 @@ pub use agent::{Agent, PluginSource, Removal};
 pub use analytics::{Analytics, HomeTimeZone, HomeTimeZoneSource};
 pub use assistant::Assistant;
 pub use connection::{ConnectionState, ServerConnection};
+pub use decisions::{DecisionService, Decisions};
 pub use document::validate_identifier;
 pub use embeddings::Embeddings;
 pub use loading::{default_path, load};
@@ -41,6 +43,9 @@ pub struct ResolvedConfig {
     pub reranking: Reranking,
     /// The model behind the dashboard's assistant, when one is configured.
     pub assistant: Option<Assistant>,
+    /// The decision service that counts friction in Your month, when one is
+    /// configured.
+    pub decisions: Option<Decisions>,
     pub qdrant: QdrantConfig,
     pub attachments: crate::attachments::Configuration,
     pub redaction: crate::redaction::Settings,

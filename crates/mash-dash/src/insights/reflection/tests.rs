@@ -38,6 +38,12 @@ enum Mode {
     LeavesChatsOutOnce,
     /// As `LeavesChatsOutOnce`, but the correction still assigns two.
     LeavesChatsOut,
+    /// `[decisions]` is configured, and the month's facts were already
+    /// scored by its scorer.
+    Judged,
+    /// `[decisions]` is configured with a bound of one prompt, and the month
+    /// has more.
+    TooManyPrompts,
 }
 
 /// Chats in the month of the `LeavesChatsOut` modes: the fixture's two and
@@ -200,7 +206,9 @@ fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Vec<Value>>>) -> 
                     | Mode::MisquotesOnce
                     | Mode::Misquotes
                     | Mode::LeavesChatsOutOnce
-                    | Mode::LeavesChatsOut => written(),
+                    | Mode::LeavesChatsOut
+                    | Mode::Judged
+                    | Mode::TooManyPrompts => written(),
                 }
             },
         ),
@@ -228,7 +236,14 @@ fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
         }))
         .route("/v1/analytics/runtime", post(move |Json(request): Json<Value>| async move {
             let saving = !request["writeup"].is_null();
+            let operation = request["operation"].clone();
+            let scored = request.get("pushback").is_some();
             seen.lock().unwrap().push(request);
+            if operation == "reflection_prompts" {
+                return Json(json!({"ok": true, "result": {
+                    "kind": "reflection_prompts_result", "prompts": 5, "candidates": []
+                }}));
+            }
             let turned_down = match mode {
                 Mode::Misquotes => true,
                 Mode::MisquotesOnce => saving && refused.fetch_add(1, Ordering::SeqCst) == 0,
@@ -247,6 +262,13 @@ fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
                     chats.push(chat);
                 }
             }
+            if matches!(mode, Mode::Judged) {
+                answer["result"]["context"]["friction"]["scorer"] =
+                    json!(super::decisions::scorer(&judging()));
+            } else if !scored {
+                answer["result"]["context"]["friction"] = Value::Null;
+                answer["result"]["context"]["friction_unmeasured"] = json!("not_scored");
+            }
             if saving {
                 saved.store(true, Ordering::SeqCst);
             } else if !saved.load(Ordering::SeqCst) {
@@ -255,6 +277,16 @@ fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
             }
             Json(answer)
         }))
+}
+
+/// The `[decisions]` table of the modes that configure it.
+fn judging() -> mash_app::config::Decisions {
+    mash_app::config::Decisions {
+        service: mash_app::config::DecisionService::Typesafe,
+        model: "jev-latest".into(),
+        token_env: "MASH_TEST_API_TOKEN".into(),
+        max_prompts_per_month: 1,
+    }
 }
 
 async fn fixture(mode: Mode, enabled: bool) -> Fixture {
@@ -276,6 +308,11 @@ async fn fixture(mode: Mode, enabled: bool) -> Fixture {
         ),
     )
     .unwrap();
+    if matches!(mode, Mode::Judged | Mode::TooManyPrompts) {
+        let table = "\n[decisions]\nservice = 'typesafe'\nmodel = 'jev-latest'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmax_prompts_per_month = 1\n";
+        let text = std::fs::read_to_string(&config).unwrap() + table;
+        std::fs::write(&config, text).unwrap();
+    }
     let paths = core::Paths {
         config: Some(config),
         models_dir: None,
@@ -542,6 +579,69 @@ async fn a_failed_cut_off_or_unpaid_request_is_named_and_not_retried() {
         assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
         assert_eq!(saves(&fixture), 0);
     }
+}
+
+fn operations(fixture: &Fixture) -> Vec<(String, bool)> {
+    fixture
+        .runtime
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|request| {
+            (
+                request["operation"].as_str().unwrap_or_default().to_owned(),
+                request.get("pushback").is_some(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn without_decisions_no_prompts_are_read_or_scored() {
+    let fixture = fixture(Mode::Writes, true).await;
+    let reflection = generate(&fixture.state, november()).await.unwrap();
+    assert!(reflection.writeup.is_some());
+    assert!(
+        operations(&fixture)
+            .iter()
+            .all(|(operation, scored)| operation == "reflection" && !scored)
+    );
+    // Mashy is told friction was not counted.
+    let asked = fixture.asked.lock().unwrap()[0].to_string();
+    assert!(asked.contains("When friction is null, nothing was counted"));
+    assert!(asked.contains(r#"\"friction_unmeasured\":\"not_scored\""#));
+}
+
+#[tokio::test]
+async fn facts_already_scored_by_this_scorer_are_not_scored_again() {
+    let fixture = fixture(Mode::Judged, true).await;
+    generate(&fixture.state, november()).await.unwrap();
+    assert!(
+        operations(&fixture)
+            .iter()
+            .all(|(operation, scored)| operation == "reflection" && !scored)
+    );
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_month_over_the_bound_is_written_unscored_and_sends_nothing() {
+    let fixture = fixture(Mode::TooManyPrompts, true).await;
+    generate(&fixture.state, november()).await.unwrap();
+    let runtime = fixture.runtime.lock().unwrap().clone();
+    let asked: Vec<_> = runtime
+        .iter()
+        .map(|request| request["operation"].clone())
+        .collect();
+    assert_eq!(asked[1], "reflection_prompts");
+    assert_eq!(runtime[1]["limit"], 1);
+    let scored = runtime
+        .iter()
+        .find(|request| request.get("pushback").is_some())
+        .unwrap();
+    assert_eq!(scored["pushback"]["skipped"], "too_many_prompts");
+    assert_eq!(scored["pushback"]["scores"], json!([]));
+    assert_eq!(scored["pushback"]["input_tokens"], 0);
 }
 
 #[tokio::test]

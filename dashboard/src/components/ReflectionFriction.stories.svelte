@@ -9,6 +9,8 @@ import ReflectionFriction from "./ReflectionFriction.svelte";
 // open a sheet that hands them to an agent.
 const context = reflectionCurrent.context;
 const frictions = reflectionCurrent.writeup?.frictions ?? [];
+// Without a decision service the month carries no friction counts.
+const uncounted = { ...context, friction: null, friction_unmeasured: "not_scored" as const };
 const { Story } = defineMeta({
   title: "Blocks/ReflectionFriction",
   component: ReflectionFriction,
@@ -23,6 +25,7 @@ const { Story } = defineMeta({
     <Case label="fixes with and without actions"><ReflectionFriction {frictions} {context} /></Case>
     <Case label="first opened onto its messages"><ReflectionFriction {frictions} {context} opened={[0]} /></Case>
     <Case label="one item"><ReflectionFriction frictions={frictions.slice(1, 2)} {context} /></Case>
+    <Case label="not counted: no decision service"><ReflectionFriction {frictions} context={uncounted} /></Case>
   </Cases>
 </Story>
 

@@ -180,6 +180,34 @@ class ReflectionWriteup(Record):
 Fingerprint = Annotated[str, Field(min_length=1, max_length=512)]
 
 
+# The most candidate prompts a decision service is asked to judge in one
+# period; ``[decisions] max_prompts_per_month`` is at most this.
+MAX_SCORED_PROMPTS = 12_000
+
+
+class PromptScore(Record):
+    ref: MessageRef
+    score: Annotated[float, Field(ge=0, le=1)]
+
+
+class Pushback(Record):
+    """A decision service's scores for the period's candidate prompts.
+
+    The dashboard scores the candidates ``reflection_prompts`` named and sends
+    them with the reflection; ``friction.py`` counts those at or above the
+    threshold. ``skipped`` is set, with no scores, when the period had more
+    candidates than the configured bound.
+    """
+
+    service: Literal["typesafe"]
+    model: Annotated[str, Field(min_length=1, max_length=200)]
+    scorer: Annotated[str, Field(min_length=1, max_length=128)]
+    threshold: Annotated[float, Field(ge=0, le=1)]
+    input_tokens: Annotated[int, Field(ge=0)]
+    scores: Annotated[list[PromptScore], Field(max_length=MAX_SCORED_PROMPTS)]
+    skipped: Literal["too_many_prompts"] | None = None
+
+
 class ReflectionRequest(Record):
     operation: Literal["reflection"]
     dataset: Dataset
@@ -191,6 +219,34 @@ class ReflectionRequest(Record):
     # The fingerprint of the history in ``dataset``, when Mash has one: the
     # facts are kept under it, to be served while it is unchanged.
     fingerprint: Fingerprint | None = None
+    # A decision service's scores, when Mashy is writing the month with one;
+    # absent, the friction kept for the same history is kept, if any.
+    pushback: Pushback | None = None
+
+
+class ReflectionPromptsRequest(Record):
+    """The period's candidate prompts for a decision service (``friction.py``)."""
+
+    operation: Literal["reflection_prompts"]
+    dataset: Dataset
+    period: Period
+    limit: Annotated[int, Field(ge=1, le=MAX_SCORED_PROMPTS)]
+
+
+class CandidatePrompt(Record):
+    ref: MessageRef
+    # The end of the agent's message before the prompt, and the prompt's
+    # opening: all the service reads.
+    agent_said: str
+    person_wrote: str
+
+
+class ReflectionPromptsResult(Record):
+    kind: Literal["reflection_prompts_result"] = "reflection_prompts_result"
+    # Candidates in the period; ``candidates`` is empty when this exceeds
+    # the request's limit.
+    prompts: int
+    candidates: list[CandidatePrompt]
 
 
 class ReflectionFactsRequest(Record):

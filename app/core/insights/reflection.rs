@@ -18,10 +18,8 @@ pub use types::*;
 pub use writeup::*;
 
 /// Interruption markers are written by the agent application, so a text
-/// selection leaves them out; count them per chat in the service instead,
-/// with their ordinals, so Insights finds the prompt that followed each.
-const INTERRUPTIONS: &str = "SELECT source_id, chat_id, count(*) AS interruptions, \
-     string_agg(CAST(ordinal AS VARCHAR), ',' ORDER BY ordinal) AS ordinals FROM messages \
+/// selection leaves them out; count them per chat in the service instead.
+const INTERRUPTIONS: &str = "SELECT source_id, chat_id, count(*) AS interruptions FROM messages \
      WHERE role = 'user' AND created_at >= CAST($from AS TIMESTAMPTZ) \
      AND created_at < CAST($to AS TIMESTAMPTZ) \
      AND content LIKE '[Request interrupted by user%' GROUP BY source_id, chat_id";
@@ -61,7 +59,41 @@ pub(super) async fn run(
     query: analysis::Query,
 ) -> Result<Reflection, AppError> {
     let period = period(&query.request)?;
-    reflect(configuration, query.nodes, period, None).await
+    reflect(configuration, query.nodes, period, None, None).await
+}
+
+/// The period's facts with a decision service's scores, kept with them.
+pub(super) async fn scored(
+    configuration: &ResolvedConfig,
+    request: Scored,
+) -> Result<Reflection, AppError> {
+    reflect(
+        configuration,
+        request.nodes,
+        request.period,
+        None,
+        Some(Box::new(request.pushback)),
+    )
+    .await
+}
+
+/// The period's candidate prompts for a decision service.
+pub(super) async fn prompts(
+    configuration: &ResolvedConfig,
+    request: Prompts,
+) -> Result<Candidates, AppError> {
+    let (options, selection) = reading(&request.period)?;
+    let dataset = super::source(configuration, request.nodes, Some(selection)).await?;
+    runtime::invoke(
+        configuration,
+        ProcessRequest::ReflectionPrompts {
+            dataset,
+            period: request.period,
+            limit: request.limit,
+        },
+        options.limits.timeout_ms,
+    )
+    .await
 }
 
 /// Check a writeup against its period's history and keep it.
@@ -70,15 +102,18 @@ pub(super) async fn save(
     request: Save,
 ) -> Result<Reflection, AppError> {
     let period = request.writeup.period.clone();
-    reflect(configuration, request.nodes, period, Some(request.writeup)).await
+    reflect(
+        configuration,
+        request.nodes,
+        period,
+        Some(request.writeup),
+        None,
+    )
+    .await
 }
 
-async fn reflect(
-    configuration: &ResolvedConfig,
-    nodes: Option<Vec<String>>,
-    period: Period,
-    writeup: Option<Box<Writeup>>,
-) -> Result<Reflection, AppError> {
+/// How a reflection reads its period: its options and dialogue selection.
+fn reading(period: &Period) -> Result<(analysis::Options, analytics::Selection), AppError> {
     let options = analysis::Options {
         selection: analysis::Selection {
             start: Some(period.start.clone()),
@@ -90,14 +125,28 @@ async fn reflect(
     };
     let mut selection = analysis::selection(&options)?;
     selection.text = Some(analytics::Text::Dialogue);
+    Ok((options, selection))
+}
+
+async fn reflect(
+    configuration: &ResolvedConfig,
+    nodes: Option<Vec<String>>,
+    period: Period,
+    writeup: Option<Box<Writeup>>,
+    pushback: Option<Box<Pushback>>,
+) -> Result<Reflection, AppError> {
+    let (options, selection) = reading(&period)?;
     let (Some(start), Some(end)) = (selection.start, selection.end) else {
         return Err(AppError::usage("a reflection's period needs its bounds"));
     };
     let mut before = fingerprint::fingerprint(configuration, nodes.clone(), start, end).await;
     if let Some(fingerprint) = before.clone() {
         match kept(configuration, &period, nodes.clone(), fingerprint, &options).await {
-            // Saving checks the writeup against the history itself.
-            Ok(Some(reflection)) if writeup.is_none() => return Ok(reflection),
+            // Saving checks the writeup against the history itself, and
+            // scores are kept only with facts read from the history.
+            Ok(Some(reflection)) if writeup.is_none() && pushback.is_none() => {
+                return Ok(reflection);
+            }
             Ok(_) => {}
             // A runtime from before kept facts: read the period as it expects.
             Err(_) => before = None,
@@ -122,6 +171,7 @@ async fn reflect(
             interruptions,
             writeup,
             fingerprint,
+            pushback,
         },
         options.limits.timeout_ms,
     )
@@ -235,28 +285,9 @@ fn interrupted_chat(row: &[analytics::Scalar]) -> Result<InterruptedChat, AppErr
             source_id: source_id.clone(),
             chat_id: chat_id.clone(),
             count,
-            ordinals: ordinals(row.get(3), count),
         }),
         _ => Err(AppError::usage(
             "the service returned an invalid interruption count",
         )),
     }
-}
-
-/// The markers' ordinals, when the service sent one for each marker; none
-/// otherwise, and Insights then leaves the prompts after them uncounted.
-pub(super) fn ordinals(value: Option<&analytics::Scalar>, count: u64) -> Vec<u64> {
-    let Some(analytics::Scalar::Text(text)) = value else {
-        return Vec::new();
-    };
-    let parsed: Option<Vec<u64>> = text
-        .split(',')
-        .map(|part| part.trim().parse().ok())
-        .collect();
-    parsed
-        .filter(|ordinals| {
-            ordinals.len() <= 10_000
-                && u64::try_from(ordinals.len()).is_ok_and(|length| length == count)
-        })
-        .unwrap_or_default()
 }

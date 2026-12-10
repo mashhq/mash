@@ -2964,34 +2964,6 @@
         ],
         "type": "object"
       },
-      "ChatFriction": {
-        "additionalProperties": false,
-        "properties": {
-          "after_interruption": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "phrase_matches": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "re_asks": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "re_asks",
-          "phrase_matches"
-        ],
-        "type": "object"
-      },
       "ChatHit": {
         "properties": {
           "chat_id": {
@@ -3798,25 +3770,27 @@
             "type": "integer"
           },
           "friction": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/FrictionFacts"
+              },
+              {
+                "type": "null"
               }
             ],
-            "default": {
-              "after_interruption": null,
-              "phrase_matches": {
-                "chats": 0,
-                "prompts": 0
+            "default": null,
+            "description": "Prompts a decision service judged pushback, with a sample to cite;\nnull when none scored the period, and `friction_unmeasured` says why."
+          },
+          "friction_unmeasured": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FrictionUnmeasured"
               },
-              "prompts_read": 0,
-              "re_asks": {
-                "chats": 0,
-                "prompts": 0
-              },
-              "sample": []
-            },
-            "description": "Signs of friction in the person's prompts, with a sample to judge."
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "history_fingerprint": {
             "description": "Changes only when the period's own dialogue changes.",
@@ -3933,18 +3907,6 @@
           "first_prompt": {
             "type": "string"
           },
-          "friction": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChatFriction"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Its friction signals; null in a headless chat."
-          },
           "interruptions": {
             "default": null,
             "description": "Interruption markers in the chat; null when they were not counted.",
@@ -3962,6 +3924,16 @@
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
+          },
+          "pushback": {
+            "default": null,
+            "description": "Its prompts judged pushback; null in a headless chat or when\nfriction was not measured.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "ref": {
             "$ref": "#/components/schemas/ChatRef3"
@@ -4481,6 +4453,16 @@
           "agent"
         ],
         "type": "string"
+      },
+      "DecisionService": {
+        "description": "The services Mash can ask; each has its own address and request.",
+        "oneOf": [
+          {
+            "const": "typesafe",
+            "description": "`TypeSafe`'s decision models (`https://api.typesafe.ai`).",
+            "type": "string"
+          }
+        ]
       },
       "DecisionState": {
         "enum": [
@@ -5696,76 +5678,58 @@
         ],
         "type": "object"
       },
-      "FrictionCounts": {
+      "FrictionFacts": {
         "additionalProperties": false,
-        "description": "Friction signals in chats a person began.",
+        "description": "Pushback in chats a person began, as a decision service judged it.",
         "properties": {
-          "after_interruption": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SignalCount"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null when interruptions or their positions were not counted."
+          "input_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
           },
-          "phrase_matches": {
+          "model": {
+            "type": "string"
+          },
+          "prompts_scored": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pushback": {
             "allOf": [
               {
                 "$ref": "#/components/schemas/SignalCount"
               }
             ],
-            "description": "A heuristic, English-only; never the headline count."
-          },
-          "re_asks": {
-            "$ref": "#/components/schemas/SignalCount"
-          }
-        },
-        "required": [
-          "re_asks",
-          "phrase_matches"
-        ],
-        "type": "object"
-      },
-      "FrictionFacts": {
-        "additionalProperties": false,
-        "description": "The period's friction signals, with a bounded sample for a writer.",
-        "properties": {
-          "after_interruption": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SignalCount"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "phrase_matches": {
-            "$ref": "#/components/schemas/SignalCount"
-          },
-          "prompts_read": {
-            "description": "The prompts the signals were looked for in.",
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "re_asks": {
-            "$ref": "#/components/schemas/SignalCount"
+            "description": "Prompts scored at or above the threshold, and the chats holding them."
           },
           "sample": {
+            "description": "The highest-scored of those, at most a few per chat.",
             "items": {
               "$ref": "#/components/schemas/FrictionPrompt"
             },
             "type": "array"
+          },
+          "scorer": {
+            "description": "Names the scorer: scores by another are measured again.",
+            "type": "string"
+          },
+          "service": {
+            "$ref": "#/components/schemas/DecisionService"
+          },
+          "threshold": {
+            "format": "double",
+            "type": "number"
           }
         },
         "required": [
-          "re_asks",
-          "phrase_matches",
-          "prompts_read",
+          "service",
+          "model",
+          "scorer",
+          "threshold",
+          "prompts_scored",
+          "input_tokens",
+          "pushback",
           "sample"
         ],
         "type": "object"
@@ -5776,11 +5740,9 @@
           "ref": {
             "$ref": "#/components/schemas/MessageRef"
           },
-          "signals": {
-            "items": {
-              "$ref": "#/components/schemas/Signal"
-            },
-            "type": "array"
+          "score": {
+            "format": "double",
+            "type": "number"
           },
           "text": {
             "type": "string"
@@ -5791,11 +5753,26 @@
         },
         "required": [
           "ref",
-          "signals",
+          "score",
           "text",
           "truncated"
         ],
         "type": "object"
+      },
+      "FrictionUnmeasured": {
+        "description": "Why a period carries no friction counts.",
+        "oneOf": [
+          {
+            "const": "not_scored",
+            "description": "No decision service scored it: `[decisions]` is not configured, or\nthe month was not written with it.",
+            "type": "string"
+          },
+          {
+            "const": "too_many_prompts",
+            "description": "It had more candidate prompts than `[decisions] max_prompts_per_month`.",
+            "type": "string"
+          }
+        ]
       },
       "Fusion": {
         "additionalProperties": false,
@@ -8261,9 +8238,6 @@
             "minimum": 0,
             "type": "integer"
           },
-          "friction": {
-            "$ref": "#/components/schemas/FrictionCounts"
-          },
           "interruptions": {
             "anyOf": [
               {
@@ -8288,6 +8262,17 @@
             "minimum": 0,
             "type": "integer"
           },
+          "pushback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalCount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Prompts judged pushback here; null when friction was not measured."
+          },
           "share": {
             "format": "double",
             "type": "number"
@@ -8298,8 +8283,7 @@
           "chats",
           "person_chats",
           "prompts",
-          "share",
-          "friction"
+          "share"
         ],
         "type": "object"
       },
@@ -12054,26 +12038,6 @@
           "silver"
         ],
         "type": "object"
-      },
-      "Signal": {
-        "description": "A friction signal: `after_interruption` and `re_ask` are structural and\nread in any language; `phrase_match` is an English-only heuristic.",
-        "oneOf": [
-          {
-            "const": "after_interruption",
-            "description": "The person's first prompt after interrupting the agent.",
-            "type": "string"
-          },
-          {
-            "const": "re_ask",
-            "description": "A prompt that closely repeats the person's previous one in the chat.",
-            "type": "string"
-          },
-          {
-            "const": "phrase_match",
-            "description": "A heuristic: English phrases a correction opens with.",
-            "type": "string"
-          }
-        ]
       },
       "SignalCount": {
         "additionalProperties": false,

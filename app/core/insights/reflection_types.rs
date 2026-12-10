@@ -1,6 +1,7 @@
 //! The reflection contract, mirrored from `insights/src/mash/insights/reflection/models.py`.
 //! Mash Insights computes and checks everything here; these types only carry it.
 use super::writeup::Writeup;
+pub use crate::config::DecisionService;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -52,9 +53,12 @@ pub struct Context {
     /// Always empty: tool rows carry no command text.
     pub repeated_commands: Vec<RepeatedCommand>,
     pub interruptions: Option<Interruptions>,
-    /// Signs of friction in the person's prompts, with a sample to judge.
+    /// Prompts a decision service judged pushback, with a sample to cite;
+    /// null when none scored the period, and `friction_unmeasured` says why.
     #[serde(default)]
-    pub friction: FrictionFacts,
+    pub friction: Option<FrictionFacts>,
+    #[serde(default)]
+    pub friction_unmeasured: Option<FrictionUnmeasured>,
     /// The period's largest repositories with enough chats a person began.
     #[serde(default)]
     pub projects: Vec<Project>,
@@ -160,9 +164,10 @@ pub struct ContextChat {
     /// Interruption markers in the chat; null when they were not counted.
     #[serde(default)]
     pub interruptions: Option<u64>,
-    /// Its friction signals; null in a headless chat.
+    /// Its prompts judged pushback; null in a headless chat or when
+    /// friction was not measured.
     #[serde(default)]
-    pub friction: Option<ChatFriction>,
+    pub pushback: Option<u64>,
 }
 
 /// Whether a person began a chat in the agent's app, or a program ran the
@@ -212,19 +217,6 @@ pub struct Interruptions {
     pub chats: u64,
 }
 
-/// A friction signal: `after_interruption` and `re_ask` are structural and
-/// read in any language; `phrase_match` is an English-only heuristic.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Signal {
-    /// The person's first prompt after interrupting the agent.
-    AfterInterruption,
-    /// A prompt that closely repeats the person's previous one in the chat.
-    ReAsk,
-    /// A heuristic: English phrases a correction opens with.
-    PhraseMatch,
-}
-
 #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SignalCount {
@@ -232,26 +224,31 @@ pub struct SignalCount {
     pub chats: u64,
 }
 
-/// Friction signals in chats a person began.
-#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct FrictionCounts {
-    /// Null when interruptions or their positions were not counted.
-    pub after_interruption: Option<SignalCount>,
-    pub re_asks: SignalCount,
-    /// A heuristic, English-only; never the headline count.
-    pub phrase_matches: SignalCount,
+/// Why a period carries no friction counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FrictionUnmeasured {
+    /// No decision service scored it: `[decisions]` is not configured, or
+    /// the month was not written with it.
+    NotScored,
+    /// It had more candidate prompts than `[decisions] max_prompts_per_month`.
+    TooManyPrompts,
 }
 
-/// The period's friction signals, with a bounded sample for a writer.
-#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+/// Pushback in chats a person began, as a decision service judged it.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FrictionFacts {
-    pub after_interruption: Option<SignalCount>,
-    pub re_asks: SignalCount,
-    pub phrase_matches: SignalCount,
-    /// The prompts the signals were looked for in.
-    pub prompts_read: u64,
+    pub service: DecisionService,
+    pub model: String,
+    /// Names the scorer: scores by another are measured again.
+    pub scorer: String,
+    pub threshold: f64,
+    pub prompts_scored: u64,
+    pub input_tokens: u64,
+    /// Prompts scored at or above the threshold, and the chats holding them.
+    pub pushback: SignalCount,
+    /// The highest-scored of those, at most a few per chat.
     pub sample: Vec<FrictionPrompt>,
 }
 
@@ -260,17 +257,9 @@ pub struct FrictionFacts {
 pub struct FrictionPrompt {
     #[serde(rename = "ref")]
     pub reference: MessageRef,
-    pub signals: Vec<Signal>,
+    pub score: f64,
     pub text: String,
     pub truncated: bool,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ChatFriction {
-    pub after_interruption: Option<u64>,
-    pub re_asks: u64,
-    pub phrase_matches: u64,
 }
 
 /// One of the period's largest repositories, with its own habits' facts.
@@ -284,7 +273,8 @@ pub struct Project {
     pub prompts: u64,
     pub share: f64,
     pub interruptions: Option<Interruptions>,
-    pub friction: FrictionCounts,
+    /// Prompts judged pushback here; null when friction was not measured.
+    pub pushback: Option<SignalCount>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -320,9 +310,6 @@ pub struct InterruptedChat {
     pub source_id: String,
     pub chat_id: String,
     pub count: u64,
-    /// The markers' message ordinals, so the prompt after each can be found.
-    #[serde(default)]
-    pub ordinals: Vec<u64>,
 }
 
 /// A period's facts with its saved writeup, if one is current.
@@ -361,4 +348,83 @@ pub struct Save {
     #[serde(default)]
     pub nodes: Option<Vec<String>>,
     pub writeup: Box<Writeup>,
+}
+
+/// A decision service's score for one candidate prompt.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PromptScore {
+    #[serde(rename = "ref")]
+    pub reference: MessageRef,
+    pub score: f64,
+}
+
+/// A decision service's scores for a period's candidate prompts, sent with
+/// the reflection so its facts count pushback.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Pushback {
+    pub service: DecisionService,
+    pub model: String,
+    pub scorer: String,
+    pub threshold: f64,
+    pub input_tokens: u64,
+    pub scores: Vec<PromptScore>,
+    /// Set, with no scores, when the period had more candidates than allowed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skipped: Option<Skipped>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Skipped {
+    TooManyPrompts,
+}
+
+/// A period's facts scored by a decision service, to read and keep.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Scored {
+    #[serde(default)]
+    pub nodes: Option<Vec<String>>,
+    pub period: Period,
+    pub pushback: Pushback,
+}
+
+/// Ask for a period's candidate prompts, at most `limit` of them.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Prompts {
+    #[serde(default)]
+    pub nodes: Option<Vec<String>>,
+    pub period: Period,
+    pub limit: u32,
+}
+
+/// One prompt for a decision service: all it reads.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CandidatePrompt {
+    #[serde(rename = "ref")]
+    pub reference: MessageRef,
+    /// The end of the agent's message before the prompt.
+    pub agent_said: String,
+    /// The prompt's opening.
+    pub person_wrote: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PromptsKind {
+    ReflectionPromptsResult,
+}
+
+/// The period's candidate prompts; none when there are more than the limit.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Candidates {
+    pub kind: PromptsKind,
+    /// Candidates in the period.
+    pub prompts: u64,
+    pub candidates: Vec<CandidatePrompt>,
 }

@@ -5,16 +5,15 @@ least ``MIN_PROJECT_CHATS`` chats a person began (not started headless):
 fewer than that is too little to call a tendency. The largest
 ``MAX_PROJECTS`` by the person's own prompts there are kept, with their
 chats, prompts, share of the period's prompts, interruptions and
-friction signals.
+prompts judged pushback, when a decision service scored them.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
-from .friction import summed
 from .history import ChatKey, Prompt
-from .models import ChatFriction, Interruptions, Project
+from .models import Interruptions, Project, SignalCount
 
 MAX_PROJECTS = 3
 MIN_PROJECT_CHATS = 8
@@ -25,7 +24,7 @@ def projects(
     person: set[ChatKey],
     repository: Callable[[ChatKey], str | None],
     interruptions: Mapping[ChatKey, int] | None,
-    friction: Mapping[ChatKey, ChatFriction],
+    pushback: Mapping[ChatKey, int] | None,
     total: int,
 ) -> list[Project]:
     chats: dict[str, list[ChatKey]] = {}
@@ -49,7 +48,12 @@ def projects(
                 interruptions=tally(keys, interruptions)
                 if interruptions is not None
                 else None,
-                friction=summed([friction[key] for key in began]),
+                pushback=None
+                if pushback is None
+                else SignalCount(
+                    prompts=sum(pushback.get(key, 0) for key in began),
+                    chats=sum(pushback.get(key, 0) > 0 for key in began),
+                ),
             )
         )
     found.sort(

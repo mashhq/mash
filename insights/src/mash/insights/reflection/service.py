@@ -16,9 +16,12 @@ from ..reports.reflections import (
     StaleWriteup,
 )
 from . import context, history, sections, writeup
-from .models import ReflectionContext
+from .models import Period, ReflectionContext
 from .writeup_models import (
+    CandidatePrompt,
     ReflectionFactsRequest,
+    ReflectionPromptsRequest,
+    ReflectionPromptsResult,
     ReflectionRequest,
     ReflectionResult,
     StaleReason,
@@ -53,10 +56,21 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
 
     With the history's fingerprint, the facts are kept under it with the
     writeup's state, so ``cached`` can answer while the history is unchanged.
+    Friction scored for that same history is kept with them: a request
+    without scores, such as saving the writeup they were written for, keeps
+    it rather than dropping it.
     """
     period_history = history.read(request.dataset, request.period)
-    facts = context.build(period_history, request.interruptions)
+    facts = context.build(period_history, request.interruptions, request.pushback)
     nodes = sorted(request.nodes) if request.nodes is not None else None
+    if reports_dir is not None and request.pushback is None:
+        facts = kept_friction(
+            ReflectionStore(reports_dir),
+            nodes,
+            request.period,
+            request.fingerprint,
+            facts,
+        )
     if reports_dir is None:
         if request.writeup is not None:
             raise AnalyticsError(
@@ -78,6 +92,68 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
             )
         )
     return result
+
+
+def prompts(request: ReflectionPromptsRequest) -> ReflectionPromptsResult:
+    """The period's candidate prompts, or none when there are more than the limit."""
+    found = context.scorable(history.read(request.dataset, request.period))
+    if len(found) > request.limit:
+        return ReflectionPromptsResult(prompts=len(found), candidates=[])
+    return ReflectionPromptsResult(
+        prompts=len(found),
+        candidates=[
+            CandidatePrompt(
+                ref=candidate.ref,
+                agent_said=candidate.agent_said,
+                person_wrote=candidate.person_wrote,
+            )
+            for candidate in found
+        ],
+    )
+
+
+def kept_friction(
+    store: ReflectionStore,
+    nodes: list[str] | None,
+    period: Period,
+    fingerprint: str | None,
+    facts: ReflectionContext,
+) -> ReflectionContext:
+    """``facts`` with the friction kept for the same history by the same code."""
+    if fingerprint is None:
+        return facts
+    kept = store.facts(nodes, period)
+    if (
+        kept is None
+        or kept.fingerprint != fingerprint
+        or kept.code != facts_code()
+        or kept.context.history_fingerprint != facts.history_fingerprint
+        or kept.context.friction_unmeasured == "not_scored"
+    ):
+        return facts
+    old = kept.context
+    by_chat = {
+        (chat.ref.source_id, chat.ref.chat_id): chat.pushback for chat in old.chats
+    }
+    by_project = {project.name: project.pushback for project in old.projects}
+    return facts.model_copy(
+        update={
+            "friction": old.friction,
+            "friction_unmeasured": old.friction_unmeasured,
+            "chats": [
+                chat.model_copy(
+                    update={
+                        "pushback": by_chat.get((chat.ref.source_id, chat.ref.chat_id))
+                    }
+                )
+                for chat in facts.chats
+            ],
+            "projects": [
+                project.model_copy(update={"pushback": by_project.get(project.name)})
+                for project in facts.projects
+            ],
+        }
+    )
 
 
 def cached(
