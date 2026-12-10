@@ -4260,6 +4260,17 @@
           "node_id": {
             "type": "string"
           },
+          "reread": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reread"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent when every source was read by this release's rules, or when\nthe service is older and does not say."
+          },
           "revision": {
             "format": "int64",
             "type": "integer"
@@ -5319,6 +5330,28 @@
         },
         "required": [
           "scope"
+        ],
+        "type": "object"
+      },
+      "Reread": {
+        "description": "A machine's sources whose stored history an earlier release's reading\nrules produced. Its coverage stays unverified until `mash index` reads\nthem again with this release's rules.",
+        "properties": {
+          "sources": {
+            "description": "Sources read by an earlier release.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "description": "Every source the machine has contributed.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sources",
+          "total"
         ],
         "type": "object"
       },
