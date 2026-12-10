@@ -1,9 +1,11 @@
 # Explore your history with Mash Insights
 
 Open **Insights** in the Mash dashboard and it starts on **Your month**: a
-short reflection on a month of your agent chats, with what you worked on,
-where you work well, one thing to try and a few questions, each backed by
-quotes from your messages. [Read your month](#your-month)
+short reflection on a month of your agent chats, with what you worked on and
+prioritized, where you work well, your habits in your largest projects, the
+friction you kept running into with a fix for each, what you keep asking
+agents for and could automate, and a few questions, each backed by quotes
+from your messages. [Read your month](#your-month)
 
 The tabs after it go further: **Usage** charts activity across agents,
 projects and machines. Use
@@ -35,8 +37,8 @@ machines, your busiest weekday and hour, the repositories you worked in and
 their shares, instructions you repeated and late sessions. These are counts of
 recorded activity, not hours worked. Chats a script or another agent started
 [headless](#tell-chats-you-opened-from-headless-runs) count and appear in
-topics, but their prompts stay out of the repeated instructions and the sample
-Mashy reads.
+topics, but their prompts stay out of the repeated instructions, the friction
+signals, the projects' habits and the sample Mashy reads.
 Before the month is written, **What you worked on** lists its six largest
 repositories and folds the rest into one **Other** row; the agents and
 machines under it are cut the same way.
@@ -95,9 +97,65 @@ stays. If the Insights runtime cannot be reached then, or a month being read or
 written at that moment still holds the chat, its copy is deleted or measured
 again when the month is next opened.
 
-A suggestion can come with actions you choose to take: save a memory, draft a
-skill, or an `AGENTS.md` change for your agent to apply. Mash applies none of
-them itself. Your month needs the Insights runtime: run `mash insights install`
+### Priorities, habits, friction and repeats
+
+**What you prioritize** shows what the month's chats attended to beyond their
+subject. Mashy tags each chat with up to two areas, or none, from a fixed list,
+and Mash counts each area's share of the month's chats; a chat in two areas
+counts toward both, so the shares can add up to more than 100%. Choose one of
+your largest projects to see its own chats' shares.
+
+| Area | Covers |
+| --- | --- |
+| UI and UX | Interfaces, layout and interaction |
+| Performance | Speed, memory and cost |
+| Reliability | Bugs, failures and recovery |
+| Code quality | Structure, refactoring and naming |
+| Testing | Tests and checks |
+| Docs | Documentation and guides |
+| Tooling and deploys | Build, CI, deployment, infrastructure and agent setup |
+| Security and privacy | Secrets, access and masking |
+| Product | Scope, features and positioning |
+| Data and research | Data, analytics, benchmarks and experiments |
+| Communication | Talks, posts, launch material and other writing for people |
+
+**Your habits by project** covers the month's three largest repositories by
+the prompts you typed, among those with at least eight chats you began
+yourself (not started headless): fewer than that is too little to call a
+habit. Mash counts each one's chats, prompts and interruptions; Mashy writes
+one or two tendencies for each, quoting only that repository's chats.
+
+**Friction and fixes** names one to three things that kept slowing the work,
+each with a fix and, where useful, actions you choose to take: save a memory,
+draft a skill, or an `AGENTS.md` change for your agent to apply. Mash applies
+none of them itself. Mashy judges the friction from signals Mash counts in the
+chats you began, never in a chat's first prompt:
+
+- the prompt you typed right after interrupting an agent;
+- a prompt that closely repeats your previous one in the same chat (at least
+  half of their words in common);
+- as a rough fallback, English phrases a correction tends to open with
+  ("no, …", "wait, …", "I meant", "that's wrong", "revert that"). This one is
+  English-only and tuned on one person's history, so it is never the headline
+  count; a decision model may replace it later
+  ([#256](https://github.com/mashhq/mash/issues/256)).
+
+A signal is not proof of friction: Mashy reads a bounded sample of these
+prompts and the chats around them, and decides.
+
+**You keep asking for this** lists up to four things you asked agents for
+again and again, with how many times and in how many separate lines of work
+(a fork or resume of a chat counts once), and a draft that could ask for you:
+an `AGENTS.md` rule, a skill, a hook, a script or a memory, to copy and adapt.
+Mash finds the repeats: the same line typed in at least three independent
+chats, or lines that say nearly the same thing in different words, grouped by
+the words they share once links, paths, numbers and common words are set
+aside. Mashy is shown the Mash skills you already have, so it does not propose
+one of those again. Commands you ask agents to run are not counted, because
+recorded tool calls keep a tool's name, not its command.
+
+A month written before these sections existed is written again by Mashy when
+you open it, in the current form, and replaces the old one. Your month needs the Insights runtime: run `mash insights install`
 on the computer that runs the Mash service. [Where Insights runs](#where-insights-runs)
 
 ## Where Insights runs
