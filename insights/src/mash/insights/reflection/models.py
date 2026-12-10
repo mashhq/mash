@@ -146,50 +146,44 @@ class MachineShare(Record):
     prompts: int
 
 
-# after_interruption and re_ask are structural; phrase_match is an
-# English-only heuristic (``friction.py``).
-Signal = Literal["after_interruption", "re_ask", "phrase_match"]
-
-
 class SignalCount(Record):
     prompts: int
     chats: int
 
 
-class FrictionCounts(Record):
-    """Friction signals in chats a person began; see ``friction.py``.
-
-    ``after_interruption`` is null when interruptions were not counted.
-    ``phrase_matches`` is a heuristic: English phrases a correction opens
-    with, never the headline count.
-    """
-
-    after_interruption: SignalCount | None
-    re_asks: SignalCount
-    phrase_matches: SignalCount
-
-
 class FrictionPrompt(Record):
+    """A prompt the decision service judged pushback, with its score."""
+
     ref: MessageRef
-    signals: list[Signal]
+    score: Annotated[float, Field(ge=0, le=1)]
     text: str
     truncated: bool = False
 
 
-class FrictionFacts(FrictionCounts):
-    """The period's signals, with a bounded sample of the prompts for a writer.
+class FrictionFacts(Record):
+    """Pushback in chats a person began, as a decision service judged it.
 
-    ``prompts_read`` counts the prompts the signals were looked for in.
+    ``prompts_scored`` counts the prompts judged; ``pushback`` those at or
+    above ``threshold``, and the chats holding them. ``sample`` holds the
+    highest-scored of those for a writer to cite. See ``friction.py``.
     """
 
-    prompts_read: int
+    service: Literal["typesafe"]
+    model: str
+    # Names the scorer (service, model, question, threshold): scores by
+    # another are measured again.
+    scorer: str
+    threshold: float
+    prompts_scored: int
+    input_tokens: int
+    pushback: SignalCount
     sample: list[FrictionPrompt]
 
 
-class ChatFriction(Record):
-    after_interruption: int | None
-    re_asks: int
-    phrase_matches: int
+# Why a period carries no friction counts: no decision service scored it
+# (``[decisions]`` is not configured, or the month was not written with it),
+# or it had more prompts than the configured bound.
+FrictionUnmeasured = Literal["not_scored", "too_many_prompts"]
 
 
 class ContextChat(Record):
@@ -210,8 +204,9 @@ class ContextChat(Record):
     cluster: str | None = None
     # Interruption markers in the chat; null when the service did not count them.
     interruptions: int | None = None
-    # Its friction signals (``friction.py``); null in a headless chat.
-    friction: ChatFriction | None = None
+    # Its prompts judged pushback (``friction.py``); null in a headless chat
+    # or when friction was not measured.
+    pushback: int | None = None
 
 
 class RepeatedInstruction(Record):
@@ -266,7 +261,8 @@ class Project(Record):
     prompts: int
     share: float
     interruptions: Interruptions | None
-    friction: FrictionCounts
+    # Prompts judged pushback here; null when friction was not measured.
+    pushback: SignalCount | None
 
 
 class LateSessions(Record):
@@ -306,7 +302,10 @@ class ReflectionContext(Record):
     # Always empty: see ``context.py``. Kept so the contract can carry them.
     repeated_commands: list[RepeatedCommand]
     interruptions: Interruptions | None
-    friction: FrictionFacts
+    # Null when no decision service scored the period; then
+    # ``friction_unmeasured`` says why.
+    friction: FrictionFacts | None
+    friction_unmeasured: FrictionUnmeasured | None = None
     projects: list[Project]
     late_sessions: LateSessions
     sample: list[SampleMessage]
@@ -319,8 +318,3 @@ class InterruptedChat(ChatRef):
     """
 
     count: Annotated[int, Field(ge=1)]
-    # Where the markers are, by message ordinal. A host that does not send
-    # them leaves the prompts after interruptions uncounted (null).
-    ordinals: Annotated[list[int], Field(max_length=10_000)] = Field(
-        default_factory=list
-    )

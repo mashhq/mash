@@ -13,6 +13,7 @@
 //! for it.
 mod areas;
 mod conversation;
+mod decisions;
 mod model;
 #[cfg(test)]
 mod tests;
@@ -176,7 +177,12 @@ async fn generate(state: &Dash, period: Period) -> Result<reflection::Reflection
     let key = writing::key(&period)?;
     let offset = zone_offset(&period, key.0);
     let (configuration, assistant, token) = super::interpret::assistant(state).await?;
-    let current = read(state, period).await?;
+    let asked = reflection::Period {
+        start: period.start.clone(),
+        end: period.end.clone(),
+        time_zone: period.tz.clone(),
+    };
+    let mut current = read(state, period).await?;
     if current.writeup_state == reflection::WriteupState::Current {
         return Ok(current);
     }
@@ -184,6 +190,10 @@ async fn generate(state: &Dash, period: Period) -> Result<reflection::Reflection
         return Err(AppError::usage(
             "This month has no chats to reflect on, so Mashy was not asked.",
         ));
+    }
+    // Friction is counted only when a month is written, never on a page view.
+    if let Some(decisions) = &configuration.decisions {
+        current = decisions::judge(state, asked, decisions, current).await?;
     }
     // Wait for a free turn with the model rather than fail: the page asks
     // without the reader clicking, and the questions ahead are bounded.

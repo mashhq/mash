@@ -10,13 +10,13 @@ import { message, own, ref } from "./reflectionRefs";
 import { reflectionWriteup } from "./reflectionWriteup";
 
 type DemoPeriod = Wire["Period"];
-/** A project's made-up habits facts: chats, share of prompts, interruptions, re-asks. */
+/** A project's made-up habits facts: chats, share of prompts, interruptions, pushback. */
 function project(
   name: string,
   chats: number,
   share: number,
   interrupted: number,
-  reAsks: number,
+  pushback: number,
 ): Wire["Project"] {
   return {
     name,
@@ -25,11 +25,7 @@ function project(
     prompts: Math.round(share * 120),
     share,
     interruptions: { count: interrupted, chats: interrupted },
-    friction: {
-      after_interruption: { prompts: interrupted, chats: interrupted },
-      re_asks: { prompts: reAsks, chats: reAsks },
-      phrase_matches: { prompts: reAsks + 1, chats: reAsks + 1 },
-    },
+    pushback: { prompts: pushback, chats: pushback },
   };
 }
 const prompts = (chat: (typeof own)[number]): number =>
@@ -143,7 +139,7 @@ export function reflectionContext(period: DemoPeriod): Wire["Context"] {
       started: null,
       cluster: null,
       interruptions: 0,
-      friction: { after_interruption: 0, re_asks: 0, phrase_matches: 0 },
+      pushback: 0,
     })),
     repeated_instructions: [],
     similar_instructions: [
@@ -162,12 +158,16 @@ export function reflectionContext(period: DemoPeriod): Wire["Context"] {
     repeated_commands: [],
     interruptions: { count: 9, chats: 6 },
     friction: {
-      after_interruption: { prompts: 5, chats: 4 },
-      re_asks: { prompts: 2, chats: 2 },
-      phrase_matches: { prompts: 7, chats: 5 },
-      prompts_read: 46,
+      service: "typesafe",
+      model: "jev-latest",
+      scorer: "pushback-demo",
+      threshold: 0.5,
+      prompts_scored: 46,
+      input_tokens: 26_450,
+      pushback: { prompts: 6, chats: 5 },
       sample: [],
     },
+    friction_unmeasured: null,
     projects: [
       project("storefront", 7, 0.36, 2, 2),
       project("billing-service", 5, 0.3, 3, 1),

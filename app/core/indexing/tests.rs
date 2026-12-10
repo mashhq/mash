@@ -13,6 +13,7 @@ fn test_configuration(
         embeddings: config::Embeddings::default(),
         reranking: config::Reranking::default(),
         assistant: None,
+        decisions: None,
         analytics: config::Analytics::default(),
         records: crate::records::capture::Policy::default(),
         qdrant: config::QdrantConfig::default(),

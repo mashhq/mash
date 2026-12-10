@@ -20,10 +20,12 @@ from .models import Error, Failure
 from .protocol import ChartRequest, ProcessRequest
 from .reflection.service import cached as cached_reflection
 from .reflection.service import execute as run_reflection
+from .reflection.service import prompts as reflection_prompts
 from .reflection.writeup_models import (
     ReflectionFactsRequest,
     ReflectionForgetRequest,
     ReflectionForgetResult,
+    ReflectionPromptsRequest,
     ReflectionRequest,
 )
 from .reports.models import ReportInspectRequest, ReportRequest
@@ -51,6 +53,9 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
             "ok": True,
             "result": None if kept is None else kept.model_dump(mode="json"),
         }
+    if isinstance(request, ReflectionPromptsRequest):
+        result = reflection_prompts(request)
+        return {"ok": True, "result": result.model_dump(mode="json")}
     if isinstance(request, ReflectionForgetRequest):
         # Without saved report storage there is nothing kept to remove.
         removed = (

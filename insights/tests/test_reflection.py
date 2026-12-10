@@ -15,6 +15,8 @@ from mash.insights.reflection import context, history
 from mash.insights.reflection.models import InterruptedChat, Period
 from mash.insights.reflection.service import execute
 from mash.insights.reflection.writeup_models import (
+    PromptScore,
+    Pushback,
     ReflectionRequest,
     ReflectionWriteup,
 )
@@ -558,6 +560,19 @@ def test_the_rust_fixture_is_this_runtimes_answer(tmp_path):
             dataset=built.dataset(),
             period=PERIOD,
             interruptions=[InterruptedChat(source_id="s-desk", chat_id="web", count=1)],
+            pushback=Pushback(
+                service="typesafe",
+                model="jev-latest",
+                scorer="scorer-1",
+                threshold=0.5,
+                input_tokens=1150,
+                scores=[
+                    PromptScore(ref=candidate.ref, score=0.25 + 0.5 * position)
+                    for position, candidate in enumerate(
+                        context.scorable(history.read(built.dataset(), PERIOD))[:2]
+                    )
+                ],
+            ),
         ),
         tmp_path,
     ).model_copy(update={"saved_at": "2026-12-02T10:00:00+00:00"})

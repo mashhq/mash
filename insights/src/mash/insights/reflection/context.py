@@ -7,7 +7,9 @@ rounded to four places. A prompt a fork or resume copied from another chat
 chat of only copies is still read and listed, with no prompts of its own.
 A chat a program or another agent started headless counts like any other,
 but its prompts stay out of the sample, the repeated and similar
-instructions, the friction signals and the projects' habits.
+instructions, the friction counts and the projects' habits. Friction is
+counted only from a decision service's scores (``friction.py``); without
+them ``friction`` is null and ``friction_unmeasured`` says why.
 Text is the service's masked text, cut, never altered.
 
 Commands the person keeps asking agents to run are not counted: tool rows
@@ -24,7 +26,7 @@ from collections.abc import Callable
 from datetime import datetime, time, timedelta
 
 from ..models import Chat, ChatRef
-from .friction import signals
+from .friction import Candidate, candidates, pushback
 from .history import ChatKey, PeriodHistory, Prompt
 from .lineage import lineage
 from .models import (
@@ -46,6 +48,7 @@ from .projects import projects
 from .repeats import repeated_instructions
 from .sample import sample
 from .similar import similar_instructions
+from .writeup_models import Pushback
 
 MAX_CHATS = 300
 MAX_REPOSITORIES = 12
@@ -66,8 +69,21 @@ WEEKDAYS: tuple[Weekday, ...] = (
 )
 
 
+def scorable(history: PeriodHistory) -> list[Candidate]:
+    """The period's candidate prompts for a decision service."""
+    copied = lineage(history.prompts)
+    return candidates(
+        history,
+        history.prompts_by_chat(),
+        set(copied.copies),
+        {key for key, chat in history.chats.items() if chat.started != "headless"},
+    )
+
+
 def build(
-    history: PeriodHistory, interruptions: list[InterruptedChat] | None
+    history: PeriodHistory,
+    interruptions: list[InterruptedChat] | None,
+    scores: Pushback | None = None,
 ) -> ReflectionContext:
     dataset = history.dataset
     by_chat = history.prompts_by_chat()
@@ -90,9 +106,12 @@ def build(
     }
     person = history.chats.keys() - headless
     interrupted_by_chat = per_chat(history, interruptions)
-    friction, friction_by_chat = signals(
-        by_chat, set(copied.copies), person, interruption_marks(history, interruptions)
-    )
+    friction = None
+    pushback_by_chat: dict[ChatKey, int] | None = None
+    if scores is not None and scores.skipped is None:
+        friction, pushback_by_chat = pushback(
+            candidates(history, by_chat, set(copied.copies), person), scores
+        )
     samples = sample(
         history,
         by_chat,
@@ -152,7 +171,9 @@ def build(
                     "interruptions": None
                     if interrupted_by_chat is None
                     else interrupted_by_chat.get(key, 0),
-                    "friction": friction_by_chat.get(key),
+                    "pushback": None
+                    if pushback_by_chat is None or key not in person
+                    else pushback_by_chat.get(key, 0),
                 }
             )
             for key in listed
@@ -162,12 +183,17 @@ def build(
         repeated_commands=[],
         interruptions=interrupted(interrupted_by_chat),
         friction=friction,
+        friction_unmeasured=None
+        if friction is not None
+        else "too_many_prompts"
+        if scores is not None
+        else "not_scored",
         projects=projects(
             own,
             person,
             lambda key: repository_of(history, history.chats[key]),
             interrupted_by_chat,
-            friction_by_chat,
+            pushback_by_chat,
             total,
         ),
         late_sessions=late_sessions(history, own),
@@ -293,22 +319,6 @@ def per_chat(
         if key in history.chats:
             counted[key] = counted.get(key, 0) + item.count
     return counted
-
-
-def interruption_marks(
-    history: PeriodHistory, interruptions: list[InterruptedChat] | None
-) -> dict[ChatKey, list[int]] | None:
-    """Each chat's marker ordinals; None unless every counted chat sent them."""
-    if interruptions is None or any(
-        len(item.ordinals) != item.count for item in interruptions
-    ):
-        return None
-    marks: dict[ChatKey, list[int]] = {}
-    for item in interruptions:
-        key = (item.source_id, item.chat_id)
-        if key in history.chats:
-            marks.setdefault(key, []).extend(item.ordinals)
-    return marks
 
 
 def late_sessions(

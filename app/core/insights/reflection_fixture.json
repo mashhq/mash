@@ -117,11 +117,7 @@
           "started": null,
           "cluster": null,
           "interruptions": 0,
-          "friction": {
-            "after_interruption": null,
-            "re_asks": 0,
-            "phrase_matches": 0
-          }
+          "pushback": 1
         },
         {
           "ref": {
@@ -138,11 +134,7 @@
           "started": null,
           "cluster": null,
           "interruptions": 1,
-          "friction": {
-            "after_interruption": null,
-            "re_asks": 0,
-            "phrase_matches": 0
-          }
+          "pushback": 0
         }
       ],
       "repeated_instructions": [],
@@ -153,18 +145,30 @@
         "chats": 1
       },
       "friction": {
-        "after_interruption": null,
-        "re_asks": {
-          "prompts": 0,
-          "chats": 0
+        "service": "typesafe",
+        "model": "jev-latest",
+        "scorer": "scorer-1",
+        "threshold": 0.5,
+        "prompts_scored": 2,
+        "input_tokens": 1150,
+        "pushback": {
+          "prompts": 1,
+          "chats": 1
         },
-        "phrase_matches": {
-          "prompts": 0,
-          "chats": 0
-        },
-        "prompts_read": 2,
-        "sample": []
+        "sample": [
+          {
+            "ref": {
+              "source_id": "s-laptop",
+              "chat_id": "billing",
+              "message_id": "billing-m4"
+            },
+            "score": 0.75,
+            "text": "Ship it",
+            "truncated": false
+          }
+        ]
       },
+      "friction_unmeasured": null,
       "projects": [],
       "late_sessions": {
         "after_hour": 0,

@@ -1,50 +1,12 @@
-"""Friction signals, similar instructions and projects in a reflection's facts."""
+"""Friction, similar instructions and projects in a reflection's facts."""
 
-import pytest
 from test_reflection import PERIOD, Builder, at, chat
 
 from mash.insights.reflection import context, history
-from mash.insights.reflection.friction import MAX_FRICTION_SAMPLE, phrase_match
-from mash.insights.reflection.models import InterruptedChat
+from mash.insights.reflection.friction import MAX_FRICTION_SAMPLE, MAX_SAMPLE_PER_CHAT
+from mash.insights.reflection.models import InterruptedChat, MessageRef
 from mash.insights.reflection.projects import MAX_PROJECTS, MIN_PROJECT_CHATS
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "no, use the other key",
-        "Nope\n\ntry the staging bucket",
-        "wait, the dashboard too?",
-        "No no no i meant the release notes",
-        "that's not what I asked for",
-        "Why did you delete the fixture?",
-        "you forgot the migration",
-        "revert that, I liked the old copy",
-        "go back to what it was before",
-        "it's still not working",
-        "like i said, keep it on loopback",
-        "don’t push to main",
-        "stop",
-    ],
-)
-def test_phrase_matches_are_read_from_the_opening(text):
-    assert phrase_match(text)
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "no need for a new flag",
-        "no worries, take your time",
-        "wait, so what does the queue do?",
-        "wait hmm, maybe a cache",
-        "make it faster",
-        "after I said take your time, it got better",
-        "Note: the stop button is red",
-    ],
-)
-def test_requests_questions_and_asides_are_not_phrase_matches(text):
-    assert not phrase_match(text)
+from mash.insights.reflection.writeup_models import PromptScore, Pushback
 
 
 def worked(built: Builder, name: str, prompts: list[str], day: int, **fields):
@@ -55,9 +17,34 @@ def worked(built: Builder, name: str, prompts: list[str], day: int, **fields):
     return item
 
 
-def test_signals_count_person_chats_and_skip_openings():
+def scores(
+    found: dict[str, float], threshold: float = 0.5, skipped: bool = False
+) -> Pushback:
+    """Scores a decision service gave, by message id of chat "s-laptop"."""
+    return Pushback(
+        service="typesafe",
+        model="jev-latest",
+        scorer="scorer-1",
+        threshold=threshold,
+        input_tokens=575 * len(found),
+        scores=[
+            PromptScore(
+                ref=MessageRef(
+                    source_id="s-laptop",
+                    chat_id=message_id.split("-")[0],
+                    message_id=message_id,
+                ),
+                score=score,
+            )
+            for message_id, score in found.items()
+        ],
+        skipped="too_many_prompts" if skipped else None,
+    )
+
+
+def friction_history():
     built = Builder()
-    worked(built, "a", ["no, start with the parser", "no, use tabs"], 3)
+    worked(built, "a", ["Start with the parser", "no, use tabs"], 3)
     worked(
         built,
         "b",
@@ -76,52 +63,67 @@ def test_signals_count_person_chats_and_skip_openings():
         5,
         started="headless",
     )
-    # A marker between b's first and second prompts (ordinals 0 and 2).
-    interrupted = [
-        InterruptedChat(source_id="s-laptop", chat_id="b", count=1, ordinals=[1])
-    ]
-    facts = context.build(history.read(built.dataset(), PERIOD), interrupted)
-    friction = facts.friction
-    # The opening "no, start ..." answers no agent; a composed prompt and the
-    # headless chat are left out.
-    assert friction.prompts_read == 3
-    assert friction.after_interruption is not None
-    assert (friction.after_interruption.prompts, friction.re_asks.prompts) == (1, 0)
-    assert (friction.phrase_matches.prompts, friction.phrase_matches.chats) == (1, 1)
-    assert [(item.ref.message_id, item.signals) for item in friction.sample] == [
-        ("b-m2", ["after_interruption"]),
-        ("a-m2", ["phrase_match"]),
-    ]
-    by_chat = {item.ref.chat_id: item.friction for item in facts.chats}
-    assert by_chat["scripted"] is None
-    assert by_chat["b"] is not None and by_chat["b"].after_interruption == 1
+    return history.read(built.dataset(), PERIOD)
 
 
-def test_a_re_ask_repeats_the_previous_prompt():
-    built = Builder()
-    worked(
-        built,
-        "c",
-        [
-            "Read the whole design transcript from scratch",
-            "Read the whole design transcript from the start",
-        ],
-        3,
+def test_candidates_skip_openings_composed_prompts_and_headless_chats():
+    found = context.scorable(friction_history())
+    assert [candidate.ref.message_id for candidate in found] == [
+        "a-m2",
+        "b-m2",
+        "b-m6",
+    ]
+    # The service reads the end of the agent's message before each prompt.
+    assert [candidate.agent_said for candidate in found] == ["Done."] * 3
+    assert found[0].person_wrote == "no, use tabs"
+
+
+def test_without_scores_friction_is_not_measured():
+    facts = context.build(friction_history(), None)
+    assert facts.friction is None
+    assert facts.friction_unmeasured == "not_scored"
+    assert all(chat.pushback is None for chat in facts.chats)
+    skipped = context.build(friction_history(), None, scores({}, skipped=True))
+    assert (skipped.friction, skipped.friction_unmeasured) == (
+        None,
+        "too_many_prompts",
     )
-    facts = context.build(history.read(built.dataset(), PERIOD), None)
-    assert facts.friction.re_asks.prompts == 1
-    # Without marker positions, prompts after interruptions are not counted.
-    assert facts.friction.after_interruption is None
 
 
-def test_the_friction_sample_is_bounded():
+def test_pushback_counts_prompts_at_or_over_the_threshold():
+    facts = context.build(
+        friction_history(),
+        None,
+        # A score for a prompt that is no candidate, or no longer in the
+        # history, counts for nothing.
+        scores({"a-m2": 0.9, "b-m2": 0.5, "b-m6": 0.49, "scripted-m2": 0.99}),
+    )
+    friction = facts.friction
+    assert friction is not None and facts.friction_unmeasured is None
+    assert friction.prompts_scored == 3
+    assert (friction.pushback.prompts, friction.pushback.chats) == (2, 2)
+    assert [(item.ref.message_id, item.score) for item in friction.sample] == [
+        ("a-m2", 0.9),
+        ("b-m2", 0.5),
+    ]
+    by_chat = {item.ref.chat_id: item.pushback for item in facts.chats}
+    assert by_chat == {"a": 1, "b": 1, "scripted": None}
+
+
+def test_the_friction_sample_is_bounded_and_spread():
     built = Builder()
     for index in range(MAX_FRICTION_SAMPLE + 4):
         # Typed afresh: a different day or hour each, so none is a copy.
         worked(built, f"c{index}", ["Start the work", "no, the other way"], 2 + index)
-    facts = context.build(history.read(built.dataset(), PERIOD), None)
-    assert facts.friction.phrase_matches.prompts == MAX_FRICTION_SAMPLE + 4
+    worked(built, "deep", ["Start"] + [f"no, attempt {n}" for n in range(6)], 1)
+    found = {f"c{index}-m2": 0.8 for index in range(MAX_FRICTION_SAMPLE + 4)}
+    found |= {f"deep-m{2 * n + 2}": 0.95 for n in range(6)}
+    facts = context.build(history.read(built.dataset(), PERIOD), None, scores(found))
+    assert facts.friction is not None
+    assert facts.friction.pushback.prompts == MAX_FRICTION_SAMPLE + 10
     assert len(facts.friction.sample) == MAX_FRICTION_SAMPLE
+    deep = [item for item in facts.friction.sample if item.ref.chat_id == "deep"]
+    assert len(deep) == MAX_SAMPLE_PER_CHAT
 
 
 def test_similar_instructions_need_two_wordings_in_three_lineages():
@@ -188,7 +190,8 @@ def test_projects_need_enough_person_chats_and_keep_the_largest():
     assert (big.name, big.chats, big.person_chats) == ("big", 9, 8)
     assert big.prompts == 3 * MIN_PROJECT_CHATS
     assert big.interruptions is not None and big.interruptions.count == 2
-    assert big.friction.phrase_matches.prompts == 0
+    # No decision service scored the period.
+    assert big.pushback is None
     assert mid.name == "mid"
     # Equal prompts: more chats a person began comes first.
     assert third.name == "tiny"

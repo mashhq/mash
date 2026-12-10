@@ -49,7 +49,7 @@ const OUT_OF_ROOM: &str =
 const NOTHING_TO_SAY: &str =
     "I couldn’t get to an answer in the lookups I had. Try asking about something narrower.";
 
-mod client;
+pub(crate) mod client;
 pub(super) use client::CLIENT;
 
 /// Whether this dashboard has an assistant.

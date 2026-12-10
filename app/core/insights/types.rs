@@ -39,6 +39,10 @@ pub enum Request {
         request: super::reports::Action,
     },
     ReflectionSave(Box<super::reflection::Save>),
+    /// A period's candidate prompts for a decision service.
+    ReflectionPrompts(Box<super::reflection::Prompts>),
+    /// A period's facts with a decision service's scores, kept with them.
+    ReflectionScored(Box<super::reflection::Scored>),
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -57,6 +61,7 @@ pub enum Response {
     BuilderQuery(Box<super::builder::Response>),
     Report(Box<super::reports::Reports>),
     Reflection(Box<super::reflection::Reflection>),
+    ReflectionPrompts(Box<super::reflection::Candidates>),
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -298,6 +303,14 @@ pub(super) enum ProcessRequest {
         /// refuse a field they do not know.
         #[serde(skip_serializing_if = "Option::is_none")]
         fingerprint: Option<String>,
+        /// Only when a decision service scored the period, for the same reason.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pushback: Option<Box<super::reflection::Pushback>>,
+    },
+    ReflectionPrompts {
+        dataset: crate::analytics::Dataset,
+        period: super::reflection::Period,
+        limit: u32,
     },
     ReflectionFacts {
         period: super::reflection::Period,

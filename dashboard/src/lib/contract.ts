@@ -1631,14 +1631,6 @@ export interface components {
             /** Format: uint32 */
             version: number;
         };
-        ChatFriction: {
-            /** Format: uint64 */
-            after_interruption?: number | null;
-            /** Format: uint64 */
-            phrase_matches: number;
-            /** Format: uint64 */
-            re_asks: number;
-        };
         ChatHit: {
             chat_id: string;
             /** Format: int64 */
@@ -1868,22 +1860,13 @@ export interface components {
             /** Format: uint32 */
             format_version: number;
             /**
-             * @description Signs of friction in the person's prompts, with a sample to judge.
-             * @default {
-             *       "after_interruption": null,
-             *       "phrase_matches": {
-             *         "chats": 0,
-             *         "prompts": 0
-             *       },
-             *       "prompts_read": 0,
-             *       "re_asks": {
-             *         "chats": 0,
-             *         "prompts": 0
-             *       },
-             *       "sample": []
-             *     }
+             * @description Prompts a decision service judged pushback, with a sample to cite;
+             *     null when none scored the period, and `friction_unmeasured` says why.
+             * @default null
              */
-            friction: components["schemas"]["FrictionFacts"];
+            friction: components["schemas"]["FrictionFacts"] | null;
+            /** @default null */
+            friction_unmeasured: components["schemas"]["FrictionUnmeasured"] | null;
             /** @description Changes only when the period's own dialogue changes. */
             history_fingerprint: string;
             interruptions?: components["schemas"]["Interruptions"] | null;
@@ -1915,11 +1898,6 @@ export interface components {
             cluster?: string | null;
             first_prompt: string;
             /**
-             * @description Its friction signals; null in a headless chat.
-             * @default null
-             */
-            friction: components["schemas"]["ChatFriction"] | null;
-            /**
              * Format: uint64
              * @description Interruption markers in the chat; null when they were not counted.
              * @default null
@@ -1928,6 +1906,13 @@ export interface components {
             machine: string;
             /** Format: uint64 */
             prompts: number;
+            /**
+             * Format: uint64
+             * @description Its prompts judged pushback; null in a headless chat or when
+             *     friction was not measured.
+             * @default null
+             */
+            pushback: number | null;
             ref: components["schemas"]["ChatRef3"];
             repository?: string | null;
             /**
@@ -2125,6 +2110,8 @@ export interface components {
          * @enum {string}
          */
         DecidedBy: "user" | "agent";
+        /** @description The services Mash can ask; each has its own address and request. */
+        DecisionService: "typesafe";
         /** @enum {string} */
         DecisionState: "proposed" | "accepted" | "superseded" | "withdrawn";
         Definition: {
@@ -2468,32 +2455,32 @@ export interface components {
             fix: components["schemas"]["Fix"];
             title: string;
         };
-        /** @description Friction signals in chats a person began. */
-        FrictionCounts: {
-            /** @description Null when interruptions or their positions were not counted. */
-            after_interruption?: components["schemas"]["SignalCount"] | null;
-            /** @description A heuristic, English-only; never the headline count. */
-            phrase_matches: components["schemas"]["SignalCount"];
-            re_asks: components["schemas"]["SignalCount"];
-        };
-        /** @description The period's friction signals, with a bounded sample for a writer. */
+        /** @description Pushback in chats a person began, as a decision service judged it. */
         FrictionFacts: {
-            after_interruption?: components["schemas"]["SignalCount"] | null;
-            phrase_matches: components["schemas"]["SignalCount"];
-            /**
-             * Format: uint64
-             * @description The prompts the signals were looked for in.
-             */
-            prompts_read: number;
-            re_asks: components["schemas"]["SignalCount"];
+            /** Format: uint64 */
+            input_tokens: number;
+            model: string;
+            /** Format: uint64 */
+            prompts_scored: number;
+            /** @description Prompts scored at or above the threshold, and the chats holding them. */
+            pushback: components["schemas"]["SignalCount"];
+            /** @description The highest-scored of those, at most a few per chat. */
             sample: components["schemas"]["FrictionPrompt"][];
+            /** @description Names the scorer: scores by another are measured again. */
+            scorer: string;
+            service: components["schemas"]["DecisionService"];
+            /** Format: double */
+            threshold: number;
         };
         FrictionPrompt: {
             ref: components["schemas"]["MessageRef"];
-            signals: components["schemas"]["Signal"][];
+            /** Format: double */
+            score: number;
             text: string;
             truncated: boolean;
         };
+        /** @description Why a period carries no friction counts. */
+        FrictionUnmeasured: "not_scored" | "too_many_prompts";
         /** @description Query-only candidate fusion; independent of embedding/build identity. */
         Fusion: {
             /**
@@ -3290,7 +3277,6 @@ export interface components {
         Project: {
             /** Format: uint64 */
             chats: number;
-            friction: components["schemas"]["FrictionCounts"];
             interruptions?: components["schemas"]["Interruptions"] | null;
             name: string;
             /**
@@ -3300,6 +3286,8 @@ export interface components {
             person_chats: number;
             /** Format: uint64 */
             prompts: number;
+            /** @description Prompts judged pushback here; null when friction was not measured. */
+            pushback?: components["schemas"]["SignalCount"] | null;
             /** Format: double */
             share: number;
         };
@@ -4427,11 +4415,6 @@ export interface components {
             schema_version: number;
             silver: components["schemas"]["IdentityState"];
         };
-        /**
-         * @description A friction signal: `after_interruption` and `re_ask` are structural and
-         *     read in any language; `phrase_match` is an English-only heuristic.
-         */
-        Signal: "after_interruption" | "re_ask" | "phrase_match";
         SignalCount: {
             /** Format: uint64 */
             chats: number;
