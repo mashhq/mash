@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { agents } from "./agents";
 import * as wire from "./settings";
-import { differences, draftOf, problem } from "./settings";
+import { differences, draftOf, problem, timeZoneChoices } from "./settings";
 import { trimmed } from "./trimmed";
 import type { Agent } from "./types";
 
@@ -22,6 +22,7 @@ const body = {
   memory_capture: true,
   hide_credentials: { output: true, publication: true },
   assistant: { enabled: true, model: "a/b" },
+  home_time_zone: { time_zone: "Europe/Berlin", source: "machine" },
 };
 
 test("unknown agents are left out of the settings", () => {
@@ -70,4 +71,32 @@ test("Mashy's switch and model are offered only where an assistant is configured
   const without = parseSettings({ ...body, assistant: null });
   expect(without.assistant).toBeNull();
   expect(draftOf(without).assistant).toBeNull();
+});
+
+test("Insights' home zone is chosen from IANA names, empty for the machine's own", () => {
+  const settings = parseSettings(body);
+  expect(settings.homeTimeZone).toEqual({ name: "Europe/Berlin", source: "machine" });
+  const draft = draftOf(settings);
+  expect(draft.timeZone).toBeNull();
+  draft.timeZone = "Asia/Ho_Chi_Minh";
+  expect(differences(settings, draft, names)).toEqual([
+    {
+      key: "timezone",
+      label: "Insights time zone",
+      from: "this machine's zone",
+      to: "Asia/Ho_Chi_Minh",
+    },
+  ]);
+  expect(problem(settings, draft)).toBe("");
+  draft.timeZone = "Mars/Olympus_Mons";
+  expect(problem(settings, draft)).toContain("time zone");
+  const configured = parseSettings({
+    ...body,
+    home_time_zone: { time_zone: "Asia/Ho_Chi_Minh", source: "configured" },
+  });
+  expect(draftOf(configured).timeZone).toBe("Asia/Ho_Chi_Minh");
+  const choices = timeZoneChoices("Asia/Ho_Chi_Minh");
+  expect(choices).toContain("UTC");
+  expect(choices).toContain("Asia/Ho_Chi_Minh");
+  expect(choices).toContain("Europe/Berlin");
 });

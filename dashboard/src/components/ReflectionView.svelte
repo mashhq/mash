@@ -109,7 +109,7 @@ const mapTopics = $derived(
       {#if reflection && writeup?.observations.length}
         <div style:order="5"><ReflectionObservations observations={writeup.observations} context={reflection.context} /></div>
       {/if}
-      <div style:order="9"><ReflectionFooter read={reflection?.context.read ?? null} {writeup} storageKey="mash.reflection.helpful.{period.start}" {refreshing} {onrefresh} /></div>
+      <div style:order="9"><ReflectionFooter read={reflection?.context.read ?? null} {writeup} storageKey="mash.reflection.helpful.{period.start}" timeZone={period.timeZone} {refreshing} {onrefresh} /></div>
     </div>
     {#if shown}
       <div class="m-col">

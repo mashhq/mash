@@ -258,6 +258,7 @@ for (const width of [390, 1440]) {
             server: null,
             memory_capture: false,
             hide_credentials: { output: true, publication: true },
+            home_time_zone: { time_zone: "UTC", source: "machine" },
           },
         });
       if (path === "/api/services")

@@ -15,6 +15,7 @@ const { Story } = defineMeta({
     read,
     writeup: reflectionCurrent.writeup,
     storageKey: "story.helpful.default",
+    timeZone: "UTC",
     onrefresh,
   },
 });
@@ -24,8 +25,8 @@ const { Story } = defineMeta({
 
 <Story name="States" asChild>
   <Cases width={640}>
-    <Case label="written by Mashy"><ReflectionFooter {read} writeup={reflectionCurrent.writeup} storageKey="story.helpful.mashy" {onrefresh} /></Case>
-    <Case label="not written yet"><ReflectionFooter {read} writeup={null} storageKey="story.helpful.none" {onrefresh} /></Case>
-    <Case label="SQL only, refreshing"><ReflectionFooter read={null} writeup={null} storageKey="story.helpful.sql" refreshing {onrefresh} /></Case>
+    <Case label="written by Mashy"><ReflectionFooter {read} writeup={reflectionCurrent.writeup} storageKey="story.helpful.mashy" timeZone="UTC" {onrefresh} /></Case>
+    <Case label="not written yet"><ReflectionFooter {read} writeup={null} storageKey="story.helpful.none" timeZone="UTC" {onrefresh} /></Case>
+    <Case label="SQL only, refreshing"><ReflectionFooter read={null} writeup={null} storageKey="story.helpful.sql" timeZone="UTC" refreshing {onrefresh} /></Case>
   </Cases>
 </Story>

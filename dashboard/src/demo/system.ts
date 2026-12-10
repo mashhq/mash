@@ -1,6 +1,7 @@
 // Read-only system, setup, and fleet state for the browser demo.
 import type { Answer } from "../lib/routes";
 import { chats, localMachine } from "./history";
+import { demoTimeZone } from "./reflection";
 
 const roots = {
   "claude-code": ["/home/sam/.claude/projects"],
@@ -56,7 +57,8 @@ export function status(): Answer<"/api/status"> {
       loaded: true,
       providers: perAgent((paths) => ({ roots: paths })),
       attachments: { share_files: false, allowed_roots: [] },
-      analytics: {},
+      analytics: { time_zone: demoTimeZone },
+      home_time_zone: { time_zone: demoTimeZone, source: "configured" },
       index: { since_days: 90 },
       embeddings: { backend: "local" },
       reranking: { backend: "local" },
@@ -105,6 +107,7 @@ export function settings(): Answer<"/api/services/settings"> {
     },
     memory_capture: true,
     hide_credentials: { output: true, publication: true },
+    home_time_zone: { time_zone: demoTimeZone, source: "configured" },
   };
 }
 /** What a dashboard with no service management reports: this machine's index, nothing to control. */

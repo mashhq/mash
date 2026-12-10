@@ -6,7 +6,7 @@ import { chats, type DemoChat, type DemoMessage, localMachine } from "./history"
 import { insightDemo, insightReads } from "./insights";
 import { record, recordList } from "./memory";
 import { records } from "./records";
-import { reflectionDemo } from "./reflection";
+import { demoTimeZone, reflectionDemo } from "./reflection";
 import { messageMatcher, searchSnippet, terms } from "./search";
 import { firstRun, fleet, fleetJobs, machine, server, settings, status } from "./system";
 import tools from "./tools.json";
@@ -191,6 +191,7 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
       ? reflectionDemo({ start, end, time_zone }, now)
       : refuse(400, "Choose a period for the reflection.");
   },
+  "/api/insights/time-zone": () => ({ time_zone: demoTimeZone, source: "configured" }),
   "/api/insights/builder/catalog": () =>
     refuse(403, "Builder catalog discovery is available in an installed Mash instance."),
   "/api/health": () => ({ build: tools.build_revision }),

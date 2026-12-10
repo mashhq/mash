@@ -17,6 +17,9 @@ async function serve(page: Page, options: { slowThemes?: boolean } = {}): Promis
     const url = new URL(route.request().url());
     if (url.pathname === "/api/insights/status")
       return route.fulfill({ json: { available: true, message: "Ready" } });
+    // The demo machine's home zone, which its fixtures count months in.
+    if (url.pathname === "/api/insights/time-zone")
+      return route.fulfill({ json: { time_zone: "UTC", source: "configured" } });
     if (url.pathname === "/api/assistant")
       return route.fulfill({ json: { enabled: false, model: null } });
     if (url.pathname === "/api/insights/reflection") {
@@ -75,6 +78,7 @@ function asked(sent: readonly Sent[]) {
   };
 }
 
+// The browser is in Berlin; the months and hours are the home zone's (UTC).
 test.use({ timezoneId: "Europe/Berlin" });
 
 test("the month shows its heatmap and map in their sections, for its period", async ({ page }) => {
@@ -85,7 +89,7 @@ test("the month shows its heatmap and map in their sections, for its period", as
   const pattern = page.getByRole("region", { name: "A pattern in your time" });
   await pattern.scrollIntoViewIfNeeded();
   await expect(
-    pattern.getByText("Prompts you typed, by weekday and hour, in Europe/Berlin time"),
+    pattern.getByText("Prompts you typed, by weekday and hour, in UTC time"),
   ).toBeVisible();
   await expect(pattern.locator(".chart svg")).toBeVisible();
 
@@ -98,12 +102,12 @@ test("the month shows its heatmap and map in their sections, for its period", as
     worked.locator(".month-map .chart svg path[role='graphics-symbol']").first(),
   ).toBeAttached();
 
-  // November 2026 in Berlin, on the machines the reflection read.
-  const start = "2026-10-31T23:00:00.000Z";
-  const end = "2026-11-30T23:00:00.000Z";
+  // November 2026 in the home zone, on the machines the reflection read.
+  const start = "2026-11-01T00:00:00.000Z";
+  const end = "2026-12-01T00:00:00.000Z";
   const { query, themes, map } = asked(sent);
   expect(query?.selection).toEqual({ start: Date.parse(start), end: Date.parse(end) });
-  expect(query?.parameters).toEqual({ tz: "Europe/Berlin" });
+  expect(query?.parameters).toEqual({ tz: "UTC" });
   expect([...((query?.nodes as string[]) ?? [])].sort()).toEqual([
     "build-box",
     "laptop",
@@ -127,13 +131,13 @@ test("the month shows its heatmap and map in their sections, for its period", as
   await expect
     .poll(() => asked(sent).query?.selection)
     .toEqual({
-      start: Date.parse("2026-09-30T22:00:00.000Z"),
-      end: Date.parse("2026-10-31T23:00:00.000Z"),
+      start: Date.parse("2026-10-01T00:00:00.000Z"),
+      end: Date.parse("2026-11-01T00:00:00.000Z"),
     });
   await page.locator(".month-map").scrollIntoViewIfNeeded();
   await expect
     .poll(() => (asked(sent).map?.selection as Record<string, unknown> | undefined)?.start)
-    .toBe("2026-09-30T22:00:00.000Z");
+    .toBe("2026-10-01T00:00:00.000Z");
 });
 
 test("a point on the month's map opens its chat", async ({ page }) => {
