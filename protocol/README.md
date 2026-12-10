@@ -185,6 +185,21 @@ model does not describe. `a_queue_about_an_earlier_history_database_is_replaced_
 in `delivery/tests.rs` checks the discard, the absent status and that a
 queue of the current generation is kept.
 
+`drain` in `shared/client/ingestion.rs` resends the front command when the
+service answers 503 (busy: mutation capacity, its wait queue, or a database
+lock or connection not free in time), pausing with bounded doubling and
+giving up after a total deadline, instead of ending the pass. This adds no
+model action: a busy answer before `Apply` is a `Crash` that loses the
+in-flight request, one that hides a committed `Apply` is a `Crash` that loses
+the reply, and the resend is `Send` again, answered by `Apply` or `Replay`.
+The model already lets `Send` repeat any number of times while the command
+stays journaled and unacknowledged, so `AtomicReceipts`, `ImmutableCommands`
+and the checkpoint ordering cover the in-process resend exactly as they cover
+the resend after reopening the queue. Every other failure still ends the
+pass. The tests in `shared/client/ingestion/tests.rs` check one write per
+command across busy answers before and after a commit, the deadline, and that
+a refused command is not resent.
+
 ### Rejected source delivery
 
 `RejectedSourceDelivery` covers a conflicting source commit followed by a
@@ -427,6 +442,9 @@ properties. Rust tests cover FIFO, overflow, expiry, cancellation and detached
 workers. The release-on-disconnect mutation violates `WorkOwnsCapacity`, and the
 non-FIFO mutation violates `FairOrder`. The two-slot configuration checks the
 same properties with concurrent admitted work.
+A client that waits and resends after a busy answer (`drain`, above) arrives
+as a new request after its earlier one is done; the model's requests are
+already independent arrivals, so it needs no change.
 
 ### Runtime replacement
 

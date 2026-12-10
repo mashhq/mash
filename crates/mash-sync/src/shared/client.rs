@@ -36,6 +36,16 @@ impl Admission {
 // consume those slots, and queued readers do not buffer response bodies.
 static ADMISSION: Admission = Admission::new(8, 1);
 
+/// What a 503 answer says: the service is starting or stopping, or its
+/// mutation capacity, wait queue or database connections are taken.
+const BUSY: &str = "Mash service is unavailable or its mutation capacity is busy; inspect `mash status` activity for the active node, phase and progress before retrying";
+
+/// Whether the service answered that it is busy. Only an upload that the
+/// service resolves from its receipt may be resent on this answer.
+pub(super) fn busy(error: &AppError) -> bool {
+    error.error.kind == crate::ErrorKind::SharedIndex && error.error.message == BUSY
+}
+
 pub async fn freshness(config: &SharedConfig) -> Result<Freshness, AppError> {
     get(config, Endpoint::Freshness).await
 }
@@ -306,10 +316,8 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
                     "Mash service revision or node identity conflict; retry indexing or choose a new node_id"
                 }
                 400 | 413 | 422 => "Mash service rejected invalid or oversized data",
-                503 => {
-                    "Mash service service is unavailable or mutation capacity is busy; inspect `mash status` activity for the active node, phase and progress before retrying"
-                }
-                _ => "Mash service service is unavailable; retry later",
+                503 => BUSY,
+                _ => "Mash service is unavailable; retry later",
             };
             let mut error = AppError::shared(message);
             error.error.retryable = !matches!(status.as_u16(), 400 | 401 | 403 | 413 | 422);
