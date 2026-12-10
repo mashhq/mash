@@ -55,6 +55,23 @@ async fn bounded_process_closes_input_and_checks_completion() {
     );
 }
 
+/// A child's diagnostics are no part of its answer: an embedding child that
+/// inherits `MASH_TRACE=1` writes about half a megabyte of traces for a
+/// month's chats, which once failed the whole run with "runtime process
+/// output exceeded its byte limit".
+#[cfg(unix)]
+#[tokio::test]
+async fn bounded_process_ignores_however_much_the_child_logs() {
+    let output = shell(
+        "head -c 1048576 /dev/zero >&2; cat",
+        Duration::from_secs(5),
+        5,
+    )
+    .await
+    .unwrap();
+    assert_eq!(output, b"hello");
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn bounded_process_deadline_terminates_waiting_child() {
