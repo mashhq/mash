@@ -78,6 +78,7 @@ async function selectChat({ canvasElement }: Canvas): Promise<void> {
 <Story name="Semantic map" args={{ ...map(themeClusterManyResult, "map") }} />
 <Story name="Semantic map selected chat" args={{ ...map(themeClusterManyResult, "map") }} play={selectChat} />
 <Story name="Five thousand chats" args={{ ...map(themeClusterFleetResult()) }} />
+<Story name="Selected chat without group actions" args={{ ongroup: null }} play={selectChat} />
 <Story name="Few chats" args={{ ...map(themeClusterFewResult) }} />
 <Story name="No data" args={{ chart: { ...many.chart, rows: [], vega: null, vega_lite: null }, chats: new Map() }} />
 <Story name="Phone" tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
