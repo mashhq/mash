@@ -4,8 +4,8 @@ import orjson
 from test_reflection import PERIOD, november, writeup
 
 from mash.insights.__main__ import respond
-from mash.insights.reflection.models import ReflectionRequest
 from mash.insights.reflection.service import execute
+from mash.insights.reflection.writeup_models import ReflectionRequest
 
 
 def forget(directory, *chat_ids: str) -> int:

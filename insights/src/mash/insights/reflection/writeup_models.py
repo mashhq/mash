@@ -205,6 +205,26 @@ class ReflectionFactsRequest(Record):
     fingerprint: Fingerprint
 
 
+class ReflectionForgetRequest(Record):
+    """Chats just forgotten: remove every kept reflection copy that may hold them.
+
+    Chats are named by ID alone, whichever machine of the group holds them, so
+    a writeup naming another machine's chat with the same ID goes too.
+    """
+
+    operation: Literal["reflection_forget"]
+    chat_ids: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=512)]],
+        Field(min_length=1, max_length=1000),
+    ]
+
+
+class ReflectionForgetResult(Record):
+    kind: Literal["reflection_forget_result"] = "reflection_forget_result"
+    # Writeups and facts copies deleted.
+    removed: int
+
+
 WriteupState = Literal["none", "current", "stale"]
 StaleReason = Literal["history_changed"]
 
