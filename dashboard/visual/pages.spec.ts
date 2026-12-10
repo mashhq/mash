@@ -56,6 +56,23 @@ async function openViewing(page: Page): Promise<void> {
 const shots: readonly Shot[] = [
   { name: "overview", route: "#/", shows: "Good evening" },
   { name: "your-month", route: "#/insights", shows: "One thing to try" },
+  {
+    name: "your-month-charts",
+    route: "#/insights",
+    shows: "One thing to try",
+    // Each picture loads as it nears the screen; the timeline is pictured last.
+    prepare: async (page) => {
+      for (const [chart, drawn] of [
+        [".activity", ".activity .chart svg"],
+        [".month-map", ".month-map .chart svg"],
+        [".month-timeline", ".month-timeline .phase-band, .month-timeline .story-phase"],
+      ] as const) {
+        await page.locator(chart).scrollIntoViewIfNeeded();
+        await expect(page.locator(drawn).first()).toBeVisible();
+      }
+      await expect(page.getByRole("list", { name: "Map key" })).toBeVisible();
+    },
+  },
   { name: "insights", route: "#/insights?tab=overview", shows: "Conversations by week" },
   { name: "insights-explore", route: "#/insights?tab=explore", shows: "Build a query" },
   { name: "insights-usage", route: "#/insights?tab=usage", shows: "Prompts over time" },

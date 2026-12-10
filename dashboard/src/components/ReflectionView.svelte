@@ -4,15 +4,19 @@ import MoonIcon from "phosphor-svelte/lib/MoonIcon";
 import Icon from "$lib/components/Icon.svelte";
 import type { Reflection } from "../lib/api";
 import { topicsOf } from "../lib/reflection";
+import { monthSources } from "../lib/reflectionCharts";
 import { contextFacts, type Facts } from "../lib/reflectionFacts";
 import type { Period } from "../lib/reflectionPeriod";
 import CommandCopy from "./CommandCopy.svelte";
+import ReflectionActivity from "./ReflectionActivity.svelte";
 import ReflectionFooter from "./ReflectionFooter.svelte";
+import ReflectionMap from "./ReflectionMap.svelte";
 import ReflectionNumbers from "./ReflectionNumbers.svelte";
 import ReflectionObservations from "./ReflectionObservations.svelte";
 import ReflectionPeriod from "./ReflectionPeriod.svelte";
 import ReflectionQuestions from "./ReflectionQuestions.svelte";
 import ReflectionSuggestion from "./ReflectionSuggestion.svelte";
+import ReflectionTimeline from "./ReflectionTimeline.svelte";
 import ReflectionTopics from "./ReflectionTopics.svelte";
 import ReflectionWrite from "./ReflectionWrite.svelte";
 
@@ -20,7 +24,10 @@ import ReflectionWrite from "./ReflectionWrite.svelte";
 // writing stands, and the facts Mash counts. Without the Insights runtime only the
 // facts SQL can count are shown, with how to install it. On a phone the
 // sections are one column, in reading order; wider, the suggestions sit
-// beside the facts.
+// beside the facts. Three Insights pictures sit in the sections they show:
+// the week's hours by the pattern in your time, and the month's timeline and
+// map of chats under what you worked on. They cover the period and the
+// machines the reflection read, and load after the text, once near the screen.
 let {
   period,
   choices,
@@ -30,6 +37,7 @@ let {
   mashy,
   refused = "",
   refreshing = false,
+  lazyCharts = true,
   onperiod,
   onwrite,
   onrefresh,
@@ -46,6 +54,8 @@ let {
   /** Why the server would not start writing, when it would not. */
   refused?: string;
   refreshing?: boolean;
+  /** Whether the pictures wait to be near the screen; a story draws them at once. */
+  lazyCharts?: boolean;
   onperiod: (period: Period) => void;
   onwrite: () => void;
   onrefresh: () => void;
@@ -53,7 +63,20 @@ let {
 const writeup = $derived(reflection?.writeup ?? null);
 const shown = $derived(reflection ? contextFacts(reflection.context) : facts);
 const topics = $derived(reflection && writeup ? topicsOf(reflection.context, writeup) : null);
+const sources = $derived(monthSources(reflection?.context ?? null));
+// The map colours topics in the order the list shows them, largest first.
+const mapTopics = $derived(
+  writeup ? [...writeup.topics].sort((a, b) => (b.share ?? -1) - (a.share ?? -1)) : null,
+);
 </script>
+
+{#snippet pattern()}
+  <section class="card pattern" style:order="8" aria-labelledby="reflection-pattern">
+    <h2 class="eyebrow" id="reflection-pattern">A pattern in your time</h2>
+    {#if writeup?.time_pattern}<p><Icon icon={MoonIcon} size={20} />{writeup.time_pattern}</p>{/if}
+    <ReflectionActivity {period} {sources} lazy={lazyCharts} />
+  </section>
+{/snippet}
 
 <div class="month">
   <header><h1 class="eyebrow">Your month</h1><ReflectionPeriod {choices} value={period} onchange={onperiod} /></header>
@@ -74,20 +97,27 @@ const topics = $derived(reflection && writeup ? topicsOf(reflection.context, wri
       {/if}
       {#if shown}
         <div style:order="3"><ReflectionNumbers facts={shown} /></div>
-        <div style:order="4"><ReflectionTopics {topics} facts={shown} /></div>
+        <div style:order="4">
+          <ReflectionTopics {topics} facts={shown}>
+            {#if reflection}
+              {#key period.start}
+                <ReflectionTimeline {period} {sources} lazy={lazyCharts} />
+                <ReflectionMap {period} {sources} topics={mapTopics} lazy={lazyCharts} />
+              {/key}
+            {/if}
+          </ReflectionTopics>
+        </div>
       {/if}
       {#if reflection && writeup?.observations.length}
         <div style:order="5"><ReflectionObservations observations={writeup.observations} context={reflection.context} /></div>
       {/if}
       <div style:order="9"><ReflectionFooter read={reflection?.context.read ?? null} {writeup} storageKey="mash.reflection.helpful.{period.start}" {refreshing} {onrefresh} /></div>
     </div>
-    {#if reflection && writeup && (writeup.suggestion.title || writeup.questions.length || writeup.time_pattern)}
+    {#if shown}
       <div class="m-col">
-        {#if writeup.suggestion.title}<div style:order="6"><ReflectionSuggestion suggestion={writeup.suggestion} context={reflection.context} /></div>{/if}
-        {#if writeup.questions.length}<div style:order="7"><ReflectionQuestions questions={writeup.questions} /></div>{/if}
-        {#if writeup.time_pattern}
-          <section class="card pattern" style:order="8" aria-labelledby="reflection-pattern"><h2 class="eyebrow" id="reflection-pattern">A pattern in your time</h2><p><Icon icon={MoonIcon} size={20} />{writeup.time_pattern}</p></section>
-        {/if}
+        {#if reflection && writeup?.suggestion.title}<div style:order="6"><ReflectionSuggestion suggestion={writeup.suggestion} context={reflection.context} /></div>{/if}
+        {#if writeup?.questions.length}<div style:order="7"><ReflectionQuestions questions={writeup.questions} /></div>{/if}
+        {@render pattern()}
       </div>
     {/if}
   </div>
@@ -104,7 +134,8 @@ const topics = $derived(reflection && writeup ? topicsOf(reflection.context, wri
   .runtime { display: grid; gap: 10px; }
   .runtime h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; color: var(--text-strong); }
   .runtime p { font-size: 13.5px; }
-  .pattern h2 { margin: 0 0 8px; }
+  .pattern { display: grid; gap: 12px; }
+  .pattern h2 { margin: 0; }
   .pattern p { display: flex; align-items: flex-start; gap: 10px; color: var(--text-body); }
   .pattern p :global(svg) { flex: none; color: var(--text-muted); }
   @container (min-width: 900px) {
