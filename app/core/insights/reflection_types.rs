@@ -1,5 +1,6 @@
 //! The reflection contract, mirrored from `insights/src/mash/insights/reflection/models.py`.
 //! Mash Insights computes and checks everything here; these types only carry it.
+use super::writeup::Writeup;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -45,8 +46,18 @@ pub struct Context {
     pub machines: Vec<MachineShare>,
     pub chats: Vec<ContextChat>,
     pub repeated_instructions: Vec<RepeatedInstruction>,
+    /// Lines that say nearly the same thing in other words.
+    #[serde(default)]
+    pub similar_instructions: Vec<SimilarInstruction>,
+    /// Always empty: tool rows carry no command text.
     pub repeated_commands: Vec<RepeatedCommand>,
     pub interruptions: Option<Interruptions>,
+    /// Signs of friction in the person's prompts, with a sample to judge.
+    #[serde(default)]
+    pub friction: FrictionFacts,
+    /// The period's largest repositories with enough chats a person began.
+    #[serde(default)]
+    pub projects: Vec<Project>,
     pub late_sessions: LateSessions,
     pub sample: Vec<SampleMessage>,
 }
@@ -146,6 +157,12 @@ pub struct ContextChat {
     #[serde(default)]
     pub started: Option<Started>,
     pub cluster: Option<String>,
+    /// Interruption markers in the chat; null when they were not counted.
+    #[serde(default)]
+    pub interruptions: Option<u64>,
+    /// Its friction signals; null in a headless chat.
+    #[serde(default)]
+    pub friction: Option<ChatFriction>,
 }
 
 /// Whether a person began a chat in the agent's app, or a program ran the
@@ -161,7 +178,22 @@ pub enum Started {
 #[serde(deny_unknown_fields)]
 pub struct RepeatedInstruction {
     pub text: String,
+    /// Independent lines of work it was typed in.
     pub chats: u64,
+    /// Times it was typed afresh in all.
+    #[serde(default)]
+    pub times: u64,
+    pub messages: Vec<MessageRef>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SimilarInstruction {
+    /// The wording typed most often.
+    pub text: String,
+    pub variants: u64,
+    pub chats: u64,
+    pub times: u64,
     pub messages: Vec<MessageRef>,
 }
 
@@ -178,6 +210,81 @@ pub struct RepeatedCommand {
 pub struct Interruptions {
     pub count: u64,
     pub chats: u64,
+}
+
+/// A friction signal: `after_interruption` and `re_ask` are structural and
+/// read in any language; `phrase_match` is an English-only heuristic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Signal {
+    /// The person's first prompt after interrupting the agent.
+    AfterInterruption,
+    /// A prompt that closely repeats the person's previous one in the chat.
+    ReAsk,
+    /// A heuristic: English phrases a correction opens with.
+    PhraseMatch,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SignalCount {
+    pub prompts: u64,
+    pub chats: u64,
+}
+
+/// Friction signals in chats a person began.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FrictionCounts {
+    /// Null when interruptions or their positions were not counted.
+    pub after_interruption: Option<SignalCount>,
+    pub re_asks: SignalCount,
+    /// A heuristic, English-only; never the headline count.
+    pub phrase_matches: SignalCount,
+}
+
+/// The period's friction signals, with a bounded sample for a writer.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FrictionFacts {
+    pub after_interruption: Option<SignalCount>,
+    pub re_asks: SignalCount,
+    pub phrase_matches: SignalCount,
+    /// The prompts the signals were looked for in.
+    pub prompts_read: u64,
+    pub sample: Vec<FrictionPrompt>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FrictionPrompt {
+    #[serde(rename = "ref")]
+    pub reference: MessageRef,
+    pub signals: Vec<Signal>,
+    pub text: String,
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChatFriction {
+    pub after_interruption: Option<u64>,
+    pub re_asks: u64,
+    pub phrase_matches: u64,
+}
+
+/// One of the period's largest repositories, with its own habits' facts.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Project {
+    pub name: String,
+    pub chats: u64,
+    /// Chats a person began here, not started headless.
+    pub person_chats: u64,
+    pub prompts: u64,
+    pub share: f64,
+    pub interruptions: Option<Interruptions>,
+    pub friction: FrictionCounts,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -206,124 +313,6 @@ pub struct SampleMessage {
     pub truncated: bool,
 }
 
-/// A reflection written by a model; Mash checks its citations and counts its topics.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Writeup {
-    pub kind: WriteupKind,
-    pub format_version: u32,
-    pub period: Period,
-    pub source_revision: String,
-    pub generated_by: Generator,
-    pub generated_at: String,
-    #[schemars(length(max = 90))]
-    pub headline: String,
-    #[schemars(length(max = 400))]
-    pub summary: String,
-    #[schemars(length(min = 3, max = 8))]
-    pub topics: Vec<Topic>,
-    #[schemars(length(min = 1, max = 3))]
-    pub observations: Vec<Observation>,
-    pub suggestion: Suggestion,
-    #[schemars(length(min = 2, max = 3))]
-    pub questions: Vec<Question>,
-    #[serde(default)]
-    #[schemars(length(max = 160))]
-    pub time_pattern: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum WriteupKind {
-    Reflection,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Generator {
-    pub via: Via,
-    #[serde(default)]
-    pub agent: Option<String>,
-    #[serde(default)]
-    pub model: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Via {
-    Agent,
-    Mashy,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Topic {
-    #[schemars(length(max = 40))]
-    pub name: String,
-    #[schemars(length(max = 120))]
-    pub description: String,
-    #[schemars(length(min = 1, max = 200))]
-    pub chats: Vec<ChatRef>,
-    /// Counted by Mash: the topic's chats as a fraction of the period's chats.
-    #[serde(default)]
-    pub share: Option<f64>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Quote {
-    pub source_id: String,
-    pub chat_id: String,
-    pub message_id: String,
-    /// Exact words from that message's text.
-    #[schemars(length(min = 1, max = 200))]
-    pub quote: String,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Observation {
-    #[schemars(length(max = 90))]
-    pub title: String,
-    #[schemars(length(max = 240))]
-    pub detail: String,
-    #[schemars(length(min = 1, max = 5))]
-    pub evidence: Vec<Quote>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Suggestion {
-    #[schemars(length(max = 120))]
-    pub title: String,
-    #[schemars(length(max = 240))]
-    pub detail: String,
-    #[schemars(length(min = 1, max = 5))]
-    pub evidence: Vec<Quote>,
-    #[serde(default)]
-    #[schemars(length(max = 3))]
-    pub actions: Vec<Action>,
-}
-
-/// What the person may choose to do; nothing here is applied by Mash.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum Action {
-    Memory { statement: String },
-    Skill { name: String, body: String },
-    AgentsMd { path: String, diff: String },
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Question {
-    #[schemars(length(max = 140))]
-    pub text: String,
-    /// A prompt to prefill in the person's agent.
-    #[schemars(length(max = 600))]
-    pub prompt: String,
-}
-
 /// Interruption markers in one chat of the period, counted by the service.
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -331,6 +320,9 @@ pub struct InterruptedChat {
     pub source_id: String,
     pub chat_id: String,
     pub count: u64,
+    /// The markers' message ordinals, so the prompt after each can be found.
+    #[serde(default)]
+    pub ordinals: Vec<u64>,
 }
 
 /// A period's facts with its saved writeup, if one is current.

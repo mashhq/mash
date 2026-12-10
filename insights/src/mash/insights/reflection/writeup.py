@@ -4,26 +4,22 @@ A writeup may only cite what the period holds: every evidence message must be
 one of the period's dialogue messages and its quote words from that message's
 masked text, as for memory evidence; every topic chat must be one of the
 period's chats, and together the topics must hold nearly all of the chats the
-context listed (`covered`). A rejection names every field that fails, one per line, so a
-writer can correct them all at once.
+context listed (`covered`). The sections added in format 2 (areas, habits by
+project, friction, automations) are checked in ``sections.py``. A rejection
+names every field that fails, one per line, so a writer can correct them all
+at once.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 
 from ..errors import AnalyticsError
+from . import sections
+from .checks import citation_problem, count, evidence, invalid, text
 from .history import ChatKey, PeriodHistory
-from .models import (
-    AgentsMdAction,
-    MemoryAction,
-    Period,
-    Quote,
-    ReflectionWriteup,
-    SkillAction,
-    parse_instant,
-)
+from .models import Period, ReflectionContext, parse_instant
+from .writeup_models import Quote, ReflectionWriteup
 
 HEADLINE = 90
 SUMMARY = 400
@@ -34,52 +30,25 @@ TOPIC_CHATS = 200
 OBSERVATIONS = (1, 3)
 OBSERVATION_TITLE = 90
 OBSERVATION_DETAIL = 240
-EVIDENCE = (1, 5)
-QUOTE = 200
-SUGGESTION_TITLE = 120
-SUGGESTION_DETAIL = 240
-ACTIONS = 3
-MEMORY_STATEMENT = 500
-SKILL_NAME = 64
-SKILL_BODY = 20_000
-AGENTS_PATH = 200
-AGENTS_DIFF = 20_000
 QUESTIONS = (2, 3)
 QUESTION_TEXT = 140
 QUESTION_PROMPT = 600
 TIME_PATTERN = 160
 LABEL = 200
-SKILL = re.compile(r"[a-z0-9][a-z0-9-]*")
-
-
-def invalid(field: str, problem: str) -> AnalyticsError:
-    return AnalyticsError("invalid_writeup", f"{field}: {problem}")
-
-
-def text(field: str, value: str, limit: int) -> None:
-    if not value.strip():
-        raise invalid(field, "must not be blank.")
-    if len(value) > limit:
-        raise invalid(field, f"must be at most {limit} characters.")
-
-
-def count(field: str, items: list, bounds: tuple[int, int]) -> None:
-    low, high = bounds
-    if not low <= len(items) <= high:
-        raise invalid(field, f"must hold {low} to {high} items.")
 
 
 def validate(
     writeup: ReflectionWriteup,
     period: Period,
     history: PeriodHistory,
-    listed: list[ChatKey],
+    facts: ReflectionContext,
 ) -> None:
     """Raise ``invalid_writeup`` naming every field that does not hold.
 
-    ``listed`` holds the chats the context showed the writer. Each problem is
-    one line, ``field: problem``, so a writer can correct all of them at once.
+    ``facts`` is the context the writer was shown. Each problem is one line,
+    ``field: problem``, so a writer can correct all of them at once.
     """
+    listed = [(chat.ref.source_id, chat.ref.chat_id) for chat in facts.chats]
     problems: list[str] = []
 
     def check(step: Callable[..., None], *arguments: object) -> None:
@@ -114,13 +83,7 @@ def validate(
         check(text, f"{field}.title", observation.title, OBSERVATION_TITLE)
         check(text, f"{field}.detail", observation.detail, OBSERVATION_DETAIL)
         problems.extend(evidence(f"{field}.evidence", observation.evidence, history))
-    suggestion = writeup.suggestion
-    check(text, "suggestion.title", suggestion.title, SUGGESTION_TITLE)
-    check(text, "suggestion.detail", suggestion.detail, SUGGESTION_DETAIL)
-    problems.extend(evidence("suggestion.evidence", suggestion.evidence, history))
-    check(count, "suggestion.actions", suggestion.actions, (0, ACTIONS))
-    for index, action in enumerate(suggestion.actions):
-        check(suggested, f"suggestion.actions[{index}]", action)
+    problems.extend(sections.problems(writeup, history, facts))
     check(count, "questions", writeup.questions, QUESTIONS)
     for index, question in enumerate(writeup.questions):
         check(text, f"questions[{index}].text", question.text, QUESTION_TEXT)
@@ -169,67 +132,24 @@ def header(writeup: ReflectionWriteup, period: Period) -> None:
             text(f"generated_by.{name}", value, LABEL)
 
 
-def suggested(field: str, action: MemoryAction | SkillAction | AgentsMdAction) -> None:
-    if isinstance(action, MemoryAction):
-        text(f"{field}.statement", action.statement, MEMORY_STATEMENT)
-    elif isinstance(action, SkillAction):
-        text(f"{field}.name", action.name, SKILL_NAME)
-        if SKILL.fullmatch(action.name) is None:
-            raise invalid(f"{field}.name", "must be lowercase words joined by -.")
-        text(f"{field}.body", action.body, SKILL_BODY)
-    elif isinstance(action, AgentsMdAction):
-        agents_path(f"{field}.path", action.path)
-        text(f"{field}.diff", action.diff, AGENTS_DIFF)
-
-
-def agents_path(field: str, path: str) -> None:
-    """A relative path to an AGENTS.md: the person's agent applies it, Mash never."""
-    text(field, path, AGENTS_PATH)
-    parts = path.replace("\\", "/").split("/")
-    if path.startswith(("/", "\\")) or ".." in parts or parts[-1] != "AGENTS.md":
-        raise invalid(field, "must be a relative path to an AGENTS.md file.")
-
-
-def evidence(field: str, quotes: list[Quote], history: PeriodHistory) -> list[str]:
-    """Each problem with the evidence, as ``field: problem`` lines."""
-    low, high = EVIDENCE
-    problems = (
-        []
-        if low <= len(quotes) <= high
-        else [f"{field}: must hold {low} to {high} items."]
-    )
-    for index, quote in enumerate(quotes):
-        problem = citation_problem(quote, history)
-        if problem is not None:
-            problems.append(f"{field}[{index}]: {problem}")
-    return problems
-
-
-def citation_problem(quote: Quote, history: PeriodHistory) -> str | None:
-    """Why a quote does not hold in this period's history, or None when it does."""
-    if not quote.quote.strip():
-        return "quote must not be blank."
-    if len(quote.quote) > QUOTE:
-        return f"quote must be at most {QUOTE} characters."
-    message = history.messages.get((quote.source_id, quote.chat_id, quote.message_id))
-    if message is None:
-        return "is not a message of this period."
-    if quote.quote not in message.content:
-        return "quote is not in that message; copy its exact words."
-    return None
-
-
 def cited_chats(writeup: ReflectionWriteup) -> set[ChatKey]:
     chats = {
-        (ref.source_id, ref.chat_id) for topic in writeup.topics for ref in topic.chats
+        (ref.source_id, ref.chat_id)
+        for group in (*writeup.topics, *writeup.areas)
+        for ref in group.chats
     }
     chats.update((quote.source_id, quote.chat_id) for quote in quotes(writeup))
     return chats
 
 
 def quotes(writeup: ReflectionWriteup) -> list[Quote]:
-    found = [quote for item in writeup.observations for quote in item.evidence]
-    return [*found, *writeup.suggestion.evidence]
+    held = [
+        *writeup.observations,
+        *(tendency for project in writeup.projects for tendency in project.tendencies),
+        *writeup.frictions,
+        *writeup.automations,
+    ]
+    return [quote for item in held for quote in item.evidence]
 
 
 def still_cited(writeup: ReflectionWriteup, history: PeriodHistory) -> bool:
@@ -242,7 +162,7 @@ def still_cited(writeup: ReflectionWriteup, history: PeriodHistory) -> bool:
 def with_shares(
     writeup: ReflectionWriteup, history: PeriodHistory
 ) -> ReflectionWriteup:
-    """Mash's shares: each topic's chats as a fraction of the period's chats."""
+    """Mash's shares: each topic's and area's chats as a fraction of the period's."""
     total = len(history.chats)
     topics = [
         topic.model_copy(
@@ -261,4 +181,6 @@ def with_shares(
         )
         for topic in writeup.topics
     ]
-    return writeup.model_copy(update={"topics": topics})
+    return writeup.model_copy(
+        update={"topics": topics, "areas": sections.area_shares(writeup, history)}
+    )

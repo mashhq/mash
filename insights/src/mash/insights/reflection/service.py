@@ -15,9 +15,9 @@ from ..reports.reflections import (
     SavedReflection,
     StaleWriteup,
 )
-from . import context, history, writeup
-from .models import (
-    ReflectionContext,
+from . import context, history, sections, writeup
+from .models import ReflectionContext
+from .writeup_models import (
     ReflectionFactsRequest,
     ReflectionRequest,
     ReflectionResult,
@@ -115,19 +115,11 @@ def cached(
             saved_at=saved.saved_at,
         )
     stale = kept.stale_writeup
-    if (
-        stale is None
-        or stale.saved_at != saved.saved_at
-        or len(stale.shares) != len(saved.writeup.topics)
-    ):
+    if stale is None or stale.saved_at != saved.saved_at:
         return None
-    topics = [
-        topic.model_copy(update={"share": share})
-        for topic, share in zip(saved.writeup.topics, stale.shares, strict=True)
-    ]
     return ReflectionResult(
         context=facts,
-        writeup=saved.writeup.model_copy(update={"topics": topics}),
+        writeup=stale.writeup,
         writeup_state="stale",
         stale_reason=stale.stale_reason,
         saved_at=saved.saved_at,
@@ -140,7 +132,7 @@ def stale_writeup(result: ReflectionResult) -> StaleWriteup | None:
     return StaleWriteup(
         saved_at=result.saved_at,
         stale_reason=result.stale_reason,
-        shares=[topic.share or 0.0 for topic in result.writeup.topics],
+        writeup=result.writeup,
     )
 
 
@@ -158,12 +150,7 @@ def judged(
                 "generated_by: Mash writes reflections itself; another writer's"
                 " cannot be saved.",
             )
-        writeup.validate(
-            request.writeup,
-            request.period,
-            period_history,
-            [(chat.ref.source_id, chat.ref.chat_id) for chat in facts.chats],
-        )
+        writeup.validate(request.writeup, request.period, period_history, facts)
         saved = SavedReflection(
             nodes=nodes,
             period=request.period,
@@ -174,7 +161,9 @@ def judged(
                 ChatRef(source_id=source_id, chat_id=chat_id)
                 for source_id, chat_id in period_history.chats
             ],
-            writeup=writeup.with_shares(request.writeup, period_history),
+            writeup=writeup.with_shares(
+                sections.with_counts(request.writeup, facts), period_history
+            ),
             month_fingerprint=request.fingerprint,
         )
         store.save(saved)

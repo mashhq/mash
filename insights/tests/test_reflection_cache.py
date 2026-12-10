@@ -5,8 +5,8 @@ from test_reflection import PERIOD, at, november, writeup
 
 from mash.insights.__main__ import respond
 from mash.insights.reflection import service
-from mash.insights.reflection.models import (
-    Period,
+from mash.insights.reflection.models import Period
+from mash.insights.reflection.writeup_models import (
     ReflectionFactsRequest,
     ReflectionRequest,
     ReflectionWriteup,

@@ -16,6 +16,13 @@ replaced whenever the facts are measured again. Forgetting any chat deletes
 every facts copy at once, since they are only a cache. A copy saved afterwards
 from a read begun before the forget carries the old fingerprint, so its period
 is measured again rather than served when next read.
+
+A writeup saved in format 1, before areas, habits by project, friction and
+automations, is not served: the period reads as written by no one, so the
+page has Mashy write it again in the current format, and the new writeup
+replaces the old file. Showing it as stale would show a page with half its
+sections missing, and stale means the history changed, which it need not
+have.
 """
 
 from __future__ import annotations
@@ -30,12 +37,8 @@ from pydantic import ValidationError
 
 from ..errors import AnalyticsError
 from ..models import ChatRef, Record
-from ..reflection.models import (
-    Period,
-    ReflectionContext,
-    ReflectionWriteup,
-    StaleReason,
-)
+from ..reflection.models import Period, ReflectionContext
+from ..reflection.writeup_models import ReflectionWriteup, StaleReason
 from .store import sync_directory, write_atomically
 
 MAX_REFLECTION_BYTES = 2 * 1024 * 1024
@@ -46,8 +49,12 @@ MAX_FACTS = 1000
 FACTS_SUFFIX = ".facts.json"
 
 
+# Saved writeups in this format are served; older ones read as none.
+FORMAT = 2
+
+
 class SavedReflection(Record):
-    format_version: Literal[1] = 1
+    format_version: Literal[2] = 2
     nodes: list[str] | None
     period: Period
     history_fingerprint: str
@@ -66,12 +73,12 @@ class StaleWriteup(Record):
 
     saved_at: str
     stale_reason: StaleReason
-    # Each topic's share of the period's chats when the facts were measured.
-    shares: list[float]
+    # The writeup as served then, with the topic and area shares measured then.
+    writeup: ReflectionWriteup
 
 
 class SavedFacts(Record):
-    format_version: Literal[1] = 1
+    format_version: Literal[2] = 2
     nodes: list[str] | None
     period: Period
     # The service's fingerprint of the period's history, and the facts code.
@@ -86,6 +93,15 @@ def key(nodes: list[str] | None, period: Period) -> str:
     """One name per machine selection and period; the group is the directory."""
     identity = [sorted(nodes) if nodes is not None else None, list(period.identity())]
     return hashlib.sha256(orjson.dumps(identity)).hexdigest()
+
+
+def older_format(raw: bytes) -> bool:
+    """Whether a saved writeup predates this format: it is then not served."""
+    try:
+        version = orjson.loads(raw).get("format_version")
+    except (orjson.JSONDecodeError, AttributeError):
+        return False
+    return isinstance(version, int) and version < FORMAT
 
 
 class ReflectionStore:
@@ -119,7 +135,7 @@ class ReflectionStore:
 
     def get(self, nodes: list[str] | None, period: Period) -> SavedReflection | None:
         raw = self._read(self._path(nodes, period), MAX_REFLECTION_BYTES)
-        if raw is None:
+        if raw is None or older_format(raw):
             return None
         try:
             saved = SavedReflection.model_validate_json(raw)

@@ -152,6 +152,32 @@ fn skill(name: &str, text: &str) -> String {
     output
 }
 
+/// The plugin's skills as Claude Code names them (`/mash:NAME`), each with
+/// the first sentence of its description, at most 200 characters: what a
+/// reflection's suggestions should not duplicate.
+pub fn skills() -> Vec<(String, String)> {
+    SOURCES
+        .iter()
+        .filter_map(|source| {
+            let name = source
+                .path
+                .strip_prefix("skills/")?
+                .strip_suffix("/SKILL.md")?;
+            let description = source
+                .text
+                .lines()
+                .find_map(|line| line.strip_prefix("description:"))
+                .unwrap_or_default()
+                .trim();
+            let sentence = description
+                .split_once(". ")
+                .map_or(description, |(first, _)| first);
+            let short: String = sentence.chars().take(200).collect();
+            Some((format!("/mash:{name}"), short))
+        })
+        .collect()
+}
+
 /// The plugin version the bundled skills are stamped with.
 fn plugin_version() -> String {
     #[derive(serde::Deserialize)]

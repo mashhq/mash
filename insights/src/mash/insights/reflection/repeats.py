@@ -84,6 +84,7 @@ def repeated_instructions(
         RepeatedInstruction(
             text=shown[key],
             chats=len(lineages[key]),
+            times=typed[key],
             messages=messages[key][:MAX_REPEAT_REFERENCES],
         )
         for key in repeated[:MAX_REPEATED_INSTRUCTIONS]

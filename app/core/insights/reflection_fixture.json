@@ -4,7 +4,7 @@
     "kind": "reflection_result",
     "context": {
       "kind": "reflection_context",
-      "format_version": 1,
+      "format_version": 2,
       "period": {
         "start": "2026-11-01T00:00:00-04:00",
         "end": "2026-12-01T00:00:00-05:00",
@@ -115,7 +115,13 @@
           "prompts": 3,
           "started_at": "2026-11-03T16:00:00-05:00",
           "started": null,
-          "cluster": null
+          "cluster": null,
+          "interruptions": 0,
+          "friction": {
+            "after_interruption": null,
+            "re_asks": 0,
+            "phrase_matches": 0
+          }
         },
         {
           "ref": {
@@ -130,15 +136,36 @@
           "prompts": 1,
           "started_at": "2026-11-10T01:30:00-05:00",
           "started": null,
-          "cluster": null
+          "cluster": null,
+          "interruptions": 1,
+          "friction": {
+            "after_interruption": null,
+            "re_asks": 0,
+            "phrase_matches": 0
+          }
         }
       ],
       "repeated_instructions": [],
+      "similar_instructions": [],
       "repeated_commands": [],
       "interruptions": {
         "count": 1,
         "chats": 1
       },
+      "friction": {
+        "after_interruption": null,
+        "re_asks": {
+          "prompts": 0,
+          "chats": 0
+        },
+        "phrase_matches": {
+          "prompts": 0,
+          "chats": 0
+        },
+        "prompts_read": 2,
+        "sample": []
+      },
+      "projects": [],
       "late_sessions": {
         "after_hour": 0,
         "before_hour": 5,
@@ -210,7 +237,7 @@
     },
     "writeup": {
       "kind": "reflection",
-      "format_version": 1,
+      "format_version": 2,
       "period": {
         "start": "2026-11-01T00:00:00-04:00",
         "end": "2026-12-01T00:00:00-05:00",
@@ -264,6 +291,30 @@
           "share": 1.0
         }
       ],
+      "areas": [
+        {
+          "area": "reliability",
+          "chats": [
+            {
+              "source_id": "s-laptop",
+              "chat_id": "billing"
+            }
+          ],
+          "share": 0.5,
+          "projects": []
+        },
+        {
+          "area": "ui_ux",
+          "chats": [
+            {
+              "source_id": "s-desk",
+              "chat_id": "web"
+            }
+          ],
+          "share": 0.5,
+          "projects": []
+        }
+      ],
       "observations": [
         {
           "title": "Precise asks",
@@ -278,29 +329,37 @@
           ]
         }
       ],
-      "suggestion": {
-        "title": "Write the rule down",
-        "detail": "Put rounding in AGENTS.md.",
-        "evidence": [
-          {
-            "source_id": "s-laptop",
-            "chat_id": "billing",
-            "message_id": "billing-m0",
-            "quote": "half-even"
+      "projects": [],
+      "frictions": [
+        {
+          "title": "Rounding comes up again",
+          "detail": "You state the rule in each chat.",
+          "evidence": [
+            {
+              "source_id": "s-laptop",
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "half-even"
+            }
+          ],
+          "fix": {
+            "title": "Write the rule down",
+            "detail": "Put rounding in AGENTS.md.",
+            "actions": [
+              {
+                "kind": "memory",
+                "statement": "Invoices round half-even."
+              },
+              {
+                "kind": "agents_md",
+                "path": "billing-api/AGENTS.md",
+                "diff": "+ x"
+              }
+            ]
           }
-        ],
-        "actions": [
-          {
-            "kind": "memory",
-            "statement": "Invoices round half-even."
-          },
-          {
-            "kind": "agents_md",
-            "path": "billing-api/AGENTS.md",
-            "diff": "+ x"
-          }
-        ]
-      },
+        }
+      ],
+      "automations": [],
       "questions": [
         {
           "text": "Why half-even?",

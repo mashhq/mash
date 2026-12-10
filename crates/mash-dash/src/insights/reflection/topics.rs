@@ -19,19 +19,32 @@ pub(super) struct Named {
 /// One chat's topics: `[n, topic]` or `[n, topic, topic]`, numbered from 1.
 pub(super) type Assignment = Vec<u64>;
 
-/// The context as the model reads it: each `chats[]` item numbered `n`
-/// from 1, in order. The saved context is not changed.
+/// The context as the model reads it: each item of `chats[]`,
+/// `repeated_instructions[]` and `similar_instructions[]` numbered `n` from
+/// 1, in order, and the Mash plugin's skills as `mash_skills`, so suggestions
+/// do not propose what is already there. The saved context is not changed.
 pub(super) fn numbered(context: &Context) -> Result<String, serde_json::Error> {
     let mut value = serde_json::to_value(context)?;
-    if let Some(chats) = value
-        .get_mut("chats")
-        .and_then(serde_json::Value::as_array_mut)
-    {
-        for (index, chat) in chats.iter_mut().enumerate() {
-            if let Some(fields) = chat.as_object_mut() {
-                fields.insert("n".to_owned(), (index + 1).into());
+    for list in ["chats", "repeated_instructions", "similar_instructions"] {
+        if let Some(items) = value
+            .get_mut(list)
+            .and_then(serde_json::Value::as_array_mut)
+        {
+            for (index, item) in items.iter_mut().enumerate() {
+                if let Some(fields) = item.as_object_mut() {
+                    fields.insert("n".to_owned(), (index + 1).into());
+                }
             }
         }
+    }
+    if let Some(fields) = value.as_object_mut() {
+        let skills = mash_app::core::setup::plugin_skills()
+            .into_iter()
+            .map(
+                |(name, description)| serde_json::json!({"name": name, "description": description}),
+            )
+            .collect();
+        fields.insert("mash_skills".to_owned(), serde_json::Value::Array(skills));
     }
     serde_json::to_string(&value)
 }

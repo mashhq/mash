@@ -6,8 +6,15 @@ rounded to four places. A prompt a fork or resume copied from another chat
 (see ``lineage.py``) is counted once, in the chat it was first typed in; a
 chat of only copies is still read and listed, with no prompts of its own.
 A chat a program or another agent started headless counts like any other,
-but its prompts stay out of the sample and the repeated instructions.
+but its prompts stay out of the sample, the repeated and similar
+instructions, the friction signals and the projects' habits.
 Text is the service's masked text, cut, never altered.
+
+Commands the person keeps asking agents to run are not counted: tool rows
+carry a tool's name and kind, not its command, which lives in tool payloads
+a dialogue selection does not carry (grouping them in the service took most
+of a minute a month), and commands typed in prompts did not repeat across
+three lineages in November 2026. ``repeated_commands`` stays empty.
 """
 
 from __future__ import annotations
@@ -17,6 +24,7 @@ from collections.abc import Callable
 from datetime import datetime, time, timedelta
 
 from ..models import Chat, ChatRef
+from .friction import signals
 from .history import ChatKey, PeriodHistory, Prompt
 from .lineage import lineage
 from .models import (
@@ -34,8 +42,10 @@ from .models import (
     RepositoryShare,
     Weekday,
 )
+from .projects import projects
 from .repeats import repeated_instructions
 from .sample import sample
+from .similar import similar_instructions
 
 MAX_CHATS = 300
 MAX_REPOSITORIES = 12
@@ -78,6 +88,11 @@ def build(
     headless = {
         key for key, chat in history.chats.items() if chat.started == "headless"
     }
+    person = history.chats.keys() - headless
+    interrupted_by_chat = per_chat(history, interruptions)
+    friction, friction_by_chat = signals(
+        by_chat, set(copied.copies), person, interruption_marks(history, interruptions)
+    )
     samples = sample(
         history,
         by_chat,
@@ -85,14 +100,12 @@ def build(
         copied,
         lambda key: repository_of(history, history.chats[key]),
     )
-    repeats: list[RepeatedInstruction] = repeated_instructions(
-        [
-            prompt
-            for prompt in history.prompts
-            if (prompt.message.source_id, prompt.message.chat_id) not in headless
-        ],
-        copied,
-    )
+    person_prompts = [
+        prompt
+        for prompt in history.prompts
+        if (prompt.message.source_id, prompt.message.chat_id) not in headless
+    ]
+    repeats: list[RepeatedInstruction] = repeated_instructions(person_prompts, copied)
     return ReflectionContext(
         period=history.period,
         source_revision=dataset.source_revision,
@@ -134,13 +147,29 @@ def build(
             for name, chats, prompts in tally(history, own, machine_of)[:MAX_MACHINES]
         ],
         chats=[
-            context_chat(history, key, by_chat[key], len(own[key])) for key in listed
+            context_chat(history, key, by_chat[key], len(own[key])).model_copy(
+                update={
+                    "interruptions": None
+                    if interrupted_by_chat is None
+                    else interrupted_by_chat.get(key, 0),
+                    "friction": friction_by_chat.get(key),
+                }
+            )
+            for key in listed
         ],
         repeated_instructions=repeats,
-        # Commands live in tool payloads, which a dialogue selection does not
-        # carry; grouping them in the service took most of a minute a month.
+        similar_instructions=similar_instructions(person_prompts, copied),
         repeated_commands=[],
-        interruptions=interrupted(history, interruptions),
+        interruptions=interrupted(interrupted_by_chat),
+        friction=friction,
+        projects=projects(
+            own,
+            person,
+            lambda key: repository_of(history, history.chats[key]),
+            interrupted_by_chat,
+            friction_by_chat,
+            total,
+        ),
         late_sessions=late_sessions(history, own),
         sample=samples,
     )
@@ -246,20 +275,40 @@ def context_chat(
     )
 
 
-def interrupted(
+def interrupted(counted: dict[ChatKey, int] | None) -> Interruptions | None:
+    if counted is None:
+        return None
+    return Interruptions(count=sum(counted.values()), chats=len(counted))
+
+
+def per_chat(
     history: PeriodHistory, interruptions: list[InterruptedChat] | None
-) -> Interruptions | None:
+) -> dict[ChatKey, int] | None:
+    """Interruption markers by chat of the period; None when they were not counted."""
     if interruptions is None:
         return None
-    counted = [
-        item
-        for item in interruptions
-        if (item.source_id, item.chat_id) in history.chats
-    ]
-    return Interruptions(
-        count=sum(item.count for item in counted),
-        chats=len({(item.source_id, item.chat_id) for item in counted}),
-    )
+    counted: dict[ChatKey, int] = {}
+    for item in interruptions:
+        key = (item.source_id, item.chat_id)
+        if key in history.chats:
+            counted[key] = counted.get(key, 0) + item.count
+    return counted
+
+
+def interruption_marks(
+    history: PeriodHistory, interruptions: list[InterruptedChat] | None
+) -> dict[ChatKey, list[int]] | None:
+    """Each chat's marker ordinals; None unless every counted chat sent them."""
+    if interruptions is None or any(
+        len(item.ordinals) != item.count for item in interruptions
+    ):
+        return None
+    marks: dict[ChatKey, list[int]] = {}
+    for item in interruptions:
+        key = (item.source_id, item.chat_id)
+        if key in history.chats:
+            marks.setdefault(key, []).extend(item.ordinals)
+    return marks
 
 
 def late_sessions(

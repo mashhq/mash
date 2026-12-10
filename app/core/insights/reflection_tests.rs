@@ -80,8 +80,8 @@ async fn query(State(mock): State<Mock>, Json(request): Json<Value>) -> axum::re
     }
     mock.seen.lock().unwrap().push(("query", request));
     Json(result_set(
-        &json!([{"name":"source_id","type":"TEXT"},{"name":"chat_id","type":"TEXT"},{"name":"interruptions","type":"INT8"}]),
-        &json!([["s-desk","web",2]]),
+        &json!([{"name":"source_id","type":"TEXT"},{"name":"chat_id","type":"TEXT"},{"name":"interruptions","type":"INT8"},{"name":"ordinals","type":"TEXT"}]),
+        &json!([["s-desk","web",2,"2,7"]]),
     ))
     .into_response()
 }
@@ -193,7 +193,7 @@ async fn reflection_reads_dialogue_and_interruptions_and_passes_them_on() {
     assert_eq!(runtime["nodes"], json!(["laptop"]));
     assert_eq!(
         runtime["interruptions"],
-        json!([{"source_id":"s-desk","chat_id":"web","count":2}])
+        json!([{"source_id":"s-desk","chat_id":"web","count":2,"ordinals":[2,7]}])
     );
     assert_eq!(runtime["writeup"], Value::Null);
     assert!(runtime.get("fingerprint").is_none());
@@ -318,4 +318,23 @@ fn reflection_types_refuse_unknown_fields_and_only_saving_writes() {
     let wire = serde_json::to_value(save()).unwrap();
     assert_eq!(wire["operation"], "reflection_save");
     assert_eq!(wire["writeup"]["kind"], "reflection");
+}
+
+#[test]
+fn interruption_ordinals_are_kept_only_when_one_is_sent_for_each_marker() {
+    use crate::analytics::Scalar;
+    assert_eq!(
+        reflection::ordinals(Some(&Scalar::Text("3,9".into())), 2),
+        [3, 9]
+    );
+    let none: [u64; 0] = [];
+    assert_eq!(
+        reflection::ordinals(Some(&Scalar::Text("3".into())), 2),
+        none
+    );
+    assert_eq!(
+        reflection::ordinals(Some(&Scalar::Text("3,x".into())), 2),
+        none
+    );
+    assert_eq!(reflection::ordinals(None, 2), none);
 }

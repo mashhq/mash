@@ -9,7 +9,7 @@ from pydantic import Field, TypeAdapter
 from .analysis.models import AnalysisRequest
 from .analysis.results import AnalysisResult
 from .models import ChartSpec, Failure, Limits, Record, SchemaRequest
-from .reflection.models import (
+from .reflection.writeup_models import (
     ReflectionFactsRequest,
     ReflectionForgetRequest,
     ReflectionForgetResult,

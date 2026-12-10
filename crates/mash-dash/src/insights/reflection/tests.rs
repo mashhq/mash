@@ -11,7 +11,7 @@ use std::sync::{
 };
 
 const FIXTURE: &str = include_str!("../../../../../app/core/insights/reflection_fixture.json");
-const MISQUOTED: &str = "observations[0].evidence[0]: quote is not in that message; copy its exact words.\nsuggestion.evidence[1]: is not a message of this period.";
+const MISQUOTED: &str = "observations[0].evidence[0]: quote is not in that message; copy its exact words.\nfrictions[0].evidence[1]: is not a message of this period.";
 
 #[derive(Clone, Copy)]
 enum Mode {
@@ -97,6 +97,28 @@ fn draft() -> Value {
         topic.remove("share");
     }
     fields.insert("assignments".into(), Value::Array(assignments));
+    // The areas' chats as taggings of the numbered chats.
+    let chats = fixture["result"]["context"]["chats"].as_array().unwrap();
+    let areas = fields.remove("areas").unwrap();
+    let taggings: Vec<Value> = chats
+        .iter()
+        .enumerate()
+        .filter_map(|(index, chat)| {
+            let names: Vec<Value> = areas
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|area| area["chats"].as_array().unwrap().contains(&chat["ref"]))
+                .map(|area| area["area"].clone())
+                .collect();
+            (!names.is_empty()).then(|| {
+                let mut row = vec![json!(index + 1)];
+                row.extend(names);
+                Value::Array(row)
+            })
+        })
+        .collect();
+    fields.insert("areas".into(), Value::Array(taggings));
     writeup
 }
 
@@ -395,7 +417,7 @@ async fn a_rejected_draft_gets_one_correction_naming_every_field() {
     assert_eq!(correction["role"], "user");
     let text = correction["content"].as_str().unwrap();
     assert!(text.contains("observations[0].evidence[0]: quote is not in that message"));
-    assert!(text.contains("suggestion.evidence[1]: is not a message of this period"));
+    assert!(text.contains("frictions[0].evidence[1]: is not a message of this period"));
     assert_eq!(asked[1]["tool_choice"], "none");
 }
 
@@ -409,7 +431,7 @@ async fn a_draft_rejected_twice_is_not_saved_or_retried() {
             .message
             .starts_with("Mashy's reflection did not pass Mash's checks after one correction")
     );
-    assert!(error.error.message.contains("suggestion.evidence[1]"));
+    assert!(error.error.message.contains("frictions[0].evidence[1]"));
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
     assert_eq!(saves(&fixture), 2);
     let fixture = self::fixture(Mode::Rambles, true).await;
@@ -690,4 +712,94 @@ fn mashy_tells_times_in_the_months_zone_not_the_offset_the_start_is_written_with
     assert_eq!(super::zone_offset(&home, start), 7 * 60);
     let unknown = period("2026-11-01T00:00:00+07:00", "Mars/Olympus_Mons");
     assert_eq!(super::zone_offset(&unknown, start), 7 * 60);
+}
+
+#[test]
+fn areas_are_tagged_by_number_and_named_problems_refused() {
+    use super::areas;
+    let context = fixture_context();
+    let tagged = areas::areas(
+        &[
+            json!([1, "testing", "ui_ux"]).as_array().unwrap().clone(),
+            json!([2, "testing"]).as_array().unwrap().clone(),
+        ],
+        &context,
+    )
+    .unwrap();
+    let names: Vec<_> = tagged
+        .iter()
+        .map(|area| (serde_json::to_value(area.area).unwrap(), area.chats.len()))
+        .collect();
+    assert_eq!(names, [(json!("ui_ux"), 1), (json!("testing"), 2)]);
+    let problems = areas::areas(
+        &[
+            json!([1, "vibes"]).as_array().unwrap().clone(),
+            json!([9, "docs"]).as_array().unwrap().clone(),
+            json!([2]).as_array().unwrap().clone(),
+        ],
+        &context,
+    )
+    .unwrap_err();
+    assert_eq!(
+        problems,
+        [
+            "areas[0]: \"vibes\" is not one of the areas.",
+            "areas[1]: 9 is not the n of a chats[] item.",
+            "areas[2]: must be [n, area] or [n, area, area].",
+        ]
+    );
+}
+
+#[test]
+fn an_automation_takes_its_counts_from_its_repeat() {
+    use super::areas::{self, Proposed};
+    let mut context = fixture_context();
+    context.similar_instructions.push(
+        serde_json::from_value(json!({
+            "text": "count the lines of code", "variants": 2, "chats": 3, "times": 5,
+            "messages": []
+        }))
+        .unwrap(),
+    );
+    let proposed = |kind: &str| -> Proposed {
+        serde_json::from_value(json!({
+            "based_on": {"kind": kind, "n": 1},
+            "instruction": "Count lines of code",
+            "times": 99,
+            "evidence": [],
+            "automation": {"kind": "script", "title": "A count script", "detail": "d", "draft": "tokei"}
+        }))
+        .unwrap()
+    };
+    let [counted] = areas::automations(vec![proposed("similar")], &context)
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert_eq!((counted.times, counted.chats), (5, 3));
+    assert_eq!(
+        areas::automations(vec![proposed("instruction")], &context).unwrap_err(),
+        ["automations[0].based_on: is not the n of a repeated_instructions item."]
+    );
+}
+
+#[test]
+fn the_model_reads_numbered_repeats_and_the_mash_skills() {
+    let mut context = fixture_context();
+    context.similar_instructions.push(
+        serde_json::from_value(json!({
+            "text": "count the lines of code", "variants": 2, "chats": 3, "times": 5,
+            "messages": []
+        }))
+        .unwrap(),
+    );
+    let input: Value = serde_json::from_str(&super::topics::numbered(&context).unwrap()).unwrap();
+    assert_eq!(input["similar_instructions"][0]["n"], 1);
+    assert_eq!(input["chats"][1]["n"], 2);
+    let skills = input["mash_skills"].as_array().unwrap();
+    assert!(skills.iter().any(|skill| skill["name"] == "/mash:handoff"));
+    assert!(
+        skills
+            .iter()
+            .all(|skill| skill["description"].as_str().unwrap().len() <= 200)
+    );
 }
