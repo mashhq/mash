@@ -16,8 +16,8 @@ import ReflectionSuggestion from "./ReflectionSuggestion.svelte";
 import ReflectionTopics from "./ReflectionTopics.svelte";
 import ReflectionWrite from "./ReflectionWrite.svelte";
 
-// "Your month" as it is drawn: the period, the written part or the way to
-// write it, and the facts Mash counts. Without the Insights runtime only the
+// "Your month" as it is drawn: the period, the written part or how its
+// writing stands, and the facts Mash counts. Without the Insights runtime only the
 // facts SQL can count are shown, with how to install it. On a phone the
 // sections are one column, in reading order; wider, the suggestions sit
 // beside the facts.
@@ -28,11 +28,10 @@ let {
   facts = null,
   runtimeMissing = "",
   mashy,
-  generating = false,
-  failure = "",
+  refused = "",
   refreshing = false,
   onperiod,
-  ongenerate,
+  onwrite,
   onrefresh,
 }: {
   period: Period;
@@ -42,12 +41,13 @@ let {
   facts?: Facts | null;
   /** Why there is no reflection: the server's word that the runtime is missing. */
   runtimeMissing?: string;
+  /** Whether Mashy is set up and on. */
   mashy: boolean;
-  generating?: boolean;
-  failure?: string;
+  /** Why the server would not start writing, when it would not. */
+  refused?: string;
   refreshing?: boolean;
   onperiod: (period: Period) => void;
-  ongenerate: () => void;
+  onwrite: () => void;
   onrefresh: () => void;
 } = $props();
 const writeup = $derived(reflection?.writeup ?? null);
@@ -70,7 +70,7 @@ const topics = $derived(reflection && writeup ? topicsOf(reflection.context, wri
         <section class="card hero" style:order="1" aria-labelledby="reflection-headline"><h2 id="reflection-headline">{writeup.headline}</h2><p>{writeup.summary}</p></section>
       {/if}
       {#if reflection && (reflection.state !== "current" || !writeup)}
-        <div style:order="2"><ReflectionWrite {period} {mashy} stale={reflection.state === "stale"} {generating} {failure} {ongenerate} /></div>
+        <div style:order="2"><ReflectionWrite {period} {mashy} stale={reflection.state === "stale"} chats={reflection.context.read.chats} writing={reflection.writing} {refused} {onwrite} /></div>
       {/if}
       {#if shown}
         <div style:order="3"><ReflectionNumbers facts={shown} /></div>

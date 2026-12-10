@@ -1,9 +1,8 @@
 <script lang="ts">
 import { createQuery, useQueryClient } from "@tanstack/svelte-query";
-import { onDestroy } from "svelte";
-import { MashError } from "../lib/api";
+import { MashError, type Reflection } from "../lib/api";
 import { assistantOptions } from "../lib/assistant";
-import { generateReflection, reflectionOptions } from "../lib/reflection";
+import { reflectionOptions, writeReflection, writesItself } from "../lib/reflection";
 import { factsOptions } from "../lib/reflectionFacts";
 import { defaultPeriod, type Period, periodChoices, readerTimeZone } from "../lib/reflectionPeriod";
 import QueryError from "./QueryError.svelte";
@@ -11,8 +10,10 @@ import ReflectionView from "./ReflectionView.svelte";
 import Skeleton from "./Skeleton.svelte";
 
 // "Your month", the front page of Insights: reads the period's reflection,
-// and asks Mashy to write it when the reader says so. The facts are read
-// fresh each time; the written part is the one Mash kept, while it matches.
+// and when nothing is written yet and Mashy is set up, has Mashy write it
+// without being asked, reading the month again until the writing ends. The
+// facts are read fresh each time; the written part is the one Mash kept,
+// while it matches.
 const client = useQueryClient();
 const choices = periodChoices(Date.now(), readerTimeZone());
 let period = $state<Period>(defaultPeriod(choices));
@@ -26,35 +27,26 @@ const runtimeMissing = $derived(
     : "",
 );
 const facts = createQuery(() => factsOptions(period, runtimeMissing !== ""));
-let generating = $state(false);
-let failure = $state("");
-let controller: AbortController | null = null;
-onDestroy(() => controller?.abort());
+const mashy = $derived(assistant.data?.enabled === true);
+let refused = $state("");
 
-function choose(next: Period): void {
-  controller?.abort();
-  generating = false;
-  failure = "";
-  period = next;
-}
-async function generate(): Promise<void> {
-  const asked = period;
-  controller?.abort();
-  controller = new AbortController();
-  generating = true;
-  failure = "";
+/** Ask for the month to be written, and show at once that it is. */
+async function write(asked: Period): Promise<void> {
+  refused = "";
+  const key = reflectionOptions(asked).queryKey;
   try {
-    await generateReflection(asked, controller.signal);
-    await client.invalidateQueries({ queryKey: reflectionOptions(asked).queryKey });
+    const writing = await writeReflection(asked);
+    client.setQueryData<Reflection>(key, (old) => (old ? { ...old, writing } : old));
+    await client.invalidateQueries({ queryKey: key });
   } catch (error) {
-    if (!controller.signal.aborted)
-      failure = error instanceof Error ? error.message : "Mashy could not write the reflection.";
-  } finally {
-    if (asked === period) generating = false;
+    if (asked === period)
+      refused = error instanceof Error ? error.message : "Mashy could not start.";
   }
 }
+$effect(() => {
+  if (reflection.data && writesItself(period, reflection.data, mashy)) void write(period);
+});
 function refresh(): void {
-  failure = "";
   void (runtimeMissing ? facts.refetch() : reflection.refetch());
 }
 </script>
@@ -68,12 +60,14 @@ function refresh(): void {
     reflection={reflection.data ?? null}
     facts={facts.data ?? null}
     {runtimeMissing}
-    mashy={assistant.data?.enabled === true}
-    {generating}
-    {failure}
+    {mashy}
+    {refused}
     refreshing={reflection.isFetching || facts.isFetching}
-    onperiod={choose}
-    ongenerate={() => void generate()}
+    onperiod={(next) => {
+      refused = "";
+      period = next;
+    }}
+    onwrite={() => void write(period)}
     onrefresh={refresh}
   />
   {#if runtimeMissing}<QueryError title="Could not count this month" query={facts} />{/if}

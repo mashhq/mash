@@ -23,19 +23,21 @@ export const reflectionCurrent = parseReflection({
   stale_reason: null,
   saved_at: wirePeriod.end,
 });
-export const reflectionByMashy = parseReflection({
-  context,
-  writeup: reflectionWriteup(wirePeriod, "mashy"),
-  writeup_state: "current",
-  stale_reason: null,
-  saved_at: wirePeriod.end,
-});
 export const reflectionNone = parseReflection({
   context,
   writeup: null,
   writeup_state: "none",
   stale_reason: null,
   saved_at: null,
+});
+/** The month in progress, being written by Mashy. */
+export const reflectionWriting = parseReflection({
+  context,
+  writeup: null,
+  writeup_state: "none",
+  stale_reason: null,
+  saved_at: null,
+  writing: { state: "writing", started_at: wirePeriod.end },
 });
 export const reflectionStale = parseReflection({
   context,

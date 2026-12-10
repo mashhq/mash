@@ -22,7 +22,14 @@ export interface Share {
 /** Building a month's context reads its chats in the runtime, which takes a while. */
 const READ_TIMEOUT_MS = 120_000;
 
-/** The reflection for a period, as the server has it now. */
+/** How often to read a month again while Mashy writes it: soon, then less often. */
+export function pollEvery(writing: Reflection["writing"], now: number): number | false {
+  if (writing?.state !== "writing") return false;
+  const elapsed = now - Date.parse(writing.started_at);
+  return elapsed < 20_000 ? 2_000 : elapsed < 120_000 ? 5_000 : 15_000;
+}
+
+/** The reflection for a period, as the server has it now, read again while it is written. */
 export const reflectionOptions = (period: Period) => ({
   queryKey: ["insights", "reflection", period.start, period.end, period.timeZone],
   queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Reflection> =>
@@ -35,15 +42,41 @@ export const reflectionOptions = (period: Period) => ({
       ),
     ),
   retry: false,
+  refetchInterval: (query: { state: { data: Reflection | undefined } }) =>
+    pollEvery(query.state.data?.writing ?? null, Date.now()),
 });
 
-/** Asks Mashy to write the period's reflection, once; the page then reads it again. */
-export async function generateReflection(period: Period, signal: AbortSignal): Promise<void> {
-  await insightRequest("reflection/generate", signal, {
+const asked = new Set<string>();
+const periodKey = (period: Period): string => `${period.start}|${period.end}|${period.timeZone}`;
+
+/**
+ * Whether the page should have Mashy write the month without being asked:
+ * nothing is written, the month has chats, Mashy is set up, no writing is
+ * under way or has failed, and this page has not asked for it already.
+ */
+export function writesItself(period: Period, reflection: Reflection, mashy: boolean): boolean {
+  return (
+    reflection.state === "none" &&
+    reflection.context.read.chats > 0 &&
+    mashy &&
+    reflection.writing === null &&
+    !asked.has(periodKey(period))
+  );
+}
+
+/**
+ * Asks the server to have Mashy write the month. The page asks once for a
+ * month by itself; the reader may ask again after a failure or for a month
+ * whose history changed. The server writes a month once at a time, and
+ * answers at once with how the writing stands.
+ */
+export async function writeReflection(period: Period): Promise<NonNullable<Reflection["writing"]>> {
+  asked.add(periodKey(period));
+  return (await insightRequest("reflection/generate", new AbortController().signal, {
     start: period.start,
     end: period.end,
     tz: period.timeZone,
-  });
+  })) as NonNullable<Reflection["writing"]>;
 }
 
 /** The context's chat a reference names, for its machine and title. */

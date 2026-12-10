@@ -408,6 +408,8 @@ export interface Reflection {
   readonly state: Wire["WriteupState"];
   readonly staleReason: Wire["StaleReason"] | null;
   readonly savedAt: string | null;
+  /** Mashy writing the month, or its last failure; null when neither. */
+  readonly writing: Wire["ReflectionWriting"] | null;
 }
 export function parseReflection(body: Answer<"/api/insights/reflection">): Reflection {
   if (body.context.format_version !== 1)
@@ -421,5 +423,6 @@ export function parseReflection(body: Answer<"/api/insights/reflection">): Refle
     state: body.writeup_state,
     staleReason: body.stale_reason ?? null,
     savedAt: body.saved_at ?? null,
+    writing: body.writing ?? null,
   };
 }

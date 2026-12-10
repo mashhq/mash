@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultPeriod, periodChoices, reflectCommand } from "./reflectionPeriod";
+import { defaultPeriod, periodChoices } from "./reflectionPeriod";
 
 describe("periodChoices", () => {
   it("offers this month so far, then finished months, opening on the last complete one", () => {
@@ -18,7 +18,6 @@ describe("periodChoices", () => {
       end: "2026-12-01T00:00:00.000Z",
       short: "November",
     });
-    expect(reflectCommand(november)).toBe("/mash:reflect November 2026");
   });
 
   it("counts months from midnight in the reader's zone, across daylight saving", () => {

@@ -135,8 +135,8 @@ describe("actions and links", () => {
   });
 
   it("puts the whole prompt in each app's link", () => {
-    const links = promptLinks("/mash:reflect November 2026");
+    const links = promptLinks("/mash:save-memory November 2026");
     expect(links.map((link) => link.app)).toEqual(["Claude Code", "Codex"]);
-    for (const link of links) expect(link.url).toContain("%2Fmash%3Areflect%20November%202026");
+    for (const link of links) expect(link.url).toContain("%2Fmash%3Asave-memory%20November%202026");
   });
 });

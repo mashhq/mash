@@ -106,19 +106,13 @@ function topic(name: string, description: string, ids: readonly string[]): Wire[
   return { name, description, chats: ids.map(ref), share: ids.length / own.length };
 }
 
-export function reflectionWriteup(
-  period: DemoPeriod,
-  by: "agent" | "mashy" = "agent",
-): Wire["Writeup"] {
+export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
   return {
     kind: "reflection",
     format_version: 1,
     period,
     source_revision: "demo-1",
-    generated_by:
-      by === "agent"
-        ? { via: "agent", agent: "claude-code", model: null }
-        : { via: "mashy", agent: null, model: "demo-model" },
+    generated_by: { via: "mashy", agent: null, model: "demo-model" },
     generated_at: period.end,
     headline: "Moving billing to safer ground and sign-in to short-lived tokens",
     summary:
@@ -227,7 +221,7 @@ export function reflectionDemo(
   period: DemoPeriod,
   now: number,
 ): Answer<"/api/insights/reflection"> {
-  // The month in progress has not been written yet; finished months have.
+  // Finished months are written; Mashy is writing the month in progress.
   const written = Date.parse(period.end) <= now;
   return {
     context: reflectionContext(period),
@@ -235,5 +229,8 @@ export function reflectionDemo(
     writeup_state: written ? "current" : "none",
     stale_reason: null,
     saved_at: written ? period.end : null,
+    writing: written
+      ? null
+      : { state: "writing", started_at: new Date(now - 40_000).toISOString() },
   };
 }
