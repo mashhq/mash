@@ -167,9 +167,9 @@ a month changed since it last read it. Building the index holds writes for a
 few seconds on a large history. Until the service is upgraded, Your month
 reads the whole month each time, as before.
 
-Keep PostgreSQL major-version upgrades separate from a Mash binary update.
-Back up its persistent volume and follow PostgreSQL's supported migration
-procedure for the chosen versions.
+A release can also pin a newer PostgreSQL major version, whose data
+directory the earlier one cannot share:
+[PostgreSQL major upgrades](#postgresql-major-upgrades).
 
 The service needs PostgreSQL 19 and no extension. The Compose stack pins a
 tested PostgreSQL image by digest. Mash 0.4 used TimescaleDB as well, and
@@ -217,14 +217,148 @@ credentials and history. It keeps the service's runtime too: a service in
 containers stays in containers, and one without stays without. For a service
 without containers, the same start downloads any newer PostgreSQL or Qdrant
 build the release pins and rebuilds an installed
-[Insights runtime](insights.md#install-the-runtime) for the release. Mash
-refuses to start a history database with a PostgreSQL of another major
-version, changes nothing, and says to export with the release that created it
-and import with the new one.
+[Insights runtime](insights.md#install-the-runtime) for the release. When
+the release pins a newer PostgreSQL major version, that start also
+[upgrades the history database](#postgresql-major-upgrades) in place.
 
 Preserve the Mash state volume, which holds enrollment and administrative
 state. Restore PostgreSQL and service state consistently when recovering
 the whole deployment.
+
+### PostgreSQL major upgrades
+
+A data directory written by one PostgreSQL major version, such as 19, cannot
+be opened by the next. A service without containers is upgraded in place by
+the first `mash services start` of the release that pins the new version. A
+service in containers moves with a database backup.
+
+#### A service without containers
+
+Install the new release and start the service, as for any upgrade:
+
+```sh
+mash services start
+```
+
+Step 3 of the start, `Upgraded the history database` once done, does the
+following, and stops with nothing changed at the first check that fails:
+
+1. Starts the history database with the earlier PostgreSQL, which the
+   previous release downloaded and which stays in
+   `~/.mash/service/native/programs` until the upgrade succeeds, and counts
+   its chats, messages and saved memories.
+2. Checks free space on the disk that holds `~/.mash/service/native`: room
+   for a backup as large as the database (the backup is usually smaller),
+   plus about 540 MB for the upgraded database's own files. If there is too
+   little, it says how much it needs and how much is free.
+3. Backs up the whole history database with `pg_dump` to
+   `~/.mash/service/native/upgrades/TIME/history.dump` and checks that the
+   new PostgreSQL can read it.
+4. Runs `pg_upgrade --link` with both versions. Links let the upgraded
+   database share the earlier one's data files instead of copying them, so
+   this takes seconds and little space.
+5. Moves the upgraded database into place and the earlier one aside, to
+   `~/.mash/service/native/data/postgres.old-MAJOR-TIME`; starts the upgraded
+   one and checks that it holds the same chats, messages, saved memories and
+   schema; then starts the service.
+6. Writes `receipt.json` beside the backup and prints where both are.
+
+The earlier directory shares its data files with the upgraded database, so
+it must never be started again. Mash refuses to start it, even when it is
+moved back into place, and `pg_upgrade` has renamed its control file so that
+PostgreSQL alone does not start it either. Removing it frees little space.
+Once searches and `mash status` look right, remove it with the command the
+start printed, for example:
+
+```sh
+rm -rf ~/.mash/service/native/data/postgres.old-19-20271210T090000Z
+```
+
+Keep the backup until you are satisfied, then remove its directory under
+`~/.mash/service/native/upgrades`.
+
+If the start is interrupted, run `mash services start` again; it reads its
+progress from `~/.mash/service/native/upgrade.json`. Until the upgraded
+database has been moved into place, the earlier one is left as it was and
+the upgrade starts again, reusing a backup that still matches. Once the move
+has begun, the upgraded database may already have run, which changes files
+the earlier one shares, so the start only goes forward: it completes the
+move and the checks.
+
+The upgrade needs the earlier PostgreSQL programs. If they are gone, for
+example after `mash uninstall`, the start changes nothing and says to move
+history with a [portable backup](backup.md#make-a-portable-backup) instead:
+export with the release that created the database, move
+`~/.mash/service/native/data/postgres` aside, start the service with the new
+release and import.
+
+#### Restore the upgrade's backup
+
+The backup is an ordinary `pg_dump` archive of the whole history database,
+which the new release's PostgreSQL restores. Use it when the upgrade's checks
+fail, or to return to the history as it was before the upgrade. This replaces
+the history database's contents; keep the moved directories until the
+restored service works.
+
+1. Stop the service and move the current database aside. Never start the
+   `postgres.old-*` directory.
+
+   ```sh
+   mash services stop
+   mv ~/.mash/service/native/data/postgres ~/.mash/service/native/data/postgres.replaced
+   ```
+
+2. Start the service, which creates a new, empty history database.
+
+   ```sh
+   mash services start
+   ```
+
+3. Restore the backup into it with the release's own `pg_restore`, using the
+   port and password in `~/.mash/service/.env`. Replace the backup's path and
+   the PostgreSQL directory with yours.
+
+   ```sh
+   env PGPASSWORD="$(sed -n 's/^MASH_POSTGRES_PASSWORD=//p' ~/.mash/service/.env)" \
+     ~/.mash/service/native/programs/postgresql-19.0.0/bin/pg_restore \
+     --host=127.0.0.1 \
+     --port="$(sed -n 's/^MASH_POSTGRES_PORT=//p' ~/.mash/service/.env)" \
+     --username=mash --dbname=mash --clean --if-exists --single-transaction \
+     --exit-on-error ~/.mash/service/native/upgrades/TIME/history.dump
+   ```
+
+4. Restart the service and check.
+
+   ```sh
+   mash services stop
+   mash services start
+   mash status
+   mash list-chats --limit 5
+   ```
+
+#### A service in containers
+
+Mash does not upgrade a container service's database across major versions.
+The PostgreSQL image keeps each major version's data in its own directory of
+the history volume, so a stack that pins a newer major starts a new, empty
+database beside the earlier one and leaves the earlier one untouched. Move
+history across with a database backup:
+
+1. Before installing the release, with the current stack running, make a
+   database backup by the
+   [Compose backup procedure](../deployment/compose/README.md#back-up-and-restore-postgresql)
+   and keep the dump outside the stack's directory.
+2. Install the release and start the stack. It starts with an empty history
+   database.
+3. Stop the `mash` service, restore the dump into the `mash` database with
+   `pg_restore --clean --if-exists --single-transaction --exit-on-error`
+   through `docker compose exec -T postgres`, and start `mash` again.
+
+A [portable backup](backup.md#make-a-portable-backup) of each machine works
+too, imported into the new service before its first index. Mash has no
+two-image `pg_upgrade` for containers: it would need a container with both
+PostgreSQL versions, which the official images do not provide, and the
+backup is needed either way.
 
 ## Make a portable backup
 

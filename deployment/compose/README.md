@@ -210,7 +210,11 @@ For Mash upgrades, back up PostgreSQL and the Mash state volume, replace the
 binary with the intended Linux build, then run
 `docker compose -f compose.yaml -f compose.build.yaml up --build --wait`.
 An installation from a release upgrades with `./install.sh` instead.
-Keep database major-version upgrades as a separate, planned operation.
+Keep database major-version upgrades as a separate, planned operation:
+back up with `pg_dump` before installing a release whose image pins a newer
+PostgreSQL major version, which starts an empty database beside the earlier
+one, and restore into it
+([PostgreSQL major upgrades](../../docs/upgrades.md#a-service-in-containers)).
 
 The database image is pinned by digest, and a Mash release may move the pin
 to a later PostgreSQL 19 minor release, which opens the same volume. Record
