@@ -12,7 +12,9 @@
 #   verdict       what the queue does with a queued pull request: `merge` (the
 #                 default), `reject` (remove it, with a failed check), or
 #                 `own-check` (a required check fails on the pull request
-#                 itself, so it is never queued)
+#                 itself, so it is never queued), `invalid` (remove it as an
+#                 invalid merge commit until it has been closed and reopened)
+#                 or `invalid-always` (whatever is done)
 #   no-queue      when present, queueing fails as it does without a queue
 #   keep-branch   when present, a merged branch is left on the remote
 set -euo pipefail
@@ -81,8 +83,12 @@ case "$area $action" in
         printf '%s\n' "$title" > "$state/prs/$pr/title"
         printf '%s\n' "$body" > "$state/prs/$pr/body"
         echo "$address/pull/$pr" ;;
-    # A pull request's id is its number here.
-    'pr view') echo "$subject" ;;
+    # A pull request's id is its number here, and its address names it.
+    'pr view') if [[ $* == *url* ]]; then echo "$address/pull/$subject"; else echo "$subject"; fi ;;
+    'pr close') echo closed > "$state/prs/$subject/status" ;;
+    'pr reopen')
+        echo open > "$state/prs/$subject/status"
+        touch "$state/prs/$subject/reopened" ;;
     'api graphql')
         removed=$(field "$number" removed)
         verdict=$(cat "$state/verdict" 2> /dev/null || echo merge)
@@ -92,18 +98,28 @@ case "$area $action" in
             git -C "$remote" rev-parse "refs/heads/$(field "$number" branch)" > "$state/prs/$number/head"
             echo 0 > "$state/prs/$number/looks"
             touch "$state/prs/$number/queued"
+            # Each entry is later than every earlier removal, as on GitHub.
+            entries=$(($(cat "$state/entries" 2> /dev/null || echo 0) + 1))
+            echo "$entries" > "$state/entries"
+            printf '2030-01-01T%02d:00:00Z\n' "$entries" > "$state/prs/$number/added"
             echo QUEUED
         elif [[ $(field "$number" status) == merged ]]; then
             row MERGED "$(field "$number" merged)" - - - - - - - - -
         elif [[ -e $state/prs/$number/queued ]]; then
             looks=$(($(field "$number" looks) + 1))
             echo "$looks" > "$state/prs/$number/looks"
+            added=$(field "$number" added)
+            invalid=no
+            [[ $verdict != invalid-always && ( $verdict != invalid || -e $state/prs/$number/reopened ) ]] || invalid=yes
             if [[ $looks -lt 2 ]]; then
-                row OPEN - AWAITING_CHECKS 1 "$(field "$number" head)" - - 2030-01-01T00:00:00Z "${removed:--}" - -
-            elif [[ $verdict == reject ]]; then
+                row OPEN - AWAITING_CHECKS 1 "$(field "$number" head)" - - "$added" "${removed:--}" - -
+            elif [[ $verdict == reject || $invalid == yes ]]; then
                 rm "$state/prs/$number/queued"
-                echo 2030-01-01T00:10:00Z > "$state/prs/$number/removed"
-                row OPEN - - - - - - 2030-01-01T00:00:00Z 2030-01-01T00:10:00Z "$(field "$number" head)" FAILED_CHECKS
+                removed=${added/:00:00Z/:30:00Z}
+                echo "$removed" > "$state/prs/$number/removed"
+                why=FAILED_CHECKS
+                [[ $invalid == no ]] || why=invalid_merge_commit
+                row OPEN - - - - - - "$added" "$removed" "$(field "$number" head)" "$why"
             else
                 merge "$number"
                 row MERGED "$(field "$number" merged)" - - - - - - - - -

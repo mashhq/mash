@@ -149,6 +149,33 @@ worktree done kept > "$scratch/output" 2>&1 || fail 'done kept'
 ! git -C "$scratch/remote.git" show-ref --verify --quiet refs/heads/work/kept || fail 'done leaves the merged branch on the remote'
 rm "$FAKE_QUEUE/keep-branch"
 
+# GitHub refuses to build the queue's commit for a pull request queued again
+# on the same base after a failed attempt; closing and reopening it clears
+# that, and land does it by itself.
+echo invalid > "$FAKE_QUEUE/verdict"
+tree=$(worktree new gamma 2> /dev/null)
+printf 'gamma\n' > "$tree/gamma.md"
+git -C "$tree" add gamma.md
+git -C "$tree" commit -qm gamma
+worktree land gamma --wait > "$scratch/output" 2>&1 || fail 'land --wait through an invalid merge commit'
+grep -q 'invalid merge commit' "$scratch/output" || fail 'land does not say why it reopened the pull request'
+grep -q 'Closing and reopening it, then queueing it again (1 of 2)' "$scratch/output" || fail 'land does not reopen the pull request'
+grep -q 'is merged' "$scratch/output" || fail 'the reopened pull request is not followed to its merge'
+git -C "$scratch/remote.git" cat-file -e main:gamma.md || fail 'the reopened pull request did not reach main'
+worktree done gamma > /dev/null 2>&1 || fail 'done gamma'
+# Twice is the limit; then land names the way out.
+echo invalid-always > "$FAKE_QUEUE/verdict"
+tree=$(worktree new delta 2> /dev/null)
+printf 'delta\n' > "$tree/delta.md"
+git -C "$tree" add delta.md
+git -C "$tree" commit -qm delta
+before=$(remote_main)
+refused 'land --wait when reopening does not help' 'new pull request for the same branch' worktree land delta --wait
+[[ $(grep -c 'Closing and reopening it' "$scratch/output") == 2 ]] || fail 'land reopens the pull request other than twice'
+[[ $(remote_main) == "$before" ]] || fail 'an invalid merge commit reached main'
+worktree done delta --force > /dev/null 2>&1 || fail 'done delta --force'
+echo merge > "$FAKE_QUEUE/verdict"
+
 # Without a queue GitHub refuses, and land names the emergency path, which
 # pushes the checked commit straight to main as a fast-forward.
 touch "$FAKE_QUEUE/no-queue"

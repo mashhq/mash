@@ -14,7 +14,10 @@
 # on the result, and moves main to that exact commit when they pass; main is
 # untouched when they fail. `wait` exits 0 once the pull request is merged and
 # 1 when it left the queue, was closed, or its own checks failed, after
-# printing the failing checks with their addresses.
+# printing the failing checks with their addresses. When GitHub removes it as
+# an "invalid merge commit", which it does to a pull request queued again on
+# the same base after a failed attempt, `wait` closes and reopens it and
+# queues it again, twice at most, before giving up with the way out.
 #
 # Run it inside the repository. MASH_GH names another `gh`, MASH_ARTIFACT_REPO
 # another repository (OWNER/NAME), MASH_QUEUE_POLL the seconds between looks
@@ -110,7 +113,7 @@ report_failed_checks() {
 # already known, when a pull request is queued again after a repair.
 command_wait() {
     [[ $# -ge 1 && $# -le 2 && $1 =~ ^[0-9]+$ ]] || usage
-    local number=$1 since=${2:-} started=$SECONDS deadline=$((SECONDS + patience)) last='' unqueued=0 unread=0 queued_commit=-
+    local number=$1 since=${2:-} started=$SECONDS deadline=$((SECONDS + patience)) last='' unqueued=0 unread=0 queued_commit=- requeued=0
     local line state merged queue position queue_commit _ failed added removed removed_commit reason note
     while :; do
         (( SECONDS < deadline )) || die "pull request #$number has not merged after ${patience}s; follow it with: tools/merge-queue.sh wait $number"
@@ -135,7 +138,17 @@ command_wait() {
             unqueued=0
         # ISO 8601 times in one zone compare as text.
         elif [[ $removed != - && $removed > $since && ( $added == - || ! $removed < $added ) ]]; then
+            if [[ ${reason,,} == invalid_merge_commit && $requeued -lt 2 ]]; then
+                requeued=$((requeued + 1))
+                requeue "$number" "$requeued"
+                since=$removed queued_commit=- unqueued=0 last=''
+                continue
+            fi
             say "Pull request #$number was removed from the merge queue: ${reason//_/ }. main is unchanged."
+            if [[ ${reason,,} == invalid_merge_commit ]]; then
+                say "Reopening it did not help. A new pull request for the same branch does: gh pr close $number, then land again (or: tools/merge-queue.sh submit BRANCH --wait)."
+                return 1
+            fi
             [[ $queued_commit != - ]] || queued_commit=$removed_commit
             report_failed_checks "$queued_commit"
             say 'Fix it on the branch, then land again.'
@@ -156,6 +169,24 @@ command_wait() {
         last=$note
         sleep "$poll"
     done
+}
+
+# GitHub answers "invalid merge commit" when a pull request is queued again
+# on the same base soon after the queue removed it for failed checks: it
+# fails to build the queue's commit at once, however often it is queued, even
+# with a new head commit. Closing and reopening the pull request clears it
+# (as does a rebase onto a main that has moved). Neither touches the branch,
+# pushes or goes past the queue, so `wait` does it by itself, twice at most.
+requeue() {
+    local number=$1 attempt=$2 name url
+    name=$(repository)
+    say "Pull request #$number was removed from the merge queue: invalid merge commit, GitHub's answer to a pull request queued again on the same base after a failed attempt."
+    say "Closing and reopening it, then queueing it again ($attempt of 2)."
+    url=$("$gh" pr view "$number" --repo "$name" --json url --jq .url) || die "could not read pull request #$number"
+    "$gh" pr close "$number" --repo "$name" > /dev/null &&
+        "$gh" pr reopen "$number" --repo "$name" > /dev/null ||
+        die "could not close and reopen pull request #$number; do it on its page ($url), then: tools/merge-queue.sh submit BRANCH --wait"
+    enter "$number" "$url"
 }
 
 # Put a pull request in the queue. GitHub accepts it only once the required
