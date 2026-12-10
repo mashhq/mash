@@ -1,5 +1,6 @@
 <script lang="ts">
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
+import type { Snippet } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
 import { agents } from "../lib/agents";
 import { isAgent } from "../lib/api";
@@ -8,12 +9,20 @@ import { type Facts, percent } from "../lib/reflectionFacts";
 
 // What the month went to. Topics are named by the writer and counted by Mash
 // as their share of the month's chats; before anything is written, the
-// repositories stand in. Agents and machines are a fold below.
+// repositories stand in. The month's pictures, when there are any, follow
+// the list. Agents and machines are a fold below.
 let {
   topics,
   facts,
   breakdown = false,
-}: { topics: readonly Topic[] | null; facts: Facts; breakdown?: boolean } = $props();
+  children,
+}: {
+  topics: readonly Topic[] | null;
+  facts: Facts;
+  breakdown?: boolean;
+  /** The timeline and map of the month, under the list. */
+  children?: Snippet;
+} = $props();
 let open = $state(false);
 $effect(() => {
   open = breakdown;
@@ -48,6 +57,7 @@ const agentName = (name: string): string => (isAgent(name) ? agents[name].name :
     </div>
   {/each}
   {#if !named && rows.length}<p class="note">By repository. Topics appear once the month is written.</p>{/if}
+  {@render children?.()}
   {#if facts.agents.length || facts.machines.length}<button class="toggle" type="button" aria-expanded={open} onclick={() => (open = !open)}>By agent and machine<Icon icon={CaretRightIcon} size={14} /></button>{/if}
   {#if open && (facts.agents.length || facts.machines.length)}
     <div class="split">

@@ -22,6 +22,7 @@ const { Story } = defineMeta({
     choices: reflectionChoices,
     reflection: reflectionCurrent,
     mashy: false,
+    lazyCharts: false,
     onperiod: noop,
     onwrite: noop,
     onrefresh: noop,

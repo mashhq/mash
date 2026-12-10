@@ -2,6 +2,7 @@
 // the same parser the dashboard reads `mash dash` with. Made up throughout.
 import { reflectionContext, reflectionWriteup } from "../demo/reflection";
 import { parseReflection } from "../lib/api";
+import { monthSources } from "../lib/reflectionCharts";
 import type { Facts } from "../lib/reflectionFacts";
 import { defaultPeriod, periodChoices } from "../lib/reflectionPeriod";
 
@@ -74,3 +75,12 @@ export const reflectionSqlFacts: Facts = {
 /** The runtime's absence as the server words it. */
 export const runtimeMissingMessage =
   "The Mash server has no Insights runtime running, so it cannot read this month's chats.";
+
+/** The machines the month's charts cover: those its reflection read. */
+export const reflectionSources = monthSources(context);
+/** The writeup's topics in the order the page lists them, which colours the map. */
+export const reflectionMapTopics = [...written.topics].sort(
+  (a, b) => (b.share ?? -1) - (a.share ?? -1),
+);
+/** A machine with no history, for a chart's empty state. */
+export const emptySources = [{ id: "demo-nowhere", node: "nowhere" }];

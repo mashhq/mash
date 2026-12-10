@@ -3,12 +3,15 @@
 // a message of the demo's history, word for word, as Mash requires.
 //
 import { projectLabel } from "../lib/browse";
+import { periodChoices, readerTimeZone } from "../lib/reflectionPeriod";
 import type { Answer, Wire } from "../lib/routes";
-import { chats, localMachine } from "./history";
+import { chats } from "./history";
 
-const source = "demo";
 const own = chats.filter((chat) => !chat.subagent);
-const ref = (chat_id: string) => ({ source_id: source, chat_id });
+/** Each machine is a source of its own, as the other Insights demos have it. */
+const sourceOf = (chat_id: string): string =>
+  `demo-${chats.find((chat) => chat.id === chat_id)?.machine ?? "laptop"}`;
+const ref = (chat_id: string) => ({ source_id: sourceOf(chat_id), chat_id });
 const quote = (chat_id: string, position: number, text: string) => ({
   ...ref(chat_id),
   message_id: `${chat_id}-${position}`,
@@ -30,14 +33,47 @@ function tally(key: (chat: (typeof own)[number]) => string) {
     .map(([name, entry]) => ({ key: name, ...entry, share: entry.prompts / totalPrompts }))
     .sort((left, right) => right.share - left.share || left.key.localeCompare(right.key));
 }
-const source_ = {
-  id: source,
-  node: localMachine,
+const sources = [...new Set(own.map((chat) => chat.machine))].map((node) => ({
+  id: `demo-${node}`,
+  node,
   revision: 1,
   record_revision: "demo-1",
   schema_version: 62,
   coverage: "complete" as const,
-};
+}));
+
+const DAY = 86_400_000;
+/**
+ * The month a selection names, when it is one "Your month" offers. The demo's
+ * reflection holds all of its chats in whichever month is shown, so the
+ * month's charts find them there too.
+ */
+export function demoMonth(
+  start: string | number | null | undefined,
+  end: string | number | null | undefined,
+  now: number,
+): { readonly start: number; readonly end: number } | null {
+  if (start == null || end == null) return null;
+  const [from, to] = [new Date(start).getTime(), new Date(end).getTime()];
+  return periodChoices(now, readerTimeZone()).some(
+    (period) => Date.parse(period.start) === from && Date.parse(period.end) === to,
+  )
+    ? { start: from, end: to }
+    : null;
+}
+/**
+ * When a demo chat happened: its age back from now, or, within a month the
+ * reflection shows, the same order spread across the part of it that has passed.
+ */
+export function demoDate(
+  chat: { readonly daysAgo: number },
+  now: number,
+  month: { readonly start: number; readonly end: number } | null,
+): number {
+  if (!month) return now - chat.daysAgo * DAY;
+  const span = Math.max(0, Math.min(month.end, now) - month.start);
+  return month.start + Math.max(0, 1 - chat.daysAgo / 45) * span;
+}
 
 export function reflectionContext(period: DemoPeriod): Wire["Context"] {
   return {
@@ -51,7 +87,7 @@ export function reflectionContext(period: DemoPeriod): Wire["Context"] {
       chats_listed: own.length,
       messages_read: 812,
       sample_messages: 0,
-      sources: [source_],
+      sources,
       subagent_chats_excluded: chats.length - own.length,
       undated_messages: 0,
       warnings: [],
@@ -100,6 +136,25 @@ export function reflectionContext(period: DemoPeriod): Wire["Context"] {
     },
     sample: [],
   };
+}
+
+/**
+ * The month's prompts by weekday (Monday is 1) and hour, made up to agree
+ * with its writeup: Tuesdays are busiest, four in the afternoon is the peak
+ * hour, and some weeknights run past midnight.
+ */
+export function demoActivity(): number[][] {
+  const days = [1, 1.35, 1.05, 1.1, 0.8, 0.25, 0.15];
+  return days
+    .flatMap((weight, index) =>
+      Array.from({ length: 24 }, (_, hour) => {
+        const work =
+          9 * Math.exp(-((hour - 15.8) ** 2) / 8) + 5 * Math.exp(-((hour - 10.5) ** 2) / 4);
+        const late = hour <= 2 && index < 5 ? 3 - hour : 0;
+        return [index + 1, hour, Math.round(work * weight + late)];
+      }),
+    )
+    .filter((row) => (row[2] ?? 0) > 0);
 }
 
 /** A topic as Mash stores it: named by the writer, its share counted by Mash. */

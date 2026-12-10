@@ -22,6 +22,13 @@ Mash measures the facts itself: how many chats it read from which agents and
 machines, your busiest weekday and hour, the repositories you worked in and
 their shares, instructions you repeated and late sessions. These are counts of
 recorded activity, not hours worked.
+Three Insights charts sit in the sections they support, for the month and the
+machines its reflection read: a weekday-by-hour heatmap of the prompts you
+typed, in the month's time zone, under **A pattern in your time**; and the
+[project timeline](themes.md#follow-a-projects-phases) and the [map of related chats](themes.md),
+coloured by Mashy's topics once the month is written, under **What you worked
+on**. They load after the text, as you scroll to them, and the timeline and
+map take as long as they do in their own tabs.
 
 [Mashy](mashy.md) writes the rest, with the model service you configured for
 it: when you open a month that has chats and nothing written, it starts

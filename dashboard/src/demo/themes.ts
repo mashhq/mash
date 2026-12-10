@@ -3,6 +3,7 @@ import { defaultThemeControls } from "../lib/themeControls";
 import { parseThemeOptions, type ThemeOptions } from "../lib/themes";
 import { chats } from "./history";
 import { projectTimelineFixture } from "./projectTimeline";
+import { demoDate, demoMonth } from "./reflection";
 import { themeChartFixture } from "./themeChart";
 import { themeCloudFixture, themeTerms } from "./themeClouds";
 
@@ -55,9 +56,10 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
   const automatic = assignment && options.topic_count === "auto";
   const counted = assignment || categories.length > 0;
   const selection = options.selection;
+  const month = demoMonth(selection.start, selection.end, now);
   const selected = chats.filter((chat) => {
     const source = `demo-${chat.machine}`;
-    const date = now - chat.daysAgo * 86_400_000;
+    const date = demoDate(chat, now, month);
     return (
       (!selection.chats ||
         selection.chats.some((ref) => ref.source_id === source && ref.chat_id === chat.id)) &&
@@ -93,7 +95,7 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
         {
           ref,
           title: chat.title,
-          timestamps: [now - chat.daysAgo * 86_400_000],
+          timestamps: [demoDate(chat, now, month)],
           weight: null,
           cluster_id: null,
           ungrouped_reason: null,

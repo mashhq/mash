@@ -124,7 +124,7 @@ test("a failed writing says why and is tried again only when asked", async ({ pa
   };
   const writes = await serve(page, { answer: (period) => month(period, "none", failed) });
   await page.goto("/#/insights");
-  await expect(page.getByRole("alert")).toContainText("needs more credits");
+  await expect(page.getByRole("alert").filter({ hasText: "needs more credits" })).toBeVisible();
   await page.waitForTimeout(500);
   expect(writes).toHaveLength(0);
   await page.getByRole("button", { name: "Try again" }).click();
