@@ -1,9 +1,11 @@
 """Kept reflection facts: served while the history's fingerprint is unchanged."""
 
 import orjson
+import pytest
 from test_reflection import PERIOD, at, november, writeup
 
 from mash.insights.__main__ import respond
+from mash.insights.errors import AnalyticsError
 from mash.insights.reflection import service
 from mash.insights.reflection.models import MessageRef, Period
 from mash.insights.reflection.writeup_models import (
@@ -284,29 +286,103 @@ def test_candidates_are_withheld_over_the_limit():
     assert (over["prompts"], over["candidates"]) == (result["prompts"], [])
 
 
-def test_scored_friction_stays_with_the_facts_of_the_same_history(tmp_path):
-    built = november()
-    result, scores = judged(built)
-    scored = service.execute(
+def scored(built, directory, scores, fingerprint: str | None = "f1"):
+    return service.execute(
         ReflectionRequest(
             operation="reflection",
             dataset=built.dataset(),
             period=PERIOD,
-            fingerprint="f1",
+            fingerprint=fingerprint,
             pushback=scores,
         ),
-        tmp_path,
+        directory,
     )
-    friction = scored.context.friction
+
+
+def test_scored_friction_stays_with_every_later_read_of_the_period(tmp_path):
+    built = november()
+    result, scores = judged(built)
+    friction = scored(built, tmp_path, scores).context.friction
     assert friction is not None
     assert friction.pushback.prompts == result["prompts"]
     hit = kept(tmp_path)
     assert hit is not None and hit.context.friction == friction
-    # Saving the writeup sends no scores: the same history keeps them.
-    saved = read(built, tmp_path, value=writeup())
+    # Saving the writeup sends no scores, and a publication on any machine
+    # moves the fingerprint between scoring and saving (the coverage of
+    # `sources` reads partial while it runs): the period's kept scores count.
+    saved = read(built, tmp_path, fingerprint="f2", value=writeup())
     assert saved.context.friction == friction
-    assert saved.context.chats == scored.context.chats
-    # Other history is measured again, without them.
-    other = read(built, tmp_path, fingerprint="f2")
-    assert other.context.friction is None
-    assert other.context.friction_unmeasured == "not_scored"
+    again = kept(tmp_path, "f2")
+    assert again is not None and again.writeup_state == "current"
+    assert again.context.friction == friction
+    other = read(built, tmp_path, fingerprint="f1")
+    assert other.context.friction == friction
+
+
+def test_scores_kept_without_a_fingerprint_survive_the_save(tmp_path):
+    """A scored read whose fingerprint was not confirmed keeps no facts copy.
+
+    The unscored copy measured before it must not be served, and saving the
+    writeup counts the kept scores: the production loss of November 2026.
+    """
+    built = november()
+    assert read(built, tmp_path).context.friction_unmeasured == "not_scored"
+    _, scores = judged(built)
+    friction = scored(built, tmp_path, scores, fingerprint=None).context.friction
+    assert friction is not None
+    assert kept(tmp_path) is None
+    saved = read(built, tmp_path, value=writeup())
+    assert (saved.writeup_state, saved.context.friction) == ("current", friction)
+    hit = kept(tmp_path)
+    assert hit is not None and hit.writeup_state == "current"
+    assert hit.context.friction == friction
+
+
+def test_a_copy_measured_before_the_scores_is_not_served(tmp_path):
+    """A read begun before scoring ended may keep its unscored copy last."""
+    built = november()
+    _, scores = judged(built)
+    scored(built, tmp_path, scores)
+    store = ReflectionStore(tmp_path)
+    copy = store.facts(None, PERIOD)
+    assert copy is not None
+    unscored = copy.context.model_copy(
+        update={"friction": None, "friction_unmeasured": "not_scored"}
+    )
+    store.save_facts(copy.model_copy(update={"context": unscored, "scores": None}))
+    assert kept(tmp_path) is None
+    assert read(built, tmp_path).context.friction is not None
+
+
+def test_new_prompts_are_left_unscored_and_old_scores_kept(tmp_path):
+    built = november()
+    result, scores = judged(built)
+    scored(built, tmp_path, scores)
+    built.say(built.chats[1], "user", "No, that is still broken", at(20, 12))
+    grown = read(built, tmp_path, "f2").context.friction
+    assert grown is not None and grown.prompts_scored == result["prompts"]
+
+
+def test_forgetting_drops_only_that_chats_scores(tmp_path):
+    from mash.insights.reports.reflections import forget
+
+    built = november()
+    _, scores = judged(built)
+    web = MessageRef(source_id="s-desk", chat_id="web", message_id="web-m1")
+    other = PromptScore(ref=web, score=0.2)
+    both = scores.model_copy(update={"scores": [*scores.scores, other]})
+    scored(built, tmp_path, both)
+    assert forget(tmp_path, {"billing"}) >= 1
+    left = ReflectionStore(tmp_path).scores(None, PERIOD)
+    assert left is not None
+    assert left.pushback.scores == [other]
+
+
+def test_damaged_scores_fail_rather_than_count_no_friction(tmp_path):
+    built = november()
+    _, scores = judged(built)
+    scored(built, tmp_path, scores)
+    (path,) = (tmp_path / "reflections").glob("*.scores.json")
+    path.write_bytes(b"{not json")
+    with pytest.raises(AnalyticsError):
+        read(built, tmp_path, fingerprint="f2")

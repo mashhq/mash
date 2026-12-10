@@ -44,6 +44,23 @@ enum Mode {
     /// `[decisions]` is configured with a bound of one prompt, and the month
     /// has more.
     TooManyPrompts,
+    /// `[decisions]` is configured, the month has two candidate prompts and
+    /// the made-up decision service scores them; the runtime keeps the
+    /// scores for every later read, as Mash Insights does.
+    Scores,
+    /// As `Scores` with no candidates, but the runtime answers the scored
+    /// read without friction, as when its scores were not kept.
+    ScoresLost,
+}
+
+/// The candidates the runtime names in `Scores`.
+fn candidates() -> Value {
+    json!([
+        {"ref":{"source_id":"s-laptop","chat_id":"billing","message_id":"billing-m3"},
+         "agent_said":"Done.","person_wrote":"No, that is still wrong"},
+        {"ref":{"source_id":"s-laptop","chat_id":"billing","message_id":"billing-m4"},
+         "agent_said":"Fixed.","person_wrote":"Ship it"}
+    ])
 }
 
 /// Chats in the month of the `LeavesChatsOut` modes: the fixture's two and
@@ -52,6 +69,7 @@ const MONTH_CHATS: usize = 20;
 
 struct Fixture {
     state: Arc<Dash>,
+    address: std::net::SocketAddr,
     _directory: tempfile::TempDir,
     task: tokio::task::JoinHandle<()>,
     model_calls: Arc<AtomicUsize>,
@@ -208,7 +226,9 @@ fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Vec<Value>>>) -> 
                     | Mode::LeavesChatsOutOnce
                     | Mode::LeavesChatsOut
                     | Mode::Judged
-                    | Mode::TooManyPrompts => written(),
+                    | Mode::TooManyPrompts
+                    | Mode::Scores
+                    | Mode::ScoresLost => written(),
                 }
             },
         ),
@@ -220,6 +240,8 @@ fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Vec<Value>>>) -> 
 fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
     let saved = Arc::new(AtomicBool::new(false));
     let refused = Arc::new(AtomicUsize::new(0));
+    // The friction the runtime counts from the scores it keeps.
+    let kept: Arc<Mutex<Option<(Value, Value)>>> = Arc::new(Mutex::new(None));
     Router::new()
         .route("/v1/analytics/source", post(|| async {
             Json(json!({
@@ -234,14 +256,25 @@ fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
                 "provenance":{"source_revision":"revision-1","sources":[],"sql":"","parameters":{},"executed_at":"now","scope":null,"excluded_undated_messages":0}
             }))
         }))
+        .route("/v1/systemone", post(|headers: axum::http::HeaderMap, Json(asked): Json<Value>| async move {
+            assert!(headers.contains_key("authorization"));
+            let wrote = asked["state"]["person_wrote"].as_str().unwrap();
+            let score = if wrote.starts_with("No,") { 0.9 } else { 0.1 };
+            Json(json!({"answers":{"person_pushes_back_on_agent":{"noul":score}},"usage":{"input_tokens":575}}))
+        }))
         .route("/v1/analytics/runtime", post(move |Json(request): Json<Value>| async move {
             let saving = !request["writeup"].is_null();
             let operation = request["operation"].clone();
             let scored = request.get("pushback").is_some();
             seen.lock().unwrap().push(request);
             if operation == "reflection_prompts" {
+                let (prompts, candidates) = match mode {
+                    Mode::Scores => (2, candidates()),
+                    Mode::ScoresLost => (0, json!([])),
+                    _ => (5, json!([])),
+                };
                 return Json(json!({"ok": true, "result": {
-                    "kind": "reflection_prompts_result", "prompts": 5, "candidates": []
+                    "kind": "reflection_prompts_result", "prompts": prompts, "candidates": candidates
                 }}));
             }
             let turned_down = match mode {
@@ -262,10 +295,26 @@ fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
                     chats.push(chat);
                 }
             }
+            let pushback = seen.lock().unwrap().last().unwrap()["pushback"].clone();
+            if matches!(mode, Mode::Scores | Mode::TooManyPrompts) && scored {
+                let friction = if pushback["skipped"].is_null() {
+                    let mut friction = answer["result"]["context"]["friction"].clone();
+                    friction["scorer"] = pushback["scorer"].clone();
+                    friction["prompts_scored"] = json!(pushback["scores"].as_array().unwrap().len());
+                    (friction, Value::Null)
+                } else {
+                    (Value::Null, json!("too_many_prompts"))
+                };
+                *kept.lock().unwrap() = Some(friction);
+            }
+            let held = kept.lock().unwrap().clone();
             if matches!(mode, Mode::Judged) {
                 answer["result"]["context"]["friction"]["scorer"] =
-                    json!(super::decisions::scorer(&judging()));
-            } else if !scored {
+                    json!(super::scoring::scorer(&judging()));
+            } else if let Some((friction, unmeasured)) = held {
+                answer["result"]["context"]["friction"] = friction;
+                answer["result"]["context"]["friction_unmeasured"] = unmeasured;
+            } else if !scored || matches!(mode, Mode::ScoresLost) {
                 answer["result"]["context"]["friction"] = Value::Null;
                 answer["result"]["context"]["friction_unmeasured"] = json!("not_scored");
             }
@@ -308,9 +357,15 @@ async fn fixture(mode: Mode, enabled: bool) -> Fixture {
         ),
     )
     .unwrap();
-    if matches!(mode, Mode::Judged | Mode::TooManyPrompts) {
-        let table = "\n[decisions]\nservice = 'typesafe'\nmodel = 'jev-latest'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmax_prompts_per_month = 1\n";
-        let text = std::fs::read_to_string(&config).unwrap() + table;
+    if matches!(
+        mode,
+        Mode::Judged | Mode::TooManyPrompts | Mode::Scores | Mode::ScoresLost
+    ) {
+        let bound = if matches!(mode, Mode::Scores) { 100 } else { 1 };
+        let table = format!(
+            "\n[decisions]\nservice = 'typesafe'\nmodel = 'jev-latest'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmax_prompts_per_month = {bound}\n"
+        );
+        let text = std::fs::read_to_string(&config).unwrap() + &table;
         std::fs::write(&config, text).unwrap();
     }
     let paths = core::Paths {
@@ -331,6 +386,7 @@ async fn fixture(mode: Mode, enabled: bool) -> Fixture {
     };
     Fixture {
         state: Arc::new(state),
+        address,
         _directory: directory,
         task,
         model_calls,
@@ -902,4 +958,57 @@ fn the_model_reads_numbered_repeats_and_the_mash_skills() {
             .iter()
             .all(|skill| skill["description"].as_str().unwrap().len() <= 200)
     );
+}
+
+#[tokio::test]
+async fn scored_friction_reaches_mashy_the_saved_writeup_and_later_reads() {
+    let fixture = fixture(Mode::Scores, true).await;
+    let endpoint = format!("http://{}/v1/systemone", fixture.address);
+    let reflection = super::decisions::TEST_ENDPOINT
+        .scope(endpoint, generate(&fixture.state, november()))
+        .await
+        .unwrap();
+    let judge = super::scoring::scorer(&judging());
+    let kept = |context: &mash_app::core::insights::reflection::Context| {
+        context
+            .friction
+            .as_ref()
+            .map(|friction| (friction.scorer.clone(), friction.prompts_scored))
+    };
+    assert!(reflection.writeup.is_some());
+    assert_eq!(kept(&reflection.context), Some((judge.clone(), 2)));
+    let runtime = fixture.runtime.lock().unwrap().clone();
+    let request = runtime
+        .iter()
+        .find(|request| request.get("pushback").is_some())
+        .unwrap();
+    let values: Vec<f64> = request["pushback"]["scores"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|score| score["score"].as_f64().unwrap())
+        .collect();
+    assert_eq!(values.len(), 2);
+    assert!(values.contains(&0.9) && values.contains(&0.1));
+    assert_eq!(request["pushback"]["input_tokens"], 1150);
+    // Mashy is given the counts, and the page reads them after the save.
+    let asked = fixture.asked.lock().unwrap()[0].to_string();
+    assert!(asked.contains(&judge));
+    let page = super::read(&fixture.state, november()).await.unwrap();
+    assert_eq!(kept(&page.context), Some((judge, 2)));
+    assert_eq!(saves(&fixture), 1);
+}
+
+#[tokio::test]
+async fn scores_the_runtime_did_not_keep_fail_the_writing_with_its_reason() {
+    let fixture = fixture(Mode::ScoresLost, true).await;
+    writing::start(fixture.state.clone(), november())
+        .await
+        .unwrap();
+    let Some(writing::Writing::Failed { reason, .. }) = ended(&fixture).await else {
+        panic!("the writing did not fail");
+    };
+    assert!(reason.contains("did not keep the decision service's friction scores"));
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(saves(&fixture), 0);
 }
