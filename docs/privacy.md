@@ -85,8 +85,10 @@ service, and `mash insights uninstall` turns it off again.
   embeddings your computer sent. It holds no database credentials and does
   not read PostgreSQL or Qdrant itself.
 - **What it keeps:** saved reports and their results, one set for each group,
-  in `~/.mash/service/native/data/insights` or the `insights` volume. Reports
-  can contain history excerpts. Uninstalling the runtime keeps them.
+  in `~/.mash/service/native/data/insights` or the `insights` volume, and for
+  each month opened in Your month its written reflection and its measured
+  facts, which include chat titles, first prompts and a sample of messages.
+  Reports can contain history excerpts. Uninstalling the runtime keeps them.
 - **What it sends:** nothing leaves the service. Analysis needs no model key
   and downloads nothing; installing it downloads Python and the analysis
   libraries, or the runtime's container image, once.

@@ -1,4 +1,4 @@
-"""Saved reflection writeups: the one copy of a reflection Mash keeps.
+"""Saved reflection writeups, and the facts they were read with.
 
 A writeup is kept beside the group's saved reports, one file per machine
 selection and period, and replaced when a new one is saved. It is served as
@@ -6,6 +6,13 @@ current while the period's history is unchanged and as stale once it grows or
 changes. It keeps the period's chats: when one of them, or a cited message, has
 been forgotten, the writeup is deleted when next read, so nothing written from
 forgotten history lingers here.
+
+Beside it, ``<key>.facts.json`` keeps the period's facts with the fingerprint
+Mash's service computed for the period's history when they were measured, so a
+period whose history is unchanged is served without reading it again. It is
+replaced whenever the facts are measured again, and like the writeup it holds
+forgotten history only until the period is next read: forgetting changes the
+fingerprint, so the copy is measured again rather than served.
 """
 
 from __future__ import annotations
@@ -20,11 +27,20 @@ from pydantic import ValidationError
 
 from ..errors import AnalyticsError
 from ..models import ChatRef, Record
-from ..reflection.models import Period, ReflectionWriteup
+from ..reflection.models import (
+    Period,
+    ReflectionContext,
+    ReflectionWriteup,
+    StaleReason,
+)
 from .store import sync_directory, write_atomically
 
 MAX_REFLECTION_BYTES = 2 * 1024 * 1024
 MAX_REFLECTIONS = 1000
+# A context carries at most 300 chats and a bounded sample (``context.py``).
+MAX_FACTS_BYTES = 4 * 1024 * 1024
+MAX_FACTS = 1000
+FACTS_SUFFIX = ".facts.json"
 
 
 class SavedReflection(Record):
@@ -37,6 +53,30 @@ class SavedReflection(Record):
     # The period's chats when saved; losing any of them invalidates the writeup.
     chats: list[ChatRef]
     writeup: ReflectionWriteup
+    # The service's fingerprint of the period's history the writeup was last
+    # found current against. Absent from writeups saved before it existed.
+    month_fingerprint: str | None = None
+
+
+class StaleWriteup(Record):
+    """A writeup found stale, but not invalidated, against the facts beside it."""
+
+    saved_at: str
+    stale_reason: StaleReason
+    # Each topic's share of the period's chats when the facts were measured.
+    shares: list[float]
+
+
+class SavedFacts(Record):
+    format_version: Literal[1] = 1
+    nodes: list[str] | None
+    period: Period
+    # The service's fingerprint of the period's history, and the facts code.
+    fingerprint: str
+    code: str
+    saved_at: str
+    context: ReflectionContext
+    stale_writeup: StaleWriteup | None = None
 
 
 def key(nodes: list[str] | None, period: Period) -> str:
@@ -54,8 +94,10 @@ class ReflectionStore:
     def _path(self, nodes: list[str] | None, period: Period) -> Path:
         return self.directory / f"{key(nodes, period)}.json"
 
-    def get(self, nodes: list[str] | None, period: Period) -> SavedReflection | None:
-        path = self._path(nodes, period)
+    def _facts_path(self, nodes: list[str] | None, period: Period) -> Path:
+        return self.directory / f"{key(nodes, period)}{FACTS_SUFFIX}"
+
+    def _read(self, path: Path, limit: int) -> bytes | None:
         with self.lock:
             try:
                 if path.is_symlink():
@@ -63,13 +105,19 @@ class ReflectionStore:
                         "invalid_reflection", "A saved reflection cannot be a link."
                     )
                 with path.open("rb") as handle:
-                    raw = handle.read(MAX_REFLECTION_BYTES + 1)
+                    raw = handle.read(limit + 1)
             except FileNotFoundError:
                 return None
-        if len(raw) > MAX_REFLECTION_BYTES:
+        if len(raw) > limit:
             raise AnalyticsError(
                 "invalid_reflection", "The saved reflection exceeds the size limit."
             )
+        return raw
+
+    def get(self, nodes: list[str] | None, period: Period) -> SavedReflection | None:
+        raw = self._read(self._path(nodes, period), MAX_REFLECTION_BYTES)
+        if raw is None:
+            return None
         try:
             saved = SavedReflection.model_validate_json(raw)
         except ValidationError as error:
@@ -82,6 +130,40 @@ class ReflectionStore:
             )
         return saved
 
+    def facts(self, nodes: list[str] | None, period: Period) -> SavedFacts | None:
+        """The facts copy, or None when there is none or it cannot be used.
+
+        The copy only spares a read: one this runtime cannot read, from another
+        version or damaged, is measured again and replaced rather than failing.
+        """
+        try:
+            raw = self._read(self._facts_path(nodes, period), MAX_FACTS_BYTES)
+        except AnalyticsError:
+            return None
+        if raw is None:
+            return None
+        try:
+            saved = SavedFacts.model_validate_json(raw)
+        except ValidationError:
+            return None
+        if not saved.period.same_as(period) or saved.nodes != nodes:
+            return None
+        return saved
+
+    def save_facts(self, saved: SavedFacts) -> None:
+        """Keep the facts copy unless it is too large or the directory is full."""
+        raw = orjson.dumps(saved.model_dump(mode="json"))
+        if len(raw) > MAX_FACTS_BYTES:
+            return
+        path = self._facts_path(saved.nodes, saved.period)
+        with self.lock:
+            if (
+                not path.exists()
+                and sum(1 for _ in self.directory.glob(f"*{FACTS_SUFFIX}")) >= MAX_FACTS
+            ):
+                return
+            write_atomically(self.directory, path, raw)
+
     def save(self, saved: SavedReflection) -> None:
         raw = orjson.dumps(saved.model_dump(mode="json"))
         if len(raw) > MAX_REFLECTION_BYTES:
@@ -92,7 +174,12 @@ class ReflectionStore:
         with self.lock:
             if (
                 not path.exists()
-                and sum(1 for _ in self.directory.glob("*.json")) >= MAX_REFLECTIONS
+                and sum(
+                    1
+                    for name in self.directory.glob("*.json")
+                    if not name.name.endswith(FACTS_SUFFIX)
+                )
+                >= MAX_REFLECTIONS
             ):
                 raise AnalyticsError("reflection_limit", "Too many saved reflections.")
             write_atomically(self.directory, path, raw)

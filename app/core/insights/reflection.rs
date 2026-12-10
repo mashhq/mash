@@ -1,6 +1,12 @@
 //! Reflection on a period: read the period's dialogue and interruption counts
 //! from the service and hand both to Mash Insights, which measures the facts
 //! and checks, keeps and serves a writeup. Nothing is decided here.
+//!
+//! Reading a month's dialogue takes seconds, so Insights keeps the facts it
+//! measured under the service's fingerprint of the period's history, and is
+//! asked for them first: while the fingerprint is unchanged, nothing is read.
+#[path = "reflection_fingerprint.rs"]
+mod fingerprint;
 #[path = "reflection_types.rs"]
 mod types;
 use super::{analysis, runtime, types::ProcessRequest};
@@ -79,9 +85,29 @@ async fn reflect(
     };
     let mut selection = analysis::selection(&options)?;
     selection.text = Some(analytics::Text::Dialogue);
+    let (Some(start), Some(end)) = (selection.start, selection.end) else {
+        return Err(AppError::usage("a reflection's period needs its bounds"));
+    };
+    let mut before = fingerprint::fingerprint(configuration, nodes.clone(), start, end).await;
+    if let Some(fingerprint) = before.clone() {
+        match kept(configuration, &period, nodes.clone(), fingerprint, &options).await {
+            // Saving checks the writeup against the history itself.
+            Ok(Some(reflection)) if writeup.is_none() => return Ok(reflection),
+            Ok(_) => {}
+            // A runtime from before kept facts: read the period as it expects.
+            Err(_) => before = None,
+        }
+    }
     let dataset = super::source(configuration, nodes.clone(), Some(selection)).await?;
     let expected = dataset.source_revision.clone();
     let interruptions = interruptions(configuration, nodes.clone(), &period).await?;
+    // Keep the facts only under a fingerprint that held while they were read.
+    let fingerprint = match before {
+        Some(before) => fingerprint::fingerprint(configuration, nodes.clone(), start, end)
+            .await
+            .filter(|after| *after == before),
+        None => None,
+    };
     let answer: analysis::Result = runtime::invoke(
         configuration,
         ProcessRequest::Reflection {
@@ -90,6 +116,7 @@ async fn reflect(
             nodes,
             interruptions,
             writeup,
+            fingerprint,
         },
         options.limits.timeout_ms,
     )
@@ -110,6 +137,33 @@ async fn reflect(
     // come from one consistent read and name its revision and the period's
     // own fingerprint, by which a saved writeup is judged.
     Ok(*reflection)
+}
+
+/// The period's kept facts and writeup, if Insights holds them for `fingerprint`.
+async fn kept(
+    configuration: &ResolvedConfig,
+    period: &Period,
+    nodes: Option<Vec<String>>,
+    fingerprint: String,
+    options: &analysis::Options,
+) -> Result<Option<Reflection>, AppError> {
+    let answer: Option<analysis::Result> = runtime::invoke(
+        configuration,
+        ProcessRequest::ReflectionFacts {
+            period: period.clone(),
+            nodes,
+            fingerprint,
+        },
+        options.limits.timeout_ms,
+    )
+    .await?;
+    match answer {
+        None => Ok(None),
+        Some(analysis::Result::ReflectionResult(reflection)) => Ok(Some(*reflection)),
+        Some(_) => Err(AppError::usage(
+            "Mash Insights answered kept reflection facts with another result",
+        )),
+    }
 }
 
 pub(super) fn period(options: &analysis::Options) -> Result<Period, AppError> {

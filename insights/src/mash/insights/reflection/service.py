@@ -2,19 +2,43 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 
 from ..errors import AnalyticsError
 from ..models import ChatRef
-from ..reports.reflections import ReflectionStore, SavedReflection
+from ..reports.reflections import (
+    ReflectionStore,
+    SavedFacts,
+    SavedReflection,
+    StaleWriteup,
+)
 from . import context, history, writeup
 from .models import (
     ReflectionContext,
+    ReflectionFactsRequest,
     ReflectionRequest,
     ReflectionResult,
     StaleReason,
 )
+
+PACKAGE = Path(__file__).resolve().parents[1]
+
+
+@cache
+def facts_code() -> str:
+    """This runtime's code: facts kept by other code are measured again.
+
+    Every module of the package counts, not only the reflection's, so a change
+    anywhere the facts might depend on retires them.
+    """
+    digest = hashlib.sha256()
+    for path in sorted(PACKAGE.rglob("*.py")):
+        digest.update(path.relative_to(PACKAGE).as_posix().encode() + b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
 
 
 def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionResult:
@@ -26,6 +50,9 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
     once could, reads as none and cannot be saved. Saving
     validates the writeup against the history sent with the request and
     replaces the period's previous writeup.
+
+    With the history's fingerprint, the facts are kept under it with the
+    writeup's state, so ``cached`` can answer while the history is unchanged.
     """
     period_history = history.read(request.dataset, request.period)
     facts = context.build(period_history, request.interruptions)
@@ -37,6 +64,93 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
             )
         return ReflectionResult(context=facts, writeup=None, writeup_state="none")
     store = ReflectionStore(reports_dir)
+    result = judged(request, store, nodes, facts, period_history)
+    if request.fingerprint is not None:
+        store.save_facts(
+            SavedFacts(
+                nodes=nodes,
+                period=request.period,
+                fingerprint=request.fingerprint,
+                code=facts_code(),
+                saved_at=datetime.now(UTC).isoformat(timespec="seconds"),
+                context=facts,
+                stale_writeup=stale_writeup(result),
+            )
+        )
+    return result
+
+
+def cached(
+    request: ReflectionFactsRequest, reports_dir: Path | None
+) -> ReflectionResult | None:
+    """The kept facts and writeup if the period's history is still as measured.
+
+    Nothing when no facts are kept for this fingerprint and this code, or when
+    the saved writeup was not judged against them: the period is then read
+    again. A writeup is current only if it was found current for this very
+    fingerprint; one found stale is served stale with the shares measured
+    then. Forgetting history changes the fingerprint, so a writeup that lost
+    history is always judged, and deleted, by a fresh read.
+    """
+    if reports_dir is None:
+        return None
+    store = ReflectionStore(reports_dir)
+    nodes = sorted(request.nodes) if request.nodes is not None else None
+    kept = store.facts(nodes, request.period)
+    if (
+        kept is None
+        or kept.fingerprint != request.fingerprint
+        or kept.code != facts_code()
+    ):
+        return None
+    facts = kept.context.model_copy(update={"period": request.period})
+    saved = store.get(nodes, request.period)
+    if saved is None or saved.writeup.generated_by.via != "mashy":
+        return ReflectionResult(context=facts, writeup=None, writeup_state="none")
+    if saved.month_fingerprint == request.fingerprint:
+        return ReflectionResult(
+            context=facts,
+            writeup=saved.writeup,
+            writeup_state="current",
+            saved_at=saved.saved_at,
+        )
+    stale = kept.stale_writeup
+    if (
+        stale is None
+        or stale.saved_at != saved.saved_at
+        or len(stale.shares) != len(saved.writeup.topics)
+    ):
+        return None
+    topics = [
+        topic.model_copy(update={"share": share})
+        for topic, share in zip(saved.writeup.topics, stale.shares, strict=True)
+    ]
+    return ReflectionResult(
+        context=facts,
+        writeup=saved.writeup.model_copy(update={"topics": topics}),
+        writeup_state="stale",
+        stale_reason=stale.stale_reason,
+        saved_at=saved.saved_at,
+    )
+
+
+def stale_writeup(result: ReflectionResult) -> StaleWriteup | None:
+    if result.writeup is None or result.stale_reason is None or result.saved_at is None:
+        return None
+    return StaleWriteup(
+        saved_at=result.saved_at,
+        stale_reason=result.stale_reason,
+        shares=[topic.share or 0.0 for topic in result.writeup.topics],
+    )
+
+
+def judged(
+    request: ReflectionRequest,
+    store: ReflectionStore,
+    nodes: list[str] | None,
+    facts: ReflectionContext,
+    period_history: history.PeriodHistory,
+) -> ReflectionResult:
     if request.writeup is not None:
         if request.writeup.generated_by.via != "mashy":
             raise AnalyticsError(
@@ -61,6 +175,7 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
                 for source_id, chat_id in period_history.chats
             ],
             writeup=writeup.with_shares(request.writeup, period_history),
+            month_fingerprint=request.fingerprint,
         )
         store.save(saved)
         return served(facts, saved, period_history)
@@ -76,6 +191,20 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
         return ReflectionResult(context=facts, writeup=None, writeup_state="none")
     if saved.history_fingerprint != facts.history_fingerprint:
         return served(facts, saved, period_history, "history_changed")
+    if (
+        request.fingerprint is not None
+        and saved.month_fingerprint != request.fingerprint
+    ):
+        # The period's dialogue decides, as it always has; a writeup it finds
+        # current is marked current for this fingerprint too. One saved before
+        # fingerprints existed is marked the first time its period is read.
+        saved = saved.model_copy(
+            update={
+                "month_fingerprint": request.fingerprint,
+                "writeup": writeup.with_shares(saved.writeup, period_history),
+            }
+        )
+        store.save(saved)
     return served(facts, saved, period_history)
 
 

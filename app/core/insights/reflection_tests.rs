@@ -1,14 +1,38 @@
 //! A reflection reads the period's dialogue and interruption counts from the
 //! service, hands them to the runtime unchanged and reads its answer typed.
+//! First it asks the runtime for the facts kept under the period's fingerprint.
 use super::{Request, Response, analysis, reflection, run};
 use axum::{Json, Router, extract::State, routing::post};
 use serde_json::{Value, json};
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::VecDeque,
+    sync::{Arc, Mutex},
+};
 
 /// The runtime's answer for the made-up November in `insights/tests/test_reflection.py`.
 const FIXTURE: &str = include_str!("reflection_fixture.json");
 
-type Seen = Arc<Mutex<Vec<(&'static str, Value)>>>;
+/// What the made-up service and runtime saw, and what they answer.
+#[derive(Clone, Default)]
+struct Mock {
+    seen: Arc<Mutex<Vec<(&'static str, Value)>>>,
+    /// Each fingerprint query's row, in turn; none is a service without them.
+    fingerprints: Arc<Mutex<VecDeque<Value>>>,
+    /// The runtime's answer to a request for kept facts.
+    kept: Arc<Mutex<Value>>,
+}
+
+impl Mock {
+    fn with(fingerprints: &[Value], kept: Value) -> Self {
+        let mock = Self::default();
+        mock.fingerprints
+            .lock()
+            .unwrap()
+            .extend(fingerprints.iter().cloned());
+        *mock.kept.lock().unwrap() = kept;
+        mock
+    }
+}
 
 fn revision() -> String {
     serde_json::from_str::<Value>(FIXTURE).unwrap()["result"]["context"]["source_revision"]
@@ -17,30 +41,65 @@ fn revision() -> String {
         .to_owned()
 }
 
-async fn source(State(seen): State<Seen>, Json(request): Json<Value>) -> Json<Value> {
-    seen.lock().unwrap().push(("source", request));
+fn fingerprint_row(messages: i64) -> Value {
+    json!([messages, "-12", 2, "34", "5"])
+}
+
+async fn source(State(mock): State<Mock>, Json(request): Json<Value>) -> Json<Value> {
+    mock.seen.lock().unwrap().push(("source", request));
     Json(json!({
         "format_version":1, "source_revision":revision(),
         "sources":[], "chats":[], "messages":[], "turns":[], "memories":[], "evidence":[]
     }))
 }
 
-async fn query(State(seen): State<Seen>, Json(request): Json<Value>) -> Json<Value> {
-    seen.lock().unwrap().push(("query", request));
-    Json(json!({
-        "columns":[{"name":"source_id","type":"TEXT"},{"name":"chat_id","type":"TEXT"},{"name":"interruptions","type":"INT8"}],
-        "rows":[["s-desk","web",2]], "truncated":false, "warnings":[],
-        "provenance":{"source_revision":revision(),"sources":[],"sql":"","parameters":{},"executed_at":"now","scope":null,"excluded_undated_messages":0}
-    }))
+fn result_set(columns: &Value, rows: &Value) -> Value {
+    json!({
+        "columns":columns, "rows":rows, "truncated":false, "warnings":[],
+        "provenance":{"source_revision":revision(),"sources":[],"sql":"","parameters":{},"executed_at":"now","scope":null,"excluded_undated_messages":1}
+    })
 }
 
-async fn runtime(State(seen): State<Seen>, Json(request): Json<Value>) -> Json<Value> {
-    seen.lock().unwrap().push(("runtime", request));
+async fn query(State(mock): State<Mock>, Json(request): Json<Value>) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    if request["sql"] == crate::analytics::REFLECTION_FINGERPRINT {
+        mock.seen.lock().unwrap().push(("fingerprint", request));
+        let Some(row) = mock.fingerprints.lock().unwrap().pop_front() else {
+            let error = json!({"error":{"kind":"usage","message":"unsupported analytical expression, function or type"}});
+            return (axum::http::StatusCode::BAD_REQUEST, Json(error)).into_response();
+        };
+        let column = |name: &str, kind: &str| json!({"name":name,"type":kind});
+        let columns = json!([
+            column("messages", "INT8"),
+            column("message_hash", "TEXT"),
+            column("chats", "INT8"),
+            column("chat_hash", "TEXT"),
+            column("source_hash", "TEXT")
+        ]);
+        return Json(result_set(&columns, &json!([row]))).into_response();
+    }
+    mock.seen.lock().unwrap().push(("query", request));
+    Json(result_set(
+        &json!([{"name":"source_id","type":"TEXT"},{"name":"chat_id","type":"TEXT"},{"name":"interruptions","type":"INT8"}]),
+        &json!([["s-desk","web",2]]),
+    ))
+    .into_response()
+}
+
+async fn runtime(State(mock): State<Mock>, Json(request): Json<Value>) -> Json<Value> {
+    let kept = request["operation"] == "reflection_facts";
+    mock.seen
+        .lock()
+        .unwrap()
+        .push((if kept { "kept" } else { "runtime" }, request));
+    if kept {
+        return Json(mock.kept.lock().unwrap().clone());
+    }
     Json(serde_json::from_str(FIXTURE).unwrap())
 }
 
-async fn current(State(seen): State<Seen>, Json(request): Json<Value>) -> Json<Value> {
-    seen.lock().unwrap().push(("revision", request));
+async fn current(State(mock): State<Mock>, Json(request): Json<Value>) -> Json<Value> {
+    mock.seen.lock().unwrap().push(("revision", request));
     Json(json!({"source_revision":revision(), "sources":[]}))
 }
 
@@ -62,7 +121,13 @@ fn writeup() -> Box<reflection::Writeup> {
 }
 
 async fn reflect(request: Request) -> (reflection::Reflection, Vec<(&'static str, Value)>) {
-    let seen = Seen::default();
+    reflect_with(request, Mock::default()).await
+}
+
+async fn reflect_with(
+    request: Request,
+    mock: Mock,
+) -> (reflection::Reflection, Vec<(&'static str, Value)>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let directory = tempfile::tempdir().unwrap();
@@ -76,7 +141,7 @@ async fn reflect(request: Request) -> (reflection::Reflection, Vec<(&'static str
         .route("/v1/analytics/query", post(query))
         .route("/v1/analytics/runtime", post(runtime))
         .route("/v1/analytics/revision", post(current))
-        .with_state(seen.clone());
+        .with_state(mock.clone());
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let answer = run(&configuration, request).await.unwrap();
     server.abort();
@@ -90,7 +155,7 @@ async fn reflect(request: Request) -> (reflection::Reflection, Vec<(&'static str
         }
         _ => panic!("expected a reflection"),
     };
-    let seen = seen.lock().unwrap().clone();
+    let seen = mock.seen.lock().unwrap().clone();
     (reflection, seen)
 }
 
@@ -110,18 +175,19 @@ fn save() -> Request {
 
 #[tokio::test]
 async fn reflection_reads_dialogue_and_interruptions_and_passes_them_on() {
+    // A service without fingerprints: the period is read as it always was.
     let (reflection, seen) = reflect(read()).await;
     assert_eq!(reflection.writeup_state, reflection::WriteupState::Current);
     assert_eq!(reflection.context.numbers.prompts, 4);
     assert_eq!(reflection.writeup.unwrap().topics[0].share, Some(0.5));
     let names: Vec<_> = seen.iter().map(|(name, _)| *name).collect();
-    assert_eq!(names, ["source", "query", "runtime"]);
-    let selection = &seen[0].1["selection"];
+    assert_eq!(names, ["fingerprint", "source", "query", "runtime"]);
+    let selection = &seen[1].1["selection"];
     assert_eq!(selection["text"], "dialogue");
     assert_eq!(selection["start"], 1_793_505_600_000_i64);
     assert_eq!(selection["end"], 1_796_101_200_000_i64);
-    assert_eq!(seen[1].1["parameters"]["from"], "2026-11-01T00:00:00-04:00");
-    let runtime = &seen[2].1;
+    assert_eq!(seen[2].1["parameters"]["from"], "2026-11-01T00:00:00-04:00");
+    let runtime = &seen[3].1;
     assert_eq!(runtime["operation"], "reflection");
     assert_eq!(runtime["period"]["time_zone"], "America/New_York");
     assert_eq!(runtime["nodes"], json!(["laptop"]));
@@ -130,19 +196,102 @@ async fn reflection_reads_dialogue_and_interruptions_and_passes_them_on() {
         json!([{"source_id":"s-desk","chat_id":"web","count":2}])
     );
     assert_eq!(runtime["writeup"], Value::Null);
+    assert!(runtime.get("fingerprint").is_none());
 }
 
 #[tokio::test]
 async fn saving_reads_the_writeups_period_and_sends_the_writeup() {
     let (_, seen) = reflect(save()).await;
     let names: Vec<_> = seen.iter().map(|(name, _)| *name).collect();
-    assert_eq!(names, ["source", "query", "runtime"]);
-    assert_eq!(seen[0].1["selection"]["start"], 1_793_505_600_000_i64);
-    assert_eq!(seen[0].1["nodes"], json!(["laptop"]));
-    let runtime = &seen[2].1;
+    assert_eq!(names, ["fingerprint", "source", "query", "runtime"]);
+    assert_eq!(seen[1].1["selection"]["start"], 1_793_505_600_000_i64);
+    assert_eq!(seen[1].1["nodes"], json!(["laptop"]));
+    let runtime = &seen[3].1;
     assert_eq!(runtime["period"]["time_zone"], "America/New_York");
     assert_eq!(runtime["writeup"]["kind"], "reflection");
     assert_eq!(runtime["writeup"]["topics"].as_array().unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn kept_facts_for_the_periods_fingerprint_are_served_without_reading_it() {
+    let kept = serde_json::from_str::<Value>(FIXTURE).unwrap();
+    let (reflection, seen) = reflect_with(read(), Mock::with(&[fingerprint_row(3)], kept)).await;
+    assert_eq!(reflection.writeup_state, reflection::WriteupState::Current);
+    let names: Vec<_> = seen.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, ["fingerprint", "kept"]);
+    let scope = &seen[0].1["selection"];
+    assert_eq!(scope["start"], 1_793_505_600_000_i64);
+    assert_eq!(scope["end"], 1_796_101_200_000_i64);
+    assert_eq!(seen[0].1["nodes"], json!(["laptop"]));
+    let asked = &seen[1].1;
+    assert_eq!(asked["fingerprint"], "1:1:3:-12:2:34:5");
+    assert_eq!(asked["nodes"], json!(["laptop"]));
+    assert_eq!(asked["period"]["time_zone"], "America/New_York");
+}
+
+#[tokio::test]
+async fn a_miss_reads_the_period_and_keeps_its_facts_under_the_fingerprint() {
+    let miss = json!({"ok": true, "result": null});
+    let (_, seen) = reflect_with(
+        read(),
+        Mock::with(&[fingerprint_row(3), fingerprint_row(3)], miss.clone()),
+    )
+    .await;
+    let names: Vec<_> = seen.iter().map(|(name, _)| *name).collect();
+    assert_eq!(
+        names,
+        [
+            "fingerprint",
+            "kept",
+            "source",
+            "query",
+            "fingerprint",
+            "runtime"
+        ]
+    );
+    assert_eq!(seen[5].1["fingerprint"], "1:1:3:-12:2:34:5");
+    // History that changed while it was read is not kept under either.
+    let (_, seen) = reflect_with(
+        read(),
+        Mock::with(&[fingerprint_row(3), fingerprint_row(4)], miss),
+    )
+    .await;
+    assert!(seen.last().unwrap().1.get("fingerprint").is_none());
+}
+
+#[tokio::test]
+async fn saving_never_serves_kept_facts_but_keeps_them() {
+    let kept = serde_json::from_str::<Value>(FIXTURE).unwrap();
+    let (_, seen) = reflect_with(
+        save(),
+        Mock::with(&[fingerprint_row(3), fingerprint_row(3)], kept),
+    )
+    .await;
+    let names: Vec<_> = seen.iter().map(|(name, _)| *name).collect();
+    assert_eq!(
+        names,
+        [
+            "fingerprint",
+            "kept",
+            "source",
+            "query",
+            "fingerprint",
+            "runtime"
+        ]
+    );
+    let runtime = &seen[5].1;
+    assert_eq!(runtime["writeup"]["kind"], "reflection");
+    assert_eq!(runtime["fingerprint"], "1:1:3:-12:2:34:5");
+}
+
+#[tokio::test]
+async fn a_runtime_without_kept_facts_reads_the_period_as_before() {
+    let refused = json!({"ok": false, "error": {"code": "invalid_request", "message": "no"}});
+    let (reflection, seen) = reflect_with(read(), Mock::with(&[fingerprint_row(3)], refused)).await;
+    assert_eq!(reflection.writeup_state, reflection::WriteupState::Current);
+    let names: Vec<_> = seen.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, ["fingerprint", "kept", "source", "query", "runtime"]);
+    assert!(seen[4].1.get("fingerprint").is_none());
 }
 
 #[test]

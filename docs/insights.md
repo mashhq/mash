@@ -81,7 +81,16 @@ home zone is named `Asia/Saigon`, and Berlin and Paris share their months. When 
 month's history changes, for example a chat added later, it is shown marked
 as out of date, with **Write again**; Mashy does not rewrite it by itself. When a chat from that month or a
 quoted message is forgotten, the written reflection is deleted, so nothing
-written from forgotten history stays. The facts are always read fresh.
+written from forgotten history stays.
+
+The month's facts are kept beside its reflection with a fingerprint of the
+month's history that the service computes in a fraction of a second, and are
+served again while it is unchanged, so a month you open again appears at once
+instead of being read whole. Any change to the month's messages, its chats'
+titles, projects or starts, or the machines' coverage, and forgetting a chat,
+changes the fingerprint and has the facts measured again; so does a new
+version of the Insights runtime. Like the written reflection, a month's kept
+facts hold forgotten history only until the month is next opened.
 
 A suggestion can come with actions you choose to take: save a memory, draft a
 skill, or an `AGENTS.md` change for your agent to apply. Mash applies none of
