@@ -9,7 +9,7 @@ import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { agents as agentInfo } from "../lib/agents";
 import { assistantModelsOptions, assistantOptions } from "../lib/assistant";
-import { homeTimeZoneOptions } from "../lib/reflection";
+import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { router } from "../lib/route.svelte";
 import {
   type Draft,

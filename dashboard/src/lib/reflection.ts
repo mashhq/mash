@@ -29,21 +29,6 @@ export function pollEvery(writing: Reflection["writing"], now: number): number |
   return elapsed < 20_000 ? 2_000 : elapsed < 120_000 ? 5_000 : 15_000;
 }
 
-/**
- * The home time zone Your month counts months, days and hours in, as the
- * machine's configuration names it; never the browser's, so every device
- * reads the same month.
- */
-export const homeTimeZoneOptions = {
-  queryKey: ["insights", "time-zone"],
-  queryFn: async ({ signal }: { signal: AbortSignal }): Promise<string> =>
-    (await read("/api/insights/time-zone", new URLSearchParams(), signal)).time_zone,
-  staleTime: Infinity,
-  // Read again only once settings have changed it (they invalidate it).
-  refetchOnMount: true,
-  retry: false,
-} as const;
-
 /** The reflection for a period, as the server has it now, read again while it is written. */
 export const reflectionOptions = (period: Period) => ({
   queryKey: ["insights", "reflection", period.start, period.end, period.timeZone],
