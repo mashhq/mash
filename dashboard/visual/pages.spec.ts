@@ -60,12 +60,11 @@ const shots: readonly Shot[] = [
     name: "your-month-charts",
     route: "#/insights",
     shows: "One thing to try",
-    // Each picture loads as it nears the screen; the timeline is pictured last.
+    // Each picture loads as it nears the screen; the map is pictured last.
     prepare: async (page) => {
       for (const [chart, drawn] of [
         [".month-activity", ".month-activity .chart svg"],
         [".month-map", ".month-map .chart svg"],
-        [".month-timeline", ".month-timeline .phase-band, .month-timeline .story-phase"],
       ] as const) {
         await page.locator(chart).scrollIntoViewIfNeeded();
         await expect(page.locator(drawn).first()).toBeVisible();

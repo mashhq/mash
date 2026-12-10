@@ -16,7 +16,6 @@ import ReflectionObservations from "./ReflectionObservations.svelte";
 import ReflectionPeriod from "./ReflectionPeriod.svelte";
 import ReflectionQuestions from "./ReflectionQuestions.svelte";
 import ReflectionSuggestion from "./ReflectionSuggestion.svelte";
-import ReflectionTimeline from "./ReflectionTimeline.svelte";
 import ReflectionTopics from "./ReflectionTopics.svelte";
 import ReflectionWrite from "./ReflectionWrite.svelte";
 
@@ -24,9 +23,9 @@ import ReflectionWrite from "./ReflectionWrite.svelte";
 // writing stands, and the facts Mash counts. Without the Insights runtime only the
 // facts SQL can count are shown, with how to install it. On a phone the
 // sections are one column, in reading order; wider, the suggestions sit
-// beside the facts. Three Insights pictures sit in the sections they show:
-// the week's hours by the pattern in your time, and the month's timeline and
-// map of chats under what you worked on. They cover the period and the
+// beside the facts. Two Insights pictures sit in the sections they show:
+// the week's hours by the pattern in your time, and the month's map of
+// chats under what you worked on. They cover the period and the
 // machines the reflection read, and load after the text, once near the screen.
 let {
   period,
@@ -101,7 +100,6 @@ const mapTopics = $derived(
           <ReflectionTopics {topics} facts={shown}>
             {#if reflection}
               {#key period.start}
-                <ReflectionTimeline {period} {sources} lazy={lazyCharts} />
                 <ReflectionMap {period} {sources} topics={mapTopics} lazy={lazyCharts} />
               {/key}
             {/if}
