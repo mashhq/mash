@@ -175,3 +175,44 @@ def test_copied_prompts_count_once_in_every_number():
         ("laptop", 5, 2),
         ("workstation", 0, 1),
     ]
+
+
+def test_headless_chats_count_but_stay_out_of_habits():
+    """A program's prompts are weak evidence of the person's own habits."""
+    built = Builder()
+    for index in range(3):
+        script = built.add(
+            chat("s-desk", f"exec{index}", started="headless", started_via="exec")
+        )
+        built.say(
+            script, "user", f"Run nightly audit {index}\n{HABIT}", at(5 + index, 3)
+        )
+        built.say(script, "assistant", "The audit found nothing.", at(5 + index, 3, 5))
+    typed = built.add(
+        chat("s-laptop", "typed", started="interactive", started_via="cli")
+    )
+    built.say(typed, "user", "Please tidy the parser module today", at(9, 10))
+    built.say(typed, "assistant", "Tidied the parser module.", at(9, 10, 5))
+    unknown = built.add(chat("s-laptop", "unknown"))
+    built.say(unknown, "user", "Explain the failing build step to me", at(10, 10))
+    facts = context.build(history.read(built.dataset(), PERIOD), None)
+    # Every chat is still read, listed and counted.
+    assert facts.coverage.chats_in_period == 5
+    assert facts.numbers.prompts == 5
+    started = {item.ref.chat_id: item.started for item in facts.chats}
+    assert started == {
+        "exec0": "headless",
+        "exec1": "headless",
+        "exec2": "headless",
+        "typed": "interactive",
+        "unknown": None,
+    }
+    # The scripts' shared line is not the person's repeated instruction, and
+    # the sample reads only chats a person may have started.
+    assert facts.repeated_instructions == []
+    assert {item.ref.chat_id for item in facts.sample} == {"typed", "unknown"}
+    # The same chats without a recorded start are the person's habit.
+    for item in built.chats:
+        item.started, item.started_via = "unknown", None
+    plain = context.build(history.read(built.dataset(), PERIOD), None)
+    assert [item.text for item in plain.repeated_instructions] == [HABIT]

@@ -5,6 +5,8 @@ one request; the caps are below. Shares are fractions of the period's prompts,
 rounded to four places. A prompt a fork or resume copied from another chat
 (see ``lineage.py``) is counted once, in the chat it was first typed in; a
 chat of only copies is still read and listed, with no prompts of its own.
+A chat a program or another agent started headless counts like any other,
+but its prompts stay out of the sample and the repeated instructions.
 Text is the service's masked text, cut, never altered.
 """
 
@@ -70,14 +72,27 @@ def build(
         history.chats,
         key=lambda key: (-len(own[key]), first_time(by_chat[key]), key),
     )[:MAX_CHATS]
+    # A program or another agent opened these chats: they count as chats and
+    # belong in topics, but their prompts are weak evidence of the person's
+    # habits, so the sample and the repeated instructions leave them out.
+    headless = {
+        key for key, chat in history.chats.items() if chat.started == "headless"
+    }
     samples = sample(
         history,
         by_chat,
-        listed,
+        [key for key in listed if key not in headless],
         copied,
         lambda key: repository_of(history, history.chats[key]),
     )
-    repeats: list[RepeatedInstruction] = repeated_instructions(history.prompts, copied)
+    repeats: list[RepeatedInstruction] = repeated_instructions(
+        [
+            prompt
+            for prompt in history.prompts
+            if (prompt.message.source_id, prompt.message.chat_id) not in headless
+        ],
+        copied,
+    )
     return ReflectionContext(
         period=history.period,
         source_revision=dataset.source_revision,
@@ -227,6 +242,7 @@ def context_chat(
         started_at=datetime.fromtimestamp(
             started / 1000, history.period.zone
         ).isoformat(timespec="seconds"),
+        started=None if chat.started == "unknown" else chat.started,
     )
 
 

@@ -33,7 +33,10 @@ written once. `mash status` reports the zone in use as
 Mash measures the facts itself: how many chats it read from which agents and
 machines, your busiest weekday and hour, the repositories you worked in and
 their shares, instructions you repeated and late sessions. These are counts of
-recorded activity, not hours worked.
+recorded activity, not hours worked. Chats a script or another agent started
+[headless](#tell-chats-you-opened-from-headless-runs) count and appear in
+topics, but their prompts stay out of the repeated instructions and the sample
+Mashy reads.
 Before the month is written, **What you worked on** lists its six largest
 repositories and folds the rest into one **Other** row; the agents and
 machines under it are cut the same way.
@@ -592,6 +595,37 @@ with insights.connect(scope=scope) as mash:
 
 History indexed before Mash recorded origins counts as `person` until the first
 `mash index` after the upgrade has read it again.
+
+### Tell chats you opened from headless runs
+
+The `started` field of `chats` says how a chat began: `interactive` when you
+opened it in the agent's terminal, desktop, editor or phone app, `headless`
+when a script or another agent started the agent without one (`codex exec`,
+`codex mcp-server`, a program using Claude Code's SDK, a subagent), and
+`unknown` when the agent's files do not say. `started_via` keeps the agent's
+own name for it: Codex's session `source` (`cli`, `vscode`, `exec`) or Claude
+Code's `entrypoint` (`cli`, `claude-desktop`, `sdk-cli`).
+
+A headless start does not mean an agent wrote the prompts: you can type
+`codex exec "..."` yourself. Claude Code runs its desktop and phone chats
+through the same SDK front end as scripts, so for Claude Code the first
+prompt's own record decides; an SDK chat whose first prompt says neither
+stays `unknown`. Other agents record no start and read `unknown`.
+
+```python
+with insights.connect(scope=scope) as mash:
+    starts = mash.sql("""
+        SELECT agent, started, started_via, count(*) AS chats
+        FROM chats
+        GROUP BY agent, started, started_via
+        ORDER BY chats DESC
+    """)
+```
+
+Your month counts headless chats and places them in topics, but leaves their
+prompts out of the repeated instructions and the sample Mashy reads, because
+they say little about your own habits. Chats indexed before Mash recorded
+starts read `unknown` until the first `mash index` after the upgrade.
 
 ### Compare tool runtimes and model usage
 

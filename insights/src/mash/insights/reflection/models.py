@@ -155,8 +155,10 @@ class ContextChat(Record):
     machine: str
     prompts: int
     started_at: str | None
-    # How the chat began: a person in the agent's app, or a program running
-    # it headless. Null until the history records it.
+    # How the chat began: a person in the agent's app, or a program or another
+    # agent running it headless. Null when the history does not record it.
+    # Prompts of headless chats are left out of the sample and the repeated
+    # instructions.
     started: Literal["interactive", "headless"] | None = None
     # Cheap clustering is not available yet; the field stays for the contract.
     cluster: str | None = None
