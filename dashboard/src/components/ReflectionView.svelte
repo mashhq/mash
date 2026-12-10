@@ -9,21 +9,26 @@ import { contextFacts, type Facts } from "../lib/reflectionFacts";
 import type { Period } from "../lib/reflectionPeriod";
 import CommandCopy from "./CommandCopy.svelte";
 import ReflectionActivity from "./ReflectionActivity.svelte";
+import ReflectionAutomations from "./ReflectionAutomations.svelte";
 import ReflectionFooter from "./ReflectionFooter.svelte";
+import ReflectionFriction from "./ReflectionFriction.svelte";
 import ReflectionMap from "./ReflectionMap.svelte";
 import ReflectionNumbers from "./ReflectionNumbers.svelte";
 import ReflectionObservations from "./ReflectionObservations.svelte";
 import ReflectionPeriod from "./ReflectionPeriod.svelte";
+import ReflectionPriorities from "./ReflectionPriorities.svelte";
+import ReflectionProjects from "./ReflectionProjects.svelte";
 import ReflectionQuestions from "./ReflectionQuestions.svelte";
-import ReflectionSuggestion from "./ReflectionSuggestion.svelte";
 import ReflectionTopics from "./ReflectionTopics.svelte";
 import ReflectionWrite from "./ReflectionWrite.svelte";
 
 // "Your month" as it is drawn: the period, the written part or how its
 // writing stands, and the facts Mash counts. Without the Insights runtime only the
 // facts SQL can count are shown, with how to install it. On a phone the
-// sections are one column, in reading order; wider, the suggestions sit
-// beside the facts. Two Insights pictures sit in the sections they show:
+// sections are one column, in reading order: what the month went to, what
+// it prioritized, where you work well and your habits by project, then
+// friction and fixes, what you keep asking for, questions and the pattern in
+// your time. Wider, the last four sit beside the rest. Two Insights pictures sit in the sections they show:
 // the week's hours by the pattern in your time, and the month's map of
 // chats under what you worked on. They cover the period and the
 // machines the reflection read, and load after the text, once near the screen.
@@ -70,7 +75,7 @@ const mapTopics = $derived(
 </script>
 
 {#snippet pattern()}
-  <section class="card pattern" style:order="8" aria-labelledby="reflection-pattern">
+  <section class="card pattern" style:order="11" aria-labelledby="reflection-pattern">
     <h2 class="eyebrow" id="reflection-pattern">A pattern in your time</h2>
     {#if writeup?.time_pattern}<p><Icon icon={MoonIcon} size={20} />{writeup.time_pattern}</p>{/if}
     <ReflectionActivity {period} {sources} lazy={lazyCharts} />
@@ -106,15 +111,22 @@ const mapTopics = $derived(
           </ReflectionTopics>
         </div>
       {/if}
-      {#if reflection && writeup?.observations.length}
-        <div style:order="5"><ReflectionObservations observations={writeup.observations} context={reflection.context} /></div>
+      {#if writeup?.areas.length}
+        <div style:order="5"><ReflectionPriorities areas={writeup.areas} /></div>
       {/if}
-      <div style:order="9"><ReflectionFooter read={reflection?.context.read ?? null} {writeup} storageKey="mash.reflection.helpful.{period.start}" timeZone={period.timeZone} {refreshing} {onrefresh} /></div>
+      {#if reflection && writeup?.observations.length}
+        <div style:order="6"><ReflectionObservations observations={writeup.observations} context={reflection.context} /></div>
+      {/if}
+      {#if reflection && writeup?.projects.length}
+        <div style:order="7"><ReflectionProjects projects={writeup.projects} context={reflection.context} /></div>
+      {/if}
+      <div style:order="12"><ReflectionFooter read={reflection?.context.read ?? null} {writeup} storageKey="mash.reflection.helpful.{period.start}" timeZone={period.timeZone} {refreshing} {onrefresh} /></div>
     </div>
     {#if shown}
       <div class="m-col">
-        {#if reflection && writeup?.suggestion.title}<div style:order="6"><ReflectionSuggestion suggestion={writeup.suggestion} context={reflection.context} /></div>{/if}
-        {#if writeup?.questions.length}<div style:order="7"><ReflectionQuestions questions={writeup.questions} /></div>{/if}
+        {#if reflection && writeup?.frictions.length}<div style:order="8"><ReflectionFriction frictions={writeup.frictions} context={reflection.context} /></div>{/if}
+        {#if reflection && writeup?.automations.length}<div style:order="9"><ReflectionAutomations automations={writeup.automations} context={reflection.context} /></div>{/if}
+        {#if writeup?.questions.length}<div style:order="10"><ReflectionQuestions questions={writeup.questions} /></div>{/if}
         {@render pattern()}
       </div>
     {/if}

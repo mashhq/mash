@@ -1,0 +1,40 @@
+<script module lang="ts">
+import { defineMeta } from "@storybook/addon-svelte-csf";
+import Case from "../stories/Case.svelte";
+import Cases from "../stories/Cases.svelte";
+import { reflectionCurrent } from "../stories/reflectionFixtures";
+import ReflectionAutomations from "./ReflectionAutomations.svelte";
+
+// "You keep asking for this": repeats Mash counted, each with a draft to copy.
+const context = reflectionCurrent.context;
+const automations = reflectionCurrent.writeup?.automations ?? [];
+const script = automations.map((item) => ({
+  ...item,
+  instruction: "Count the lines of code",
+  times: 6,
+  chats: 4,
+  automation: {
+    kind: "script" as const,
+    title: "A just recipe that counts",
+    detail: "One command the agent can run instead of being asked to count by hand.",
+    draft: "# Lines of code by language\nloc:\n    tokei --sort code\n",
+  },
+}));
+const { Story } = defineMeta({
+  title: "Blocks/ReflectionAutomations",
+  component: ReflectionAutomations,
+  args: { automations, context },
+});
+</script>
+
+<Story name="Default" />
+
+<Story name="States" asChild>
+  <Cases width={560}>
+    <Case label="an AGENTS.md rule"><ReflectionAutomations {automations} {context} /></Case>
+    <Case label="messages open"><ReflectionAutomations {automations} {context} opened={[0]} /></Case>
+    <Case label="two items, a script among them"><ReflectionAutomations automations={[...automations, ...script]} {context} /></Case>
+  </Cases>
+</Story>
+
+<Story name="Phone" tags={["phone"]} globals={{ viewport: { value: "phone" } }} />

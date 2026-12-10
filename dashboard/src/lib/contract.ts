@@ -1251,6 +1251,28 @@ export interface components {
             app: string;
             url: string;
         };
+        /**
+         * @description What a chat's work attended to, beyond its subject. Mashy tags each chat
+         *     with up to two; Mash counts the shares.
+         * @enum {string}
+         */
+        Area: "ui_ux" | "performance" | "reliability" | "code_quality" | "testing" | "docs" | "tooling_deploy" | "security_privacy" | "product_strategy" | "data_research" | "communication";
+        /** @description An area and the chats tagged with it. */
+        AreaTag: {
+            area: components["schemas"]["Area"];
+            chats: components["schemas"]["ChatRef3"][];
+            /**
+             * @description Counted by Mash: the area's share of each habit project's chats.
+             * @default []
+             */
+            projects: components["schemas"]["ProjectShare"][];
+            /**
+             * Format: double
+             * @description Counted by Mash: the area's chats as a fraction of the period's chats.
+             * @default null
+             */
+            share: number | null;
+        };
         /** @enum {string} */
         Artifact: "metadata" | "lexical" | "dense";
         Artifacts: {
@@ -1333,6 +1355,30 @@ export interface components {
         };
         /** @enum {string} */
         Automatic: "auto";
+        /** @description Something the person keeps asking for, and a way to stop asking. */
+        Automation: {
+            automation: components["schemas"]["AutomationDraft"];
+            based_on: components["schemas"]["RepeatSource"];
+            /** Format: uint64 */
+            chats: number;
+            evidence: components["schemas"]["Quote"][];
+            /** @description The writer's paraphrase of what is asked. */
+            instruction: string;
+            /**
+             * Format: uint64
+             * @description Counted by Mash from the repeat it rests on.
+             */
+            times: number;
+        };
+        AutomationDraft: {
+            detail: string;
+            /** @description The rule, skill, hook, script or note itself, for the person to adapt. */
+            draft: string;
+            kind: components["schemas"]["AutomationKind"];
+            title: string;
+        };
+        /** @enum {string} */
+        AutomationKind: "agents_md_rule" | "skill" | "hook" | "script" | "memory";
         /** @enum {string} */
         Availability: "not_uploaded" | "retained" | "missing" | "not_allowed" | "too_large" | "invalid" | "external";
         AvailableAction: {
@@ -1585,6 +1631,14 @@ export interface components {
             /** Format: uint32 */
             version: number;
         };
+        ChatFriction: {
+            /** Format: uint64 */
+            after_interruption?: number | null;
+            /** Format: uint64 */
+            phrase_matches: number;
+            /** Format: uint64 */
+            re_asks: number;
+        };
         ChatHit: {
             chat_id: string;
             /** Format: int64 */
@@ -1813,6 +1867,23 @@ export interface components {
             coverage: components["schemas"]["Coverage3"];
             /** Format: uint32 */
             format_version: number;
+            /**
+             * @description Signs of friction in the person's prompts, with a sample to judge.
+             * @default {
+             *       "after_interruption": null,
+             *       "phrase_matches": {
+             *         "chats": 0,
+             *         "prompts": 0
+             *       },
+             *       "prompts_read": 0,
+             *       "re_asks": {
+             *         "chats": 0,
+             *         "prompts": 0
+             *       },
+             *       "sample": []
+             *     }
+             */
+            friction: components["schemas"]["FrictionFacts"];
             /** @description Changes only when the period's own dialogue changes. */
             history_fingerprint: string;
             interruptions?: components["schemas"]["Interruptions"] | null;
@@ -1821,17 +1892,39 @@ export interface components {
             machines: components["schemas"]["MachineShare"][];
             numbers: components["schemas"]["Numbers"];
             period: components["schemas"]["Period"];
+            /**
+             * @description The period's largest repositories with enough chats a person began.
+             * @default []
+             */
+            projects: components["schemas"]["Project"][];
             read: components["schemas"]["Read"];
+            /** @description Always empty: tool rows carry no command text. */
             repeated_commands: components["schemas"]["RepeatedCommand"][];
             repeated_instructions: components["schemas"]["RepeatedInstruction"][];
             repositories: components["schemas"]["RepositoryShare"][];
             sample: components["schemas"]["SampleMessage"][];
+            /**
+             * @description Lines that say nearly the same thing in other words.
+             * @default []
+             */
+            similar_instructions: components["schemas"]["SimilarInstruction"][];
             source_revision: string;
         };
         ContextChat: {
             agent: string;
             cluster?: string | null;
             first_prompt: string;
+            /**
+             * @description Its friction signals; null in a headless chat.
+             * @default null
+             */
+            friction: components["schemas"]["ChatFriction"] | null;
+            /**
+             * Format: uint64
+             * @description Interruption markers in the chat; null when they were not counted.
+             * @default null
+             */
+            interruptions: number | null;
             machine: string;
             /** Format: uint64 */
             prompts: number;
@@ -2328,6 +2421,12 @@ export interface components {
             /** Format: uint32 */
             since_days?: number | null;
         };
+        Fix: {
+            /** @default [] */
+            actions: components["schemas"]["Action3"][];
+            detail: string;
+            title: string;
+        };
         /** @enum {string} */
         FleetAction: "status" | "preflight" | "deploy" | "sync" | "replay-views" | "watch-start" | "watch-stop" | "watch-status" | "watch-logs";
         Focus: {
@@ -2361,6 +2460,39 @@ export interface components {
              *     responding service did not supply its configured membership scope.
              */
             unpublished_nodes?: string[] | null;
+        };
+        /** @description Something that keeps slowing the work, and how to get around it. */
+        Friction: {
+            detail: string;
+            evidence: components["schemas"]["Quote"][];
+            fix: components["schemas"]["Fix"];
+            title: string;
+        };
+        /** @description Friction signals in chats a person began. */
+        FrictionCounts: {
+            /** @description Null when interruptions or their positions were not counted. */
+            after_interruption?: components["schemas"]["SignalCount"] | null;
+            /** @description A heuristic, English-only; never the headline count. */
+            phrase_matches: components["schemas"]["SignalCount"];
+            re_asks: components["schemas"]["SignalCount"];
+        };
+        /** @description The period's friction signals, with a bounded sample for a writer. */
+        FrictionFacts: {
+            after_interruption?: components["schemas"]["SignalCount"] | null;
+            phrase_matches: components["schemas"]["SignalCount"];
+            /**
+             * Format: uint64
+             * @description The prompts the signals were looked for in.
+             */
+            prompts_read: number;
+            re_asks: components["schemas"]["SignalCount"];
+            sample: components["schemas"]["FrictionPrompt"][];
+        };
+        FrictionPrompt: {
+            ref: components["schemas"]["MessageRef"];
+            signals: components["schemas"]["Signal"][];
+            text: string;
+            truncated: boolean;
         };
         /** @description Query-only candidate fusion; independent of embedding/build identity. */
         Fusion: {
@@ -3154,11 +3286,33 @@ export interface components {
             /** Format: double */
             total?: number | null;
         };
+        /** @description One of the period's largest repositories, with its own habits' facts. */
+        Project: {
+            /** Format: uint64 */
+            chats: number;
+            friction: components["schemas"]["FrictionCounts"];
+            interruptions?: components["schemas"]["Interruptions"] | null;
+            name: string;
+            /**
+             * Format: uint64
+             * @description Chats a person began here, not started headless.
+             */
+            person_chats: number;
+            /** Format: uint64 */
+            prompts: number;
+            /** Format: double */
+            share: number;
+        };
         /** @description The choices, and whether this dashboard accepts a change to them. */
         ProjectChoices: {
             editable: boolean;
             hidden: string[];
             pinned: string[];
+        };
+        /** @description Tendencies in one of the context's projects, cited from its own chats. */
+        ProjectHabits: {
+            repository: string;
+            tendencies: components["schemas"]["Observation"][];
         };
         ProjectPhase: {
             activity: components["schemas"]["PhaseActivity"][];
@@ -3170,6 +3324,13 @@ export interface components {
             topic_id: string;
             topic_label: string;
             unit_indices: number[];
+        };
+        ProjectShare: {
+            /** Format: uint64 */
+            chats: number;
+            name: string;
+            /** Format: double */
+            share: number;
         };
         ProjectTimeline: {
             activity: components["schemas"]["TimelineActivity"][];
@@ -3586,6 +3747,13 @@ export interface components {
         Refresh: "manual" | "on_open";
         /** @enum {string} */
         Relation: "supersedes" | "supports" | "contradicts";
+        RepeatKind: "instruction" | "similar";
+        /** @description The context's repeat an automation rests on, numbered from 1. */
+        RepeatSource: {
+            kind: components["schemas"]["RepeatKind"];
+            /** Format: uint64 */
+            n: number;
+        };
         RepeatedCommand: {
             /** Format: uint64 */
             chats: number;
@@ -3593,10 +3761,19 @@ export interface components {
             messages: components["schemas"]["MessageRef"][];
         };
         RepeatedInstruction: {
-            /** Format: uint64 */
+            /**
+             * Format: uint64
+             * @description Independent lines of work it was typed in.
+             */
             chats: number;
             messages: components["schemas"]["MessageRef"][];
             text: string;
+            /**
+             * Format: uint64
+             * @description Times it was typed afresh in all.
+             * @default 0
+             */
+            times: number;
         };
         ReportResult: components["schemas"]["ResultSet"] | components["schemas"]["Result"];
         Reports: {
@@ -4250,6 +4427,28 @@ export interface components {
             schema_version: number;
             silver: components["schemas"]["IdentityState"];
         };
+        /**
+         * @description A friction signal: `after_interruption` and `re_ask` are structural and
+         *     read in any language; `phrase_match` is an English-only heuristic.
+         */
+        Signal: "after_interruption" | "re_ask" | "phrase_match";
+        SignalCount: {
+            /** Format: uint64 */
+            chats: number;
+            /** Format: uint64 */
+            prompts: number;
+        };
+        SimilarInstruction: {
+            /** Format: uint64 */
+            chats: number;
+            messages: components["schemas"]["MessageRef"][];
+            /** @description The wording typed most often. */
+            text: string;
+            /** Format: uint64 */
+            times: number;
+            /** Format: uint64 */
+            variants: number;
+        };
         /** @description The order of results that qualify as evidence. */
         Sort: "relevance" | "recent";
         /** @enum {string} */
@@ -4314,13 +4513,6 @@ export interface components {
             message: string;
             remediation?: string | null;
             state: components["schemas"]["SetupState"];
-        };
-        Suggestion: {
-            /** @default [] */
-            actions: components["schemas"]["Action3"][];
-            detail: string;
-            evidence: components["schemas"]["Quote"][];
-            title: string;
         };
         Summary: {
             /** Format: uint */
@@ -4686,17 +4878,22 @@ export interface components {
         WordcloudColorMode: "single" | "multicolor";
         /** @description A reflection written by a model; Mash checks its citations and counts its topics. */
         Writeup: {
+            /** @description What the chats' work attended to; a chat may have none. */
+            areas: components["schemas"]["AreaTag"][];
+            automations: components["schemas"]["Automation"][];
             /** Format: uint32 */
             format_version: number;
+            frictions: components["schemas"]["Friction"][];
             generated_at: string;
             generated_by: components["schemas"]["Generator"];
             headline: string;
             kind: components["schemas"]["WriteupKind"];
             observations: components["schemas"]["Observation"][];
             period: components["schemas"]["Period"];
+            /** @description Tendencies for each of the context's projects. */
+            projects: components["schemas"]["ProjectHabits"][];
             questions: components["schemas"]["Question"][];
             source_revision: string;
-            suggestion: components["schemas"]["Suggestion"];
             summary: string;
             /** @default null */
             time_pattern: string | null;

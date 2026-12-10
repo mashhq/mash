@@ -55,11 +55,11 @@ async function openViewing(page: Page): Promise<void> {
 
 const shots: readonly Shot[] = [
   { name: "overview", route: "#/", shows: "Good evening" },
-  { name: "your-month", route: "#/insights", shows: "One thing to try" },
+  { name: "your-month", route: "#/insights", shows: "Friction and fixes" },
   {
     name: "your-month-charts",
     route: "#/insights",
-    shows: "One thing to try",
+    shows: "Friction and fixes",
     // Each picture loads as it nears the screen; the map is pictured last.
     prepare: async (page) => {
       for (const [chart, drawn] of [

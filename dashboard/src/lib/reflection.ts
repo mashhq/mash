@@ -10,8 +10,12 @@ export type ReflectionContext = Wire["Context"];
 export type ReflectionWriteup = Wire["Writeup"];
 export type Evidence = Wire["Quote"];
 export type Observation = Wire["Observation"];
-export type Suggestion = Wire["Suggestion"];
-export type SuggestionAction = Wire["Action3"];
+export type Friction = Wire["Friction"];
+export type FixAction = Wire["Action3"];
+export type Automation = Wire["Automation"];
+export type ProjectHabits = Wire["ProjectHabits"];
+export type AreaTag = Wire["AreaTag"];
+type Area = Wire["Area"];
 type ChatRef = Wire["ChatRef3"];
 
 export interface Share {
@@ -118,4 +122,54 @@ export function topicsOf(context: ReflectionContext, writeup: ReflectionWriteup)
     };
   });
   return topics.sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
+}
+
+/** What each area is called on the page, and what it covers. */
+const areaNames: Readonly<Record<Area, { readonly name: string; readonly covers: string }>> = {
+  ui_ux: { name: "UI and UX", covers: "Interfaces, layout and interaction" },
+  performance: { name: "Performance", covers: "Speed, memory and cost" },
+  reliability: { name: "Reliability", covers: "Bugs, failures and recovery" },
+  code_quality: { name: "Code quality", covers: "Structure, refactoring and naming" },
+  testing: { name: "Testing", covers: "Tests and checks" },
+  docs: { name: "Docs", covers: "Documentation and guides" },
+  tooling_deploy: {
+    name: "Tooling and deploys",
+    covers: "Build, CI, deployment and agent setup",
+  },
+  security_privacy: { name: "Security and privacy", covers: "Secrets, access and masking" },
+  product_strategy: { name: "Product", covers: "Scope, features and positioning" },
+  data_research: { name: "Data and research", covers: "Analytics, benchmarks and experiments" },
+  communication: { name: "Communication", covers: "Talks, posts and launch material" },
+};
+
+export interface AreaRow {
+  readonly area: Area;
+  readonly name: string;
+  readonly covers: string;
+  readonly share: number;
+  readonly chats: number;
+}
+
+/**
+ * The writeup's areas as share bars, largest first: of the whole month, or
+ * of one project's chats when `project` names one. Mash counts every share.
+ */
+export function areaRows(areas: readonly AreaTag[], project: string | null): AreaRow[] {
+  return areas
+    .map((tag) => {
+      const scoped = project === null ? null : tag.projects.find((item) => item.name === project);
+      return {
+        area: tag.area,
+        ...areaNames[tag.area],
+        share: project === null ? (tag.share ?? 0) : (scoped?.share ?? 0),
+        chats: project === null ? tag.chats.length : (scoped?.chats ?? 0),
+      };
+    })
+    .filter((row) => row.chats > 0)
+    .sort((left, right) => right.share - left.share || left.name.localeCompare(right.name));
+}
+
+/** The projects the areas break down by: those the writeup has habits for. */
+export function areaProjects(areas: readonly AreaTag[]): string[] {
+  return [...new Set(areas.flatMap((tag) => tag.projects.map((item) => item.name)))];
 }

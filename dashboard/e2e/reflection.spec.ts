@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { reflectionContext, reflectionWriteup } from "../src/demo/reflection";
+import { reflectionContext } from "../src/demo/reflection";
+import { reflectionWriteup } from "../src/demo/reflectionWriteup";
 
 // "Your month" against a mocked dashboard: the read answers per DESIGN's
 // contract, and the write route answers as `mash dash` does, at once.
@@ -128,6 +129,28 @@ test("Insights opens on a written month whose claims link to their messages", as
   await page.setViewportSize({ width: 390, height: 844 });
   await page.keyboard.press("Escape");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("A written month shows priorities, habits by project, friction and what you keep asking for", async ({
+  page,
+}) => {
+  await serve(page, { answer: (period) => month(period, "current") });
+  await page.goto("/#/insights");
+  const priorities = page.getByRole("region", { name: "What you prioritize" });
+  await expect(priorities.getByRole("img", { name: "Reliability: 32% of chats" })).toBeVisible();
+  await priorities.getByRole("radio", { name: "billing-service" }).click();
+  await expect(priorities.getByRole("img", { name: "Reliability: 60% of chats" })).toBeVisible();
+  await expect(priorities.getByText("Performance")).toHaveCount(0);
+  const habits = page.getByRole("region", { name: "Your habits by project" });
+  await habits.getByRole("button", { name: /You approve a plan a step at a time/ }).click();
+  await expect(habits.getByText("“do steps 1 and 2. leave the views for now”")).toBeVisible();
+  const friction = page.getByRole("region", { name: "Friction and fixes" });
+  await expect(friction.getByText("Failing Windows tests waited days")).toBeVisible();
+  const asks = page.getByRole("region", { name: "You keep asking for this" });
+  await expect(asks.getByText("3 times in 3 separate chats")).toBeVisible();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await asks.getByRole("button", { name: "Copy draft" }).click();
+  await expect(asks.getByRole("button", { name: "Copied" })).toBeVisible();
 });
 
 test("Mashy writes an unwritten month by itself, asking once, and the page follows it", async ({

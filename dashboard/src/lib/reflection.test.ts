@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { reflectionContext, reflectionDemo, reflectionWriteup } from "../demo/reflection";
+import { reflectionContext, reflectionDemo } from "../demo/reflection";
+import { reflectionWriteup } from "../demo/reflectionWriteup";
 import { promptLinks } from "./agentPrompt";
 import { MashError, parseReflection, read } from "./api";
-import { topicsOf } from "./reflection";
+import { areaProjects, areaRows, topicsOf } from "./reflection";
 import { actionSheet } from "./reflectionActions";
 import { install } from "./transport";
 
@@ -26,7 +27,7 @@ describe("parseReflection", () => {
     const reflection = parseReflection(answer("current"));
     expect(reflection.state).toBe("current");
     expect(reflection.savedAt).toBe(period.end);
-    expect(reflection.writeup?.suggestion.actions.map((action) => action.kind)).toEqual([
+    expect(reflection.writeup?.frictions[0]?.fix.actions.map((action) => action.kind)).toEqual([
       "memory",
       "skill",
       "agents_md",
@@ -43,7 +44,7 @@ describe("parseReflection", () => {
 
   it("refuses a format this dashboard does not know", () => {
     expect(() =>
-      parseReflection({ ...answer("none"), context: { ...context, format_version: 2 } }),
+      parseReflection({ ...answer("none"), context: { ...context, format_version: 3 } }),
     ).toThrow("newer dashboard");
   });
 });
@@ -80,7 +81,9 @@ describe("the demo", () => {
     const { chats } = await import("../demo/history");
     const quotes = [
       ...writeup.observations.flatMap((item) => item.evidence),
-      ...writeup.suggestion.evidence,
+      ...writeup.projects.flatMap((item) => item.tendencies.flatMap((each) => each.evidence)),
+      ...writeup.frictions.flatMap((item) => item.evidence),
+      ...writeup.automations.flatMap((item) => item.evidence),
     ];
     for (const quote of quotes) {
       const chat = chats.find((candidate) => candidate.id === quote.chat_id);
@@ -122,10 +125,22 @@ describe("a missing runtime", () => {
   });
 });
 
+describe("areas", () => {
+  it("lists the month's areas largest first, or one project's", () => {
+    const month = areaRows(writeup.areas, null);
+    expect(month[0]).toMatchObject({ area: "reliability", name: "Reliability", share: 0.32 });
+    expect(areaProjects(writeup.areas)).toEqual(["billing-service", "storefront", "mobile-app"]);
+    const billing = areaRows(writeup.areas, "billing-service");
+    expect(billing.map((row) => row.area)).toEqual(["reliability", "security_privacy"]);
+    expect(areaRows(writeup.areas, "elsewhere")).toEqual([]);
+  });
+});
+
 describe("actions and links", () => {
   it("hands each action to an agent as a prompt, never writing anything", () => {
-    const [memory, skill, agentsMd] = writeup.suggestion.actions.map((action) =>
-      actionSheet(action, context, writeup.suggestion.evidence),
+    const friction = writeup.frictions[0];
+    const [memory, skill, agentsMd] = (friction?.fix.actions ?? []).map((action) =>
+      actionSheet(action, context, friction?.evidence ?? []),
     );
     expect(memory?.prompt).toMatch(/^\/mash:save-memory/);
     expect(memory?.prompt).toContain('"node": "laptop"');

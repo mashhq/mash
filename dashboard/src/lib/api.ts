@@ -412,10 +412,10 @@ export interface Reflection {
   readonly writing: Wire["ReflectionWriting"] | null;
 }
 export function parseReflection(body: Answer<"/api/insights/reflection">): Reflection {
-  if (body.context.format_version !== 1)
+  if (body.context.format_version !== 2)
     throw new Error("This reflection needs a newer dashboard. Update Mash, then reload.");
   const writeup = body.writeup_state === "none" ? null : (body.writeup ?? null);
-  if (writeup && writeup.format_version !== 1)
+  if (writeup && writeup.format_version !== 2)
     throw new Error("This reflection needs a newer dashboard. Update Mash, then reload.");
   return {
     context: body.context,
