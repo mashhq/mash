@@ -15,6 +15,7 @@ mod conversation;
 mod model;
 #[cfg(test)]
 mod tests;
+mod topics;
 mod writing;
 
 pub(crate) use writing::Writings;

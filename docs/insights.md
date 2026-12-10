@@ -58,8 +58,10 @@ chat: set `reflection_model` beside `model` in `[assistant]`.
 
 Mashy names the topics and Mash counts each topic's share of the month's
 chats. Mash checks the writeup before keeping it: every quote must be the
-exact words of a message from that month, and every topic must name the
-month's own chats. A writeup that fails goes back to Mashy once, with every
+exact words of a message from that month, every topic must name the
+month's own chats, and together the topics must hold all but a tenth of the
+month's chats (Mashy places each chat in one or two topics by number, so none
+is lost copying long lists). A writeup that fails goes back to Mashy once, with every
 failing field named; if it fails again nothing is saved and the page says why,
 with **Try again**. Nothing is retried without you. Without Mashy set up, the
 page shows the facts and a link to set it up in Settings.
