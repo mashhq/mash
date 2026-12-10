@@ -12,7 +12,13 @@ WITH dialogue AS (
                AS chat_hash
     FROM chats
 ), machines AS (
-    SELECT CAST(coalesce(sum(hashtextextended(concat_ws(E'\x1f', id, node, coverage), 0)), 0) AS TEXT)
+    -- Which machine each source is, which the facts' machine shares read, and
+    -- not its coverage: a machine reads partial while any of its scans is in
+    -- flight, so a running index watcher flipped every period's fingerprint
+    -- on each publication although its history was unchanged. The facts read
+    -- no coverage, and whatever a publication changes in the period changes
+    -- the messages or chats above.
+    SELECT CAST(coalesce(sum(hashtextextended(concat_ws(E'\x1f', id, node), 0)), 0) AS TEXT)
                AS source_hash
     FROM sources
 )

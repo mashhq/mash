@@ -5,7 +5,7 @@ use crate::{analytics, config::ResolvedConfig};
 use std::collections::BTreeMap;
 
 /// Changes with the fingerprint's own SQL or how its row is written.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// The fingerprint of the period's history on the selected machines, or
 /// nothing when the service cannot compute one, as a service from before
@@ -13,9 +13,11 @@ const VERSION: u32 = 1;
 ///
 /// It covers what the facts are measured from: every dialogue message of the
 /// period with its identity, place, time, origin and content fingerprint; the
-/// chats with history in the period; the machines' coverage; and the count of
-/// undated messages. Forgetting a chat removes its rows, so the fingerprint
-/// changes. Which code measures the facts is the runtime's to check.
+/// chats with history in the period; which machine each source is; and the
+/// count of undated messages. Forgetting a chat removes its rows, so the
+/// fingerprint changes. A machine's coverage is left out: it reads partial
+/// while that machine publishes, and the facts do not depend on it. Which
+/// code measures the facts is the runtime's to check.
 pub(super) async fn fingerprint(
     configuration: &ResolvedConfig,
     nodes: Option<Vec<String>>,
@@ -107,7 +109,7 @@ mod tests {
         };
         assert_eq!(
             written(&result(row(), 2)).as_deref(),
-            Some("1:2:3:-12:1:7:0")
+            Some("2:2:3:-12:1:7:0")
         );
         assert_ne!(written(&result(row(), 2)), written(&result(row(), 3)));
         let mut short = row();

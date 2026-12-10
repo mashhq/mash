@@ -263,7 +263,7 @@ async fn scores_are_sent_with_a_fresh_read_never_answered_from_kept_facts() {
     assert_eq!(runtime["pushback"]["scores"][0]["score"], 0.9);
     assert_eq!(runtime["pushback"]["service"], "typesafe");
     assert!(runtime["pushback"].get("skipped").is_none());
-    assert_eq!(runtime["fingerprint"], "1:1:3:-12:2:34:5");
+    assert_eq!(runtime["fingerprint"], "2:1:3:-12:2:34:5");
 }
 
 #[tokio::test]
@@ -313,7 +313,7 @@ async fn kept_facts_for_the_periods_fingerprint_are_served_without_reading_it() 
     assert_eq!(scope["end"], 1_796_101_200_000_i64);
     assert_eq!(seen[0].1["nodes"], json!(["laptop"]));
     let asked = &seen[1].1;
-    assert_eq!(asked["fingerprint"], "1:1:3:-12:2:34:5");
+    assert_eq!(asked["fingerprint"], "2:1:3:-12:2:34:5");
     assert_eq!(asked["nodes"], json!(["laptop"]));
     assert_eq!(asked["period"]["time_zone"], "America/New_York");
 }
@@ -338,7 +338,7 @@ async fn a_miss_reads_the_period_and_keeps_its_facts_under_the_fingerprint() {
             "runtime"
         ]
     );
-    assert_eq!(seen[5].1["fingerprint"], "1:1:3:-12:2:34:5");
+    assert_eq!(seen[5].1["fingerprint"], "2:1:3:-12:2:34:5");
     // History that changed while it was read is not kept under either.
     let (_, seen) = reflect_with(
         read(),
@@ -370,7 +370,7 @@ async fn saving_never_serves_kept_facts_but_keeps_them() {
     );
     let runtime = &seen[5].1;
     assert_eq!(runtime["writeup"]["kind"], "reflection");
-    assert_eq!(runtime["fingerprint"], "1:1:3:-12:2:34:5");
+    assert_eq!(runtime["fingerprint"], "2:1:3:-12:2:34:5");
 }
 
 #[tokio::test]

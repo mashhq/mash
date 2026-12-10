@@ -386,3 +386,36 @@ def test_damaged_scores_fail_rather_than_count_no_friction(tmp_path):
     path.write_bytes(b"{not json")
     with pytest.raises(AnalyticsError):
         read(built, tmp_path, fingerprint="f2")
+
+
+def test_a_publication_elsewhere_keeps_the_facts_and_their_friction(tmp_path):
+    """A machine publishing moves the revision and reads partial meanwhile.
+
+    The service's fingerprint leaves both out, so the period's facts are
+    still served and a fresh read during the publication keeps the scores.
+    """
+    built = november()
+    _, scores = judged(built)
+    friction = scored(built, tmp_path, scores, fingerprint="f1").context.friction
+    assert friction is not None
+    publishing = built.dataset().model_copy(
+        update={
+            "source_revision": "revision-2",
+            "sources": [
+                source.model_copy(update={"revision": 2, "coverage": "partial"})
+                for source in built.dataset().sources
+            ],
+        }
+    )
+    hit = kept(tmp_path)
+    assert hit is not None and hit.context.friction == friction
+    during = service.execute(
+        ReflectionRequest(
+            operation="reflection",
+            dataset=publishing,
+            period=PERIOD,
+            fingerprint="f1",
+        ),
+        tmp_path,
+    )
+    assert during.context.friction == friction
