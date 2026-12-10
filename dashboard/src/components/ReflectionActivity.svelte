@@ -43,7 +43,7 @@ const total = $derived(points.reduce((sum, point) => sum + point.value, 0));
 const spec = $derived(points.length ? activitySpec(points) : null);
 </script>
 
-<figure class="activity" {@attach onSeen(() => (seen = true))}>
+<figure class="month-activity" {@attach onSeen(() => (seen = true))}>
   <figcaption>Prompts you typed, by weekday and hour, in {period.timeZone.replaceAll("_", " ")} time</figcaption>
   <QueryError title="Could not read when you prompted" query={activity} />
   {#if activity.data}
@@ -55,7 +55,7 @@ const spec = $derived(points.length ? activitySpec(points) : null);
 </figure>
 
 <style>
-  .activity { display: grid; gap: 10px; margin: 0; min-width: 0; }
+  .month-activity { display: grid; gap: 10px; margin: 0; min-width: 0; }
   figcaption { color: var(--text-muted); font-size: 12.5px; line-height: 1.5; }
   .empty { margin: 0; color: var(--text-faint); font-size: 12.5px; }
   .waiting { min-height: 190px; border-radius: var(--radius-4); background: var(--surface-well); }

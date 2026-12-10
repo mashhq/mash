@@ -63,7 +63,7 @@ const shots: readonly Shot[] = [
     // Each picture loads as it nears the screen; the timeline is pictured last.
     prepare: async (page) => {
       for (const [chart, drawn] of [
-        [".activity", ".activity .chart svg"],
+        [".month-activity", ".month-activity .chart svg"],
         [".month-map", ".month-map .chart svg"],
         [".month-timeline", ".month-timeline .phase-band, .month-timeline .story-phase"],
       ] as const) {
