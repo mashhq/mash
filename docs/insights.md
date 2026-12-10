@@ -39,7 +39,7 @@ their shares, instructions you repeated and late sessions. These are counts of
 recorded activity, not hours worked. Chats a script or another agent started
 [headless](#tell-chats-you-opened-from-headless-runs) count and appear in
 topics, but their prompts stay out of the repeated instructions, the friction
-signals, the projects' habits and the sample Mashy reads.
+counts, the projects' habits and the sample Mashy reads.
 Before the month is written, **What you worked on** lists its six largest
 repositories and folds the rest into one **Other** row; the agents and
 machines under it are cut the same way.
@@ -129,20 +129,20 @@ one or two tendencies for each, quoting only that repository's chats.
 **Friction and fixes** names one to three things that kept slowing the work,
 each with a fix and, where useful, actions you choose to take: save a memory,
 draft a skill, or an `AGENTS.md` change for your agent to apply. Mash applies
-none of them itself. Mashy judges the friction from signals Mash counts in the
-chats you began, never in a chat's first prompt:
+none of them itself.
 
-- the prompt you typed right after interrupting an agent;
-- a prompt that closely repeats your previous one in the same chat (at least
-  half of their words in common);
-- as a rough fallback, English phrases a correction tends to open with
-  ("no, …", "wait, …", "I meant", "that's wrong", "revert that"). This one is
-  English-only and tuned on one person's history, so it is never the headline
-  count; a decision model may replace it later
-  ([#256](https://github.com/mashhq/mash/issues/256)).
+Friction is counted only with a decision service
+([`[decisions]`](configuration.md#friction-decisions), off unless you set it
+up). When Mashy writes the month, Mash sends each prompt you typed in a chat
+you began, except a chat's first prompt, with the end of the agent's message
+before it, and the service judges whether you pushed back on or corrected the
+agent. The section then says how many prompts and chats that was, and Mashy
+reads the highest-scored ones and the chats around them before it names any
+friction: a score is not proof. Each month is judged once and kept with its
+facts until its history changes.
 
-A signal is not proof of friction: Mashy reads a bounded sample of these
-prompts and the chats around them, and decides.
+Without a decision service nothing is counted: Mashy finds friction only in
+the messages it reads and names no counts, and the section says so.
 
 **You keep asking for this** lists up to four things you asked agents for
 again and again, with how many times and in how many separate lines of work
