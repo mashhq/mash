@@ -4,7 +4,15 @@ use crate::{AppError, history::analytics};
 use serde::de::DeserializeOwned;
 use std::time::Duration;
 
+/// Short requests answered by the service itself: queries, revisions and the
+/// schema.
 static CAPACITY: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+/// Whole selections of history (sources and catalogs), which take seconds to
+/// read and decode: kept apart so a short query is not queued behind them.
+static DATASETS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+/// Requests to the server's Insights runtime, which can work for minutes: kept
+/// apart so a short query is not queued behind them.
+static RUNTIME_CAPACITY: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 
 pub async fn source(
     config: &SharedConfig,
@@ -13,6 +21,7 @@ pub async fn source(
     receive(
         request(config, reqwest::Method::POST, Endpoint::AnalyticsSource)?.json(input),
         256 * 1024 * 1024,
+        &DATASETS,
     )
     .await
 }
@@ -24,6 +33,7 @@ pub async fn revision(
     receive(
         request(config, reqwest::Method::POST, Endpoint::AnalyticsRevision)?.json(input),
         1024 * 1024,
+        &CAPACITY,
     )
     .await
 }
@@ -35,6 +45,7 @@ pub async fn catalog(
     receive(
         request(config, reqwest::Method::POST, Endpoint::AnalyticsCatalog)?.json(input),
         256 * 1024 * 1024,
+        &DATASETS,
     )
     .await
 }
@@ -43,6 +54,7 @@ pub async fn schema(config: &SharedConfig) -> Result<analytics::Schema, AppError
     receive(
         request(config, reqwest::Method::GET, Endpoint::AnalyticsSchema)?,
         1024 * 1024,
+        &CAPACITY,
     )
     .await
 }
@@ -54,6 +66,7 @@ pub async fn query(
     receive(
         request(config, reqwest::Method::POST, Endpoint::AnalyticsQuery)?.json(input),
         16_000_000,
+        &CAPACITY,
     )
     .await
 }
@@ -80,7 +93,7 @@ pub async fn runtime(
         .body(input);
     let wait = Duration::from_millis(u64::from(timeout_ms)) + Duration::from_secs(30);
     tokio::time::timeout(wait, async {
-        let _permit = CAPACITY
+        let _permit = RUNTIME_CAPACITY
             .acquire()
             .await
             .map_err(|_| AppError::shared("analytics transport is closed"))?;
@@ -132,6 +145,7 @@ pub async fn builder_catalog(
             Endpoint::AnalyticsBuilderCatalog,
         )?,
         1024 * 1024,
+        &CAPACITY,
     )
     .await
 }
@@ -148,6 +162,7 @@ pub async fn builder_inspect(
         )?
         .json(input),
         1024 * 1024,
+        &CAPACITY,
     )
     .await
 }
@@ -164,6 +179,7 @@ pub async fn builder_query(
         )?
         .json(input),
         input.limits.max_bytes.min(16_000_000) as usize,
+        &CAPACITY,
     )
     .await
 }
@@ -171,9 +187,10 @@ pub async fn builder_query(
 async fn receive<T: DeserializeOwned + Send + 'static>(
     request: reqwest::RequestBuilder,
     maximum: usize,
+    capacity: &'static tokio::sync::Semaphore,
 ) -> Result<T, AppError> {
     tokio::time::timeout(Duration::from_secs(125), async {
-        let permit = CAPACITY
+        let permit = capacity
             .acquire()
             .await
             .map_err(|_| AppError::shared("analytics transport is closed"))?;
