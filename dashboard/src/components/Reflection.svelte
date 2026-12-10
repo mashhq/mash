@@ -1,6 +1,6 @@
 <script lang="ts">
 import { createQuery } from "@tanstack/svelte-query";
-import { homeTimeZoneOptions } from "../lib/reflection";
+import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import QueryError from "./QueryError.svelte";
 import ReflectionMonth from "./ReflectionMonth.svelte";
 import Skeleton from "./Skeleton.svelte";
