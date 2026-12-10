@@ -90,6 +90,9 @@ pub(super) async fn begin_chat(
 ) -> Result<Option<crate::shared::reuse::Fingerprint>, AppError> {
     chat.validate_enrichment()?;
     chat.validate_subagent()?;
+    if !chat.started.is_valid() {
+        return Err(AppError::usage("invalid chat start"));
+    }
     crate::shared::validation::valid_id(&chat.id)?;
     let forgotten: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.tombstones WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND chat_id=$4)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat.provider.as_str()).bind(&chat.id)
@@ -105,7 +108,7 @@ pub(super) async fn begin_chat(
         .await
         .map_err(database)?;
     let policy = crate::redaction::Policy::ON;
-    sqlx::query("INSERT INTO mash.chats(group_id,node_id,id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,display_title,display_project,display_repository,analytical_nul,parent_chat_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)")
+    sqlx::query("INSERT INTO mash.chats(group_id,node_id,id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,display_title,display_project,display_repository,analytical_nul,parent_chat_id,started,started_via) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(&chat.id).bind(chat.provider.as_str())
         .bind(chat.title.as_deref().map(str::as_bytes)).bind(chat.project.as_deref().map(str::as_bytes)).bind(chat.repository.as_deref().map(str::as_bytes)).bind(chat.created_at).bind(chat.updated_at)
         .bind(chat.enrichment.as_ref().map(JsonText)).bind(chat.subagent.as_ref().map(JsonText))
@@ -114,9 +117,11 @@ pub(super) async fn begin_chat(
         .bind(chat.repository.as_deref().map(|text| analytical(&policy.text(text))))
         .bind(contains_nul(chat)?)
         .bind(chat.subagent.as_ref().and_then(|subagent| subagent.parent_chat_id.as_deref()))
+        .bind(chat.started.mode.as_str()).bind(chat.started.via.as_deref())
         .execute(&mut *connection).await.map_err(database)?;
     let mut search_chat = chat.clone();
     search_chat.subagent = None;
+    search_chat.started = mash_model::chat_start::ChatStart::default();
     Ok(Some(crate::shared::reuse::Fingerprint::new(&search_chat)?))
 }
 

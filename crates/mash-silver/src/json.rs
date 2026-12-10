@@ -131,6 +131,9 @@ pub struct Record {
         deserialize_with = "crate::subagent::lenient"
     )]
     pub turn_origin: Option<origin::TurnOrigin>,
+    /// The Claude Code front end that ran the session (`crate::start`).
+    #[serde(default, deserialize_with = "crate::subagent::lenient")]
+    pub entrypoint: Option<String>,
     #[serde(flatten)]
     pub metadata: Metadata,
 }

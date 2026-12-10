@@ -49,6 +49,7 @@ async fn seed(service: &Service) {
                 updated_at: updated,
                 subagent: None,
                 ssh_copy: false,
+                started: mash_model::chat_start::ChatStart::default(),
                 enrichment: Evidence {
                     version: 1,
                     title: title.map(|_| match provider {

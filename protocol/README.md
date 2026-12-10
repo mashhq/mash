@@ -111,7 +111,10 @@ message's origin to `mash.messages` and to the projection; `write_message` and
 `finish_chat` store it in the same statements as the rest of the row, so it
 adds no write, commit or acknowledgement step. Its migration replaces the
 writer guard in the same transaction as the columns, the fencing every schema
-change already uses. Releases through
+change already uses. Schema 25 adds each chat's start to `mash.chats` the same
+way: `begin_chat` writes it in the chat's own insert, inside the existing
+`Apply` transaction, and the migration replaces the guard in its own
+transaction, so neither adds a modeled step. Releases through
 0.4.2 kept it in a TimescaleDB hypertable. `finish_chat` in
 `history/writing.rs` populates it after deriving turns and tool activity, through
 the same transaction connection. The projection's chat foreign key cascades

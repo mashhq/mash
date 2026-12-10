@@ -23,13 +23,15 @@ pub struct Origin {
     /// Read from the Claude desktop app's copy of a session it ran over SSH on
     /// another machine, which may index the original under the same chat ID.
     pub ssh_copy: bool,
+    /// How the chat began, from the provider's session record.
+    pub started: mash_model::chat_start::ChatStart,
 }
 
 impl Origin {
     pub fn of(subagent: Option<Subagent>) -> Self {
         Self {
             subagent,
-            ssh_copy: false,
+            ..Self::default()
         }
     }
 }
@@ -86,7 +88,11 @@ fn identity(value: Option<&str>, own: &str) -> Option<String> {
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub enum CodexSource {
-    Subagent { subagent: CodexSubagent },
+    Subagent {
+        subagent: CodexSubagent,
+    },
+    /// `"cli"`, `"vscode"`, `"exec"`: what `crate::start` reads.
+    Named(String),
     Other(IgnoredAny),
 }
 
@@ -142,7 +148,7 @@ impl CodexSource {
         if text.starts_with('{') {
             serde_json::from_str(text).ok()
         } else {
-            Some(Self::Other(IgnoredAny))
+            (!text.is_empty()).then(|| Self::Named(text.to_owned()))
         }
     }
 

@@ -23,6 +23,7 @@ async fn seed(service: &Service, id: &str, marker: Option<Subagent>, sequence: &
             updated_at: None,
             subagent: marker,
             ssh_copy: false,
+            started: mash_model::chat_start::ChatStart::default(),
             enrichment: Evidence {
                 version: 1,
                 title: Some(Origin::Unknown),

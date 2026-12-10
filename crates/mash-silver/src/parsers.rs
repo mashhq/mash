@@ -120,6 +120,7 @@ fn parse_jsonl(
     let mut repository = None;
     let mut claude_identity = claude::Identity::default();
     let mut codex_subagent = None;
+    let mut start = crate::start::Observer::default();
     let mut named = None;
     for line in lines {
         let (number, line) = line?;
@@ -137,6 +138,7 @@ fn parse_jsonl(
         // the damage is permanent, not a write still in progress.
         rejected.readable_after = rejected.count != 0;
         capture_metadata(&raw, &mut project, &mut repository);
+        start.observe(provider, &raw);
         // The agent renames a session as it goes; the latest name stands.
         if provider == Provider::ClaudeCode
             && let Some(title) = raw.custom_title.as_deref().and_then(crate::dialogue::title)
@@ -156,6 +158,11 @@ fn parse_jsonl(
                 .cloned();
             // Only the rollout's own first session_meta describes it; a
             // subagent's rollout goes on to copy its parent's.
+            start.codex(
+                raw.payload
+                    .as_ref()
+                    .and_then(|payload| payload.source.as_ref()),
+            );
             codex_subagent = raw
                 .payload
                 .as_ref()
@@ -243,7 +250,11 @@ fn parse_jsonl(
             id,
             provider,
             claude_lineage,
-            origin: crate::subagent::Origin { subagent, ssh_copy },
+            origin: crate::subagent::Origin {
+                started: start.finish(provider, subagent.is_some()),
+                subagent,
+                ssh_copy,
+            },
             title_origin: None,
             timestamp_origins: None,
             source: super::SourceIdentity::file(path),

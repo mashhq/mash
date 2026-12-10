@@ -72,7 +72,7 @@ async fn chats(
 ) -> Result<(), AppError> {
     let mut after = String::new();
     loop {
-        let row: Option<ChatRow> = sqlx::query_as("SELECT id,provider,title,project,repository,created_at,updated_at,enrichment,subagent FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id>$3 ORDER BY id LIMIT 1")
+        let row: Option<ChatRow> = sqlx::query_as("SELECT id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,started,started_via FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id>$3 ORDER BY id LIMIT 1")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&after).fetch_optional(&mut *connection).await.map_err(database)?;
         let Some(row) = row else { break };
         after.clone_from(&row.id);

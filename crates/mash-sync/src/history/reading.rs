@@ -91,7 +91,7 @@ impl HistoryStore {
     }
 
     pub async fn chats(&self, identity: &Identity) -> Result<Vec<ChatRecord>, AppError> {
-        let rows = sqlx::query_as::<_, ChatRow>("SELECT id,provider,title,project,repository,created_at,updated_at,enrichment,subagent FROM mash.chats WHERE group_id=$1 AND node_id=$2 ORDER BY id")
+        let rows = sqlx::query_as::<_, ChatRow>("SELECT id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,started,started_via FROM mash.chats WHERE group_id=$1 AND node_id=$2 ORDER BY id")
             .bind(&identity.group_id).bind(&identity.node_id)
             .fetch_all(&self.pool).await.map_err(database)?;
         rows.into_iter().map(ChatRecord::try_from).collect()
@@ -147,7 +147,7 @@ pub(super) async fn chat(
     identity: &Identity,
     id: &str,
 ) -> Result<Option<ChatRecord>, AppError> {
-    sqlx::query_as::<_, ChatRow>("SELECT id,provider,title,project,repository,created_at,updated_at,enrichment,subagent FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3")
+    sqlx::query_as::<_, ChatRow>("SELECT id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,started,started_via FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id)
         .fetch_optional(connection).await.map_err(database)?
         .map(ChatRecord::try_from).transpose()

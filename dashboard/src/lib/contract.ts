@@ -1561,8 +1561,18 @@ export interface components {
             project?: string | null;
             repository?: string | null;
             source_id: string;
+            /**
+             * @description How the chat began: `interactive`, `headless` or `unknown`.
+             * @default unknown
+             */
+            started: components["schemas"]["StartMode"];
             /** Format: int64 */
             started_at?: number | null;
+            /**
+             * @description The agent's own name for what started it (Codex `source`, Claude Code
+             *     `entrypoint`), when recorded.
+             */
+            started_via?: string | null;
             title?: string | null;
             /** Format: int64 */
             updated_at?: number | null;
@@ -4261,6 +4271,7 @@ export interface components {
         /** @enum {string} */
         Stage: "local-exact" | "shared-candidates" | "context" | "embed" | "rerank" | "fusion" | "local-metadata" | "shared-metadata" | "metadata-merge" | "local-candidates";
         StaleReason: "history_changed";
+        StartMode: "interactive" | "headless" | "unknown";
         /**
          * @description Whether a person began a chat in the agent's app, or a program ran the
          *     agent headless (`claude -p`, `codex exec`).

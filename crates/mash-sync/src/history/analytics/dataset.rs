@@ -59,6 +59,13 @@ pub struct Chat {
     pub updated_at: Option<i64>,
     #[serde(default)]
     pub is_subagent: bool,
+    /// How the chat began: `interactive`, `headless` or `unknown`.
+    #[serde(default)]
+    pub started: mash_model::chat_start::StartMode,
+    /// The agent's own name for what started it (Codex `source`, Claude Code
+    /// `entrypoint`), when recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_via: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

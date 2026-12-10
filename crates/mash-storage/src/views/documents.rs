@@ -40,6 +40,13 @@ pub struct ChatRecord {
     /// views and their fingerprints leave it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subagent: Option<crate::silver::subagent::Subagent>,
+    /// How the chat began. Analytics metadata like `subagent`: no search
+    /// document or fingerprint depends on it.
+    #[serde(
+        default,
+        skip_serializing_if = "mash_model::chat_start::ChatStart::is_unknown"
+    )]
+    pub started: mash_model::chat_start::ChatStart,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

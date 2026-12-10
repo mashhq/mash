@@ -382,11 +382,7 @@ pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
             provider: Provider::Codex,
             source: source.clone(),
             claude_lineage: None,
-            origin: super::subagent::Origin::of(
-                super::subagent::CodexSource::from_column(&meta.source).and_then(|source| {
-                    source.subagent(session, &super::subagent::CodexNames::default())
-                }),
-            ),
+            origin: origin(session, &meta.source),
             title_origin: (!meta.title.is_empty()).then_some(
                 super::enrichment::Origin::SourceMetadata {
                     field: super::enrichment::SourceField::ThreadTitle,
@@ -412,6 +408,21 @@ pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
         malformed_records: 0,
         first_record_issue: None,
     })
+}
+
+/// A thread's start and subagent marker, from the store's `source` column.
+pub(crate) fn origin(session: &str, column: &str) -> super::subagent::Origin {
+    let source = super::subagent::CodexSource::from_column(column);
+    let subagent = source
+        .as_ref()
+        .and_then(|source| source.subagent(session, &super::subagent::CodexNames::default()));
+    let mut observer = super::start::Observer::default();
+    observer.codex(source.as_ref());
+    super::subagent::Origin {
+        started: observer.finish(Provider::Codex, subagent.is_some()),
+        subagent,
+        ssh_copy: false,
+    }
 }
 
 #[cfg(test)]

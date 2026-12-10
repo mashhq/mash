@@ -187,7 +187,9 @@ type requires a new contract version.
 `messages.model_id` holds an observed response model when recorded by the agent.
 `requested_model_id` preserves a separately recorded request. Older messages may
 have neither. Model-only metadata does not change the message's dialogue role.
-`chats.is_subagent` exposes the canonical subagent flag.
+`chats.is_subagent` exposes the canonical subagent flag. `chats.started` is
+`interactive`, `headless` or `unknown`, and `chats.started_via` keeps the
+agent's own name for the start (Codex `source`, Claude Code `entrypoint`).
 
 `messages.dialogue_characters` counts Unicode characters in the masked
 `dialogue_text`, including its visible NUL representation. `has_dialogue` is

@@ -42,6 +42,10 @@ pub(super) async fn fixture() -> (HistoryStore, Identity) {
         updated_at: Some(2000),
         enrichment: None,
         subagent: None,
+        started: mash_model::chat_start::ChatStart::new(
+            mash_model::chat_start::StartMode::Headless,
+            Some("exec"),
+        ),
     };
     let messages = [Some(1000), Some(2000), None]
         .into_iter()

@@ -81,6 +81,12 @@ async fn postgres_analytical_dataset_preserves_selection_identity_and_masking() 
         .unwrap();
     assert_eq!(catalog.chats.len(), 1);
     assert!(!catalog.truncated);
+    // How the chat began reaches the analytical contract as stored.
+    assert_eq!(
+        catalog.chats[0].started,
+        mash_model::chat_start::StartMode::Headless
+    );
+    assert_eq!(catalog.chats[0].started_via.as_deref(), Some("exec"));
     let revision = store
         .analytics_revision(&identity, &allowed, &RevisionQuery::default())
         .await

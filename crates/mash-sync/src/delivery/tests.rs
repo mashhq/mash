@@ -119,6 +119,7 @@ fn delivery_rejected_source_receipt_survives_crash_without_advancing_source_chec
         updated_at: None,
         subagent: None,
         ssh_copy: false,
+        started: mash_model::chat_start::ChatStart::default(),
         enrichment: mash_silver::enrichment::Evidence {
             version: mash_silver::enrichment::VERSION,
             title: None,

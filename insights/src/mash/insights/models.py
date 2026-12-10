@@ -22,6 +22,10 @@ def validate_parameters(values: dict[str, Scalar]) -> dict[str, Scalar]:
 MessageOrigin = Literal[
     "person", "harness", "notification", "agent", "program", "schedule"
 ]
+# How a chat began: a person in the agent's app, or a program or another agent
+# running it headless (`codex exec`, an SDK script, a subagent). A headless
+# start says who opened the chat, not who wrote its prompts.
+StartMode = Literal["interactive", "headless", "unknown"]
 
 
 class Record(BaseModel):
@@ -77,6 +81,10 @@ class Chat(Record):
     started_at: int | None = None
     updated_at: int | None = None
     is_subagent: bool = False
+    started: StartMode = "unknown"
+    # The agent's own name for what started it: Codex's `source` (`exec`),
+    # Claude Code's `entrypoint` (`sdk-cli`).
+    started_via: str | None = None
 
 
 class Message(Record):

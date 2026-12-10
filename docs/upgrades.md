@@ -128,6 +128,13 @@ takes about as long as the first index did; message identities, saved memory
 and search results are kept. Until it finishes, `mash status` reports the
 history as outdated and Insights counts automated messages as prompts.
 
+Schema 25 records how each chat began: opened by you in an agent's own app,
+or started headless by a script or another agent (`codex exec`, a Claude Code
+SDK program, a subagent). The first `mash index` after the upgrade reads every
+agent history once more, as for schema 24, and keeps message identities, saved
+memory and search results. Until it finishes, every chat's start reads
+`unknown` and Your month treats headless chats' prompts like your own.
+
 Keep PostgreSQL major-version upgrades separate from a Mash binary update.
 Back up its persistent volume and follow PostgreSQL's supported migration
 procedure for the chosen versions.

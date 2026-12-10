@@ -118,7 +118,7 @@ async fn postgres_history_schema_24_upgrades_23_in_place_and_keeps_history() {
         assert_eq!(ledger(scratch).await, [(23, true)]);
 
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(ledger(scratch).await, [(23, true), (24, true)]);
+        assert_eq!(ledger(scratch).await, [(23, true), (24, true), (25, true)]);
         assert_eq!(history(scratch).await, before);
         let origins: Vec<(String, String, String)> = sqlx::query_as(
             "SELECT m.id,m.origin,a.origin FROM mash.messages m
@@ -277,7 +277,7 @@ async fn postgres_history_interrupted_schema_24_upgrade_leaves_schema_23_unchang
             .await
             .unwrap();
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(ledger(scratch).await, [(23, true), (24, true)]);
+        assert_eq!(ledger(scratch).await, [(23, true), (24, true), (25, true)]);
         assert_eq!(history(scratch).await, rows);
         store.pool.close().await;
     })
@@ -286,7 +286,7 @@ async fn postgres_history_interrupted_schema_24_upgrade_leaves_schema_23_unchang
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL with CREATEDB via MASH_TEST_POSTGRES_URL"]
-async fn postgres_history_later_schema_than_24_is_refused_untouched() {
+async fn postgres_history_later_schema_than_this_build_is_refused_untouched() {
     let (url, admin) = urls();
     Scratch::run("mash_origin_later", &url, &admin, async |scratch| {
         HistoryStore::open(&scratch.url)
@@ -297,8 +297,9 @@ async fn postgres_history_later_schema_than_24_is_refused_untouched() {
             .await;
         sqlx::query(
             "INSERT INTO public._sqlx_migrations(version,description,success,checksum,
-                 execution_time) VALUES(25,'later',true,'\\x00'::bytea,1)",
+                 execution_time) VALUES($1,'later',true,'\\x00'::bytea,1)",
         )
+        .bind(schema_version() + 1)
         .execute(&scratch.administrator)
         .await
         .unwrap();

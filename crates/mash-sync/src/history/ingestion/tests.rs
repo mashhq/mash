@@ -34,6 +34,7 @@ pub(super) fn begin(scan: &str, attempt: &str) -> Command {
             updated_at: None,
             subagent: None,
             ssh_copy: false,
+            started: mash_model::chat_start::ChatStart::default(),
             enrichment: Evidence {
                 version: 1,
                 title: None,
