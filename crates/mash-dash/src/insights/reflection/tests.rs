@@ -504,3 +504,17 @@ async fn writing_beyond_loopback_needs_sign_in_and_an_allowed_origin_but_no_serv
     assert_eq!(page["writing"], Value::Null);
     task.abort();
 }
+
+#[test]
+fn mashy_tells_times_in_the_months_zone_not_the_offset_the_start_is_written_with() {
+    let period = |start: &str, tz: &str| Period {
+        start: start.into(),
+        end: "2026-12-01T00:00:00Z".into(),
+        tz: tz.into(),
+    };
+    let start: jiff::Timestamp = "2026-10-31T17:00:00Z".parse().unwrap();
+    let home = period("2026-10-31T17:00:00.000Z", "Asia/Ho_Chi_Minh");
+    assert_eq!(super::zone_offset(&home, start), 7 * 60);
+    let unknown = period("2026-11-01T00:00:00+07:00", "Mars/Olympus_Mons");
+    assert_eq!(super::zone_offset(&unknown, start), 7 * 60);
+}
