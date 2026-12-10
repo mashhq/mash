@@ -39,13 +39,13 @@ import Usage from "./Usage.svelte";
 let { params }: { params: string } = $props();
 const client = useQueryClient();
 const status = createQuery(() => insightStatusOptions);
-// Insights opens on "Your month"; the earlier pages are its advanced tools.
+// Insights opens on "Your month"; the other pages follow it in one row.
 // A report link without a tab still opens the overview it belongs to.
 const tab = $derived(
   new URLSearchParams(params).get("tab") ??
     (new URLSearchParams(params).has("report") ? "overview" : "month"),
 );
-const advanced = [
+const pages = [
   { id: "overview", label: "Overview", href: "#/insights?tab=overview" },
   { id: "usage", label: "Usage", href: "#/insights?tab=usage" },
   { id: "explore", label: "Explore", href: "#/insights?tab=explore" },
@@ -196,7 +196,7 @@ function showEvidence(row: number): void {
 
 <div class="insights">
   {#if tab !== "themes" && tab !== "timeline" && tab !== "month"}<header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div></header>{/if}
-  <nav aria-label="Insights pages" bind:this={tabs}><a href="#/insights" aria-current={tab === "month" ? "page" : undefined}>Your month</a><span class="advanced" role="group" aria-label="Advanced"><span class="group" aria-hidden="true">Advanced</span>{#each advanced as page (page.id)}<a href={page.href} aria-current={tab === page.id ? "page" : undefined}>{page.label}</a>{/each}</span></nav>
+  <nav aria-label="Insights pages" bind:this={tabs}><a href="#/insights" aria-current={tab === "month" ? "page" : undefined}>Your month</a>{#each pages as page (page.id)}<a href={page.href} aria-current={tab === page.id ? "page" : undefined}>{page.label}</a>{/each}</nav>
   <QueryError title="Could not check Mash Insights" query={status} />
   {#if status.isPending}<p role="status">Checking Mash Insights…</p>
   {:else if status.data && !status.data.available}<section class="unavailable"><Icon icon={ChartBarIcon} size={36} /><h2>Insights is unavailable</h2><p>{status.data.message}</p><p><a href="#/settings">Check your Mash server connection</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
@@ -238,8 +238,6 @@ function showEvidence(row: number): void {
   p { color: var(--text-muted); font-size: 13px; line-height: 1.6; margin: 6px 0 0; }
   nav { display: flex; gap: 24px; border-bottom: var(--border-divider); overflow-x: auto; }
   nav a { white-space: nowrap; }
-  .advanced { display: contents; }
-  nav .group { align-self: center; padding-left: 16px; border-left: var(--border-divider); font-size: 11px; font-weight: var(--weight-strong); letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-faint); white-space: nowrap; }
   nav a { padding: 10px 0 12px; font-size: 13px; color: var(--text-muted); text-decoration: none; }
   nav a[aria-current] { color: var(--text-strong); border-bottom: 2px solid var(--accent); }
   .unavailable { text-align: center; padding: 60px 24px; border: var(--border-outline); border-radius: var(--radius-box); }
