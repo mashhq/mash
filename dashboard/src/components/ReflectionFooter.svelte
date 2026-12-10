@@ -13,6 +13,7 @@ let {
   read,
   writeup,
   storageKey,
+  timeZone,
   refreshing = false,
   onrefresh,
 }: {
@@ -25,6 +26,8 @@ let {
   writeup: ReflectionWriteup | null;
   /** Where this period's answer to "Helpful?" is kept. */
   storageKey: string;
+  /** The home time zone the writing time is told in. */
+  timeZone: string;
   refreshing?: boolean;
   onrefresh: () => void;
 } = $props();
@@ -60,6 +63,7 @@ const when = $derived(
     ? new Date(writeup.generated_at).toLocaleString(undefined, {
         dateStyle: "medium",
         timeStyle: "short",
+        timeZone,
       })
     : "",
 );

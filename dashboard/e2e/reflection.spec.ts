@@ -10,14 +10,51 @@ interface Served {
   readonly mashy?: boolean;
   /** What the write route answers. */
   readonly write?: () => { status: number; json: unknown };
+  /** The home time zone the machine's configuration names; the settings page may change it. */
+  readonly zone?: { name: string };
 }
+
+/** What the settings page needs to show and save the home zone. */
+const settingsOf = (zone: string) => ({
+  path: "/fixture/config.toml",
+  revision: zone,
+  editable: true,
+  agents: { codex: { indexed: true, roots: ["/fixture/codex"] } },
+  since_days: null,
+  server: null,
+  memory_capture: true,
+  hide_credentials: { output: true, publication: true },
+  home_time_zone: { time_zone: zone, source: "configured" },
+});
+const status = {
+  ready: true,
+  server: null,
+  history: null,
+  uploads: null,
+  upload_error: null,
+  configuration: {
+    path: "/fixture/config.toml",
+    loaded: true,
+    providers: { codex: { roots: ["/fixture/codex"] } },
+    index: { since_days: null },
+    records: { enabled: true },
+    redaction: { output: true, publication: true },
+  },
+};
 
 /** Every POST the page sends to the write route, by period start. */
 async function serve(page: Page, served: Served): Promise<string[]> {
   const writes: string[] = [];
-  const { answer, mashy = true, write } = served;
+  const { answer, mashy = true, write, zone = { name: "Europe/Berlin" } } = served;
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === "/api/insights/time-zone")
+      return route.fulfill({ json: { time_zone: zone.name, source: "configured" } });
+    if (url.pathname === "/api/services/settings") {
+      if (route.request().method() === "POST") zone.name = route.request().postDataJSON().time_zone;
+      return route.fulfill({ json: settingsOf(zone.name) });
+    }
+    if (url.pathname === "/api/status") return route.fulfill({ json: status });
     if (url.pathname === "/api/insights/status")
       return route.fulfill({ json: { available: true, message: "Ready" } });
     if (url.pathname === "/api/assistant")
@@ -116,30 +153,90 @@ test("Mashy writes an unwritten month by itself, asking once, and the page follo
   expect(writes).toHaveLength(1);
 });
 
-test.describe("in a zone known by two names", () => {
-  test.use({ timezoneId: "Asia/Ho_Chi_Minh" });
+test.describe("whatever zone the browser is in", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
 
+  test("Your month counts in the configured home zone", async ({ page }) => {
+    const asked: Period[] = [];
+    await serve(page, {
+      answer: (period) => {
+        asked.push(period);
+        return month(period, "current");
+      },
+      zone: { name: "Asia/Ho_Chi_Minh" },
+    });
+    await page.clock.setFixedTime(new Date("2026-12-09T12:00:00Z"));
+    await page.goto("/#/insights");
+    await expect(
+      page.getByRole("heading", { name: /Moving billing to safer ground/ }),
+    ).toBeVisible();
+    // November 2026 from midnight in Ho Chi Minh City (UTC+7), not Los Angeles.
+    expect(asked[0]).toEqual({
+      start: "2026-10-31T17:00:00.000Z",
+      end: "2026-11-30T17:00:00.000Z",
+      time_zone: "Asia/Ho_Chi_Minh",
+    });
+    await expect(page.getByRole("combobox", { name: "Month to reflect on" })).toHaveText(
+      "November 2026",
+    );
+  });
+
+  test("changing the home zone in settings changes the months", async ({ page }) => {
+    const asked: Period[] = [];
+    await serve(page, {
+      answer: (period) => {
+        asked.push(period);
+        return month(period, "current");
+      },
+      zone: { name: "Pacific/Auckland" },
+    });
+    await page.clock.setFixedTime(new Date("2026-12-09T12:00:00Z"));
+    await page.goto("/#/insights");
+    await expect(
+      page.getByRole("heading", { name: /Moving billing to safer ground/ }),
+    ).toBeVisible();
+    expect(asked.at(-1)?.start).toBe("2026-10-31T11:00:00.000Z");
+
+    await page.goto("/#/settings?section=insights");
+    const field = page.getByRole("combobox", { name: "Home time zone" });
+    await expect(field).toHaveValue("Pacific/Auckland");
+    await field.fill("America/New_York");
+    await page.getByRole("button", { name: "Save to file" }).click();
+    await expect(page.getByRole("status")).toContainText("Saved 1 change");
+
+    await page.goto("/#/insights");
+    await expect
+      .poll(() => asked.at(-1))
+      .toEqual({
+        start: "2026-11-01T04:00:00.000Z",
+        end: "2026-12-01T05:00:00.000Z",
+        time_zone: "America/New_York",
+      });
+  });
+});
+
+test.describe("in a zone known by two names", () => {
   test("a month written under the zone's other name is found and not written again", async ({
     page,
   }) => {
-    // The writeup was saved for Asia/Ho_Chi_Minh or Asia/Saigon, whichever
-    // name the page does not ask with. The service names a month by its
-    // instants and its zone's offsets, so it answers with the saved writeup,
-    // whose period keeps the name it was written with.
+    // The writeup was saved for Asia/Ho_Chi_Minh, and the home zone is now
+    // named Asia/Saigon. The service names a month by its instants and its
+    // zone's offsets, so it answers with the saved writeup, whose period
+    // keeps the name it was written with.
     const asked: string[] = [];
     const writes = await serve(page, {
       answer: (period) => {
         asked.push(period.time_zone);
-        const other = period.time_zone === "Asia/Saigon" ? "Asia/Ho_Chi_Minh" : "Asia/Saigon";
-        const saved = month({ ...period, time_zone: other }, "current");
+        const saved = month({ ...period, time_zone: "Asia/Ho_Chi_Minh" }, "current");
         return { ...saved, json: { ...saved.json, context: reflectionContext(period) } };
       },
+      zone: { name: "Asia/Saigon" },
     });
     await page.goto("/#/insights");
     await expect(
       page.getByRole("heading", { name: /Moving billing to safer ground/ }),
     ).toBeVisible();
-    expect(["Asia/Saigon", "Asia/Ho_Chi_Minh"]).toContain(asked[0]);
+    expect(asked[0]).toBe("Asia/Saigon");
     await page.waitForTimeout(500);
     expect(writes).toEqual([]);
     await expect(page.getByRole("status").filter({ hasText: "Mashy is writing" })).toHaveCount(0);

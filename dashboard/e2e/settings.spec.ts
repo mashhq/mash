@@ -47,6 +47,7 @@ const settings = {
   server,
   memory_capture: true,
   hide_credentials: { output: true, publication: true },
+  home_time_zone: { time_zone: "Europe/Berlin", source: "machine" },
 };
 
 async function mock(
@@ -198,6 +199,7 @@ for (const width of [390, 1280]) {
       memory_capture: true,
       hide_credentials: { output: true, publication: false },
       assistant: null,
+      time_zone: null,
     });
     await expect(page.getByRole("switch", { name: "Index Cursor" })).toHaveAttribute(
       "aria-checked",
@@ -229,7 +231,30 @@ test("a dashboard that does not accept changes shows settings without controls",
   await expect(page.getByRole("main").getByRole("switch")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Connect an agent" })).toHaveCount(0);
   await expect(page.getByText("not indexed", { exact: true })).toBeVisible();
+  await expect(page.getByText("Europe/Berlin (this machine's zone)")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Home time zone" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save to file" })).toHaveCount(0);
+});
+
+test("Insights' home zone is chosen from IANA names, and an unknown one is not saved", async ({
+  page,
+}) => {
+  const posts: unknown[] = [];
+  await mock(page, settings, posts);
+  await page.goto("/#/settings?section=insights");
+  const field = page.getByRole("combobox", { name: "Home time zone" });
+  await expect(field).toHaveValue("");
+  await expect(
+    page.getByText("Empty, Insights uses this machine's zone, Europe/Berlin."),
+  ).toBeVisible();
+  const bar = page.getByRole("region", { name: "Unsaved settings" });
+  await field.fill("Mars/Olympus_Mons");
+  await expect(bar.getByRole("alert")).toContainText("Choose a time zone");
+  await expect(bar.getByRole("button", { name: "Save to file" })).toBeDisabled();
+  await field.fill("Asia/Ho_Chi_Minh");
+  await expect(bar).toContainText("1 unsaved change: Insights time zone");
+  await expect(bar.getByRole("button", { name: "Save to file" })).toBeEnabled();
+  expect(posts).toEqual([]);
 });
 
 test("Mashy is switched off and given another model where an assistant is configured", async ({

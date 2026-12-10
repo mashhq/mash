@@ -1,6 +1,8 @@
-// The periods a reflection covers: calendar months in the reader's own time
-// zone, from midnight on the first to midnight on the first of the next. The
-// default is the last complete month; this month so far is offered too.
+// The periods a reflection covers: calendar months in the home time zone the
+// machine's configuration names (`[analytics] time_zone`, else the machine's
+// own zone), from midnight on the first to midnight on the first of the next,
+// so a month is the same month on every device that reads it. The default is
+// the last complete month; this month so far is offered too.
 
 export interface Period {
   /** RFC 3339, inclusive. */
@@ -13,11 +15,6 @@ export interface Period {
   readonly label: string;
   /** The month's own name, for headings: "November". */
   readonly short: string;
-}
-
-/** The reader's time zone, as the browser reports it. */
-export function readerTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
 /** How far ahead of UTC the zone's clock is at an instant, in milliseconds. */

@@ -3,7 +3,7 @@
 // a message of the demo's history, word for word, as Mash requires.
 //
 import { projectLabel } from "../lib/browse";
-import { periodChoices, readerTimeZone } from "../lib/reflectionPeriod";
+import { periodChoices } from "../lib/reflectionPeriod";
 import type { Answer, Wire } from "../lib/routes";
 import { chats } from "./history";
 
@@ -44,6 +44,11 @@ const sources = [...new Set(own.map((chat) => chat.machine))].map((node) => ({
 
 const DAY = 86_400_000;
 /**
+ * The demo machine's home time zone, which Your month counts in. Fixed, so
+ * the demo shows the same months and hours whichever browser opens it.
+ */
+export const demoTimeZone = "UTC";
+/**
  * The month a selection names, when it is one "Your month" offers. The demo's
  * reflection holds all of its chats in whichever month is shown, so the
  * month's charts find them there too.
@@ -55,7 +60,7 @@ export function demoMonth(
 ): { readonly start: number; readonly end: number } | null {
   if (start == null || end == null) return null;
   const [from, to] = [new Date(start).getTime(), new Date(end).getTime()];
-  return periodChoices(now, readerTimeZone()).some(
+  return periodChoices(now, demoTimeZone).some(
     (period) => Date.parse(period.start) === from && Date.parse(period.end) === to,
   )
     ? { start: from, end: to }

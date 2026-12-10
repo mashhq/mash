@@ -62,6 +62,7 @@ for (const editable of [true, false])
           shared: false,
           memory_capture: true,
           hide_credentials: { output: true, publication: true },
+          home_time_zone: { time_zone: "UTC", source: "machine" },
           assistant: { enabled: true, model: "anthropic/claude-haiku-5.5" },
         },
       });
@@ -78,6 +79,7 @@ for (const editable of [true, false])
           shared: false,
           memory_capture: true,
           hide_credentials: { output: true, publication: true },
+          home_time_zone: { time_zone: "UTC", source: "machine" },
         },
       }),
     );

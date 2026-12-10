@@ -9,6 +9,7 @@ import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { agents as agentInfo } from "../lib/agents";
 import { assistantModelsOptions, assistantOptions } from "../lib/assistant";
+import { homeTimeZoneOptions } from "../lib/reflection";
 import { router } from "../lib/route.svelte";
 import {
   type Draft,
@@ -17,6 +18,7 @@ import {
   problem,
   saveSettings,
   settingsOptions,
+  timeZoneChoices,
 } from "../lib/settings";
 import { statusOptions } from "../lib/status";
 import type { Agent } from "../lib/types";
@@ -92,6 +94,7 @@ const sections = [
   { id: "indexing", label: "Indexing" },
   { id: "search", label: "Search" },
   { id: "privacy", label: "Privacy" },
+  { id: "insights", label: "Insights" },
   { id: "assistant", label: "Mashy" },
   { id: "sync", label: "Machines and sync" },
   { id: "storage", label: "Storage" },
@@ -112,6 +115,7 @@ async function save(): Promise<void> {
     queryClient.setQueryData(settingsOptions.queryKey, next);
     await queryClient.invalidateQueries({ queryKey: statusOptions.queryKey });
     await queryClient.invalidateQueries({ queryKey: assistantOptions.queryKey, exact: true });
+    await queryClient.invalidateQueries({ queryKey: homeTimeZoneOptions.queryKey });
     saved = count;
   } catch (error) {
     failure = error instanceof Error ? error.message : "The settings were not saved.";
@@ -278,6 +282,27 @@ async function save(): Promise<void> {
         {@render value("Hide credentials in results", config.redactOutput ? "on" : "off")}
         {@render value("Hide credentials before upload", config.redactPublication ? "on" : "off")}
         <p class="meta set-foot">Credentials are never shown here. The configuration names the environment variables that hold them.</p>
+      </dl>
+    {/if}
+  </section>
+
+  <section class="sec" id="set-insights">
+    {@render heading("Insights")}
+    {#if file && draft && file.editable}
+      <div class="card set-list">
+        <div class="set-row stack" class:changed={touched.has("timezone")}>
+          {@render title("Home time zone", "Your month counts months, days and hours in this zone, on every device.")}
+          <span class="set-c">
+            <input class="field" list="time-zones" aria-label="Home time zone" aria-describedby="time-zone-help" placeholder="This machine's zone" autocomplete="off" autocapitalize="off" spellcheck="false" style:width="min(100%, 280px)" value={draft.timeZone ?? ""} oninput={(event) => { saved = 0; if (draft) draft.timeZone = event.currentTarget.value.trim() || null; }} />
+            <datalist id="time-zones">{#each timeZoneChoices(file.homeTimeZone.name) as name (name)}<option value={name}></option>{/each}</datalist>
+            {@render changedPill("timezone")}
+            <span id="time-zone-help" class="meta set-help">{#if file.homeTimeZone.source === "configured"}Leave it empty to use this machine's zone.{:else if file.homeTimeZone.source === "machine"}Empty, Insights uses this machine's zone, {file.homeTimeZone.name}.{:else}Empty, Insights uses UTC: Mash could not tell this machine's zone.{/if}</span>
+          </span>
+        </div>
+      </div>
+    {:else if file}
+      <dl class="card set-list">
+        {@render value("Home time zone", `${file.homeTimeZone.name}${file.homeTimeZone.source === "configured" ? "" : file.homeTimeZone.source === "machine" ? " (this machine's zone)" : " (this machine's zone is unknown)"}`, "Your month counts months, days and hours in this zone, on every device.")}
       </dl>
     {/if}
   </section>

@@ -30,8 +30,14 @@ function body<P extends ReadPath>(path: P, query = ""): Answer<P> {
 
 describe("the demo answers in the shapes mash dash sends", () => {
   it("routes analytical metadata through the typed read handlers", async () => {
-    expect(body("/api/status").configuration.analytics).toEqual({});
-    for (const path of ["/api/insights/status", "/api/insights/schema"] as const) {
+    expect(body("/api/status").configuration.analytics).toEqual({ time_zone: "UTC" });
+    // Your month counts in the demo's fixed home zone, whichever browser reads it.
+    expect(body("/api/insights/time-zone").time_zone).toBe("UTC");
+    for (const path of [
+      "/api/insights/status",
+      "/api/insights/schema",
+      "/api/insights/time-zone",
+    ] as const) {
       const response = await transport(path, {});
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual(body(path));

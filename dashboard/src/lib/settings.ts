@@ -25,6 +25,14 @@ export interface Settings {
   readonly hideWhenPublishing: boolean;
   /** The assistant's switch and model, when the file configures a service. */
   readonly assistant: AssistantChoice | null;
+  /** The time zone Insights counts in, and whether the file names it. */
+  readonly homeTimeZone: HomeTimeZone;
+}
+interface HomeTimeZone {
+  /** An IANA time zone name. */
+  readonly name: string;
+  /** The file names it; otherwise it is this machine's zone, or UTC when that is unknown. */
+  readonly source: "configured" | "machine" | "fallback";
 }
 interface AssistantChoice {
   readonly enabled: boolean;
@@ -38,6 +46,8 @@ export interface Draft {
   hideInResults: boolean;
   hideWhenPublishing: boolean;
   assistant: { enabled: boolean; model: string } | null;
+  /** Insights' home time zone; null leaves it to the machine's own zone. */
+  timeZone: string | null;
 }
 
 export function parseSettings(body: Answer<"/api/services/settings">): Settings {
@@ -55,6 +65,7 @@ export function parseSettings(body: Answer<"/api/services/settings">): Settings 
     assistant: body.assistant
       ? { enabled: body.assistant.enabled, model: body.assistant.model }
       : null,
+    homeTimeZone: { name: body.home_time_zone.time_zone, source: body.home_time_zone.source },
   };
 }
 
@@ -72,7 +83,30 @@ export function draftOf(settings: Settings): Draft {
     hideInResults: settings.hideInResults,
     hideWhenPublishing: settings.hideWhenPublishing,
     assistant: settings.assistant ? { ...settings.assistant } : null,
+    timeZone: configuredZone(settings),
   };
+}
+
+/** The zone the file names, or null when Insights follows the machine's. */
+function configuredZone(settings: Settings): string | null {
+  return settings.homeTimeZone.source === "configured" ? settings.homeTimeZone.name : null;
+}
+
+/** The IANA time zones to choose Insights' home zone from, as this browser knows them. */
+export function timeZoneChoices(current: string): readonly string[] {
+  const known =
+    typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+  return [...new Set(["UTC", current, ...known])].sort();
+}
+
+/** Whether this browser knows `name` as a time zone; the server checks the spelling. */
+function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: name });
+    return name.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 export interface Difference {
@@ -84,6 +118,7 @@ export interface Difference {
 }
 const onOff = (value: boolean) => (value ? "on" : "off");
 const range = (days: number | null) => (days === null ? "all history" : `the last ${days} days`);
+const zone = (name: string | null) => name ?? "this machine's zone";
 /** What saving the draft would change, in the words the page uses. */
 export function differences(
   settings: Settings,
@@ -118,6 +153,7 @@ export function differences(
     onOff(settings.hideWhenPublishing),
     onOff(draft.hideWhenPublishing),
   );
+  row("timezone", "Insights time zone", zone(configuredZone(settings)), zone(draft.timeZone));
   if (settings.assistant && draft.assistant) {
     row("mashy", "Mashy", onOff(settings.assistant.enabled), onOff(draft.assistant.enabled));
     row("model", "Mashy's model", settings.assistant.model, draft.assistant.model.trim());
@@ -134,6 +170,8 @@ export function problem(settings: Settings, draft: Draft): string {
     !(Number.isSafeInteger(draft.sinceDays) && draft.sinceDays >= 1 && draft.sinceDays <= 36_500)
   )
     return "History range must be between 1 and 36,500 days.";
+  if (draft.timeZone !== null && !isTimeZone(draft.timeZone))
+    return "Choose a time zone from the list, such as Europe/Berlin.";
   const model = draft.assistant?.model.trim();
   if (draft.assistant && (!model || model.length > 200))
     return "Mashy's model must be a name of at most 200 characters.";
@@ -197,6 +235,7 @@ export async function saveSettings(settings: Settings, draft: Draft): Promise<Se
       assistant: draft.assistant
         ? { enabled: draft.assistant.enabled, model: draft.assistant.model.trim() }
         : null,
+      time_zone: draft.timeZone,
     }),
   );
 }
