@@ -1,21 +1,27 @@
 import { expect, type Page, test } from "@playwright/test";
 import { reflectionContext, reflectionWriteup } from "../src/demo/reflection";
 
-// "Your month" against a mocked dashboard: the route answers per DESIGN's
-// contract, and Mashy's write route does not exist yet (404).
-async function serve(
-  page: Page,
-  answer: (period: { start: string; end: string; time_zone: string }) => {
-    status: number;
-    json: unknown;
-  },
-): Promise<void> {
+// "Your month" against a mocked dashboard: the read answers per DESIGN's
+// contract, and the write route answers as `mash dash` does, at once.
+type Period = { start: string; end: string; time_zone: string };
+interface Served {
+  readonly answer: (period: Period) => { status: number; json: unknown };
+  /** Whether Mashy is set up. */
+  readonly mashy?: boolean;
+  /** What the write route answers. */
+  readonly write?: () => { status: number; json: unknown };
+}
+
+/** Every POST the page sends to the write route, by period start. */
+async function serve(page: Page, served: Served): Promise<string[]> {
+  const writes: string[] = [];
+  const { answer, mashy = true, write } = served;
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/api/insights/status")
       return route.fulfill({ json: { available: true, message: "Ready" } });
     if (url.pathname === "/api/assistant")
-      return route.fulfill({ json: { enabled: true, model: "fixture-model" } });
+      return route.fulfill({ json: { enabled: mashy, model: mashy ? "fixture-model" : null } });
     if (url.pathname === "/api/insights/reflection") {
       const period = {
         start: url.searchParams.get("start") ?? "",
@@ -25,17 +31,14 @@ async function serve(
       const { status, json } = answer(period);
       return route.fulfill({ status, json });
     }
-    if (url.pathname === "/api/insights/reflection/generate")
-      return route.fulfill({
-        status: 502,
-        json: {
-          error: {
-            kind: "invalid_writeup",
-            message:
-              "Mashy's reflection did not pass Mash's checks: topics[0].chats[0]: not a chat in this period",
-          },
-        },
-      });
+    if (url.pathname === "/api/insights/reflection/generate") {
+      writes.push(route.request().postDataJSON().start);
+      const { status, json } = write?.() ?? {
+        status: 200,
+        json: { state: "writing", started_at: new Date().toISOString() },
+      };
+      return route.fulfill({ status, json });
+    }
     if (url.pathname === "/api/session")
       return route.fulfill({ json: { required: false, signed_in: false } });
     if (url.pathname === "/api/setup") return route.fulfill({ status: 404 });
@@ -45,21 +48,26 @@ async function serve(
       return route.fulfill({ json: { enabled: false, revision: null, actions: [], services: [] } });
     return route.fulfill({ json: {} });
   });
+  return writes;
 }
 
+const month = (period: Period, state: "none" | "current" | "stale", writing: unknown = null) => ({
+  status: 200,
+  json: {
+    context: reflectionContext(period),
+    writeup: state === "none" ? null : reflectionWriteup(period),
+    writeup_state: state,
+    stale_reason: state === "stale" ? "history_changed" : null,
+    saved_at: state === "none" ? null : period.end,
+    writing,
+  },
+});
+
 test("Insights opens on a written month whose claims link to their messages", async ({ page }) => {
-  await serve(page, (period) => ({
-    status: 200,
-    json: {
-      context: reflectionContext(period),
-      writeup: reflectionWriteup(period),
-      writeup_state: "current",
-      stale_reason: null,
-      saved_at: period.end,
-    },
-  }));
+  const writes = await serve(page, { answer: (period) => month(period, "current") });
   await page.goto("/#/insights");
   await expect(page.getByRole("heading", { name: /Moving billing to safer ground/ })).toBeVisible();
+  expect(writes).toEqual([]);
   const nav = page.getByRole("navigation", { name: "Insights pages" });
   await expect(nav.getByRole("link", { name: "Your month" })).toHaveAttribute(
     "aria-current",
@@ -85,43 +93,86 @@ test("Insights opens on a written month whose claims link to their messages", as
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("an unwritten month offers Mashy and says plainly when its writeup is refused", async ({
+test("Mashy writes an unwritten month by itself, asking once, and the page follows it", async ({
   page,
 }) => {
-  await serve(page, (period) => ({
-    status: 200,
-    json: {
-      context: reflectionContext(period),
-      writeup: null,
-      writeup_state: "none",
-      stale_reason: null,
-      saved_at: null,
+  let reads = 0;
+  const writes = await serve(page, {
+    answer: (period) => {
+      reads += 1;
+      // Unwritten, then being written, then written.
+      if (reads === 1) return month(period, "none");
+      if (reads < 4)
+        return month(period, "none", { state: "writing", started_at: new Date().toISOString() });
+      return month(period, "current");
     },
-  }));
+  });
+  await page.goto("/#/insights");
+  await expect(page.getByRole("status")).toContainText("Mashy is writing your month…");
+  await expect(page.getByRole("heading", { name: /Moving billing to safer ground/ })).toBeVisible({
+    timeout: 20_000,
+  });
+  // Read four times, drawn as often: asked once.
+  expect(writes).toHaveLength(1);
+});
+
+test("a failed writing says why and is tried again only when asked", async ({ page }) => {
+  const failed = {
+    state: "failed",
+    reason: "The model service needs more credits before Mashy can write.",
+    at: "2026-12-09T12:00:00Z",
+  };
+  const writes = await serve(page, { answer: (period) => month(period, "none", failed) });
+  await page.goto("/#/insights");
+  await expect(page.getByRole("alert")).toContainText("needs more credits");
+  await page.waitForTimeout(500);
+  expect(writes).toHaveLength(0);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => writes.length).toBe(1);
+});
+
+test("a stale month is offered again, not rewritten by itself", async ({ page }) => {
+  const writes = await serve(page, { answer: (period) => month(period, "stale") });
+  await page.goto("/#/insights");
+  await expect(
+    page.getByRole("heading", { name: "History changed since this was written" }),
+  ).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(writes).toHaveLength(0);
+  await page.getByRole("button", { name: "Write again" }).click();
+  await expect.poll(() => writes.length).toBe(1);
+});
+
+test("without Mashy the month shows its facts and where to set Mashy up", async ({ page }) => {
+  const writes = await serve(page, { answer: (period) => month(period, "none"), mashy: false });
   await page.goto("/#/insights");
   await expect(page.getByRole("heading", { name: /is not written yet/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Write with Codex" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Set up Mashy" })).toHaveAttribute(
     "href",
-    /^codex:\/\/.*%2Fmash%3Areflect/,
+    "#/settings?section=assistant",
   );
-  await page.getByRole("button", { name: "Generate with Mashy" }).click();
-  await expect(page.getByRole("alert")).toContainText("did not pass Mash's checks");
+  const card = page.getByRole("region", { name: /is not written yet/ });
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(writes).toHaveLength(0);
 });
 
 test("without the Insights runtime the page counts what SQL can and says how to install it", async ({
   page,
 }) => {
-  await serve(page, () => ({
-    status: 503,
-    json: {
-      error: {
-        kind: "configuration",
-        message: "This Mash server has no Mash Insights runtime running.",
-        recommended_action: "insights install",
-        retryable: false,
+  await serve(page, {
+    answer: () => ({
+      status: 503,
+      json: {
+        error: {
+          kind: "configuration",
+          message: "This Mash server has no Mash Insights runtime running.",
+          recommended_action: "insights install",
+          retryable: false,
+        },
       },
-    },
-  }));
+    }),
+  });
   await page.goto("/#/insights");
   await expect(
     page.getByRole("heading", { name: "Install Insights to reflect on your month" }),
@@ -133,17 +184,19 @@ test("without the Insights runtime the page counts what SQL can and says how to 
 });
 
 test("another failure is shown as one, not as a missing runtime", async ({ page }) => {
-  await serve(page, () => ({
-    status: 500,
-    json: { error: { kind: "internal", message: "Something broke.", retryable: false } },
-  }));
+  await serve(page, {
+    answer: () => ({
+      status: 500,
+      json: { error: { kind: "internal", message: "Something broke.", retryable: false } },
+    }),
+  });
   await page.goto("/#/insights");
   await expect(page.getByText("Could not read your month")).toBeVisible();
   await expect(page.getByRole("heading", { name: /Install Insights/ })).toHaveCount(0);
 });
 
 test("old report links still open the overview", async ({ page }) => {
-  await serve(page, () => ({ status: 500, json: { error: { message: "unused" } } }));
+  await serve(page, { answer: () => ({ status: 500, json: { error: { message: "unused" } } }) });
   await page.goto("/#/insights?report=open-questions");
   await expect(
     page

@@ -5,14 +5,21 @@ import Cases from "../stories/Cases.svelte";
 import { reflectionPeriod } from "../stories/reflectionFixtures";
 import ReflectionWrite from "./ReflectionWrite.svelte";
 
-// Asking for a month's written part: from Mashy when a model is set up, or
-// from the reader's own agent with the plugin's command.
+// How a month's written part stands: Mashy writing it by itself, failing
+// with Try again, offered again for a changed month, or not set up.
 const period = reflectionPeriod;
-const ongenerate = () => undefined;
+const onwrite = () => undefined;
+const writing = { state: "writing", started_at: "2026-12-09T12:00:00Z" } as const;
+const failed = {
+  state: "failed",
+  reason:
+    "Mashy's reflection did not pass Mash's checks after one correction, so nothing was saved:\nobservations[0].evidence[0]: quote is not in that message; copy its exact words.",
+  at: "2026-12-09T12:03:00Z",
+} as const;
 const { Story } = defineMeta({
   title: "Blocks/ReflectionWrite",
   component: ReflectionWrite,
-  args: { period, mashy: true, ongenerate },
+  args: { period, mashy: true, chats: 14, writing, onwrite },
 });
 </script>
 
@@ -20,11 +27,11 @@ const { Story } = defineMeta({
 
 <Story name="States" asChild>
   <Cases width={720}>
-    <Case label="not written, Mashy configured"><ReflectionWrite {period} mashy {ongenerate} /></Case>
-    <Case label="not written, no Mashy"><ReflectionWrite {period} mashy={false} {ongenerate} /></Case>
-    <Case label="Mashy writing"><ReflectionWrite {period} mashy generating {ongenerate} /></Case>
-    <Case label="Mashy's writeup refused"><ReflectionWrite {period} mashy failure="Mashy's reflection did not pass Mash's checks: topics[0].chats[0]: not a chat in this period. Nothing was saved." {ongenerate} /></Case>
-    <Case label="history changed since it was written"><ReflectionWrite {period} mashy stale {ongenerate} /></Case>
+    <Case label="Mashy writing"><ReflectionWrite {period} mashy chats={14} {writing} {onwrite} /></Case>
+    <Case label="failed, with Try again"><ReflectionWrite {period} mashy chats={14} writing={failed} {onwrite} /></Case>
+    <Case label="history changed, Write again"><ReflectionWrite {period} mashy stale chats={14} {onwrite} /></Case>
+    <Case label="Mashy not set up"><ReflectionWrite {period} mashy={false} chats={14} {onwrite} /></Case>
+    <Case label="no chats this month"><ReflectionWrite {period} mashy chats={0} {onwrite} /></Case>
   </Cases>
 </Story>
 

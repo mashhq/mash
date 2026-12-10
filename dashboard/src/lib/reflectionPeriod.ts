@@ -97,8 +97,3 @@ export function defaultPeriod(choices: readonly Period[]): Period {
   if (!last) throw new Error("No reflection period to choose.");
   return last;
 }
-
-/** The plugin command that writes this period's reflection in an agent. */
-export function reflectCommand(period: Period): string {
-  return `/mash:reflect ${period.label}`;
-}
