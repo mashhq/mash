@@ -86,7 +86,6 @@ in plain words. In [OpenCode](#opencode), [Antigravity](#antigravity) and
 | “Does this plan respect what we agreed?” | `check` | Conflicts and omissions in a supplied plan or change, compared with earlier requirements and later corrections, with supporting messages. |
 | “Have we seen this error before?” | `troubleshoot` | Previous incidents, attempted fixes and their outcomes, with an assessment of what applies to the current problem. |
 | “What did our experiments actually show?” | `results` | A comparison of recorded results that preserves methods, versions, conditions, uncertainty, and references to supporting artifacts. |
-| “Reflect on my November.” | `reflect` | Your month in review: the topics you worked on, where you work well, one thing to try and questions to consider, each backed by quotes from your chats. It is saved to [Insights](insights.md#your-month) for the dashboard. With no period specified, it covers the last complete month. |
 | “Chart my conversations by agent this month.” | `analyze` | Reproducible analytical queries, charts, source coverage and supporting messages through optional [Mash Insights](insights.md). |
 
 Workflows cite the history behind their answers and account for later

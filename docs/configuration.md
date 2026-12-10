@@ -145,8 +145,9 @@ work and failures.
 ## The dashboard assistant
 
 [Mashy](mashy.md) is an optional chat in the corner of the dashboard.
-It answers questions about your history using a model service and API key you
-provide. The simplest way to set it up is from the dashboard’s **settings**,
+It answers questions about your history, and writes
+[your month](insights.md#your-month) in Insights, using a model service and
+API key you provide. The simplest way to set it up is from the dashboard’s **settings**,
 which writes the table below and saves the key for you. To set it up by hand,
 add the service to your Mash configuration and set the environment variable
 that holds your API key.
@@ -170,6 +171,9 @@ streaming.
   `NAME=key` line, readable only by you; a key entered in **settings** is
   saved there. A variable that is set wins over the saved key.
 - `model` is the model's name as that service knows it.
+- `reflection_model` (optional) is the model that writes your months, when it
+  should be another, usually stronger, one than chat. Left out, `model`
+  writes them.
 - `enabled = false` switches Mashy off while keeping the rest of the table.
   It is on when the line is left out.
 
@@ -180,9 +184,11 @@ dashboard's **settings** page can switch Mashy off and on, change the model
 
 **What is sent.** When Mashy looks something up, the chat text and memories it
 reads are sent to that service, with recognizable credentials masked like any
-other output. Choose a service you trust with your history. Each question
-makes a few requests, which that service bills to your key; a failed request
-is never retried.
+other output. Choose a service you trust with your history. Writing a month sends
+its measured facts, chat titles and first prompts, a bounded sample of its
+messages and what up to ten lookups read. Each question, and each month
+written, makes a few requests, which that service bills to your key; a failed
+request is never retried.
 
 ## GPU embedding on Windows
 

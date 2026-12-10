@@ -38,11 +38,14 @@ on this site. Mashy’s tools are read-only.
 
 ## Write your month
 
-On **Insights → Your month**, choose **Generate with Mashy** to have Mashy
-write the month's reflection: its topics, where you work well, one thing to
-try and questions to consider, each quoting your messages. Mashy asks your
-model service once; if what comes back doesn't pass Mash's checks, nothing is
-saved and you can generate it again. [Your month](insights.md#your-month)
+Open **Insights → Your month** and Mashy writes the month by itself when
+nothing is written yet: its topics, where you work well, one thing to try and
+questions to consider, each quoting your messages. It may read up to ten chats
+or searches first. If its draft doesn't pass Mash's checks it gets one
+correction; if it still fails, nothing is saved and **Try again** writes it
+anew. A month whose chats changed keeps its writeup with **Write again**.
+`reflection_model` in [the configuration](configuration.md#the-dashboard-assistant)
+lets a stronger model write months. [Your month](insights.md#your-month)
 
 ## Ask about a passage
 
@@ -78,9 +81,9 @@ You can also set `enabled = false` in the
 
 Your question, recent turns from the conversation with Mashy, any passage
 you’ve pinned, and the chat text and memories Mashy looks up go to your
-configured model service. **Generate with Mashy** sends the month’s measured
-facts, its chat titles and first prompts, and a bounded sample of its
-messages. By default, Mash masks recognizable credentials in
+configured model service. Writing a month sends its measured facts, its
+chat titles and first prompts, a bounded sample of its messages and what up
+to ten lookups read. By default, Mash masks recognizable credentials in
 lookup results. [When history can leave your machine](privacy.md#when-history-can-leave-your-machine).
 
 Mash keeps your Mashy conversation in the current tab while you move between

@@ -181,9 +181,9 @@ this to another agent.
   is supported; exclude deployment credentials, models and provider files.
   Clearly document that exports preserve sensitive canonical history.
 - Mash Insights is reflection: it helps a person understand and improve how
-  they work with their agents. Its front page is "Your month", an on-demand
-  reflection on a period; measures, SQL, themes, clusters and saved reports are
-  the evidence behind it (Advanced in the dashboard), and agents keep the
+  they work with their agents. Its front page is "Your month", a reflection
+  on a period; measures, SQL, themes, clusters and saved reports are the
+  evidence behind it (the tabs after it in the dashboard), and agents keep the
   question-answering tools (`/mash:analyze`, `query_analytics`).
   Mash Insights uses PostgreSQL analytical queries and the Python SDK in
   `insights/`, installed as `mash-insights` and imported with `from mash import insights`.
@@ -210,16 +210,23 @@ this to another agent.
   results and evidence must be invalidated when source history is forgotten.
   Deterministic analysis needs no model key. Model-assisted
   interpretation requires explicit opt-in and the user's configured service.
-  A reflection is generated on demand, never written or kept behind the
-  scenes: its facts come from measures each time it is shown, and its written
-  parts (headline, topics, observations, one thing to try) are generated when
-  it is opened or refreshed, by Mashy with the configured service or by the
-  person's own agent through `/mash:reflect`. The only copy kept is a saved
-  result, invalidated like any other when its history changes or is
-  forgotten. Every claim cites the messages it rests on; the model names
-  topics from the period's chats, and Mash counts their shares. Only explicit
-  actions persist (Save memory, Draft skill, an AGENTS.md change the person's
-  agent applies); the dashboard never writes files. Build the reflection in
+  Mash is the only writer of a reflection. Its facts come from measures each
+  time it is shown; its written parts (headline, topics, observations, one
+  thing to try, questions) are written by Mashy with the configured service
+  (`[assistant] reflection_model`, else `model`) when the page opens a month
+  with chats and nothing written, once a month at a time in the dashboard
+  process and at most two at once, never retried by itself; a stale month is
+  rewritten only when the reader asks, and a failure stays until they do.
+  Asking for one is a derived cache, not a settings change: it needs sign-in
+  and an allowed origin, not a services configuration.
+  Agents read a month's facts (`analyze_history` action `reflection`) and
+  never write reflections; a writeup anything but Mash saved reads as none.
+  The only copy kept is a saved result, invalidated like any other when its
+  history changes or is forgotten. Every claim cites the messages it rests
+  on; the model names topics from the period's chats, and Mash counts their
+  shares and checks every citation. Only explicit actions persist (Save
+  memory, Draft skill, an AGENTS.md change the person's agent applies); the
+  dashboard never writes files. Build the reflection's facts and checks in
   the Python runtime; it may require `mash insights install`, and without the
   runtime the page shows its facts and the install step. Never score, rank or
   compare people.
@@ -350,7 +357,12 @@ requests that count messages by chat over a period, never its SQL form,
 reading a chat's dialogue, `status`, which reports Mash's own readiness and
 never repairs it, and `docs`, which reads the user guides built into the
 binary), within a hard cap per question. A passage the reader
-selected on screen may accompany a question, as bounded data. Never give it a tool that writes,
+selected on screen may accompany a question, as bounded data. Mashy also
+writes the monthly reflection: the model gets the month's measured context
+and only two of those lookups, reading a chat around a message or from its
+start and searching within the month, at most ten in all, then writes; Mash
+checks the draft and allows one correction turn naming the failing fields,
+and saves nothing that still fails. Never give it a tool that writes,
 runs commands, reads files or reaches the network, and do not adopt an agent
 framework for it. The key stays server-side; lookups pass through output
 masking; requests are bounded, single-attempt and never retried. Treat model
