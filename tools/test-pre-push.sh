@@ -131,6 +131,91 @@ printf 'export const a = 3;\n' > "$work/dashboard/src/lib/a.ts"
 commit repaired
 git -C "$work" push -q origin main > "$scratch/output" 2>&1 || fail 'the hook passes a repaired change'
 
+# svelte-check runs on a dashboard source change, but only with node_modules
+# installed from the commit's own lock.
+cat > "$work/dashboard/node_modules/.bin/svelte-check" <<'CHECK'
+#!/usr/bin/env bash
+! grep -rq TYPEERROR src
+CHECK
+chmod +x "$work/dashboard/node_modules/.bin/svelte-check"
+printf 'lockfileVersion: 9\n' > "$work/dashboard/pnpm-lock.yaml"
+mkdir -p "$work/dashboard/node_modules/.pnpm"
+cp "$work/dashboard/pnpm-lock.yaml" "$work/dashboard/node_modules/.pnpm/lock.yaml"
+commit lock
+git -C "$work" push -q --no-verify origin main
+printf 'export const a: number = "TYPEERROR";\n' > "$work/dashboard/src/lib/a.ts"
+commit typed
+expect 1 'a dashboard type error' 'pre-push FAILED +svelte-check .*pnpm run check'
+printf 'lockfileVersion: 8\n' > "$work/dashboard/node_modules/.pnpm/lock.yaml"
+expect 0 'node_modules from another lock' 'skip +svelte-check: dashboard/node_modules does not match pnpm-lock.yaml'
+cp "$work/dashboard/pnpm-lock.yaml" "$work/dashboard/node_modules/.pnpm/lock.yaml"
+reset_work
+
+# The browser-spec mapping test runs on a dashboard or e2e change.
+mkdir -p "$work/dashboard/e2e"
+cat > "$work/tools/test_affected_tests.py" <<'MAPPING'
+import pathlib
+import unittest
+
+
+class Mapping(unittest.TestCase):
+    def test_every_spec_is_mapped(self):
+        root = pathlib.Path(__file__).resolve().parent.parent
+        self.assertFalse((root / "dashboard/e2e/unmapped.spec.ts").exists())
+MAPPING
+commit mapping
+git -C "$work" push -q --no-verify origin main
+printf 'export {};\n' > "$work/dashboard/e2e/unmapped.spec.ts"
+commit spec
+expect 1 'a browser spec missing from the mapping' 'pre-push FAILED +browser spec mapping .*affected\.json'
+reset_work
+
+# The Insights package list is compared with insights/src without building Rust.
+mkdir -p "$work/insights/src/mash" "$work/app/core/stack/native/insights"
+cp "$repository/tools/check_insights_package.py" "$work/tools/"
+: > "$work/insights/pyproject.toml"
+: > "$work/insights/uv.lock"
+: > "$work/insights/src/mash/listed.py"
+listed() { printf '    ("%s", include_str!("../../../../../insights/%s")),\n' "$1" "$1"; }
+{ echo 'pub(super) const FILES: &[(&str, &str)] = &['; listed pyproject.toml; listed uv.lock; listed src/mash/listed.py; echo '];'; } \
+    > "$work/app/core/stack/native/insights/source.rs"
+commit insights
+git -C "$work" push -q --no-verify origin main
+: > "$work/insights/src/mash/forgotten.py"
+commit forgotten
+expect 1 'an Insights module missing from source.rs' 'not listed: src/mash/forgotten.py'
+grep -Eq 'pre-push FAILED +insights package list' "$scratch/output" || fail 'the Insights check is not named'
+reset_work
+
+# The history skill builds Rust, so only in this checkout and only into the
+# shared target directory; a stand-in generator records how it was run.
+cat > "$work/tools/generate-history-skill.sh" <<'SKILL'
+#!/usr/bin/env bash
+printf '%s %s %s\n' "$CARGO_TARGET_DIR" "$MASH_CONTRACT_BASE" "$*" > "$SKILL_CALLS"
+! grep -rq STALE plugins
+SKILL
+mkdir -p "$work/plugins/mash" "$scratch/target" "$scratch/home"
+printf '{"version": "0.1.0"}\n' > "$work/plugins/mash/plugin.json"
+commit skill
+git -C "$work" push -q --no-verify origin main
+base=$(git -C "$work" rev-parse HEAD)
+export SKILL_CALLS=$scratch/skill-calls
+if command -v cargo > /dev/null; then
+    printf '{"version": "STALE"}\n' > "$work/plugins/mash/plugin.json"
+    commit stale
+    HOME=$scratch/home CARGO_TARGET_DIR=$scratch/target expect 1 'a stale history skill' 'pre-push FAILED +history skill'
+    [[ $(cat "$SKILL_CALLS") == "$scratch/target $base --check" ]] || fail "the skill check ran as: $(cat "$SKILL_CALLS")"
+    rm "$SKILL_CALLS"
+    HOME=$scratch/home CARGO_TARGET_DIR=$scratch/missing expect 0 'no shared target directory' 'skip +history skill: no shared Cargo target directory'
+    printf 'scratch\n' > "$work/notes.md"
+    HOME=$scratch/home CARGO_TARGET_DIR=$scratch/target expect 0 'a checkout that differs from the commit' 'skip +history skill: this checkout differs'
+    [[ ! -e $SKILL_CALLS ]] || fail 'the skill check built in a temporary checkout'
+    rm "$work/notes.md"
+    reset_work
+else
+    echo 'pre-push: skipped the history skill case; cargo is not installed'
+fi
+
 # main of the real repository takes changes through the merge queue: the hook
 # refuses any other push there, unless `land --direct` vouches for the commit.
 head=$(git -C "$work" rev-parse HEAD)

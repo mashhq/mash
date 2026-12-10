@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # The cheap checks CI would fail a push on, for the files that push changes:
 # the line limit, the global CSS budget, the dashboard theme test, Biome,
-# rustfmt and the Raycast lint's Prettier and ESLint. No test suites and no builds, so a typical change
-# takes a few seconds. A missing tool or node_modules skips its check with a
-# note; CI still runs everything.
+# svelte-check, the browser-spec mapping, the Insights package list, rustfmt,
+# the Raycast lint's Prettier and ESLint, and the history skill's currency.
+# No test suites, so a typical change takes a few seconds; svelte-check adds
+# about six for a dashboard change, and the history skill, the one Rust
+# build, twenty or so warm (two minutes cold) for a change to the MCP
+# surface. A missing tool, node_modules or Cargo target directory skips its
+# check with a note; CI still runs everything.
 #
 #   tools/pre-push.sh [BASE [HEAD]]   the commit HEAD, for changes in BASE...HEAD
 #                                     (BASE defaults to origin/main)
@@ -101,6 +105,10 @@ borrows_modules() {
 differs_from_commit() {
     [[ $head != "$(git rev-parse HEAD)" || -n $(git status --porcelain | head -n 1) ]]
 }
+# Whether this checkout holds the files to judge, so a Rust build can use it
+# (and its warm Cargo cache) even when the other checks borrow a temporary one.
+root_holds_files=yes
+[[ $on_disk == yes ]] || ! differs_from_commit || root_holds_files=no
 if [[ $on_disk == no ]] && { differs_from_commit || borrows_modules; }; then
     scratch=$(mktemp -d "${TMPDIR:-/tmp}/mash-pre-push.XXXXXXXX") || exit 2
     tree=$scratch/tree
@@ -200,6 +208,40 @@ if any '^dashboard/src/'; then
     fi
 fi
 
+# Type errors, and a demo or story that no longer answers every contracted
+# read route, fail svelte-check. It needs node_modules installed from the
+# commit's own lock: with older ones it reports errors the commit lacks.
+if any '^dashboard/(src/.*\.(ts|svelte|js)|openapi\.json|tsconfig[^/]*\.json|svelte\.config\.[jt]s|package\.json|pnpm-lock\.yaml)$'; then
+    if ! modules_for dashboard || [[ ! -x $tree/dashboard/node_modules/.bin/svelte-check ]]; then
+        skip 'svelte-check: dashboard/node_modules is missing; run pnpm install --frozen-lockfile in dashboard/'
+    elif ! cmp -s "$tree/dashboard/node_modules/.pnpm/lock.yaml" "$tree/dashboard/pnpm-lock.yaml"; then
+        skip "svelte-check: dashboard/node_modules does not match pnpm-lock.yaml; run pnpm install --frozen-lockfile in $(dirname "$(readlink -f "$tree/dashboard/node_modules")")"
+    else
+        check 'svelte-check' 'cd dashboard && pnpm run check (a contracted read route needs its answer in src/demo/backend.ts and the stories)' \
+            in_dir dashboard node_modules/.bin/svelte-check --tsgo --fail-on-warnings --output machine
+    fi
+fi
+
+# Every browser spec must be mapped to the pages it covers, and a page must
+# not start importing another page's code (tools/affected_tests.py).
+if any '^dashboard/(src|e2e)/|^tools/(test_)?affected_tests\.py$' && [[ -f $tree/tools/test_affected_tests.py ]]; then
+    if command -v python3 >/dev/null; then
+        check 'browser spec mapping' 'list a new spec in dashboard/e2e/affected.json, or keep the import out of the page; rerun python3 -B -m unittest discover -s tools -p test_affected_tests.py' \
+            in_dir . python3 -B -m unittest discover -s tools -p test_affected_tests.py
+    else
+        skip 'browser spec mapping: python3 is not installed'
+    fi
+fi
+
+if any '^insights/(src/|pyproject\.toml$|uv\.lock$)|^app/core/stack/native/insights/source\.rs$|^tools/check_insights_package\.py$'; then
+    if command -v python3 >/dev/null; then
+        check 'insights package list' 'list the file in app/core/stack/native/insights/source.rs' \
+            in_dir . python3 -B tools/check_insights_package.py
+    else
+        skip 'insights package list: python3 is not installed'
+    fi
+fi
+
 rust_root=$(printf '%s\n' "$files" | grep -E '\.rs$' | grep -Ev '^desktop/src-tauri/' | head -n 1)
 rust_desktop=$(under 'desktop/src-tauri/' '\.rs$' | head -n 1)
 if [[ -z $rust_root && -z $rust_desktop ]]; then
@@ -210,6 +252,32 @@ else
     [[ -z $rust_root ]] || check 'cargo fmt' 'cargo fmt' in_dir . cargo fmt --check
     [[ -z $rust_desktop ]] || check 'cargo fmt (desktop)' 'cargo fmt --manifest-path desktop/src-tauri/Cargo.toml' \
         in_dir . cargo fmt --check --manifest-path desktop/src-tauri/Cargo.toml
+fi
+
+# The history skill and its stamp are generated from the MCP definitions; a
+# changed contract also needs the plugins' version raised. This is the one
+# check that builds Rust, so it builds only in this checkout, never a
+# temporary one, and only into the shared Cargo target directory the
+# justfile names (DEV_TARGET_DIR), never into the checkout.
+if any '^(crates/mash-mcp/|app/core/|plugins/mash/|docs/tools\.md$|tools/generate-history-skill\.sh$)'; then
+    target_dir=${CARGO_TARGET_DIR:-${DEV_TARGET_DIR:-$(sed -n "s/^DEV_TARGET_DIR := env('DEV_TARGET_DIR', '\(.*\)')$/\1/p" justfile 2> /dev/null)}}
+    temporary_dir=${DEV_TMPDIR:-$(sed -n "s/^DEV_TMPDIR := env('DEV_TMPDIR', '\(.*\)')$/\1/p" justfile 2> /dev/null)}
+    launcher=()
+    [[ ! -x $HOME/.local/bin/agent-test ]] || launcher=("$HOME/.local/bin/agent-test")
+    if [[ $root_holds_files == no ]]; then
+        skip 'history skill: this checkout differs from the commit; commit, then run just check-skills'
+    elif [[ $fork == "$empty_tree" ]]; then
+        skip 'history skill: no base commit to compare the plugin version with'
+    elif [[ -z $target_dir || ! -d $target_dir ]]; then
+        skip "history skill: no shared Cargo target directory (${target_dir:-unset}); set CARGO_TARGET_DIR or run just check-skills"
+    elif ! command -v cargo >/dev/null; then
+        skip 'history skill: cargo is not installed'
+    else
+        [[ -d $temporary_dir ]] || temporary_dir=${TMPDIR:-/tmp}
+        check 'history skill' 'bash tools/generate-history-skill.sh (raise the plugins version when the contract changed), then commit plugins/' \
+            env CARGO_TARGET_DIR="$target_dir" TMPDIR="$temporary_dir" CARGO_INCREMENTAL=1 RUSTC_WRAPPER= MASH_CONTRACT_BASE="$fork" \
+            "${launcher[@]}" bash tools/generate-history-skill.sh --check
+    fi
 fi
 
 mapfile -t changed < <(under 'raycast/' '^src/.*\.(ts|tsx|js|jsx|json)$')
