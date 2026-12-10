@@ -325,67 +325,6 @@ fn failed(reason: Reason, message: &str) -> Stop {
     Stop::Failed(reason, message.to_owned())
 }
 
-// The chat-completions format, as far as Mashy uses it.
-
-#[derive(Clone, serde::Serialize)]
-struct Message {
-    role: &'static str,
-    content: Option<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    tool_calls: Vec<Call>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    tool_call_id: Option<String>,
-}
-
-impl Message {
-    fn text(role: &'static str, content: String) -> Self {
-        Self {
-            role,
-            content: Some(content),
-            tool_calls: Vec::new(),
-            tool_call_id: None,
-        }
-    }
-}
-
-#[derive(Clone, Default, serde::Serialize)]
-struct Call {
-    id: String,
-    r#type: &'static str,
-    function: Function,
-}
-
-#[derive(Clone, Default, serde::Serialize)]
-struct Function {
-    name: String,
-    /// The arguments as the model wrote them: a JSON object in a string.
-    arguments: String,
-}
-
-#[derive(serde::Serialize)]
-struct Tool {
-    r#type: &'static str,
-    function: Definition,
-}
-
-#[derive(serde::Serialize)]
-struct Definition {
-    name: String,
-    description: String,
-    /// The tool's own JSON Schema, passed through as it is.
-    parameters: serde_json::Value,
-}
-
-#[derive(serde::Serialize)]
-struct Completion<'a> {
-    model: &'a str,
-    messages: &'a [Message],
-    tools: &'a [Tool],
-    tool_choice: &'static str,
-    stream: bool,
-    max_tokens: u32,
-}
-
 fn instructions(
     reader: &Reader,
     open: Option<&OpenChat>,
@@ -809,12 +748,16 @@ fn turned_down(status: u16) -> Option<Stop> {
 mod answer;
 mod docs;
 mod lookups;
+mod reflecting;
 mod reply;
+mod wire;
 use answer::{answer, say};
 use lookups::{Reader, clip, ends};
+pub(crate) use reflecting::Lookups;
 #[cfg(test)]
 use reply::{CallDelta, FunctionDelta};
 use reply::{Usage, chunk, gather};
+pub(crate) use wire::{Call, Completion, Definition, Function, Message, Tool};
 
 #[cfg(test)]
 mod tests;

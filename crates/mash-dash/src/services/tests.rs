@@ -48,6 +48,7 @@ pub(super) async fn app_signed(
         access: super::super::access::Access::new(access),
         live: super::super::live::Live::new(None),
         questions: Arc::new(tokio::sync::Semaphore::new(2)),
+        reflections: crate::insights::Writings::default(),
         model_work: std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
         services: Services {
             fleet_path: root

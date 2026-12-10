@@ -154,6 +154,7 @@ async fn paced_fixture(
         services: super::super::services::Services::load(None).unwrap(),
         live: super::super::live::Live::new(None),
         questions: Arc::new(tokio::sync::Semaphore::new(super::MAX_QUESTIONS)),
+        reflections: crate::insights::Writings::default(),
     }));
     tasks.push(tokio::spawn(async move {
         axum::serve(listener, app).await.unwrap();

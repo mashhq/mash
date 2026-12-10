@@ -93,6 +93,7 @@ async fn serve(
         services: crate::services::Services::load(None).unwrap(),
         live: crate::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
+        reflections: crate::insights::Writings::default(),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     (address, server)

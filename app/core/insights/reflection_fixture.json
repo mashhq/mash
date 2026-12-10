@@ -216,9 +216,9 @@
       },
       "source_revision": "revision-1",
       "generated_by": {
-        "via": "agent",
-        "agent": "claude-code",
-        "model": null
+        "via": "mashy",
+        "agent": null,
+        "model": "fixture/model"
       },
       "generated_at": "2026-12-02T10:00:00Z",
       "headline": "A month of billing fixes",

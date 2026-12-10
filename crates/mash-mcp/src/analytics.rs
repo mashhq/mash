@@ -132,7 +132,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Discover themes or cluster related chats and turns from canonical dialogue, or reflect on a period. For a reflection, set action reflection with selection.start, selection.end (RFC 3339) and time_zone: it returns measured facts, a bounded dialogue sample and the saved writeup with its state (none, current or stale). To keep a writeup, cite exact quotes from that period's messages and pass it to save_reflection. Preview the selected scope first. Choose NMF or LDA for overlapping word-based themes, or BERTopic for semantic topic assignments. BERTopic topic_count accepts auto for density-based discovery with unclassified units or an integer for fixed-count grouping. BERTopic, clusters, focus and supplied categories require installed local embeddings. Supplied categories take precedence over topic_algorithm and use cosine similarity with overlapping matches. Controls also set input and label exclusions and supporting-chat/day/project thresholds. Returns measured support, source-linked exclusions, provenance and Vega-Lite/native Vega charts. No model key or downloads."
+        description = "Discover themes or cluster related chats and turns from canonical dialogue, or reflect on a period. For a reflection, set action reflection with selection.start, selection.end (RFC 3339) and time_zone: it returns measured facts, a bounded dialogue sample and the saved writeup with its state (none, current or stale). Mash writes reflections itself in the dashboard; agents only read them. Preview the selected scope first. Choose NMF or LDA for overlapping word-based themes, or BERTopic for semantic topic assignments. BERTopic topic_count accepts auto for density-based discovery with unclassified units or an integer for fixed-count grouping. BERTopic, clusters, focus and supplied categories require installed local embeddings. Supplied categories take precedence over topic_algorithm and use cosine similarity with overlapping matches. Controls also set input and label exclusions and supporting-chat/day/project thresholds. Returns measured support, source-linked exclusions, provenance and Vega-Lite/native Vega charts. No model key or downloads."
     )]
     async fn analyze_history(
         &self,
@@ -141,20 +141,6 @@ impl Mash {
         self.execute(Operation::Analytics(core::insights::Request::Analysis(
             input,
         )))
-        .await
-    }
-
-    #[tool(
-        annotations(read_only_hint = false, destructive_hint = false),
-        description = "Save a reflection writeup for a period, replacing the period's previous one. First read the period with analyze_history action reflection; write 3-8 topics naming the period's chats, 1-3 observations and one suggestion, each citing exact quotes from that period's messages, and 2-3 questions. Mash checks every citation and length, counts each topic's share of the period's chats and keeps the writeup until the period's history changes; a rejection names the field to fix. Pass the same nodes as the read, or omit them for all machines."
-    )]
-    async fn save_reflection(
-        &self,
-        Parameters(input): Parameters<core::insights::reflection::Save>,
-    ) -> CallToolResult {
-        self.execute(Operation::Analytics(
-            core::insights::Request::ReflectionSave(Box::new(input)),
-        ))
         .await
     }
 }

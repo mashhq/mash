@@ -15,6 +15,10 @@ pub struct Assistant {
     pub token_env: String,
     /// The model's name as that service knows it.
     pub model: String,
+    /// The model that writes monthly reflections, when it should be another,
+    /// usually stronger, one than `model`, which answers chat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reflection_model: Option<String>,
     /// False keeps the assistant off while its service stays configured.
     #[serde(default = "on")]
     pub enabled: bool,
@@ -32,7 +36,21 @@ impl Assistant {
                 "assistant model must be a name of at most 200 characters",
             ));
         }
+        if self
+            .reflection_model
+            .as_ref()
+            .is_some_and(|model| model.trim().is_empty() || model.len() > 200)
+        {
+            return Err(AppError::configuration(
+                "assistant reflection_model must be a name of at most 200 characters",
+            ));
+        }
         Ok(())
+    }
+
+    /// The model that writes reflections: `reflection_model`, or `model`.
+    pub fn reflection_model(&self) -> &str {
+        self.reflection_model.as_deref().unwrap_or(&self.model)
     }
 
     /// The API key: the variable `token_env` names, or the copy saved for it
@@ -62,6 +80,7 @@ mod tests {
             base_url: base_url.into(),
             token_env: token_env.into(),
             model: model.into(),
+            reflection_model: None,
             enabled: true,
         }
     }
@@ -104,6 +123,12 @@ mod tests {
         let without =
             super::super::document::parse_document(b"version = 1\nproviders = {}\n").unwrap();
         assert!(without.assistant.is_none());
+        assert_eq!(assistant.reflection_model(), "a/b");
+        let stronger = format!("{with}reflection_model = 'c/d'\n");
+        let parsed = super::super::document::parse_document(stronger.as_bytes()).unwrap();
+        assert_eq!(parsed.assistant.unwrap().reflection_model(), "c/d");
+        let blank = format!("{with}reflection_model = ' '\n");
+        assert!(super::super::document::parse_document(blank.as_bytes()).is_err());
         let unknown = format!("{with}api_key = 'sk-secret'\n");
         assert!(super::super::document::parse_document(unknown.as_bytes()).is_err());
     }

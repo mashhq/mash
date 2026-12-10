@@ -3,12 +3,14 @@
 A writeup may only cite what the period holds: every evidence message must be
 one of the period's dialogue messages and its quote words from that message's
 masked text, as for memory evidence; every topic chat must be one of the
-period's chats. Each rejection names the field, so a writer can correct it.
+period's chats. A rejection names every field that fails, one per line, so a
+writer can correct them all at once.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from ..errors import AnalyticsError
 from .history import ChatKey, PeriodHistory
@@ -69,7 +71,62 @@ def count(field: str, items: list, bounds: tuple[int, int]) -> None:
 def validate(
     writeup: ReflectionWriteup, period: Period, history: PeriodHistory
 ) -> None:
-    """Raise ``invalid_writeup`` naming the first field that does not hold."""
+    """Raise ``invalid_writeup`` naming every field that does not hold.
+
+    Each problem is one line, ``field: problem``, so a writer can correct all
+    of them at once.
+    """
+    problems: list[str] = []
+
+    def check(step: Callable[..., None], *arguments: object) -> None:
+        try:
+            step(*arguments)
+        except AnalyticsError as error:
+            if error.code != "invalid_writeup":
+                raise
+            problems.append(str(error))
+
+    check(header, writeup, period)
+    check(text, "headline", writeup.headline, HEADLINE)
+    check(text, "summary", writeup.summary, SUMMARY)
+    check(count, "topics", writeup.topics, TOPICS)
+    for index, topic in enumerate(writeup.topics):
+        field = f"topics[{index}]"
+        check(text, f"{field}.name", topic.name, TOPIC_NAME)
+        check(text, f"{field}.description", topic.description, TOPIC_DESCRIPTION)
+        check(count, f"{field}.chats", topic.chats, (1, TOPIC_CHATS))
+        keys = [(ref.source_id, ref.chat_id) for ref in topic.chats]
+        if len(set(keys)) != len(keys):
+            problems.append(f"{field}.chats: lists a chat twice.")
+        for position, key in enumerate(keys):
+            if key not in history.chats:
+                problems.append(
+                    f"{field}.chats[{position}]: is not a chat of this period."
+                )
+    check(count, "observations", writeup.observations, OBSERVATIONS)
+    for index, observation in enumerate(writeup.observations):
+        field = f"observations[{index}]"
+        check(text, f"{field}.title", observation.title, OBSERVATION_TITLE)
+        check(text, f"{field}.detail", observation.detail, OBSERVATION_DETAIL)
+        problems.extend(evidence(f"{field}.evidence", observation.evidence, history))
+    suggestion = writeup.suggestion
+    check(text, "suggestion.title", suggestion.title, SUGGESTION_TITLE)
+    check(text, "suggestion.detail", suggestion.detail, SUGGESTION_DETAIL)
+    problems.extend(evidence("suggestion.evidence", suggestion.evidence, history))
+    check(count, "suggestion.actions", suggestion.actions, (0, ACTIONS))
+    for index, action in enumerate(suggestion.actions):
+        check(suggested, f"suggestion.actions[{index}]", action)
+    check(count, "questions", writeup.questions, QUESTIONS)
+    for index, question in enumerate(writeup.questions):
+        check(text, f"questions[{index}].text", question.text, QUESTION_TEXT)
+        check(text, f"questions[{index}].prompt", question.prompt, QUESTION_PROMPT)
+    if writeup.time_pattern is not None:
+        check(text, "time_pattern", writeup.time_pattern or "", TIME_PATTERN)
+    if problems:
+        raise AnalyticsError("invalid_writeup", "\n".join(problems))
+
+
+def header(writeup: ReflectionWriteup, period: Period) -> None:
     if not writeup.period.same_as(period):
         raise invalid("period", "must be the period being saved.")
     text("source_revision", writeup.source_revision, LABEL)
@@ -82,51 +139,19 @@ def validate(
         value = getattr(writeup.generated_by, name)
         if value is not None:
             text(f"generated_by.{name}", value, LABEL)
-    text("headline", writeup.headline, HEADLINE)
-    text("summary", writeup.summary, SUMMARY)
-    count("topics", writeup.topics, TOPICS)
-    for index, topic in enumerate(writeup.topics):
-        field = f"topics[{index}]"
-        text(f"{field}.name", topic.name, TOPIC_NAME)
-        text(f"{field}.description", topic.description, TOPIC_DESCRIPTION)
-        count(f"{field}.chats", topic.chats, (1, TOPIC_CHATS))
-        keys = [(ref.source_id, ref.chat_id) for ref in topic.chats]
-        if len(set(keys)) != len(keys):
-            raise invalid(f"{field}.chats", "lists a chat twice.")
-        for position, key in enumerate(keys):
-            if key not in history.chats:
-                raise invalid(
-                    f"{field}.chats[{position}]", "is not a chat of this period."
-                )
-    count("observations", writeup.observations, OBSERVATIONS)
-    for index, observation in enumerate(writeup.observations):
-        field = f"observations[{index}]"
-        text(f"{field}.title", observation.title, OBSERVATION_TITLE)
-        text(f"{field}.detail", observation.detail, OBSERVATION_DETAIL)
-        evidence(f"{field}.evidence", observation.evidence, history)
-    suggestion = writeup.suggestion
-    text("suggestion.title", suggestion.title, SUGGESTION_TITLE)
-    text("suggestion.detail", suggestion.detail, SUGGESTION_DETAIL)
-    evidence("suggestion.evidence", suggestion.evidence, history)
-    count("suggestion.actions", suggestion.actions, (0, ACTIONS))
-    for index, action in enumerate(suggestion.actions):
-        field = f"suggestion.actions[{index}]"
-        if isinstance(action, MemoryAction):
-            text(f"{field}.statement", action.statement, MEMORY_STATEMENT)
-        elif isinstance(action, SkillAction):
-            text(f"{field}.name", action.name, SKILL_NAME)
-            if SKILL.fullmatch(action.name) is None:
-                raise invalid(f"{field}.name", "must be lowercase words joined by -.")
-            text(f"{field}.body", action.body, SKILL_BODY)
-        elif isinstance(action, AgentsMdAction):
-            agents_path(f"{field}.path", action.path)
-            text(f"{field}.diff", action.diff, AGENTS_DIFF)
-    count("questions", writeup.questions, QUESTIONS)
-    for index, question in enumerate(writeup.questions):
-        text(f"questions[{index}].text", question.text, QUESTION_TEXT)
-        text(f"questions[{index}].prompt", question.prompt, QUESTION_PROMPT)
-    if writeup.time_pattern is not None:
-        text("time_pattern", writeup.time_pattern, TIME_PATTERN)
+
+
+def suggested(field: str, action: MemoryAction | SkillAction | AgentsMdAction) -> None:
+    if isinstance(action, MemoryAction):
+        text(f"{field}.statement", action.statement, MEMORY_STATEMENT)
+    elif isinstance(action, SkillAction):
+        text(f"{field}.name", action.name, SKILL_NAME)
+        if SKILL.fullmatch(action.name) is None:
+            raise invalid(f"{field}.name", "must be lowercase words joined by -.")
+        text(f"{field}.body", action.body, SKILL_BODY)
+    elif isinstance(action, AgentsMdAction):
+        agents_path(f"{field}.path", action.path)
+        text(f"{field}.diff", action.diff, AGENTS_DIFF)
 
 
 def agents_path(field: str, path: str) -> None:
@@ -137,12 +162,19 @@ def agents_path(field: str, path: str) -> None:
         raise invalid(field, "must be a relative path to an AGENTS.md file.")
 
 
-def evidence(field: str, quotes: list[Quote], history: PeriodHistory) -> None:
-    count(field, quotes, EVIDENCE)
+def evidence(field: str, quotes: list[Quote], history: PeriodHistory) -> list[str]:
+    """Each problem with the evidence, as ``field: problem`` lines."""
+    low, high = EVIDENCE
+    problems = (
+        []
+        if low <= len(quotes) <= high
+        else [f"{field}: must hold {low} to {high} items."]
+    )
     for index, quote in enumerate(quotes):
         problem = citation_problem(quote, history)
         if problem is not None:
-            raise invalid(f"{field}[{index}]", problem)
+            problems.append(f"{field}[{index}]: {problem}")
+    return problems
 
 
 def citation_problem(quote: Quote, history: PeriodHistory) -> str | None:

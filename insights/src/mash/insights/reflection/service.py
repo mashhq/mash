@@ -22,7 +22,8 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
 
     A writeup whose period gained or changed history is returned marked stale.
     One whose period lost a chat or a cited message is deleted and not served.
-    Saving
+    Mash writes every reflection itself: one saved by anything else, as agents
+    once could, reads as none and cannot be saved. Saving
     validates the writeup against the history sent with the request and
     replaces the period's previous writeup.
     """
@@ -37,6 +38,12 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
         return ReflectionResult(context=facts, writeup=None, writeup_state="none")
     store = ReflectionStore(reports_dir)
     if request.writeup is not None:
+        if request.writeup.generated_by.via != "mashy":
+            raise AnalyticsError(
+                "invalid_writeup",
+                "generated_by: Mash writes reflections itself; another writer's"
+                " cannot be saved.",
+            )
         writeup.validate(request.writeup, request.period, period_history)
         saved = SavedReflection(
             nodes=nodes,
@@ -54,6 +61,8 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
         return served(facts, saved, period_history)
     saved = store.get(nodes, request.period)
     if saved is None:
+        return ReflectionResult(context=facts, writeup=None, writeup_state="none")
+    if saved.writeup.generated_by.via != "mashy":
         return ReflectionResult(context=facts, writeup=None, writeup_state="none")
     if removed(saved, period_history):
         # Forgotten history invalidates the writeup outright: its prose may
