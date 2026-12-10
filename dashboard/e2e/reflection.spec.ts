@@ -116,6 +116,36 @@ test("Mashy writes an unwritten month by itself, asking once, and the page follo
   expect(writes).toHaveLength(1);
 });
 
+test.describe("in a zone known by two names", () => {
+  test.use({ timezoneId: "Asia/Ho_Chi_Minh" });
+
+  test("a month written under the zone's other name is found and not written again", async ({
+    page,
+  }) => {
+    // The writeup was saved for Asia/Ho_Chi_Minh or Asia/Saigon, whichever
+    // name the page does not ask with. The service names a month by its
+    // instants and its zone's offsets, so it answers with the saved writeup,
+    // whose period keeps the name it was written with.
+    const asked: string[] = [];
+    const writes = await serve(page, {
+      answer: (period) => {
+        asked.push(period.time_zone);
+        const other = period.time_zone === "Asia/Saigon" ? "Asia/Ho_Chi_Minh" : "Asia/Saigon";
+        const saved = month({ ...period, time_zone: other }, "current");
+        return { ...saved, json: { ...saved.json, context: reflectionContext(period) } };
+      },
+    });
+    await page.goto("/#/insights");
+    await expect(
+      page.getByRole("heading", { name: /Moving billing to safer ground/ }),
+    ).toBeVisible();
+    expect(["Asia/Saigon", "Asia/Ho_Chi_Minh"]).toContain(asked[0]);
+    await page.waitForTimeout(500);
+    expect(writes).toEqual([]);
+    await expect(page.getByRole("status").filter({ hasText: "Mashy is writing" })).toHaveCount(0);
+  });
+});
+
 test("a failed writing says why and is tried again only when asked", async ({ page }) => {
   const failed = {
     state: "failed",
