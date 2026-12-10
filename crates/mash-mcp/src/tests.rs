@@ -366,7 +366,7 @@ fn the_lean_set_offers_only_tools_that_find_and_read() {
         size(&lean),
         size(&all)
     );
-    assert_eq!(all.len(), 29);
+    assert_eq!(all.len(), 28);
 }
 
 mod discovery;
