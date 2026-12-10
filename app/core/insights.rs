@@ -31,6 +31,9 @@ use crate::shared::client::analytics as client;
 use crate::{AppError, config::ResolvedConfig};
 use std::path::Path;
 pub use types::*;
+/// Insights work, which can take minutes in the runtime: at most two at once.
+/// A SQL query with no chart is answered by the service alone, within its own
+/// short deadline, so it does not wait behind them (`needs_capacity`).
 static CAPACITY: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 
 pub async fn run(configuration: &ResolvedConfig, request: Request) -> Result<Response, AppError> {
@@ -62,10 +65,16 @@ async fn execute(
     models: &Path,
     request: Request,
 ) -> Result<Response, AppError> {
-    let _permit = CAPACITY
-        .acquire()
-        .await
-        .map_err(|_| AppError::internal("analytics capacity unavailable"))?;
+    let _permit = if needs_capacity(&request) {
+        Some(
+            CAPACITY
+                .acquire()
+                .await
+                .map_err(|_| AppError::internal("analytics capacity unavailable"))?,
+        )
+    } else {
+        None
+    };
     match request {
         Request::Catalog { nodes } => client::catalog(
             super::required_shared(configuration)?,
@@ -125,6 +134,17 @@ async fn execute(
         Request::ReflectionSave(request) => reflection::save(configuration, *request)
             .await
             .map(|reflection| Response::Reflection(Box::new(reflection))),
+    }
+}
+
+/// Whether a request waits for [`CAPACITY`]: everything but a SQL or builder
+/// query with no chart, which never reaches the runtime. Its deadline counts
+/// the wait, and a month's reflection reads hold both places for seconds each.
+fn needs_capacity(request: &Request) -> bool {
+    match request {
+        Request::Query(query) => query.chart.is_some(),
+        Request::BuilderQuery(query) => query.chart.is_some(),
+        _ => true,
     }
 }
 
