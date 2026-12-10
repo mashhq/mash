@@ -53,6 +53,7 @@ fn chat(provider: Provider) -> Chat {
         updated_at: Some(1000),
         subagent: None,
         ssh_copy: false,
+        started: mash_model::chat_start::ChatStart::default(),
         enrichment: Evidence {
             version: 1,
             title: Some(title),

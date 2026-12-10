@@ -36,6 +36,7 @@ pub(super) fn source_uploads(
         updated_at: chat.updated_at,
         subagent: chat.subagent,
         ssh_copy: false,
+        started: mash_model::chat_start::ChatStart::default(),
         enrichment: evidence,
     };
     let mut commands = vec![

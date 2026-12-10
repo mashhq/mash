@@ -1,5 +1,6 @@
 use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::{AppError, attachments, message_context::MessageContext, role::Role, tools::Activity};
+use mash_model::chat_start::{ChatStart, StartMode};
 use mash_model::message_origin::MessageOrigin;
 use sqlx::{FromRow, types::Json};
 
@@ -17,6 +18,8 @@ pub(super) struct ChatRow {
     pub updated_at: Option<i64>,
     pub enrichment: Option<Json<crate::silver::enrichment::Evidence>>,
     pub subagent: Option<Json<crate::silver::subagent::Subagent>>,
+    pub started: String,
+    pub started_via: Option<String>,
 }
 
 impl TryFrom<ChatRow> for ChatRecord {
@@ -36,6 +39,11 @@ impl TryFrom<ChatRow> for ChatRecord {
             updated_at: row.updated_at,
             enrichment: row.enrichment.map(|value| value.0),
             subagent: row.subagent.map(|value| value.0),
+            started: ChatStart {
+                mode: StartMode::parse(&row.started)
+                    .ok_or_else(|| AppError::database_data("invalid chat start"))?,
+                via: row.started_via,
+            },
         })
     }
 }

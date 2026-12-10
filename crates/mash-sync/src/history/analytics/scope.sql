@@ -40,7 +40,7 @@ WITH mash_query_nodes AS MATERIALIZED (
     SELECT source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node_id AS node,origin
     FROM mash_query_selected_messages
 ), mash_query_data_chats AS NOT MATERIALIZED (
-    SELECT c.source_id,c.id,c.agent,c.title,c.project,c.repository,c.started_at,c.updated_at,c.is_subagent,c.node_id AS node
+    SELECT c.source_id,c.id,c.agent,c.title,c.project,c.repository,c.started_at,c.updated_at,c.is_subagent,c.node_id AS node,c.started,c.started_via
     FROM mash_query_candidate_chats c
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
            OR EXISTS (SELECT 1 FROM mash_analytics_v1.messages m

@@ -46,6 +46,7 @@ pub(super) async fn chat(
         updated_at: metadata.updated_at,
         enrichment: Some(metadata.enrichment.clone()),
         subagent: metadata.subagent.clone(),
+        started: metadata.started.clone(),
     };
     super::stream::write(connection, identity, &chat, messages).await?;
     sqlx::query("UPDATE mash.chats SET ssh_copy=$4,source_session=$5 WHERE group_id=$1 AND node_id=$2 AND id=$3")

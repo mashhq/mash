@@ -231,6 +231,9 @@ impl super::Chat {
         {
             return Err(AppError::usage("invalid ingestion metadata evidence"));
         }
+        if !self.started.is_valid() {
+            return Err(AppError::usage("invalid ingestion chat start"));
+        }
         if let Some(parent) = self
             .subagent
             .as_ref()

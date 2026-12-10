@@ -79,6 +79,12 @@ pub struct Chat {
     pub subagent: Option<Subagent>,
     pub ssh_copy: bool,
     pub enrichment: enrichment::Evidence,
+    /// How the chat began. Older clients never send it.
+    #[serde(
+        default,
+        skip_serializing_if = "mash_model::chat_start::ChatStart::is_unknown"
+    )]
+    pub started: mash_model::chat_start::ChatStart,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -165,6 +171,7 @@ impl Chat {
             subagent: chat.origin.subagent.clone(),
             ssh_copy: chat.origin.ssh_copy,
             enrichment: enrichment::Evidence::capture(chat)?,
+            started: chat.origin.started.clone(),
         })
     }
 }

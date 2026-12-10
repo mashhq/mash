@@ -132,6 +132,7 @@ pub(super) fn chat() -> ChatRecord {
         updated_at: Some(2000),
         enrichment: None,
         subagent: None,
+        started: mash_model::chat_start::ChatStart::default(),
     }
 }
 
@@ -160,6 +161,7 @@ mod metadata;
 mod origin_upgrade;
 mod schema;
 pub(super) mod scratch;
+mod start_upgrade;
 mod transcript;
 
 #[tokio::test]

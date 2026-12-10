@@ -75,6 +75,29 @@ text as system messages; Copilot, Cursor and Antigravity record no such
 evidence, so their messages are `person`. Interpretation version 5 introduced
 origins: history stored earlier reads `person` until it is read again.
 
+A chat's start (`crates/mash-silver/src/start.rs`) says how it began, apart
+from any message's origin: `interactive`, `headless` or `unknown`, with the
+provider's own name kept as `started_via` (at most 64 printable ASCII
+characters; anything else keeps the mode without the name). Schema 25 stores
+it on `mash.chats` and `mash_analytics_v1.chats`; interpretation version 6
+introduced it, and earlier chats read `unknown` until read again. Search
+fingerprints leave it out, as they leave out the subagent marker.
+
+| Provider | Field | Interactive | Headless | Unknown |
+| --- | --- | --- | --- | --- |
+| Codex rollout | first own `session_meta.payload.source` | `cli`, `vscode` | `exec`, `mcp`, a `{"subagent": ...}` object (`started_via` `subagent`) | another name; no source |
+| Codex paginated history | `threads.source` column, same vocabulary | as above | as above | as above |
+| Claude Code | first record's `entrypoint`, then the first non-injected user record | first prompt `origin.kind` `human` or `turnOrigin` `human`; otherwise entrypoint `cli`, `claude-desktop`, `claude-vscode` | first prompt `turnOrigin` `sdk`, `scheduled`, `peer` or `task_notification`; any `isSidechain` transcript | `sdk-*` or another entrypoint whose first prompt says neither; no entrypoint |
+
+Claude Code's `sdk-cli` entrypoint is shared by scripts (`claude -p`, Agent SDK
+programs) and by the desktop and phone chat apps, which drive the same front
+end, so it alone never decides. Observed on Xenia in December 2026: Codex
+sources `cli`, `vscode`, `exec` and subagent objects (originators
+`codex-tui`, `Codex Desktop`, `codex_chatgpt_ios_remote`, `codex_exec`, `zed`);
+Claude Code entrypoints `claude-desktop`, `sdk-cli` and `cli`. OpenCode,
+Copilot, Cursor and Antigravity record no start and read `unknown`. A headless
+start never changes message origin: a person can type `codex exec` too.
+
 These mappings cover Cursor Agent's September 28, 2026 native descriptors,
 Cursor IDE 3.22.12, Antigravity 2.5.5 protobuf descriptors, and VS Code's
 persisted Copilot session schema at commit

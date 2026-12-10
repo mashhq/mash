@@ -1861,10 +1861,26 @@
           "source_id": {
             "type": "string"
           },
+          "started": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StartMode"
+              }
+            ],
+            "default": "unknown",
+            "description": "How the chat began: `interactive`, `headless` or `unknown`."
+          },
           "started_at": {
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "started_via": {
+            "description": "The agent's own name for what started it (Codex `source`, Claude Code\n`entrypoint`), when recorded.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -6441,6 +6457,25 @@
           }
         },
         "type": "object"
+      },
+      "StartMode": {
+        "oneOf": [
+          {
+            "const": "interactive",
+            "description": "A person opened the chat in the agent's terminal, desktop, editor or\nphone app.",
+            "type": "string"
+          },
+          {
+            "const": "headless",
+            "description": "A program or another agent started the agent non-interactively.",
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "The history does not record how the chat began, or records a name this\nbuild does not know.",
+            "type": "string"
+          }
+        ]
       },
       "State": {
         "properties": {

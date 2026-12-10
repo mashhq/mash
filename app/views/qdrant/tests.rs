@@ -162,6 +162,7 @@ impl Fixture {
             created_at: Some(1000),
             updated_at: Some(2000),
             subagent: None,
+            started: mash_model::chat_start::ChatStart::default(),
         }
     }
 

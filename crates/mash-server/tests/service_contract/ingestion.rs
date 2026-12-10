@@ -46,6 +46,7 @@ pub(super) fn begin() -> Command {
             updated_at: Some(3000),
             subagent: None,
             ssh_copy: false,
+            started: mash_model::chat_start::ChatStart::default(),
             enrichment: Evidence {
                 version: 1,
                 title: Some(Origin::SourceMetadata {

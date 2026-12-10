@@ -10,7 +10,7 @@ pub fn schema() -> Schema {
         (
             "chats",
             "Conversations identified by source_id and id.",
-            "source_id,id,agent,title,project,repository,started_at,updated_at,is_subagent,node",
+            "source_id,id,agent,title,project,repository,started_at,updated_at,is_subagent,node,started,started_via",
         ),
         (
             "messages",

@@ -9,7 +9,7 @@ const SELECTED: &str = include_str!("source/selected.sql");
 
 const CHATS: &str = "SELECT source_id,id,agent,title,project,repository,
  (extract(epoch FROM started_at)*1000)::bigint AS started_at,
- (extract(epoch FROM updated_at)*1000)::bigint AS updated_at,is_subagent
+ (extract(epoch FROM updated_at)*1000)::bigint AS updated_at,is_subagent,started,started_via
  FROM mash_query_candidate_chats ORDER BY source_id,id";
 
 impl HistoryStore {

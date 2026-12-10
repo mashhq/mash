@@ -21,6 +21,7 @@ fn ingestion_metadata_evidence_message_ids_preserve_the_4096_byte_bound() {
                 updated_at: None,
                 subagent: None,
                 ssh_copy: false,
+                started: mash_model::chat_start::ChatStart::default(),
                 enrichment: Evidence {
                     version: enrichment::VERSION,
                     title: None,
@@ -75,6 +76,57 @@ fn ingestion_metadata_evidence_message_ids_preserve_the_4096_byte_bound() {
             assert_eq!(Upload::new("instance".into(), 1, command).is_ok(), accepted);
         }
     }
+}
+
+#[test]
+fn ingestion_rejects_a_chat_start_this_build_would_not_write() {
+    use mash_model::chat_start::{ChatStart, StartMode};
+    let begin = |started: ChatStart| Command::BeginSource {
+        scan: "scan".into(),
+        attempt: "attempt".into(),
+        source: Source {
+            provider: Provider::Codex,
+            key: "0".repeat(64),
+        },
+        stamp: Stamp {
+            size_bytes: 0,
+            modified_ns: 0,
+            fingerprint: "fingerprint".into(),
+            interpretation_version: crate::certificate::INTERPRETATION_VERSION,
+        },
+        chat: Box::new(Chat {
+            id: "chat".into(),
+            source_session: None,
+            title: None,
+            project: None,
+            repository: None,
+            created_at: None,
+            updated_at: None,
+            subagent: None,
+            ssh_copy: false,
+            started,
+            enrichment: enrichment::Evidence {
+                version: enrichment::VERSION,
+                title: None,
+                project: None,
+                repository: None,
+                timestamps: Some(enrichment::Timestamps {
+                    created_at: None,
+                    updated_at: None,
+                }),
+            },
+        }),
+    };
+    let exec = ChatStart::new(StartMode::Headless, Some("exec"));
+    assert!(Upload::new("instance".into(), 1, begin(exec)).is_ok());
+    let odd = ChatStart {
+        mode: StartMode::Headless,
+        via: Some("x".repeat(65)),
+    };
+    assert!(Upload::new("instance".into(), 1, begin(odd)).is_err());
+    // A start travels with the chat and an unknown one is left off the wire.
+    let wire = serde_json::to_value(begin(ChatStart::default())).unwrap();
+    assert!(wire["chat"].get("started").is_none());
 }
 
 fn upload() -> Upload {
