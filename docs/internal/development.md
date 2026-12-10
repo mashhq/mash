@@ -818,7 +818,9 @@ Previews are plain HTTP inside the tailnet. Stop one when the work is done;
 ### The pre-push check
 
 `tools/pre-push.sh` runs the checks that most often turned CI red, only for the
-areas a push changes, and takes a few seconds:
+areas a push changes. Most pushes take a few seconds; svelte-check adds about
+six to a dashboard change, and the history skill twenty or so (two minutes
+with a cold cache) to a change of the MCP surface:
 
 | Changed files | Check | Fix |
 |---|---|---|
@@ -826,12 +828,20 @@ areas a push changes, and takes a few seconds:
 | CSS | `python3 tools/check_css_budget.py` | Use Tailwind utilities or scoped styles; after removing CSS, `--update` |
 | `dashboard/`, `site/` | Biome on the changed files | `pnpm exec biome check --write FILES` |
 | `dashboard/src/` | `src/theme/theme.test.ts` | Name a role token; remove unused ones |
+| `dashboard/src/` sources, `openapi.json`, package files | `svelte-check` (as `pnpm run check`) | Fix the types; answer a new contracted read route in `src/demo/backend.ts` and the stories |
+| `dashboard/src/`, `dashboard/e2e/` | `tools/test_affected_tests.py` | Map a new spec in `e2e/affected.json`; keep a page from importing another page's code |
+| `insights/src/`, its project and lock | `python3 tools/check_insights_package.py` | List the file in `app/core/stack/native/insights/source.rs` |
+| `crates/mash-mcp/`, `app/core/`, `plugins/mash/`, `docs/tools.md` | `tools/generate-history-skill.sh --check` | Regenerate it; raise the plugins' version when the contract changed |
 | Rust | `cargo fmt --check` (workspace, and `desktop/src-tauri`) | `cargo fmt` |
 | `raycast/src/` | Prettier and ESLint on the changed files | `npm run fix-lint` |
 
-It runs no test suite and no build. A missing tool or `node_modules` skips its
+It runs no test suite, and builds only the history skill's generator: in this
+checkout, never a temporary one, and only into the Cargo target directory the
+justfile names (`DEV_TARGET_DIR`, or `CARGO_TARGET_DIR` when set), never into
+the worktree. A missing tool, `node_modules` or target directory skips its
 check with a note; a worktree without `node_modules` borrows the main
-checkout's. The hook compares the commits being pushed with what the remote
+checkout's, and svelte-check runs only when those were installed from the
+commit's own `pnpm-lock.yaml`, since older ones report errors it does not have. The hook compares the commits being pushed with what the remote
 has; run by hand, `tools/pre-push.sh [BASE [HEAD]]` compares with
 `origin/main`. Each failure prints one line with the command that fixes it.
 
@@ -874,6 +884,13 @@ tools/worktree.sh land search-fix --wait
 4. When every required check has passed, `main` moves to exactly the commit
    that was tested and GitHub deletes `work/NAME`. When one fails, the pull
    request leaves the queue and `main` does not move.
+
+A pull request queued again on the same base soon after a failed attempt is
+often removed within seconds as an "invalid merge commit", however often it
+is queued and even with a new head commit. Closing and reopening it clears
+that, so `land --wait` (`tools/merge-queue.sh wait`) does it by itself, twice
+at most; failing that, close the pull request and land again, which opens a
+new one for the same branch.
 
 The required checks are one summary job per workflow. Each passes when the
 jobs of its workflow passed or were skipped because the change cannot affect
