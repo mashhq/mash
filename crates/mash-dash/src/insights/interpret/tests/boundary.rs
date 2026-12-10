@@ -14,6 +14,10 @@ enum ReplyMode {
     Success,
     Fail,
     Stale,
+    /// A reasoning model spends its whole budget thinking: no reply, cut off.
+    CutOff,
+    /// The service wants more credits (HTTP 402).
+    NoCredits,
 }
 
 struct Fixture {
@@ -53,11 +57,28 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
                     if matches!(mode, ReplyMode::Stale) {
                         revision.fetch_add(1, Ordering::SeqCst);
                     }
-                    if matches!(mode, ReplyMode::Fail) {
-                        return (
-                            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                            axum::Json(json!({"error":"fixture failure"})),
-                        );
+                    match mode {
+                        ReplyMode::Fail => {
+                            return (
+                                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                                axum::Json(json!({"error":"fixture failure"})),
+                            );
+                        }
+                        ReplyMode::CutOff => {
+                            return (
+                                axum::http::StatusCode::OK,
+                                axum::Json(json!({"choices":[{
+                                    "message":{"content":"","reasoning":"thinking"},"finish_reason":"length"
+                                }]})),
+                            );
+                        }
+                        ReplyMode::NoCredits => {
+                            return (
+                                axum::http::StatusCode::PAYMENT_REQUIRED,
+                                axum::Json(json!({"error":{"message":"account 12345 has no credits"}})),
+                            );
+                        }
+                        ReplyMode::Success | ReplyMode::Stale => {}
                     }
                     (
                         axum::http::StatusCode::OK,
@@ -193,6 +214,22 @@ async fn interpretation_boundary_never_retries_model_failure() {
     let fixture = fixture(ReplyMode::Fail, true).await;
     assert!(run(&fixture.state, request()).await.is_err());
     assert_eq!(fixture.calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn interpretation_boundary_names_a_cut_off_reply_and_missing_credits() {
+    let cut = fixture(ReplyMode::CutOff, true).await;
+    let error = run(&cut.state, request()).await.unwrap_err();
+    assert_eq!(
+        error.error.message,
+        "Mashy ran out of room for its reply before finishing; nothing was saved and it was not retried."
+    );
+    assert_eq!(cut.calls.load(Ordering::SeqCst), 1);
+    let unpaid = fixture(ReplyMode::NoCredits, true).await;
+    let error = run(&unpaid.state, request()).await.unwrap_err();
+    assert!(error.error.message.contains("needs more credits"));
+    assert!(!error.error.message.contains("12345"));
+    assert_eq!(unpaid.calls.load(Ordering::SeqCst), 1);
 }
 
 #[tokio::test]

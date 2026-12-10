@@ -7,7 +7,11 @@ use mash_app::core::insights::Schema;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-const MAX_REPLY_BYTES: usize = 128 * 1024;
+/// The whole response, with room for the reasoning some services return
+/// beside the reply.
+const MAX_REPLY_BYTES: usize = 512 * 1024;
+const CUT_OFF: &str = "Mashy ran out of room for its reply before finishing; nothing was saved and it was not retried.";
+const NO_CREDITS: &str = "The model service needs more credits before Mashy can answer. Add credits with your provider; nothing was retried.";
 
 #[derive(Serialize)]
 struct Message<'a> {
@@ -41,13 +45,15 @@ struct CompletionResponse {
 
 #[derive(Deserialize)]
 struct Choice {
-    message: Reply,
+    message: ReplyMessage,
     finish_reason: Option<String>,
 }
 
 #[derive(Deserialize)]
-struct Reply {
-    content: String,
+struct ReplyMessage {
+    /// Empty or absent when a reasoning model spent its budget thinking.
+    #[serde(default)]
+    content: Option<String>,
 }
 
 const INSTRUCTIONS: &str = "You help a person analyze their canonical agent conversation history. \
@@ -133,6 +139,10 @@ pub(in crate::insights) async fn ask(
         .send()
         .await
         .map_err(|_| AppError::configuration("The model request failed. It was not retried."))?;
+    if response.status() == reqwest::StatusCode::PAYMENT_REQUIRED {
+        // The provider's own words are not passed on.
+        return Err(AppError::configuration(NO_CREDITS));
+    }
     if !response.status().is_success() {
         return Err(AppError::configuration(
             "The model service refused the request. Check the configured model and key.",
@@ -157,17 +167,47 @@ pub(in crate::insights) async fn ask(
         }
         bytes.extend_from_slice(&chunk);
     }
-    content(&bytes).ok_or_else(|| {
-        AppError::configuration("The model's reply was cut off or unreadable. It was not retried.")
-    })
+    match reply(&bytes) {
+        Reply::Text(text) => Ok(text),
+        Reply::CutOff => Err(AppError::configuration(CUT_OFF)),
+        Reply::Unreadable => Err(AppError::configuration(
+            "The model's reply was unreadable. It was not retried.",
+        )),
+    }
+}
+
+/// What a completion response holds.
+#[derive(Debug, PartialEq, Eq)]
+enum Reply {
+    Text(String),
+    /// The service stopped at the token budget, before the reply was done.
+    CutOff,
+    Unreadable,
+}
+
+fn reply(bytes: &[u8]) -> Reply {
+    let Ok(response) = serde_json::from_slice::<CompletionResponse>(bytes) else {
+        return Reply::Unreadable;
+    };
+    let Ok([choice]) = <[Choice; 1]>::try_from(response.choices) else {
+        return Reply::Unreadable;
+    };
+    match (choice.finish_reason.as_deref(), choice.message.content) {
+        (Some("length"), _) => Reply::CutOff,
+        (Some("stop"), Some(text)) if !text.is_empty() && text.len() <= 64 * 1024 => {
+            Reply::Text(text)
+        }
+        _ => Reply::Unreadable,
+    }
 }
 
 /// The text of a complete, single-choice reply.
+#[cfg(test)]
 fn content(bytes: &[u8]) -> Option<String> {
-    let response: CompletionResponse = serde_json::from_slice(bytes).ok()?;
-    let [choice]: [Choice; 1] = response.choices.try_into().ok()?;
-    (choice.finish_reason.as_deref() == Some("stop") && choice.message.content.len() <= 64 * 1024)
-        .then_some(choice.message.content)
+    match reply(bytes) {
+        Reply::Text(text) => Some(text),
+        Reply::CutOff | Reply::Unreadable => None,
+    }
 }
 
 #[cfg(test)]
