@@ -195,7 +195,9 @@ agent's own name for the start (Codex `source`, Claude Code `entrypoint`).
 `dialogue_text`, including its visible NUL representation. `has_dialogue` is
 equivalent to `btrim(dialogue_text) <> ''`. These write-maintained scalar fields
 let counts and verbosity queries avoid reading and decompressing transcript text.
-For example, `SELECT avg(dialogue_characters) FROM messages WHERE role =
+`messages.content_fingerprint` is an opaque hash of the message's stored
+content: it changes exactly when the content does, so a query can tell whether
+messages changed without reading their text. For example, `SELECT avg(dialogue_characters) FROM messages WHERE role =
 'assistant' AND has_dialogue` computes average response length.
 
 `tool_calls` contains source-qualified tool activities, their call/result message

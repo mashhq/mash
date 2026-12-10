@@ -79,6 +79,8 @@ const FUNCTIONS: &[&str] = &[
     "current_date",
     "current_timestamp",
     "timezone",
+    // Deterministic text hashing, for order-independent fingerprints.
+    "hashtextextended",
 ];
 
 pub(super) fn check(

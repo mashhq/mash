@@ -68,5 +68,8 @@ def describe_schema() -> Schema:
             )
         if name in {"chats", "messages"}:
             columns.append(Column(name="node", type="TEXT"))
+        if name == "messages":
+            # Changes exactly when the message's stored content does.
+            columns.append(Column(name="content_fingerprint", type="TEXT"))
         tables.append(Table(name=name, description=description, columns=columns))
     return Schema(tables=tables)

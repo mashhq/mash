@@ -15,7 +15,7 @@ pub fn schema() -> Schema {
         (
             "messages",
             "Canonical messages identified by source_id and id.",
-            "source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node,origin",
+            "source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node,origin,content_fingerprint",
         ),
         (
             "turns",
