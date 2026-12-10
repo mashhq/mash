@@ -16,8 +16,20 @@ on bounded selections returned by that service.
 ## Your month
 
 Choose a month in **Your month**; it opens on the last complete calendar month
-in your time zone, and the month in progress is offered as, for example,
-“December 2026 so far”.
+in your home time zone, and the month in progress is offered as, for example,
+“December 2026 so far”. The home zone is the machine running the dashboard's
+zone unless you choose another under **Settings › Insights**, or with
+`time_zone` in your configuration's `[analytics]` table:
+
+```toml
+[analytics]
+time_zone = "Asia/Ho_Chi_Minh"
+```
+
+Every phone and computer that opens the dashboard shows the same months, days
+and hours in that zone, whichever zone the device itself is in, so a month is
+written once. `mash status` reports the zone in use as
+`configuration.home_time_zone`.
 Mash measures the facts itself: how many chats it read from which agents and
 machines, your busiest weekday and hour, the repositories you worked in and
 their shares, instructions you repeated and late sessions. These are counts of
@@ -27,7 +39,7 @@ repositories and folds the rest into one **Other** row; the agents and
 machines under it are cut the same way.
 Two Insights charts sit in the sections they support, for the month and the
 machines its reflection read: a weekday-by-hour heatmap of the prompts you
-typed, in the month's time zone, under **A pattern in your time**; and the
+typed, in the home time zone, under **A pattern in your time**; and the
 [map of related chats](themes.md), coloured by Mashy's topics once the month
 is written, under **What you worked on**. They load after the text, as you
 scroll to them, and the map takes as long as it does in the Themes tab. For
@@ -52,14 +64,15 @@ failing field named; if it fails again nothing is saved and the page says why,
 with **Try again**. Nothing is retried without you. Without Mashy set up, the
 page shows the facts and a link to set it up in Settings.
 
-Agents read a month's facts with `analyze_history` (`action: "reflection"`)
-but do not write reflections; Mash is the only writer.
+Agents read a month's facts with `analyze_history` (`action: "reflection"`),
+naming the home time zone, but do not write reflections; Mash is the only
+writer.
 
 Mash keeps one written reflection for each month and set of machines, beside
 the service's saved reports, and writing a new one replaces it. A month is
 known by its start, its end and the clock its time zone keeps through it, not
-by the zone's name: a phone that reports `Asia/Saigon` finds the month written
-for `Asia/Ho_Chi_Minh`, and Berlin and Paris share their months. When the
+by the zone's name: a month written for `Asia/Ho_Chi_Minh` is found when the
+home zone is named `Asia/Saigon`, and Berlin and Paris share their months. When the
 month's history changes, for example a chat added later, it is shown marked
 as out of date, with **Write again**; Mashy does not rewrite it by itself. When a chat from that month or a
 quoted message is forgotten, the written reflection is deleted, so nothing

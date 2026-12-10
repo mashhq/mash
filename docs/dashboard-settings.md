@@ -62,7 +62,7 @@ Connected agents use the saved settings on new Mash requests. Start a new
 agent session after adding or removing its Mash connection.
 [Connect or remove an agent](agents.md).
 
-## Memory, privacy, and Mashy
+## Memory, privacy, Insights and Mashy
 
 - Under **indexing**, **memory capture** controls whether the agent plugin
   can capture new decisions and preferences. Turning it off keeps existing
@@ -71,6 +71,10 @@ agent session after adding or removing its Mash connection.
   credentials in replies. **hide credentials when publishing** masks them in
   history sent to your Mash service. The next index rereads sources whose
   capture policy changed. [Sensitive information](privacy.md#sensitive-information).
+- Under **Insights**, **home time zone** is the zone [Your month](insights.md#your-month)
+  counts months, days and hours in, on every device. Type or pick an IANA
+  name such as `Europe/Berlin`; leave it empty to use this computer’s zone.
+  [Insights' home time zone](configuration.md#insights-home-time-zone).
 - Under **assistant**, you can switch **Mashy** on or off and choose a model if
   you’ve already set it up. The next question uses the saved choices.
   [Set up Mashy](mashy.md#set-up-mashy) or [see what it sends](mashy.md#what-mashy-sends).
