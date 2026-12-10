@@ -96,6 +96,43 @@ def wait_for(condition, what: str) -> None:
         time.sleep(0.05)
 
 
+def source_changed(failure: RuntimeError) -> bool:
+    """Whether a failed command reported Mash's retryable `source-changed`."""
+
+    def matches(value: object) -> bool:
+        if isinstance(value, dict):
+            if value.get("kind") == "source-changed" and value.get("retryable"):
+                return True
+            return any(matches(item) for item in value.values())
+        return False
+
+    for line in str(failure).splitlines():
+        try:
+            if matches(json.loads(line)):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def index(binary: Path, root: Path) -> None:
+    """Run `mash index`, once more if the history changed under it.
+
+    Mash reads each source up to eight times before it gives up on a writer
+    that commits throughout, as this one does every 50 ms, and then answers
+    the retryable `source-changed`, asking for another index once the source
+    settles. An agent's own catch-up retries; so does this, once, so a second
+    failure in a row still fails the smoke.
+    """
+    try:
+        mash(binary, root, "index")
+    except RuntimeError as failure:
+        if not source_changed(failure):
+            raise
+        print("mash index reported source-changed (retryable); indexing once more")
+        mash(binary, root, "index")
+
+
 def found(binary: Path, root: Path, marker: str) -> bool:
     reply = mash(binary, root, "search", marker, "--local")
     return marker in json.dumps(reply)
@@ -144,7 +181,7 @@ def main() -> int:
             wait_for(lambda: written(control) >= 5, "the writer's first records")
             # 1. Index while the writer keeps committing and appending.
             before = written(control)
-            mash(binary, root, "index")
+            index(binary, root)
             for marker in (f"opencodelive{before}", f"claudelive{before}"):
                 assert found(binary, root, marker), (
                     f"{marker} committed before indexing was not found"
@@ -157,7 +194,7 @@ def main() -> int:
                 lambda: (control / "holding").exists(),
                 "the writer to hold its write lock",
             )
-            mash(binary, root, "index")
+            index(binary, root)
             assert found(binary, root, f"opencodelive{hold - 1}"), (
                 "a record committed before the held lock was not found"
             )
@@ -169,7 +206,7 @@ def main() -> int:
                 "records after the lock was released",
             )
             after = written(control)
-            mash(binary, root, "index")
+            index(binary, root)
             for marker in (f"opencodelive{after}", f"claudelive{after}"):
                 assert found(binary, root, marker), (
                     f"{marker} was not picked up by a later index"
