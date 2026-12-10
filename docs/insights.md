@@ -5,7 +5,8 @@ short reflection on a month of your agent chats, with what you worked on and
 prioritized, where you work well, your habits in your largest projects, the
 friction you kept running into with a fix for each, what you keep asking
 agents for and could automate, and a few questions, each backed by quotes
-from your messages. [Read your month](#your-month)
+from your messages. [Read your month](#your-month) It and the analysis
+tabs need the Insights runtime: run `mash insights install` once.
 
 The tabs after it go further: **Usage** charts activity across agents,
 projects and machines. Use
