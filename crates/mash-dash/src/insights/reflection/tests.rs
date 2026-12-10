@@ -33,7 +33,16 @@ enum Mode {
     CutOff,
     /// The service wants more credits (HTTP 402).
     NoCredits,
+    /// The month has [`MONTH_CHATS`] chats; the first draft assigns two of
+    /// them, and the correction all.
+    LeavesChatsOutOnce,
+    /// As `LeavesChatsOutOnce`, but the correction still assigns two.
+    LeavesChatsOut,
 }
+
+/// Chats in the month of the `LeavesChatsOut` modes: the fixture's two and
+/// made-up ones.
+const MONTH_CHATS: usize = 20;
 
 struct Fixture {
     state: Arc<Dash>,
@@ -50,10 +59,27 @@ impl Drop for Fixture {
     }
 }
 
-/// What the model writes: the fixture's own writeup, its words only.
+/// What the model writes: the fixture's own writeup, its words only, with
+/// its topics' chats as assignments of the numbered chats.
 fn draft() -> Value {
     let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
     let mut writeup = fixture["result"]["writeup"].clone();
+    let assignments: Vec<Value> = fixture["result"]["context"]["chats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .map(|(index, chat)| {
+            let topics = writeup["topics"].as_array().unwrap().iter().enumerate();
+            let mut row = vec![json!(index + 1)];
+            row.extend(
+                topics
+                    .filter(|(_, topic)| topic["chats"].as_array().unwrap().contains(&chat["ref"]))
+                    .map(|(number, _)| json!(number + 1)),
+            );
+            Value::Array(row)
+        })
+        .collect();
     let fields = writeup.as_object_mut().unwrap();
     for claimed in [
         "kind",
@@ -65,7 +91,30 @@ fn draft() -> Value {
     ] {
         fields.remove(claimed);
     }
+    for topic in fields["topics"].as_array_mut().unwrap() {
+        let topic = topic.as_object_mut().unwrap();
+        topic.remove("chats");
+        topic.remove("share");
+    }
+    fields.insert("assignments".into(), Value::Array(assignments));
     writeup
+}
+
+/// The draft with every chat the model was shown assigned, the made-up
+/// ones to the third topic.
+fn assigning_all(input: &Value) -> Value {
+    let mut draft = draft();
+    let listed = input["chats"].as_array().unwrap().len();
+    let assignments = draft["assignments"].as_array_mut().unwrap();
+    for n in assignments.len() + 1..=listed {
+        assignments.push(json!([n, 3]));
+    }
+    draft
+}
+
+fn fixture_context() -> mash_app::core::insights::reflection::Context {
+    let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
+    serde_json::from_value(fixture["result"]["context"].clone()).unwrap()
 }
 
 fn completion(content: &str) -> Json<Value> {
@@ -87,8 +136,16 @@ fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Vec<Value>>>) -> 
                 assert!(headers.contains_key("authorization"));
                 let call = calls.fetch_add(1, Ordering::SeqCst);
                 let offered = body["tool_choice"] == "auto";
+                let input: Value = body["messages"][1]["content"]
+                    .as_str()
+                    .and_then(|text| serde_json::from_str(text).ok())
+                    .unwrap_or_default();
                 asked.lock().unwrap().push(body);
                 match mode {
+                    Mode::LeavesChatsOutOnce if call > 0 => (
+                        axum::http::StatusCode::OK,
+                        completion(&assigning_all(&input).to_string()),
+                    ),
                     Mode::WritesSlowly => {
                         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
                         written()
@@ -116,7 +173,12 @@ fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Vec<Value>>>) -> 
                         axum::http::StatusCode::PAYMENT_REQUIRED,
                         Json(json!({"error":{"message":"account 12345 has no credits"}})),
                     ),
-                    Mode::Writes | Mode::Looks | Mode::MisquotesOnce | Mode::Misquotes => written(),
+                    Mode::Writes
+                    | Mode::Looks
+                    | Mode::MisquotesOnce
+                    | Mode::Misquotes
+                    | Mode::LeavesChatsOutOnce
+                    | Mode::LeavesChatsOut => written(),
                 }
             },
         ),
@@ -154,6 +216,15 @@ fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
                 return Json(json!({"ok":false,"error":{"code":"invalid_writeup","message":MISQUOTED}}));
             }
             let mut answer: Value = serde_json::from_str(FIXTURE).unwrap();
+            if matches!(mode, Mode::LeavesChatsOutOnce | Mode::LeavesChatsOut) {
+                let chats = answer["result"]["context"]["chats"].as_array_mut().unwrap();
+                let made_up = chats[1].clone();
+                for number in chats.len()..MONTH_CHATS {
+                    let mut chat = made_up.clone();
+                    chat["ref"]["chat_id"] = json!(format!("made-up-{number}"));
+                    chats.push(chat);
+                }
+            }
             if saving {
                 saved.store(true, Ordering::SeqCst);
             } else if !saved.load(Ordering::SeqCst) {
@@ -259,10 +330,28 @@ async fn writing_asks_the_reflection_model_and_saves_the_writeup_as_mashys() {
     let input: Value =
         serde_json::from_str(asked["messages"][1]["content"].as_str().unwrap()).unwrap();
     assert_eq!(input["kind"], "reflection_context");
+    // The model is shown the chats numbered, and assigns them by number.
+    assert_eq!(input["chats"][0]["n"], 1);
+    assert_eq!(input["chats"][1]["n"], 2);
+    assert_eq!(draft()["assignments"], json!([[1, 1, 3], [2, 2, 3]]));
     // Read, then saved: Mash, not the reply, says who wrote it and for when.
     let runtime = fixture.runtime.lock().unwrap();
     assert_eq!(runtime.len(), 2);
     let saved = &runtime[1]["writeup"];
+    // The assignments are saved as the chats' references.
+    let billing = json!({"source_id":"s-laptop","chat_id":"billing"});
+    let web = json!({"source_id":"s-desk","chat_id":"web"});
+    let chats: Vec<&Value> = saved["topics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|topic| &topic["chats"])
+        .collect();
+    assert_eq!(
+        chats,
+        [&json!([billing]), &json!([web]), &json!([billing, web])]
+    );
+    assert!(saved["assignments"].is_null());
     assert_eq!(
         saved["generated_by"],
         json!({"via":"mashy","agent":null,"model":"fixture/model"})
@@ -327,6 +416,90 @@ async fn a_draft_rejected_twice_is_not_saved_or_retried() {
     assert!(generate(&fixture.state, november()).await.is_err());
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
     assert_eq!(saves(&fixture), 0);
+}
+
+#[tokio::test]
+async fn topics_leaving_chats_out_get_one_correction_naming_them() {
+    let fixture = fixture(Mode::LeavesChatsOutOnce, true).await;
+    let reflection = generate(&fixture.state, november()).await.unwrap();
+    assert!(reflection.writeup.is_some());
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
+    // Turned down by Mash before anything was sent to be saved.
+    assert_eq!(saves(&fixture), 1);
+    let asked = fixture.asked.lock().unwrap();
+    let correction = asked[1]["messages"].as_array().unwrap().last().unwrap();
+    let missing: Vec<String> = (3..=MONTH_CHATS).map(|n| n.to_string()).collect();
+    assert_eq!(
+        correction["content"].as_str().unwrap(),
+        format!(
+            "Mash rejected these fields. Return the whole corrected JSON object only, with no other text:\n\
+             assignments: 18 of the 20 chats are in no topic; assign each to the topic it belongs to: {}.",
+            missing.join(", ")
+        )
+    );
+    let runtime = fixture.runtime.lock().unwrap();
+    let saved = &runtime.last().unwrap()["writeup"];
+    assert_eq!(
+        saved["topics"][2]["chats"].as_array().unwrap().len(),
+        MONTH_CHATS
+    );
+}
+
+#[tokio::test]
+async fn topics_leaving_chats_out_twice_are_not_saved() {
+    let fixture = fixture(Mode::LeavesChatsOut, true).await;
+    let error = generate(&fixture.state, november()).await.unwrap_err();
+    let message = &error.error.message;
+    assert!(
+        message.starts_with("Mashy's reflection did not pass Mash's checks after one correction")
+    );
+    assert!(message.contains("assignments: 18 of the 20 chats are in no topic"));
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
+    assert_eq!(saves(&fixture), 0);
+}
+
+#[test]
+fn assignments_name_only_numbered_chats_and_written_topics() {
+    let context = fixture_context();
+    let with = |assignments: Value| {
+        let mut reply = draft();
+        reply["assignments"] = assignments;
+        model::read(&reply.to_string()).unwrap().into_writeup(
+            &context,
+            "fixture/model",
+            "2026-12-02T10:00:00Z",
+        )
+    };
+    assert!(with(json!([[1, 1, 3], [2, 2, 3]])).is_ok());
+    // The same chat may be named in two items, in at most two topics.
+    assert!(with(json!([[1, 1], [1, 3], [2, 2, 3]])).is_ok());
+    let problems = with(json!([
+        [1, 1, 3],
+        [2, 2, 3],
+        [99, 1],
+        [1, 9],
+        [2, 1],
+        [],
+        [1]
+    ]))
+    .unwrap_err();
+    assert_eq!(
+        problems,
+        "assignments[2]: 99 is not the n of a chats[] item.\n\
+         assignments[3]: topic 9 is not one of the 3 topics, numbered from 1.\n\
+         assignments[4]: chat 2 is in more than two topics.\n\
+         assignments[5]: must be [n, topic] or [n, topic, topic].\n\
+         assignments[6]: must be [n, topic] or [n, topic, topic]."
+    );
+    // A topic no chat is in is named too; one chat of two may be left out.
+    let problems = with(json!([[1, 1]])).unwrap_err();
+    assert_eq!(
+        problems,
+        "topics[1]: no chat is assigned to it.\ntopics[2]: no chat is assigned to it."
+    );
+    let mut copied = draft();
+    copied["topics"][0]["chats"] = json!([]);
+    assert!(model::read(&copied.to_string()).is_err());
 }
 
 #[tokio::test]

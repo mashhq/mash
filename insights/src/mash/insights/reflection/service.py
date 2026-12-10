@@ -44,7 +44,12 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
                 "generated_by: Mash writes reflections itself; another writer's"
                 " cannot be saved.",
             )
-        writeup.validate(request.writeup, request.period, period_history)
+        writeup.validate(
+            request.writeup,
+            request.period,
+            period_history,
+            [(chat.ref.source_id, chat.ref.chat_id) for chat in facts.chats],
+        )
         saved = SavedReflection(
             nodes=nodes,
             period=request.period,

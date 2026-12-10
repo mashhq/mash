@@ -3,7 +3,8 @@
 A writeup may only cite what the period holds: every evidence message must be
 one of the period's dialogue messages and its quote words from that message's
 masked text, as for memory evidence; every topic chat must be one of the
-period's chats. A rejection names every field that fails, one per line, so a
+period's chats, and together the topics must hold nearly all of the chats the
+context listed (`covered`). A rejection names every field that fails, one per line, so a
 writer can correct them all at once.
 """
 
@@ -69,12 +70,15 @@ def count(field: str, items: list, bounds: tuple[int, int]) -> None:
 
 
 def validate(
-    writeup: ReflectionWriteup, period: Period, history: PeriodHistory
+    writeup: ReflectionWriteup,
+    period: Period,
+    history: PeriodHistory,
+    listed: list[ChatKey],
 ) -> None:
     """Raise ``invalid_writeup`` naming every field that does not hold.
 
-    Each problem is one line, ``field: problem``, so a writer can correct all
-    of them at once.
+    ``listed`` holds the chats the context showed the writer. Each problem is
+    one line, ``field: problem``, so a writer can correct all of them at once.
     """
     problems: list[str] = []
 
@@ -103,6 +107,7 @@ def validate(
                 problems.append(
                     f"{field}.chats[{position}]: is not a chat of this period."
                 )
+    check(covered, writeup, listed)
     check(count, "observations", writeup.observations, OBSERVATIONS)
     for index, observation in enumerate(writeup.observations):
         field = f"observations[{index}]"
@@ -124,6 +129,29 @@ def validate(
         check(text, "time_pattern", writeup.time_pattern or "", TIME_PATTERN)
     if problems:
         raise AnalyticsError("invalid_writeup", "\n".join(problems))
+
+
+def uncovered_allowance(listed: int) -> int:
+    """Listed chats the topics may leave out: a tenth, and at least one.
+
+    Mashy's writer applies the same rule before saving
+    (`crates/mash-dash/src/insights/reflection/topics.rs`).
+    """
+    return max(listed // 10, 1)
+
+
+def covered(writeup: ReflectionWriteup, listed: list[ChatKey]) -> None:
+    """The topics describe the whole period: they hold nearly every listed chat."""
+    held = {
+        (ref.source_id, ref.chat_id) for topic in writeup.topics for ref in topic.chats
+    }
+    missing = sum(key not in held for key in listed)
+    if missing > uncovered_allowance(len(listed)):
+        raise invalid(
+            "topics",
+            f"leave out {missing} of the period's {len(listed)} chats;"
+            " put nearly every chat in a topic.",
+        )
 
 
 def header(writeup: ReflectionWriteup, period: Period) -> None:

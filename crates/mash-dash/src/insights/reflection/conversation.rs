@@ -29,7 +29,7 @@ pub(super) async fn write(
     context: &Context,
     now: &str,
 ) -> Result<Reflection, AppError> {
-    let input = serde_json::to_string(context)
+    let input = super::topics::numbered(context)
         .map_err(|_| AppError::internal("encode the reflection context"))?;
     if input.len() > model::MAX_INPUT {
         return Err(AppError::usage(
@@ -134,7 +134,10 @@ async fn attempt(
             "reply: must be one JSON object with exactly the fields asked for.".to_owned(),
         )
     })?;
-    let writeup = draft.into_writeup(context, writer.assistant.reflection_model(), now);
+    // Assignments that do not hold are corrected before anything is saved.
+    let writeup = draft
+        .into_writeup(context, writer.assistant.reflection_model(), now)
+        .map_err(Rejection::Problems)?;
     save(writer.state, writeup).await.map_err(|error| {
         if error.error.message.contains("invalid_writeup") {
             Rejection::Problems(problems(&error.error.message))

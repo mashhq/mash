@@ -377,6 +377,28 @@ def test_only_mashs_own_writeups_are_kept_or_shown(month, tmp_path):
     assert (shown.writeup_state, shown.writeup) == ("none", None)
 
 
+def test_topics_must_hold_nearly_every_listed_chat(month, tmp_path):
+    for number in range(18):
+        extra = month.add(chat("s-desk", f"extra-{number}", agent="codex"))
+        month.say(extra, "user", f"Made-up request {number}", at(12, 9, number))
+    # Twenty chats: the topics may leave out two of them, not eighteen.
+    with pytest.raises(AnalyticsError) as error:
+        save(month.dataset(), tmp_path, writeup())
+    assert str(error.value) == (
+        "topics: leave out 18 of the period's 20 chats;"
+        " put nearly every chat in a topic."
+    )
+    refs = [{"source_id": "s-desk", "chat_id": f"extra-{n}"} for n in range(16)]
+    base = writeup().model_dump(mode="json")
+    base["topics"][2]["chats"] += refs
+    kept = save(
+        month.dataset(),
+        tmp_path,
+        ReflectionWriteup.model_validate_json(orjson.dumps(base)),
+    )
+    assert kept.writeup_state == "current"
+
+
 def test_agents_md_actions_stay_relative(month, tmp_path):
     base = writeup().model_dump(mode="json")
     base["suggestion"]["actions"] = [
