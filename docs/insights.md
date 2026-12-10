@@ -79,9 +79,7 @@ known by its start, its end and the clock its time zone keeps through it, not
 by the zone's name: a month written for `Asia/Ho_Chi_Minh` is found when the
 home zone is named `Asia/Saigon`, and Berlin and Paris share their months. When the
 month's history changes, for example a chat added later, it is shown marked
-as out of date, with **Write again**; Mashy does not rewrite it by itself. When a chat from that month or a
-quoted message is forgotten, the written reflection is deleted, so nothing
-written from forgotten history stays.
+as out of date, with **Write again**; Mashy does not rewrite it by itself.
 
 The month's facts are kept beside its reflection with a fingerprint of the
 month's history that the service computes in a fraction of a second, and are
@@ -89,8 +87,13 @@ served again while it is unchanged, so a month you open again appears at once
 instead of being read whole. Any change to the month's messages, its chats'
 titles, projects or starts, or the machines' coverage, and forgetting a chat,
 changes the fingerprint and has the facts measured again; so does a new
-version of the Insights runtime. Like the written reflection, a month's kept
-facts hold forgotten history only until the month is next opened.
+version of the Insights runtime.
+
+`mash forget` deletes at once every written reflection whose month held the
+forgotten chat and every month's kept facts, so nothing from forgotten history
+stays. If the Insights runtime cannot be reached then, or a month being read or
+written at that moment still holds the chat, its copy is deleted or measured
+again when the month is next opened.
 
 A suggestion can come with actions you choose to take: save a memory, draft a
 skill, or an `AGENTS.md` change for your agent to apply. Mash applies none of

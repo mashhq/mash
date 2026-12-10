@@ -12,6 +12,7 @@ mod cluster_contract_tests;
 #[path = "insights/controls_tests.rs"]
 mod controls_tests;
 pub mod embeddings;
+pub mod forget;
 pub mod reflection;
 #[cfg(test)]
 #[path = "insights/reflection_tests.rs"]
