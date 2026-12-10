@@ -11,6 +11,8 @@ from .analysis.results import AnalysisResult
 from .models import ChartSpec, Failure, Limits, Record, SchemaRequest
 from .reflection.models import (
     ReflectionFactsRequest,
+    ReflectionForgetRequest,
+    ReflectionForgetResult,
     ReflectionRequest,
     ReflectionResult,
 )
@@ -58,6 +60,11 @@ class ReflectionFactsSuccess(Record):
     result: ReflectionResult | None
 
 
+class ReflectionForgetSuccess(Record):
+    ok: Literal[True] = True
+    result: ReflectionForgetResult
+
+
 ProcessRequest = Annotated[
     SchemaRequest
     | ChartRequest
@@ -65,7 +72,8 @@ ProcessRequest = Annotated[
     | ReportInspectRequest
     | AnalysisRequest
     | ReflectionRequest
-    | ReflectionFactsRequest,
+    | ReflectionFactsRequest
+    | ReflectionForgetRequest,
     Field(discriminator="operation"),
 ]
 Response = (
@@ -75,6 +83,7 @@ Response = (
     | AnalysisSuccess
     | ReflectionSuccess
     | ReflectionFactsSuccess
+    | ReflectionForgetSuccess
     | Failure
 )
 
