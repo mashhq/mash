@@ -171,7 +171,8 @@ async fn read(state: &Dash, period: Period) -> Result<reflection::Reflection, Ap
 /// Read the month and, unless it is already written or has no chats, have
 /// Mashy write it.
 async fn generate(state: &Dash, period: Period) -> Result<reflection::Reflection, AppError> {
-    let (key, offset) = (writing::key(&period)?, utc_offset(&period.start));
+    let key = writing::key(&period)?;
+    let offset = zone_offset(&period, key.0);
     let (configuration, assistant, token) = super::interpret::assistant(state).await?;
     let current = read(state, period).await?;
     if current.writeup_state == reflection::WriteupState::Current {
@@ -200,6 +201,16 @@ async fn generate(state: &Dash, period: Period) -> Result<reflection::Reflection
         lookups: Lookups::new(key.0, key.1, offset, node),
     };
     conversation::write(&mut writer, &current.context, &writing::now()).await
+}
+
+/// How far the month's time zone is ahead of UTC at its start, in minutes,
+/// which Mashy's lookups tell dates and times in; the offset the start is
+/// written with when this build does not know the zone.
+fn zone_offset(period: &Period, start: jiff::Timestamp) -> i32 {
+    jiff::tz::TimeZone::get(&period.tz).map_or_else(
+        |_| utc_offset(&period.start),
+        |zone| zone.to_offset(start).seconds() / 60,
+    )
 }
 
 /// The offset an RFC 3339 time is written with, in minutes.
