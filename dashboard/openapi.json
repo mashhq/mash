@@ -1748,6 +1748,62 @@
         ],
         "type": "object"
       },
+      "Area": {
+        "description": "What a chat's work attended to, beyond its subject. Mashy tags each chat\nwith up to two; Mash counts the shares.",
+        "enum": [
+          "ui_ux",
+          "performance",
+          "reliability",
+          "code_quality",
+          "testing",
+          "docs",
+          "tooling_deploy",
+          "security_privacy",
+          "product_strategy",
+          "data_research",
+          "communication"
+        ],
+        "type": "string"
+      },
+      "AreaTag": {
+        "additionalProperties": false,
+        "description": "An area and the chats tagged with it.",
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/Area"
+          },
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRef3"
+            },
+            "maxItems": 300,
+            "minItems": 1,
+            "type": "array"
+          },
+          "projects": {
+            "default": [],
+            "description": "Counted by Mash: the area's share of each habit project's chats.",
+            "items": {
+              "$ref": "#/components/schemas/ProjectShare"
+            },
+            "type": "array"
+          },
+          "share": {
+            "default": null,
+            "description": "Counted by Mash: the area's chats as a fraction of the period's chats.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "area",
+          "chats"
+        ],
+        "type": "object"
+      },
       "Artifact": {
         "enum": [
           "metadata",
@@ -1944,6 +2000,89 @@
       "Automatic": {
         "enum": [
           "auto"
+        ],
+        "type": "string"
+      },
+      "Automation": {
+        "additionalProperties": false,
+        "description": "Something the person keeps asking for, and a way to stop asking.",
+        "properties": {
+          "automation": {
+            "$ref": "#/components/schemas/AutomationDraft"
+          },
+          "based_on": {
+            "$ref": "#/components/schemas/RepeatSource"
+          },
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Quote"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          },
+          "instruction": {
+            "description": "The writer's paraphrase of what is asked.",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "times": {
+            "description": "Counted by Mash from the repeat it rests on.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "based_on",
+          "instruction",
+          "times",
+          "chats",
+          "evidence",
+          "automation"
+        ],
+        "type": "object"
+      },
+      "AutomationDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "maxLength": 240,
+            "type": "string"
+          },
+          "draft": {
+            "description": "The rule, skill, hook, script or note itself, for the person to adapt.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AutomationKind"
+          },
+          "title": {
+            "maxLength": 90,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "detail",
+          "draft"
+        ],
+        "type": "object"
+      },
+      "AutomationKind": {
+        "enum": [
+          "agents_md_rule",
+          "skill",
+          "hook",
+          "script",
+          "memory"
         ],
         "type": "string"
       },
@@ -2825,6 +2964,34 @@
         ],
         "type": "object"
       },
+      "ChatFriction": {
+        "additionalProperties": false,
+        "properties": {
+          "after_interruption": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "phrase_matches": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "re_asks": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "re_asks",
+          "phrase_matches"
+        ],
+        "type": "object"
+      },
       "ChatHit": {
         "properties": {
           "chat_id": {
@@ -3630,6 +3797,27 @@
             "minimum": 0,
             "type": "integer"
           },
+          "friction": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FrictionFacts"
+              }
+            ],
+            "default": {
+              "after_interruption": null,
+              "phrase_matches": {
+                "chats": 0,
+                "prompts": 0
+              },
+              "prompts_read": 0,
+              "re_asks": {
+                "chats": 0,
+                "prompts": 0
+              },
+              "sample": []
+            },
+            "description": "Signs of friction in the person's prompts, with a sample to judge."
+          },
           "history_fingerprint": {
             "description": "Changes only when the period's own dialogue changes.",
             "type": "string"
@@ -3662,10 +3850,19 @@
           "period": {
             "$ref": "#/components/schemas/Period"
           },
+          "projects": {
+            "default": [],
+            "description": "The period's largest repositories with enough chats a person began.",
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            },
+            "type": "array"
+          },
           "read": {
             "$ref": "#/components/schemas/Read"
           },
           "repeated_commands": {
+            "description": "Always empty: tool rows carry no command text.",
             "items": {
               "$ref": "#/components/schemas/RepeatedCommand"
             },
@@ -3686,6 +3883,14 @@
           "sample": {
             "items": {
               "$ref": "#/components/schemas/SampleMessage"
+            },
+            "type": "array"
+          },
+          "similar_instructions": {
+            "default": [],
+            "description": "Lines that say nearly the same thing in other words.",
+            "items": {
+              "$ref": "#/components/schemas/SimilarInstruction"
             },
             "type": "array"
           },
@@ -3727,6 +3932,28 @@
           },
           "first_prompt": {
             "type": "string"
+          },
+          "friction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatFriction"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Its friction signals; null in a headless chat."
+          },
+          "interruptions": {
+            "default": null,
+            "description": "Interruption markers in the chat; null when they were not counted.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "machine": {
             "type": "string"
@@ -5260,6 +5487,32 @@
         ],
         "type": "object"
       },
+      "Fix": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Action3"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "detail": {
+            "maxLength": 240,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "detail"
+        ],
+        "type": "object"
+      },
       "FleetAction": {
         "enum": [
           "status",
@@ -5408,6 +5661,139 @@
         "required": [
           "group_id",
           "nodes"
+        ],
+        "type": "object"
+      },
+      "Friction": {
+        "additionalProperties": false,
+        "description": "Something that keeps slowing the work, and how to get around it.",
+        "properties": {
+          "detail": {
+            "maxLength": 240,
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Quote"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          },
+          "fix": {
+            "$ref": "#/components/schemas/Fix"
+          },
+          "title": {
+            "maxLength": 90,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "detail",
+          "evidence",
+          "fix"
+        ],
+        "type": "object"
+      },
+      "FrictionCounts": {
+        "additionalProperties": false,
+        "description": "Friction signals in chats a person began.",
+        "properties": {
+          "after_interruption": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalCount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when interruptions or their positions were not counted."
+          },
+          "phrase_matches": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignalCount"
+              }
+            ],
+            "description": "A heuristic, English-only; never the headline count."
+          },
+          "re_asks": {
+            "$ref": "#/components/schemas/SignalCount"
+          }
+        },
+        "required": [
+          "re_asks",
+          "phrase_matches"
+        ],
+        "type": "object"
+      },
+      "FrictionFacts": {
+        "additionalProperties": false,
+        "description": "The period's friction signals, with a bounded sample for a writer.",
+        "properties": {
+          "after_interruption": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phrase_matches": {
+            "$ref": "#/components/schemas/SignalCount"
+          },
+          "prompts_read": {
+            "description": "The prompts the signals were looked for in.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "re_asks": {
+            "$ref": "#/components/schemas/SignalCount"
+          },
+          "sample": {
+            "items": {
+              "$ref": "#/components/schemas/FrictionPrompt"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "re_asks",
+          "phrase_matches",
+          "prompts_read",
+          "sample"
+        ],
+        "type": "object"
+      },
+      "FrictionPrompt": {
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "$ref": "#/components/schemas/MessageRef"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/Signal"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ref",
+          "signals",
+          "text",
+          "truncated"
         ],
         "type": "object"
       },
@@ -7866,6 +8252,57 @@
         ],
         "type": "object"
       },
+      "Project": {
+        "additionalProperties": false,
+        "description": "One of the period's largest repositories, with its own habits' facts.",
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "friction": {
+            "$ref": "#/components/schemas/FrictionCounts"
+          },
+          "interruptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Interruptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "person_chats": {
+            "description": "Chats a person began here, not started headless.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "prompts": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "share": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "chats",
+          "person_chats",
+          "prompts",
+          "share",
+          "friction"
+        ],
+        "type": "object"
+      },
       "ProjectChoices": {
         "description": "The choices, and whether this dashboard accepts a change to them.",
         "properties": {
@@ -7889,6 +8326,28 @@
           "pinned",
           "hidden",
           "editable"
+        ],
+        "type": "object"
+      },
+      "ProjectHabits": {
+        "additionalProperties": false,
+        "description": "Tendencies in one of the context's projects, cited from its own chats.",
+        "properties": {
+          "repository": {
+            "type": "string"
+          },
+          "tendencies": {
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "repository",
+          "tendencies"
         ],
         "type": "object"
       },
@@ -7943,6 +8402,29 @@
           "end",
           "unit_indices",
           "activity"
+        ],
+        "type": "object"
+      },
+      "ProjectShare": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "share": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "share",
+          "chats"
         ],
         "type": "object"
       },
@@ -9292,6 +9774,39 @@
         ],
         "type": "string"
       },
+      "RepeatKind": {
+        "oneOf": [
+          {
+            "const": "instruction",
+            "description": "One of `repeated_instructions`.",
+            "type": "string"
+          },
+          {
+            "const": "similar",
+            "description": "One of `similar_instructions`.",
+            "type": "string"
+          }
+        ]
+      },
+      "RepeatSource": {
+        "additionalProperties": false,
+        "description": "The context's repeat an automation rests on, numbered from 1.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/RepeatKind"
+          },
+          "n": {
+            "format": "uint64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "n"
+        ],
+        "type": "object"
+      },
       "RepeatedCommand": {
         "additionalProperties": false,
         "properties": {
@@ -9321,6 +9836,7 @@
         "additionalProperties": false,
         "properties": {
           "chats": {
+            "description": "Independent lines of work it was typed in.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -9333,6 +9849,13 @@
           },
           "text": {
             "type": "string"
+          },
+          "times": {
+            "default": 0,
+            "description": "Times it was typed afresh in all.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
@@ -11532,6 +12055,84 @@
         ],
         "type": "object"
       },
+      "Signal": {
+        "description": "A friction signal: `after_interruption` and `re_ask` are structural and\nread in any language; `phrase_match` is an English-only heuristic.",
+        "oneOf": [
+          {
+            "const": "after_interruption",
+            "description": "The person's first prompt after interrupting the agent.",
+            "type": "string"
+          },
+          {
+            "const": "re_ask",
+            "description": "A prompt that closely repeats the person's previous one in the chat.",
+            "type": "string"
+          },
+          {
+            "const": "phrase_match",
+            "description": "A heuristic: English phrases a correction opens with.",
+            "type": "string"
+          }
+        ]
+      },
+      "SignalCount": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "prompts": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prompts",
+          "chats"
+        ],
+        "type": "object"
+      },
+      "SimilarInstruction": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageRef"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "The wording typed most often.",
+            "type": "string"
+          },
+          "times": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "variants": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "variants",
+          "chats",
+          "times",
+          "messages"
+        ],
+        "type": "object"
+      },
       "Sort": {
         "description": "The order of results that qualify as evidence.",
         "oneOf": [
@@ -11819,41 +12420,6 @@
           "component",
           "state",
           "message"
-        ],
-        "type": "object"
-      },
-      "Suggestion": {
-        "additionalProperties": false,
-        "properties": {
-          "actions": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/Action3"
-            },
-            "maxItems": 3,
-            "type": "array"
-          },
-          "detail": {
-            "maxLength": 240,
-            "type": "string"
-          },
-          "evidence": {
-            "items": {
-              "$ref": "#/components/schemas/Quote"
-            },
-            "maxItems": 5,
-            "minItems": 1,
-            "type": "array"
-          },
-          "title": {
-            "maxLength": 120,
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "detail",
-          "evidence"
         ],
         "type": "object"
       },
@@ -12940,10 +13506,33 @@
         "additionalProperties": false,
         "description": "A reflection written by a model; Mash checks its citations and counts its topics.",
         "properties": {
+          "areas": {
+            "description": "What the chats' work attended to; a chat may have none.",
+            "items": {
+              "$ref": "#/components/schemas/AreaTag"
+            },
+            "maxItems": 11,
+            "type": "array"
+          },
+          "automations": {
+            "items": {
+              "$ref": "#/components/schemas/Automation"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
           "format_version": {
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
+          },
+          "frictions": {
+            "items": {
+              "$ref": "#/components/schemas/Friction"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
           },
           "generated_at": {
             "type": "string"
@@ -12969,6 +13558,14 @@
           "period": {
             "$ref": "#/components/schemas/Period"
           },
+          "projects": {
+            "description": "Tendencies for each of the context's projects.",
+            "items": {
+              "$ref": "#/components/schemas/ProjectHabits"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/Question"
@@ -12979,9 +13576,6 @@
           },
           "source_revision": {
             "type": "string"
-          },
-          "suggestion": {
-            "$ref": "#/components/schemas/Suggestion"
           },
           "summary": {
             "maxLength": 400,
@@ -13014,8 +13608,11 @@
           "headline",
           "summary",
           "topics",
+          "areas",
           "observations",
-          "suggestion",
+          "projects",
+          "frictions",
+          "automations",
           "questions"
         ],
         "type": "object"

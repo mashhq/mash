@@ -1,6 +1,7 @@
 // The demo's monthly reflection in each state a story shows, read through
 // the same parser the dashboard reads `mash dash` with. Made up throughout.
-import { reflectionContext, reflectionWriteup } from "../demo/reflection";
+import { reflectionContext } from "../demo/reflection";
+import { reflectionWriteup } from "../demo/reflectionWriteup";
 import { parseReflection } from "../lib/api";
 import { monthSources } from "../lib/reflectionCharts";
 import type { Facts } from "../lib/reflectionFacts";

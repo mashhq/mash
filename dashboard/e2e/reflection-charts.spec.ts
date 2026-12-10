@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { reflectionContext, reflectionWriteup } from "../src/demo/reflection";
+import { reflectionContext } from "../src/demo/reflection";
+import { reflectionWriteup } from "../src/demo/reflectionWriteup";
 
 // The Insights pictures on "Your month": the weekday and hour heatmap and the
 // map of chats, each asked for the month shown and
@@ -128,6 +129,8 @@ test("the month shows its heatmap and map in their sections, for its period", as
   // Another month asks again, for that month.
   await page.getByRole("combobox", { name: "Month to reflect on" }).click();
   await page.getByRole("option", { name: "October 2026" }).click();
+  // The heatmap loads as it nears the screen, below friction and repeats.
+  await page.getByRole("region", { name: "A pattern in your time" }).scrollIntoViewIfNeeded();
   await expect
     .poll(() => asked(sent).query?.selection)
     .toEqual({

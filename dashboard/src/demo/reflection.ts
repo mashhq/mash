@@ -6,19 +6,32 @@ import { projectLabel } from "../lib/browse";
 import { periodChoices } from "../lib/reflectionPeriod";
 import type { Answer, Wire } from "../lib/routes";
 import { chats } from "./history";
-
-const own = chats.filter((chat) => !chat.subagent);
-/** Each machine is a source of its own, as the other Insights demos have it. */
-const sourceOf = (chat_id: string): string =>
-  `demo-${chats.find((chat) => chat.id === chat_id)?.machine ?? "laptop"}`;
-const ref = (chat_id: string) => ({ source_id: sourceOf(chat_id), chat_id });
-const quote = (chat_id: string, position: number, text: string) => ({
-  ...ref(chat_id),
-  message_id: `${chat_id}-${position}`,
-  quote: text,
-});
+import { message, own, ref } from "./reflectionRefs";
+import { reflectionWriteup } from "./reflectionWriteup";
 
 type DemoPeriod = Wire["Period"];
+/** A project's made-up habits facts: chats, share of prompts, interruptions, re-asks. */
+function project(
+  name: string,
+  chats: number,
+  share: number,
+  interrupted: number,
+  reAsks: number,
+): Wire["Project"] {
+  return {
+    name,
+    chats,
+    person_chats: chats,
+    prompts: Math.round(share * 120),
+    share,
+    interruptions: { count: interrupted, chats: interrupted },
+    friction: {
+      after_interruption: { prompts: interrupted, chats: interrupted },
+      re_asks: { prompts: reAsks, chats: reAsks },
+      phrase_matches: { prompts: reAsks + 1, chats: reAsks + 1 },
+    },
+  };
+}
 const prompts = (chat: (typeof own)[number]): number =>
   chat.messages.filter((message) => message.role === "user").length;
 const totalPrompts = own.reduce((sum, chat) => sum + prompts(chat), 0);
@@ -83,7 +96,7 @@ export function demoDate(
 export function reflectionContext(period: DemoPeriod): Wire["Context"] {
   return {
     kind: "reflection_context",
-    format_version: 1,
+    format_version: 2,
     period,
     source_revision: "demo-1",
     history_fingerprint: "demo-1",
@@ -129,10 +142,37 @@ export function reflectionContext(period: DemoPeriod): Wire["Context"] {
       started_at: period.start,
       started: null,
       cluster: null,
+      interruptions: 0,
+      friction: { after_interruption: 0, re_asks: 0, phrase_matches: 0 },
     })),
     repeated_instructions: [],
+    similar_instructions: [
+      {
+        text: "can you note that decision so the mobile work picks it up?",
+        variants: 3,
+        chats: 3,
+        times: 3,
+        messages: [
+          message("sign-in-tokens", 8),
+          message("invoice-export-queue", 4),
+          message("checkout-outage-review", 4),
+        ],
+      },
+    ],
     repeated_commands: [],
     interruptions: { count: 9, chats: 6 },
+    friction: {
+      after_interruption: { prompts: 5, chats: 4 },
+      re_asks: { prompts: 2, chats: 2 },
+      phrase_matches: { prompts: 7, chats: 5 },
+      prompts_read: 46,
+      sample: [],
+    },
+    projects: [
+      project("storefront", 7, 0.36, 2, 2),
+      project("billing-service", 5, 0.3, 3, 1),
+      project("mobile-app", 6, 0.21, 1, 1),
+    ],
     late_sessions: {
       after_hour: 0,
       before_hour: 5,
@@ -160,121 +200,6 @@ export function demoActivity(): number[][] {
       }),
     )
     .filter((row) => (row[2] ?? 0) > 0);
-}
-
-/** A topic as Mash stores it: named by the writer, its share counted by Mash. */
-function topic(name: string, description: string, ids: readonly string[]): Wire["Topic2"] {
-  return { name, description, chats: ids.map(ref), share: ids.length / own.length };
-}
-
-export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
-  return {
-    kind: "reflection",
-    format_version: 1,
-    period,
-    source_revision: "demo-1",
-    generated_by: { via: "mashy", agent: null, model: "demo-model" },
-    generated_at: period.end,
-    headline: "Moving billing to safer ground and sign-in to short-lived tokens",
-    summary:
-      "Most of the month went to the billing service and the storefront's sign-in. You ask for options first, then choose, and you keep agents to the part of a plan you agreed to.",
-    topics: [
-      topic("Billing data and exports", "Invoice export jobs, renamed tables, refund rounding", [
-        "invoice-export-queue",
-        "rename-billing-tables",
-        "refund-rounding",
-      ]),
-      topic(
-        "Sign-in on web and mobile",
-        "Short-lived tokens, keychain storage, service authentication",
-        ["sign-in-tokens", "mobile-keychain-follow-up", "service-authentication"],
-      ),
-      topic("Checkout and search speed", "A flaky checkout test, the product search query", [
-        "flaky-checkout-test",
-        "product-search-speed",
-      ]),
-      topic("Offline mobile", "An offline cart that syncs, push permissions", [
-        "offline-cart",
-        "notification-permissions",
-      ]),
-    ],
-    observations: [
-      {
-        title: "You keep agents to the part of a plan you agreed to.",
-        detail:
-          "Twice you approved only some of the steps an agent proposed, and both times it stopped there.",
-        evidence: [
-          quote("staging-database-costs", 2, "do 1 and 3. not 2, the nightly tests need it"),
-          quote("rename-billing-tables", 2, "do steps 1 and 2. leave the views for now"),
-        ],
-      },
-      {
-        title: "You ask what breaks before you choose.",
-        detail:
-          "Queues, offline carts and sign-in all started with a question about the failure case.",
-        evidence: [
-          quote(
-            "invoice-export-queue",
-            2,
-            "agreed, postgres. what happens if a worker dies halfway through?",
-          ),
-          quote(
-            "offline-cart",
-            2,
-            "what if the same account changes the cart on two phones while both are offline?",
-          ),
-        ],
-      },
-    ],
-    suggestion: {
-      title: "You restate the token scheme each time mobile sign-in comes up.",
-      detail:
-        "The decision is saved for the storefront, but the mobile chats start by asking for it again. Keeping it where mobile work begins would save the round trip.",
-      evidence: [
-        quote(
-          "sign-in-tokens",
-          2,
-          "OK, go with the tokens. Keep the mobile app on the same scheme.",
-        ),
-        quote(
-          "mobile-keychain-follow-up",
-          2,
-          "Go ahead with the storage change. I’ll check the flow on a phone afterwards.",
-        ),
-      ],
-      actions: [
-        {
-          kind: "memory",
-          statement:
-            "The mobile app uses the storefront's sign-in scheme: fifteen-minute access tokens, with the refresh token kept in the device keychain and cleared on sign-out.",
-        },
-        {
-          kind: "skill",
-          name: "mobile-sign-in",
-          body: "---\nname: mobile-sign-in\ndescription: Use when changing sign-in in the mobile app.\n---\n\n1. The mobile app follows the storefront's token scheme.\n2. Store the refresh token in the device keychain, never the cookie jar.\n3. Clear it on sign-out, then check that a second device cannot refresh.\n",
-        },
-        {
-          kind: "agents_md",
-          path: "mobile-app/AGENTS.md",
-          diff: "@@ ## Sign-in\n+Sign-in follows the storefront: fifteen-minute access tokens and a\n+refresh token in the device keychain, cleared on sign-out.\n",
-        },
-      ],
-    },
-    questions: [
-      {
-        text: "What do you keep explaining to your agents that isn't written down anywhere?",
-        prompt:
-          "Look through my Mash history for this month. What do I explain to agents more than once that isn't in AGENTS.md, a skill or Mash memory? Quote the messages, then propose where each belongs.",
-      },
-      {
-        text: "Which chat this month would you hand to a new teammate, and why?",
-        prompt:
-          "Find my chats from this month that ended with a merged change. Help me pick one that best shows how we work on the billing service, and draft a short note explaining it.",
-      },
-    ],
-    time_pattern:
-      "You often work after midnight, mostly on the billing service: 7 late sessions this month.",
-  };
 }
 
 /** The demo's answer to `GET /api/insights/reflection` for a period. */

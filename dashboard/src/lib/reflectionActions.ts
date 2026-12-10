@@ -1,13 +1,8 @@
-// What the reflection's "one thing to try" hands on. The dashboard writes no
+// What a reflection's fixes and automations hand on. The dashboard writes no
 // files and saves nothing itself: each action becomes text the reader copies,
 // or a prompt their agent opens with, where the agent asks before it writes.
 import { type InstructionEvidence, memoryHandoff } from "./insightActions";
-import {
-  type Evidence,
-  findChat,
-  type ReflectionContext,
-  type SuggestionAction,
-} from "./reflection";
+import { type Evidence, type FixAction, findChat, type ReflectionContext } from "./reflection";
 
 function cited(context: ReflectionContext, evidence: readonly Evidence[]): InstructionEvidence[] {
   return evidence.map((item) => ({ ...item, node: findChat(context, item)?.machine ?? "" }));
@@ -24,14 +19,14 @@ export interface ActionSheet {
   readonly download?: string;
 }
 
-export function actionLabel(action: SuggestionAction): string {
+export function actionLabel(action: FixAction): string {
   if (action.kind === "memory") return "Save memory";
   if (action.kind === "skill") return "Draft skill";
   return "Add to AGENTS.md";
 }
 
 export function actionSheet(
-  action: SuggestionAction,
+  action: FixAction,
   context: ReflectionContext,
   evidence: readonly Evidence[],
 ): ActionSheet {
