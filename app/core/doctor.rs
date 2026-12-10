@@ -298,6 +298,23 @@ fn connection(server: Option<&crate::config::ServerConnection>, local: Option<&s
             Check::SearchService,
             format!("Mash service answers at {}.", server.url),
         ),
+        ConnectionState::Unavailable | ConnectionState::Unchecked
+            if let Some(repair) = server.service.as_ref().and_then(|service| {
+                service.repair(&server.url, crate::shared::client::window::VERSION)
+            }) =>
+        {
+            let mut finding = Finding::found(
+                Check::SearchService,
+                State::Problem,
+                format!(
+                    "The Mash service at {} does not serve this machine's Mash release.",
+                    server.url
+                ),
+            )
+            .repair(repair);
+            finding.cause.clone_from(&server.message);
+            finding
+        }
         ConnectionState::Unavailable | ConnectionState::Unchecked => {
             let mut finding = Finding::found(
                 Check::SearchService,

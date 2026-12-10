@@ -12,7 +12,9 @@ pub(in crate::core) async fn status(
     }
     let mut server = configuration.shared.as_ref().map(ServerConnection::from);
     let history = if let (Some(config), Some(server)) = (&configuration.shared, &mut server) {
-        match crate::shared::freshness(config).await {
+        let answer = crate::shared::freshness(config).await;
+        server.service = crate::shared::client::window::answered(&config.api_url, &answer);
+        match answer {
             Ok(history) => {
                 server.state = ConnectionState::Ready;
                 Some(history)

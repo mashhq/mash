@@ -48,6 +48,9 @@ pub(super) fn status(out: &mut String, value: &Status<'_>) -> Result<(), serde_j
         Some(server) => {
             line(out, &format!("Mash server: {}", safe(&server.url)));
             json(out, "Connection", &server.state)?;
+            if let Some(service) = &server.service {
+                line(out, &service_line(service));
+            }
             warning(out, "connection", server.message.as_deref());
         }
         None => warning(
@@ -130,4 +133,41 @@ fn agents(out: &mut String, installation: &serde_json::Value) {
         line(out, &format!("Agents: {}", safe(&described.join(" · "))));
     }
     warning(out, "agents", installation["next_action"].as_str());
+}
+
+/// The service's release and protocol window beside this machine's.
+fn service_line(service: &mash_model::service_protocol::Service) -> String {
+    use crate::shared::client::window::VERSION;
+    use mash_model::service_protocol::{Compatibility, PROTOCOL};
+    let release = service
+        .version
+        .as_deref()
+        .map_or_else(String::new, |version| format!("Mash {version}, "));
+    let verdict = match service.compatibility {
+        Compatibility::Compatible => "inside its window",
+        Compatibility::UpgradeService => "newer than the service: upgrade the service first",
+        Compatibility::UpgradeClient => "outside its window: upgrade this machine",
+    };
+    format!(
+        "Service: {release}protocol {} (serves machines at protocol {} to {}); this machine: Mash {VERSION}, protocol {PROTOCOL}, {verdict}",
+        service.protocol, service.oldest_protocol, service.protocol
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use mash_model::service_protocol::{PROTOCOL, Service};
+
+    #[test]
+    fn status_names_the_service_release_and_whether_this_machine_is_inside_its_window() {
+        let inside = super::service_line(&Service::observed(
+            Some("9.0.0".into()),
+            PROTOCOL + 1,
+            PROTOCOL,
+        ));
+        assert!(inside.starts_with(&format!("Service: Mash 9.0.0, protocol {}", PROTOCOL + 1)));
+        assert!(inside.ends_with("inside its window"), "{inside}");
+        let older = super::service_line(&Service::observed(None, PROTOCOL - 1, 0));
+        assert!(older.ends_with("upgrade the service first"), "{older}");
+    }
 }

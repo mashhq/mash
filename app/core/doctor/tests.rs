@@ -67,6 +67,40 @@ fn a_stopped_service_started_here_is_repaired_with_mash_start() {
     assert_eq!(repair(None, Some(local.api_url.as_str())), "mash init");
 }
 
+/// A service outside this machine's protocol window names the side to upgrade.
+#[test]
+fn a_service_outside_the_protocol_window_names_which_side_to_upgrade() {
+    use mash_model::service_protocol::{PROTOCOL, Service};
+    let mut server =
+        crate::config::ServerConnection::from(&crate::core::stack::default_connection());
+    server.state = crate::config::ConnectionState::Unavailable;
+    server.message = Some("refused".into());
+    server.service = Some(Service::observed(Some("0.0.1".into()), PROTOCOL - 1, 0));
+    let older = connection(Some(&server), None);
+    assert_eq!(older.state, State::Problem);
+    assert!(
+        older
+            .repair
+            .unwrap()
+            .starts_with("Upgrade the Mash service at ")
+    );
+    assert_eq!(older.cause.as_deref(), Some("refused"));
+    server.service = Some(Service::observed(
+        Some("9.0.0".into()),
+        PROTOCOL + 2,
+        PROTOCOL + 1,
+    ));
+    let newer = connection(Some(&server), None).repair.unwrap();
+    assert!(
+        newer.starts_with("Upgrade Mash on this machine to 9.0.0 or later"),
+        "{newer}"
+    );
+    // Inside the window, an unavailable service is the ordinary problem.
+    server.service = Some(Service::observed(None, PROTOCOL, PROTOCOL));
+    let down = connection(Some(&server), None).repair.unwrap();
+    assert!(down.starts_with("Check the service address"));
+}
+
 #[test]
 fn history_an_earlier_release_read_is_a_warning_naming_the_command_and_machine() {
     let reread = |here: bool, command: &str| crate::core::inspection::Reread {

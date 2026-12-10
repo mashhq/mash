@@ -3372,6 +3372,8 @@ export interface components {
             /** Format: uint */
             start_char: number;
         };
+        /** @description Whether a client and a service work together. */
+        ProtocolCompatibility: "compatible" | "upgrade-service" | "upgrade-client";
         Provenance: components["schemas"]["Provenance2"] | components["schemas"]["Provenance3"];
         Provenance2: {
             /** Format: uint64 */
@@ -4244,6 +4246,12 @@ export interface components {
             group: string;
             message?: string | null;
             node: string;
+            /**
+             * @description The service's release and protocol window, as its answers state
+             *     them, and whether it serves this machine. Absent when it did not
+             *     answer, or runs a Mash from before protocol versions.
+             */
+            service?: components["schemas"]["ServiceRelease"] | null;
             state: components["schemas"]["ConnectionState"];
             url: string;
         };
@@ -4268,6 +4276,11 @@ export interface components {
             problem?: components["schemas"]["ErrorBody"] | null;
             /** @description This machine's server settings, when it joined one. */
             server?: string | null;
+            /**
+             * @description The server's release and protocol window, and whether it serves this
+             *     machine, when its answer said.
+             */
+            service?: components["schemas"]["ServiceRelease"] | null;
             status?: components["schemas"]["SharedGroupStatus"] | null;
         };
         Service: {
@@ -4316,6 +4329,23 @@ export interface components {
         };
         /** @enum {string} */
         ServiceOutcome: "pending" | "succeeded" | "failed" | "unknown";
+        /** @description A Mash service as its answers describe it. */
+        ServiceRelease: {
+            /** @description Whether it serves this machine, and if not, which side to upgrade. */
+            compatibility: components["schemas"]["ProtocolCompatibility"];
+            /**
+             * Format: uint32
+             * @description The oldest client protocol it serves.
+             */
+            oldest_protocol: number;
+            /**
+             * Format: uint32
+             * @description The protocol it speaks.
+             */
+            protocol: number;
+            /** @description Its release, such as `0.5.0`, when it said. */
+            version?: string | null;
+        };
         /** @enum {string} */
         ServiceState: "healthy" | "degraded" | "stopped" | "failed" | "unknown";
         /** @description The settings, with whether this dashboard accepts changes to them. */

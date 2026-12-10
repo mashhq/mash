@@ -158,6 +158,10 @@ struct ServerView {
     /// longer accepts this machine's credential.
     #[serde(skip_serializing_if = "Option::is_none")]
     problem: Option<mash_model::ErrorBody>,
+    /// The server's release and protocol window, and whether it serves this
+    /// machine, when its answer said.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    service: Option<mash_model::service_protocol::Service>,
     /// An admin key is saved on this machine.
     admin_key: bool,
     /// This dashboard may join a server or manage its machines.
@@ -175,6 +179,7 @@ async fn server(State(state): State<Arc<Dash>>) -> Response {
         node_id: None,
         status: None,
         problem: None,
+        service: None,
         admin_key: admin_key::load().is_some(),
         may_change: may_change(&state),
     };
@@ -182,7 +187,9 @@ async fn server(State(state): State<Arc<Dash>>) -> Response {
         view.server = Some(config.api_url.clone());
         view.group_id = Some(config.group_id.clone());
         view.node_id = Some(config.node_id.clone());
-        match manage::status(&config).await {
+        let answer = manage::status(&config).await;
+        view.service = mash_app::shared::client::window::answered(&config.api_url, &answer);
+        match answer {
             Ok(status) => view.status = Some(status),
             Err(error) => view.problem = Some(error.error),
         }
