@@ -24,6 +24,53 @@ surface without duplicating every request schema.
 | `/v1/events`, `/v1/status`, `/v1/heartbeat` | Bounded change notifications and service state |
 | `/v1/join/*`, `/v1/admin/*` | Machine enrollment and separately authorized administration |
 
+## Protocol versions
+
+One integer, `PROTOCOL` in `crates/mash-model/src/service_protocol.rs`,
+versions this API. Every request names the client's protocol and release in
+`x-mash-protocol` and `x-mash-version`; every answer, refusals included, names
+the service's protocol, the oldest client protocol it serves
+(`x-mash-oldest-protocol`) and its release. A request without the header is
+protocol 0, a Mash from before protocol versions.
+
+- **The window.** A service at protocol N serves clients at N and N − 1
+  (`WINDOW`). A client works with a service at its own protocol or newer, as
+  long as that service still serves it. So the service upgrades first and its
+  machines may follow a protocol behind. Database schema checks are separate:
+  they guard the service's PostgreSQL and do not involve clients.
+- **Outside the window.** The service refuses the request before any route
+  reads it, with a `schema-incompatible` error. The client checks every
+  answer's headers (`crates/mash-sync/src/shared/client/window.rs`) and builds
+  the guidance itself: both releases, both protocols, and whether to upgrade
+  the service or this machine. Clients from before protocol versions show
+  their own words for an incompatible schema. An answer without the headers,
+  from such a service or a proxy, is not refused. `mash status` shows the
+  service's release, protocol and whether this machine is inside its window;
+  `mash doctor` names which side to upgrade.
+- **Within the window the API only grows.** Add routes, optional request
+  fields, and response fields that older clients ignore. Never rename, remove
+  or retype anything, make a request field required, add a value to a response
+  enum, or add a field to a response type that older clients read with
+  `deny_unknown_fields`, because they refuse unknown fields. Many response
+  types are strict: add the field to a lenient type, or raise `PROTOCOL` and
+  leave the field out for older clients (handlers read the caller's protocol
+  from `window::Client`; list the field in `SENT_ONLY_TO_NEWER_CLIENTS`).
+  Raise `PROTOCOL` only for such a branch, or when the service starts to rely
+  on something older clients do not send.
+- **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
+  contract of the latest release at each served protocol, and
+  `every_served_protocol_keeps_its_contract` checks the current routes against
+  each: every route, field and value an older client knew is still there, and
+  nothing it would refuse is sent. This stands in for running the previous
+  release's client against a new service in CI, which would need both
+  releases' binaries and PostgreSQL and Qdrant for each pair.
+- **At a release.** Write this protocol's contract with
+  `MASH_WRITE_PROTOCOL_FIXTURE=1` on that test and land it first:
+  `tools/release.sh` refuses a release whose fixture differs from
+  `docs/internal/shared-server-openapi.json`. When raising `PROTOCOL`, keep
+  the previous protocol's file, add the new one, and delete files below the
+  oldest served protocol; the test names what is missing or left over.
+
 ## Ingestion and recovery
 
 `POST /v1/ingestion` accepts typed `Upload` envelopes from

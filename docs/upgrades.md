@@ -1,7 +1,9 @@
 # Upgrade Mash
 
-Upgrade the service and its clients together. Back up retained history and
-service state before changing binaries or database versions.
+Upgrade the service first, then the computers that use it: a service keeps
+working with computers a version behind it, so they need not all move at once.
+Back up retained history and service state before changing binaries or
+database versions.
 [Make a portable backup](backup.md#make-a-portable-backup)
 
 - **Coming from Mash 0.3 or earlier?** [Upgrade from Mash 0.3](#upgrade-from-mash-03).
@@ -207,7 +209,7 @@ the upgraded Mash.
 ### Upgrade the Mash service
 
 The same service procedure applies to one machine or several. Upgrade the
-Mash service and every client to compatible releases. A portable export covers
+Mash service first, then each computer. A portable export covers
 the configured machine, so export each machine separately or back up the
 PostgreSQL database for a complete service backup.
 
@@ -224,6 +226,26 @@ the release pins a newer PostgreSQL major version, that start also
 Preserve the Mash state volume, which holds enrollment and administrative
 state. Restore PostgreSQL and service state consistently when recovering
 the whole deployment.
+
+#### Which computers keep working
+
+Each release speaks a numbered protocol with the service, and most releases
+keep the number of the one before. A service serves computers at its own
+protocol and the one before it, so after you upgrade the service, computers
+still on the previous release keep publishing and searching until you upgrade
+them. A computer newer than its service is refused until the service is
+upgraded, and so is one more than a protocol behind it.
+
+`mash status` shows the service's release and protocol and whether this
+computer is inside its window:
+
+```text
+Service: Mash 0.5.0, protocol 1 (serves machines at protocol 0 to 1); this machine: Mash 0.5.0, protocol 1, inside its window
+```
+
+When it is not, `mash status`, `mash doctor` and every command that reaches
+the service name both releases and which one to upgrade: the service, or
+Mash on this computer.
 
 ### PostgreSQL major upgrades
 
@@ -398,8 +420,10 @@ What you keep and what you do not:
   Podman volumes, which 0.5 neither reads nor deletes, until you
   [remove it](#remove-the-04-history).
 
-Upgrade the service and every computer that uses it together: the service and
-its clients must run the same release.
+Upgrade the service and every computer that uses it to 0.5 together: 0.4 and
+0.5 do not work with each other. From 0.5 on, the service upgrades first and
+computers may follow; see
+[which computers keep working](#which-computers-keep-working).
 
 Mash 0.5 is also the first release whose service can run
 [without containers](local-search.md#without-containers), and what you get
