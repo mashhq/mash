@@ -20,6 +20,31 @@ async function open(page: Page): Promise<Locator> {
   return band;
 }
 
+/**
+ * Resolves once a rail has stayed still for six frames: its scroll position,
+ * and where its first card is on the page, which a late layout change on the
+ * page (an image arriving, the scroll animations refreshing) can also move.
+ */
+async function restingScroll(track: Locator): Promise<void> {
+  await track.evaluate(
+    (node) =>
+      new Promise<void>((resolve) => {
+        const where = () =>
+          `${node.scrollLeft} ${node.firstElementChild?.getBoundingClientRect().left ?? 0}`;
+        let last = where();
+        let still = 0;
+        const look = () => {
+          const now = where();
+          still = now === last ? still + 1 : 0;
+          last = now;
+          if (still >= 6) resolve();
+          else requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      }),
+  );
+}
+
 test("the hero's window shows one picture, the map of related chats, and none of the dashboard", async ({
   page,
 }) => {
@@ -79,9 +104,21 @@ test("the rail's buttons step through the pictures, and the charts' figures agre
   const next = band.getByRole("button", { name: /^Next/ });
   await expect(cards.nth(0)).toBeInViewport({ ratio: 0.9 });
   await expect(cards.nth(4)).not.toBeInViewport({ ratio: 0.9 });
-  // Each press brings the next card to the rail's edge.
+  const rail = band.locator("[data-rail]");
+  const track = band.locator("[data-rail-track]");
+  // Each press brings the next card to the rail's edge. Each card is judged
+  // once the smooth scroll has come to rest (a card passes through the
+  // viewport on its way), and with the rail back in the middle of the
+  // screen: to press a button that is moving with the band's own animation,
+  // Playwright retries with the button scrolled to the top or bottom of the
+  // screen, which can leave the cards above the viewport (in CI, card 1 at a
+  // ratio of 0.12 for five seconds).
   for (let step = 1; step <= 4; step += 1) {
+    const before = await track.evaluate((node) => node.scrollLeft);
     await next.click();
+    await expect.poll(() => track.evaluate((node) => node.scrollLeft)).not.toBe(before);
+    await restingScroll(track);
+    await rail.evaluate((node) => node.scrollIntoView({ block: "center" }));
     await expect(cards.nth(step)).toBeInViewport({ ratio: 0.9 });
   }
   // Twelve weeks, a bar each, every bar as tall as its week's conversations.
