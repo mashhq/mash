@@ -238,3 +238,67 @@ async fn service_core_word_search_keeps_machine_identity_and_released_lookup() {
     assert!(!root.path().join("ingestion").exists());
     server.abort();
 }
+
+/// Forgetting a chat or a memory removes the calls that named it from this
+/// machine's usage log, and the forget's own row does not name it.
+#[tokio::test]
+async fn forgetting_removes_what_it_named_from_the_usage_log() {
+    use crate::usage::{self, Returned, Started, Surface, Trace};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let paths = paths(root.path(), listener.local_addr().unwrap());
+    let app = Router::new()
+        .route(
+            "/v1/forget",
+            post(|| async { Json(json!({"id": "gone", "forgotten": true, "revision": 2})) }),
+        )
+        .route(
+            "/v1/records/mutate",
+            post(|| async {
+                Json(json!({"record_id": "record/a/1", "revision": 3, "related": null}))
+            }),
+        );
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let configuration = paths.config.clone().unwrap();
+    for (tool, response) in [
+        ("search", json!({"results": [{"chat_id": "gone"}]})),
+        ("list-records", json!({"records": [{"id": "record/a/1"}]})),
+        ("search", json!({"results": [{"chat_id": "kept"}]})),
+    ] {
+        let mut call = Started::now().call(Surface::Cli, tool, json!({}));
+        call.response = Some(Returned::Json(response));
+        usage::record(&configuration, call);
+    }
+    assert!(usage::flush(std::time::Duration::from_secs(5)));
+    let trace = Trace::default();
+    let forget = execute(Request {
+        paths: paths.clone(),
+        operation: Operation::Forget { id: "gone".into() },
+    });
+    assert!(matches!(
+        trace.scope(forget).await.unwrap(),
+        Response::Forget(_)
+    ));
+    assert_eq!(trace.take().forgotten.as_deref(), Some("gone"));
+    let mutation: crate::records::Mutation = serde_json::from_value(json!({
+        "operation_id": "op",
+        "change": {"action": "forget", "expected": {"id": "record/a/1", "revision": 2}}
+    }))
+    .unwrap();
+    execute(Request {
+        paths,
+        operation: Operation::RecordMutation(mutation),
+    })
+    .await
+    .unwrap();
+    let log = rusqlite::Connection::open(usage::path_for(&configuration)).unwrap();
+    let left: String = log
+        .query_row("SELECT group_concat(tool) FROM calls", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(left, "search");
+    let kept: String = log
+        .query_row("SELECT id FROM call_results", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(kept, "kept");
+    server.abort();
+}

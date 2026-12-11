@@ -37,6 +37,10 @@ pub struct Details {
     /// Each result's scores, in rank order; columns of the result rows.
     #[serde(skip)]
     pub ranked: Vec<Ranked>,
+    /// The chat or memory a `forget` removed, which its own row then does
+    /// not name.
+    #[serde(skip)]
+    pub forgotten: Option<String>,
 }
 
 /// The local index as the call found it.

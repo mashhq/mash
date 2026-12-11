@@ -30,7 +30,7 @@ fn the_log_is_created_at_the_current_version_and_reopens() {
     let version: i64 = connection
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 2);
+    assert_eq!(version, 3);
     let journal: String = connection
         .pragma_query_value(None, "journal_mode", |row| row.get(0))
         .unwrap();
@@ -393,6 +393,7 @@ fn readers_query_the_views_while_the_writer_holds_the_log_open() {
             "semantic_score",
             "lexical_match",
             "matches",
+            "chat_id",
         ]
     );
 }
@@ -435,7 +436,7 @@ fn a_version_one_log_is_upgraded_in_place_with_its_rows_and_setting() {
     let version: i64 = second
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 2);
+    assert_eq!(version, 3);
     let kept: (String, String, Option<String>, Option<String>) = first
         .query_row(
             "SELECT tool, build, details, platform FROM calls WHERE id = 1",

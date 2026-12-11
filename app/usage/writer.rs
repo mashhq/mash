@@ -6,7 +6,8 @@
 //! and counted, and the count is stored with the next batch the writer
 //! commits. The writer is a dedicated thread rather than a runtime task
 //! because SQLite blocks; it batches what has queued up into one transaction
-//! per log.
+//! per log. After writing, it deletes calls older than the configuration's
+//! retention, a bounded batch at a time and once an hour when caught up.
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -23,6 +24,7 @@ const CAPACITY: usize = 1024;
 const BATCH: usize = 256;
 
 pub(super) enum Message {
+    /// A call for the log beside the configuration at this path.
     Call(PathBuf, Box<Call>),
     Flush(mpsc::Sender<()>),
 }
@@ -50,8 +52,11 @@ impl Queue {
 
     /// Queue `call` without waiting; a full or closed channel drops it and
     /// returns `false`.
-    pub(super) fn offer(&self, path: PathBuf, call: Call) -> bool {
-        match self.sender.try_send(Message::Call(path, Box::new(call))) {
+    pub(super) fn offer(&self, configuration: PathBuf, call: Call) -> bool {
+        match self
+            .sender
+            .try_send(Message::Call(configuration, Box::new(call)))
+        {
             Ok(()) => true,
             Err(TrySendError::Full(_) | TrySendError::Disconnected(_)) => {
                 self.dropped.fetch_add(1, Ordering::Relaxed);
@@ -109,8 +114,8 @@ fn queue() -> Option<&'static Queue> {
 /// Rows dropped since this process started, not yet stored in a log.
 static UNREPORTED: AtomicU64 = AtomicU64::new(0);
 
-pub(super) fn submit(path: PathBuf, call: Call) {
-    let queued = queue().is_some_and(|queue| queue.offer(path, call));
+pub(super) fn submit(configuration: PathBuf, call: Call) {
+    let queued = queue().is_some_and(|queue| queue.offer(configuration, call));
     if !queued {
         UNREPORTED.fetch_add(1, Ordering::Relaxed);
     }
@@ -120,8 +125,15 @@ pub(super) fn flush(timeout: Duration) -> bool {
     queue().is_some_and(|queue| queue.flush(timeout))
 }
 
+/// An open log and when it is next pruned.
+struct Log {
+    connection: rusqlite::Connection,
+    retention_ms: i64,
+    prune_at: Instant,
+}
+
 fn run(receiver: &Receiver<Message>) {
-    let mut logs: HashMap<PathBuf, rusqlite::Connection> = HashMap::new();
+    let mut logs: HashMap<PathBuf, Log> = HashMap::new();
     while let Ok(first) = receiver.recv() {
         let mut pending = vec![first];
         while pending.len() < BATCH {
@@ -138,13 +150,13 @@ fn run(receiver: &Receiver<Message>) {
                 Message::Flush(done) => flushes.push(done),
             }
         }
-        for (path, rows) in calls {
+        for (configuration, rows) in calls {
             let dropped = UNREPORTED.swap(0, Ordering::Relaxed);
-            if let Err(error) = write(&mut logs, &path, &rows, dropped) {
+            if let Err(error) = write(&mut logs, &configuration, &rows, dropped) {
                 // A log that cannot be written keeps the drop count for the
                 // next one and is opened afresh next time.
                 UNREPORTED.fetch_add(dropped, Ordering::Relaxed);
-                logs.remove(&path);
+                logs.remove(&configuration);
                 tracing::debug!(target: "mash::usage", error = %error.error.message, "usage log write failed");
             }
         }
@@ -155,12 +167,13 @@ fn run(receiver: &Receiver<Message>) {
 }
 
 fn write(
-    logs: &mut HashMap<PathBuf, rusqlite::Connection>,
-    path: &PathBuf,
+    logs: &mut HashMap<PathBuf, Log>,
+    configuration: &PathBuf,
     rows: &[Call],
     dropped: u64,
 ) -> Result<(), crate::AppError> {
-    if !logs.contains_key(path) {
+    if !logs.contains_key(configuration) {
+        let path = super::path_for(configuration);
         // The log lives beside an index, so it is written only once Mash's
         // data directory exists. A command that failed before Mash created
         // it, or `mash uninstall` after removing it, must not bring the
@@ -168,11 +181,46 @@ fn write(
         if !path.parent().is_some_and(Path::is_dir) {
             return Ok(());
         }
-        let connection = super::store::open(path)?;
-        logs.insert(path.clone(), connection);
+        let log = Log {
+            connection: super::store::open(&path)?,
+            retention_ms: retention_ms(configuration),
+            prune_at: Instant::now(),
+        };
+        logs.insert(configuration.clone(), log);
     }
-    match logs.get_mut(path) {
-        Some(connection) => super::store::insert(connection, rows, dropped),
-        None => Ok(()),
+    let Some(log) = logs.get_mut(configuration) else {
+        return Ok(());
+    };
+    super::store::insert(&mut log.connection, rows, dropped)?;
+    if Instant::now() >= log.prune_at {
+        let cutoff = now_ms().saturating_sub(log.retention_ms);
+        // The calls are written either way; a failed pass is tried again
+        // in an hour, and a full batch means more are due with the next write.
+        match super::retention::prune(&mut log.connection, cutoff) {
+            Ok(deleted)
+                if i64::try_from(deleted).unwrap_or(i64::MAX) >= super::retention::PRUNE_BATCH => {}
+            Ok(_) => log.prune_at = Instant::now() + super::retention::PRUNE_EVERY,
+            Err(error) => {
+                log.prune_at = Instant::now() + super::retention::PRUNE_EVERY;
+                tracing::debug!(target: "mash::usage", error = %error.error.message, "usage log pruning failed");
+            }
+        }
     }
+    Ok(())
+}
+
+/// The retention the configuration sets, read once per log by this thread;
+/// a configuration that does not load keeps the default.
+fn retention_ms(configuration: &Path) -> i64 {
+    crate::config::load(Some(configuration))
+        .map_or_default(|resolved| resolved.usage)
+        .retention_ms()
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| {
+            i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
+        })
 }

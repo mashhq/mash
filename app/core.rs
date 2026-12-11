@@ -285,14 +285,9 @@ async fn dispatch(
                 .await
                 .map(Response::RecallRecords)
         }
-        Operation::RecordMutation(request) => {
-            if request.change.has_session_citations() {
-                indexing::run(configuration, IndexRequest::default()).await?;
-            }
-            crate::shared::client::records::mutate(required_shared(configuration)?, &request)
-                .await
-                .map(Response::RecordMutation)
-        }
+        Operation::RecordMutation(request) => maintenance::mutate_record(configuration, &request)
+            .await
+            .map(Response::RecordMutation),
         Operation::Records(request) => {
             let mut page =
                 crate::shared::list_records(required_shared(configuration)?, &request).await?;
