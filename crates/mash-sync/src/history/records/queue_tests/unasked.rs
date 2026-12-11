@@ -149,16 +149,16 @@ async fn postgres_queue_calls_nothing_unasked_until_the_usage_log_covers_90_days
     let laptop = machine(&store, &group, "laptop").await;
     aged(&store, &laptop, "Old and never read", 200).await;
     // No log at all: recording is off, or nothing was ever read.
-    assert!(unasked(&store, &laptop).await.is_empty());
+    assert_eq!(unasked(&store, &laptop).await, [""; 0]);
     // A log that began a month ago says nothing about the two before it.
     read(&store, &laptop, 30, "search", AGENT, None).await;
-    assert!(unasked(&store, &laptop).await.is_empty());
+    assert_eq!(unasked(&store, &laptop).await, [""; 0]);
     assert_eq!(queue(&store, &laptop).await.total, 0);
     // Another group's long log is not this group's.
     let other = crate::history::token().unwrap();
     let stranger = machine(&store, &other, "laptop").await;
     read(&store, &stranger, 200, "search", AGENT, None).await;
-    assert!(unasked(&store, &laptop).await.is_empty());
+    assert_eq!(unasked(&store, &laptop).await, [""; 0]);
     // Pruned hourly at a 90-day retention, a full log starts just inside the
     // window; it still covers it.
     sqlx::query("UPDATE mash.usage_events SET occurred_at=$2 WHERE group_id=$1")
