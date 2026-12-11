@@ -280,6 +280,18 @@ versions and must violate `CompleteHasCurrentSources`. The model abstracts
 modification timestamps into membership of the scan's scope and interpreter
 versions into current or stale. It omits concurrent machines.
 
+`ObserveSources` (protocol 2) carries up to 1024 unchanged sources, and the
+service validates each with the same `scans::observe` inside the command's one
+`Apply` transaction: all are seen or, when one stamp no longer matches its
+contribution, the command fails and none is. It is a run of the model's
+validated observations taken without interleaving, so it adds no modeled
+step or state and allows fewer interleavings, not more; no model changes.
+The client queues a batch without a checkpoint, because a batch names only
+sources whose checkpoint already holds that stamp, and before `FinishScan` in
+the same durable queue, so the scan cannot finish before the batch applies.
+`postgres_ingestion_observation_batch_keeps_sources_or_refuses_whole` checks
+the transaction boundary.
+
 ### Source eligibility for search
 
 `SourceViewReadiness` checks source eligibility at both certification and

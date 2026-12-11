@@ -328,3 +328,90 @@ async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects
         .await
         .unwrap();
 }
+
+/// One `ObserveSources` keeps every source it names through a complete scan,
+/// as single observations would; a batch naming a source whose contribution
+/// differs is refused whole, leaving none of its sources seen.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_ingestion_observation_batch_keeps_sources_or_refuses_whole() {
+    use mash_silver::ingestion::{Observation, Source, Stamp};
+    let (store, identity) = fixture("observation-batch").await;
+    let observed = |key: char, size| Observation {
+        source: Source {
+            provider: Provider::Codex,
+            key: key.to_string().repeat(64),
+        },
+        stamp: Stamp {
+            size_bytes: size,
+            modified_ns: 100,
+            fingerprint: "source".into(),
+            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        },
+    };
+    let sources = [observed('a', 10), observed('b', 20)];
+    let mut sequence = 0;
+    apply(&store, &identity, &mut sequence, start("first")).await;
+    for kept in &sources {
+        apply(
+            &store,
+            &identity,
+            &mut sequence,
+            Command::RemoveSource {
+                scan: "first".into(),
+                source: kept.source.clone(),
+                stamp: kept.stamp.clone(),
+            },
+        )
+        .await;
+    }
+    let finish = |scan: &str| Command::FinishScan {
+        scan: scan.into(),
+        complete: true,
+    };
+    apply(&store, &identity, &mut sequence, finish("first")).await;
+    apply(&store, &identity, &mut sequence, start("second")).await;
+    let batch = |scan: &str, sources: Vec<Observation>| Command::ObserveSources {
+        scan: scan.into(),
+        sources,
+    };
+    apply(
+        &store,
+        &identity,
+        &mut sequence,
+        batch("second", sources.to_vec()),
+    )
+    .await;
+    apply(&store, &identity, &mut sequence, finish("second")).await;
+    let count = |query: &'static str| {
+        let store = &store;
+        let group = identity.group_id.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(query)
+                .bind(group)
+                .fetch_one(&store.pool)
+                .await
+                .unwrap()
+        }
+    };
+    let contributions = "SELECT count(*) FROM mash.source_contributions WHERE group_id=$1";
+    assert_eq!(count(contributions).await, 2);
+
+    apply(&store, &identity, &mut sequence, start("third")).await;
+    let changed = batch("third", vec![sources[0].clone(), observed('b', 21)]);
+    sequence += 1;
+    assert!(
+        store
+            .ingest(&identity, &upload(sequence, changed))
+            .await
+            .is_err()
+    );
+    let seen = "SELECT count(*) FROM mash.scan_sources WHERE group_id=$1 AND scan_id='third'";
+    assert_eq!(count(seen).await, 0);
+    assert_eq!(count(contributions).await, 2);
+    sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+}

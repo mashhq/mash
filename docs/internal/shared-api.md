@@ -55,8 +55,13 @@ protocol 0, a Mash from before protocol versions.
   types are strict: add the field to a lenient type, or raise `PROTOCOL` and
   leave the field out for older clients (handlers read the caller's protocol
   from `window::Client`; list the field in `SENT_ONLY_TO_NEWER_CLIENTS`).
-  Raise `PROTOCOL` only for such a branch, or when the service starts to rely
-  on something older clients do not send.
+  Raise `PROTOCOL` only for such a branch, when the service starts to rely
+  on something older clients do not send, or when clients start to send
+  something older services do not take: a client works only with services
+  at its own protocol or newer.
+- **History.** Protocol 1 added the window. Protocol 2 added the
+  `ObserveSources` ingestion command; services serving protocol 2 no longer
+  serve Mash from before protocol versions (protocol 0).
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
   `every_served_protocol_keeps_its_contract` checks the current routes against
@@ -81,6 +86,10 @@ removed, so reopening can reconcile a completed delivery.
 
 Commands start scans, begin source attempts, append messages, attachments or
 lineage, commit/abort a source, observe/reject/remove sources and finish scans.
+A pass sends its unchanged sources in `ObserveSources` batches of up to 1024,
+one transaction each, to a service that has answered with protocol 2 or
+later, and one `ObserveSource` each otherwise; it neither reads nor
+re-checkpoints them.
 Partial source attempts remain separate from visible history. PostgreSQL
 validates each command and commits its effect with a replayable receipt.
 A retry with the same identity and bytes recovers that receipt. Conflicting

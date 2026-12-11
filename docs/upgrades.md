@@ -241,7 +241,7 @@ upgraded, and so is one more than a protocol behind it.
 computer is inside its window:
 
 ```text
-Service: Mash 0.5.0, protocol 1 (serves machines at protocol 0 to 1); this machine: Mash 0.5.0, protocol 1, inside its window
+Service: Mash 0.5.0, protocol 2 (serves machines at protocol 1 to 2); this machine: Mash 0.5.0, protocol 2, inside its window
 ```
 
 When it is not, `mash status`, `mash doctor` and every command that reaches

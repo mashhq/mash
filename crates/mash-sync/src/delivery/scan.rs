@@ -3,7 +3,7 @@ use super::{Checkpoint, Queue, capture};
 use crate::{AppError, config::SharedConfig, shared::client::ingestion::drain};
 use mash_silver::{
     HistorySource, IndexOptions, Parser, SourceStamp, discovery,
-    ingestion::{Command, Source, Stamp},
+    ingestion::{Command, MAX_OBSERVATIONS, Observation, Source, Stamp},
 };
 use std::{path::Path, time::SystemTime};
 
@@ -66,18 +66,31 @@ pub async fn run(
         )
         .await?;
         queue = drain(config, queue).await?;
+        // Unchanged sources are observed in batches when the service takes
+        // them; each one alone costs a durable job here and a transaction there.
+        let batched = observes_in_batches(config);
+        let mut observed = Vec::new();
         for history in discovered.sources {
-            let scan = scan.clone();
+            let scanning = scan.clone();
             let policy = policy.clone();
             let recipe = recipe.clone();
             let (returned, outcome) = crate::blocking(move || {
                 let result = capture_one(
-                    &mut queue, provider, &history, &scan, cutoff, &recipe, &policy,
+                    &mut queue, provider, &history, &scanning, cutoff, &recipe, &policy, batched,
                 )?;
                 Ok((queue, result))
             })
             .await?;
-            queue = drain(config, returned).await?;
+            queue = returned;
+            if let Some(observation) = outcome.observation.clone() {
+                observed.push(observation);
+            }
+            if observed.len() == MAX_OBSERVATIONS {
+                queue = observe(queue, &scan, std::mem::take(&mut observed)).await?;
+            }
+            if outcome.enqueued {
+                queue = drain(config, queue).await?;
+            }
             summary.scanned_sources += u64::from(outcome.state != SourceState::Skipped);
             summary.uploaded_sources += u64::from(outcome.state == SourceState::Uploaded);
             summary.unchanged_sources += u64::from(outcome.state == SourceState::Unchanged);
@@ -96,6 +109,9 @@ pub async fn run(
             .await?;
         }
         summary.incomplete_scans += u64::from(!complete);
+        if !observed.is_empty() {
+            queue = observe(queue, &scan, observed).await?;
+        }
         queue = command(queue, Command::FinishScan { scan, complete }, None).await?;
         queue = drain(config, queue).await?;
     }
@@ -122,11 +138,32 @@ async fn command(
     .await
 }
 
+/// Queue one batch of unchanged sources; the next drain sends it.
+async fn observe(queue: Queue, scan: &str, sources: Vec<Observation>) -> Result<Queue, AppError> {
+    let scan = scan.to_owned();
+    command(queue, Command::ObserveSources { scan, sources }, None).await
+}
+
+/// Whether the service has said it takes `ObserveSources` (protocol 2). A
+/// service that has not said which protocol it speaks is sent single
+/// observations, which every service takes.
+fn observes_in_batches(config: &SharedConfig) -> bool {
+    crate::shared::client::window::observed(&config.api_url)
+        .is_some_and(|service| service.protocol >= OBSERVATION_BATCHES)
+}
+
+/// The protocol that added `ObserveSources`.
+const OBSERVATION_BATCHES: u32 = 2;
+
 #[derive(Default)]
 struct Outcome {
     state: SourceState,
     malformed: u64,
     issue: Option<mash_silver::diagnostics::RecordIssue>,
+    /// An unchanged source for the scan's next observation batch.
+    observation: Option<Observation>,
+    /// Whether this source queued a command to send now.
+    enqueued: bool,
 }
 
 #[derive(Default, PartialEq, Eq)]
@@ -138,6 +175,10 @@ enum SourceState {
     Rejected,
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one source's read takes the pass's settings as they are, side by side"
+)]
 fn capture_one(
     queue: &mut Queue,
     provider: crate::provider::Provider,
@@ -146,6 +187,7 @@ fn capture_one(
     cutoff: Option<i64>,
     recipe: &str,
     policy: &Policy,
+    batched: bool,
 ) -> Result<Outcome, AppError> {
     let source = Source::from_native(provider, &history.identity);
     let mut native = history.stamp()?;
@@ -157,6 +199,16 @@ fn capture_one(
     let mut outcome = Outcome::default();
     let current = stamp(&native, recipe)?;
     if !policy.reread && queue.checkpoint_matches(&source, &current) {
+        outcome.state = SourceState::Unchanged;
+        if batched {
+            // Its checkpoint already holds this stamp: nothing to record.
+            outcome.observation = Some(Observation {
+                source,
+                stamp: current,
+            });
+            return Ok(outcome);
+        }
+        outcome.enqueued = true;
         queue.enqueue(
             [Ok(Command::ObserveSource {
                 scan: scan.into(),
@@ -168,9 +220,9 @@ fn capture_one(
                 stamp: current,
             }),
         )?;
-        outcome.state = SourceState::Unchanged;
         return Ok(outcome);
     }
+    outcome.enqueued = true;
     let parsed =
         mash_silver::parse_source_with_retries(history, &mut native, Parser::Native(provider))?;
     native.verify(&history.identity)?;

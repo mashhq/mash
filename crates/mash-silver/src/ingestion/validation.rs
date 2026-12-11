@@ -138,6 +138,21 @@ impl Command {
                 source.validate()?;
                 stamp.validate()
             }
+            Self::ObserveSources { scan, sources } => {
+                identifier(scan)?;
+                if sources.is_empty() || sources.len() > super::MAX_OBSERVATIONS {
+                    return Err(AppError::usage("invalid ingestion observation batch size"));
+                }
+                let mut keys = std::collections::BTreeSet::new();
+                for observed in sources {
+                    observed.source.validate()?;
+                    observed.stamp.validate()?;
+                    if !keys.insert(&observed.source.key) {
+                        return Err(AppError::usage("an observation batch names a source twice"));
+                    }
+                }
+                Ok(())
+            }
             Self::FinishScan { scan, .. } => identifier(scan),
         }
     }

@@ -8,6 +8,7 @@ struct Fixture {
     queue: Queue,
     history: HistorySource,
     policy: Policy,
+    batched: bool,
 }
 
 impl Fixture {
@@ -29,6 +30,7 @@ impl Fixture {
                 redaction: crate::redaction::Policy::ON,
                 reread: false,
             },
+            batched: false,
         }
     }
 
@@ -42,6 +44,7 @@ impl Fixture {
             cutoff,
             &recipe(&self.policy).unwrap(),
             &self.policy,
+            self.batched,
         )
         .unwrap()
     }
@@ -221,4 +224,31 @@ fn delivery_attachment_roots_sharing_and_masking_changes_recapture_unchanged_sou
             .unwrap(),
         modified
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn delivery_unchanged_source_joins_a_batch_without_reading_or_queueing() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut fixture = Fixture::new();
+    assert!(fixture.capture(None).state == SourceState::Uploaded);
+    fixture.acknowledge();
+    let checkpoints = fixture.queue.state.checkpoints.clone();
+    fixture.batched = true;
+    // Reading the transcript now fails: an unchanged source must not be read.
+    let path = fixture.history.identity.path.clone();
+    let mode = std::fs::metadata(&path).unwrap().permissions();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let outcome = fixture.capture(None);
+    std::fs::set_permissions(&path, mode).unwrap();
+    assert!(outcome.state == SourceState::Unchanged);
+    assert!(!outcome.enqueued);
+    let observation = outcome.observation.unwrap();
+    assert_eq!(
+        Some(&observation.stamp),
+        checkpoints.values().next(),
+        "the batch carries the checkpointed stamp"
+    );
+    assert!(fixture.queue.front().unwrap().is_none());
+    assert_eq!(fixture.queue.state.checkpoints, checkpoints);
 }

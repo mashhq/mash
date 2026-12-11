@@ -128,8 +128,14 @@ mod tests {
                 "{}",
                 error.error.message
             );
+            // A client at protocol 0 is named as from before protocol versions.
+            let named = if protocol == 0 {
+                "before protocol versions"
+            } else {
+                "Mash 0.0.1"
+            };
             assert!(
-                error.error.message.contains("Mash 0.0.1"),
+                error.error.message.contains(named),
                 "{}",
                 error.error.message
             );
