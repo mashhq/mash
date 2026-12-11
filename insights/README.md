@@ -595,7 +595,7 @@ contract, the same in the SDK and over MCP: the chart type and which columns
 are `x`, `y` and `color` (the series, or a heatmap's cell value), with an
 optional title and axis titles carrying units. Renderers draw rows in their
 returned order and stack each color group for stacked kinds; the dashboard
-draws every kind but word clouds from it natively. The
+draws every kind from it natively, word clouds included. The
 `vega_lite` and `vega` fields below are being retired.
 
 `Chart.to_dict()` produces the inline definition used for SVG, PNG and HTML

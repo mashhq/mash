@@ -61,8 +61,9 @@ Each chart result carries a renderer-neutral hint (`ChartSpec`, returned as
 `visualization`) that each surface draws itself: the dashboard draws every
 kind on LayerChart (`dashboard/src/components/ChartView.svelte`, with rows
 worked out in `dashboard/src/lib/chartView.ts` and `chartData.ts`) except word
-clouds and the cluster map's region labels, which it still draws with Vega
-from the service's definition. Source identities,
+clouds, which it lays out and draws as SVG itself (`dashboard/src/lib/wordcloud.ts`),
+and it places the cluster map's regions itself (`dashboard/src/lib/mapRegions.ts`).
+It reads no Vega or Vega-Lite definition. Source identities,
 revisions and coverage remain attached to analyses and exports. The
 [SDK reference](../../insights/README.md) owns the analytical and rendering
 contracts.

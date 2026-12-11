@@ -40,11 +40,6 @@ DASHBOARD = "dashboard"
 MAPPING = "e2e/affected.json"
 SPEC_GLOB = "e2e/*.spec.ts"
 SOURCE_SUFFIXES = (".svelte", ".ts", ".css")
-# The dashboard and Python SDK import the same chart specifications.
-SHARED_SOURCES = (
-    "../insights/src/mash/insights/cluster_regions.json",
-    "../insights/src/mash/insights/wordcloud.json",
-)
 # The order a bundler tries when an import names no extension. `./x.js` may
 # name `x.ts`: TypeScript's bundler resolution allows the compiled name.
 RESOLVE_SUFFIXES = ("", ".ts", ".svelte.ts", ".svelte", ".js", ".css", "/index.ts", "/index.js")
@@ -177,14 +172,13 @@ def is_local(specifier: str) -> bool:
 
 
 def build_graph(root: Path) -> Graph:
-    """Resolve dashboard imports, including the explicitly shared SDK sources."""
+    """Resolve dashboard imports."""
     paths = sorted(
         path.relative_to(root).as_posix()
         for directory in ("src", "e2e")
         for path in (root / directory).rglob("*")
         if path.is_file()
     )
-    paths.extend(name for name in SHARED_SOURCES if (root / name).is_file())
     files = frozenset(paths)
     imports: dict[str, frozenset[str]] = {}
     unresolved: dict[str, tuple[str, ...]] = {}
@@ -251,7 +245,7 @@ def select(changed: Iterable[str], mapping: Coverage, graph: Graph, all_specs: S
             everything(path, f"shared foundation ({pattern})")
         elif path in shell:
             everything(path, "part of the shell every page is drawn in")
-        elif path in graph.imports and (path.startswith("src/") or path in SHARED_SOURCES):
+        elif path in graph.imports and path.startswith("src/"):
             users = sorted(spec for spec, files in reach.items() if path in files)
             if not users:
                 everything(path, "no mapped route imports it")
@@ -277,13 +271,9 @@ def changed_files(repository: Path, base: str) -> list[str]:
 
 
 def within_dashboard(paths: Sequence[str]) -> tuple[list[str], int]:
-    """Dashboard and shared source paths relative to it, and the number ignored."""
+    """Dashboard paths relative to it, and the number ignored."""
     prefix = DASHBOARD + "/"
-    inside = [
-        path.removeprefix(prefix) if path.startswith(prefix) else "../" + path
-        for path in paths
-        if path.startswith(prefix) or "../" + path in SHARED_SOURCES
-    ]
+    inside = [path.removeprefix(prefix) for path in paths if path.startswith(prefix)]
     return inside, len(paths) - len(inside)
 
 
