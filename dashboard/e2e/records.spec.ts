@@ -71,7 +71,7 @@ test("records filter on submission, expose history and safe citations, and navig
         ? [memory]
         : [
             memory,
-            recordFixture("decision-1", "decision"),
+            { ...recordFixture("decision-1", "decision"), icon: "rocket" },
             recordFixture("decision-2", "decision"),
           ];
       return route.fulfill({ json: { records, next_offset: null } });
@@ -103,6 +103,11 @@ test("records filter on submission, expose history and safe citations, and navig
   await followRail(page, "Memory");
   await expect(page.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
   await expect(records(page)).toHaveCount(3);
+  // Each row leads with a topic tile: the record's icon, or its kind's own
+  // glyph when it has none. The tile is decoration, named only on hover.
+  await expect(records(page).locator('.tt[title="Deploy"]')).toHaveCount(1);
+  await expect(records(page).locator('.tt[title="Agreement"]')).toHaveCount(1);
+  await expect(records(page).locator('.tt[title="Setting"]')).toHaveCount(1);
   await kindNav(page).getByRole("link", { name: "Preferences", exact: true }).click();
   await expect(records(page)).toHaveCount(1);
   const apply = page.getByRole("button", { name: "Apply filters" });

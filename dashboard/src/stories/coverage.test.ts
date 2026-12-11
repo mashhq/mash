@@ -69,6 +69,7 @@ const blocks = [
   "Skeleton",
   "StatusBadge",
   "ToneIcon",
+  "TopicTile",
   "UpdateBanner",
   "ValiditySpan",
   "MachineFilter",

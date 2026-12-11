@@ -12,11 +12,16 @@ import {
   type SheetChat,
 } from "../lib/reflectionChats";
 import { type Facts, percent, topShares } from "../lib/reflectionFacts";
+import { projectTints, sectionIcons } from "../lib/reflectionTints";
+import { paletteTint, type TileTint, tintColor } from "../lib/topicIcons";
 import ReflectionChats from "./ReflectionChats.svelte";
+import TopicTile from "./TopicTile.svelte";
 
 // What the month went to. Topics are named by the writer and counted by Mash
 // as their share of the month's chats; before anything is written, the
-// repositories stand in, the six largest and the rest as "Other". The
+// repositories stand in, the six largest and the rest as "Other". Each row
+// leads with its topic icon on a tile in the row's own colour, which its
+// share bar and its chats on the map share. The
 // month's map follows the list. Agents and machines are a fold below, cut
 // the same way. With the month's context, a row opens its chats in a sheet.
 let {
@@ -54,6 +59,15 @@ const rows = $derived(
         folded: repository.folded,
       })),
 );
+const tints = $derived(projectTints(context));
+/** A topic's colour is its place in the list; a repository's is its project's. */
+function tintOf(row: (typeof rows)[number], index: number): TileTint {
+  if ("chats" in row) return paletteTint(index);
+  if (row.folded) return "neutral";
+  // Without the month's context a repository still keeps a colour of its own.
+  const tint = tints(row.name);
+  return tint === "neutral" ? paletteTint(index) : tint;
+}
 /** A row's chats, when the month's context has them. */
 function chatsOf(row: (typeof rows)[number]): readonly SheetChat[] | null {
   if (!context) return null;
@@ -73,7 +87,7 @@ function pick(name: string, chats: readonly SheetChat[]): void {
 const agentName = (name: string): string => (isAgent(name) ? agents[name].name : name);
 </script>
 
-{#snippet bar(share: number, label: string)}<span class="share-bar" role="img" aria-label="{label}: {percent(share)}"><i style:width="{Math.max(share * 100, 1)}%"></i></span>{/snippet}
+{#snippet bar(share: number, label: string, tint?: TileTint)}<span class="share-bar" role="img" aria-label="{label}: {percent(share)}"><i style:width="{Math.max(share * 100, 1)}%" style:background={tint === undefined || tint === "neutral" ? undefined : tintColor(tint)}></i></span>{/snippet}
 {#snippet mini(items: readonly Share[], name: (value: string) => string)}
   {#each topShares(items) as item, index (index)}{@const label = item.folded ? "Other" : name(item.name)}<div class="mini"><span>{label}</span>{@render bar(item.share, label)}<span class="num">{percent(item.share)}</span></div>{/each}
 {/snippet}
@@ -83,14 +97,18 @@ const agentName = (name: string): string => (isAgent(name) ? agents[name].name :
   {#if rows.length === 0}<p class="empty-note">No chats in this period.</p>{/if}
   {#each rows as row, index (index)}
     {@const chats = chatsOf(row)}
+    {@const tint = tintOf(row, index)}
     {#snippet head()}
       <span class="top"><b>{row.name}</b>{#if row.repository}<span class="mchip">{row.repository}</span>{/if}{#if row.share !== null}<span class="num">{percent(row.share)}</span>{/if}</span>
-      {#if row.share !== null}{@render bar(row.share, row.name)}{/if}
+      {#if row.share !== null}{@render bar(row.share, row.name, tint)}{/if}
     {/snippet}
+    <div class="topic-row">
+    <TopicTile icon={"icon" in row ? row.icon : null} fallback={"chats" in row ? sectionIcons.topic : row.folded ? sectionIcons.topic : sectionIcons.repository} {tint} />
     <div class="topic">
       {#if chats?.length}<button class="pick" type="button" aria-label="{row.name}{row.share !== null ? `, ${percent(row.share)}` : ''}: open its {chats.length} {chats.length === 1 ? 'chat' : 'chats'}" onclick={() => pick(row.name, chats)}>{@render head()}</button>
       {:else}{@render head()}{/if}
       {#if row.description}<p>{row.description}</p>{/if}
+    </div>
     </div>
   {/each}
   {#if !named && rows.length}<p class="note">By repository. Topics appear once the month is written.</p>{/if}
@@ -108,7 +126,8 @@ const agentName = (name: string): string => (isAgent(name) ? agents[name].name :
 <style>
   .topics { display: grid; gap: 14px; }
   h2 { margin: 0; }
-  .topic, .pick { display: grid; gap: 6px; }
+  .topic-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; }
+  .topic, .pick { display: grid; gap: 6px; min-width: 0; }
   .pick { width: 100%; margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: var(--radius-4); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; box-sizing: content-box; }
   .pick:hover { background: var(--surface-hover); }
   .top { display: flex; align-items: center; gap: 8px; min-width: 0; }

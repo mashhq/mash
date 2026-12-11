@@ -28,6 +28,7 @@ export function citedRecord(entry: (typeof records)[number], periodStart: string
       Date.parse(periodStart) + Math.round(28 - (entry.daysAgo % 28)) * DAY,
     ).toISOString(),
     evidence,
+    icon: entry.icon ?? null,
   };
 }
 

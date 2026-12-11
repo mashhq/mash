@@ -26,8 +26,19 @@ function area(
 }
 
 /** A topic as Mash stores it: named by the writer, its share counted by Mash. */
-function topic(name: string, description: string, ids: readonly string[]): Wire["Topic2"] {
-  return { name, description, chats: ids.map(ref), share: ids.length / own.length };
+function topic(
+  name: string,
+  description: string,
+  ids: readonly string[],
+  icon?: Wire["TopicIcon"],
+): Wire["Topic2"] {
+  return {
+    name,
+    description,
+    chats: ids.map(ref),
+    share: ids.length / own.length,
+    ...(icon ? { icon } : {}),
+  };
 }
 
 export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
@@ -42,20 +53,24 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
     summary:
       "Most of the month went to the billing service and the storefront's sign-in. You ask for options first, then choose, and you keep agents to the part of a plan you agreed to.",
     topics: [
-      topic("Billing data and exports", "Invoice export jobs, renamed tables, refund rounding", [
-        "invoice-export-queue",
-        "rename-billing-tables",
-        "refund-rounding",
-      ]),
+      topic(
+        "Billing data and exports",
+        "Invoice export jobs, renamed tables, refund rounding",
+        ["invoice-export-queue", "rename-billing-tables", "refund-rounding"],
+        "receipt",
+      ),
       topic(
         "Sign-in on web and mobile",
         "Short-lived tokens, keychain storage, service authentication",
         ["sign-in-tokens", "mobile-keychain-follow-up", "service-authentication"],
+        "key",
       ),
-      topic("Checkout and search speed", "A flaky checkout test, the product search query", [
-        "flaky-checkout-test",
-        "product-search-speed",
-      ]),
+      topic(
+        "Checkout and search speed",
+        "A flaky checkout test, the product search query",
+        ["flaky-checkout-test", "product-search-speed"],
+        "lightning",
+      ),
       topic("Offline mobile", "An offline cart that syncs, push permissions", [
         "offline-cart",
         "notification-permissions",
@@ -63,6 +78,7 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
     ],
     observations: [
       {
+        icon: "handshake",
         title: "You keep agents to the part of a plan you agreed to.",
         detail:
           "Twice you approved only some of the steps an agent proposed, and both times it stopped there.",
@@ -72,6 +88,7 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
         ],
       },
       {
+        icon: "question",
         title: "You ask what breaks before you choose.",
         detail:
           "Queues, offline carts and sign-in all started with a question about the failure case.",
@@ -143,6 +160,7 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
         repository: "billing-service",
         tendencies: [
           {
+            icon: "list-checks",
             title: "You approve a plan a step at a time.",
             detail:
               "Renames and migrations go ahead in parts, and the rest waits for a later look.",
@@ -163,6 +181,7 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
         repository: "storefront",
         tendencies: [
           {
+            icon: "sliders-horizontal",
             title: "You set the default, then name the one exception.",
             detail: "The dark theme follows the system, with the brand colour kept as it is.",
             evidence: [quote("dark-theme", 2, "keep the brand orange the same in both")],
@@ -173,6 +192,7 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
         repository: "mobile-app",
         tendencies: [
           {
+            icon: "device-mobile",
             title: "You keep mobile on the web's decisions.",
             detail: "The offline cart and sign-in both follow what the storefront already chose.",
             evidence: [quote("offline-cart", 4, "it should use the same sign-in as the website")],
@@ -182,6 +202,7 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
     ],
     frictions: [
       {
+        icon: "key",
         title: "You restate the token scheme each time mobile sign-in comes up.",
         detail:
           "The decision is saved for the storefront, but the mobile chats start by asking for it again.",
@@ -198,6 +219,7 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
           ),
         ],
         fix: {
+          icon: "book-open",
           title: "Keep the scheme where mobile work begins.",
           detail: "A note, a skill or a line in the app's AGENTS.md saves the round trip.",
           actions: [
@@ -220,10 +242,12 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
         },
       },
       {
+        icon: "test-tube",
         title: "Failing Windows tests waited days before anyone looked.",
         detail: "The release stalled on tests that had been red since the previous week.",
         evidence: [quote("release-0-2", 0, "the windows tests have been failing since friday")],
         fix: {
+          icon: "bell",
           title: "Hear about a red Windows run the day it happens.",
           detail: "A notice from CI when the Windows job fails on main keeps it from piling up.",
           actions: [],
@@ -233,6 +257,7 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
     automations: [
       {
         based_on: { kind: "similar", n: 1 },
+        icon: "pencil-simple",
         instruction: "Write down the decision we just made",
         times: 3,
         chats: 3,
@@ -251,11 +276,13 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
     ],
     questions: [
       {
+        icon: "chat-text",
         text: "What do you keep explaining to your agents that isn't written down anywhere?",
         prompt:
           "Look through my Mash history for this month. What do I explain to agents more than once that isn't in AGENTS.md, a skill or Mash memory? Quote the messages, then propose where each belongs.",
       },
       {
+        icon: "users",
         text: "Which chat this month would you hand to a new teammate, and why?",
         prompt:
           "Find my chats from this month that ended with a merged change. Help me pick one that best shows how we work on the billing service, and draft a short note explaining it.",
@@ -263,5 +290,6 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
     ],
     time_pattern:
       "You often work after midnight, mostly on the billing service: 7 late sessions this month.",
+    time_pattern_icon: "moon",
   };
 }

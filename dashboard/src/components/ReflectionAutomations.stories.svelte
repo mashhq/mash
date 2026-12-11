@@ -33,6 +33,7 @@ const { Story } = defineMeta({
 <Story name="States" asChild>
   <Cases width={560}>
     <Case label="an AGENTS.md rule"><ReflectionAutomations {automations} {context} /></Case>
+    <Case label="written before icons, with no model to match them: the section's plain glyph"><ReflectionAutomations automations={automations.map((item) => ({ ...item, icon: null }))} {context} /></Case>
     <Case label="messages open"><ReflectionAutomations {automations} {context} opened={[0]} /></Case>
     <Case label="two items, a script among them"><ReflectionAutomations automations={[...automations, ...script]} {context} /></Case>
     <Case label="four items, two shown"><ReflectionAutomations automations={four} {context} /></Case>

@@ -11,7 +11,7 @@
   "files": {
     "dashboard/src/components/reading.css": 360,
     "dashboard/src/kit.css": 1197,
-    "dashboard/src/semantics.css": 195,
+    "dashboard/src/semantics.css": 192,
     "dashboard/src/terminal.css": 4322,
     "site/src/styles/custom.css": 495,
     "site/src/styles/docs.css": 852,

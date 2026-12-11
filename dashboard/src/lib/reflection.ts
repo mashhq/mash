@@ -134,6 +134,8 @@ export function findChat(
 
 export interface Topic {
   readonly name: string;
+  /** Its topic icon: Mashy's, else the one Mash matched; null for neither. */
+  readonly icon: string | null;
   readonly description: string;
   /** Counted by Mash; null from a writeup saved before Mash counted it. */
   readonly share: number | null;
@@ -157,6 +159,7 @@ export function topicsOf(context: ReflectionContext, writeup: ReflectionWriteup)
     const top = [...repositories].sort((a, b) => b[1] - a[1])[0];
     return {
       name: topic.name,
+      icon: topic.icon ?? null,
       description: topic.description,
       share: topic.share ?? null,
       repository: top && top[1] * 2 > chats.length ? top[0] : null,

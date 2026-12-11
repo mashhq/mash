@@ -42,6 +42,7 @@ function record(id: string, node: string, change: Partial<Revision> = {}): Nativ
     validFrom: null,
     validUntil: null,
     agent: null,
+    icon: null,
   };
 }
 

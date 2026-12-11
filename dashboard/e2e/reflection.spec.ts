@@ -140,7 +140,17 @@ test("A written month shows priorities, habits by project, friction and what you
 }) => {
   await serve(page, { answer: (period) => month(period, "current") });
   await page.goto("/#/insights");
+  // Every topic and area leads with its icon on a tile of its own colour,
+  // and its share bar is drawn in the same colour.
+  const worked = page.getByRole("region", { name: "What you worked on" });
+  await expect(worked.locator('.tt[title="Billing"]')).toHaveCount(1);
+  const tile = worked.locator(".tt").nth(1);
+  const bar = worked.locator(".share-bar i").nth(1);
+  expect(await tile.evaluate((node) => getComputedStyle(node).color)).toBe(
+    await bar.evaluate((node) => getComputedStyle(node).backgroundColor),
+  );
   const priorities = page.getByRole("region", { name: "What you prioritize" });
+  await expect(priorities.locator('.tt[title="Reliability"]')).toHaveCount(1);
   await expect(priorities.getByRole("img", { name: "Reliability: 32% of chats" })).toBeVisible();
   await priorities.getByRole("radio", { name: "billing-service" }).click();
   await expect(priorities.getByRole("img", { name: "Reliability: 60% of chats" })).toBeVisible();

@@ -1,12 +1,12 @@
 <script lang="ts">
 import ChartBarIcon from "phosphor-svelte/lib/ChartBarIcon";
-import MoonIcon from "phosphor-svelte/lib/MoonIcon";
 import Icon from "$lib/components/Icon.svelte";
 import type { Reflection } from "../lib/api";
 import { topicsOf } from "../lib/reflection";
 import { monthSources } from "../lib/reflectionCharts";
 import { contextFacts, type Facts } from "../lib/reflectionFacts";
 import type { Period } from "../lib/reflectionPeriod";
+import { sectionIcons } from "../lib/reflectionTints";
 import CommandCopy from "./CommandCopy.svelte";
 import ReflectionActivity from "./ReflectionActivity.svelte";
 import ReflectionAutomations from "./ReflectionAutomations.svelte";
@@ -24,6 +24,7 @@ import ReflectionQuestions from "./ReflectionQuestions.svelte";
 import ReflectionSettled from "./ReflectionSettled.svelte";
 import ReflectionTopics from "./ReflectionTopics.svelte";
 import ReflectionWrite from "./ReflectionWrite.svelte";
+import TopicTile from "./TopicTile.svelte";
 
 // "Your month" as it is drawn: the period, the written part or how its
 // writing stands, and the facts Mash counts. Without the Insights runtime only the
@@ -120,7 +121,7 @@ const sections = $derived(
 {#snippet pattern()}
   <section class="card pattern" style:order="12" aria-labelledby="reflection-pattern">
     <h2 class="eyebrow" id="reflection-pattern">A pattern in your time</h2>
-    {#if writeup?.time_pattern}<p><Icon icon={MoonIcon} size={20} />{writeup.time_pattern}</p>{/if}
+    {#if writeup?.time_pattern}<p><TopicTile icon={writeup.time_pattern_icon} fallback={sectionIcons.time} /><span>{writeup.time_pattern}</span></p>{/if}
     <ReflectionActivity {period} {sources} lazy={lazyCharts} />
   </section>
 {/snippet}
@@ -165,7 +166,7 @@ const sections = $derived(
         <div style:order="7"><ReflectionProjects projects={writeup.projects} context={reflection.context} /></div>
       {/if}
       {#if settled}
-        <div style:order="8"><ReflectionSettled memory={settled} timeZone={period.timeZone} /></div>
+        <div style:order="8"><ReflectionSettled memory={settled} timeZone={period.timeZone} context={reflection?.context ?? null} /></div>
       {/if}
       {#if leaned.length}
         <div style:order="8"><ReflectionLeaned {leaned} /></div>
@@ -198,8 +199,8 @@ const sections = $derived(
   .runtime p { font-size: 13.5px; }
   .pattern { display: grid; gap: 12px; }
   .pattern h2 { margin: 0; }
-  .pattern p { display: flex; align-items: flex-start; gap: 10px; color: var(--text-body); }
-  .pattern p :global(svg) { flex: none; color: var(--text-muted); }
+  .pattern p { display: flex; align-items: center; gap: 12px; color: var(--text-body); }
+  .pattern p > span:last-child { min-width: 0; }
   @container (min-width: 900px) {
     .m-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 16px; }
     .m-col { display: flex; flex-direction: column; gap: 14px; }

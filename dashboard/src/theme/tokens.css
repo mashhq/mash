@@ -145,6 +145,25 @@
   --kind-preference-text: #9db0ee;
   --kind-note-bg: rgba(111, 194, 194, 0.14);
   --kind-note-text: #6fc2c2;
+  /* Topic icon tiles: a glyph in its tint on a faint fill of the same colour. The tint says what
+     the item is, never how it stands: a memory by its kind (a note is neutral here, so the two
+     kinds that are choices stand out), a topic, area or project by its place in the chart
+     palette, a fix in the action colour, and anything else neutral. */
+  --icon-tile-fill: 13%;
+  --icon-tile-dim: 0.5;
+  --icon-tint-decision: var(--kind-decision-text);
+  --icon-tint-preference: var(--kind-preference-text);
+  --icon-tint-note: var(--text-muted);
+  --icon-tint-neutral: var(--text-muted);
+  --icon-tint-fix: var(--accent-strong);
+  --icon-tint-1: var(--chart-1);
+  --icon-tint-2: var(--chart-2);
+  --icon-tint-3: var(--chart-3);
+  --icon-tint-4: var(--chart-4);
+  --icon-tint-5: var(--chart-5);
+  --icon-tint-6: var(--chart-6);
+  --icon-tint-7: var(--chart-7);
+  --icon-tint-8: var(--chart-8);
   /* Weight: Geist ships at 400, 500 and 600. Labels, nav and row titles are 500 and headings 600,
      as on the boards. Small muted text is 500, since light text on a dark ground thins. */
   --weight-regular: 400;

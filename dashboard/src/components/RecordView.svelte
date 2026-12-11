@@ -26,6 +26,7 @@ import {
 } from "../lib/records";
 
 import { lifecycleTone, standingTone } from "../lib/tone";
+import { kindFallback, kindTint } from "../lib/topicIcons";
 import { updates } from "../lib/updates.svelte";
 import AgentMark from "./AgentMark.svelte";
 import EvidenceCard from "./EvidenceCard.svelte";
@@ -38,6 +39,7 @@ import RecordRelated from "./RecordRelated.svelte";
 import Skeleton from "./Skeleton.svelte";
 import StatusBadge from "./StatusBadge.svelte";
 import ToneIcon from "./ToneIcon.svelte";
+import TopicTile from "./TopicTile.svelte";
 import ValiditySpan from "./ValiditySpan.svelte";
 
 let { id, node, back }: { id: string; node: string; back: string } = $props();
@@ -111,7 +113,7 @@ function date(value: number | null): string {
       <StatusBadge pill tone={lifecycleTone(current.details.state)} words={label(current.details.state)} size={12} />
       <StatusBadge pill tone={standingTone(settled)} words={label(settled)} size={12} />
     </p>
-    <h1 class="h1">{current.statement}</h1>
+    <div class="rec-t"><TopicTile icon={record.icon} fallback={kindFallback[current.details.kind] ?? "pencil-simple"} tint={kindTint(current.details.kind)} dim={record.validUntil !== null} /><h1 class="h1">{current.statement}</h1></div>
     <p class="mts">
       <span class="mt" title={scopeLabel(record.scope)}><Icon icon={ScopeIcon} size={13} />{scopeName(record.scope)}</span>
       <span class="mt">{#if record.node || catalogue.data?.localNode}<MachineIcon machine={record.node || catalogue.data?.localNode || ""} size={13} />{:else}<Icon icon={LaptopIcon} size={13} />{/if}{record.node || catalogue.data?.localNode || "this machine"}</span>
@@ -192,6 +194,17 @@ function date(value: number | null): string {
 {/if}
 
 <style>
+  /* The statement beside its topic tile. */
+  .rec-t {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    min-width: 0;
+  }
+  .rec-t .h1 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   /* The memory and its history, with what is known about it beside them. */
   .rec {
     display: grid;

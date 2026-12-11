@@ -19,11 +19,14 @@ import {
 } from "../lib/records";
 import { recordHref } from "../lib/route.svelte";
 import { lifecycleTone, recency, standingTone } from "../lib/tone";
+import { kindFallback, kindTint } from "../lib/topicIcons";
 import AgentMark from "./AgentMark.svelte";
 import MachineIcon from "./MachineIcon.svelte";
 import StatusBadge from "./StatusBadge.svelte";
+import TopicTile from "./TopicTile.svelte";
 
-// One memory in the memory page's list: its kind on a tile, the statement,
+// One memory in the memory page's list: its topic icon on a tile tinted by
+// its kind, the statement,
 // then its kind, who saved it, what it applies to and the machine, with the
 // time at the end. Anything that should give the reader pause (not yet
 // confirmed, quotes changed, a conflict, replaced) is a pill under that.
@@ -55,7 +58,7 @@ const revision = $derived(currentOf(record));
   {@const where = record.node || machine}
   {@const ended = statePill(revision.details.state) !== "ok"}
   <article class="mi" class:on={selected} aria-current={selected ? "true" : undefined}>
-    <span class="tile kind-{revision.details.kind}" aria-hidden="true"><Icon icon={Glyph} size={15} /></span>
+    <span class="lead"><TopicTile icon={record.icon} fallback={kindFallback[revision.details.kind] ?? "pencil-simple"} tint={kindTint(revision.details.kind)} dim={ended} /></span>
     <span class="body">
       <span class="top"><span class="kindp kind-{revision.details.kind}"><Icon icon={Glyph} size={12} />{label(revision.details.kind).toLowerCase()}</span><span class="when {recency(revision.recordedAt, now)}">{whenLabel(revision.recordedAt, now)}</span></span>
       <a href={recordHref(record.id, record.node, back)} onpointerenter={preview} onfocus={preview}>{revision.statement}</a>
@@ -84,7 +87,7 @@ const revision = $derived(currentOf(record));
   .mi {
     position: relative;
     display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 12px;
     align-items: center;
     padding: 11px 12px;
@@ -99,26 +102,20 @@ const revision = $derived(currentOf(record));
     outline: 2px solid var(--focus);
     outline-offset: -2px;
   }
-  .tile {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius-5);
-    background: var(--surface-raised);
-    color: var(--text-body);
-    box-shadow: var(--shadow-pick);
+  .lead {
+    display: flex;
+    align-self: start;
   }
-  /* Each kind keeps its tint on the tile and the phone's kind pill. */
-  :is(.tile, .kindp).kind-decision {
+  /* Each kind keeps its tint on the phone's kind pill. */
+  .kindp.kind-decision {
     background: var(--kind-decision-bg);
     color: var(--kind-decision-text);
   }
-  :is(.tile, .kindp).kind-preference {
+  .kindp.kind-preference {
     background: var(--kind-preference-bg);
     color: var(--kind-preference-text);
   }
-  :is(.tile, .kindp).kind-note {
+  .kindp.kind-note {
     background: var(--kind-note-bg);
     color: var(--kind-note-text);
   }
@@ -199,11 +196,11 @@ const revision = $derived(currentOf(record));
     font-weight: var(--weight-label);
     color: var(--text-body);
   }
-  /* On a phone a row is a card row: the kind as a pill and the time over the
-     statement, the tile and the kind's word left out. */
+  /* On a phone a row is a card row: the tile, then the kind as a pill and the
+     time over the statement, the kind's word left out. */
   @container (max-width: 600px) {
     .mi {
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr);
       padding: 13px 14px;
       border-radius: 0;
     }
@@ -214,7 +211,6 @@ const revision = $derived(currentOf(record));
     .on a {
       font-weight: var(--weight-label);
     }
-    .tile,
     .side,
     .mi-kind,
     .mi-kind + .sep {

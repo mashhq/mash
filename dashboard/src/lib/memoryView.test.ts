@@ -32,6 +32,7 @@ function record(id: string, recordedAt: number): NativeRecord {
     validFrom: null,
     validUntil: null,
     agent: null,
+    icon: null,
   };
 }
 

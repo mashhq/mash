@@ -31,6 +31,7 @@ const { Story } = defineMeta({
   <Cases width={640}>
     <Case label="written: topics with share and repository"><ReflectionTopics {topics} {facts} /></Case>
     <Case label="written, with the month's chats: each row opens its chats"><ReflectionTopics {topics} {facts} {context} /></Case>
+    <Case label="written before icons, with no model to match them: the plain glyph"><ReflectionTopics topics={topics?.map((topic) => ({ ...topic, icon: null })) ?? null} {facts} /></Case>
     <Case label="not written: repositories"><ReflectionTopics topics={null} {facts} /></Case>
     <Case label="not written, with the month's chats: each repository opens its chats"><ReflectionTopics topics={null} {facts} {context} /></Case>
     <Case label="not written: twelve repositories, six shown and Other"><ReflectionTopics topics={null} facts={many} /></Case>

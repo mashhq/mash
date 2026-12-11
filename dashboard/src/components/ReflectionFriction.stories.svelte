@@ -24,6 +24,7 @@ const { Story } = defineMeta({
   <Cases width={560}>
     <Case label="fixes with and without actions"><ReflectionFriction {frictions} {context} /></Case>
     <Case label="first opened onto its messages"><ReflectionFriction {frictions} {context} opened={[0]} /></Case>
+    <Case label="written before icons, with no model to match them: the section's plain glyph"><ReflectionFriction frictions={frictions.map((item) => ({ ...item, icon: null, fix: { ...item.fix, icon: null } }))} {context} /></Case>
     <Case label="one item"><ReflectionFriction frictions={frictions.slice(1, 2)} {context} /></Case>
     <Case label="not counted: no decision service"><ReflectionFriction {frictions} context={uncounted} /></Case>
   </Cases>
