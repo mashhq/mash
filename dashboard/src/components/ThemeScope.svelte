@@ -10,16 +10,20 @@ import { agents } from "../lib/agents";
 import { stableRead } from "../lib/queries";
 import { filterSelection } from "../lib/themeScope";
 import { type ThemeOptions, type ThemeSource, themeCatalog, type UnitRef } from "../lib/themes";
+import { dayOf, zoneName } from "../lib/zoneDays";
 import QueryError from "./QueryError.svelte";
 
 let {
   options,
+  timeZone,
   sources,
   oneChat = false,
   onchange,
   onclose,
 }: {
   options: ThemeOptions;
+  /** The home time zone From and Through are days in. */
+  timeZone: string;
   sources: readonly ThemeSource[];
   oneChat?: boolean;
   onchange: (options: ThemeOptions) => void;
@@ -42,10 +46,8 @@ $effect(() => {
   unit = options.unit;
   text = options.text;
   filters = {
-    since: selection.start?.slice(0, 10) ?? "",
-    until: selection.end
-      ? new Date(new Date(selection.end).getTime() - 1).toISOString().slice(0, 10)
-      : "",
+    since: selection.start ? dayOf(Date.parse(selection.start), timeZone) : "",
+    until: selection.end ? dayOf(Date.parse(selection.end) - 1, timeZone) : "",
     project: selection.projects?.[0] ?? "",
     agent: selection.agents?.[0] ?? "",
     machine: "",
@@ -90,7 +92,7 @@ function apply(): void {
     text,
     selection:
       mode === "all"
-        ? filterSelection(filters, source)
+        ? filterSelection(filters, source, timeZone)
         : { chats: selected.map(({ source_id, chat_id }) => ({ source_id, chat_id })) },
   });
   onclose();
@@ -107,6 +109,7 @@ function apply(): void {
       <label>Agent<Select.Root type="single" bind:value={filters.agent}><Select.Trigger aria-label="Agent">{Object.entries(agents).find(([id]) => id === filters.agent)?.[1].name ?? "All agents"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="" label="All agents" />{#each Object.entries(agents) as [id, agent] (id)}<Select.Item value={id} label={agent.name} />{/each}</Select.Content></Select.Root></label>
       <label>Machine<Select.Root type="single" bind:value={source}><Select.Trigger aria-label="Machine">{machines.find((item) => item.id === source)?.node ?? "All machines"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="" label="All machines" />{#each machines as item (item.id)}<Select.Item value={item.id} label={item.node} />{/each}</Select.Content></Select.Root></label>
     </div>
+    {#if mode === "all"}<p>Dates are in {zoneName(timeZone)}.</p>{/if}
     {#if mode !== "all"}
       <p>These filters help find chats. The analysis will use the complete chats you select.</p>
       <label>Find a chat<input placeholder="Search chat titles" bind:value={search} /></label>

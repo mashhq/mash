@@ -9,6 +9,7 @@ const { Story } = defineMeta({
   component: ThemeDetails,
   args: {
     result: themeTopicResult,
+    timeZone: "UTC",
     previous: null,
     presentation: defaultThemePresentation(),
     onclose: () => {},

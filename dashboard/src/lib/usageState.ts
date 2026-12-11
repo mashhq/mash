@@ -1,43 +1,35 @@
 import type { InsightFilters } from "./insightQueries";
+import { addDays, dayOf } from "./zoneDays";
 
-const DAY = 86_400_000;
-
+/** The last `days` days in the home time zone, today included. */
 export function usagePeriod(
   days: number,
-  now = new Date(),
+  timeZone: string,
+  now = Date.now(),
 ): Pick<InsightFilters, "since" | "until"> {
-  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return {
-    since: new Date(end - (days - 1) * DAY).toISOString().slice(0, 10),
-    until: new Date(end).toISOString().slice(0, 10),
-  };
+  const today = dayOf(now, timeZone);
+  return { since: addDays(today, 1 - days), until: today };
 }
 
-export function defaultUsageFilters(): InsightFilters {
-  return { ...usagePeriod(30), project: "", agent: "", machine: "" };
+export function defaultUsageFilters(timeZone: string): InsightFilters {
+  return { ...usagePeriod(30, timeZone), project: "", agent: "", machine: "" };
 }
 
-/** A chart selection selects whole UTC days within the displayed period. */
-/** The days a chart's brush spans, from the start of the first into the last. */
-export function dayRange(range: readonly [string, string]): readonly [number, number] | null {
-  const [from, through] = range.map((day) => Date.parse(`${day}T00:00:00Z`));
-  return from !== undefined && through !== undefined && from <= through
-    ? [from, through + 1]
-    : null;
-}
-
+/**
+ * The days a chart's brush spans, kept within the displayed period. The
+ * chart's days are the home zone's, as the service bucketed them, so a brush
+ * names days and no instant is converted here.
+ */
 export function brushedDays(
-  range: readonly [number, number],
+  range: readonly [string, string],
   filters: InsightFilters,
 ): Pick<InsightFilters, "since" | "until"> | null {
-  if (!range.every(Number.isFinite) || range[0] >= range[1]) return null;
-  const from = Math.max(Date.parse(filters.since), Math.floor(range[0] / DAY) * DAY);
-  const through = Math.min(Date.parse(filters.until), Math.floor(range[1] / DAY) * DAY);
-  if (!Number.isFinite(from) || !Number.isFinite(through) || from > through) return null;
-  return {
-    since: new Date(from).toISOString().slice(0, 10),
-    until: new Date(through).toISOString().slice(0, 10),
-  };
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (!range.every((label) => day.test(label)) || range[0] > range[1]) return null;
+  // Day labels order as text: the later start and the earlier end.
+  const since = [range[0], filters.since].sort()[1] ?? range[0];
+  const until = [range[1], filters.until].sort()[0] ?? range[1];
+  return since <= until ? { since, until } : null;
 }
 
 export function validUsageDates(filters: InsightFilters): boolean {

@@ -378,8 +378,12 @@ handoff to `/mash:save-memory`. **Draft skill** lets you review and download a
 ## Explore linked usage charts
 
 Open **Insights → Usage** and choose a question. Start with the last 30 days,
-or use **Filters** to choose dates, a project, an agent or a machine. Dates use
-UTC. Click an agent bar or an agent–machine cell to filter the view. Drag across
+or use **Filters** to choose dates, a project, an agent or a machine. Days are
+counted in your home time zone, the one Your month uses (`[analytics]
+time_zone`, or **Settings**): a period runs from midnight to midnight there,
+the daily chart's bars are that zone's days, including the 23- and 25-hour
+days when clocks change, and the period line names the zone, such as
+"America/New_York time". Click an agent bar or an agent–machine cell to filter the view. Drag across
 the daily chart to select whole days. **Inspect chart values** provides the same
 choices with keyboard buttons. Clear an individual filter or use **Reset filters**
 to return to the last 30 days across machines.

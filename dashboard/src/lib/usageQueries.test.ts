@@ -18,7 +18,7 @@ const now = Date.parse("2026-03-29T12:00:00Z");
 const all = { ...filters, since: "", until: "" };
 
 describe("linked usage query scope", () => {
-  it("uses the same UTC half-open message scope for every question and its evidence", () => {
+  it("uses the same half-open message scope for every question and its evidence", () => {
     const selected = {
       ...filters,
       project: "/work/example",
@@ -26,8 +26,8 @@ describe("linked usage query scope", () => {
       machine: "laptop",
     };
     for (const { id } of usageQuestions) {
-      const query = usageQuery(id, selected);
-      const evidence = usageEvidenceQuery(id, selected);
+      const query = usageQuery(id, selected, "UTC");
+      const evidence = usageEvidenceQuery(id, selected, "UTC");
       expect(query.nodes).toEqual(["laptop"]);
       expect(query.selection).toEqual({
         start: Date.parse("2026-03-29T00:00:00Z"),
@@ -46,53 +46,114 @@ describe("linked usage query scope", () => {
     }
   });
 
+  it("runs the period from midnight to midnight in the home time zone and buckets days there", () => {
+    const newYork = "America/New_York";
+    // 1 November 2026 has 25 hours in New York, 8 March has 23.
+    const autumn = usageQuery(
+      "usage",
+      { ...all, since: "2026-11-01", until: "2026-11-01" },
+      newYork,
+    );
+    expect(autumn.selection).toEqual({
+      start: Date.parse("2026-11-01T04:00:00Z"),
+      end: Date.parse("2026-11-02T05:00:00Z"),
+    });
+    const spring = usageQuery(
+      "usage",
+      { ...all, since: "2026-03-07", until: "2026-03-08" },
+      newYork,
+    );
+    expect(spring.selection).toEqual({
+      start: Date.parse("2026-03-07T05:00:00Z"),
+      end: Date.parse("2026-03-09T04:00:00Z"),
+    });
+    expect(autumn.group_by?.[0]).toEqual({
+      kind: "time",
+      field: "created_at",
+      bucket: "day",
+      timezone: newYork,
+      alias: "day",
+    });
+    // Half an hour off the hour: India's day begins at 18:30 UTC the day before.
+    const india = { ...all, since: "2026-11-10", until: "2026-11-10" };
+    for (const { id } of usageQuestions) {
+      const query = usageQuery(id, india, "Asia/Kolkata");
+      expect(query.selection).toEqual({
+        start: Date.parse("2026-11-09T18:30:00Z"),
+        end: Date.parse("2026-11-10T18:30:00Z"),
+      });
+      expect(usageEvidenceQuery(id, india, "Asia/Kolkata").selection).toEqual(query.selection);
+    }
+  });
+
+  it("buckets the demo's prompts by the day of the zone a request names", () => {
+    const utc = usageFixture("usage", all, now);
+    const reply = insightDemo(
+      "/api/insights/builder/query",
+      { request: usageQuery("usage", all, "Pacific/Kiritimati") },
+      now,
+    );
+    expect(reply.status).toBe(200);
+    const ahead = parseBuilderResult(reply.body).result;
+    const total = (rows: typeof utc.rows) => rows.reduce((sum, row) => sum + Number(row[3]), 0);
+    expect(total(ahead.rows)).toBe(total(utc.rows));
+    // Fourteen hours ahead of UTC, every prompt after 10:00 UTC falls on the next day.
+    expect(ahead.rows.map((row) => row[0])).not.toEqual(utc.rows.map((row) => row[0]));
+  });
+
   it("rejects invalid calendar dates, reversed periods and unknown agents", () => {
-    expect(() => usageQuery("usage", { ...filters, since: "2026-02-31" })).toThrow("valid date");
-    expect(() => usageQuery("usage", { ...filters, since: "2026-03-30" })).toThrow("first day");
-    expect(() => usageQuery("usage", { ...filters, agent: "unrecognized" })).toThrow("agent");
-    expect(usageQuery("usage", all).selection).toEqual({});
+    expect(() => usageQuery("usage", { ...filters, since: "2026-02-31" }, "UTC")).toThrow(
+      "valid date",
+    );
+    expect(() => usageQuery("usage", { ...filters, since: "2026-03-30" }, "UTC")).toThrow(
+      "first day",
+    );
+    expect(() => usageQuery("usage", { ...filters, agent: "unrecognized" }, "UTC")).toThrow(
+      "agent",
+    );
+    expect(usageQuery("usage", all, "UTC").selection).toEqual({});
   });
 
   it("uses server-owned measures and preserves chart output names and evidence eligibility", () => {
-    expect(usageQuery("usage", all).measures).toEqual([{ name: "prompts" }]);
-    expect(usageQuery("usage", all).group_by).toEqual([
+    expect(usageQuery("usage", all, "UTC").measures).toEqual([{ name: "prompts" }]);
+    expect(usageQuery("usage", all, "UTC").group_by).toEqual([
       { kind: "time", field: "created_at", bucket: "day", timezone: "UTC", alias: "day" },
       "agent",
       "machine",
     ]);
-    expect(usageQuery("models", all)).toMatchObject({
+    expect(usageQuery("models", all, "UTC")).toMatchObject({
       measures: [{ name: "model_messages", alias: "messages" }],
       group_by: ["model", "agent", "missing_model"],
       select: ["model", "agent", "messages", "missing_model"],
     });
-    expect(usageQuery("responses", all).measures).toEqual([
+    expect(usageQuery("responses", all, "UTC").measures).toEqual([
       { name: "responses" },
       { name: "response_characters_mean", alias: "mean_characters" },
     ]);
-    expect(usageQuery("turns", all).measures).toEqual([
+    expect(usageQuery("turns", all, "UTC").measures).toEqual([
       { name: "turns" },
       { name: "timed_turns" },
       { name: "turn_duration_mean_seconds", alias: "mean_seconds" },
       { name: "turn_duration_p95_seconds", alias: "p95_seconds" },
     ]);
-    expect(usageQuery("tools", all).measures).toEqual([
+    expect(usageQuery("tools", all, "UTC").measures).toEqual([
       { name: "tool_calls", alias: "calls" },
       { name: "measured_tool_calls", alias: "measured_calls" },
       { name: "tool_duration_mean_ms", alias: "mean_ms" },
       { name: "tool_duration_p95_ms", alias: "p95_ms" },
     ]);
-    expect(usageQuery("tools", all).group_by).toEqual(["project", "tool_name"]);
-    expect(usageEvidenceQuery("turns", all).measures).toEqual([
+    expect(usageQuery("tools", all, "UTC").group_by).toEqual(["project", "tool_name"]);
+    expect(usageEvidenceQuery("turns", all, "UTC").measures).toEqual([
       { name: "turn_duration_mean_seconds", alias: "mean_seconds" },
     ]);
-    expect(usageEvidenceQuery("tools", all).measures).toEqual([
+    expect(usageEvidenceQuery("tools", all, "UTC").measures).toEqual([
       { name: "tool_duration_mean_ms", alias: "mean_ms" },
     ]);
-    expect(usageEvidenceQuery("models", all).evidence?.measures).toEqual(["messages"]);
+    expect(usageEvidenceQuery("models", all, "UTC").evidence?.measures).toEqual(["messages"]);
   });
 
   it("splits sessions after a strict thirty-minute gap and includes zero and overflow bins", () => {
-    const query = usageQuery("sessions", all);
+    const query = usageQuery("sessions", all, "UTC");
     expect(query.session).toEqual({ idle_minutes: 30 });
     expect(query.group_by).toEqual([
       {
@@ -103,7 +164,7 @@ describe("linked usage query scope", () => {
       },
       "agent",
     ]);
-    expect(usageEvidenceQuery("sessions", all).session).toEqual(query.session);
+    expect(usageEvidenceQuery("sessions", all, "UTC").session).toEqual(query.session);
   });
 });
 
@@ -120,7 +181,7 @@ describe("usage demo evidence", () => {
     expect(prompts).toBe(expected);
     const reply = insightDemo(
       "/api/insights/builder/query",
-      { request: usageEvidenceQuery("usage", all) },
+      { request: usageEvidenceQuery("usage", all, "UTC") },
       now,
     );
     expect(reply.status).toBe(200);
@@ -143,7 +204,7 @@ describe("usage demo evidence", () => {
     };
     const reply = insightDemo(
       "/api/insights/builder/query",
-      { request: usageQuery("usage", selected) },
+      { request: usageQuery("usage", selected, "UTC") },
       now,
     );
     expect(reply.status).toBe(200);
@@ -170,7 +231,7 @@ describe("usage demo evidence", () => {
     };
     const reply = insightDemo(
       "/api/insights/builder/query",
-      { request: usageEvidenceQuery("usage", selected) },
+      { request: usageEvidenceQuery("usage", selected, "UTC") },
       crossingMidnight,
     );
     const evidence = parseBuilderResult(reply.body).result;

@@ -143,8 +143,8 @@ describe("Themes boundary", () => {
   });
   it("distinguishes one selected whole chat from its individual turns", () => {
     const selection = { chats: [{ source_id: "a", chat_id: "one" }] };
-    expect(scopeLabel({ ...options, selection })).toBe("1 selected chat");
-    expect(scopeLabel({ ...options, selection, unit: "turn" })).toBe("One chat, by turn");
+    expect(scopeLabel({ ...options, selection }, "UTC")).toBe("1 selected chat");
+    expect(scopeLabel({ ...options, selection, unit: "turn" }, "UTC")).toBe("One chat, by turn");
   });
   it("labels each combination of UTC date bounds truthfully", () => {
     const start = "2026-11-01T00:00:00Z";
@@ -156,16 +156,16 @@ describe("Themes boundary", () => {
     });
     const first = format.format(new Date(start));
     const last = format.format(new Date("2026-11-30T00:00:00Z"));
-    expect(scopeLabel({ ...options, selection: { start, end: null, projects: ["mash"] } })).toBe(
-      `Since ${first} · mash`,
-    );
-    expect(scopeLabel({ ...options, selection: { start: null, end } })).toBe(
+    expect(
+      scopeLabel({ ...options, selection: { start, end: null, projects: ["mash"] } }, "UTC"),
+    ).toBe(`Since ${first} · mash`);
+    expect(scopeLabel({ ...options, selection: { start: null, end } }, "UTC")).toBe(
       `Through ${last} · All projects`,
     );
-    expect(scopeLabel({ ...options, selection: { start, end } })).toBe(
+    expect(scopeLabel({ ...options, selection: { start, end } }, "UTC")).toBe(
       `${first}–${last} · All projects`,
     );
-    expect(scopeLabel({ ...options, selection: { start: null, end: null } })).toBe(
+    expect(scopeLabel({ ...options, selection: { start: null, end: null } }, "UTC")).toBe(
       "All time · All projects",
     );
   });
@@ -186,7 +186,7 @@ describe("Themes boundary", () => {
         .map((member) => member.ref),
     ).toEqual([ref]);
   });
-  it("includes inclusive UI dates as an exclusive UTC end", () => {
+  it("includes inclusive UI dates as an exclusive end", () => {
     expect(
       filterSelection(
         {
@@ -197,14 +197,62 @@ describe("Themes boundary", () => {
           machine: "",
         },
         "node-a",
+        "UTC",
       ),
     ).toEqual({
-      start: "2026-11-01T00:00:00Z",
+      start: "2026-11-01T00:00:00.000Z",
       end: "2026-12-01T00:00:00.000Z",
       projects: ["p"],
       agents: ["claude-code"],
       sources: ["node-a"],
     });
+  });
+  it("counts the scope's days in the home time zone, across a daylight-saving change", () => {
+    const dates = { since: "2026-10-31", until: "2026-11-01", project: "", agent: "", machine: "" };
+    // 1 November 2026 has 25 hours in New York; the scope ends at its own midnight.
+    const selection = filterSelection(dates, "", "America/New_York");
+    expect(selection).toMatchObject({
+      start: "2026-10-31T04:00:00.000Z",
+      end: "2026-11-02T05:00:00.000Z",
+    });
+    const day = (value: string) =>
+      new Intl.DateTimeFormat(undefined, {
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      }).format(new Date(value));
+    // Read back in the same zone the label names the days chosen, not UTC's.
+    expect(scopeLabel({ ...options, selection }, "America/New_York")).toBe(
+      `${day("2026-10-31")}–${day("2026-11-01")} · All projects`,
+    );
+    expect(scopeLabel({ ...options, selection }, "UTC")).toBe(
+      `${day("2026-10-31")}–${day("2026-11-02")} · All projects`,
+    );
+    expect(filterSelection(dates, "", "Asia/Kolkata")).toMatchObject({
+      start: "2026-10-30T18:30:00.000Z",
+      end: "2026-11-01T18:30:00.000Z",
+    });
+    expect(filterSelection({ ...dates, since: "2026-02-30", until: "" }, "", "UTC")).toMatchObject({
+      start: null,
+      end: null,
+    });
+  });
+  it("starts on the last thirty days in the home time zone, today included", () => {
+    vi.useFakeTimers();
+    try {
+      // 02:00 UTC on 2 November is still 1 November in New York.
+      vi.setSystemTime(Date.parse("2026-11-02T02:00:00Z"));
+      expect(defaultThemeOptions("topics", "America/New_York").selection).toEqual({
+        start: "2026-10-03T04:00:00.000Z",
+        end: "2026-11-02T05:00:00.000Z",
+      });
+      expect(defaultThemeOptions().selection).toEqual({
+        start: "2026-10-04T00:00:00.000Z",
+        end: "2026-11-03T00:00:00.000Z",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("makes the SDK example carry selected refs, recipe and requested counts", () => {
     const result = parseThemeResult(

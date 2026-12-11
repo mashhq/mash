@@ -70,7 +70,11 @@ const plain: UsageView = {
 /** Agents keep their colours: the known agents first, by name. */
 const agentColours = { seriesOrder: Object.keys(agents), seriesLabel: agentLabel };
 const DAY = 86_400_000;
-/** Every UTC day from the first to the last, so days without prompts keep their place. */
+/**
+ * Every day from the first to the last, so days without prompts keep their
+ * place. Days are the calendar labels the service bucketed, in the home time
+ * zone; counting them needs no zone.
+ */
 function everyDay(labels: readonly string[]): readonly string[] {
   const times = labels.map((label) => Date.parse(`${label}T00:00:00Z`)).filter(Number.isFinite);
   if (!times.length) return [];

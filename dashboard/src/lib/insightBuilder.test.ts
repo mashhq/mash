@@ -19,7 +19,7 @@ const execution = {
 describe("analytical builder response boundary", () => {
   it("preserves chart data, coverage, provenance and measured performance", async () => {
     vi.mocked(send).mockResolvedValueOnce(Response.json(execution));
-    const request = usageQuery("usage", filters);
+    const request = usageQuery("usage", filters, "UTC");
     const result = await runBuilder(request, new AbortController().signal);
     expect(result).toEqual(execution);
     expect(send).toHaveBeenLastCalledWith(
@@ -65,7 +65,7 @@ describe("analytical builder response boundary", () => {
           signal.addEventListener("abort", () => reject(signal.reason), { once: true });
         }),
     );
-    const pending = runBuilder(usageQuery("sessions", filters), controller.signal);
+    const pending = runBuilder(usageQuery("sessions", filters, "UTC"), controller.signal);
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   });
@@ -74,7 +74,7 @@ describe("analytical builder response boundary", () => {
     for (const { id } of usageQuestions) {
       const reply = insightDemo(
         "/api/insights/builder/query",
-        { request: usageQuery(id, filters) },
+        { request: usageQuery(id, filters, "UTC") },
         now,
       );
       expect(reply.status).toBe(200);
@@ -87,9 +87,9 @@ describe("analytical builder response boundary", () => {
 
   it("refuses custom or malformed builder requests in the synthetic demo", () => {
     for (const request of [
-      { ...usageQuery("usage", filters), group_by: ["project"] },
-      { ...usageQuery("usage", filters), version: 2 },
-      { ...usageQuery("usage", filters), sql: "SELECT secret" },
+      { ...usageQuery("usage", filters, "UTC"), group_by: ["project"] },
+      { ...usageQuery("usage", filters, "UTC"), version: 2 },
+      { ...usageQuery("usage", filters, "UTC"), sql: "SELECT secret" },
     ]) {
       const reply = insightDemo("/api/insights/builder/query", { request }, now);
       expect(reply.status).toBe(400);

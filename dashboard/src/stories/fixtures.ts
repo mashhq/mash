@@ -130,15 +130,16 @@ export const insightResult = {
   warnings: [],
 };
 export const usageResults = {
-  usage: usageFixture("usage", defaultUsageFilters(), now),
-  models: usageFixture("models", defaultUsageFilters(), now),
-  responses: usageFixture("responses", defaultUsageFilters(), now),
-  turns: usageFixture("turns", defaultUsageFilters(), now),
-  sessions: usageFixture("sessions", defaultUsageFilters(), now),
-  tools: usageFixture("tools", defaultUsageFilters(), now),
+  usage: usageFixture("usage", defaultUsageFilters("UTC"), now),
+  models: usageFixture("models", defaultUsageFilters("UTC"), now),
+  responses: usageFixture("responses", defaultUsageFilters("UTC"), now),
+  turns: usageFixture("turns", defaultUsageFilters("UTC"), now),
+  sessions: usageFixture("sessions", defaultUsageFilters("UTC"), now),
+  tools: usageFixture("tools", defaultUsageFilters("UTC"), now),
 };
 export const usageEvidenceResult = required(
-  usageDemo({ ...usageEvidenceQuery("usage", defaultUsageFilters()) }, now) ?? undefined,
+  usageDemo({ ...usageEvidenceQuery("usage", defaultUsageFilters("UTC"), "UTC") }, now) ??
+    undefined,
   "usage evidence",
 );
 export const instructionFinding = {

@@ -32,6 +32,7 @@ import WordCloud from "./WordCloud.svelte";
 
 let {
   result: original,
+  timeZone,
   presentation = defaultThemePresentation(),
   previous = null,
   onpresentation = () => {},
@@ -44,6 +45,8 @@ let {
   onanalyse,
 }: {
   result: ThemeResult;
+  /** The home time zone the selection's days are shown in. */
+  timeZone: string;
   presentation?: ThemePresentation;
   previous?: ThemeResult | null;
   onpresentation?: (presentation: ThemePresentation) => void;
@@ -255,7 +258,7 @@ function exportTable(): void {
 <section class="results">
   <div class="result-heading"><button class="btn sm" type="button" onclick={onback}><Icon icon={ArrowLeftIcon} size={16} />Themes</button><button class="btn" type="button" onclick={onsave}>Save view</button></div>
   <div><h2>{result.kind === "topics" ? result.score_kind === "cosine_similarity" ? "Your categories" : "Your recurring themes" : `${result.unit === "turn" ? "Turns" : "Chats"} that belong together`}</h2><p>{result.coverage.analysed_units.toLocaleString()} {result.unit === "chat" ? "chats" : "turns"} · {result.text === "user" ? "Your messages" : "Full dialogue"}</p></div>
-  <div class="scope"><span>{scopeLabel(result.provenance.request)}</span><div><button class="btn sm" type="button" onclick={onchange}>Change</button><button class="btn sm" type="button" onclick={onsettings}>Refine</button><button class="btn sm" type="button" onclick={() => details = true}>Details{previous ? " and comparison" : ""}</button><button class="btn sm" type="button" disabled={busy} onclick={() => onrefresh(result.provenance.request)}><Icon icon={ArrowClockwiseIcon} size={14} />Refresh</button></div></div>
+  <div class="scope"><span>{scopeLabel(result.provenance.request, timeZone)}</span><div><button class="btn sm" type="button" onclick={onchange}>Change</button><button class="btn sm" type="button" onclick={onsettings}>Refine</button><button class="btn sm" type="button" onclick={() => details = true}>Details{previous ? " and comparison" : ""}</button><button class="btn sm" type="button" disabled={busy} onclick={() => onrefresh(result.provenance.request)}><Icon icon={ArrowClockwiseIcon} size={14} />Refresh</button></div></div>
   <div class="display-settings">{#if original.summaries.some((summary) => summary.qualification?.status === "excluded")}<label><Switch checked={presentation.show_excluded} onCheckedChange={(checked) => onpresentation({ ...presentation, show_excluded: checked })} />Show excluded themes</label>{/if}{#if original.ungrouped_count}<label><Switch checked={presentation.show_ungrouped} onCheckedChange={(checked) => onpresentation({ ...presentation, show_ungrouped: checked })} />Show ungrouped</label>{/if}{#if original.focus_excluded.length}<button class="btn sm" type="button" onclick={() => selected = "focus-excluded"}>{original.focus_excluded.length} outside the focus</button>{/if}{#if original.memberships.unclassified?.length}<button class="btn sm" type="button" onclick={() => selected = "unclassified"}>{original.memberships.unclassified.length} {result.score_kind === "assignment" ? "unassigned" : "unclassified"}</button>{/if}</div>
   {#if !result.summaries.length}<div class="missing-cloud"><h3>{result.kind === "topics" ? original.summaries.length ? "No themes meet these settings" : "No themes found" : "No close groups found"}</h3><p>{result.kind === "topics" ? result.score_kind === "assignment" && !original.summaries.length ? "Inspect the unassigned dialogue, try a fixed theme count or choose a broader selection." : "Adjust qualification or focus settings, or inspect the excluded themes and their supporting dialogue." : "Inspect the ungrouped chats or adjust clustering settings."}</p><button class="btn" type="button" onclick={onsettings}>Refine settings</button></div>{/if}
   {#if result.provenance.sources.some((source) => source.coverage !== "complete")}<p class="notice">These results cover the indexed history available on the selected machines.</p>{/if}
@@ -313,7 +316,7 @@ function exportTable(): void {
   </Dialog.Content>
 </Dialog.Root>
 
-{#if details}<ThemeDetails result={original} {previous} {presentation} clusterLayout={view === "map" || !result.charts.groups ? "map" : "groups"} onclose={() => details = false} />{/if}
+{#if details}<ThemeDetails result={original} {timeZone} {previous} {presentation} clusterLayout={view === "map" || !result.charts.groups ? "map" : "groups"} onclose={() => details = false} />{/if}
 
 <style>
   .results { display: grid; gap: 20px; min-width: 0; }

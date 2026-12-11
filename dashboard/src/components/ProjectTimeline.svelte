@@ -19,6 +19,7 @@ import ThemeDetails from "./ThemeDetails.svelte";
 
 let {
   result,
+  timeZone,
   presentation,
   busy,
   onpresentation,
@@ -29,6 +30,8 @@ let {
   onback,
 }: {
   result: ThemeResult;
+  /** The home time zone the selection's days are shown in. */
+  timeZone: string;
   presentation: ThemePresentation;
   busy: boolean;
   onpresentation: (value: ThemePresentation) => void;
@@ -113,7 +116,7 @@ async function zoomTo(value: string): Promise<void> {
   <header>
     <div>
       <h2>Project timeline</h2>
-      <p>{scopeLabel(result.provenance.request)}</p>
+      <p>{scopeLabel(result.provenance.request, timeZone)}</p>
     </div>
     <div class="actions">
       <button class="btn" type="button" onclick={onback}>New timeline</button>
@@ -211,7 +214,7 @@ async function zoomTo(value: string): Promise<void> {
   {/each}
 </section>
 {#if details}
-  <ThemeDetails {result} previous={null} {presentation} onclose={() => details = false} />
+  <ThemeDetails {result} {timeZone} previous={null} {presentation} onclose={() => details = false} />
 {/if}
 
 <style>
