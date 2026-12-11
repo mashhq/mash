@@ -29,6 +29,7 @@ import { groupChats, projectLabel } from "../lib/browse";
 import { askForSearch } from "../lib/findField";
 import { createProjectChoices, sidebarProjects } from "../lib/projectChoices.svelte";
 import { catalogOptions } from "../lib/queries";
+import { queueCountOptions } from "../lib/reviewQueue";
 import { projectHref, router } from "../lib/route.svelte";
 import { createScoped } from "../lib/scoped.svelte";
 import { fleetCatalogOptions, serviceAccessOptions } from "../lib/services.svelte";
@@ -59,11 +60,14 @@ const allPinned = $derived(
   projects.length > 0 && projects.every((project) => choices.isPinned(project.key)),
 );
 const tools = createQuery(() => toolCountOptions);
+// Memory is marked only while something waits for the reader.
+const waiting = createQuery(() => queueCountOptions);
 const counts = $derived<Readonly<Record<string, number | undefined>>>({
   chats: scoped.data ? seen.length : undefined,
   machines: catalogue.data ? groupChats(chats, (chat) => chat.machine).length : undefined,
   agents: scoped.data ? groupChats(seen, (chat) => chat.agent).length : undefined,
   console: tools.data,
+  memory: waiting.data || undefined,
 });
 
 interface Row {
@@ -115,6 +119,7 @@ const area = $derived.by((): string => {
       return "machines";
     case "record":
     case "records":
+    case "review":
       return "memory";
     case "setup":
       return "settings";
@@ -261,7 +266,7 @@ function nudge(event: KeyboardEvent): void {
       <!-- Search is the field in the top bar; this row shows and focuses it. -->
       <button class="nav-link" type="button" aria-current={on ? "page" : undefined} aria-label="Search every chat" aria-keyshortcuts="Control+K Meta+K" onclick={find}><span class="nav-ico"><Icon icon={item.icon} size={15} state={on ? "on" : "rest"} /></span><span class="nav-label">{item.label}</span></button>
     {:else}
-      <a class="nav-link" href={item.href} aria-current={on ? "page" : undefined} aria-keyshortcuts={item.id === "chats" ? "ArrowRight ArrowLeft" : undefined} onclick={close} onkeydown={item.id === "chats" ? arrows : undefined}><span class="nav-ico"><Icon icon={item.icon} size={15} state={on ? "on" : "rest"} /></span><span class="nav-label">{item.label}</span>{#if count !== undefined}<span class="nav-count" aria-hidden="true">{count.toLocaleString()}</span>{/if}</a>
+      <a class="nav-link" href={item.href} aria-current={on ? "page" : undefined} aria-keyshortcuts={item.id === "chats" ? "ArrowRight ArrowLeft" : undefined} onclick={close} onkeydown={item.id === "chats" ? arrows : undefined}><span class="nav-ico"><Icon icon={item.icon} size={15} state={on ? "on" : "rest"} /></span><span class="nav-label">{item.label}</span>{#if count !== undefined}<span class="nav-count" class:need={item.id === "memory"} aria-hidden="true">{count.toLocaleString()}</span>{/if}</a>
     {/if}
     {#if item.id === "chats"}
       <button class="chev" type="button" tabindex="-1" aria-label="{chatsOpen ? 'Collapse' : 'Expand'} Chats" aria-expanded={chatsOpen} onclick={() => (chatsOpen = !chatsOpen)}><Icon icon={CaretRightIcon} size={14} /></button>
@@ -307,5 +312,15 @@ function nudge(event: KeyboardEvent): void {
   #rail {
     -webkit-user-select: none;
     user-select: none;
+  }
+  /* What waits for the reader, where the other rows count what there is. */
+  .need {
+    min-width: 18px;
+    padding: 0 6px;
+    border-radius: var(--radius-round);
+    background: var(--status-warn-bg);
+    color: var(--status-warn-text);
+    font-weight: var(--weight-label);
+    text-align: center;
   }
 </style>

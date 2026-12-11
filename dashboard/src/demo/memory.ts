@@ -121,3 +121,29 @@ export function recordList(params: URLSearchParams, now: number): Answer<"/api/r
     next_offset: null,
   };
 }
+
+/** What waits for the reader in the demo: the memories nobody has confirmed,
+ * newest first. A count carries the number without the records. */
+export function recordQueue(params: URLSearchParams, now: number): Answer<"/api/records/queue"> {
+  const waiting = records
+    .filter((entry) => entry.review === "candidate")
+    .sort((a, b) => a.daysAgo - b.daysAgo);
+  const saved = (entry: Entry): number => Math.round(now - entry.daysAgo * DAY);
+  return {
+    items: params.has("count")
+      ? []
+      : waiting.map((entry) => ({
+          reason: "unconfirmed" as const,
+          since: saved(entry),
+          records: [
+            {
+              record: record(entry, now),
+              agent: chats.find((chat) => chat.id === entry.source.chat)?.agent ?? null,
+              valid_from: saved(entry),
+            },
+          ],
+        })),
+    total: waiting.length,
+    queue_revision: `demo-${waiting.map((entry) => entry.id).join("-")}`,
+  };
+}

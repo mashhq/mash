@@ -128,6 +128,7 @@ const shots: readonly Shot[] = [
     shows: "Measured tool runtime accounts for",
   },
   { name: "memory", route: "#/records", shows: "What your agents saved" },
+  { name: "review", route: "#/records/review", shows: "What your agents could not settle alone" },
   {
     name: "record",
     route: "#/record/record-sign-in-tokens?node=laptop",
