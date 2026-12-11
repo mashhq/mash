@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import { findPoint, mapReady } from "./mapPoints";
 import { fixture } from "./themes.fixture";
 
 test("cluster groups preserve evidence, names and coordinates across views and phone resize", async ({
@@ -22,48 +24,30 @@ test("cluster groups preserve evidence, names and coordinates across views and p
     "data-state",
     "on",
   );
-  await expect(page.locator("figure svg")).toHaveCount(1);
-  await expect(page.locator('.chart svg [role="graphics-symbol"]:not([aria-label])')).toHaveCount(
-    0,
-  );
-  const points = page.locator(".chart svg path[role='graphics-symbol']");
-  const count = await points.count();
+  const map = page.locator(".cluster-map");
+  const stage = await mapReady(map);
+  await expect(map.locator("canvas")).toHaveCount(1);
+  const count = Number(await stage.getAttribute("data-points"));
   expect(count).toBeGreaterThan(1);
-  const labels = await points.evaluateAll((elements) =>
-    elements
-      .map((element) => {
-        const datum = (element as unknown as { __data__: { datum: Record<string, unknown> } })
-          .__data__.datum;
-        return JSON.stringify([datum.source_id, datum.chat_id, datum.turn_id, datum.__mash_row]);
-      })
-      .sort(),
-  );
+  // The map is drawn with WebGL; its SVG export is the whole map drawn by Vega.
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: "SVG", exact: true }).click();
+  const exported = await (await downloaded).path();
+  const svg = await readFile(exported, "utf8");
+  expect(svg).toContain('id="mash-provenance"');
+  expect(svg.match(/role="graphics-symbol"/g)?.length).toBeGreaterThanOrEqual(count);
+  // Both layouts draw the same chats.
   await page.getByRole("radio", { name: "Map", exact: true }).click();
-  await expect(points).toHaveCount(count);
-  expect(
-    await points.evaluateAll((elements) =>
-      elements
-        .map((element) => {
-          const datum = (element as unknown as { __data__: { datum: Record<string, unknown> } })
-            .__data__.datum;
-          return JSON.stringify([datum.source_id, datum.chat_id, datum.turn_id, datum.__mash_row]);
-        })
-        .sort(),
-    ),
-  ).toEqual(labels);
+  await mapReady(map);
+  await expect(map.locator(".stage")).toHaveAttribute("data-points", String(count));
   await page.getByRole("radio", { name: "Groups", exact: true }).click();
-  await expect(points).toHaveCount(count);
+  await mapReady(map);
+  await expect(map.locator(".stage")).toHaveAttribute("data-points", String(count));
   await page.getByRole("switch", { name: "Show ungrouped", exact: true }).click();
-  await expect(points).toHaveCount(count - 1);
-  await expect(page.locator('.chart svg [role="graphics-symbol"]:not([aria-label])')).toHaveCount(
-    0,
-  );
-  await expect(page.locator(".chart svg .ungrouped_points")).toHaveAttribute(
-    "aria-label",
-    "Ungrouped items",
-  );
+  await expect(map.locator(".stage")).toHaveAttribute("data-points", String(count - 1));
   // A point is one chat, opened from its card, which also leads to its group.
-  await points.first().click();
+  const point = await findPoint(page, map);
+  await page.mouse.click(point.x, point.y);
   const card = page.getByRole("complementary", { name: "Selected chat" });
   await expect(card.getByRole("link", { name: "Open chat" })).toHaveAttribute(
     "href",
@@ -78,20 +62,10 @@ test("cluster groups preserve evidence, names and coordinates across views and p
   await dialog.getByLabel("Display name", { exact: true }).fill("Testing and reliability");
   await dialog.getByRole("button", { name: "Rename", exact: true }).click();
   await page.keyboard.press("Escape");
+  // The map names the group by its new name.
   await expect(
-    page.locator(".chart svg .group_labels text").filter({ hasText: "Testing" }),
+    map.locator(".stage .label").filter({ hasText: "Testing and reliability" }),
   ).toHaveCount(1);
-  expect(
-    await page
-      .locator(".chart svg .group_labels text")
-      .evaluateAll((elements) =>
-        elements.map(
-          (element) =>
-            (element as unknown as { __data__: { datum: { __mash_label: string } } }).__data__.datum
-              .__mash_label,
-        ),
-      ),
-  ).toContain("Testing and reliability");
   await page.getByRole("button", { name: /Testing and reliability.*chats/ }).click();
   expect(
     await page
@@ -102,22 +76,21 @@ test("cluster groups preserve evidence, names and coordinates across views and p
   await page.keyboard.press("Escape");
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
-    await expect(points).toHaveCount(count - 1);
+    await expect(map.locator(".stage")).toHaveAttribute("data-points", String(count - 1));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
+    // The map fills its column.
     await expect
-      .poll(async () => {
-        return page
-          .locator(".chart svg")
-          .evaluate(
-            (svg) =>
-              Math.abs(
-                svg.getBoundingClientRect().width -
-                  (svg.parentElement?.parentElement?.clientWidth ?? 0),
-              ) < 2,
-          );
-      })
+      .poll(() =>
+        map.evaluate(
+          (element) =>
+            Math.abs(
+              (element.querySelector("canvas")?.getBoundingClientRect().width ?? 0) -
+                (element.parentElement?.clientWidth ?? 0),
+            ) < 2,
+        ),
+      )
       .toBe(true);
   }
   await page.getByRole("button", { name: "Details", exact: true }).click();

@@ -10,6 +10,7 @@ import {
   themeClusterFewResult,
   themeClusterFleetResult,
   themeClusterManyResult,
+  themeClusterSizedResult,
 } from "../stories/fixtures";
 import ClusterMap from "./ClusterMap.svelte";
 
@@ -20,66 +21,62 @@ function map(original: ThemeResult, layout: "groups" | "map" = "groups") {
   return { chart, chats: mapChats(original, chartRows(chart)), unit: result.unit };
 }
 const many = map(themeClusterManyResult);
+/** A chat of the first group, to show selected. */
+const chosen = [...many.chats.values()].find((chat) => chat.color === 0)?.row ?? null;
 const { Story } = defineMeta({
   title: "Blocks/ClusterMap",
   component: ClusterMap,
-  args: { ...many, ongroup: () => {} },
+  args: { ...many, ongroup: () => {}, touch: false },
 });
 type Canvas = { canvasElement: HTMLElement };
-/** Waits until the chart has drawn the view it was last given. */
+/** Waits until the map has drawn and stopped moving. */
 async function settled(canvasElement: HTMLElement): Promise<void> {
-  await waitFor(() => {
-    if (!canvasElement.querySelector(".chart svg path[role='graphics-symbol']"))
-      throw new Error("Waiting for the map");
-    if (canvasElement.querySelector(".stage.moving")) throw new Error("Waiting for the view");
-  });
+  await waitFor(
+    () => {
+      const stage = canvasElement.querySelector(".stage");
+      if (!stage?.hasAttribute("data-map-ready")) throw new Error("Waiting for the map");
+      if (stage.hasAttribute("data-gliding")) throw new Error("Waiting for the view");
+      // Five thousand chats take a moment to lay out.
+    },
+    { timeout: 15_000 },
+  );
 }
-/** Zooms in the way a reader does. */
+/** Zooms into the first group by its name, the way a reader does. */
 async function zoomIn({ canvasElement }: Canvas): Promise<void> {
   await settled(canvasElement);
-  const label = canvasElement.querySelector<SVGTextElement>(".chart svg .group_labels text");
-  if (label) label.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  else
-    for (let step = 0; step < 3; step += 1)
-      canvasElement
-        .querySelector<HTMLButtonElement>('button[aria-label="Zoom in"]')
-        ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  canvasElement.querySelector<HTMLButtonElement>(".stage .label")?.click();
   await waitFor(() => {
-    if (canvasElement.querySelector("output")?.textContent === "100%")
+    if (canvasElement.querySelector(".stage")?.getAttribute("data-scale") === "1.00")
       throw new Error("Waiting for the zoom");
   });
   await settled(canvasElement);
 }
-/** Selects the point nearest the middle of the frame. */
-async function selectChat({ canvasElement }: Canvas): Promise<void> {
-  await zoomIn({ canvasElement });
-  const frame = canvasElement.querySelector(".stage")?.getBoundingClientRect();
-  if (!frame) throw new Error("The map has no frame.");
-  const distance = (point: Element) => {
-    const box = point.getBoundingClientRect();
-    return Math.hypot(
-      box.x + box.width / 2 - (frame.x + frame.width / 2),
-      box.y + box.height / 2 - (frame.y + frame.height / 2),
-    );
-  };
-  const [nearest] = [
-    ...canvasElement.querySelectorAll(".chart svg path[role='graphics-symbol']"),
-  ].sort((a, b) => distance(a) - distance(b));
-  nearest?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+/** Waits for the still picture a browser without WebGL gets. */
+async function pictured({ canvasElement }: Canvas): Promise<void> {
   await waitFor(() => {
-    if (!canvasElement.querySelector(".chat")) throw new Error("Waiting for the chat");
+    if (!canvasElement.querySelector(".chart svg path")) throw new Error("Waiting for the picture");
   });
+}
+async function explore({ canvasElement }: Canvas): Promise<void> {
   await settled(canvasElement);
+  canvasElement.querySelector<HTMLButtonElement>("button.explore")?.click();
+  await waitFor(() => {
+    if (!canvasElement.querySelector(".stage.exploring")) throw new Error("Waiting to explore");
+  });
 }
 </script>
-<Story name="Overview" />
-<Story name="Zoomed into a group" play={zoomIn} />
-<Story name="Selected chat" play={selectChat} />
-<Story name="Semantic map" args={{ ...map(themeClusterManyResult, "map") }} />
-<Story name="Semantic map selected chat" args={{ ...map(themeClusterManyResult, "map") }} play={selectChat} />
-<Story name="Five thousand chats" args={{ ...map(themeClusterFleetResult()) }} />
-<Story name="Selected chat without group actions" args={{ ongroup: null }} play={selectChat} />
-<Story name="Few chats" args={{ ...map(themeClusterFewResult) }} />
+<Story name="Overview" play={({ canvasElement }) => settled(canvasElement)} />
+<Story name="Few chats" args={{ ...map(themeClusterFewResult) }} play={({ canvasElement }) => settled(canvasElement)} />
+<Story name="About 120 chats" args={{ ...map(themeClusterSizedResult(120)) }} play={({ canvasElement }) => settled(canvasElement)} />
+<Story name="Two thousand chats" args={{ ...map(themeClusterSizedResult(2000), "map") }} play={({ canvasElement }) => settled(canvasElement)} />
+<Story name="Five thousand chats" args={{ ...map(themeClusterFleetResult()) }} play={({ canvasElement }) => settled(canvasElement)} />
+<Story name="Semantic map" args={{ ...map(themeClusterManyResult, "map") }} play={({ canvasElement }) => settled(canvasElement)} />
+<Story name="Group selected" play={zoomIn} />
+<Story name="Selected chat" args={{ selected: chosen }} play={zoomIn} />
+<Story name="Semantic map selected chat" args={{ ...map(themeClusterManyResult, "map"), selected: chosen }} play={zoomIn} />
+<Story name="Selected chat without group actions" args={{ ongroup: null, selected: chosen }} play={zoomIn} />
+<Story name="Still picture without WebGL" args={{ still: true, selected: chosen }} play={pictured} />
 <Story name="No data" args={{ chart: { ...many.chart, rows: [], vega: null, vega_lite: null }, chats: new Map() }} />
-<Story name="Phone" tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
-<Story name="Phone selected chat" play={selectChat} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
+<Story name="Phone" args={{ touch: true }} play={({ canvasElement }) => settled(canvasElement)} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
+<Story name="Phone selected chat" args={{ touch: true, selected: chosen }} play={zoomIn} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
+<Story name="Phone tap to explore" args={{ touch: true }} play={explore} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />

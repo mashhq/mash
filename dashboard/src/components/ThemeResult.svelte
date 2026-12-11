@@ -7,6 +7,7 @@ import Icon from "$lib/components/Icon.svelte";
 import * as Dialog from "$lib/components/ui/dialog";
 import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
+import { chartSvg } from "../lib/chartSvg";
 import { clusterMapSample, completeClusterCharts, mapChats } from "../lib/clusterMap";
 import { chartPoints, csv } from "../lib/insightChart";
 import { chatHref } from "../lib/route.svelte";
@@ -207,8 +208,11 @@ function download(blob: Blob, filename: string): void {
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function exportChart(): void {
-  const svg = host?.querySelector(".chart svg");
+async function exportChart(): Promise<void> {
+  const spec = chart?.vega ?? chart?.vega_lite;
+  const svg =
+    host?.querySelector(".chart svg") ??
+    (host && spec && mapped ? await chartSvg(spec, host, host.clientWidth, 520) : null);
   if (svg) {
     const exported = svg.cloneNode(true);
     const metadata = document.createElementNS("http://www.w3.org/2000/svg", "metadata");
@@ -251,7 +255,7 @@ function exportTable(): void {
   {#if result.coverage.empty_units || result.coverage.unusable_units}<p class="notice">{result.coverage.empty_units + result.coverage.unusable_units} {result.unit}s had too little usable text for this analysis.</p>{/if}
   {#each result.warnings as warning (warning)}<p class="notice">{warning}</p>{/each}
   {#if result.summaries.length || result.kind === "clusters"}<div class="plot">
-    <div class="plot-heading"><ToggleGroup.Root type="single" value={view} onValueChange={(value) => { if (value) view = value; }} aria-label="Themes chart"><ToggleGroup.Item value="main">{result.kind === "topics" ? "Word clouds" : result.charts.groups ? "Groups" : "Map"}</ToggleGroup.Item>{#if result.kind === "clusters" && result.charts.groups}<ToggleGroup.Item value="map">Map</ToggleGroup.Item>{/if}{#if result.kind === "topics"}<ToggleGroup.Item value="timeline">Over time</ToggleGroup.Item>{/if}<ToggleGroup.Item value="summary">Summary</ToggleGroup.Item></ToggleGroup.Root><div><button class="btn sm" type="button" disabled={!chart} onclick={exportChart}>SVG</button><button class="btn sm" type="button" disabled={!chart} onclick={exportTable}>CSV</button></div></div>
+    <div class="plot-heading"><ToggleGroup.Root type="single" value={view} onValueChange={(value) => { if (value) view = value; }} aria-label="Themes chart"><ToggleGroup.Item value="main">{result.kind === "topics" ? "Word clouds" : result.charts.groups ? "Groups" : "Map"}</ToggleGroup.Item>{#if result.kind === "clusters" && result.charts.groups}<ToggleGroup.Item value="map">Map</ToggleGroup.Item>{/if}{#if result.kind === "topics"}<ToggleGroup.Item value="timeline">Over time</ToggleGroup.Item>{/if}<ToggleGroup.Item value="summary">Summary</ToggleGroup.Item></ToggleGroup.Root><div><button class="btn sm" type="button" disabled={!chart} onclick={() => void exportChart()}>SVG</button><button class="btn sm" type="button" disabled={!chart} onclick={exportTable}>CSV</button></div></div>
     <div class:theme-layout={cloud}>
       <div class="stage">
         {#if cloud && topic}<div class="stage-heading"><h3><i style:background={colors[topicIndex % colors.length]}></i>{topic.label}</h3><p>{amount(topic.value)}</p>{#if topic.qualification}<p>{topic.qualification.chats} supporting chats · {topic.qualification.days} active days · {topic.qualification.projects} projects{topic.qualification.status === "excluded" ? " · below qualification threshold" : ""}</p>{/if}</div>{/if}

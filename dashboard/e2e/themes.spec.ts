@@ -129,7 +129,7 @@ test("phone selects one chat, clusters its turns, and reruns the exact evidence"
   expect(options.selection.chats).toHaveLength(1);
   expect(options.selection.start).toBeUndefined();
   await expect(page.getByRole("heading", { name: "Turns that belong together" })).toBeVisible();
-  await expect(page.locator("figure svg")).toHaveCount(1);
+  await expect(page.locator(".cluster-map canvas")).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );

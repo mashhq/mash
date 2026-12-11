@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { reflectionContext } from "../src/demo/reflection";
 import { reflectionWriteup } from "../src/demo/reflectionWriteup";
+import { findPoint, mapReady } from "./mapPoints";
 
 // The Insights pictures on "Your month": the weekday and hour heatmap and the
 // map of chats, each asked for the month shown and
@@ -99,9 +100,7 @@ test("the month shows its heatmap and map in their sections, for its period", as
   const key = worked.getByRole("list", { name: "Map key" });
   await expect(key).toContainText("Billing data and exports");
   await expect(key).toContainText("In no topic");
-  await expect(
-    worked.locator(".month-map .chart svg path[role='graphics-symbol']").first(),
-  ).toBeAttached();
+  await mapReady(worked.locator(".month-map .cluster-map"));
 
   // November 2026 in the home zone, on the machines the reflection read.
   const start = "2026-11-01T00:00:00.000Z";
@@ -148,9 +147,8 @@ test("a point on the month's map opens its chat", async ({ page }) => {
   await page.goto("/#/insights");
   const map = page.locator(".month-map");
   await map.scrollIntoViewIfNeeded();
-  const point = map.locator(".chart svg path[role='graphics-symbol']").first();
-  await expect(point).toBeAttached();
-  await point.dispatchEvent("click");
+  const point = await findPoint(page, map.locator(".cluster-map"));
+  await page.mouse.click(point.x, point.y);
   const chat = map.getByRole("complementary", { name: "Selected chat" });
   await expect(chat.getByRole("link", { name: "Open chat" })).toHaveAttribute("href", /#\/chat\//);
   await expect(chat.getByRole("button", { name: "View group" })).toHaveCount(0);

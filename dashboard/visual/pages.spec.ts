@@ -64,7 +64,7 @@ const shots: readonly Shot[] = [
     prepare: async (page) => {
       for (const [chart, drawn] of [
         [".month-activity", ".month-activity .chart svg"],
-        [".month-map", ".month-map .chart svg"],
+        [".month-map", ".month-map .stage[data-map-ready]"],
       ] as const) {
         await page.locator(chart).scrollIntoViewIfNeeded();
         await expect(page.locator(drawn).first()).toBeVisible();

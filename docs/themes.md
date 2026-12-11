@@ -32,10 +32,12 @@ loses some detail, so members of a group can appear far apart. Use this view to
 explore the relationships within and between groups.
 
 Both views show every analysed chat and zoom from the whole picture down to
-one conversation. Pinch, or hold Ctrl and scroll, to zoom in until a crowded
-group separates into its chats, and drag to move. The buttons on the map and
-the `+`, `-`, `0` and arrow keys do the same. Select a group's name to zoom
-into it. Select a point to see that chat's title and group, then **Open chat**
+one conversation. Hold Ctrl (⌘ on a Mac) and scroll, or pinch a trackpad, to
+zoom in until a crowded group separates into its chats, and drag to move;
+scrolling alone moves the page. On a phone or tablet one finger scrolls the
+page and two move and zoom the map, or tap **Tap to explore** to move it with
+one finger until you tap **Done**. The buttons on the map and the `+`, `-`,
+`0` and arrow keys do the same. Select a group's name to zoom into it. Select a point to see that chat's title and group, then **Open chat**
 to read it or **View group** to list the group's supporting chats.
 
 The selection controls determine what gets analysed.
