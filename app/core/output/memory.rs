@@ -106,7 +106,7 @@ impl<'a> From<&'a crate::records::Page> for Memories<'a> {
     }
 }
 
-fn scope(value: &crate::records::Scope) -> String {
+pub(super) fn scope(value: &crate::records::Scope) -> String {
     use crate::records::Scope;
     match value {
         Scope::Personal => "personal".into(),

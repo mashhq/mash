@@ -52,6 +52,8 @@ model. Established current records come first, then candidates with
   `index.omitted` the records left out, which a `recall_records` query or
   `list_records` reaches.
 - It takes no `query`, `file` or `include_review`.
+- Listing the index is not asking for the records on it: it adds nothing to
+  a record's `reads`.
 
 ## Inspect existing records
 
