@@ -47,7 +47,14 @@ async fn postgres_history_schema_27_adds_the_usage_log_and_keeps_history() {
         let store = HistoryStore::open(&scratch.url).await.unwrap();
         assert_eq!(
             ledger(scratch).await,
-            [(23, true), (24, true), (25, true), (26, true), (27, true)]
+            [
+                (23, true),
+                (24, true),
+                (25, true),
+                (26, true),
+                (27, true),
+                (28, true)
+            ]
         );
         assert_eq!(chats(scratch).await, before);
         // The restricted reader sees the views and not the table.

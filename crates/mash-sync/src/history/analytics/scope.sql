@@ -75,7 +75,7 @@ WITH mash_query_nodes AS MATERIALIZED (
            OR EXISTS (SELECT 1 FROM mash_query_data_messages m
                       WHERE (m.source_id,m.chat_id,m.id)=(e.source_id,e.chat_id,e.message_id)))
 ), mash_query_data_memories AS NOT MATERIALIZED (
-    SELECT r.source_id,r.id,r.kind,r.scope,r.revision,r.body,r.recorded_at
+    SELECT r.source_id,r.id,r.kind,r.scope,r.revision,r.body,r.recorded_at,r.agent,r.machine,r.state,r.review
     FROM mash_analytics_v1.memories r JOIN mash_query_nodes n USING(group_id,node_id)
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
            OR EXISTS (SELECT 1 FROM mash_query_evidence e
@@ -99,6 +99,28 @@ WITH mash_query_nodes AS MATERIALIZED (
            r.record_id,r.rank,r.via
     FROM mash_analytics_v1.usage_results r
     JOIN mash_query_data_usage u ON (u.source_id,u.id)=(r.usage_source_id,r.usage_id)
+), mash_query_data_memory_records AS NOT MATERIALIZED (
+    -- A selection keeps the records saved in its chats: those whose saving
+    -- chat has a selected message.
+    SELECT r.source_id,r.id,r.kind,r.scope,r.revision,r.body,r.recorded_at,r.state,r.review,r.decided_by,
+           r.scope_kind,r.project,r.rationale,r.effective_at,r.ended_at,r.first_saved_at,
+           r.evidence_current,r.conflicted,r.chat_id,r.agent,r.machine
+    FROM mash_analytics_v1.memory_records r JOIN mash_query_nodes n USING(group_id,node_id)
+    WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
+           OR EXISTS (SELECT 1 FROM mash_query_data_messages m
+                      WHERE (m.source_id,m.chat_id)=(r.source_id,r.chat_id)))
+), mash_query_data_memory_events AS NOT MATERIALIZED (
+    SELECT e.source_id,e.record_id,e.occurred_at,e.event,e.revision,e.chat_id,e.agent,e.machine,e.related_id
+    FROM mash_analytics_v1.memory_events e JOIN mash_query_nodes n USING(group_id,node_id)
+    WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
+           OR EXISTS (SELECT 1 FROM mash_query_data_memory_records r
+                      WHERE (r.source_id,r.id)=(e.source_id,e.record_id)))
+), mash_query_data_memory_links AS NOT MATERIALIZED (
+    SELECT l.source_id,l.record_id,l.target_id,l.relation,l.linked_at,l.machine
+    FROM mash_analytics_v1.memory_links l JOIN mash_query_nodes n USING(group_id,node_id)
+    WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
+           OR EXISTS (SELECT 1 FROM mash_query_data_memory_records r
+                      WHERE (r.source_id,r.id)=(l.source_id,l.record_id)))
 ), mash_query_data_sources AS NOT MATERIALIZED (
     SELECT instance AS id,node_id AS node,revision,record_revision::text,1::bigint AS schema_version,
            CASE head->'source_silver'->>'completeness'

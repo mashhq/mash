@@ -112,8 +112,8 @@ pub(super) async fn apply(
                 timestamp,
             )
             .await?;
-            sqlx::query("INSERT INTO mash.record_links(group_id,node_id,source_id,target_id,relation) VALUES($1,$2,$3,$4,'supersedes')")
-                .bind(&identity.group_id).bind(&identity.node_id).bind(&id).bind(&expected.id).execute(connection).await.map_err(database)?;
+            sqlx::query("INSERT INTO mash.record_links(group_id,node_id,source_id,target_id,relation,linked_at) VALUES($1,$2,$3,$4,'supersedes',$5)")
+                .bind(&identity.group_id).bind(&identity.node_id).bind(&id).bind(&expected.id).bind(timestamp).execute(connection).await.map_err(database)?;
             Ok(records::Receipt {
                 related: Some(records::Expected {
                     id: expected.id.clone(),

@@ -38,8 +38,8 @@ pub(super) async fn link(
             "opposite relationship already recorded; retire or supersede the changed claim",
         ));
     }
-    let inserted = sqlx::query("INSERT INTO mash.record_links(group_id,node_id,source_id,target_id,relation) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(&expected.id).bind(&target.id).bind(relation).execute(connection).await.map_err(database)?.rows_affected();
+    let inserted = sqlx::query("INSERT INTO mash.record_links(group_id,node_id,source_id,target_id,relation,linked_at) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(&expected.id).bind(&target.id).bind(relation).bind(timestamp).execute(connection).await.map_err(database)?.rows_affected();
     Ok(records::Receipt {
         related: Some(target.clone()),
         reused: inserted == 0,
