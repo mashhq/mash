@@ -1,6 +1,6 @@
 {
   "name": "mash",
-  "version": "0.1.118",
+  "version": "0.1.119",
   "author": { "name": "Mash contributors" },
   "description": "Continue work across coding agents, check earlier decisions, and recover past solutions from your chat history. Mash runs on your machine.",
   "skills": "./skills/",
