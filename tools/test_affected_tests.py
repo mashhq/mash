@@ -202,17 +202,17 @@ class SelectionTests(SmallDashboard):
 
 
 class ChangedFilesTests(unittest.TestCase):
-    def test_shared_source_paths_are_kept_and_unrelated_paths_are_ignored(self):
+    def test_dashboard_paths_are_kept_and_others_are_ignored(self):
         self.assertEqual(
             affected_tests.within_dashboard(
                 [
-                    "dashboard/src/lib/clusterRegions.ts",
+                    "dashboard/src/lib/mapRegions.ts",
                     "insights/src/mash/insights/cluster_regions.json",
                     "insights/src/mash/insights/charts.py",
                     "Cargo.toml",
                 ]
             ),
-            (["src/lib/clusterRegions.ts", "../insights/src/mash/insights/cluster_regions.json"], 2),
+            (["src/lib/mapRegions.ts"], 3),
         )
 
     def test_committed_uncommitted_and_untracked_changes_since_the_fork_all_count(self):
@@ -308,17 +308,6 @@ class RepositoryTests(unittest.TestCase):
 
     def test_every_local_import_resolves(self):
         self.assertEqual(dict(self.graph.unresolved), {})
-
-    def test_shared_cluster_template_is_imported_and_selects_its_route_specs(self):
-        source = "../insights/src/mash/insights/cluster_regions.json"
-        self.assertIn(source, self.graph.imports["src/lib/clusterRegions.ts"])
-        self.assertEqual(self.graph.imports[source], frozenset())
-        selection = affected_tests.select([source], self.mapping, self.graph, self.specs)
-        self.assertFalse(selection.everything)
-        self.assertEqual(
-            selection.specs,
-            {f"e2e/{spec}" for spec, routes in self.mapping.specs.items() if "insights" in routes},
-        )
 
     def test_the_shared_foundations_select_everything(self):
         foundations = (
