@@ -50,9 +50,36 @@ quotes. A longer word also finds words that begin with it, so "deploy" finds
 "deploys"; other word forms are not matched, so try the form you would have
 written.
 
-The plugin can bring a few relevant memories into a new session and when the
-agent reads a file. The session starts with a line such as "Mash recalled 3
-records"; if Mash cannot answer, it says so in one line and suggests
+The plugin starts each session with an index of the project's memory, and
+brings relevant memories in again when the agent reads a file. The index is
+one short line for each established record that still holds, for this project
+first and then your personal records, newest first:
+
+```text
+- [rec_4f2a] decision: "Use stock PostgreSQL for the history database" since 2026-11-03
+- [rec_91c0] preference: "Prefers short answers" since 2026-10-12 (saved on laptop)
++7 more: use recall_records
+```
+
+Each line gives the record's ID, kind, statement (up to 120 characters), the
+day it began to hold and the machine that saved it when that is another one.
+The agent reads the full record, its reason and its sources with `get_record`
+only when it needs them. Candidates, records with a stale source and records
+in conflict are never listed; the last line counts them and points to
+`/mash:review-memory`.
+
+The index holds at most 25 lines and 3,072 bytes. Records beyond that stay
+behind `recall_records`, counted on the last line. Run `mash status` inside
+the project to see how much of the budget its memory uses:
+
+```text
+Memory for repository git@github.com:you/project.git: 32 in force · 2 to review · session index 3041 of 3072 bytes · 7 not listed: use recall_records
+```
+
+When records are left out, replace older ones that no longer hold (see
+[Correct or replace](#correct-or-replace)) so the newest stay in view. The
+index is shown once, when the session starts, never with each message. If
+Mash cannot answer, the session says so in one line and suggests
 `/mash:status` instead of staying silent. An agent can also search past chats
 for decisions Mash hasn't saved as memory. [Use Mash from an agent](agents.md#try-it)
 

@@ -116,7 +116,7 @@ permanent, so `forget` shows the target and asks for confirmation first.
 
 | When | What the plugin does | Turn it off |
 | --- | --- | --- |
-| A session starts | Shows the agent this project's saved records, from every machine sharing your Mash service, and recent chats, and starts a background `mash index` at most once every ten minutes | `MASH_AUTO_INDEX=off` stops the indexing. `MASH_RECORD_RECALL=off` stops the saved records in session and file hints. Chat hints still appear. |
+| A session starts | Shows the agent [an index of this project's saved records](records.md#recall-records) (one line each, at most 25 lines and 3,072 bytes), from every machine sharing your Mash service, and recent chats, and starts a background `mash index` at most once every ten minutes | `MASH_AUTO_INDEX=off` stops the indexing. `MASH_RECORD_RECALL=off` stops the saved records in session and file hints. Chat hints still appear. |
 | You send a message that looks back at earlier work, or names something the conversation has not mentioned | Reminds the agent to search Mash before guessing | `MASH_PROMPT_RECALL=off` |
 | You state a lasting decision or preference | Reminds the agent how to save it. A session that runs long without saving anything gets one reminder at most every fifteen minutes | `MASH_RECORD_CAPTURE=off` |
 | The agent reads a file in the project | Shows records and earlier chats about that file, once per file and session | `MASH_FILE_RECALL=off` |
