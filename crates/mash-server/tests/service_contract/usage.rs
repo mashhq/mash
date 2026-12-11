@@ -210,5 +210,34 @@ async fn http_usage_log_names_the_machine_that_saved_a_recalled_record() {
             Scalar::Integer(0),
         ]]
     );
+    // The same read is the record's read signal: in the view, and on the
+    // record when a lookup asks for it, on whichever machine asks.
+    let signal: ResultSet = service
+        .json(
+            "analytics/query",
+            FIRST,
+            &query("SELECT node,machine,record_id,tool,asked,opened FROM memory_reads"),
+        )
+        .await;
+    assert_eq!(
+        signal.rows,
+        vec![vec![
+            text("second"),
+            text("first"),
+            text(&saved.record_id),
+            text("recall"),
+            Scalar::Boolean(true),
+            Scalar::Boolean(false),
+        ]]
+    );
+    let lookup = json!({ "id": saved.record_id, "node_id": "first" });
+    let mut counted = lookup.clone();
+    counted["reads"] = json!(true);
+    let record: records::Record = service.json("record", SECOND, &counted).await;
+    let reads = record.reads.unwrap();
+    assert_eq!((reads.asked, reads.injected), (1, 0));
+    assert!(reads.last_asked_at.is_some());
+    let plain: Value = service.json("record", SECOND, &lookup).await;
+    assert_eq!(plain.get("reads"), None);
     service.cleanup().await;
 }

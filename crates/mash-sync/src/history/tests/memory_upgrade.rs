@@ -50,12 +50,12 @@ async fn earlier_schema(scratch: &Scratch) -> PgPool {
     pool
 }
 
-/// Every stored record row, without the columns schema 28 and later add.
+/// Every stored record row; links without the column schema 28 adds.
 async fn records(scratch: &Scratch) -> serde_json::Value {
     sqlx::query_scalar(
         "SELECT jsonb_build_object(
              'records',(SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM mash.records r),
-             'revisions',(SELECT jsonb_agg(to_jsonb(v)-'search_text' ORDER BY record_id,revision) FROM mash.record_revisions v),
+             'revisions',(SELECT jsonb_agg(to_jsonb(v) ORDER BY record_id,revision) FROM mash.record_revisions v),
              'links',(SELECT jsonb_agg(to_jsonb(l)-'linked_at' ORDER BY source_id) FROM mash.record_links l),
              'chats',(SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM mash.chats c))",
     )
@@ -86,10 +86,7 @@ async fn postgres_history_schema_28_upgrades_the_previous_schema_in_place_and_ke
         let evidence = columns(scratch, "mash_analytics_v1.evidence").await;
 
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(
-            ledger(scratch).await.last(),
-            Some(&(schema_version(), true))
-        );
+        assert!(ledger(scratch).await.contains(&(28, true)));
         assert_eq!(records(scratch).await, before);
         let linked: Vec<Option<i64>> =
             sqlx::query_scalar("SELECT linked_at FROM mash.record_links")
@@ -168,10 +165,7 @@ async fn postgres_history_interrupted_schema_28_upgrade_leaves_the_previous_sche
             .await
             .unwrap();
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(
-            ledger(scratch).await.last(),
-            Some(&(schema_version(), true))
-        );
+        assert!(ledger(scratch).await.contains(&(28, true)));
         store.pool.close().await;
     })
     .await;

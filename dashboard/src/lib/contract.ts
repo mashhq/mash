@@ -3659,6 +3659,42 @@ export interface components {
         };
         /** @enum {string} */
         ReadinessState: "missing" | "stale" | "ready" | "disabled";
+        /**
+         * @description Reads of one record by the group's machines. A record nobody read has
+         *     zero counts; a service that keeps no usage log answers the same.
+         */
+        Reads: {
+            /**
+             * @description The agents that asked for it, by name.
+             * @default []
+             */
+            agents: string[];
+            /**
+             * Format: uint64
+             * @description Times an agent or a command asked for it: a recall, a list or a
+             *     lookup. The dashboard's own reads are not counted.
+             * @default 0
+             */
+            asked: number;
+            /**
+             * Format: uint64
+             * @description Times Mash's plugin hook showed it to an agent unasked.
+             * @default 0
+             */
+            injected: number;
+            /**
+             * Format: int64
+             * @description When it was last asked for, in milliseconds since the Unix epoch.
+             * @default null
+             */
+            last_asked_at: number | null;
+            /**
+             * Format: int64
+             * @description When the hook last showed it.
+             * @default null
+             */
+            last_injected_at: number | null;
+        };
         /** @description Why an answer could not be given. */
         Reason: "failed" | "unreachable" | "refused" | "limited";
         Receiving: {
@@ -3686,6 +3722,8 @@ export interface components {
             next_link_offset?: number | null;
             node_id?: string | null;
             owner: string;
+            /** @description How often it was read, when the request asked with `reads`. */
+            reads?: components["schemas"]["Reads"] | null;
             revisions: components["schemas"]["RecordRevision"][];
             scope: components["schemas"]["Scope"];
             /**

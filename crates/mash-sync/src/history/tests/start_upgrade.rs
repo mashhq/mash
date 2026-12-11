@@ -83,6 +83,15 @@ async fn history(scratch: &Scratch) -> serde_json::Value {
     .unwrap()
 }
 
+/// The ledger of a database this build has upgraded: every schema it holds,
+/// applied.
+pub(super) fn applied() -> Vec<(i64, bool)> {
+    MIGRATIONS
+        .iter()
+        .map(|migration| (migration.version, true))
+        .collect()
+}
+
 pub(super) async fn ledger(scratch: &Scratch) -> Vec<(i64, bool)> {
     sqlx::query_as("SELECT version,success FROM public._sqlx_migrations ORDER BY version")
         .fetch_all(&scratch.administrator)
@@ -109,18 +118,7 @@ async fn postgres_history_schema_25_upgrades_24_in_place_and_keeps_history() {
         assert_eq!(ledger(scratch).await, [(23, true), (24, true)]);
 
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(
-            ledger(scratch).await,
-            [
-                (23, true),
-                (24, true),
-                (25, true),
-                (26, true),
-                (27, true),
-                (28, true),
-                (29, true)
-            ]
-        );
+        assert_eq!(ledger(scratch).await, applied());
         assert_eq!(history(scratch).await, before);
         let identity = identity();
         let read = store.chat(&identity, "chat").await.unwrap().unwrap();
@@ -247,18 +245,7 @@ async fn postgres_history_interrupted_schema_25_upgrade_leaves_schema_24_unchang
             .await
             .unwrap();
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(
-            ledger(scratch).await,
-            [
-                (23, true),
-                (24, true),
-                (25, true),
-                (26, true),
-                (27, true),
-                (28, true),
-                (29, true)
-            ]
-        );
+        assert_eq!(ledger(scratch).await, applied());
         assert_eq!(history(scratch).await, rows);
         store.pool.close().await;
     })

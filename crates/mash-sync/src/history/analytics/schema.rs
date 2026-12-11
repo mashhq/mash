@@ -62,6 +62,16 @@ pub fn schema() -> Schema {
             "Links between live memory records: record_id supersedes, supports or contradicts target_id. linked_at is null for support and contradiction links made before schema 28.",
             "source_id,record_id,target_id,relation,linked_at,machine",
         ),
+        (
+            "memory_reads",
+            "The read signal: one row each time a list, lookup or recall the service answered named a live memory record, taken from the usage log and kept only as long as it is. Join memory_records on (source_id, record_id) = (source_id, id); machine holds the record and node asked. tool is session_start or file_hint (Mash's plugin hook showed it unasked), recall, list_records, get_record or dashboard. asked is false for the hook's reads. opened is true when the same calling chat later looked the record up or viewed a message it cites. chat_id is the chat the read was made from and agent that chat's agent, else the calling program's name. There is no query text; join usage on (usage_source_id, usage_id) = (source_id, id) for the rest of the event. Reads of forgotten records and reads made from forgotten chats are absent.",
+            "usage_source_id,usage_id,source_id,record_id,machine,read_at,tool,asked,opened,agent,chat_id,node",
+        ),
+        (
+            "memory_misses",
+            "Recalls that came back empty, one row each, from the usage log. tool and asked read as in memory_reads; queried is true when the recall carried words, which are not shown. scope_kind is personal, repository, local_project or chat, and project the repository or path the recall named.",
+            "usage_source_id,usage_id,read_at,tool,asked,queried,scope_kind,project,agent,chat_id,node",
+        ),
     ];
     Schema {
         format_version: 1,
@@ -74,30 +84,34 @@ pub fn schema() -> Schema {
                     .split(',')
                     .map(|field| Column {
                         name: field.into(),
-                        kind: match field {
-                            "started_at" | "completed_at" | "updated_at" | "created_at"
-                            | "recorded_at" | "effective_at" | "ended_at" | "first_saved_at"
-                            | "occurred_at" | "linked_at" => "TIMESTAMP WITH TIME ZONE",
-                            // A usage event's id is a number; every other id is text.
-                            "id" if name == "usage" => "BIGINT",
-                            "revision"
-                            | "ordinal"
-                            | "schema_version"
-                            | "dialogue_characters"
-                            | "usage_id"
-                            | "position"
-                            | "rank"
-                            | "result_count"
-                            | "latency_ms" => "BIGINT",
-                            "duration_ms" => "NUMERIC",
-                            "closed" | "is_subagent" | "has_dialogue" | "evidence_current"
-                            | "conflicted" => "BOOLEAN",
-                            _ => "TEXT",
-                        }
-                        .into(),
+                        kind: kind(name, field).into(),
                     })
                     .collect(),
             })
             .collect(),
+    }
+}
+
+/// The SQL type of `field` in table `table`.
+fn kind(table: &str, field: &str) -> &'static str {
+    match field {
+        "started_at" | "completed_at" | "updated_at" | "created_at" | "recorded_at"
+        | "effective_at" | "ended_at" | "first_saved_at" | "occurred_at" | "linked_at"
+        | "read_at" => "TIMESTAMP WITH TIME ZONE",
+        // A usage event's id is a number; every other id is text.
+        "id" if table == "usage" => "BIGINT",
+        "revision"
+        | "ordinal"
+        | "schema_version"
+        | "dialogue_characters"
+        | "usage_id"
+        | "position"
+        | "rank"
+        | "result_count"
+        | "latency_ms" => "BIGINT",
+        "duration_ms" => "NUMERIC",
+        "closed" | "is_subagent" | "has_dialogue" | "evidence_current" | "conflicted" | "asked"
+        | "opened" | "queried" => "BOOLEAN",
+        _ => "TEXT",
     }
 }

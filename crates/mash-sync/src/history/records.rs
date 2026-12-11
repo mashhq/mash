@@ -18,6 +18,7 @@ pub(super) mod mutation;
 #[cfg(test)]
 mod nul_tests;
 mod reading;
+mod reads;
 mod recall;
 #[cfg(test)]
 mod recall_group_tests;
@@ -72,6 +73,14 @@ impl HistoryStore {
             .map_err(database)?;
         let mut record = reading::read(&mut transaction, identity, request).await?;
         validity::stamp(&mut transaction, identity, &mut record).await?;
+        if request.reads {
+            reads::attach(
+                &mut transaction,
+                &identity.group_id,
+                std::slice::from_mut(&mut record),
+            )
+            .await?;
+        }
         transaction.commit().await.map_err(database)?;
         Ok(record)
     }

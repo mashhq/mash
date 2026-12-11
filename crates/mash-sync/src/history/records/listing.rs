@@ -1,7 +1,7 @@
 //! One ordered page of records across the group: newest first, or with a
 //! ranked query the best match first.
 use super::{
-    HistoryStore, Identity, database, now, reading, search_text, validate_scope, validity,
+    HistoryStore, Identity, database, now, reading, reads, search_text, validate_scope, validity,
 };
 use crate::{AppError, records};
 use sqlx::{PgConnection, types::Json};
@@ -91,6 +91,9 @@ impl HistoryStore {
             }
             bytes += size;
             found.push(record);
+        }
+        if request.reads {
+            reads::attach(&mut transaction, &identity.group_id, &mut found).await?;
         }
         transaction.commit().await.map_err(database)?;
         Ok(records::Page {

@@ -45,6 +45,9 @@ pub struct List {
     pub offset: usize,
     #[schemars(range(min = 1, max = 100))]
     pub limit: Option<usize>,
+    /// Add each record's `reads`: how often it was asked for or shown.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reads: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -75,4 +78,7 @@ pub struct Get {
     pub limit: Option<usize>,
     #[serde(default)]
     pub link_offset: usize,
+    /// Add the record's `reads`: how often it was asked for or shown.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reads: bool,
 }

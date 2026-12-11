@@ -10,12 +10,14 @@ mod field;
 mod hygiene;
 mod listing;
 pub mod matches;
+mod reads;
 pub mod recall;
 pub mod transfer;
 
 pub use details::{DecidedBy, DecisionState, Details, NoteState, PreferenceState};
 pub use field::Field;
 pub use listing::{Cursor, Get, List, Page};
+pub use reads::Reads;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -259,6 +261,9 @@ pub struct Record {
     /// In a ranked list: where the query's words were found.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub matched: Vec<Field>,
+    /// How often it was read, when the request asked with `reads`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reads: Option<Reads>,
 }
 
 impl Change {

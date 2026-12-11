@@ -478,7 +478,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "List saved records (decisions, preferences and notes) without models. Filter by kind, scope, chat (chats for several) or the query's phrase in the statement; scope identity is exact. ranked=true instead finds the query's words in the statement, reason or quotes, best match first, and each record's matched says where. Each is its current statement, reason, scope and source messages; detail=extended or get_record gives quotes, history and links. include_inactive adds candidates and retired or stale records; as_of (Unix ms) lists what held at that time, including records replaced or withdrawn since. Results cover the configured service. Continue with cursor=next_cursor, including after an empty page."
+        description = "List saved records (decisions, preferences and notes) without models. Filter by kind, scope, chat (chats for several) or the query's phrase in the statement; scope identity is exact. ranked=true instead finds the query's words in the statement, reason or quotes, best match first, and each record's matched says where. Each is its current statement, reason, scope and source messages; detail=extended or get_record gives quotes, history and links. include_inactive adds candidates and retired or stale records; as_of (Unix ms) lists what held at that time, including records replaced or withdrawn since. reads=true adds how often each was asked for or shown by the hook, from the service's usage log. Results cover the configured service. Continue with cursor=next_cursor, including after an empty page."
     )]
     async fn list_records(&self, Parameters(request): Parameters<ListRecords>) -> CallToolResult {
         self.execute_detailed(Operation::Records(request.input), request.detail)
@@ -487,7 +487,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Read one record with its evidence quotes, confirmations and links. Pass node_id from the list result to select its owning machine. history=true pages through revisions newest first (before_revision=next_before_revision); links page with link_offset=next_link_offset; follow cursors until null. Reading never confirms a record."
+        description = "Read one record with its evidence quotes, confirmations and links. Pass node_id from the list result to select its owning machine. history=true pages through revisions newest first (before_revision=next_before_revision); links page with link_offset=next_link_offset; follow cursors until null. reads=true adds how often it was asked for or shown by the hook and when last, from the service's usage log. Reading never confirms a record."
     )]
     async fn get_record(
         &self,
