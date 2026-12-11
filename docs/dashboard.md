@@ -320,6 +320,14 @@ with the status, review and agent chips. Whose memories are listed follows the
 [viewing switcher](#choose-whose-history-you-see). Choose **Apply filters** to
 run the search and **Next page** to continue.
 
+Each memory leads with a topic icon on a small tile: what it is about, picked
+by the agent that saved it or [matched by Mash](records.md#save-a-conclusion).
+The tile's colour is the memory's kind, butter for a decision and blue for a
+preference, with notes left neutral; it never says whether the memory is
+confirmed, stale or in conflict, which stay as labels under the statement. A
+replaced or withdrawn memory's tile is dimmed. The same tile leads a memory in
+**Needs you**, under **From memory** in search and on the record's own page.
+
 To see what held on an earlier day, choose a month's end under **as it stands
 today**. The list then shows the memory in force on that day, including
 memory replaced or withdrawn since, each with the statement it has now.

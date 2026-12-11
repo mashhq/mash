@@ -160,6 +160,35 @@ Pass **kind and state** at the top level of the tool call:
 Optional `effective_at` uses Unix milliseconds; omit an unknown date. Choices
 not yet in effect are left out of the default list.
 
+Optional `icon` names what the record is about, from a fixed list. The
+dashboard draws it beside the record; it changes nothing about how the record
+is recalled or ranked. A name outside the list is refused, and the list only
+grows, so a name that works today keeps working. `revise` and `supersede` take
+it like any other field of the record: leave it out and the new revision has
+none.
+
+| Group | Icons |
+| --- | --- |
+| Data and storage | `database` (Database), `hard-drives` (Storage), `table` (Table), `cloud-arrow-up` (Upload), `archive` (Retention) |
+| Security | `lock` (Access), `key` (Sign-in), `shield-check` (Protection) |
+| Deploy and ops | `rocket` (Deploy), `git-branch` (Branch), `git-commit` (Commit), `terminal-window` (Command line), `bell` (Alert), `flag` (Feature flag), `arrows-clockwise` (Job or retry), `wrench` (Fix) |
+| UI and design | `paint-brush` (Style), `layout` (Layout), `device-mobile` (Mobile), `chart-bar` (Chart), `sliders-horizontal` (Setting) |
+| Testing | `test-tube` (Test), `bug` (Bug), `check-circle` (Check) |
+| Performance | `lightning` (Speed), `gauge` (Limit), `heartbeat` (Reliability) |
+| Search | `magnifying-glass` (Search), `funnel` (Filter) |
+| Docs and writing | `book-open` (Docs), `pencil-simple` (Wording), `chat-text` (Reply style) |
+| People and process | `users` (People), `handshake` (Agreement), `list-checks` (Plan), `question` (Open question) |
+| Money | `credit-card` (Payment), `receipt` (Billing) |
+| Time | `clock` (Time of day), `calendar-blank` (Date), `hourglass` (Expiry), `moon` (Late hours) |
+| Misc | `globe` (Web), `plugs-connected` (API), `package` (Package), `code` (Code), `broom` (Cleanup), `envelope-simple` (Email), `dots-three-circle` (Other) |
+
+`list_records`, `get_record`, `recall_records` and the queue return the `icon`
+a record was saved with, and nothing for a record saved without one. Only the
+dashboard fills the gap: it matches such a record's statement to the nearest
+icon with the search model already installed on the computer running it,
+without storing the match, and draws the kind's own icon when no model is
+installed.
+
 **Review** is `candidate` (the default) or `established`. Keep uncertain
 interpretations as candidates. An established decision, preference or note
 requires an `endorsement` citation of a message the person typed. A note is saved only when

@@ -34,6 +34,15 @@ The `save-memory` skill handles decisions, preferences and factual notes.
 In Claude Code, use `/mash:save-memory` for any of these. Check the saved
 statement in the agent's reply, then open **memory** to see the quote in context.
 
+The agent also picks a topic icon for what it saves, such as a rocket for a
+deploy rule or a key for sign-in, from
+[a fixed list](record-tools.md#save-a-conclusion). The dashboard draws it
+beside the record so a long list is quicker to scan. A record saved without
+one, including everything saved before icons, gets the nearest icon to its
+statement when the dashboard shows it. That match uses the search model
+already on your computer, so nothing is sent anywhere; without an installed
+model the record shows its kind's icon instead.
+
 ## Recall records
 
 In a later conversation about the same project, ask “What does Mash remember

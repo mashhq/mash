@@ -57,6 +57,23 @@ its transcript. For
 a month's phases of work, use the
 [project timeline](themes.md#follow-a-projects-phases) tab.
 
+Every item on the page leads with a topic icon on a small tile, from the
+[same fixed list memory uses](record-tools.md#save-a-conclusion). Mashy picks
+an icon for each topic, strength, habit, friction item and fix, repeat,
+question and the time pattern when it writes the month, and Mash refuses a
+name that is not in the list; each area keeps one icon of its own. A month
+written before icons, and the records under **What you settled**, get the
+nearest icon to their words from the search model on the computer running the
+dashboard, or a plain one for the section when no model is installed. Such a
+month is not written again just for its icons.
+
+A tile's colour says what the item is, never how it is doing. Each topic and
+each area has a colour of its own, which its share bar and, for a topic, its
+chats on the map share. A habit, a strength and a repeat take their project's
+colour, the same wherever that project appears on the page, and are neutral
+when their messages span projects. Friction, questions and the time pattern
+are neutral, and a fix takes the action colour.
+
 [Mashy](mashy.md) writes the rest, with the model service you configured for
 it: when you open a month that has chats and nothing written, it starts
 writing by itself, and the page shows **Mashy is writing your month…** until
