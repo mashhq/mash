@@ -28,8 +28,10 @@ mod insights;
 mod join;
 mod machines;
 mod presence;
+mod reads;
 mod roster;
 mod routes;
+mod usage;
 pub mod window;
 #[cfg(test)]
 use routes::document;
@@ -63,6 +65,8 @@ struct App {
     presence: presence::Presence,
     /// This server's own Mash Insights runtime, when it has one.
     insights: Option<Arc<insights::Runtime>>,
+    /// Where answered history reads are recorded.
+    usage: usage::Recorder,
 }
 
 #[derive(serde::Serialize)]
@@ -286,69 +290,6 @@ mod memory;
 mod mutations;
 mod search;
 
-async fn list_records(
-    State(app): State<App>,
-    Extension(id): Extension<Identity>,
-    input: Result<Json<crate::records::List>, JsonRejection>,
-) -> Result<Json<crate::records::Page>, ApiError> {
-    let mut page = app.store.list_records(&id, json(input)?).await?;
-    for record in &mut page.records {
-        record.redact(app.store.responses());
-    }
-    Ok(Json(page))
-}
-
-async fn get_record(
-    State(app): State<App>,
-    Extension(id): Extension<Identity>,
-    input: Result<Json<crate::records::Get>, JsonRejection>,
-) -> Result<Json<crate::records::Record>, ApiError> {
-    let mut record = app.store.get_record(&id, json(input)?).await?;
-    record.redact(app.store.responses());
-    Ok(Json(record))
-}
-
-async fn view(
-    State(app): State<App>,
-    Extension(id): Extension<Identity>,
-    input: Result<Json<protocol::View>, JsonRejection>,
-) -> Result<Json<protocol::HistoryWindow>, ApiError> {
-    let input = json(input)?;
-    if input.context > 1000 || input.id.is_empty() || input.id.len() > 4096 {
-        return Err(AppError::usage("invalid view request").into());
-    }
-    let mut window = app.store.view(&id, input).await?;
-    let redaction = app.store.responses();
-    for message in &mut window.messages {
-        message.mask_text(|text| redaction.text(text));
-        redaction.attachments(&mut message.attachments);
-        redaction.tools(&mut message.tools);
-    }
-    Ok(Json(window))
-}
-
-async fn chat_page(
-    State(app): State<App>,
-    Extension(id): Extension<Identity>,
-    input: Result<Json<protocol::ChatPage>, JsonRejection>,
-) -> Result<Json<protocol::HistoryWindow>, ApiError> {
-    let input = json(input)?;
-    if input.limit == 0
-        || input.limit > 500
-        || input.chat_id.is_empty()
-        || input.chat_id.len() > 4096
-    {
-        return Err(AppError::usage("invalid chat page request").into());
-    }
-    let mut window = app.store.chat_page(&id, input).await?;
-    let redaction = app.store.responses();
-    for message in &mut window.messages {
-        message.mask_text(|text| redaction.text(text));
-        redaction.attachments(&mut message.attachments);
-        redaction.tools(&mut message.tools);
-    }
-    Ok(Json(window))
-}
 pub use machines::{add_admin, add_node, retire, revoke_admin};
 
 mod serve;

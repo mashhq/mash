@@ -8,6 +8,8 @@ use std::net::SocketAddr;
 use std::path::Path;
 
 mod insights;
+mod usage;
+pub use usage::Usage;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -114,6 +116,8 @@ pub struct Configuration {
     pub max_concurrent_uploads: usize,
     #[serde(default)]
     pub redaction: Redaction,
+    #[serde(default)]
+    pub usage: Usage,
     nodes: Vec<AuthorizedNode>,
     /// Machines added with join strings, read from the file beside this one.
     #[serde(skip)]
@@ -249,6 +253,7 @@ fn validate_settings(config: &Configuration) -> Result<(), AppError> {
     env_name(&config.database_url_env)?;
     env_name(&config.analytics_database_url_env)?;
     insights::validate(config)?;
+    config.usage.validate()?;
     for (group, policy) in &config.views.query.groups {
         crate::config::validate_identifier(group, "group_id")?;
         policy.validate()?;

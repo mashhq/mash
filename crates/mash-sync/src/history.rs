@@ -22,6 +22,7 @@ mod starting;
 mod tool_activity;
 mod transcript;
 mod turns;
+pub mod usage;
 mod value;
 mod writing;
 pub use writing::replace_chat;

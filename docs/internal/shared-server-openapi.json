@@ -2356,6 +2356,20 @@
         ],
         "type": "object"
       },
+      "Cleared": {
+        "description": "How many events a clear deleted.",
+        "properties": {
+          "deleted": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      },
       "CollectionSettings": {
         "additionalProperties": false,
         "properties": {
@@ -8838,6 +8852,22 @@
               }
             },
             "description": "A group as any of its machines may read it."
+          }
+        }
+      }
+    },
+    "/v1/usage/clear": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cleared"
+                }
+              }
+            },
+            "description": "How many events a clear deleted."
           }
         }
       }

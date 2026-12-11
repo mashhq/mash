@@ -15,8 +15,8 @@ mod reads;
 pub mod records;
 mod revocation;
 pub use reads::{
-    catalog, chat_page, coverage, events, fingerprints, forget, freshness, get_record, list_chats,
-    list_records, query, query_with_token, view,
+    catalog, chat_page, clear_usage, coverage, events, fingerprints, forget, freshness, get_record,
+    list_chats, list_records, query, query_with_token, view,
 };
 pub mod window;
 pub(super) use contexts::read as context_batch;

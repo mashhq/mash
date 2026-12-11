@@ -43,6 +43,8 @@ mod tests;
 #[cfg(test)]
 mod turn_scope_tests;
 mod types;
+#[cfg(test)]
+mod usage_tests;
 pub use builder_execution::{BuilderResponse, BuilderTiming, bound_result_rows, encoded_size};
 pub use dataset::*;
 pub use mash_silver::tool_activity::{DurationStatus, PairingStatus, ToolCall};

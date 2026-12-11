@@ -2,7 +2,7 @@
 //! to stop.
 use super::{
     App, AppError, Listening, admission, configuration, insights, join, presence, roster, router,
-    shared, store,
+    shared, store, usage,
 };
 use futures_util::{FutureExt, future::BoxFuture};
 use std::path::Path;
@@ -97,6 +97,7 @@ async fn serve(
         .map_err(|_| AppError::internal("get HTTP listener address"))?;
     crate::write_json(&mut std::io::stderr(), &Listening { listening: address })?;
     let live = roster::Live::new(path.to_path_buf(), address.to_string());
+    let usage = usage::Recorder::start(store.history().clone(), config.usage);
     let app = App {
         activity: shared::activity::Registry::default(),
         mutation_capacity: config.max_concurrent_uploads,
@@ -114,6 +115,7 @@ async fn serve(
             )?)),
             None => None,
         },
+        usage,
     };
     // The first status says the server runs; a file that does not apply
     // keeps the tokens it started with.

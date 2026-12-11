@@ -16,7 +16,8 @@ use crate::usage::{self, Started, Surface};
 
 #[derive(Debug, Clone, Subcommand)]
 pub(super) enum UsageCommand {
-    /// Delete every recorded call. Asks first in a terminal.
+    /// Delete every recorded call, here and in the Mash service's log of
+    /// history reads. Asks first in a terminal.
     Clear {
         /// Delete without asking.
         #[arg(short = 'y', long)]
@@ -32,20 +33,42 @@ pub(super) enum UsageCommand {
 #[derive(Debug, Serialize)]
 #[serde(untagged)]
 pub(crate) enum Answer {
-    Cleared { deleted: u64 },
-    Recording { recording: bool, path: String },
+    Cleared {
+        deleted: u64,
+        /// Events deleted from the Mash service's usage log, when this
+        /// computer is connected to a service.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        service_deleted: Option<u64>,
+    },
+    Recording {
+        recording: bool,
+        path: String,
+    },
 }
 
 /// Run a `mash usage` command.
-pub(super) fn run(cli: &Cli, command: &UsageCommand) -> Result<Response, AppError> {
+pub(super) async fn run(cli: &Cli, command: &UsageCommand) -> Result<Response, AppError> {
     let configuration = cli.paths().configuration()?;
     let answer = match command {
         UsageCommand::Clear { yes } => {
             if !yes && !confirm_clear()? {
-                return Ok(Response::Usage(Answer::Cleared { deleted: 0 }));
+                return Ok(Response::Usage(Answer::Cleared {
+                    deleted: 0,
+                    service_deleted: None,
+                }));
             }
+            let deleted = usage::clear(&configuration)?;
+            // The service keeps its own log of the reads it answered.
+            let service = crate::config::load(Some(&configuration))
+                .ok()
+                .and_then(|resolved| resolved.shared);
+            let service_deleted = match service {
+                Some(service) => Some(crate::shared::client::clear_usage(&service).await?),
+                None => None,
+            };
             Answer::Cleared {
-                deleted: usage::clear(&configuration)?,
+                deleted,
+                service_deleted,
             }
         }
         UsageCommand::On | UsageCommand::Off => {
@@ -63,10 +86,12 @@ pub(super) fn run(cli: &Cli, command: &UsageCommand) -> Result<Response, AppErro
 fn confirm_clear() -> Result<bool, AppError> {
     if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
         return Err(AppError::usage(
-            "mash usage clear deletes every recorded call; pass --yes to confirm",
+            "mash usage clear deletes every recorded call and the service's log of history reads; pass --yes to confirm",
         ));
     }
-    eprint!("Delete every recorded call from the usage log? This cannot be undone. [y/N] ");
+    eprint!(
+        "Delete every recorded call from this computer's usage log, and the Mash service's log of history reads? This cannot be undone. [y/N] "
+    );
     let mut answer = String::new();
     std::io::stdin()
         .read_line(&mut answer)

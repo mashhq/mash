@@ -189,7 +189,7 @@ async fn run_parsed(mut cli: Cli) -> Result<Response, AppError> {
         return watch::run(cli, debounce).await;
     }
     if let Command::Usage { command } = &cli.command {
-        return usage::run(&cli, command);
+        return usage::run(&cli, command).await;
     }
     if matches!(cli.command, Command::Search { stream: true, .. }) {
         return stream::run(cli).await;

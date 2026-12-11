@@ -225,7 +225,8 @@ pub(super) enum Command {
     ///
     /// Use --request for the typed contract (target, filter, `group_by`, order,
     /// limit) or --sql for a read-only SQL query. Logical views are `sources`,
-    /// `chats`, `messages`, `turns`, `tool_calls`, `memories` and `evidence`.
+    /// `chats`, `messages`, `turns`, `tool_calls`, `memories`, `evidence`, and
+    /// the service's log of history reads, `usage` and `usage_results`.
     Query(analytics::Query),
     /// Export this machine's canonical history to a new private directory.
     Export { directory: PathBuf },

@@ -17,7 +17,7 @@ mod expressions;
 #[cfg(test)]
 mod tests;
 
-pub const TABLES: [&str; 7] = [
+pub const TABLES: [&str; 9] = [
     "sources",
     "chats",
     "messages",
@@ -25,6 +25,8 @@ pub const TABLES: [&str; 7] = [
     "tool_calls",
     "memories",
     "evidence",
+    "usage",
+    "usage_results",
 ];
 
 /// A checked query whose relation names refer exclusively to generated CTEs.

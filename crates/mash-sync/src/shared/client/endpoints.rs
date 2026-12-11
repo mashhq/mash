@@ -34,6 +34,7 @@ pub enum Endpoint {
     Events,
     Ingestion,
     Forget,
+    UsageClear,
     Archive,
     ArchiveImport,
 }
@@ -85,6 +86,7 @@ impl Endpoint {
             Self::Events => "events",
             Self::Ingestion => "ingestion",
             Self::Forget => "forget",
+            Self::UsageClear => "usage/clear",
             Self::Archive => "archive",
             Self::ArchiveImport => "archive/import",
         }
@@ -123,7 +125,12 @@ impl Endpoint {
             Duration::from_secs(10)
         } else if matches!(
             self,
-            Self::Query | Self::Coverage | Self::RecordMutate | Self::RecordExtract | Self::Forget
+            Self::Query
+                | Self::Coverage
+                | Self::RecordMutate
+                | Self::RecordExtract
+                | Self::Forget
+                | Self::UsageClear
         ) {
             // The server runs a bounded query; leave room for its 30s budget.
             Duration::from_secs(35)
