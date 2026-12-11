@@ -69,6 +69,12 @@ async function settle(page: Page): Promise<void> {
     await document.fonts.ready;
     await Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));
   });
+  // A map starts its WebGL drawing after the story renders: wait until each one has drawn.
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".cluster-map .stage")].every(
+      (stage) => !stage.querySelector("canvas") || stage.hasAttribute("data-map-ready"),
+    ),
+  );
 }
 
 for (const story of stories()) {

@@ -74,6 +74,10 @@ export const themeClusterManyResult = parseThemeResult(clusterScaleFixture(now, 
 export function themeClusterFleetResult(): ThemeResult {
   return parseThemeResult(clusterScaleFixture(now, 5000));
 }
+/** Related chats of any number, for a map's sizes. */
+export function themeClusterSizedResult(count: number): ThemeResult {
+  return parseThemeResult(clusterScaleFixture(now, count));
+}
 export const themeCategoryResult = parseThemeResult(
   themeFixture(
     {
