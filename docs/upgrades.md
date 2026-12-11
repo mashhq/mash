@@ -179,6 +179,10 @@ Schema 29 gives every saved memory a search key, so memory is found by its
 words and ranked. The upgrade fills the key for the memory you already have,
 in the same step and without a reindex; it changes nothing else stored.
 
+Schema 30 changes no stored history and needs no reindex: it adds the views
+`memory_reads` and `memory_misses`, which count how often saved memory is read
+from the usage log the service already keeps.
+
 A release can also pin a newer PostgreSQL major version, whose data
 directory the earlier one cannot share:
 [PostgreSQL major upgrades](#postgresql-major-upgrades).

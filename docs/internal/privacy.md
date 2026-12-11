@@ -59,8 +59,10 @@ bounded execution/output checks supplement the database privilege boundary.
 
 The service's usage log (`mash.usage_events`, schema 27) is read through the
 `usage` and `usage_results` views under the same scope, by the machine that
-asked. It is not canonical history: it is not exported, replayed or
-searched. See [the usage log](shared-api.md#usage-log).
+asked. The `memory_reads` and `memory_misses` views (schema 30) read the same
+log without its query text or parameters, scoped on both the machine that
+asked and the machine that holds the record. It is not canonical history: it
+is not exported, replayed or searched. See [the usage log](shared-api.md#usage-log).
 
 Canonical numerical datasets use the same scoped source identities and
 revisions. Python rendering and analysis receive only the bounded selected

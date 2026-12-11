@@ -58,6 +58,16 @@ replacement records, following the returned cursors until they are null.
 Confirmation dates are when each confirmation was recorded, not when the
 original message was sent.
 
+To see whether a record is being used, pass `reads: true` to either tool. Each
+record then carries `reads`: `asked`, how many times an agent or a command
+asked for it (a recall, a list or a lookup) and `last_asked_at`; `injected`,
+how many times Mash's plugin showed it to an agent unasked, at the start of a
+session or beside a file, and `last_injected_at`; and `agents`, who asked.
+Zeros mean nobody read it. The counts cover every machine in the group, leave
+out the dashboard's own lists, and come from the service's
+[usage log](privacy.md#the-usage-log), so they reach back as far as it does
+(90 days by default) and stay at zero when the log is off.
+
 ### Records across machines
 
 `list_records` reads authorized service history. Results

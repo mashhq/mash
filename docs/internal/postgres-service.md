@@ -723,6 +723,19 @@ uses only PostgreSQL's built-in text search, so the database stays stock. The
 migration fills the column for existing revisions in one statement, because
 records number hundreds to a few thousand; no view exposes it.
 
+Schema 30 adds `memory_reads` and `memory_misses` the same way, over
+`mash.usage_events`; it stores nothing new. They are scoped to the authorized
+group and machines on both sides, the machine that asked and the machine that
+holds the record, and hide reads of forgotten records and reads made from a
+tombstoned chat without waiting for the log's own pruning. A read does not
+bump `record_revision`: a saved report over these views is a snapshot of a
+log that ages out, and its provenance does not change when more reads arrive.
+`get_record` and `list_records` answer the same counts per record, group-wide,
+as `reads` when the request sets `reads`
+(`crates/mash-sync/src/history/records/reads.rs`): one grouped query through
+the `usage_events_results` index, leaving the dashboard's own reads out of
+`asked`.
+
 A subsequent SDK checkpoint ran all nine catalogue queries over week, month and
 full-history scopes twice, through the real HTTP service. All 54 requests matched
 the preceding schema-17 answers, column types, source revisions, scope, coverage,

@@ -156,7 +156,10 @@ text, search vectors, or anything sent anywhere else.
   it, and it is never sent beyond the service.
 - **Who can read it:** your machines, through
   [read-only SQL](insights.md) on the `usage` and `usage_results` views, scoped
-  like history: a machine sees its group's machines only. Search words are
+  like history: a machine sees its group's machines only. The same log counts
+  how often each saved memory is read: the `memory_reads` and `memory_misses`
+  views, which hold no search words, and the `reads` a memory lookup can
+  include. Search words are
   sensitive, like your history: recognizable credentials are masked before
   they are kept.
 - **How long:** 90 days. Older events are deleted every hour.

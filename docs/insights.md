@@ -496,8 +496,9 @@ Add the package's `dataframes` extra to use `activity.to_pandas()`.
 
 Use `mash.tables()` and `mash.describe("messages")` to discover the analytical
 views. They cover sources, chats, messages, turns, tool calls, memories and evidence,
-and the history of saved memory in `memory_records`, `memory_events` and
-`memory_links`. Joins use both `source_id` and the row's ID to keep machines
+the history of saved memory in `memory_records`, `memory_events` and
+`memory_links`, and how often it is read in `memory_reads` and
+`memory_misses`. Joins use both `source_id` and the row's ID to keep machines
 distinct. Timestamp columns include their time zone. Missing timestamps remain null.
 
 `memories` holds the records whose quoted evidence still matches.
@@ -509,6 +510,26 @@ it with. `memory_events` lists every save, revision, acceptance, supersession,
 withdrawal, confirmation and link with its time. For example,
 `SELECT agent, count(*) FROM memory_events WHERE event = 'saved' GROUP BY agent`
 counts the records each agent saved.
+
+`memory_reads` has a row each time a saved record was read: `asked` is true
+when an agent or a command asked for it, and false when Mash's plugin showed
+it to the agent unasked, at the start of a session or beside a file (`tool`
+says which). `opened` is true when the same chat went on to look the record
+up or view a message it cites. `memory_misses` has a row for each recall that
+found nothing. Both come from the service's [usage log](privacy.md), so they
+reach back only as far as it does, 90 days by default, and are empty when the
+log is off; neither holds the words a read asked with. This counts how often
+each record was asked for and shown, including the ones never read:
+
+```sql
+SELECT m.body,
+       count(r.record_id) FILTER (WHERE r.asked AND r.tool <> 'dashboard') AS asked,
+       count(r.record_id) FILTER (WHERE NOT r.asked) AS shown,
+       max(r.read_at) AS last_read
+FROM memory_records m
+LEFT JOIN memory_reads r ON (r.source_id, r.record_id) = (m.source_id, m.id)
+GROUP BY m.body ORDER BY asked DESC
+```
 
 Use `chats.node` or `messages.node` to group or filter by machine. For example,
 `SELECT node, count(*) FROM chats GROUP BY node` counts conversations on each

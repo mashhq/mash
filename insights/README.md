@@ -167,8 +167,9 @@ retains the ordinary query-result format.
 
 Version 1 exposes `sources`, `chats`, `messages`, `turns`, `tool_calls`, `memories`,
 `evidence`, `memory_records`, `memory_events` and `memory_links` (the last
-three through the service), and the service's log of history reads, `usage`
-and `usage_results`. Discover their columns with `describe`. Join conversation and message
+three through the service), the service's log of history reads, `usage`
+and `usage_results`, and the reads of saved memory it holds, `memory_reads`
+and `memory_misses`. Discover their columns with `describe`. Join conversation and message
 identities using **both `source_id` and the relevant ID**. Timestamp columns are
 UTC `TIMESTAMP WITH TIME ZONE`; missing timestamps remain SQL nulls. Counts
 describe indexed history and carry each source's coverage status.
@@ -213,6 +214,23 @@ has one row per change: `saved`, `revised`, `accepted`, `superseded`,
 of a supersession or a link's target. `memory_links` lists supersedes, supports
 and contradicts links; `linked_at` is null for support and contradiction links
 made before schema 28. A selection keeps the records saved in its chats.
+
+`memory_reads` has one row per answered read and live record it named: a
+recall, a list or a lookup, from the usage log and so only as far back as the
+log is kept. Join `memory_records` on `(source_id, record_id) = (source_id,
+id)`; `machine` holds the record and `node` asked. `tool` is `session_start`
+or `file_hint` (the plugin's hook showed the record unasked, so `asked` is
+false), `recall`, `list_records`, `get_record` or `dashboard`. `opened` is
+true when the same calling chat later looked the record up or viewed a
+message one of its revisions cites. `chat_id` is the chat the read was made
+from, when the agent named its session and that chat is indexed, and `agent`
+that chat's agent, else the calling program's name. `memory_misses` has one
+row per recall that returned nothing, with the `scope_kind` and `project` it
+named and `queried` for whether it carried words. Neither view has the words;
+`(usage_source_id, usage_id)` joins `usage` on `(source_id, id)` for the rest
+of the event. Both show reads the selected machines made of records the
+selected machines hold, within the selected period, and leave out reads of
+forgotten records and reads made from forgotten chats.
 
 `tool_calls` contains source-qualified tool activities, their call/result message
 IDs, names and native kinds, pairing status, and explicit runtime evidence.

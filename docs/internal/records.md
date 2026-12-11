@@ -210,6 +210,15 @@ Detail kept out of the user guide (`docs/records.md`):
   (`limit` 1 to 20 with `history: true`). `next_before_revision` is passed back
   as `before_revision`; new revisions do not shift that cursor. Links are paged
   separately in 128s: `next_link_offset` is passed back as `link_offset`.
+- `reads: true` on `get_record` or `list_records` adds each record's `reads`
+  (`asked`, `injected`, `last_asked_at`, `last_injected_at`, `agents`), counted
+  from the service's usage log across the group. It is the per-record form of
+  the `memory_reads` view (schema 30) and follows it: a read by a client named
+  `mash-…-hook` is injected, a read from a forgotten chat is not counted, and
+  `asked` also leaves out the dashboard and desktop app. Reading never
+  changes a record or its `record_revision`. The field sits on the lenient
+  `Record`, so an older client ignores it, and a client only sends `reads`
+  when it is true.
 - Link and list offsets describe current data; a traversal restarts if
   concurrent edits change relationships or list order. Pages also have size
   limits, so a short page is not necessarily the last.

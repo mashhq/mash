@@ -220,7 +220,9 @@ Handlers are in `crates/mash-server/src/usage.rs` and `reads.rs`; storage is
   `caller_session` is the chat's ID or its recorded `source_session`; forgetting a memory (`records::mutation::purge`) does the same
   for the memory. An event written while a forget commits is caught by the
   writer's own check after insert, and anything left by the hourly sweep; the
-  `usage_results` view hides references to forgotten chats meanwhile. Query
+  `usage_results` view hides references to forgotten chats meanwhile, and
+  `memory_reads` and `memory_misses` hide reads of forgotten memories and
+  reads made from forgotten chats. Query
   words are not matched against forgotten text: they are the asker's words,
   removed with their event or by clearing. Removing a machine cascades to its
   events.
