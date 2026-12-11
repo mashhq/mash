@@ -7,20 +7,29 @@
 // cloud. The map of related chats and the project timeline have components of
 // their own (ClusterMap.astro, PhaseTimeline.astro). With a `label` the chart
 // is one image to assistive technology; without one it is part of a picture
-// that is already an image.
+// that is already an image. The bars, the area and the heatmap also carry
+// what each mark would say when pointed at (`data-tip`), which
+// src/chartTips.ts shows in a ChartTip once the page's script runs; the
+// donut and the word cloud say all they have already.
 import {
   agentSeries,
   byAgent,
   ceiling,
   cloud,
   conversations,
+  dayNames,
   days,
+  hourName,
   hours,
+  peakPrompts,
+  type Series,
   themeSeries,
   themes,
+  tipText,
   total,
   weeks,
 } from "../insightData.ts";
+import ChartTip from "./ChartTip.astro";
 
 interface Props {
   kind: "activity" | "themes" | "agents" | "hours" | "cloud";
@@ -28,6 +37,7 @@ interface Props {
 }
 const { kind, label } = Astro.props;
 const image = label ? { role: "img", "aria-label": label } : { "aria-hidden": "true" as const };
+const tips = kind === "activity" || kind === "themes" || kind === "hours";
 
 /** The value axis: its top and the lines drawn across the plot. */
 function axis(rows: readonly (readonly number[])[], step: number) {
@@ -61,12 +71,36 @@ const shares = agentSeries
   });
 
 /** The weeks named under an area, which has no columns to stand them under: every third. */
+/** A week's tooltip: its total, then each series that had any. */
+function weekTip(index: number, row: readonly number[], series: readonly Series[], unit: string) {
+  const sum = row.reduce((all, value) => all + value, 0);
+  const parts = row.flatMap((value, at) => {
+    const named = series[at];
+    return named && value > 0 ? [[named, value] as const] : [];
+  });
+  return tipText(`Week of ${weeks[index]} · ${sum} ${unit}`, parts);
+}
+
+/** Where each week's slice of an area is, as fractions of its width, and its point within the slice. */
+const slices = weeks.map((_, index) => {
+  const last = weeks.length - 1;
+  const from = Math.max(0, (index - 0.5) / last);
+  const to = Math.min(1, (index + 0.5) / last);
+  return { from, width: to - from, point: (index / last - from) / (to - from) };
+});
+
+/** A heatmap cell's tooltip: the day and hour, and how many prompts it had. */
+function hourTip(day: number, hour: number, busy: number) {
+  const prompts = Math.round(busy * peakPrompts);
+  return `${dayNames[day]} ${hourName(hour)} · ${prompts} ${prompts === 1 ? "prompt" : "prompts"}`;
+}
+
 const marks = weeks.flatMap((week, index) =>
   index % 3 === 0 ? [{ week, at: index / (weeks.length - 1) }] : [],
 );
 ---
 
-<div class="chart-box" {...image}>
+<div class="chart-box" {...image} data-tips={tips ? "" : undefined} data-tip-cols={kind === "hours" ? 24 : undefined}>
 <div class:list={["chart", kind]}>
   {kind === "activity" && (
     <>
@@ -74,16 +108,16 @@ const marks = weeks.flatMap((week, index) =>
         <ol class="grid">{activity.ticks.map((tick) => <li style={`--at: ${tick / activity.max}`}><span>{tick}</span></li>)}</ol>
         <div class="cols">
           {conversations.map((week, index) => (
-            <div class="col">
-              <div class="bar" style={`--v: ${week.reduce((sum, value) => sum + value, 0)}; --i: ${index}`}>
-                {week.map((value, agent) => value > 0 && <i class={`c${agentSeries[agent]?.colour}`} style={`--v: ${value}`} />)}
+            <div class="col" data-tip={weekTip(index, week, agentSeries, "conversations")}>
+              <div class="bar" style={`--v: ${week.reduce((sum, value) => sum + value, 0)}; --i: ${index}`} data-tip-at>
+                {week.map((value, agent) => value > 0 && <i class={`c${agentSeries[agent]?.colour}`} style={`--v: ${value}`} data-series={agent} />)}
               </div>
             </div>
           ))}
         </div>
       </div>
       <ol class="x" aria-hidden="true">{weeks.map((week) => <li>{week}</li>)}</ol>
-      <ul class="legend" aria-hidden="true">{agentSeries.map(({ name, colour }) => <li><i class={`c${colour}`} />{name}</li>)}</ul>
+      <ul class="legend" aria-hidden="true" data-legend>{agentSeries.map(({ name, colour }, index) => <li data-series={index}><i class={`c${colour}`} />{name}</li>)}</ul>
     </>
   )}
   {kind === "themes" && (
@@ -91,11 +125,16 @@ const marks = weeks.flatMap((week, index) =>
       <div class="plot" aria-hidden="true">
         <ol class="grid">{subjects.ticks.map((tick) => <li style={`--at: ${tick / subjects.max}`}><span>{tick}</span></li>)}</ol>
         <svg class="area" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
-          {areas(themes, subjects.max).map((path, index) => <path class={`c${themeSeries[index]?.colour}`} d={path} />)}
+          {areas(themes, subjects.max).map((path, index) => <path class={`c${themeSeries[index]?.colour}`} d={path} data-series={index} />)}
         </svg>
+        <ol class="hits">
+          {slices.map(({ from, width, point }, index) => (
+            <li style={`--from: ${from.toFixed(4)}; --width: ${width.toFixed(4)}; --point: ${point.toFixed(4)}`} data-tip={weekTip(index, themes[index] ?? [], themeSeries, "turns")} />
+          ))}
+        </ol>
       </div>
       <ol class="x edges" aria-hidden="true">{marks.map(({ week, at }) => <li style={`--at: ${at.toFixed(4)}`}>{week}</li>)}</ol>
-      <ul class="legend" aria-hidden="true">{themeSeries.map(({ name, colour }) => <li><i class={`c${colour}`} />{name}</li>)}</ul>
+      <ul class="legend" aria-hidden="true" data-legend>{themeSeries.map(({ name, colour }, index) => <li data-series={index}><i class={`c${colour}`} />{name}</li>)}</ul>
     </>
   )}
   {kind === "agents" && (
@@ -122,7 +161,7 @@ const marks = weeks.flatMap((week, index) =>
         {days.map((day, row) => (
           <>
             <span class="day">{day}</span>
-            {(hours[row] ?? []).map((busy) => <i style={`--a: ${busy}`} />)}
+            {(hours[row] ?? []).map((busy, hour) => <i style={`--a: ${busy}`} data-tip={hourTip(row, hour, busy)} />)}
           </>
         ))}
         {[0, 6, 12, 18].map((hour) => <span class="hour" style={`grid-column: ${hour + 2} / span 6`}>{String(hour).padStart(2, "0")}:00</span>)}
@@ -136,13 +175,26 @@ const marks = weeks.flatMap((week, index) =>
     </p>
   )}
 </div>
+{tips && <ChartTip />}
 </div>
 
 <style>
   /* The chart lays itself out by its own width, wherever it is put. */
   .chart-box {
     min-width: 0;
+    border-radius: var(--radius-4);
     container-type: inline-size;
+  }
+  /* Pointed at, a mark stands out from the rest; a legend item lights its series. */
+  .chart-box :where(.bar, [data-series]) {
+    transition: opacity 0.15s;
+  }
+  .chart-box[data-hi] [data-series]:not(.lit),
+  .cols:has(.tip-on) .col:not(.tip-on) .bar {
+    opacity: 0.35;
+  }
+  .tips-live .legend li {
+    cursor: default;
   }
   /* A card may set `--plot-h` for a taller or shorter plot. */
   .chart {
@@ -153,6 +205,9 @@ const marks = weeks.flatMap((week, index) =>
     --i: 0;
     --a: 0;
     --w: 0;
+    --from: 0;
+    --width: 0;
+    --point: 0;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -258,6 +313,26 @@ const marks = weeks.flatMap((week, index) =>
     stroke-width: 2;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
+  }
+
+  /* A slice of the area a week wide, each round its week's point, which a
+     hairline marks while the week is pointed at. */
+  .hits li {
+    position: absolute;
+    left: calc(var(--from) * 100%);
+    width: calc(var(--width) * 100%);
+    height: 100%;
+  }
+  .hits li::after {
+    position: absolute;
+    inset-block: 0;
+    left: calc(var(--point) * 100%);
+    border-inline-start: 1px solid var(--text-strong);
+    content: "";
+    opacity: 0;
+  }
+  .hits .tip-on::after {
+    opacity: 0.6;
   }
 
   /* The weeks under the plot: one under each column, or from edge to edge of an area.
@@ -387,6 +462,10 @@ const marks = weeks.flatMap((week, index) =>
   }
   .heat i {
     height: 100%;
+  }
+  .heat .tip-on {
+    outline: 1.5px solid var(--text-strong);
+    outline-offset: -1px;
   }
   .day,
   .hour {

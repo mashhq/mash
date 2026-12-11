@@ -4,8 +4,11 @@
 // marks where the focus changed, and under them how many conversations each
 // day had. The history is made up (src/insightData.ts). With a `label` the
 // timeline is one image to assistive technology; without one it is part of a
-// picture that is already an image.
+// picture that is already an image. Each phase carries its dates and what it
+// was (`data-tip`), which src/chartTips.ts shows in a ChartTip when it is
+// pointed at, tapped or stepped to.
 import { changes, daily, dates, phases } from "../insightData.ts";
+import ChartTip from "./ChartTip.astro";
 
 interface Props {
   label?: string;
@@ -15,27 +18,33 @@ const image = label ? { role: "img", "aria-label": label } : { "aria-hidden": "t
 const busiest = Math.max(...daily);
 ---
 
-<div class="timeline-box" {...image}>
+<div class="timeline-box" {...image} data-tips>
 <div class="timeline" aria-hidden="true">
   <ol class="dates">{dates.map(({ name, at }) => <li style={`--at: ${at}`}>{name}</li>)}</ol>
   <p class="changes">{changes.map((at) => <i style={`--at: ${at}`} />)}</p>
   <ol class="bands">
-    {phases.map(({ name, from, to, dates: ran, colour }, index) => (
-      <li class:list={{ late: from > 0.5 }} style={`--from: ${from}; --to: ${to}; --i: ${index}`}>
+    {phases.map(({ name, from, to, dates: ran, about, colour }, index) => (
+      <li class:list={{ late: from > 0.5 }} style={`--from: ${from}; --to: ${to}; --i: ${index}`} data-tip={`${name}\n${ran}\n${about}`}>
         <b class="phase">{name}</b>
-        <span class={`band-of c${colour}`}><b>{name}</b><small>{ran}</small></span>
+        <span class={`band-of c${colour}`} data-tip-at><b>{name}</b><small>{ran}</small></span>
       </li>
     ))}
   </ol>
   <p class="keys"><span>Conversations a day</span><span><i></i>Change in focus</span></p>
   <p class="daily">{daily.map((count) => <i style={`--v: ${count / busiest}`} />)}</p>
 </div>
+<ChartTip />
 </div>
 
 <style>
   .timeline-box {
     min-width: 0;
+    border-radius: var(--radius-4);
     container-type: inline-size;
+  }
+  /* Pointed at, a phase stands out from the others. */
+  .bands:has(.tip-on) li:not(.tip-on) .band-of {
+    opacity: 0.4;
   }
   .timeline {
     /* What the markup sets on each mark: its place, its length and its turn. */
@@ -153,7 +162,9 @@ const busiest = Math.max(...daily);
     color: var(--text-on-butter);
     white-space: nowrap;
     transform-origin: left;
-    transition: scale 0.7s cubic-bezier(0.23, 1, 0.32, 1) calc(0.15s + var(--i) * 0.09s);
+    transition:
+      opacity 0.15s,
+      scale 0.7s cubic-bezier(0.23, 1, 0.32, 1) calc(0.15s + var(--i) * 0.09s);
   }
   .band-of b {
     font-size: 0.75rem;

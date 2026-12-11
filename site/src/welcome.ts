@@ -1,12 +1,14 @@
 /**
  * Starts the welcome page: the card rails, the surface showcase, Mashy's examples, the
- * light that follows the pointer over its cards, and the page's motion.
+ * light that follows the pointer over its cards, the Insights charts' tooltips, and
+ * the page's motion.
  *
  * The motion (`motion.ts`, with GSAP) is fetched here, on this page only and
  * after the page has been drawn. Without this script the page is simply
  * shown; the stylesheet hides nothing.
  */
 
+import { mountChartTips } from "./chartTips.ts";
 import { mountLit } from "./lit.ts";
 import { mountRails } from "./rails.ts";
 import { mountSurfaces } from "./surfaces.ts";
@@ -19,6 +21,7 @@ export function mountWelcome(root: HTMLElement): () => void {
   const rails = mountRails(root);
   const lit = mountLit(root);
   const words = mountWords(root);
+  const tips = mountChartTips(root);
   let stopped = false;
   let stopMotion: (() => void) | undefined;
   import("./motion.ts")
@@ -32,7 +35,7 @@ export function mountWelcome(root: HTMLElement): () => void {
   return () => {
     stopped = true;
     stopMotion?.();
-    for (const stop of [...chats, ...showcases, rails, lit, words]) stop();
+    for (const stop of [...chats, ...showcases, rails, lit, words, tips]) stop();
     root.classList.remove("reveal");
   };
 }
