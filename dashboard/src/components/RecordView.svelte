@@ -37,6 +37,7 @@ import RecordRelated from "./RecordRelated.svelte";
 import Skeleton from "./Skeleton.svelte";
 import StatusBadge from "./StatusBadge.svelte";
 import ToneIcon from "./ToneIcon.svelte";
+import ValiditySpan from "./ValiditySpan.svelte";
 
 let { id, node, back }: { id: string; node: string; back: string } = $props();
 // The chat list names this machine, as the memory list does.
@@ -115,6 +116,7 @@ function date(value: number | null): string {
       <span class="mt">{#if record.node || catalogue.data?.localNode}<MachineIcon machine={record.node || catalogue.data?.localNode || ""} size={13} />{:else}<Icon icon={LaptopIcon} size={13} />{/if}{record.node || catalogue.data?.localNode || "this machine"}</span>
       <span class="mt">{#if recorder}<AgentMark agent={recorder} size="sm" />{/if}Recorded by {current.recordedBy}</span>
       <span class="mt">{@render ago(current.recordedAt)}</span>
+      {#if record.validFrom !== null || record.validUntil !== null}<span class="mt"><ValiditySpan from={record.validFrom} until={record.validUntil} now={Date.now()} /></span>{/if}
     </p>
     {#if settled === "unconfirmed"}
       <!-- The dashboard only reads memory: there is no way to confirm a record

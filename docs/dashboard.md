@@ -283,12 +283,19 @@ If your dashboard does not show the menu, choose the mode with
 
 Open **memory** in the rail. Switch between decisions, preferences and notes
 with the chips at the top, search statements with **find a statement**, and filter
-with the status and review chips. Whose memories are listed follows the
+with the status, review and agent chips. Whose memories are listed follows the
 [viewing switcher](#choose-whose-history-you-see). Choose **Apply filters** to
 run the search and **Next page** to continue.
 
+To see what held on an earlier day, choose a month's end under **as it stands
+today**. The list then shows the memory in force on that day, including
+memory replaced or withdrawn since, each with the statement it has now.
+
 Open a record to read its revision history, quoted supporting messages and
-related records. **open the message** under a quote opens the cited chat
+related records. Under the statement, **Since Mar 4** says from when it
+holds; a replaced or withdrawn record shows both ends, such as **Mar 4 to
+Nov 18, 2026**. The days are those of
+[Insights' home time zone](configuration.md#insights-home-time-zone). **open the message** under a quote opens the cited chat
 message. In a transcript, **memory from this chat** lists records that cite
 the chat in any retained revision, and a quoted message shows **Saved as**
 beneath it.

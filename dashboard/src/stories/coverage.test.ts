@@ -59,6 +59,7 @@ const blocks = [
   "StatusBadge",
   "ToneIcon",
   "UpdateBanner",
+  "ValiditySpan",
   "MachineFilter",
   "ServerConnection",
   "JoinServer",

@@ -212,6 +212,22 @@ describe("the demo answers in the shapes mash dash sends", () => {
     );
   });
 
+  it("dates each memory and filters by agent and by the day it stood on", () => {
+    const page = parseRecordPage(body("/api/records", ""));
+    for (const record of page.records) {
+      expect(record.validFrom, record.id).not.toBeNull();
+      expect(record.validUntil, record.id).toBeNull();
+      expect(record.agent, record.id).not.toBeNull();
+    }
+    const agent = page.records[0]?.agent;
+    const theirs = parseRecordPage(body("/api/records", `?agent=${agent}`)).records;
+    expect(theirs).toEqual(page.records.filter((record) => record.agent === agent));
+    expect(parseRecordPage(body("/api/records", "?agent=antigravity")).records).toEqual([]);
+    const starts = page.records.map((record) => record.validFrom ?? 0).sort((a, b) => a - b);
+    const then = parseRecordPage(body("/api/records", `?as_of=${starts[0]}`)).records;
+    expect(then.map((record) => record.validFrom)).toEqual([starts[0]]);
+  });
+
   it("filters server memories by their source machine", () => {
     const savedOn = (id: string) =>
       chats.find((chat) => chat.id === records.find((entry) => entry.id === id)?.source.chat)

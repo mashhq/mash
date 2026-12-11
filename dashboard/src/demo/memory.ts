@@ -1,4 +1,4 @@
-import type { Answer } from "../lib/routes";
+import type { Answer, Wire } from "../lib/routes";
 import { chats, localMachine } from "./history";
 import { records } from "./records";
 import { terms } from "./search";
@@ -11,6 +11,14 @@ type Entry = (typeof records)[number];
 /** Where a memory was saved: the machine of the chat it quotes. */
 function savedOn(entry: Entry): string {
   return chats.find((chat) => chat.id === entry.source.chat)?.machine ?? localMachine;
+}
+/** Every demo memory still holds, from the moment it was saved. */
+function savedAt(entry: Entry, now: number): number {
+  return Math.round(now - entry.daysAgo * DAY);
+}
+/** The agent of the chat a memory quotes. */
+function agentOf(entry: Entry): Wire["Provider"] | null {
+  return chats.find((chat) => chat.id === entry.source.chat)?.agent ?? null;
 }
 /** A memory preserves the identity of the machine that supplied its source. */
 export function record(entry: Entry, now: number): Answer<"/api/record"> {
@@ -33,7 +41,7 @@ export function record(entry: Entry, now: number): Answer<"/api/record"> {
     revisions: [
       {
         revision: 1,
-        recorded_at: Math.round(now - entry.daysAgo * DAY),
+        recorded_at: savedAt(entry, now),
         evidence_current: true,
         confirmations: 0,
         confirmation_history: [],
@@ -60,6 +68,8 @@ export function record(entry: Entry, now: number): Answer<"/api/record"> {
     links: [],
     next_before_revision: null,
     next_link_offset: null,
+    valid_from: savedAt(entry, now),
+    agent: agentOf(entry),
   };
 }
 export function recordList(params: URLSearchParams, now: number): Answer<"/api/records"> {
@@ -69,12 +79,16 @@ export function recordList(params: URLSearchParams, now: number): Answer<"/api/r
   const chat = params.get("chat");
   const state = params.get("state");
   const node = params.get("node");
+  const agent = params.get("agent");
+  const asOf = params.get("as_of");
   const current = ["accepted", "active", "current"];
   return {
     records: records
       .filter(
         (entry) =>
           (!node || savedOn(entry) === node) &&
+          (!agent || agentOf(entry) === agent) &&
+          (!asOf || savedAt(entry, now) <= Number(asOf)) &&
           (!kind || entry.kind === kind) &&
           (!review || entry.review === review) &&
           (!chat || entry.source.chat === chat) &&

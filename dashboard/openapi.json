@@ -9415,6 +9415,17 @@
       },
       "Record": {
         "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent whose chat first supports the record."
+          },
           "conflicted": {
             "type": "boolean"
           },
@@ -9463,6 +9474,22 @@
           },
           "scope": {
             "$ref": "#/components/schemas/Scope"
+          },
+          "valid_from": {
+            "description": "Since when the current statement holds (Unix ms): its effective time,\nelse its earliest cited message.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "valid_until": {
+            "description": "When it stopped holding: its successor's effective time, or when it was\nsuperseded or withdrawn. Only such records have one.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -9556,6 +9583,27 @@
       "RecordParams": {
         "additionalProperties": false,
         "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The agent whose chat first supports the record."
+          },
+          "as_of": {
+            "default": null,
+            "description": "Records that held at this time (Unix ms), replaced ones included.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "chat": {
             "default": null,
             "type": [
@@ -15238,6 +15286,29 @@
       "get": {
         "operationId": "getApiRecords",
         "parameters": [
+          {
+            "description": "The agent whose chat first supports the record.",
+            "in": "query",
+            "name": "agent",
+            "schema": {
+              "$ref": "#/components/schemas/Provider",
+              "default": null,
+              "description": "The agent whose chat first supports the record."
+            },
+            "style": "form"
+          },
+          {
+            "description": "Records that held at this time (Unix ms), replaced ones included.",
+            "in": "query",
+            "name": "as_of",
+            "schema": {
+              "default": null,
+              "description": "Records that held at this time (Unix ms), replaced ones included.",
+              "format": "int64",
+              "type": "integer"
+            },
+            "style": "form"
+          },
           {
             "in": "query",
             "name": "chat",
