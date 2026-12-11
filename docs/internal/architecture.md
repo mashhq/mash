@@ -58,10 +58,11 @@ The Python package in `insights/` calls this service contract. It handles
 bounded numerical datasets, topic analysis and rendering. NMF and LDA use word
 statistics, while optional BERTopic uses canonical embedding batches.
 Each chart result carries a renderer-neutral hint (`ChartSpec`, returned as
-`visualization`) that each surface draws itself: the dashboard draws stacked
-bars, stacked areas and heatmaps on LayerChart (`dashboard/src/lib/chartView.ts`)
-and the other kinds, for now, from the Vega-Lite specification Altair produces
-(word clouds use Vega). Source identities,
+`visualization`) that each surface draws itself: the dashboard draws every
+kind on LayerChart (`dashboard/src/components/ChartView.svelte`, with rows
+worked out in `dashboard/src/lib/chartView.ts` and `chartData.ts`) except word
+clouds and the cluster map's region labels, which it still draws with Vega
+from the service's definition. Source identities,
 revisions and coverage remain attached to analyses and exports. The
 [SDK reference](../../insights/README.md) owns the analytical and rendering
 contracts.
