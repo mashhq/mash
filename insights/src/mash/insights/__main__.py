@@ -61,7 +61,9 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
         removed = (
             0
             if reports_dir is None
-            else forget_reflections(reports_dir, set(request.chat_ids))
+            else forget_reflections(
+                reports_dir, set(request.chat_ids), set(request.record_ids)
+            )
         )
         result = ReflectionForgetResult(removed=removed)
         return {"ok": True, "result": result.model_dump(mode="json")}

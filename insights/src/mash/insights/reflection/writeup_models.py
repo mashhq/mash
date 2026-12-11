@@ -13,9 +13,10 @@ from __future__ import annotations
 
 from typing import Annotated, Literal, get_args
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from ..models import ChatRef, Dataset, Record
+from .memory import MemoryRows
 from .models import InterruptedChat, MessageRef, Period, ReflectionContext
 
 # What a chat's work attended to, beyond its subject. A writer tags each chat
@@ -233,6 +234,8 @@ class ReflectionRequest(Record):
     # A decision service's scores, when Mashy is writing the month with one;
     # absent, the friction kept for the same history is kept, if any.
     pushback: Pushback | None = None
+    # The period's memory rows, when the service has the memory views.
+    memory: MemoryRows | None = None
 
 
 class ReflectionPromptsRequest(Record):
@@ -283,17 +286,27 @@ class ReflectionFactsRequest(Record):
 
 
 class ReflectionForgetRequest(Record):
-    """Chats just forgotten: remove every kept reflection copy that may hold them.
+    """Chats or memory records just forgotten: remove the kept copies holding them.
 
-    Chats are named by ID alone, whichever machine of the group holds them, so
-    a writeup naming another machine's chat with the same ID goes too.
+    Each is named by ID alone, whichever machine of the group holds it, so a
+    writeup naming another machine's chat or record with the same ID goes too.
     """
 
     operation: Literal["reflection_forget"]
     chat_ids: Annotated[
         list[Annotated[str, Field(min_length=1, max_length=512)]],
-        Field(min_length=1, max_length=1000),
-    ]
+        Field(max_length=1000),
+    ] = Field(default_factory=list)
+    record_ids: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=512)]],
+        Field(max_length=1000),
+    ] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def names_something(self) -> ReflectionForgetRequest:
+        if not self.chat_ids and not self.record_ids:
+            raise ValueError("Name a forgotten chat or record.")
+        return self
 
 
 class ReflectionForgetResult(Record):

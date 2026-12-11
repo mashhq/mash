@@ -64,5 +64,15 @@ pub use types::{Column, Limits, Provenance, Query, ResultSet, Scalar};
 /// tables like any query; run it with the period as the selection's bounds.
 pub const REFLECTION_FINGERPRINT: &str = include_str!("analytics/reflection_fingerprint.sql");
 
+/// The memory a period's reflection reads, with `$from` and `$to` as its
+/// bounds and no selection, which would keep only records saved in chats with
+/// selected messages: every record first saved in the period, withdrawn in
+/// it, or on either side of a supersession made in it, at its current
+/// revision, with one message it cites while its evidence holds.
+pub const REFLECTION_MEMORY: &str = include_str!("analytics/reflection_memory.sql");
+
+/// The supersessions made in the period, read like [`REFLECTION_MEMORY`].
+pub const REFLECTION_MEMORY_LINKS: &str = include_str!("analytics/reflection_memory_links.sql");
+
 const SCOPE: &str = include_str!("analytics/scope.sql");
 const TOOLS: &str = include_str!("analytics/tools.sql");

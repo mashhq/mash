@@ -1,5 +1,5 @@
-//! Reflection on a period: read the period's dialogue and interruption counts
-//! from the service and hand both to Mash Insights, which measures the facts
+//! Reflection on a period: read the period's dialogue, interruption counts
+//! and memory from the service and hand them to Mash Insights, which measures the facts
 //! and checks, keeps and serves a writeup. Nothing is decided here.
 //!
 //! Reading a month's dialogue takes seconds, so Insights keeps the facts it
@@ -7,12 +7,20 @@
 //! asked for them first: while the fingerprint is unchanged, nothing is read.
 #[path = "reflection_fingerprint.rs"]
 mod fingerprint;
+#[path = "reflection_memory.rs"]
+mod memory;
+#[path = "reflection_scores.rs"]
+mod scores;
 #[path = "reflection_types.rs"]
 mod types;
 #[path = "reflection_writeup.rs"]
 mod writeup;
 use super::{analysis, runtime, types::ProcessRequest};
 use crate::{AppError, analytics, config::ResolvedConfig};
+pub use memory::{
+    ChangedMind, CitedMessage, CitedRecord, EndedRecord, MemoryFacts, MemoryKind, MemoryLink,
+    MemoryRow, MemoryRows, RecordEvidence, SettledProject,
+};
 use std::collections::BTreeMap;
 pub use types::*;
 pub use writeup::*;
@@ -141,7 +149,16 @@ async fn reflect(
     let (Some(start), Some(end)) = (selection.start, selection.end) else {
         return Err(AppError::usage("a reflection's period needs its bounds"));
     };
-    let mut before = fingerprint::fingerprint(configuration, nodes.clone(), start, end).await;
+    // The month's memory is part of what the facts read, so of the
+    // fingerprint they are kept under.
+    let named = |history: Option<String>, memory: Option<&MemoryRows>| {
+        history.map(|history| format!("{history}:{}", memory::term(memory)))
+    };
+    let held = memory::read(configuration, nodes.clone(), &period).await;
+    let mut before = named(
+        fingerprint::fingerprint(configuration, nodes.clone(), start, end).await,
+        held.as_ref(),
+    );
     if let Some(fingerprint) = before.clone() {
         match kept(configuration, &period, nodes.clone(), fingerprint, &options).await {
             // Saving checks the writeup against the history itself, and
@@ -157,11 +174,14 @@ async fn reflect(
     let dataset = super::source(configuration, nodes.clone(), Some(selection)).await?;
     let expected = dataset.source_revision.clone();
     let interruptions = interruptions(configuration, nodes.clone(), &period).await?;
+    let memory = memory::read(configuration, nodes.clone(), &period).await;
     // Keep the facts only under a fingerprint that held while they were read.
     let fingerprint = match before {
-        Some(before) => fingerprint::fingerprint(configuration, nodes.clone(), start, end)
-            .await
-            .filter(|after| *after == before),
+        Some(before) => named(
+            fingerprint::fingerprint(configuration, nodes.clone(), start, end).await,
+            memory.as_ref(),
+        )
+        .filter(|after| *after == before),
         None => None,
     };
     let answer: analysis::Result = runtime::invoke(
@@ -174,6 +194,7 @@ async fn reflect(
             writeup,
             fingerprint,
             pushback,
+            memory,
         },
         options.limits.timeout_ms,
     )

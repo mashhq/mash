@@ -9,7 +9,9 @@ A chat a program or another agent started headless counts like any other,
 but its prompts stay out of the sample, the repeated and similar
 instructions, the friction counts and the projects' habits. Friction is
 counted only from a decision service's scores (``friction.py``); without
-them ``friction`` is null and ``friction_unmeasured`` says why.
+them ``friction`` is null and ``friction_unmeasured`` says why. Memory
+saved and changed in the period is counted from the rows the service sends
+(``memory.py``).
 Text is the service's masked text, cut, never altered.
 
 Commands the person keeps asking agents to run are not counted: tool rows
@@ -29,6 +31,8 @@ from ..models import Chat, ChatRef
 from .friction import Candidate, candidates, pushback
 from .history import ChatKey, PeriodHistory, Prompt
 from .lineage import lineage
+from .memory import MemoryRows
+from .memory import facts as memory_facts
 from .models import (
     AgentShare,
     ContextChat,
@@ -84,6 +88,7 @@ def build(
     history: PeriodHistory,
     interruptions: list[InterruptedChat] | None,
     scores: Pushback | None = None,
+    memory: MemoryRows | None = None,
 ) -> ReflectionContext:
     dataset = history.dataset
     by_chat = history.prompts_by_chat()
@@ -198,6 +203,7 @@ def build(
         ),
         late_sessions=late_sessions(history, own),
         sample=samples,
+        memory=memory_facts(memory, history.period),
     )
 
 

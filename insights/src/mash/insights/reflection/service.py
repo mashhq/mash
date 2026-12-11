@@ -18,6 +18,7 @@ from ..reports.reflections import (
 )
 from . import context, history, sections, writeup
 from .friction import named, standing
+from .memory import MemoryRows, RecordRef
 from .models import ReflectionContext
 from .writeup_models import (
     MAX_SCORED_PROMPTS,
@@ -51,8 +52,9 @@ def facts_code() -> str:
 def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionResult:
     """Facts always; the saved writeup with its state when storage is configured.
 
-    A writeup whose period gained or changed history is returned marked stale.
-    One whose period lost a chat or a cited message is deleted and not served.
+    A writeup whose period gained or changed history, or whose memory rows
+    changed, is returned marked stale. One whose period lost a chat, a cited
+    message or a memory record it was written with is deleted and not served.
     Mash writes every reflection itself: one saved by anything else, as agents
     once could, reads as none and cannot be saved. Saving
     validates the writeup against the history sent with the request and
@@ -73,7 +75,7 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
         scores, scores_digest = settled(
             store, nodes, request, (scores, scores_digest), period_history
         )
-    facts = context.build(period_history, request.interruptions, scores)
+    facts = context.build(period_history, request.interruptions, scores, request.memory)
     if store is None:
         if request.writeup is not None:
             raise AnalyticsError(
@@ -293,6 +295,7 @@ def judged(
     facts: ReflectionContext,
     period_history: history.PeriodHistory,
 ) -> ReflectionResult:
+    memory = request.memory
     if request.writeup is not None:
         if request.writeup.generated_by.via != "mashy":
             raise AnalyticsError(
@@ -315,6 +318,8 @@ def judged(
                 sections.with_counts(request.writeup, facts), period_history
             ),
             month_fingerprint=request.fingerprint,
+            records=[] if memory is None else record_refs(memory),
+            memory_fingerprint=None if memory is None else memory.fingerprint(),
         )
         store.save(saved)
         return served(facts, saved, period_history)
@@ -323,7 +328,7 @@ def judged(
         return ReflectionResult(context=facts, writeup=None, writeup_state="none")
     if saved.writeup.generated_by.via != "mashy":
         return ReflectionResult(context=facts, writeup=None, writeup_state="none")
-    if removed(saved, period_history):
+    if removed(saved, period_history) or forgotten(saved, memory):
         # Forgotten history invalidates the writeup outright: its prose may
         # still paraphrase what was forgotten, so nothing of it is kept.
         store.delete(nodes, request.period)
@@ -331,20 +336,55 @@ def judged(
     if saved.history_fingerprint != facts.history_fingerprint:
         return served(facts, saved, period_history, "history_changed")
     if (
+        memory is not None
+        and saved.memory_fingerprint is not None
+        and saved.memory_fingerprint != memory.fingerprint()
+    ):
+        # The month's memory changed: a record saved, revised, replaced or
+        # withdrawn in it. The one reason covers it; an earlier Mash knows
+        # no other.
+        return served(facts, saved, period_history, "history_changed")
+    adopted = memory is not None and saved.memory_fingerprint is None
+    if adopted or (
         request.fingerprint is not None
         and saved.month_fingerprint != request.fingerprint
     ):
-        # The period's dialogue decides, as it always has; a writeup it finds
+        # The period's dialogue and memory decide; a writeup they find
         # current is marked current for this fingerprint too. One saved before
-        # fingerprints existed is marked the first time its period is read.
-        saved = saved.model_copy(
-            update={
-                "month_fingerprint": request.fingerprint,
-                "writeup": writeup.with_shares(saved.writeup, period_history),
-            }
-        )
+        # fingerprints existed is marked the first time its period is read,
+        # and one saved before memory was read takes the memory it is first
+        # read with.
+        update: dict[str, object] = {
+            "writeup": writeup.with_shares(saved.writeup, period_history)
+        }
+        if request.fingerprint is not None:
+            update["month_fingerprint"] = request.fingerprint
+        if memory is not None and adopted:
+            update["records"] = record_refs(memory)
+            update["memory_fingerprint"] = memory.fingerprint()
+        saved = saved.model_copy(update=update)
         store.save(saved)
     return served(facts, saved, period_history)
+
+
+def record_refs(memory: MemoryRows) -> list[RecordRef]:
+    return [
+        RecordRef(source_id=source_id, record_id=record_id)
+        for source_id, record_id in sorted(memory.names())
+    ]
+
+
+def forgotten(saved: SavedReflection, memory: MemoryRows | None) -> bool:
+    """Whether a record the writeup was written with is gone from the period.
+
+    The period's rows hold every record saved, replaced or withdrawn in it,
+    whatever became of it since, so one missing was forgotten. Unknown when
+    the service sent no rows.
+    """
+    if memory is None:
+        return False
+    held = {(ref.source_id, ref.record_id) for ref in saved.records}
+    return not held <= memory.names()
 
 
 def removed(saved: SavedReflection, period_history: history.PeriodHistory) -> bool:

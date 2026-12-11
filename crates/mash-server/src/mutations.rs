@@ -5,6 +5,7 @@ use axum::{
     extract::{Extension, Request, State},
 };
 use futures_util::FutureExt;
+use mash_app::core::insights::forget::Forgot;
 use mash_app::shared::{
     activity::{Kind, Phase, Unit},
     protocol,
@@ -80,7 +81,9 @@ pub(super) async fn forget(
     if result.forgotten
         && let Some(runtime) = runtime
     {
-        runtime.forget_reflections(&group, &result.id).await;
+        runtime
+            .forget_reflections(&group, Forgot::Chat(&result.id))
+            .await;
     }
     Ok(Json(result))
 }
