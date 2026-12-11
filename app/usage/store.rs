@@ -8,14 +8,14 @@ use super::Call;
 use crate::AppError;
 use rusqlite::{Connection, OptionalExtension, params};
 
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 
 /// The tables are internal and may change between versions. The `calls` and
 /// `call_results` views are the documented surface people query (see
 /// `docs/usage-log.md`): their columns keep their names and meaning across
 /// upgrades, and a migration that changes the tables recreates the views to
 /// match.
-const SCHEMA: &str = "
+pub(super) const SCHEMA: &str = "
 CREATE TABLE call_rows (
     id INTEGER PRIMARY KEY,
     at_ms INTEGER NOT NULL,
@@ -54,7 +54,7 @@ CREATE TABLE counters (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
 
 /// Version 2 adds what the core notes about a call (`details`), the machine
 /// and the calling agent's session, and each result's scores.
-const VERSION_2: &str = "
+pub(super) const VERSION_2: &str = "
 ALTER TABLE call_rows ADD COLUMN node TEXT;
 ALTER TABLE call_rows ADD COLUMN platform TEXT;
 ALTER TABLE call_rows ADD COLUMN caller_session TEXT;
@@ -67,6 +67,15 @@ ALTER TABLE result_rows ADD COLUMN semantic_score REAL;
 ALTER TABLE result_rows ADD COLUMN lexical_match INTEGER;
 ALTER TABLE result_rows ADD COLUMN matches INTEGER;
 CREATE INDEX call_rows_caller ON call_rows (caller_session, at_ms);
+";
+
+/// Version 3 keeps the chat a returned message or attachment belongs to, so
+/// forgetting a chat finds every call that returned part of it, and indexes
+/// what forgetting looks up.
+const VERSION_3: &str = "
+ALTER TABLE result_rows ADD COLUMN chat_id TEXT;
+CREATE INDEX result_rows_named ON result_rows (item_id);
+CREATE INDEX result_rows_chat ON result_rows (chat_id) WHERE chat_id IS NOT NULL;
 ";
 
 /// The views over the current tables; a migration drops and recreates them.
@@ -112,7 +121,8 @@ CREATE VIEW call_results AS SELECT
     lexical_score,
     semantic_score,
     lexical_match,
-    matches
+    matches,
+    chat_id
 FROM result_rows;
 ";
 
@@ -140,8 +150,8 @@ pub(super) fn open(path: &Path) -> Result<Connection, AppError> {
     Ok(connection)
 }
 
-/// Open an existing log for reading; `None` when nothing was recorded yet.
-fn existing(path: &Path) -> Result<Option<Connection>, AppError> {
+/// Open an existing log; `None` when nothing was recorded yet.
+pub(super) fn existing(path: &Path) -> Result<Option<Connection>, AppError> {
     if !path.exists() {
         return Ok(None);
     }
@@ -171,8 +181,9 @@ fn migrate(connection: &Connection) -> Result<(), AppError> {
         .map_err(|error| io(&error))?;
     let upgraded = version(connection).and_then(|version| {
         let steps = match version {
-            0 => format!("{SCHEMA} {VERSION_2} {VIEWS}"),
-            1 => format!("{VERSION_2} {VIEWS}"),
+            0 => format!("{SCHEMA} {VERSION_2} {VERSION_3} {VIEWS}"),
+            1 => format!("{VERSION_2} {VERSION_3} {VIEWS}"),
+            2 => format!("{VERSION_3} {VIEWS}"),
             _ => String::new(),
         };
         let stamp = if steps.is_empty() {
@@ -297,8 +308,8 @@ fn insert_results(
         .prepare_cached(
             "INSERT INTO result_rows (call_id, position, kind, record_kind, item_id, node,
              score, fusion_score, rerank_score, lexical_score, semantic_score, lexical_match,
-             matches)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+             matches, chat_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
         )
         .map_err(|error| io(&error))?;
     for (position, reference) in references.iter().enumerate() {
@@ -322,6 +333,7 @@ fn insert_results(
                 scores
                     .and_then(|scores| scores.matches)
                     .and_then(|matches| i64::try_from(matches).ok()),
+                reference.chat,
             ])
             .map_err(|error| io(&error))?;
     }

@@ -6,8 +6,9 @@
 //! request that searches or reads history. Recording never slows or fails a
 //! call: rows go through a bounded channel to one writer thread, and a full
 //! channel drops the row and counts the drop. The log stays on this machine;
-//! it is never published, exported or synced, and its rows are kept until the
-//! person clears them.
+//! it is never published, exported or synced. Its rows are kept for the
+//! configuration's `[usage] retention_days` (90 by default), until `forget`
+//! removes what they name, or until the person clears them.
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -17,10 +18,12 @@ use crate::AppError;
 use crate::core::Response;
 
 mod references;
+mod retention;
 mod store;
 pub(crate) mod trace;
 mod writer;
 
+pub use retention::{Forgotten, forget};
 pub use store::{clear, enabled, set_enabled};
 pub use trace::{Details, Trace};
 
@@ -228,7 +231,7 @@ pub fn record(configuration: &Path, mut call: Call) {
         return;
     }
     scrub(&mut call);
-    writer::submit(path_for(configuration), call);
+    writer::submit(configuration.to_path_buf(), call);
 }
 
 /// Wait up to `timeout` for every queued call to be written. Processes call
@@ -314,9 +317,34 @@ pub fn name_caller(surface: Surface, client: Option<(String, String)>) {
 /// and tokens are masked as everywhere else Mash shows text, and join strings
 /// and admin keys, which carry a shared server credential, are replaced.
 fn scrub(call: &mut Call) {
+    // A successful `forget` names what it removed; its own row must not.
+    if let Some(forgotten) = call
+        .details
+        .as_mut()
+        .and_then(|details| details.forgotten.take())
+    {
+        unname(&mut call.arguments, &forgotten);
+    }
     scrub_value(&mut call.arguments);
     if let Some(message) = &mut call.error_message {
         *message = scrub_text(message);
+    }
+}
+
+fn unname(value: &mut serde_json::Value, forgotten: &str) {
+    match value {
+        serde_json::Value::String(text) if text == forgotten => "[FORGOTTEN]".clone_into(text),
+        serde_json::Value::Array(items) => {
+            for item in items {
+                unname(item, forgotten);
+            }
+        }
+        serde_json::Value::Object(fields) => {
+            for field in fields.values_mut() {
+                unname(field, forgotten);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -349,5 +377,7 @@ fn scrub_text(text: &str) -> String {
         .collect()
 }
 
+#[cfg(test)]
+mod retention_tests;
 #[cfg(test)]
 mod tests;

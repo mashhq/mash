@@ -30,7 +30,52 @@ pub(super) async fn forget(
             "the local Insights runtime did not remove its reflection copies"
         );
     }
+    forget_usage(configuration, result.id.clone(), false).await;
     Ok(result)
+}
+
+/// Apply a memory change; forgetting one also removes it from this
+/// machine's usage log.
+pub(super) async fn mutate_record(
+    configuration: &ResolvedConfig,
+    request: &crate::records::Mutation,
+) -> Result<crate::records::Receipt, AppError> {
+    if request.change.has_session_citations() {
+        super::indexing::run(configuration, super::IndexRequest::default()).await?;
+    }
+    let receipt =
+        shared::client::records::mutate(super::required_shared(configuration)?, request).await?;
+    if matches!(request.change, crate::records::Change::Forget { .. }) {
+        forget_usage(configuration, receipt.record_id.clone(), true).await;
+    }
+    Ok(receipt)
+}
+
+/// Delete the calls in this machine's usage log that name the forgotten chat
+/// or memory, and keep the `forget` call's own row from naming it. The
+/// forget has committed on the service either way, so a failure here is
+/// logged, not returned.
+async fn forget_usage(configuration: &ResolvedConfig, id: String, record: bool) {
+    if let Some(trace) = crate::usage::Trace::current() {
+        let noted = id.clone();
+        trace.note(|details| details.forgotten = Some(noted));
+    }
+    let path = configuration.path.clone();
+    let deleted = crate::blocking(move || {
+        let forgotten = if record {
+            crate::usage::Forgotten::Record(&id)
+        } else {
+            crate::usage::Forgotten::Chat(&id)
+        };
+        crate::usage::forget(&path, forgotten)
+    })
+    .await;
+    if let Err(error) = deleted {
+        tracing::warn!(
+            error = %error.error.message,
+            "the usage log kept calls that name what was forgotten"
+        );
+    }
 }
 
 pub(super) async fn install_models(

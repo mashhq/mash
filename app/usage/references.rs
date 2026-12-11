@@ -19,6 +19,9 @@ pub(super) struct Reference {
     pub(super) id: String,
     /// The machine the item came from, when the response says.
     pub(super) node: Option<String>,
+    /// For a message or attachment: the chat it belongs to, when the
+    /// response says.
+    pub(super) chat: Option<String>,
 }
 
 /// The references in `response`, up to [`CAP`], and how many there were.
@@ -60,14 +63,17 @@ fn identify(fields: &Map<String, Value>) -> Option<Reference> {
             record_kind: record_kind(fields),
             id: id.to_owned(),
             node,
+            chat: None,
         });
     }
+    let chat = text(fields, "chat_id").map(str::to_owned);
     if let Some(id) = text(fields, "attachment_id") {
         return Some(Reference {
             kind: "attachment",
             record_kind: None,
             id: id.to_owned(),
             node,
+            chat,
         });
     }
     if let Some(id) = text(fields, "message_id") {
@@ -76,13 +82,15 @@ fn identify(fields: &Map<String, Value>) -> Option<Reference> {
             record_kind: None,
             id: id.to_owned(),
             node,
+            chat,
         });
     }
-    text(fields, "chat_id").map(|id| Reference {
+    chat.map(|id| Reference {
         kind: "chat",
         record_kind: None,
-        id: id.to_owned(),
+        id,
         node,
+        chat: None,
     })
 }
 
@@ -178,6 +186,11 @@ mod tests {
         assert_eq!(references.len(), CAP);
         assert_eq!(total, 250);
         assert_eq!(references[0].kind, "message");
+        assert_eq!(
+            references[0].chat.as_deref(),
+            Some("c"),
+            "a message names its chat"
+        );
     }
 
     #[test]
