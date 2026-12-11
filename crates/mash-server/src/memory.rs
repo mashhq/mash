@@ -103,10 +103,12 @@ pub(super) async fn recall(
         read,
         &answer,
         |found: &records::recall::Response| {
-            // Recall reads only the asking machine's memories, so each item's
-            // node is that machine's. A recall across machines must name each
-            // item's own machine here, as list_records does.
-            let items = found.records.iter().map(|item| (None, &item.id));
+            // Recall reads the group's machines, so each item names the
+            // machine that saved it; one that names none is the asker's.
+            let items = found
+                .records
+                .iter()
+                .map(|item| (item.node_id.as_deref(), &item.id));
             let references = super::reads::memories(items, &identity.node_id);
             (super::reads::count(found.records.len()), references)
         },
