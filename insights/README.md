@@ -166,7 +166,7 @@ retains the ordinary query-result format.
 ## Analytical contract
 
 Version 1 exposes `sources`, `chats`, `messages`, `turns`, `tool_calls`, `memories`,
-and `evidence`. Discover their columns with `describe`. Join conversation and message
+`evidence`, and the service's log of history reads, `usage` and `usage_results`. Discover their columns with `describe`. Join conversation and message
 identities using **both `source_id` and the relevant ID**. Timestamp columns are
 UTC `TIMESTAMP WITH TIME ZONE`; missing timestamps remain SQL nulls. Counts
 describe indexed history and carry each source's coverage status.
