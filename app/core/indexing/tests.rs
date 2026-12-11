@@ -34,6 +34,7 @@ fn test_configuration(
         .collect(),
         since_days,
         connected_agents: Vec::new(),
+        usage: crate::config::Usage::default(),
     }
 }
 

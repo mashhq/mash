@@ -21,6 +21,7 @@ pub mod settings;
 pub mod setup;
 #[cfg(test)]
 mod tests;
+mod usage;
 
 pub use agent::{Agent, PluginSource, Removal};
 pub use analytics::{Analytics, HomeTimeZone, HomeTimeZoneSource};
@@ -32,6 +33,7 @@ pub use embeddings::Embeddings;
 pub use loading::{default_path, load};
 pub use qdrant::QdrantConfig;
 pub use reranking::Reranking;
+pub use usage::{DEFAULT_USAGE_RETENTION_DAYS, Usage};
 
 const DEFAULT_SINCE_DAYS: u32 = 90;
 const MAX_SINCE_DAYS: u32 = 36_500;
@@ -60,6 +62,8 @@ pub struct ResolvedConfig {
     /// `status --installation` expects them even if a registration is removed;
     /// empty when the configuration predates the field.
     pub connected_agents: Vec<crate::config::Agent>,
+    /// How long this computer's usage log keeps a call (`[usage]`).
+    pub usage: Usage,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
