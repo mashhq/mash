@@ -220,7 +220,7 @@ test.describe("on a phone", () => {
     await expect(stage).toHaveCSS("touch-action", "pan-x pan-y");
     await page.getByRole("button", { name: "Show the whole map" }).click();
     await mapReady(map);
-    const point = await findPoint(page, map, undefined, 6);
+    const point = await findPoint(page, map, 6);
     await page.touchscreen.tap(point.x + 6, point.y);
     await expect(map.getByRole("complementary", { name: "Selected chat" })).toBeVisible();
     await shot(page, "5-phone-selected");
