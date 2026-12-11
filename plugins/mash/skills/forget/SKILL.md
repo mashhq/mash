@@ -18,8 +18,9 @@ instruction.
 1. Call `help` twice, once with `tool: "record"` and once with
    `tool: "forget"`, for the current arguments; live help is authoritative.
 2. For a memory record, use `list_records` with the person's words as
-   `query`, in this project's scope and then personal scope. For a chat,
-   use `list_chats` or `search`.
+   `query` and `ranked: true`, which finds them anywhere in the record, in
+   this project's scope and then personal scope. For a chat, use
+   `list_chats` or `search`.
 3. If several match, list them briefly and ask which one. Handle one target
    at a time; never remove by pattern or in bulk.
 
