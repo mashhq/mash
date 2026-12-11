@@ -47,6 +47,12 @@ protocol 0, a Mash from before protocol versions.
   from such a service or a proxy, is not refused. `mash status` shows the
   service's release, protocol and whether this machine is inside its window;
   `mash doctor` names which side to upgrade.
+- **The readiness probe.** `GET /v1/freshness` is served to any protocol,
+  with or without the header, so health checks, supervisors and `curl` keep
+  working across upgrades; its answer still names the service's window. It
+  still requires a credential. Every other route is refused outside the
+  window, so tests and scripts that call the service directly send
+  `x-mash-protocol` as Mash's own client does.
 - **Within the window the API only grows.** Add routes, optional request
   fields, and response fields that older clients ignore. Never rename, remove
   or retype anything, make a request field required, add a value to a response
