@@ -175,7 +175,9 @@ test("Mashy writes an unwritten month by itself, asking once, and the page follo
     },
   });
   await page.goto("/#/insights");
-  await expect(page.getByRole("status")).toContainText("Mashy is writing your month…");
+  await expect(page.getByRole("status").filter({ hasText: "Mashy is writing" })).toContainText(
+    "Mashy is writing your month…",
+  );
   await expect(page.getByRole("heading", { name: /Moving billing to safer ground/ })).toBeVisible({
     timeout: 20_000,
   });
