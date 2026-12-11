@@ -186,7 +186,7 @@ history.
 <h4>Parameters</h4>
 <div class="params">
 <div class="param"><span class="name"><code>request</code><small>object (<code>AnalyticsBuilderRequest</code>)</small><b>required</b></span><span class="about"></span></div>
-<div class="param"><span class="name"><code>chart</code><small>object</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>chart</code><small>object</small></span><span class="about">Renderer-neutral chart hint: which result columns to draw and how.  Mash returns the data and this hint; each surface draws it with its own tools. Columns name the result's columns. Draw rows in their returned order (the query's ORDER BY is the sort), except a heatmap's numeric and date axes, which ascend. Stacked kinds stack the y values of each color group from zero. <code>x_title</code> and <code>y_title</code> name the axes and carry units, for example "Seconds".</span></div>
 </div>
 </details>
 
@@ -201,13 +201,13 @@ history.
 <details class="mash-tool read" id="tool-query_analytics">
 <summary><span class="badge">READ</span><code>query_analytics</code><span class="about">Run parameterized read-only analytical SQL against Mash Insights views.</span></summary>
 <ul>
-<li>Returns bounded rows, source provenance and optional chart specification.</li>
+<li>Returns bounded rows, source provenance and, when chart is given, visualization: a renderer-neutral hint naming the columns to draw, for the host to draw with its own tools.</li>
 <li>Inspect describe_analytics first; source coverage and truncation must qualify conclusions.</li>
 </ul>
 <h4>Parameters</h4>
 <div class="params">
 <div class="param"><span class="name"><code>sql</code><small>text</small><b>required</b></span><span class="about"></span></div>
-<div class="param"><span class="name"><code>chart</code><small>object</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>chart</code><small>object</small></span><span class="about">Renderer-neutral chart hint: which result columns to draw and how.  Mash returns the data and this hint; each surface draws it with its own tools. Columns name the result's columns. Draw rows in their returned order (the query's ORDER BY is the sort), except a heatmap's numeric and date axes, which ascend. Stacked kinds stack the y values of each color group from zero. <code>x_title</code> and <code>y_title</code> name the axes and carry units, for example "Seconds".</span></div>
 <div class="param"><span class="name"><code>limits</code><small>object</small></span><span class="about"><small>Default <code>{"max_bytes":1000000,"max_rows":1000,"timeout_ms":10000}</code>.</small></span></div>
 <div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>parameters</code><small>object</small></span><span class="about"></span></div>
@@ -226,7 +226,7 @@ history.
 <li>BERTopic, clusters, focus and supplied categories require installed local embeddings.</li>
 <li>Supplied categories take precedence over topic_algorithm and use cosine similarity with overlapping matches.</li>
 <li>Controls also set input and label exclusions and supporting-chat/day/project thresholds.</li>
-<li>Returns measured support, source-linked exclusions, provenance and Vega-Lite/native Vega charts.</li>
+<li>Returns measured support, source-linked exclusions, provenance and charts, each its rows with a renderer-neutral visualization hint.</li>
 <li>No model key or downloads.</li>
 </ul>
 <h4>Parameters</h4>

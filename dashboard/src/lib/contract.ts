@@ -1565,22 +1565,51 @@ export interface components {
         };
         /** @enum {string} */
         ChangeKind: "add" | "replace" | "remove" | "delete";
+        /**
+         * @description Renderer-neutral chart hint: which result columns to draw and how.
+         *
+         *     Mash returns the data and this hint; each surface draws it with its own
+         *     tools. Columns name the result's columns. Draw rows in their returned
+         *     order (the query's ORDER BY is the sort), except a heatmap's numeric and
+         *     date axes, which ascend. Stacked kinds stack the y values of each color
+         *     group from zero. `x_title` and `y_title` name the axes and carry units,
+         *     for example "Seconds".
+         */
         Chart: {
+            /** @description Histograms only: increasing bin edges over the numeric x column. */
             bins?: number[] | null;
+            /** @description Column that splits rows into series (one colour each); a heatmap's cell value. */
             color?: string | null;
+            /** @description Series in colour order; series outside it follow. */
             color_domain?: string[] | null;
+            /** @description Scatter only: column whose values each get their own panel. */
             facet?: string | null;
+            /** @description Scatter only: draw color groups as regions. */
             layout?: components["schemas"]["ChartLayout"] | null;
+            /** @description Histograms only: show shares within each color group. */
             normalize?: components["schemas"]["ChartNormalization"] | null;
+            /** @description Bar kinds only: horizontal puts categories on the vertical axis. */
             orientation?: components["schemas"]["ChartOrientation"] | null;
+            /** @description Histograms only: add underflow and overflow bins. */
             overflow?: boolean | null;
+            /** @description Suggested chart title. */
             title?: string | null;
+            /** @description Columns to show when pointing at a mark. */
             tooltip?: string[] | null;
+            /**
+             * @description Chart kind. A heatmap draws one cell per row at x and y, shaded by
+             *     the numeric color column.
+             */
             type: components["schemas"]["ChartKind"];
+            /** @description Column for the categories or positions along the horizontal axis. */
             x: string;
+            /** @description Range bars only: column for each bar's end. */
             x_end?: string | null;
+            /** @description Horizontal axis title, with its unit. */
             x_title?: string | null;
+            /** @description Column for the measured value; a heatmap's vertical category. */
             y?: string | null;
+            /** @description Vertical axis title, with its unit. */
             y_title?: string | null;
         };
         /** @enum {string} */

@@ -484,8 +484,9 @@ filters, time buckets, duration bins and arithmetic expressions support addition
 questions. Discover valid fields for the chosen row grain before composing a
 request. The [SDK reference](../insights/README.md) includes more examples.
 
-Altair builds the Vega-Lite charts shared by Python and the dashboard. Word
-clouds use native Vega. The HTML chart works offline. Exports include their
+The SDK draws charts with Altair (word clouds with native Vega); the
+dashboard draws the same `visualization` hint itself. The HTML chart works
+offline. Exports include their
 source provenance and may
 include sensitive history. Choose what to share. Add the package's `dataframes`
 extra to use `activity.to_pandas()`.
@@ -533,6 +534,23 @@ and static advice. `query_analytics_builder` executes the same request and can
 attach a chart. The [worked agent queries](../plugins/mash/skills/analyze/references/queries.md)
 show prompting shares, agent–machine rankings, model usage, response lengths,
 session distributions, slow tools and time trends.
+
+A result with a chart carries it as `visualization`, a hint rather than a
+picture: the chart `type`, the columns for `x`, `y` and `color` (the series,
+or a heatmap's cell value), a suggested `title`, and `x_title` and `y_title`
+with units. Any renderer can draw it from the rows. Keep the rows' order,
+except that a heatmap's numeric and date axes ascend, and stack each `color`
+group from zero for `stacked_bar` and `stacked_area`. The dashboard draws the
+same hint. In Python, `r.visualization` holds it, so a notebook can draw with
+any library:
+
+```python
+v = r.visualization
+r.to_pandas().pivot(index=v.x, columns=v.color, values=v.y).plot.bar(stacked=True)
+```
+
+The `vega_lite` and `vega` fields that may accompany a result are being
+retired; draw from `visualization` instead.
 
 Agents should check truncation, missing measurements and source revisions before
 answering. A request's own `limit` is not truncation: when it leaves rows out,
@@ -796,8 +814,7 @@ With the [Mash plugin](plugin.md) connected, ask
 “Chart my conversations by agent this month” or use `/mash:analyze`. The agent
 can discover the schema and run bounded queries through `describe_analytics`
 and `query_analytics`, or find themes and related chats with `analyze_history`.
-It returns data and a chart specification. Display depends on the agent's
-host. Open Insights to explore the chart interactively.
+It returns data and a chart hint that the host draws with its own tools. Open Insights to explore the chart interactively.
 
 An agent can read [your month](#your-month), its facts and Mashy's writeup,
 with `analyze_history` (`action: "reflection"`); Mashy writes it in the

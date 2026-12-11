@@ -205,6 +205,16 @@ class Limits(Record):
 
 
 class ChartSpec(Record):
+    """Renderer-neutral chart hint: which result columns to draw and how.
+
+    Results carry it as `visualization`, over MCP and in the SDK alike, so any
+    renderer can draw the rows. `x` is the horizontal category or position,
+    `y` the value (a heatmap's vertical category) and `color` the series (a
+    heatmap's numeric cell value). Draw rows in their returned order, except
+    a heatmap's numeric and date axes, which ascend. Stacked kinds stack each
+    color group's values from zero. `x_title` and `y_title` carry units.
+    """
+
     type: Literal[
         "bar",
         "line",

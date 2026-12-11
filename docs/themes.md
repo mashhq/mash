@@ -534,7 +534,7 @@ result's coverage. NMF and LDA theme weights describe each item's mixture of
 subjects. A chat active in several weeks contributes to each of those weeks.
 
 The SDK records the algorithm, settings, source revisions and software versions
-with each result. Altair builds charts that share their Vega-Lite specifications
-with the dashboard, and word clouds use native Vega. Both can be exported as
-PNG, SVG or offline HTML.
+with each result. Each chart result carries its rows and a `visualization`
+hint that any renderer can draw. The SDK draws it with Altair (word clouds
+with native Vega) and can export PNG, SVG or offline HTML.
 Continue with the [SQL and chart examples](insights.md#use-python).
