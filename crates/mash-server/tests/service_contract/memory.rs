@@ -55,6 +55,7 @@ async fn ranked_list(service: &Service) {
         limit: None,
         byte_budget: None,
         machines: records::recall::Machines::Group,
+        format: records::recall::Format::Records,
     };
     let recalled: records::recall::Response = service.json("records/recall", FIRST, &recall).await;
     assert_eq!(recalled.records[0].matched, page.records[0].matched);
