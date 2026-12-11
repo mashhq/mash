@@ -70,16 +70,22 @@ export function writesItself(period: Period, reflection: Reflection, mashy: bool
 
 /**
  * Asks the server to have Mashy write the month. The page asks once for a
- * month by itself; the reader may ask again after a failure or for a month
- * whose history changed. The server writes a month once at a time, and
- * answers at once with how the writing stands.
+ * month by itself (`automatic`); the reader may ask again after a failure or
+ * for a month whose history changed. The server writes a month once at a
+ * time, and answers at once with how the writing stands. Only a writing the
+ * page asked for by itself may get one fresh conversation when Mashy's reply
+ * is not a reflection at all; one the reader asked for is never retried.
  */
-export async function writeReflection(period: Period): Promise<NonNullable<Reflection["writing"]>> {
+export async function writeReflection(
+  period: Period,
+  automatic: boolean,
+): Promise<NonNullable<Reflection["writing"]>> {
   asked.add(periodKey(period));
   return (await insightRequest("reflection/generate", new AbortController().signal, {
     start: period.start,
     end: period.end,
     tz: period.timeZone,
+    automatic,
   })) as NonNullable<Reflection["writing"]>;
 }
 

@@ -34,11 +34,11 @@ const mashy = $derived(assistant.data?.enabled === true);
 let refused = $state("");
 
 /** Ask for the month to be written, and show at once that it is. */
-async function write(asked: Period): Promise<void> {
+async function write(asked: Period, automatic: boolean): Promise<void> {
   refused = "";
   const key = reflectionOptions(asked).queryKey;
   try {
-    const writing = await writeReflection(asked);
+    const writing = await writeReflection(asked, automatic);
     client.setQueryData<Reflection>(key, (old) => (old ? { ...old, writing } : old));
     await client.invalidateQueries({ queryKey: key });
   } catch (error) {
@@ -47,7 +47,7 @@ async function write(asked: Period): Promise<void> {
   }
 }
 $effect(() => {
-  if (reflection.data && writesItself(period, reflection.data, mashy)) void write(period);
+  if (reflection.data && writesItself(period, reflection.data, mashy)) void write(period, true);
 });
 function refresh(): void {
   void (runtimeMissing ? facts.refetch() : reflection.refetch());
@@ -70,7 +70,7 @@ function refresh(): void {
       refused = "";
       period = next;
     }}
-    onwrite={() => void write(period)}
+    onwrite={() => void write(period, false)}
     onrefresh={refresh}
   />
   {#if runtimeMissing}<QueryError title="Could not count this month" query={facts} />{/if}

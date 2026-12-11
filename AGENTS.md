@@ -371,7 +371,11 @@ checks the draft and allows one correction turn naming the failing fields,
 and saves nothing that still fails. Never give it a tool that writes,
 runs commands, reads files or reaches the network, and do not adopt an agent
 framework for it. The key stays server-side; lookups pass through output
-masking; requests are bounded, single-attempt and never retried. Treat model
+masking; requests are bounded, single-attempt and never retried. The one
+exception is a monthly reflection the page started writing by itself: when
+Mashy's reply after its one correction is still not a reflection draft at all,
+it gets one fresh conversation, reusing friction already scored; a writing the
+reader asked for, and decision-service scoring, are never retried. Treat model
 output as untrusted text and render it through the sanitizer. Mash still never
 downloads or runs a model itself.
 Service checks must not migrate databases. Keep process liveness, schema

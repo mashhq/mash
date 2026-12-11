@@ -188,7 +188,9 @@ other output. Choose a service you trust with your history. Writing a month send
 its measured facts, chat titles and first prompts, a bounded sample of its
 messages and what up to ten lookups read. Each question, and each month
 written, makes a few requests, which that service bills to your key; a failed
-request is never retried.
+request is never retried. A month the page starts writing by itself may be
+written once more when Mashy's reply is not a reflection at all; see
+[Insights](insights.md).
 
 ## Friction decisions
 

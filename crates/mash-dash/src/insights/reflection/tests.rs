@@ -1,7 +1,7 @@
 //! Mashy writing a month against a made-up service: the history service and
 //! Insights runtime answer with the made-up November of
 //! `insights/tests/test_reflection.py`, and a fake model writes about it.
-use super::{Period, generate, model, writing};
+use super::{Asked, Period, generate, reply, writing};
 use crate::{Dash, core};
 use axum::{Json, Router, routing::post};
 use serde_json::{Value, json};
@@ -25,6 +25,11 @@ enum Mode {
     Fails,
     /// The model answers with something that is not a reflection, every time.
     Rambles,
+    /// The model's draft and its correction are not reflections; after
+    /// that, it writes.
+    RamblesThenWrites,
+    /// As `Scores`, but the model answers as in `Rambles`.
+    ScoresThenRambles,
     /// Mash's checks turn the first draft down, and accept the correction.
     MisquotesOnce,
     /// Mash's checks turn every draft down.
@@ -207,7 +212,8 @@ fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Vec<Value>>>) -> 
                         axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                         Json(json!({"error": "fixture failure"})),
                     ),
-                    Mode::Rambles => (
+                    Mode::RamblesThenWrites if call >= 2 => written(),
+                    Mode::Rambles | Mode::RamblesThenWrites | Mode::ScoresThenRambles => (
                         axum::http::StatusCode::OK,
                         completion("What a month you had!"),
                     ),
@@ -269,7 +275,7 @@ fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
             seen.lock().unwrap().push(request);
             if operation == "reflection_prompts" {
                 let (prompts, candidates) = match mode {
-                    Mode::Scores => (2, candidates()),
+                    Mode::Scores | Mode::ScoresThenRambles => (2, candidates()),
                     Mode::ScoresLost => (0, json!([])),
                     _ => (5, json!([])),
                 };
@@ -296,7 +302,11 @@ fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
                 }
             }
             let pushback = seen.lock().unwrap().last().unwrap()["pushback"].clone();
-            if matches!(mode, Mode::Scores | Mode::TooManyPrompts) && scored {
+            if matches!(
+                mode,
+                Mode::Scores | Mode::ScoresThenRambles | Mode::TooManyPrompts
+            ) && scored
+            {
                 let friction = if pushback["skipped"].is_null() {
                     let mut friction = answer["result"]["context"]["friction"].clone();
                     friction["scorer"] = pushback["scorer"].clone();
@@ -359,9 +369,17 @@ async fn fixture(mode: Mode, enabled: bool) -> Fixture {
     .unwrap();
     if matches!(
         mode,
-        Mode::Judged | Mode::TooManyPrompts | Mode::Scores | Mode::ScoresLost
+        Mode::Judged
+            | Mode::TooManyPrompts
+            | Mode::Scores
+            | Mode::ScoresThenRambles
+            | Mode::ScoresLost
     ) {
-        let bound = if matches!(mode, Mode::Scores) { 100 } else { 1 };
+        let bound = if matches!(mode, Mode::Scores | Mode::ScoresThenRambles) {
+            100
+        } else {
+            1
+        };
         let table = format!(
             "\n[decisions]\nservice = 'typesafe'\nmodel = 'jev-latest'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmax_prompts_per_month = {bound}\n"
         );
@@ -416,7 +434,9 @@ fn saves(fixture: &Fixture) -> usize {
 #[tokio::test]
 async fn writing_asks_the_reflection_model_and_saves_the_writeup_as_mashys() {
     let fixture = fixture(Mode::Writes, true).await;
-    let reflection = generate(&fixture.state, november()).await.unwrap();
+    let reflection = generate(&fixture.state, november(), Asked::ByReader)
+        .await
+        .unwrap();
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
     assert!(reflection.writeup.is_some());
     let asked = fixture.asked.lock().unwrap()[0].clone();
@@ -479,7 +499,9 @@ async fn writing_asks_the_reflection_model_and_saves_the_writeup_as_mashys() {
 #[tokio::test]
 async fn lookups_stop_at_ten_and_then_the_model_must_write() {
     let fixture = fixture(Mode::Looks, true).await;
-    generate(&fixture.state, november()).await.unwrap();
+    generate(&fixture.state, november(), Asked::ByReader)
+        .await
+        .unwrap();
     let asked = fixture.asked.lock().unwrap();
     let last = asked.last().unwrap();
     assert_eq!(last["tool_choice"], "none");
@@ -502,7 +524,9 @@ async fn lookups_stop_at_ten_and_then_the_model_must_write() {
 #[tokio::test]
 async fn a_rejected_draft_gets_one_correction_naming_every_field() {
     let fixture = fixture(Mode::MisquotesOnce, true).await;
-    let reflection = generate(&fixture.state, november()).await.unwrap();
+    let reflection = generate(&fixture.state, november(), Asked::ByReader)
+        .await
+        .unwrap();
     assert!(reflection.writeup.is_some());
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
     let asked = fixture.asked.lock().unwrap();
@@ -517,7 +541,9 @@ async fn a_rejected_draft_gets_one_correction_naming_every_field() {
 #[tokio::test]
 async fn a_draft_rejected_twice_is_not_saved_or_retried() {
     let fixture = fixture(Mode::Misquotes, true).await;
-    let error = generate(&fixture.state, november()).await.unwrap_err();
+    let error = generate(&fixture.state, november(), Asked::ByReader)
+        .await
+        .unwrap_err();
     assert!(
         error
             .error
@@ -528,7 +554,11 @@ async fn a_draft_rejected_twice_is_not_saved_or_retried() {
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
     assert_eq!(saves(&fixture), 2);
     let fixture = self::fixture(Mode::Rambles, true).await;
-    assert!(generate(&fixture.state, november()).await.is_err());
+    assert!(
+        generate(&fixture.state, november(), Asked::ByReader)
+            .await
+            .is_err()
+    );
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
     assert_eq!(saves(&fixture), 0);
 }
@@ -536,7 +566,9 @@ async fn a_draft_rejected_twice_is_not_saved_or_retried() {
 #[tokio::test]
 async fn topics_leaving_chats_out_get_one_correction_naming_them() {
     let fixture = fixture(Mode::LeavesChatsOutOnce, true).await;
-    let reflection = generate(&fixture.state, november()).await.unwrap();
+    let reflection = generate(&fixture.state, november(), Asked::ByReader)
+        .await
+        .unwrap();
     assert!(reflection.writeup.is_some());
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
     // Turned down by Mash before anything was sent to be saved.
@@ -563,7 +595,9 @@ async fn topics_leaving_chats_out_get_one_correction_naming_them() {
 #[tokio::test]
 async fn topics_leaving_chats_out_twice_are_not_saved() {
     let fixture = fixture(Mode::LeavesChatsOut, true).await;
-    let error = generate(&fixture.state, november()).await.unwrap_err();
+    let error = generate(&fixture.state, november(), Asked::ByReader)
+        .await
+        .unwrap_err();
     let message = &error.error.message;
     assert!(
         message.starts_with("Mashy's reflection did not pass Mash's checks after one correction")
@@ -579,7 +613,7 @@ fn assignments_name_only_numbered_chats_and_written_topics() {
     let with = |assignments: Value| {
         let mut reply = draft();
         reply["assignments"] = assignments;
-        model::read(&reply.to_string()).unwrap().into_writeup(
+        reply::read(&reply.to_string()).unwrap().into_writeup(
             &context,
             "fixture/model",
             "2026-12-02T10:00:00Z",
@@ -614,7 +648,7 @@ fn assignments_name_only_numbered_chats_and_written_topics() {
     );
     let mut copied = draft();
     copied["topics"][0]["chats"] = json!([]);
-    assert!(model::read(&copied.to_string()).is_err());
+    assert!(reply::read(&copied.to_string()).is_err());
 }
 
 #[tokio::test]
@@ -625,7 +659,9 @@ async fn a_failed_cut_off_or_unpaid_request_is_named_and_not_retried() {
         (Mode::NoCredits, "needs more credits"),
     ] {
         let fixture = fixture(mode, true).await;
-        let error = generate(&fixture.state, november()).await.unwrap_err();
+        let error = generate(&fixture.state, november(), Asked::ByReader)
+            .await
+            .unwrap_err();
         assert!(
             error.error.message.contains(words),
             "{}",
@@ -655,7 +691,9 @@ fn operations(fixture: &Fixture) -> Vec<(String, bool)> {
 #[tokio::test]
 async fn without_decisions_no_prompts_are_read_or_scored() {
     let fixture = fixture(Mode::Writes, true).await;
-    let reflection = generate(&fixture.state, november()).await.unwrap();
+    let reflection = generate(&fixture.state, november(), Asked::ByReader)
+        .await
+        .unwrap();
     assert!(reflection.writeup.is_some());
     assert!(
         operations(&fixture)
@@ -671,7 +709,9 @@ async fn without_decisions_no_prompts_are_read_or_scored() {
 #[tokio::test]
 async fn facts_already_scored_by_this_scorer_are_not_scored_again() {
     let fixture = fixture(Mode::Judged, true).await;
-    generate(&fixture.state, november()).await.unwrap();
+    generate(&fixture.state, november(), Asked::ByReader)
+        .await
+        .unwrap();
     assert!(
         operations(&fixture)
             .iter()
@@ -683,7 +723,9 @@ async fn facts_already_scored_by_this_scorer_are_not_scored_again() {
 #[tokio::test]
 async fn a_month_over_the_bound_is_written_unscored_and_sends_nothing() {
     let fixture = fixture(Mode::TooManyPrompts, true).await;
-    generate(&fixture.state, november()).await.unwrap();
+    generate(&fixture.state, november(), Asked::ByReader)
+        .await
+        .unwrap();
     let runtime = fixture.runtime.lock().unwrap().clone();
     let asked: Vec<_> = runtime
         .iter()
@@ -703,7 +745,7 @@ async fn a_month_over_the_bound_is_written_unscored_and_sends_nothing() {
 #[tokio::test]
 async fn writing_needs_mashy_on_and_asks_nothing_otherwise() {
     let fixture = fixture(Mode::Writes, false).await;
-    let error = writing::start(fixture.state.clone(), november())
+    let error = writing::start(fixture.state.clone(), november(), Asked::ByReader)
         .await
         .unwrap_err();
     assert!(error.error.message.contains("Enable Mashy"));
@@ -729,20 +771,22 @@ async fn a_month_is_written_once_at_a_time_and_its_failure_is_kept() {
     let fixture = fixture(Mode::WritesSlowly, true).await;
     let state = fixture.state.clone();
     let (first, second) = tokio::join!(
-        writing::start(state.clone(), november()),
-        writing::start(state.clone(), november()),
+        writing::start(state.clone(), november(), Asked::ByReader),
+        writing::start(state.clone(), november(), Asked::ByReader),
     );
     assert!(matches!(first.unwrap(), writing::Writing::Writing { .. }));
     assert!(matches!(second.unwrap(), writing::Writing::Writing { .. }));
     assert_eq!(ended(&fixture).await, None);
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
     // Written: asking again finds it current and does not ask the model.
-    writing::start(state, november()).await.unwrap();
+    writing::start(state, november(), Asked::ByReader)
+        .await
+        .unwrap();
     assert_eq!(ended(&fixture).await, None);
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
 
     let failing = self::fixture(Mode::Fails, true).await;
-    writing::start(failing.state.clone(), november())
+    writing::start(failing.state.clone(), november(), Asked::ByReader)
         .await
         .unwrap();
     let Some(writing::Writing::Failed { reason, .. }) = ended(&failing).await else {
@@ -751,7 +795,7 @@ async fn a_month_is_written_once_at_a_time_and_its_failure_is_kept() {
     assert!(reason.contains("refused the request"));
     // Kept until the reader asks again, which is one new attempt.
     assert_eq!(failing.model_calls.load(Ordering::SeqCst), 1);
-    writing::start(failing.state.clone(), november())
+    writing::start(failing.state.clone(), november(), Asked::ByReader)
         .await
         .unwrap();
     assert!(ended(&failing).await.is_some());
@@ -772,24 +816,139 @@ async fn a_period_that_is_not_one_is_refused_before_anything_runs() {
             end: end.into(),
             tz: tz.into(),
         };
-        assert!(writing::start(fixture.state.clone(), period).await.is_err());
+        assert!(
+            writing::start(fixture.state.clone(), period, Asked::ByReader)
+                .await
+                .is_err()
+        );
     }
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 0);
 }
 
 #[test]
 fn a_reply_is_read_only_as_a_reflection_draft() {
-    assert!(model::read(&draft().to_string()).is_ok());
+    assert!(reply::read(&draft().to_string()).is_ok());
     for reply in [
         "not JSON".to_owned(),
         "{}".to_owned(),
         json!({"headline": "Only a headline"}).to_string(),
     ] {
-        assert!(model::read(&reply).is_err());
+        assert!(reply::read(&reply).is_err());
     }
+    // Inside the sections every field is the saved writeup's: an extra one is
+    // refused, and the correction names where it is.
     let mut extra = draft();
     extra["topics"][0]["mood"] = json!("great");
-    assert!(model::read(&extra.to_string()).is_err());
+    let problem = unread(&extra.to_string());
+    assert!(
+        problem.starts_with("topics[0].mood: unknown field `mood`"),
+        "{}",
+        problem
+    );
+    // A missing field and a wrong type are named the same way, without the
+    // reply's own words.
+    let mut missing = draft();
+    missing.as_object_mut().unwrap().remove("frictions");
+    assert_eq!(
+        unread(&missing.to_string()),
+        "reply: missing field `frictions`"
+    );
+    let mut wrong = draft();
+    wrong["observations"] = json!("private words");
+    let problem = unread(&wrong.to_string());
+    assert_eq!(
+        problem,
+        "observations: invalid type: a string, expected a sequence"
+    );
+    assert_eq!(
+        unread(""),
+        "reply: was empty; return the reflection as one JSON object."
+    );
+}
+
+#[test]
+fn a_draft_is_read_inside_a_fence_or_words_and_beside_unknown_top_level_keys() {
+    let body = draft().to_string();
+    for reply in [
+        format!("```json\n{body}\n```"),
+        format!("```\n{body}\n```"),
+        format!("Here is the reflection:\n```json\n{body}\n```\nI hope it helps."),
+        format!("Here is the reflection: {body}"),
+        format!("{body}\n"),
+    ] {
+        assert!(reply::read(&reply).is_ok(), "{reply}");
+    }
+    let mut extra = draft();
+    extra["notes"] = json!("written carefully");
+    extra["format_version"] = json!(2);
+    assert!(reply::read(&extra.to_string()).is_ok());
+    // Two objects are not one draft.
+    assert!(reply::read(&format!("{body} {body}")).is_err());
+}
+
+#[tokio::test]
+async fn an_automatic_writing_gets_one_fresh_conversation_after_a_reply_that_is_no_draft() {
+    // Asked for by the page, a draft and its correction that are not
+    // reflections get one fresh conversation, which writes.
+    let fixture = fixture(Mode::RamblesThenWrites, true).await;
+    let reflection = generate(&fixture.state, november(), Asked::Automatically)
+        .await
+        .unwrap();
+    assert!(reflection.writeup.is_some());
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 3);
+    // The fresh conversation starts over: the instructions and the context.
+    assert_eq!(
+        fixture.asked.lock().unwrap()[2]["messages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    // Only one: a second failure ends the writing.
+    let fixture = self::fixture(Mode::Rambles, true).await;
+    let error = generate(&fixture.state, november(), Asked::Automatically)
+        .await
+        .unwrap_err();
+    assert!(error.error.message.contains("reply: holds no JSON object"));
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 4);
+    assert_eq!(saves(&fixture), 0);
+    // Asked for by the reader, it is never retried.
+    let fixture = self::fixture(Mode::RamblesThenWrites, true).await;
+    assert!(
+        generate(&fixture.state, november(), Asked::ByReader)
+            .await
+            .is_err()
+    );
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
+    // Nor is a draft that read but failed Mash's checks.
+    let fixture = self::fixture(Mode::Misquotes, true).await;
+    assert!(
+        generate(&fixture.state, november(), Asked::Automatically)
+            .await
+            .is_err()
+    );
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn a_fresh_conversation_never_scores_friction_again() {
+    let fixture = fixture(Mode::ScoresThenRambles, true).await;
+    let endpoint = format!("http://{}/v1/systemone", fixture.address);
+    let written = super::decisions::TEST_ENDPOINT
+        .scope(
+            endpoint,
+            generate(&fixture.state, november(), Asked::Automatically),
+        )
+        .await;
+    assert!(written.is_err());
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 4);
+    let operations = operations(&fixture);
+    let prompts = operations
+        .iter()
+        .filter(|(operation, _)| operation == "reflection_prompts")
+        .count();
+    let scored = operations.iter().filter(|(_, scored)| *scored).count();
+    assert_eq!((prompts, scored), (1, 1));
 }
 
 #[tokio::test]
@@ -965,7 +1124,10 @@ async fn scored_friction_reaches_mashy_the_saved_writeup_and_later_reads() {
     let fixture = fixture(Mode::Scores, true).await;
     let endpoint = format!("http://{}/v1/systemone", fixture.address);
     let reflection = super::decisions::TEST_ENDPOINT
-        .scope(endpoint, generate(&fixture.state, november()))
+        .scope(
+            endpoint,
+            generate(&fixture.state, november(), Asked::ByReader),
+        )
         .await
         .unwrap();
     let judge = super::scoring::scorer(&judging());
@@ -1002,7 +1164,7 @@ async fn scored_friction_reaches_mashy_the_saved_writeup_and_later_reads() {
 #[tokio::test]
 async fn scores_the_runtime_did_not_keep_fail_the_writing_with_its_reason() {
     let fixture = fixture(Mode::ScoresLost, true).await;
-    writing::start(fixture.state.clone(), november())
+    writing::start(fixture.state.clone(), november(), Asked::ByReader)
         .await
         .unwrap();
     let Some(writing::Writing::Failed { reason, .. }) = ended(&fixture).await else {
@@ -1011,4 +1173,12 @@ async fn scores_the_runtime_did_not_keep_fail_the_writing_with_its_reason() {
     assert!(reason.contains("did not keep the decision service's friction scores"));
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 0);
     assert_eq!(saves(&fixture), 0);
+}
+
+/// What is wrong with a reply that is not a draft.
+fn unread(reply: &str) -> String {
+    match reply::read(reply) {
+        Ok(_) => panic!("the reply was read as a draft"),
+        Err(unread) => unread.problem,
+    }
 }

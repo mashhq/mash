@@ -4,8 +4,11 @@
 //! Mash is the only writer. Writing mirrors the interpretation path: Mashy
 //! must be on, the key stays here, and the configured service gets the
 //! measured context, at most ten read-only lookups (`conversation`) and one
-//! correction; nothing is retried beyond that, and one month is written once
-//! at a time (`writing`). The reply is untrusted: Mash fills in what the
+//! correction, and one month is written once at a time (`writing`). Nothing
+//! is retried beyond that, with one exception: when the page asked by itself
+//! and the reply after the correction was still not a draft at all, Mashy
+//! gets one fresh conversation (see [`Asked`]). Friction is never scored
+//! again for it, and a writing the reader asked for is never retried. The reply is untrusted: Mash fills in what the
 //! writeup claims about itself (period, revision, author) and saves it
 //! through the Insights runtime's checks, which reject any citation the
 //! period lacks. Writing is a derived cache of the reader's own history, not
@@ -15,6 +18,7 @@ mod areas;
 mod conversation;
 mod decisions;
 mod model;
+mod reply;
 mod scoring;
 #[cfg(test)]
 mod tests;
@@ -70,7 +74,7 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
                 generate_route,
                 changes::<writing::Writing>(
                     "/api/insights/reflection/generate",
-                    "Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction, never retried. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on.",
+                    "Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction. It is not retried, except that a writing the page asked for by itself (automatic) whose reply after the correction was still not a reflection draft gets one fresh conversation, without scoring friction again. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on.",
                 ),
             ),
         )
@@ -87,6 +91,35 @@ struct Period {
     end: String,
     /// The IANA time zone local days and hours are counted in.
     tz: String,
+}
+
+/// A request to write a period's reflection.
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "ReflectionWriteRequest")]
+struct WriteRequest {
+    /// Inclusive start, RFC 3339 with an offset.
+    start: String,
+    /// Exclusive end, RFC 3339 with an offset.
+    end: String,
+    /// The IANA time zone local days and hours are counted in.
+    tz: String,
+    /// The page asked by itself, on opening a month with nothing written,
+    /// rather than the reader asking.
+    #[serde(default)]
+    automatic: bool,
+}
+
+/// Who asked for a month to be written, which decides whether a reply that
+/// was not a draft at all gets one fresh conversation.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Asked {
+    /// The page, on opening a month with nothing written: one fresh
+    /// conversation after a reply that was not a draft, since the reader did
+    /// not choose to spend the first one.
+    Automatically,
+    /// The reader: never retried.
+    ByReader,
 }
 
 /// The reflection, with how its writing stands.
@@ -134,12 +167,22 @@ async fn home_time_zone(State(state): State<Arc<Dash>>) -> Response {
 
 async fn generate_route(
     State(state): State<Arc<Dash>>,
-    input: Result<Json<Period>, JsonRejection>,
+    input: Result<Json<WriteRequest>, JsonRejection>,
 ) -> Response {
-    let Ok(Json(period)) = input else {
+    let Ok(Json(request)) = input else {
         return crate::json_result(Err(AppError::usage(NEEDS_PERIOD)));
     };
-    match writing::start(state, period).await {
+    let period = Period {
+        start: request.start,
+        end: request.end,
+        tz: request.tz,
+    };
+    let asked = if request.automatic {
+        Asked::Automatically
+    } else {
+        Asked::ByReader
+    };
+    match writing::start(state, period, asked).await {
         Ok(writing) => Json(writing).into_response(),
         Err(error) => crate::json_result(Err(error)),
     }
@@ -174,11 +217,15 @@ async fn read(state: &Dash, period: Period) -> Result<reflection::Reflection, Ap
 
 /// Read the month and, unless it is already written or has no chats, have
 /// Mashy write it.
-async fn generate(state: &Dash, period: Period) -> Result<reflection::Reflection, AppError> {
+async fn generate(
+    state: &Dash,
+    period: Period,
+    asked: Asked,
+) -> Result<reflection::Reflection, AppError> {
     let key = writing::key(&period)?;
     let offset = zone_offset(&period, key.0);
     let (configuration, assistant, token) = super::interpret::assistant(state).await?;
-    let asked = reflection::Period {
+    let month = reflection::Period {
         start: period.start.clone(),
         end: period.end.clone(),
         time_zone: period.tz.clone(),
@@ -194,7 +241,7 @@ async fn generate(state: &Dash, period: Period) -> Result<reflection::Reflection
     }
     // Friction is counted only when a month is written, never on a page view.
     if let Some(decisions) = &configuration.decisions {
-        current = decisions::judge(state, asked, decisions, current).await?;
+        current = decisions::judge(state, month, decisions, current).await?;
     }
     // Wait for a free turn with the model rather than fail: the page asks
     // without the reader clicking, and the questions ahead are bounded.
@@ -211,9 +258,25 @@ async fn generate(state: &Dash, period: Period) -> Result<reflection::Reflection
         state,
         assistant: &assistant,
         token: &token,
-        lookups: Lookups::new(key.0, key.1, offset, node),
+        lookups: Lookups::new(key.0, key.1, offset, node.clone()),
     };
-    conversation::write(&mut writer, &current.context, &writing::now()).await
+    // The friction counted above is reused as it is: a fresh conversation
+    // asks the model again and never the decision service.
+    let unwritten = match conversation::write(&mut writer, &current.context, &writing::now()).await
+    {
+        Ok(reflection) => return Ok(reflection),
+        Err(unwritten) => unwritten,
+    };
+    if !(unwritten.unreadable && asked == Asked::Automatically) {
+        return Err(unwritten.error);
+    }
+    tracing::info!(
+        "Mashy's reflection reply was not a draft; writing once more in a fresh conversation"
+    );
+    writer.lookups = Lookups::new(key.0, key.1, offset, node);
+    conversation::write(&mut writer, &current.context, &writing::now())
+        .await
+        .map_err(|unwritten| unwritten.error)
 }
 
 /// How far the month's time zone is ahead of UTC at its start, in minutes,
