@@ -25,14 +25,17 @@ test("the site is dark on a light system, with no theme menu anywhere", async ({
   await context.close();
 });
 
-test("a light theme stored by an earlier version of the site is ignored", async ({ browser }) => {
+test("a light theme stored by an earlier version of the site is ignored", async ({
+  browser,
+  baseURL,
+}) => {
   const context = await browser.newContext({
     colorScheme: "light",
     storageState: {
       cookies: [],
       origins: [
         {
-          origin: "http://127.0.0.1:8793",
+          origin: new URL(baseURL ?? "").origin,
           localStorage: [{ name: "starlight-theme", value: "light" }],
         },
       ],

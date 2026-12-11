@@ -230,7 +230,7 @@ test("the mobile menu still works after navigation", async ({ page }) => {
 test("direct links remain usable without JavaScript", async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.goto("http://127.0.0.1:8793/installation/");
+  await page.goto("/installation/");
   await expect(page.locator("h1")).toHaveText("Install Mash");
   const sidebar = page.locator("nav.sidebar");
   await sidebar.locator('a[href="/synchronization/"]').click();
