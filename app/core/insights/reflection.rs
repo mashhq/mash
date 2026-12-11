@@ -18,8 +18,8 @@ mod writeup;
 use super::{analysis, runtime, types::ProcessRequest};
 use crate::{AppError, analytics, config::ResolvedConfig};
 pub use memory::{
-    ChangedMind, CitedMessage, CitedRecord, EndedRecord, MemoryFacts, MemoryKind, MemoryLink,
-    MemoryRow, MemoryRows, RecordEvidence, SettledProject,
+    ChangedMind, CitedMessage, CitedRecord, EndedRecord, LeanedOn, MemoryFacts, MemoryKind,
+    MemoryLink, MemoryRead, MemoryRow, MemoryRows, RecordEvidence, SettledProject,
 };
 use std::collections::BTreeMap;
 pub use types::*;

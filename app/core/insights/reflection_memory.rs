@@ -49,11 +49,24 @@ pub struct MemoryLink {
     pub linked_at: i64,
 }
 
+/// A record agents asked for in the period, with how often and by whom.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MemoryRead {
+    pub record: MemoryRow,
+    pub asked: i64,
+    /// The asking agents' names, as the usage log has them.
+    pub agents: Vec<String>,
+}
+
 /// What the service read of the period's memory, sent with the reflection.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct MemoryRows {
     pub records: Vec<MemoryRow>,
     pub links: Vec<MemoryLink>,
+    /// The records asked for most in the period, most first; absent when the
+    /// service has no read signal to count them from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reads: Option<Vec<MemoryRead>>,
 }
 
 /// The period's memory on the selected machines, or nothing when the service
@@ -73,17 +86,28 @@ pub(super) async fn read(
     .await?;
     let links = rows(
         configuration,
-        nodes,
+        nodes.clone(),
         period,
         analytics::REFLECTION_MEMORY_LINKS,
     )
     .await?;
+    // A service from before the read signal refuses the view: the rest of
+    // the period's memory is still read.
+    let reads = rows(
+        configuration,
+        nodes,
+        period,
+        analytics::REFLECTION_MEMORY_READS,
+    )
+    .await
+    .and_then(|rows| rows.iter().map(|row| asked(row)).collect());
     Some(MemoryRows {
         records: records
             .iter()
             .map(|row| record(row))
             .collect::<Option<_>>()?,
         links: links.iter().map(|row| link(row)).collect::<Option<_>>()?,
+        reads,
     })
 }
 
@@ -175,6 +199,16 @@ fn link(row: &[analytics::Scalar]) -> Option<MemoryLink> {
     })
 }
 
+fn asked(row: &[analytics::Scalar]) -> Option<MemoryRead> {
+    Some(MemoryRead {
+        record: record(row)?,
+        asked: integer(row.get(15))?,
+        agents: text(row.get(16)).map_or_else(Vec::new, |agents| {
+            agents.lines().map(str::to_owned).collect()
+        }),
+    })
+}
+
 /// Memory saved and changed in the period; every item cites its record.
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -191,6 +225,19 @@ pub struct MemoryFacts {
     /// Records withdrawn in the period, newest first, of `endings` in all.
     pub ended: Vec<EndedRecord>,
     pub endings: u64,
+    /// The records agents asked for most in the period, most first, at most
+    /// three; null when the service's usage log could not be read.
+    #[serde(default)]
+    pub leaned_on: Option<Vec<LeanedOn>>,
+}
+
+/// A record agents asked for in the period: how often, and which agents.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LeanedOn {
+    pub record: CitedRecord,
+    pub asked: u64,
+    pub agents: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -297,6 +344,16 @@ mod tests {
         ];
         assert_eq!(link(&linked).unwrap().target_id, "old");
         assert_eq!(link(&linked[..3]), None);
+        // An asked record is a record's row, then its count and its agents.
+        let mut read = row();
+        read.extend([Integer(14), Text("claude-code\ncodex".into())]);
+        let leaned = asked(&read).unwrap();
+        assert_eq!((leaned.record.id.as_str(), leaned.asked), ("record", 14));
+        assert_eq!(leaned.agents, ["claude-code", "codex"]);
+        // A read that names no agent still counts.
+        read[16] = Null;
+        assert_eq!(asked(&read).unwrap().agents, Vec::<String>::new());
+        assert_eq!(asked(&row()), None);
     }
 
     #[test]
@@ -307,6 +364,7 @@ mod tests {
                 ..record(&row()).unwrap()
             }],
             links: Vec::new(),
+            reads: None,
         };
         assert_eq!(term(None), "-");
         assert_eq!(term(Some(&rows(2))), term(Some(&rows(2))));
@@ -314,7 +372,14 @@ mod tests {
         let empty = MemoryRows {
             records: Vec::new(),
             links: Vec::new(),
+            reads: None,
         };
+        // What agents asked for is part of what the facts read.
+        let asked = MemoryRows {
+            reads: Some(Vec::new()),
+            ..empty.clone()
+        };
+        assert_ne!(term(Some(&asked)), term(Some(&empty)));
         assert_ne!(term(Some(&empty)), "-");
         assert_eq!(term(Some(&empty)).len(), 32);
     }
@@ -336,8 +401,10 @@ mod tests {
             "changes": 1,
             "ended": [{"record": cited, "ended_at": "2026-11-25T09:00:00-05:00"}],
             "endings": 1,
+            "leaned_on": [{"record": cited, "asked": 14, "agents": ["claude-code"]}],
         }))
         .unwrap();
+        assert_eq!(facts.leaned_on.as_ref().unwrap()[0].asked, 14);
         assert_eq!(facts.settled[0].example.record_id, "record");
         assert_eq!(
             facts.changed_mind[0].was.evidence.as_ref().unwrap().quote,

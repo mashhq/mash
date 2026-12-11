@@ -74,5 +74,12 @@ pub const REFLECTION_MEMORY: &str = include_str!("analytics/reflection_memory.sq
 /// The supersessions made in the period, read like [`REFLECTION_MEMORY`].
 pub const REFLECTION_MEMORY_LINKS: &str = include_str!("analytics/reflection_memory_links.sql");
 
+/// The ten records agents asked for most in the period, most first, each as
+/// [`REFLECTION_MEMORY`] reads a record, then how often it was asked for and
+/// the asking agents' names, one a line. From the usage log, so only as far
+/// back as it reaches; the hook's showings and the dashboard's reads are not
+/// asked reads.
+pub const REFLECTION_MEMORY_READS: &str = include_str!("analytics/reflection_memory_reads.sql");
+
 const SCOPE: &str = include_str!("analytics/scope.sql");
 const TOOLS: &str = include_str!("analytics/tools.sql");

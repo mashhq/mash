@@ -8,6 +8,14 @@ still holds. Nothing here reads the service. The facts count records by
 project and show a bounded number of them, each citing its record and that
 message, so the page can open both.
 
+The rows may also carry the records agents asked Mash for most in the period
+(``reads``), which the service counts from its usage log: a record counts
+each time an agent or a command recalled, listed or looked it up, not when
+Mash's plugin showed it unasked. The facts show the first few as
+``leaned_on``. They are a reading of the log as it stood, so they are left
+out of the rows' fingerprint and of the records a writeup is kept with: a
+month does not go stale because an agent asked for something.
+
 A period the service could not read memory for (a service from before the
 memory views, or more rows than the bound) carries no rows, and its facts'
 ``memory`` is null: unknown, not "nothing was saved".
@@ -32,6 +40,8 @@ MAX_MEMORY_ROWS = 2_000
 MAX_SETTLED_PROJECTS = 8
 MAX_CHANGES = 5
 MAX_ENDED = 5
+MAX_LEANED_ON = 3
+MAX_READ_ROWS = 100
 MAX_STATEMENT_CHARACTERS = 280
 MAX_QUOTE_CHARACTERS = 400
 
@@ -75,12 +85,26 @@ class MemoryLink(Record):
     linked_at: int
 
 
+class MemoryRead(Record):
+    """A record agents asked for in the period, with how often and by whom."""
+
+    record: MemoryRow
+    asked: Annotated[int, Field(ge=1)]
+    agents: Annotated[list[Name], Field(max_length=64)]
+
+
 class MemoryRows(Record):
     records: Annotated[list[MemoryRow], Field(max_length=MAX_MEMORY_ROWS)]
     links: Annotated[list[MemoryLink], Field(max_length=MAX_MEMORY_ROWS)]
+    # The records asked for most in the period; null when the service has no
+    # read signal to count them from.
+    reads: Annotated[list[MemoryRead], Field(max_length=MAX_READ_ROWS)] | None = None
 
     def fingerprint(self) -> str:
-        """Changes when anything the period's memory facts read changes."""
+        """Changes when the memory the period saved or changed does.
+
+        Reads are not part of it: they move whenever an agent asks.
+        """
         rows = sorted(
             (row.model_dump(mode="json") for row in self.records),
             key=lambda row: (row["source_id"], row["id"]),
@@ -151,6 +175,14 @@ class EndedRecord(Record):
     ended_at: str
 
 
+class LeanedOn(Record):
+    """A record agents asked for in the period: how often, and which agents."""
+
+    record: CitedRecord
+    asked: int
+    agents: list[str]
+
+
 class MemoryFacts(Record):
     """Memory saved and changed in the period; every item cites its record."""
 
@@ -163,6 +195,9 @@ class MemoryFacts(Record):
     changes: int
     ended: list[EndedRecord]
     endings: int
+    # The records agents asked for most in the period, most first; null when
+    # the service sent no reads, empty when the log has none for the period.
+    leaned_on: list[LeanedOn] | None = None
 
 
 def project_name(value: str | None) -> str | None:
@@ -264,6 +299,19 @@ def facts(rows: MemoryRows | None, period: Period) -> MemoryFacts | None:
             for row in ended[:MAX_ENDED]
         ],
         endings=len(ended),
+        leaned_on=None
+        if rows.reads is None
+        else [
+            LeanedOn(
+                record=cited(read.record),
+                asked=read.asked,
+                agents=sorted(set(read.agents)),
+            )
+            for read in sorted(
+                rows.reads,
+                key=lambda read: (-read.asked, read.record.source_id, read.record.id),
+            )[:MAX_LEANED_ON]
+        ],
     )
 
 

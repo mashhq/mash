@@ -36,10 +36,24 @@ def row(name: str, saved: int, **fields) -> dict:
     } | fields
 
 
-def rows(*records: dict, links: list[dict] | None = None) -> MemoryRows:
+def rows(
+    *records: dict,
+    links: list[dict] | None = None,
+    reads: list[dict] | None = None,
+) -> MemoryRows:
     return MemoryRows.model_validate(
-        {"records": list(records), "links": links or []}, strict=False
+        {"records": list(records), "links": links or []}
+        | ({} if reads is None else {"reads": reads}),
+        strict=False,
     )
+
+
+def asked(name: str, times: int, *agents: str, **fields) -> dict:
+    return {
+        "record": row(name, OCTOBER, **fields),
+        "asked": times,
+        "agents": list(agents),
+    }
 
 
 def settled() -> MemoryRows:
@@ -111,6 +125,48 @@ def test_memory_is_unknown_without_rows_and_left_out_of_the_answer():
     assert "memory" not in execute(request, None).model_dump(mode="json")["context"]
     empty = facts_of(rows())
     assert empty is not None and empty.saved == 0 and empty.settled == []
+
+
+def test_leaned_on_shows_the_three_records_agents_asked_for_most():
+    memory = rows(
+        row("rounding", at(3, 17)),
+        reads=[
+            asked("pnpm", 5, "codex", "claude-code", "codex"),
+            asked("plan", 14, "claude-code"),
+            asked("tokens", 9, "codex-mcp-client", evidence=None),
+            asked("deploys", 3, "claude-code"),
+            asked("alpha", 5),
+        ],
+    )
+    facts = facts_of(memory)
+    assert facts is not None and facts.leaned_on is not None
+    assert [
+        (item.record.record_id, item.asked, item.agents) for item in facts.leaned_on
+    ] == [
+        ("plan", 14, ["claude-code"]),
+        ("tokens", 9, ["codex-mcp-client"]),
+        # A tie keeps the same order every time: by the record's ID.
+        ("alpha", 5, []),
+    ]
+    # Each cites its record, saved before the period, and its message.
+    plan = facts.leaned_on[0].record
+    assert plan.statement == "Statement of plan."
+    assert plan.evidence is not None and plan.evidence.chat_id == "billing"
+    assert facts.leaned_on[1].record.evidence is None
+
+
+def test_leaned_on_is_unknown_without_reads_and_empty_when_nothing_was_asked():
+    unknown = facts_of(rows(row("rounding", at(3, 17))))
+    assert unknown is not None and unknown.leaned_on is None
+    quiet = facts_of(rows(reads=[]))
+    assert quiet is not None and quiet.leaned_on == []
+
+
+def test_reads_do_not_change_the_memory_fingerprint_or_the_records_kept():
+    plain = rows(row("rounding", at(3, 17)))
+    read = rows(row("rounding", at(3, 17)), reads=[asked("plan", 14, "codex")])
+    assert plain.fingerprint() == read.fingerprint()
+    assert read.names() == {("s-laptop", "rounding")}
 
 
 def test_a_long_statement_is_cut_and_marked():

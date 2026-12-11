@@ -238,6 +238,14 @@ async fn http_usage_log_names_the_machine_that_saved_a_recalled_record() {
     let reads = record.reads.unwrap();
     assert_eq!((reads.asked, reads.injected), (1, 0));
     assert!(reads.last_asked_at.is_some());
+    // The answer says the service keeps a log and since when it counts, so a
+    // record nobody read is told apart from a service with no log.
+    assert_eq!(reads.recording, Some(true));
+    assert!(
+        reads
+            .since
+            .is_some_and(|since| Some(since) <= reads.last_asked_at)
+    );
     let plain: Value = service.json("record", SECOND, &lookup).await;
     assert_eq!(plain.get("reads"), None);
 

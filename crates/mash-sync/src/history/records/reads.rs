@@ -50,11 +50,22 @@ pub(super) async fn attach(
     .bind(group)
     .bind(&nodes)
     .bind(&ids)
-    .fetch_all(connection)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(database)?;
+    // Counts are of what the log still holds: say since when.
+    let since: Option<i64> = sqlx::query_scalar(
+        "SELECT occurred_at FROM mash.usage_events WHERE group_id=$1 ORDER BY occurred_at LIMIT 1",
+    )
+    .bind(group)
+    .fetch_optional(connection)
     .await
     .map_err(database)?;
     for record in records.iter_mut() {
-        record.reads = Some(records::Reads::default());
+        record.reads = Some(records::Reads {
+            since,
+            ..records::Reads::default()
+        });
     }
     for (ordinal, asked, injected, last_asked_at, last_injected_at, agents) in rows {
         let Some(record) = usize::try_from(ordinal - 1)
@@ -69,6 +80,8 @@ pub(super) async fn attach(
             last_asked_at,
             last_injected_at,
             agents,
+            recording: None,
+            since,
         });
     }
     Ok(())

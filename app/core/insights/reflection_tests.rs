@@ -81,7 +81,9 @@ async fn query(State(mock): State<Mock>, Json(request): Json<Value>) -> axum::re
         ]);
         return Json(result_set(&columns, &json!([row]))).into_response();
     }
-    if request["sql"] == crate::analytics::REFLECTION_MEMORY_LINKS {
+    if request["sql"] == crate::analytics::REFLECTION_MEMORY_LINKS
+        || request["sql"] == crate::analytics::REFLECTION_MEMORY_READS
+    {
         return Json(result_set(&json!([]), &json!([]))).into_response();
     }
     if request["sql"] == crate::analytics::REFLECTION_MEMORY {

@@ -2898,6 +2898,13 @@ export interface components {
             sessions: number;
             top_repository?: string | null;
         };
+        /** @description A record agents asked for in the period: how often, and which agents. */
+        LeanedOn: {
+            agents: string[];
+            /** Format: uint64 */
+            asked: number;
+            record: components["schemas"]["CitedRecord"];
+        };
         /** @enum {string} */
         Lifecycle: "proposed" | "accepted" | "active" | "superseded" | "withdrawn";
         /** @enum {string} */
@@ -3055,6 +3062,12 @@ export interface components {
             /** Format: uint64 */
             endings: number;
             kind: components["schemas"]["MemoryKind"];
+            /**
+             * @description The records agents asked for most in the period, most first, at most
+             *     three; null when the service's usage log could not be read.
+             * @default null
+             */
+            leaned_on: components["schemas"]["LeanedOn"][] | null;
             /**
              * Format: uint64
              * @description Records first saved in the period, and how many of them still stand.
@@ -3774,7 +3787,8 @@ export interface components {
         ReadinessState: "missing" | "stale" | "ready" | "disabled";
         /**
          * @description Reads of one record by the group's machines. A record nobody read has
-         *     zero counts; a service that keeps no usage log answers the same.
+         *     zero counts, and so has every record on a service that keeps no usage
+         *     log: `recording` and `since` tell the two apart.
          */
         Reads: {
             /**
@@ -3807,6 +3821,18 @@ export interface components {
              * @default null
              */
             last_injected_at: number | null;
+            /**
+             * @description Whether the service keeps a usage log now (`[usage] record`). Absent
+             *     from a service that does not say.
+             */
+            recording?: boolean | null;
+            /**
+             * Format: int64
+             * @description The oldest read the log still holds for the group, in milliseconds
+             *     since the Unix epoch: the counts are of reads since then. Absent when
+             *     the log holds nothing.
+             */
+            since?: number | null;
         };
         /** @description Why an answer could not be given. */
         Reason: "failed" | "unreachable" | "refused" | "limited";
@@ -3914,6 +3940,11 @@ export interface components {
              * @default false
              */
             ranked: boolean;
+            /**
+             * @description Add each memory's `reads`: how often agents asked for it.
+             * @default false
+             */
+            reads: boolean;
             /** @default null */
             review: components["schemas"]["Review"] | null;
             /** @default null */
@@ -6457,6 +6488,8 @@ export interface operations {
                  *     saying where it `matched`; otherwise the phrase in the statement.
                  */
                 ranked?: boolean;
+                /** @description Add each memory's `reads`: how often agents asked for it. */
+                reads?: boolean;
                 review?: components["schemas"]["Review"];
                 state?: components["schemas"]["Lifecycle"];
             };

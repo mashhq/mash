@@ -22,7 +22,10 @@ pub(super) type Assignment = Vec<u64>;
 /// The context as the model reads it: each item of `chats[]`,
 /// `repeated_instructions[]` and `similar_instructions[]` numbered `n` from
 /// 1, in order, and the Mash plugin's skills as `mash_skills`, so suggestions
-/// do not propose what is already there. The saved context is not changed.
+/// do not propose what is already there. What agents asked memory for
+/// (`memory.leaned_on`) is left out: those records were saved in other
+/// months, so a writeup must not be written from them, and Mash shows them
+/// itself. The saved context is not changed.
 pub(super) fn numbered(context: &Context) -> Result<String, serde_json::Error> {
     let mut value = serde_json::to_value(context)?;
     for list in ["chats", "repeated_instructions", "similar_instructions"] {
@@ -36,6 +39,12 @@ pub(super) fn numbered(context: &Context) -> Result<String, serde_json::Error> {
                 }
             }
         }
+    }
+    if let Some(memory) = value
+        .get_mut("memory")
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        memory.remove("leaned_on");
     }
     if let Some(fields) = value.as_object_mut() {
         let skills = mash_app::core::setup::plugin_skills()
