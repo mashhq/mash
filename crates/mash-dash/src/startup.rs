@@ -43,6 +43,7 @@ async fn serve(
         hosts: names,
         access_token_env,
     } = reach;
+    mash_app::usage::name_caller(mash_app::usage::Surface::Dashboard, None);
     let access = access::Access::load(access_token_env.as_deref())?;
     if !names.is_empty() && !access.required() {
         return Err(AppError::configuration(

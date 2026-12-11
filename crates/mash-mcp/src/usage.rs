@@ -45,6 +45,8 @@ where
             info.client_info.version.clone(),
         )
     });
+    // The service's usage log names the client as its handshake did.
+    usage::name_caller(Surface::Mcp, client.clone());
     let trace = usage::Trace::default();
     let response = trace.scope(call(request, context)).await;
     let mut row = started.call(Surface::Mcp, &tool, arguments);

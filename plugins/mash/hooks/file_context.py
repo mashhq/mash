@@ -100,7 +100,9 @@ def context(payload: Any, end: float) -> str:
     arguments += ["--intent", "exact-mention", "--match-mode", "strict"]
     arguments += ["--limit", str(CHATS + 1), *scope]
     try:
-        found = common.run_mash(binary, arguments, end - time.monotonic())
+        found = common.run_mash(
+            binary, arguments, end - time.monotonic(), "mash-file-hook"
+        )
     except (common.MashError, subprocess.TimeoutExpired, TimeoutError, ValueError):
         found = {}
     lines = records.copy()

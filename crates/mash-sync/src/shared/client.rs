@@ -7,6 +7,7 @@ use tokio::sync::{Semaphore, SemaphorePermit};
 pub mod analytics;
 pub mod archive;
 mod body;
+pub mod caller;
 mod contexts;
 pub mod ingestion;
 mod query_error;
@@ -104,6 +105,7 @@ fn request_with_token(
         reqwest::header::HeaderValue::from_static("1"),
     );
     window::insert(&mut headers);
+    caller::insert(&mut headers);
     let client = HTTP_CLIENT
         .as_ref()
         .map_err(|_| AppError::shared("could not configure HTTP client"))?;

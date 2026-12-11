@@ -268,6 +268,48 @@ pub fn caller_session_from_environment() -> Option<String> {
     environment("CLAUDE_CODE_SESSION_ID").or_else(|| environment("CODEX_THREAD_ID"))
 }
 
+/// Tell the Mash service who this process reads history for, for the
+/// service's own usage log: the surface, or Raycast or the desktop app when
+/// `MASH_CLIENT` names them; `client` is an MCP client's name and version
+/// from its handshake, else the agent the environment names. The calling
+/// agent's session is sent from a command or an MCP server, never from the
+/// dashboard, which outlives the chat that may have started it.
+pub fn name_caller(surface: Surface, client: Option<(String, String)>) {
+    use mash_model::caller::{Caller, Kind};
+    let named = environment("MASH_CLIENT")
+        .as_deref()
+        .and_then(Kind::parse)
+        .filter(|kind| matches!(kind, Kind::Raycast | Kind::Desktop));
+    let (kind, client, client_version, session) = match (surface, client) {
+        (Surface::Mcp, Some((name, version))) => (
+            Kind::Mcp,
+            Some(name),
+            Some(version),
+            caller_session_from_environment(),
+        ),
+        (Surface::Mcp, None) => (Kind::Mcp, None, None, caller_session_from_environment()),
+        (Surface::Dashboard, _) => (named.unwrap_or(Kind::Dashboard), None, None, None),
+        (Surface::Cli, _) => (
+            named.unwrap_or(Kind::Cli),
+            client_from_environment(),
+            None,
+            caller_session_from_environment(),
+        ),
+    };
+    // A plugin hook reads for the agent unasked, whichever way it calls.
+    let kind = if client.as_deref().is_some_and(Kind::hook_name) {
+        Kind::Hook
+    } else {
+        kind
+    };
+    crate::shared::client::caller::set(Caller {
+        kind: Some(kind),
+        client,
+        client_version,
+        session,
+    });
+}
+
 /// Credentials never reach the log, even inside arguments: recognizable keys
 /// and tokens are masked as everywhere else Mash shows text, and join strings
 /// and admin keys, which carry a shared server credential, are replaced.

@@ -82,6 +82,8 @@ impl Engine {
         let mut command = Command::new(program);
         command
             .args(["dash", "--listen", address])
+            // The service's usage log names the app as the reader.
+            .env("MASH_CLIENT", "desktop")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
