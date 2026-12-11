@@ -4089,12 +4089,6 @@ export interface components {
             provenance: components["schemas"]["Provenance"];
             rows: components["schemas"]["Scalar"][][];
             truncated: boolean;
-            vega?: {
-                [key: string]: unknown;
-            } | null;
-            vega_lite?: {
-                [key: string]: unknown;
-            } | null;
             visualization?: components["schemas"]["Chart"] | null;
             warnings: string[];
         };

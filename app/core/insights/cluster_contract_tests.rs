@@ -122,7 +122,7 @@ fn analytics_scatter_facets_are_bounded_and_preserved_in_saved_reports() {
 }
 
 #[test]
-fn analytics_cluster_regions_roundtrip_rows_and_native_vega() {
+fn analytics_cluster_regions_roundtrip_rows_and_hint() {
     let wire = serde_json::json!({
         "columns":[{"name":"x","type":"DOUBLE"},{"name":"y","type":"DOUBLE"},
             {"name":"cluster_id","type":"VARCHAR"},{"name":"chat_id","type":"VARCHAR"}],
@@ -132,10 +132,7 @@ fn analytics_cluster_regions_roundtrip_rows_and_native_vega() {
             "parameters":{},"executed_at":"2026-12-04T00:00:00Z",
             "scope":null,"excluded_undated_messages":0},
         "visualization":{"type":"scatter","x":"x","y":"y","color":"cluster_id",
-            "color_domain":["group-1"],"title":"Related chats","layout":"regions"},
-        "vega":{"$schema":"https://vega.github.io/schema/vega/v5.json",
-            "data":[{"name":"members","values":[{"__mash_row":0},{"__mash_row":1}]}],
-            "marks":[]}
+            "color_domain":["group-1"],"title":"Related chats","layout":"regions"}
     });
     let result: ResultSet = serde_json::from_value(wire.clone()).unwrap();
     let chart = result.visualization.as_ref().unwrap();

@@ -10727,20 +10727,6 @@
           "truncated": {
             "type": "boolean"
           },
-          "vega": {
-            "additionalProperties": true,
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "vega_lite": {
-            "additionalProperties": true,
-            "type": [
-              "object",
-              "null"
-            ]
-          },
           "visualization": {
             "anyOf": [
               {
