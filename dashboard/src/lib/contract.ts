@@ -1582,6 +1582,12 @@ export interface components {
         };
         /** @enum {string} */
         ChangeKind: "add" | "replace" | "remove" | "delete";
+        /** @description A record the period replaced, and the one that replaced it. */
+        ChangedMind: {
+            changed_at: string;
+            now: components["schemas"]["CitedRecord"];
+            was: components["schemas"]["CitedRecord"];
+        };
         /**
          * @description Renderer-neutral chart hint: which result columns to draw and how.
          *
@@ -1829,6 +1835,29 @@ export interface components {
             hidden: string[];
             pinned: string[];
         };
+        /** @description A message a record rests on: where to open it, and its quoted words. */
+        CitedMessage: {
+            chat_id: string;
+            message_id: string;
+            quote: string;
+            source_id: string;
+        };
+        /** @description A record shown as a fact: its statement, and what it cites. */
+        CitedRecord: {
+            agent?: string | null;
+            /** @description Null when the record's evidence no longer holds. */
+            evidence?: components["schemas"]["CitedMessage"] | null;
+            /** @description `decision`, `preference` or `note`. */
+            kind: string;
+            /** @description The machine that saved it. */
+            node: string;
+            project?: string | null;
+            record_id: string;
+            saved_at: string;
+            source_id: string;
+            statement: string;
+            truncated: boolean;
+        };
         ClientSummary: {
             agent: components["schemas"]["SetupAgent"];
             /** Format: uint */
@@ -1941,6 +1970,11 @@ export interface components {
             kind: components["schemas"]["ContextKind"];
             late_sessions: components["schemas"]["LateSessions"];
             machines: components["schemas"]["MachineShare"][];
+            /**
+             * @description Memory saved and changed in the period; absent when the service
+             *     could not read it.
+             */
+            memory?: components["schemas"]["MemoryFacts"] | null;
             numbers: components["schemas"]["Numbers"];
             period: components["schemas"]["Period"];
             /**
@@ -2329,6 +2363,11 @@ export interface components {
             device: components["schemas"]["Device"];
             /** @default configured */
             recipe: components["schemas"]["Recipe"];
+        };
+        /** @description A record withdrawn in the period with nothing in its place. */
+        EndedRecord: {
+            ended_at: string;
+            record: components["schemas"]["CitedRecord"];
         };
         ErrorBody: {
             database?: components["schemas"]["DatabaseDetails"] | null;
@@ -3005,6 +3044,29 @@ export interface components {
             /** Format: double */
             y?: number | null;
         };
+        /** @description Memory saved and changed in the period; every item cites its record. */
+        MemoryFacts: {
+            /** @description Records the period replaced, newest first, of `changes` in all. */
+            changed_mind: components["schemas"]["ChangedMind"][];
+            /** Format: uint64 */
+            changes: number;
+            /** @description Records withdrawn in the period, newest first, of `endings` in all. */
+            ended: components["schemas"]["EndedRecord"][];
+            /** Format: uint64 */
+            endings: number;
+            kind: components["schemas"]["MemoryKind"];
+            /**
+             * Format: uint64
+             * @description Records first saved in the period, and how many of them still stand.
+             */
+            saved: number;
+            /** @description Those records by project, most first, each with one of them. */
+            settled: components["schemas"]["SettledProject"][];
+            /** Format: uint64 */
+            standing: number;
+        };
+        /** @enum {string} */
+        MemoryKind: "reflection_memory";
         /** @enum {string} */
         MemoryTier: "durable" | "cached" | "cold";
         Message: {
@@ -4593,6 +4655,13 @@ export interface components {
             server?: components["schemas"]["ServerConnection"] | null;
             /** Format: uint32 */
             since_days?: number | null;
+        };
+        SettledProject: {
+            example: components["schemas"]["CitedRecord"];
+            /** @description Null for records saved for no project. */
+            name?: string | null;
+            /** Format: uint64 */
+            records: number;
         };
         /**
          * @description One machine's agent integrations for a dashboard, step by step. A peer

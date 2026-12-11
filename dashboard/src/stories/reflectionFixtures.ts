@@ -1,6 +1,8 @@
 // The demo's monthly reflection in each state a story shows, read through
 // the same parser the dashboard reads `mash dash` with. Made up throughout.
+import { records } from "../demo/records";
 import { reflectionContext } from "../demo/reflection";
+import { citedRecord, reflectionMemory } from "../demo/reflectionMemory";
 import { reflectionWriteup } from "../demo/reflectionWriteup";
 import { parseReflection } from "../lib/api";
 import { monthSources } from "../lib/reflectionCharts";
@@ -85,3 +87,40 @@ export const reflectionMapTopics = [...written.topics].sort(
 );
 /** A machine with no history, for a chart's empty state. */
 export const emptySources = [{ id: "demo-nowhere", node: "nowhere" }];
+
+/** The memory the demo's month settled, as "What you settled" shows it. */
+export const settledMemory = reflectionMemory(wirePeriod.start);
+const cite = (id: string) => {
+  const entry = records.find((item) => item.id === id);
+  if (!entry) throw new Error(`The demo has no record ${id}.`);
+  return citedRecord(entry, wirePeriod.start);
+};
+const queue = cite("record-export-queue");
+/** The same month with a decision replaced and a preference withdrawn. */
+export const settledChanged: typeof settledMemory = {
+  ...settledMemory,
+  standing: settledMemory.saved - 1,
+  changed_mind: [
+    {
+      was: { ...queue, statement: "Invoice exports run as background jobs on Redis streams." },
+      now: queue,
+      changed_at: queue.saved_at,
+    },
+  ],
+  changes: 1,
+  ended: [
+    {
+      record: { ...cite("record-brand-orange"), evidence: null },
+      ended_at: queue.saved_at,
+    },
+  ],
+  endings: 1,
+};
+/** A quiet month: one memory saved, and more replaced than the page lists. */
+export const settledOne: typeof settledMemory = {
+  ...settledChanged,
+  saved: 1,
+  standing: 1,
+  settled: settledMemory.settled.slice(0, 1).map((project) => ({ ...project, records: 1 })),
+  changes: 7,
+};

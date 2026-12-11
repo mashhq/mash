@@ -17,6 +17,8 @@ export type ProjectHabits = Wire["ProjectHabits"];
 export type AreaTag = Wire["AreaTag"];
 type Area = Wire["Area"];
 export type ChatRef = Wire["ChatRef3"];
+export type MemoryFacts = Wire["MemoryFacts"];
+export type CitedRecord = Wire["CitedRecord"];
 
 export interface Share {
   readonly name: string;

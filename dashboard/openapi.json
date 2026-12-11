@@ -2590,6 +2590,27 @@
         ],
         "type": "string"
       },
+      "ChangedMind": {
+        "additionalProperties": false,
+        "description": "A record the period replaced, and the one that replaced it.",
+        "properties": {
+          "changed_at": {
+            "type": "string"
+          },
+          "now": {
+            "$ref": "#/components/schemas/CitedRecord"
+          },
+          "was": {
+            "$ref": "#/components/schemas/CitedRecord"
+          }
+        },
+        "required": [
+          "was",
+          "now",
+          "changed_at"
+        ],
+        "type": "object"
+      },
       "Chart": {
         "additionalProperties": false,
         "description": "Renderer-neutral chart hint: which result columns to draw and how.\n\nMash returns the data and this hint; each surface draws it with its own\ntools. Columns name the result's columns. Draw rows in their returned\norder (the query's ORDER BY is the sort), except a heatmap's numeric and\ndate axes, which ascend. Stacked kinds stack the y values of each color\ngroup from zero. `x_title` and `y_title` name the axes and carry units,\nfor example \"Seconds\".",
@@ -3432,6 +3453,93 @@
         ],
         "type": "object"
       },
+      "CitedMessage": {
+        "additionalProperties": false,
+        "description": "A message a record rests on: where to open it, and its quoted words.",
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id",
+          "message_id",
+          "quote"
+        ],
+        "type": "object"
+      },
+      "CitedRecord": {
+        "additionalProperties": false,
+        "description": "A record shown as a fact: its statement, and what it cites.",
+        "properties": {
+          "agent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CitedMessage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the record's evidence no longer holds."
+          },
+          "kind": {
+            "description": "`decision`, `preference` or `note`.",
+            "type": "string"
+          },
+          "node": {
+            "description": "The machine that saved it.",
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "record_id": {
+            "type": "string"
+          },
+          "saved_at": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_id",
+          "node",
+          "record_id",
+          "kind",
+          "statement",
+          "truncated",
+          "saved_at"
+        ],
+        "type": "object"
+      },
       "ClientSummary": {
         "properties": {
           "agent": {
@@ -3846,6 +3954,17 @@
               "$ref": "#/components/schemas/MachineShare"
             },
             "type": "array"
+          },
+          "memory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryFacts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Memory saved and changed in the period; absent when the service\ncould not read it."
           },
           "numbers": {
             "$ref": "#/components/schemas/Numbers"
@@ -4965,6 +5084,23 @@
             "default": "configured"
           }
         },
+        "type": "object"
+      },
+      "EndedRecord": {
+        "additionalProperties": false,
+        "description": "A record withdrawn in the period with nothing in its place.",
+        "properties": {
+          "ended_at": {
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/CitedRecord"
+          }
+        },
+        "required": [
+          "record",
+          "ended_at"
+        ],
         "type": "object"
       },
       "ErrorBody": {
@@ -7294,6 +7430,74 @@
           "timestamps"
         ],
         "type": "object"
+      },
+      "MemoryFacts": {
+        "additionalProperties": false,
+        "description": "Memory saved and changed in the period; every item cites its record.",
+        "properties": {
+          "changed_mind": {
+            "description": "Records the period replaced, newest first, of `changes` in all.",
+            "items": {
+              "$ref": "#/components/schemas/ChangedMind"
+            },
+            "type": "array"
+          },
+          "changes": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ended": {
+            "description": "Records withdrawn in the period, newest first, of `endings` in all.",
+            "items": {
+              "$ref": "#/components/schemas/EndedRecord"
+            },
+            "type": "array"
+          },
+          "endings": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MemoryKind"
+          },
+          "saved": {
+            "description": "Records first saved in the period, and how many of them still stand.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "settled": {
+            "description": "Those records by project, most first, each with one of them.",
+            "items": {
+              "$ref": "#/components/schemas/SettledProject"
+            },
+            "type": "array"
+          },
+          "standing": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "saved",
+          "standing",
+          "settled",
+          "changed_mind",
+          "changes",
+          "ended",
+          "endings"
+        ],
+        "type": "object"
+      },
+      "MemoryKind": {
+        "enum": [
+          "reflection_memory"
+        ],
+        "type": "string"
       },
       "MemoryTier": {
         "enum": [
@@ -12164,6 +12368,31 @@
           "hide_credentials",
           "home_time_zone",
           "editable"
+        ],
+        "type": "object"
+      },
+      "SettledProject": {
+        "additionalProperties": false,
+        "properties": {
+          "example": {
+            "$ref": "#/components/schemas/CitedRecord"
+          },
+          "name": {
+            "description": "Null for records saved for no project.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "records": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "records",
+          "example"
         ],
         "type": "object"
       },
