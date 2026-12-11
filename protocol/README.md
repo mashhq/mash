@@ -515,7 +515,9 @@ insert, inside that transaction, and adds read-only analytical views over the
 committed rows, so it adds no modeled step or state. Schema 29's full-text key
 is derived from a revision's own stored text and written by the statements that
 insert the revision and its evidence, inside the same transaction, so ranking
-reads committed rows and adds no modeled step or state either.
+reads committed rows and adds no modeled step or state either. Schema 30's read signal
+is likewise views over the usage log and one read-only query inside the
+record read's own transaction: a read writes nothing, so no model changes.
 
 `RecordsSplitReceipt` must violate `CompleteReceipt`, and
 `RecordsNoRevisionGuard` must violate `SingleSuccessor`. Actual PostgreSQL

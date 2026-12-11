@@ -121,6 +121,26 @@ WITH mash_query_nodes AS MATERIALIZED (
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
            OR EXISTS (SELECT 1 FROM mash_query_data_memory_records r
                       WHERE (r.source_id,r.id)=(l.source_id,l.record_id)))
+), mash_query_data_memory_reads AS NOT MATERIALIZED (
+    -- Reads the selected machines made of records the selected machines
+    -- hold, within the selected period; like the usage log they come from,
+    -- other selections do not apply.
+    SELECT r.usage_source_id,r.usage_id,r.source_id,r.record_id,r.machine,r.read_at,r.tool,r.asked,
+           r.opened,r.agent,r.chat_id,r.node_id AS node
+    FROM mash_analytics_v1.memory_reads r JOIN mash_query_nodes n USING(group_id,node_id)
+    WHERE r.source_id IN (SELECT instance FROM mash_query_nodes)
+      AND ($2->'selection'->>'start' IS NULL
+           OR r.read_at>=to_timestamp(($2->'selection'->>'start')::bigint/1000.0))
+      AND ($2->'selection'->>'end' IS NULL
+           OR r.read_at<to_timestamp(($2->'selection'->>'end')::bigint/1000.0))
+), mash_query_data_memory_misses AS NOT MATERIALIZED (
+    SELECT m.usage_source_id,m.usage_id,m.read_at,m.tool,m.asked,m.queried,m.scope_kind,m.project,
+           m.agent,m.chat_id,m.node_id AS node
+    FROM mash_analytics_v1.memory_misses m JOIN mash_query_nodes n USING(group_id,node_id)
+    WHERE ($2->'selection'->>'start' IS NULL
+           OR m.read_at>=to_timestamp(($2->'selection'->>'start')::bigint/1000.0))
+      AND ($2->'selection'->>'end' IS NULL
+           OR m.read_at<to_timestamp(($2->'selection'->>'end')::bigint/1000.0))
 ), mash_query_data_sources AS NOT MATERIALIZED (
     SELECT instance AS id,node_id AS node,revision,record_revision::text,1::bigint AS schema_version,
            CASE head->'source_silver'->>'completeness'

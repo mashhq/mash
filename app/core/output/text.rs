@@ -331,6 +331,17 @@ fn records(out: &mut String, value: &Memories<'_>) -> Result<(), serde_json::Err
         if record.conflicted {
             line(out, "  Conflicts with another record; see get_record.");
         }
+        if let Some(reads) = record.reads {
+            line(
+                out,
+                &format!(
+                    "  Reads: asked for {} times (last {}) · shown by the hook {} times",
+                    reads.asked,
+                    time(reads.last_asked_at),
+                    reads.injected
+                ),
+            );
+        }
         line(out, &format!("  Record: {}", safe(record.id)));
         if let Some(node) = record.node_id {
             line(out, &format!("  Node: {}", safe(node)));

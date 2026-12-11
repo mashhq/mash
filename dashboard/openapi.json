@@ -9340,6 +9340,52 @@
         ],
         "type": "string"
       },
+      "Reads": {
+        "description": "Reads of one record by the group's machines. A record nobody read has\nzero counts; a service that keeps no usage log answers the same.",
+        "properties": {
+          "agents": {
+            "default": [],
+            "description": "The agents that asked for it, by name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "asked": {
+            "default": 0,
+            "description": "Times an agent or a command asked for it: a recall, a list or a\nlookup. The dashboard's own reads are not counted.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "injected": {
+            "default": 0,
+            "description": "Times Mash's plugin hook showed it to an agent unasked.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "last_asked_at": {
+            "default": null,
+            "description": "When it was last asked for, in milliseconds since the Unix epoch.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "last_injected_at": {
+            "default": null,
+            "description": "When the hook last showed it.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Reason": {
         "description": "Why an answer could not be given.",
         "oneOf": [
@@ -9472,6 +9518,17 @@
           },
           "owner": {
             "type": "string"
+          },
+          "reads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reads"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often it was read, when the request asked with `reads`."
           },
           "revisions": {
             "items": {

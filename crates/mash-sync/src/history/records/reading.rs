@@ -80,6 +80,7 @@ pub(super) async fn read(
         valid_until: None,
         agent: None,
         matched: Vec::new(),
+        reads: None,
     };
     if records::encode(&result)?.len() > 16 * 1024 * 1024 {
         return Err(AppError::usage(

@@ -3,6 +3,7 @@
 //! build's schema may write history.
 use super::super::*;
 use super::scratch::Scratch;
+use super::start_upgrade::applied;
 use crate::role::Role;
 
 fn code(error: &sqlx::Error) -> Option<String> {
@@ -35,26 +36,15 @@ async fn postgres_history_empty_database_opens_to_this_builds_ledger_and_reopeni
         assert_eq!(empty["ledger"], serde_json::Value::Null);
         assert_eq!(empty["catalog"]["schemas"], serde_json::json!(["public"]));
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(schema_version(), 29);
-        assert_eq!(
-            ledger(scratch).await,
-            [
-                (23, true),
-                (24, true),
-                (25, true),
-                (26, true),
-                (27, true),
-                (28, true),
-                (29, true)
-            ]
-        );
+        assert_eq!(schema_version(), 30);
+        assert_eq!(ledger(scratch).await, applied());
         let guard: String = sqlx::query_scalar(
             "SELECT pg_get_functiondef('mash.require_current_writer()'::regprocedure)",
         )
         .fetch_one(&store.pool)
         .await
         .unwrap();
-        assert!(guard.contains("IS DISTINCT FROM '29'"), "{guard}");
+        assert!(guard.contains("IS DISTINCT FROM '30'"), "{guard}");
         // The new schema serves a write at once.
         let identity = Identity {
             group_id: "first".into(),
@@ -118,18 +108,7 @@ async fn postgres_history_failed_first_migration_leaves_no_schema_and_can_be_rep
             .await
             .unwrap();
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(
-            ledger(scratch).await,
-            [
-                (23, true),
-                (24, true),
-                (25, true),
-                (26, true),
-                (27, true),
-                (28, true),
-                (29, true)
-            ]
-        );
+        assert_eq!(ledger(scratch).await, applied());
         store.pool.close().await;
     })
     .await;
@@ -183,8 +162,8 @@ async fn postgres_history_writer_guard_fences_connections_of_another_schema() {
             .await
             .unwrap();
         for (pool, name) in [
-            (scratch.writer(28, 1).await, "28"),
-            (scratch.writer(30, 1).await, "30"),
+            (scratch.writer(29, 1).await, "29"),
+            (scratch.writer(31, 1).await, "31"),
             (unmarked, "unmarked"),
         ] {
             for statement in GUARDED {

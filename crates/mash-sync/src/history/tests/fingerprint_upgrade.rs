@@ -5,7 +5,7 @@
 //! is refused untouched (`origin_upgrade.rs`).
 use super::super::*;
 use super::scratch::Scratch;
-use super::start_upgrade::{code, ledger, urls, writer};
+use super::start_upgrade::{applied, code, ledger, urls, writer};
 
 /// A database at schema 25, as the previous release built it, holding one
 /// chat and its prompt.
@@ -83,18 +83,7 @@ async fn postgres_history_schema_26_upgrades_25_in_place_and_keeps_history() {
         assert_eq!(ledger(scratch).await, [(23, true), (24, true), (25, true)]);
 
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(
-            ledger(scratch).await,
-            [
-                (23, true),
-                (24, true),
-                (25, true),
-                (26, true),
-                (27, true),
-                (28, true),
-                (29, true)
-            ]
-        );
+        assert_eq!(ledger(scratch).await, applied());
         assert_eq!(history(scratch).await, before);
         // Each view keeps every earlier column in place and appends the fingerprint.
         for (view, earlier_columns) in views.into_iter().zip(earlier_columns) {
@@ -161,18 +150,7 @@ async fn postgres_history_interrupted_schema_26_upgrade_leaves_schema_25_unchang
                 .await
                 .unwrap();
             let store = HistoryStore::open(&scratch.url).await.unwrap();
-            assert_eq!(
-                ledger(scratch).await,
-                [
-                    (23, true),
-                    (24, true),
-                    (25, true),
-                    (26, true),
-                    (27, true),
-                    (28, true),
-                    (29, true)
-                ]
-            );
+            assert_eq!(ledger(scratch).await, applied());
             assert_eq!(history(scratch).await, rows);
             store.pool.close().await;
         },

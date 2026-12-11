@@ -28,6 +28,8 @@ mod plan_cache_tests;
 mod planning_tests;
 mod provenance;
 #[cfg(test)]
+mod reads_tests;
+#[cfg(test)]
 mod reflection_fingerprint_tests;
 mod schema;
 mod security;

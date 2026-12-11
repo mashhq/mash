@@ -4,7 +4,7 @@
 //! schema 26 as it was.
 use super::super::*;
 use super::scratch::Scratch;
-use super::start_upgrade::{code, ledger, urls, writer};
+use super::start_upgrade::{applied, code, ledger, urls, writer};
 
 /// A database at schema 26, as the previous release built it, holding one
 /// chat and its prompt.
@@ -45,18 +45,7 @@ async fn postgres_history_schema_27_adds_the_usage_log_and_keeps_history() {
         let earlier = schema_26(scratch).await;
         let before = chats(scratch).await;
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(
-            ledger(scratch).await,
-            [
-                (23, true),
-                (24, true),
-                (25, true),
-                (26, true),
-                (27, true),
-                (28, true),
-                (29, true)
-            ]
-        );
+        assert_eq!(ledger(scratch).await, applied());
         assert_eq!(chats(scratch).await, before);
         // The restricted reader sees the views and not the table.
         let granted: Vec<(String, bool)> = sqlx::query_as(
@@ -117,7 +106,7 @@ async fn postgres_history_interrupted_schema_27_upgrade_leaves_schema_26_unchang
             .await
             .unwrap();
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(ledger(scratch).await.len(), MIGRATIONS.iter().count());
+        assert_eq!(ledger(scratch).await, applied());
         store.pool.close().await;
     })
     .await;
