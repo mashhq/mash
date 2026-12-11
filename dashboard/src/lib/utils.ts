@@ -10,5 +10,6 @@ export function cn(...inputs: ClassValue[]): string {
 // biome-ignore lint/suspicious/noExplicitAny: matches any element or component props.
 export type WithoutChild<T> = T extends { child?: any } ? Omit<T, "child"> : T;
 // biome-ignore lint/suspicious/noExplicitAny: matches any element or component props.
-type WithoutChildren<T> = T extends { children?: any } ? Omit<T, "children"> : T;
+export type WithoutChildren<T> = T extends { children?: any } ? Omit<T, "children"> : T;
 export type WithoutChildrenOrChild<T> = WithoutChildren<WithoutChild<T>>;
+export type WithElementRef<T, U extends HTMLElement = HTMLElement> = T & { ref?: U | null };
