@@ -114,17 +114,12 @@ fn analytics_sql_reports_and_service_results_preserve_visualization() {
     )
     .unwrap();
     assert!(matches!(result.provenance, Provenance::Query(_)));
-    assert!(result.vega_lite.is_none());
-    assert!(result.vega.is_none());
     let mut encoded = serde_json::to_value(result).unwrap();
+    // The hint is the whole chart contract: no drawing grammar rides beside it.
+    assert!(encoded.get("vega").is_none() && encoded.get("vega_lite").is_none());
     encoded["visualization"] = serde_json::json!({
         "type": "wordcloud", "x": "term", "y": "weight",
         "color": "topic_id", "color_domain": ["theme-1"], "title": null
-    });
-    encoded["vega"] = serde_json::json!({
-        "$schema": "https://vega.github.io/schema/vega/v5.json",
-        "data": [{"name": "terms", "values": [{"term": "testing", "weight": 0.125}]}],
-        "marks": []
     });
     let wordcloud: ResultSet = serde_json::from_value(encoded.clone()).unwrap();
     assert!(matches!(

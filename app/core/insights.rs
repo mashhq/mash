@@ -190,8 +190,6 @@ async fn render_query(
         provenance: Provenance::Query(Box::new(result.provenance)),
         visualization: None,
         warnings: result.warnings,
-        vega_lite: None,
-        vega: None,
     };
     let Some(chart) = chart else {
         return Ok(result);

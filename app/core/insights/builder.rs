@@ -78,13 +78,6 @@ pub(super) async fn run(
 
 impl Response {
     pub(super) fn enforce_byte_limit(&mut self, maximum: usize) -> Result<(), AppError> {
-        if encoded_size(self)? <= maximum {
-            return Ok(());
-        }
-        // Inline grammar duplicates rows. Preserve the chart descriptor so
-        // callers can render the final bounded rows with the same chart API.
-        self.result.vega = None;
-        self.result.vega_lite = None;
         let size = encoded_size(self)?;
         bound_result_rows(
             &mut self.result.rows,

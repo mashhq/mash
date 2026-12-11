@@ -142,8 +142,6 @@ async fn analytics_builder_byte_budget_includes_envelope_and_keeps_chart_rows_co
         }))
         .unwrap(),
     );
-    response.result.vega_lite =
-        Some(serde_json::from_value(json!({"data": "large".repeat(500)})).unwrap());
     let expected_first = response.result.rows[0].clone();
     let expected_provenance = serde_json::to_value(&response.result.provenance).unwrap();
     response.enforce_byte_limit(1024).unwrap();
@@ -151,7 +149,6 @@ async fn analytics_builder_byte_budget_includes_envelope_and_keeps_chart_rows_co
     assert!(response.result.truncated);
     assert_ne!(response.result.rows, Vec::<Vec<super::Scalar>>::new());
     assert_eq!(response.result.rows[0], expected_first);
-    assert!(response.result.vega_lite.is_none());
     assert!(response.result.visualization.is_some());
     assert_eq!(
         serde_json::to_value(&response.result.provenance).unwrap(),
