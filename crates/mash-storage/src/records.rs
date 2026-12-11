@@ -8,12 +8,14 @@ mod details;
 pub mod extraction;
 mod field;
 mod hygiene;
+mod listing;
 pub mod matches;
 pub mod recall;
 pub mod transfer;
 
 pub use details::{DecidedBy, DecisionState, Details, NoteState, PreferenceState};
 pub use field::Field;
+pub use listing::{Cursor, Get, List, Page};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -346,78 +348,6 @@ pub enum Relation {
 pub enum AssertionRelation {
     Supports,
     Contradicts,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct List {
-    #[serde(default)]
-    pub shared: bool,
-    pub node_id: Option<String>,
-    pub cursor: Option<Cursor>,
-    pub scope: Option<Scope>,
-    pub query: Option<String>,
-    /// With `query`: find its words in the statement, reason or quotes
-    /// instead of the exact phrase in the statement, and order by relevance
-    /// instead of newest first. Each record then says where it `matched`.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub ranked: bool,
-    pub kind: Option<Kind>,
-    pub state: Option<Lifecycle>,
-    pub review: Option<Review>,
-    /// Records citing this chat in any retained revision, regardless of scope.
-    pub chat: Option<String>,
-    /// Records whose first supporting chat was with this agent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub agent: Option<crate::provider::Provider>,
-    /// Records that held at this time (Unix ms): those whose `valid_from` is
-    /// at or before it and whose `valid_until` is after it or absent. Ones
-    /// superseded or withdrawn since are included, as they read now; ones
-    /// whose start is unknown are not.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(range(min = 0))]
-    pub as_of: Option<i64>,
-    /// Records citing any of these chats, at most 50, like `chat`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[schemars(length(max = 50))]
-    pub chats: Vec<String>,
-    #[serde(default)]
-    pub include_inactive: bool,
-    #[serde(default)]
-    #[schemars(range(max = 100_000))]
-    pub offset: usize,
-    #[schemars(range(min = 1, max = 100))]
-    pub limit: Option<usize>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
-pub struct Page {
-    pub records: Vec<Record>,
-    pub next_offset: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub next_cursor: Option<Cursor>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Cursor {
-    pub node_id: String,
-    pub offset: usize,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Get {
-    pub id: String,
-    #[serde(default)]
-    pub history: bool,
-    pub node_id: Option<String>,
-    /// Continue history strictly before the returned revision cursor.
-    pub before_revision: Option<i64>,
-    /// History page size, default 8, maximum 20.
-    pub limit: Option<usize>,
-    #[serde(default)]
-    pub link_offset: usize,
 }
 
 pub fn bounded(value: &str, max: usize, field: &str) -> Result<(), AppError> {
