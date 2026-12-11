@@ -109,8 +109,8 @@ pub fn stable_executable(version: &str, revision: &str) -> std::io::Result<PathB
 
 #[cfg(test)]
 mod tests {
-    use super::{invoked, stable_launcher, versioned};
-    use std::path::{Path, PathBuf};
+    use super::{invoked, versioned};
+    use std::path::Path;
 
     const VERSION: &str = "0.5.0";
     const REVISION: &str = "831ad85c0f3b6a9e1f6e0d4c2b7a8e9f01234567";
@@ -152,6 +152,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_link_to_a_versioned_build_stands_for_it() {
+        use super::stable_launcher;
+        use std::path::PathBuf;
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
         let build = root.join("lib/mash/831ad85c/mash");
