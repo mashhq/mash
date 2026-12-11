@@ -18,6 +18,7 @@ let {
   brushSignal,
   onbrush,
   onitem,
+  onhover,
 }: {
   points?: readonly ChartPoint[];
   kind?: ChartKind;
@@ -31,6 +32,8 @@ let {
   onbrush?: (range: readonly [number, number] | null) => void;
   /** The data behind the mark the reader clicked. */
   onitem?: (datum: Readonly<Record<string, unknown>>) => void;
+  /** The data behind the mark under the pointer, or null when it leaves. */
+  onhover?: (datum: Readonly<Record<string, unknown>> | null) => void;
 } = $props();
 let host = $state<HTMLDivElement>();
 let width = $state(600);
@@ -99,6 +102,11 @@ $effect(() => {
       }
       container.replaceChildren(target);
       rendered = result;
+      const hover = onhover;
+      if (hover) {
+        result.view.addEventListener("mouseover", (_event, item) => hover(item?.datum ?? null));
+        result.view.addEventListener("mouseout", () => hover(null));
+      }
       let pointerStart: { id: number; x: number; y: number } | undefined;
       let dragged = false;
       if (rangeSignal && selectRange) {
