@@ -31,6 +31,19 @@ export function citedRecord(entry: (typeof records)[number], periodStart: string
   };
 }
 
+/** The three demo memories agents asked for most, with made-up counts. */
+function leanedOn(cited: readonly Cited[]): Wire["LeanedOn"][] {
+  const asked: readonly (readonly [string, number, readonly string[]])[] = [
+    ["record-orders-lock", 14, ["claude-code", "codex", "opencode"]],
+    ["record-export-queue", 9, ["claude-code", "codex"]],
+    ["record-sign-in-tokens", 3, ["claude-code"]],
+  ];
+  return asked.flatMap(([id, times, agents]) => {
+    const record = cited.find((item) => item.record_id === id);
+    return record ? [{ record, asked: times, agents: [...agents] }] : [];
+  });
+}
+
 export function reflectionMemory(periodStart: string): Wire["MemoryFacts"] {
   const cited = records.map((entry) => citedRecord(entry, periodStart));
   const names = [...new Set(cited.map((record) => record.project ?? null))];
@@ -49,5 +62,6 @@ export function reflectionMemory(periodStart: string): Wire["MemoryFacts"] {
     changes: 0,
     ended: [],
     endings: 0,
+    leaned_on: leanedOn(cited),
   };
 }

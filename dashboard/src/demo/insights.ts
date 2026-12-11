@@ -9,6 +9,7 @@ import {
 } from "../lib/insights";
 import type { Answer } from "../lib/routes";
 import { chats, localMachine } from "./history";
+import { memoryInsightDemo } from "./memoryInsights";
 import { demoActivity, demoHourChats } from "./reflection";
 import { themeCatalogFixture, themeDemo, themeSavedFixtures } from "./themes";
 import { traceDemo } from "./trace";
@@ -208,6 +209,8 @@ export function insightDemo(
       const trace = traceDemo(request, now);
       if (trace) return { status: 200, body: trace };
       const sql = text(request.sql);
+      const memory = memoryInsightDemo(sql, now);
+      if (memory) return { status: 200, body: memory };
       if (
         !/\bFROM (chats|messages|memories)\b/i.test(sql) ||
         /\b(drop|delete|update|insert|attach|copy)\b/i.test(sql)

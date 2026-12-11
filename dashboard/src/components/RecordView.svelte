@@ -33,6 +33,7 @@ import KindPill from "./KindPill.svelte";
 import LoadError from "./LoadError.svelte";
 import MachineIcon from "./MachineIcon.svelte";
 import RecordFacts from "./RecordFacts.svelte";
+import RecordReads from "./RecordReads.svelte";
 import RecordRelated from "./RecordRelated.svelte";
 import Skeleton from "./Skeleton.svelte";
 import StatusBadge from "./StatusBadge.svelte";
@@ -118,6 +119,7 @@ function date(value: number | null): string {
       <span class="mt">{@render ago(current.recordedAt)}</span>
       {#if record.validFrom !== null || record.validUntil !== null}<span class="mt"><ValiditySpan from={record.validFrom} until={record.validUntil} now={Date.now()} /></span>{/if}
     </p>
+    {#if record.reads}<RecordReads reads={record.reads} />{/if}
     {#if settled === "unconfirmed"}
       <!-- The dashboard only reads memory: there is no way to confirm a record
            from here. An agent confirms or corrects it in a review. -->

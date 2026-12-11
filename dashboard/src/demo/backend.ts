@@ -5,6 +5,7 @@ import type { Transport } from "../lib/transport";
 import { chats, type DemoChat, type DemoMessage, localMachine } from "./history";
 import { insightDemo, insightReads } from "./insights";
 import { record, recordList, recordQueue } from "./memory";
+import { recordReads } from "./memoryInsights";
 import { records } from "./records";
 import { demoTimeZone, reflectionDemo, writingDemo } from "./reflection";
 import { messageMatcher, searchSnippet, terms } from "./search";
@@ -218,7 +219,10 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
   "/api/records/queue": recordQueue,
   "/api/record": (params, now) => {
     const entry = records.find((candidate) => candidate.id === params.get("id"));
-    return entry ? record(entry, now) : refuse(404, "That memory is not in the demo.");
+    // A memory's page says how often agents asked for it.
+    return entry
+      ? { ...record(entry, now), reads: recordReads(entry, now) }
+      : refuse(404, "That memory is not in the demo.");
   },
   "/api/status": status,
   "/api/console/tools": () => tools,

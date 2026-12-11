@@ -111,6 +111,7 @@
     "reflection.spec.ts": ["insights"],
     "reflection-charts.spec.ts": ["insights"],
     "live.spec.ts": ["chat"],
+    "memory-insights.spec.ts": ["insights", "record"],
     "mashy.spec.ts": ["overview", "chat", "assistant"],
     "navigation.spec.ts": [
       "overview",
