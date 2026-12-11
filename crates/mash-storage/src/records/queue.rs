@@ -18,8 +18,8 @@ pub struct Request {
 
 /// Why a record is in the queue. An answer's enum cannot gain a value while
 /// older clients read it, so every reason the queue will ever give is here:
-/// `may_conflict` and `unasked_90_days` are given only once the service can
-/// tell them.
+/// `may_conflict` is given only once the service can tell it, and
+/// `unasked_90_days` only while the usage log covers the 90 days.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[schemars(rename = "RecordQueueReason")]
