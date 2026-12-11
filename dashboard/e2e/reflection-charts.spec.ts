@@ -166,3 +166,67 @@ test("the text is read while the slow charts are still being made", async ({ pag
   ).toBeVisible();
   await expect(page.getByRole("region", { name: "Where you work well" })).toBeVisible();
 });
+
+test("a heatmap cell names its hour, and opens the chats prompted in it", async ({ page }) => {
+  const sent = await serve(page);
+  await page.goto("/#/insights");
+  const pattern = page.getByRole("region", { name: "A pattern in your time" });
+  await pattern.scrollIntoViewIfNeeded();
+  const cell = pattern.locator('.chart svg path[aria-label^="label: 16; series: Tue;"]');
+  await expect(cell).toBeAttached();
+  await cell.hover({ force: true });
+  const tip = pattern.getByRole("tooltip");
+  await expect(tip).toContainText("Tuesday 4 PM · 12 prompts");
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+
+  await cell.dispatchEvent("click");
+  const sheet = page.getByRole("dialog", { name: "Tuesday 4 PM" });
+  await expect(sheet).toBeVisible();
+  // The hour's chats, asked for that weekday and hour of the month, in its zone.
+  const hour = sent.filter((item) => item.path === "/api/insights/query").at(-1)?.body;
+  expect(hour?.parameters).toEqual({ tz: "UTC", weekday: 2, hour: 16 });
+  const links = sheet.getByRole("list", { name: "Chats" }).getByRole("link");
+  await expect(links.first()).toBeVisible();
+  expect(await links.count()).toBeGreaterThan(0);
+  const href = (await links.first().getAttribute("href")) ?? "";
+  expect(href).toMatch(/^#\/chat\/[^?]+\?node=\w/);
+  await links.first().click();
+  await expect(sheet).toBeHidden();
+  expect(await page.evaluate(() => location.hash)).toBe(href);
+});
+
+test("a topic's or an area's bar opens its chats", async ({ page }) => {
+  await serve(page);
+  await page.goto("/#/insights");
+  const period = {
+    start: "2026-11-01T00:00:00.000Z",
+    end: "2026-12-01T00:00:00.000Z",
+    time_zone: "UTC",
+  };
+  const context = reflectionContext(period);
+  const writeup = reflectionWriteup(period);
+  const worked = page.getByRole("region", { name: "What you worked on" });
+  const topic = [...writeup.topics].sort((a, b) => (b.share ?? -1) - (a.share ?? -1))[0];
+  if (!topic) throw new Error("No topic");
+  await worked.getByRole("button", { name: new RegExp(`^${topic.name}, `) }).click();
+  const sheet = page.getByRole("dialog", { name: topic.name });
+  const titles = topic.chats.map(
+    (ref) => context.chats.find((chat) => chat.ref.chat_id === ref.chat_id)?.title ?? "",
+  );
+  await expect(sheet.getByRole("listitem")).toHaveCount(titles.length);
+  for (const title of titles) await expect(sheet.getByRole("link", { name: title })).toBeVisible();
+  const first = topic.chats[0];
+  const title = titles[0] ?? "";
+  await sheet.getByRole("link", { name: title }).click();
+  await expect(page).toHaveURL(new RegExp(`#/chat/${encodeURIComponent(first?.chat_id ?? "")}\\?`));
+
+  await page.goto("/#/insights");
+  const priorities = page.getByRole("region", { name: "What you prioritize" });
+  const area = priorities.getByRole("button", { name: /: open its \d+ chats?$/ }).first();
+  const count = Number((await area.getAttribute("aria-label"))?.match(/open its (\d+)/)?.[1]);
+  await area.click();
+  await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(count);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

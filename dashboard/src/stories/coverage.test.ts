@@ -66,6 +66,7 @@ const blocks = [
   "UsageEvidence",
   "ReflectionActionSheet",
   "ReflectionActivity",
+  "ReflectionChats",
   "ReflectionAutomations",
   "ReflectionEvidence",
   "ReflectionFooter",

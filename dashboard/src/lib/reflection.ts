@@ -16,7 +16,7 @@ export type Automation = Wire["Automation"];
 export type ProjectHabits = Wire["ProjectHabits"];
 export type AreaTag = Wire["AreaTag"];
 type Area = Wire["Area"];
-type ChatRef = Wire["ChatRef3"];
+export type ChatRef = Wire["ChatRef3"];
 
 export interface Share {
   readonly name: string;
@@ -135,6 +135,8 @@ export interface Topic {
   /** Counted by Mash; null from a writeup saved before Mash counted it. */
   readonly share: number | null;
   readonly repository: string | null;
+  /** The chats the writer put in it. */
+  readonly chats: readonly ChatRef[];
 }
 
 /**
@@ -155,6 +157,7 @@ export function topicsOf(context: ReflectionContext, writeup: ReflectionWriteup)
       description: topic.description,
       share: topic.share ?? null,
       repository: top && top[1] * 2 > chats.length ? top[0] : null,
+      chats: topic.chats,
     };
   });
   return topics.sort((a, b) => (b.share ?? -1) - (a.share ?? -1));

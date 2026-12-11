@@ -134,7 +134,7 @@ const sections = $derived(
       {#if shown}
         <div style:order="3"><ReflectionNumbers facts={shown} /></div>
         <div style:order="4">
-          <ReflectionTopics {topics} facts={shown}>
+          <ReflectionTopics {topics} facts={shown} context={reflection?.context ?? null}>
             {#if reflection}
               {#key period.start}
                 <ReflectionMap {period} {sources} topics={mapTopics} lazy={lazyCharts} />
@@ -144,7 +144,7 @@ const sections = $derived(
         </div>
       {/if}
       {#if writeup?.areas.length}
-        <div style:order="5"><ReflectionPriorities areas={writeup.areas} /></div>
+        <div style:order="5"><ReflectionPriorities areas={writeup.areas} context={reflection?.context ?? null} /></div>
       {/if}
       {#if reflection && writeup?.observations.length}
         <div style:order="6"><ReflectionObservations observations={writeup.observations} context={reflection.context} /></div>

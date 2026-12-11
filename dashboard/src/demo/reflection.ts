@@ -215,6 +215,26 @@ export function writingDemo(
   };
 }
 
+/**
+ * The chats whose prompts fell in one hour of the week (Monday is 1), made
+ * up as a fixed pick of the demo's chats, each with its prompts that hour:
+ * the busiest hours have the most chats, and an hour without prompts none.
+ */
+export function demoHourChats(weekday: number, hour: number): (string | number)[][] {
+  const prompts = demoActivity().find((row) => row[0] === weekday && row[1] === hour)?.[2] ?? 0;
+  const count = Math.min(own.length, Math.ceil(prompts / 3));
+  return Array.from({ length: count }, (_, index) => {
+    const chat = own[(weekday * 7 + hour * 5 + index) % own.length] ?? own[0];
+    return [
+      chat?.id ?? "",
+      chat?.machine ?? "",
+      chat?.title ?? "",
+      chat?.agent ?? "",
+      count - index,
+    ];
+  });
+}
+
 /** The demo's answer to `GET /api/insights/reflection` for a period. */
 export function reflectionDemo(
   period: DemoPeriod,

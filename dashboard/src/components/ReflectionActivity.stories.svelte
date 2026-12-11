@@ -14,3 +14,4 @@ const { Story } = defineMeta({
 <Story name="Weekday and hour" />
 <Story name="Phone" tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Waiting to be seen" args={{ lazy: true }} />
+<Story name="A cell pointed at" args={{ pointed: { weekday: 2, hour: 16, prompts: 12, x: 420, y: 60 } }} />
