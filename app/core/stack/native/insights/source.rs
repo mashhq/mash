@@ -139,40 +139,16 @@ pub(super) const FILES: &[(&str, &str)] = &[
         include_str!("../../../../../insights/src/mash/insights/builder_result.py"),
     ),
     (
-        "src/mash/insights/chart.py",
-        include_str!("../../../../../insights/src/mash/insights/chart.py"),
-    ),
-    (
-        "src/mash/insights/chart_html.py",
-        include_str!("../../../../../insights/src/mash/insights/chart_html.py"),
-    ),
-    (
-        "src/mash/insights/chart_style.py",
-        include_str!("../../../../../insights/src/mash/insights/chart_style.py"),
-    ),
-    (
         "src/mash/insights/chart_validation.py",
         include_str!("../../../../../insights/src/mash/insights/chart_validation.py"),
-    ),
-    (
-        "src/mash/insights/cluster_regions.json",
-        include_str!("../../../../../insights/src/mash/insights/cluster_regions.json"),
     ),
     (
         "src/mash/insights/dataset.py",
         include_str!("../../../../../insights/src/mash/insights/dataset.py"),
     ),
     (
-        "src/mash/insights/distributions.py",
-        include_str!("../../../../../insights/src/mash/insights/distributions.py"),
-    ),
-    (
         "src/mash/insights/errors.py",
         include_str!("../../../../../insights/src/mash/insights/errors.py"),
-    ),
-    (
-        "src/mash/insights/export.py",
-        include_str!("../../../../../insights/src/mash/insights/export.py"),
     ),
     (
         "src/mash/insights/models.py",
@@ -243,14 +219,6 @@ pub(super) const FILES: &[(&str, &str)] = &[
         include_str!("../../../../../insights/src/mash/insights/reflection/writeup_models.py"),
     ),
     (
-        "src/mash/insights/regions.py",
-        include_str!("../../../../../insights/src/mash/insights/regions.py"),
-    ),
-    (
-        "src/mash/insights/render.py",
-        include_str!("../../../../../insights/src/mash/insights/render.py"),
-    ),
-    (
         "src/mash/insights/reports/__init__.py",
         include_str!("../../../../../insights/src/mash/insights/reports/__init__.py"),
     ),
@@ -307,20 +275,8 @@ pub(super) const FILES: &[(&str, &str)] = &[
         include_str!("../../../../../insights/src/mash/insights/tool_rows.py"),
     ),
     (
-        "src/mash/insights/vegalite.py",
-        include_str!("../../../../../insights/src/mash/insights/vegalite.py"),
-    ),
-    (
         "src/mash/insights/warm.py",
         include_str!("../../../../../insights/src/mash/insights/warm.py"),
-    ),
-    (
-        "src/mash/insights/wordcloud.json",
-        include_str!("../../../../../insights/src/mash/insights/wordcloud.json"),
-    ),
-    (
-        "src/mash/insights/wordcloud.py",
-        include_str!("../../../../../insights/src/mash/insights/wordcloud.py"),
     ),
 ];
 

@@ -1,279 +1,272 @@
-from datetime import date, timedelta
-from xml.etree import ElementTree
+"""A chart hint names result columns any renderer can draw; Mash draws nothing."""
+
+import math
 
 import pytest
-from vl_convert import vl_convert
+from pydantic import ValidationError
 
 from mash.insights import AnalyticsError
+from mash.insights.__main__ import REQUEST, execute
+from mash.insights.chart_validation import validate_hint
+from mash.insights.models import ChartSpec
 
 
-def test_chart_exports_and_notebook(result_fixture, tmp_path):
+def check(result, **hint):
+    validate_hint(result, ChartSpec.model_validate(hint))
+
+
+def observations(result_fixture, values):
+    result = result_fixture(
+        [("minutes", "DOUBLE"), ("agent", "VARCHAR")], [[1.0, "codex"]]
+    )
+    return result.model_copy(update={"rows": values})
+
+
+def test_results_carry_rows_and_the_hint_without_grammar(result_fixture, tmp_path):
     result = result_fixture(
         [("agent", "VARCHAR"), ("n", "BIGINT")], [["codex", 1], ["claude-code", 1]]
     )
-    chart = result.chart(kind="bar", x="agent", y="n", title="Agent activity")
-    assert (
-        chart.to_dict()["usermeta"]["mash.insights"]["source_revision"] == "fixture-v1"
+    hint = ChartSpec(type="bar", x="agent", y="n", title="Agent activity")
+    response = execute(
+        REQUEST.validate_python(
+            {
+                "operation": "chart",
+                "result": result.model_dump(mode="json"),
+                "chart": hint.model_dump(mode="json"),
+            }
+        )
     )
-    for extension in ("svg", "png", "html"):
-        path = tmp_path / f"chart.{extension}"
-        chart.save(path)
-        assert path.stat().st_size > 100
-    assert "<svg" in chart._repr_mimebundle_()["image/svg+xml"]
-    assert (tmp_path / "chart.png").read_bytes().startswith(b"\x89PNG")
-    assert b"fixture-v1" in (tmp_path / "chart.png").read_bytes()
-    assert "fixture-v1" in (tmp_path / "chart.svg").read_text()
-    assert "<script src=" not in (tmp_path / "chart.html").read_text()
+    assert response["result"]["visualization"] == hint.model_dump(mode="json")
+    assert response["result"]["rows"] == result.rows
+    assert not {"vega", "vega_lite"} & response["result"].keys()
     result.save_csv(tmp_path / "data.csv")
     assert "agent,n" in (tmp_path / "data.csv").read_text()
     assert len(result.to_pandas()) == 2
 
 
-def test_chart_rejects_bad_columns(result_fixture):
+def test_chart_request_refuses_a_hint_naming_missing_columns(result_fixture):
+    result = result_fixture([("agent", "VARCHAR"), ("n", "BIGINT")], [["codex", 1]])
+    with pytest.raises(AnalyticsError, match="columns"):
+        execute(
+            REQUEST.validate_python(
+                {
+                    "operation": "chart",
+                    "result": result.model_dump(mode="json"),
+                    "chart": {"type": "bar", "x": "missing", "y": "n"},
+                }
+            )
+        )
+
+
+def test_hint_rejects_bad_columns(result_fixture):
     result = result_fixture(
         [("agent", "VARCHAR"), ("n", "BIGINT")], [["codex", 1], ["claude-code", 1]]
     )
     with pytest.raises(AnalyticsError):
-        result.chart(kind="bar", x="missing", y="n")
+        check(result, type="bar", x="missing", y="n")
     with pytest.raises(AnalyticsError):
-        result.chart(kind="line", x="n", y="agent")
+        check(result, type="line", x="n", y="agent")
+    check(result, type="bar", x="agent", y="n")
 
 
-def test_untrusted_labels_are_escaped(result_fixture):
+def test_facet_column_and_panel_bounds(result_fixture):
     result = result_fixture(
-        [("category", "VARCHAR"), ("n", "INTEGER")],
-        [["</script><img src=x onerror=alert(1)>", 1]],
+        [("x", "BIGINT"), ("y", "BIGINT")], [[i, i] for i in range(52)]
     )
-    chart = result.chart(kind="bar", x="category", y="n")
-    assert "<img src=x" not in chart.to_svg()
-    assert "</script><img" not in chart.to_html()
+    with pytest.raises(AnalyticsError, match="51 panels"):
+        check(result, type="scatter", x="x", y="y", facet="x")
+    with pytest.raises(AnalyticsError, match="scatter"):
+        check(result, type="bar", x="x", y="y", facet="x")
+    with pytest.raises(AnalyticsError, match="columns"):
+        check(result, type="scatter", x="x", y="y", facet="missing")
+
+
+@pytest.mark.parametrize("column_type", ["NUMERIC", "DECIMAL(30, 20)"])
+def test_exact_decimals_are_accepted_and_rows_keep_them(result_fixture, column_type):
+    exact = "821.1442786069651741"
+    result = result_fixture(
+        [("agent", "VARCHAR"), ("mean_characters", column_type)],
+        [["codex", exact], ["claude-code", None]],
+    )
+    check(result, type="bar", x="agent", y="mean_characters")
+    assert result.rows == [["codex", exact], ["claude-code", None]]
+    weights = result.model_copy(update={"rows": [["codex", exact], ["opencode", "2"]]})
+    check(weights, type="pie", x="agent", y="mean_characters")
+    check(weights, type="wordcloud", x="agent", y="mean_characters")
 
 
 @pytest.mark.parametrize(
-    "kind", ["bar", "line", "scatter", "heatmap", "stacked_bar", "stacked_area"]
+    "value", ["oops", "", "NaN", "sNaN", "Infinity", "1e400", "1e-400"]
 )
-def test_all_supported_charts_render(result_fixture, kind):
+def test_invalid_or_unrepresentable_decimals_fail_explicitly(result_fixture, value):
     result = result_fixture(
-        [("x", "BIGINT"), ("y", "BIGINT"), ("series", "BIGINT")],
-        [[index, index + 1, index % 2] for index in range(4)],
+        [("agent", "VARCHAR"), ("average", "NUMERIC")], [["codex", value]]
     )
-    chart = result.chart(kind=kind, x="x", y="y", color="series")
-    assert "<svg" in chart.to_svg()
+    with pytest.raises(AnalyticsError, match="Decimal chart values") as error:
+        check(result, type="bar", x="agent", y="average")
+    assert error.value.code == "invalid_chart"
 
 
-def test_grouped_bars_use_distinct_offsets(result_fixture):
+def test_decimal_checks_are_limited_to_used_columns(result_fixture):
     result = result_fixture(
-        [("project", "VARCHAR"), ("agent", "VARCHAR"), ("chats", "INTEGER")],
-        [["mash", "Codex", 4]],
+        [("agent", "VARCHAR"), ("count", "BIGINT"), ("unused", "NUMERIC")],
+        [["1.23", 4, "1e400"]],
     )
-    chart = result.chart(kind="bar", x="project", y="chats", color="agent")
-    assert chart.to_dict()["encoding"]["xOffset"] == {"field": "agent"}
-    single = result.chart(kind="bar", x="agent", y="chats", color="agent").to_dict()
-    assert "xOffset" not in single["encoding"]
-    assert single["encoding"]["color"]["legend"] is None
+    check(result, type="bar", x="agent", y="count")
+    with pytest.raises(AnalyticsError, match="numeric range"):
+        check(result, type="bar", x="agent", y="count", tooltip=["unused"])
 
 
-def test_nominal_axes_preserve_query_order(result_fixture):
+def test_non_decimal_numeric_string_is_still_invalid(result_fixture):
     result = result_fixture(
-        [("month", "VARCHAR"), ("day", "VARCHAR"), ("n", "INTEGER")],
-        [["Sep", "Tuesday", 3], ["Oct", "Monday", 4], ["Nov", "Friday", 5]],
+        [("agent", "VARCHAR"), ("average", "DOUBLE")], [["codex", "2.5"]]
     )
-    chart = result.chart(kind="heatmap", x="month", y="day", color="n").to_dict()
-    assert chart["encoding"]["x"]["sort"] is None
-    assert chart["encoding"]["x"]["axis"] == {
-        "labelAngle": 0,
-        "labelOverlap": "greedy",
-        "labelLimit": 160,
-    }
-    assert chart["encoding"]["y"]["sort"] is None
-    assert "sort" not in chart["encoding"]["color"]
-    assert [row["month"] for row in chart["data"]["values"]] == ["Sep", "Oct", "Nov"]
+    with pytest.raises(AnalyticsError, match="finite numbers"):
+        check(result, type="bar", x="agent", y="average")
 
 
-@pytest.mark.parametrize("kind", ["bar", "stacked_bar"])
-@pytest.mark.parametrize("sql_type", ["DATE", "TIMESTAMP", "TIMESTAMPTZ"])
-def test_temporal_bars_label_each_actual_week(result_fixture, kind, sql_type):
-    suffix = {"DATE": "", "TIMESTAMP": "T00:00:00", "TIMESTAMPTZ": "T00:00:00+00:00"}
-    result = result_fixture(
-        [("week", sql_type), ("agent", "VARCHAR"), ("n", "BIGINT")],
-        [
-            [
-                (date(2026, 9, 7) + timedelta(weeks=index)).isoformat()
-                + suffix[sql_type],
-                "Codex",
-                index + 1,
-            ]
-            for index in range(12)
-        ],
+def test_histogram_accepts_overflow_and_missing_observations(result_fixture):
+    result = observations(
+        result_fixture, [[-1.0, "codex"], [None, "codex"], [9.0, "claude-code"]]
     )
-    chart = result.chart(kind=kind, x="week", y="n", color="agent")
-    spec = chart.to_dict()
-    assert spec["encoding"]["x"]["type"] == "ordinal"
-    assert spec["encoding"]["x"]["sort"] is None
-    assert [row["week"] for row in spec["data"]["values"]] == [
-        row[0] for row in result.rows
-    ]
-    compiled = vl_convert.vegalite_to_vega(spec)
-    assert (
-        next(scale for scale in compiled["scales"] if scale["name"] == "x")["type"]
-        == "band"
-    )
-    root = ElementTree.fromstring(chart.to_svg())
-    labels = [
-        list(node.itertext()) for node in root.iter("{http://www.w3.org/2000/svg}text")
-    ]
-    for row in result.rows:
-        assert isinstance(row[0], str)
-        assert [row[0][5:10], "2026"] in labels
+    check(result, type="histogram", x="minutes", bins=[0, 5], overflow=True)
+    check(result, type="histogram", x="minutes", color="agent", bins=[-1, 9])
 
 
-def test_temporal_bar_groups_preserve_years_nulls_and_query_order(result_fixture):
-    result = result_fixture(
-        [("day", "DATE"), ("n", "INTEGER")],
-        [["2027-01-04", 1], [None, 2], ["2026-01-04", 3]],
-    )
-    chart = result.chart(kind="bar", x="day", y="n")
-    assert [row["day"] for row in chart.to_dict()["data"]["values"]] == [
-        "2027-01-04",
-        None,
-        "2026-01-04",
-    ]
-    root = ElementTree.fromstring(chart.to_svg())
-    labels = [
-        list(node.itertext()) for node in root.iter("{http://www.w3.org/2000/svg}text")
-    ]
-    assert ["01-04", "2027"] in labels
-    assert ["01-04", "2026"] in labels
-    assert ["Missing"] in labels
-    assert labels.index(["01-04", "2027"]) < labels.index(["Missing"])
-    assert labels.index(["Missing"]) < labels.index(["01-04", "2026"])
+@pytest.mark.parametrize("values", [[], [[None, "codex"]]])
+def test_histogram_empty_or_only_missing_fails_explicitly(result_fixture, values):
+    with pytest.raises(AnalyticsError, match="at least one finite"):
+        check(
+            observations(result_fixture, values),
+            type="histogram",
+            x="minutes",
+            bins=[0, 5],
+        )
 
 
-@pytest.mark.parametrize("color", [None, "instant"])
-def test_temporal_bar_groups_keep_submillisecond_precision(result_fixture, color):
-    result = result_fixture(
-        [("instant", "TIMESTAMP"), ("n", "INTEGER")],
-        [["2026-09-07T12:34:56.123456", 1], ["2026-09-07T12:34:56.123457", 2]],
-    )
-    chart = result.chart(kind="bar", x="instant", y="n", color=color)
-    assert [row["instant"] for row in chart.to_dict()["data"]["values"]] == [
-        row[0] for row in result.rows
-    ]
-    root = ElementTree.fromstring(chart.to_svg())
-    marks = [
-        node.attrib["aria-label"]
-        for node in root.iter()
-        if node.attrib.get("role") == "graphics-symbol"
-        and "instant:" in node.attrib.get("aria-label", "")
-    ]
-    assert len(marks) == 2
-    assert any("12:34:56.123456" in label for label in marks)
-    assert any("12:34:56.123457" in label for label in marks)
-
-
-def test_temporal_line_uses_true_utc_time_spacing(result_fixture):
-    result = result_fixture(
-        [("day", "DATE"), ("n", "INTEGER")],
-        [["2026-09-07", 1], ["2026-09-08", 2], ["2026-10-01", 3]],
-    )
-    spec = result.chart(kind="line", x="day", y="n").to_dict()
-    assert spec["encoding"]["x"]["type"] == "temporal"
-    assert spec["encoding"]["x"]["scale"] == {"type": "utc"}
-    compiled = vl_convert.vegalite_to_vega(spec)
-    assert (
-        next(scale for scale in compiled["scales"] if scale["name"] == "x")["type"]
-        == "utc"
-    )
-    assert "point" not in spec["mark"]
+@pytest.mark.parametrize("value", [-1, 6, math.inf, math.nan, True])
+def test_histogram_never_silently_drops_invalid_or_outside_values(
+    result_fixture, value
+):
+    with pytest.raises(AnalyticsError) as error:
+        check(
+            observations(result_fixture, [[value, "codex"]]),
+            type="histogram",
+            x="minutes",
+            bins=[0, 5],
+        )
+    assert error.value.code == "invalid_chart"
 
 
 @pytest.mark.parametrize(
-    ("x", "sql_type"),
-    [("2026-12-03", "VARCHAR"), ("2026-12-03", "DATE"), (3, "INTEGER")],
+    "options",
+    [
+        {},
+        {"bins": [5, 0]},
+        {"bins": [0, 0]},
+        {"bins": [0, 5], "y": "minutes"},
+        {"bins": [0, 5], "tooltip": ["agent"]},
+        {"bins": [0, 5], "orientation": "horizontal"},
+    ],
 )
-def test_single_observation_line_has_visible_point_and_tooltip(
-    result_fixture, x, sql_type
-):
-    result = result_fixture([("day", sql_type), ("prompts", "INTEGER")], [[x, 1]])
-    chart = result.chart(kind="line", x="day", y="prompts")
-    specification = chart.to_dict()
-    assert specification["mark"]["point"]["filled"] is True
-    assert specification["data"]["values"][0]["__mash_row"] == 0
-    assert specification["usermeta"]["mash.insights"] == result.provenance.model_dump(
-        mode="json"
-    )
-    root = ElementTree.fromstring(chart.to_svg())
-    points = [
-        node for node in root.iter() if node.get("aria-roledescription") == "point"
-    ]
-    assert len(points) == 1
-    assert points[0].get("d") == "M4,0A4,4,0,1,1,-4,0A4,4,0,1,1,4,0"
-    assert "prompts: 1" in points[0].get("aria-label", "")
+def test_histogram_invalid_options(result_fixture, options):
+    with pytest.raises(AnalyticsError):
+        check(
+            observations(result_fixture, [[1, "codex"]]),
+            type="histogram",
+            x="minutes",
+            **options,
+        )
 
 
-def test_line_points_only_highlight_singleton_series_with_valid_coordinates(
-    result_fixture,
-):
-    result = result_fixture(
-        [("x", "INTEGER"), ("y", "INTEGER"), ("agent", "VARCHAR")],
+def test_histogram_protocol_bins_are_bounded_and_finite():
+    for edges in ([0], [0, math.nan], [0, math.inf], list(range(202))):
+        with pytest.raises(ValidationError):
+            ChartSpec(
+                type="histogram", x="duration", bins=[float(edge) for edge in edges]
+            )
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [],
+        [[None, "codex"]],
+        [[-1, "codex"]],
+        [[0, "codex"]],
+        [[math.inf, "codex"]],
+        [[1, "codex"], [2, "codex"]],
+        [[1e308, "codex"], [1e308, "claude-code"]],
+    ],
+)
+def test_pie_rejects_misleading_weights_or_categories(result_fixture, rows):
+    with pytest.raises(AnalyticsError):
+        check(observations(result_fixture, rows), type="pie", x="agent", y="minutes")
+
+
+def test_distribution_group_counts_are_bounded(result_fixture):
+    result = observations(result_fixture, [[1, str(index)] for index in range(101)])
+    with pytest.raises(AnalyticsError, match="100 color groups"):
+        check(result, type="histogram", x="minutes", color="agent", bins=[0, 5])
+    with pytest.raises(AnalyticsError, match="100 categories"):
+        check(result, type="pie", x="agent", y="minutes")
+
+
+def region_table(result_fixture, count, groups):
+    return result_fixture(
+        [("horizontal", "DOUBLE"), ("vertical", "DOUBLE"), ("category", "VARCHAR")],
         [
-            [1, 2, "regular"],
-            [2, 3, "regular"],
-            [1, None, "sparse"],
-            [2, 4, "sparse"],
-            [None, 5, "sparse"],
-            [1, None, "missing"],
+            [float(index), math.sin(index), str(index % groups)]
+            for index in range(count)
         ],
     )
-    chart = result.chart(kind="line", x="x", y="y", color="agent")
-    assert chart.to_dict()["mark"]["point"]["size"] == {
-        "expr": "indexof([3], datum.__mash_row) >= 0 ? 64 : 0"
-    }
-    root = ElementTree.fromstring(chart.to_svg())
-    points = [
-        node
-        for node in root.iter()
-        if node.get("aria-roledescription") == "point" and node.get("d") != "M0,0"
-    ]
-    assert len(points) == 1
-    assert points[0].get("aria-label") == "x: 2; y: 4; agent: sparse"
 
 
-@pytest.mark.parametrize("rows", [[[1, None]], [[None, 1]]])
-def test_missing_line_coordinates_do_not_create_points(result_fixture, rows):
-    result = result_fixture([("x", "INTEGER"), ("y", "INTEGER")], rows)
-    assert "point" not in result.chart(kind="line", x="x", y="y").to_dict()["mark"]
+REGIONS = {
+    "type": "scatter",
+    "x": "horizontal",
+    "y": "vertical",
+    "color": "category",
+    "layout": "regions",
+}
 
 
-def test_heatmap_number_and_date_axes_ascend_whatever_the_row_order(result_fixture):
-    # Rows ordered by weekday: hour 2 appears before hour 0, and 1 Mon (which
-    # has no hour 0) before 2 Tue.
+def test_region_limits_and_facet_compatibility(result_fixture):
+    result = region_table(result_fixture, 52, 52)
+    with pytest.raises(AnalyticsError, match="51 groups"):
+        check(result, **REGIONS)
+    result.rows = [[float(index), 0.0, index] for index in range(50)]
+    result.rows.extend([[0.0, 0.0, True], [0.0, 0.0, 1.0]])
+    with pytest.raises(AnalyticsError, match="51 groups"):
+        check(result, **REGIONS)
+    result = region_table(result_fixture, 2, 2)
+    check(result, **REGIONS)
+    with pytest.raises(AnalyticsError, match="no facet"):
+        check(result, **REGIONS, facet="category")
+    check(result, **{**REGIONS, "layout": None}, facet="category")
+    result.rows[0][0] = None
+    with pytest.raises(AnalyticsError, match="finite"):
+        check(result, **REGIONS)
+
+
+@pytest.mark.parametrize("weight", [0, -1, math.nan, math.inf, True, "large", None])
+def test_word_cloud_rejects_invalid_weights(result_fixture, weight):
     result = result_fixture(
-        [("weekday", "VARCHAR"), ("hour", "INTEGER"), ("n", "BIGINT")],
-        [["1 Mon", 2, 5], ["1 Mon", 16, 9], ["2 Tue", 0, 4], ["2 Tue", 2, 1]],
+        [("term", "VARCHAR"), ("weight", "DOUBLE")], [["search", 1.0]]
     )
-    chart = result.chart(kind="heatmap", x="hour", y="weekday", color="n")
-    spec = chart.to_dict()
-    assert spec["encoding"]["x"]["sort"] == "ascending"
-    # Text keeps the order the query gave it.
-    assert spec["encoding"]["y"]["sort"] is None
-    axes = " ".join(
-        node.attrib.get("aria-label", "")
-        for node in ElementTree.fromstring(chart.to_svg()).iter()
-    )
-    assert "with 3 values: 0, 2, 16" in axes, axes
-    assert "with 2 values: 1 Mon, 2 Tue" in axes, axes
-    # Combinations without a row (1 Mon at hour 0) show the grid's colour, not
-    # the page's near-black background.
-    assert spec["config"]["view"]["fill"] == "#38352e"
-    assert spec["config"]["background"] != spec["config"]["view"]["fill"]
+    result.rows[0][1] = weight
+    with pytest.raises(AnalyticsError, match="positive finite"):
+        check(result, type="wordcloud", x="term", y="weight")
 
-    dated = result_fixture(
-        [("day", "DATE"), ("agent", "VARCHAR"), ("n", "BIGINT")],
-        [["2026-11-03", "codex", 1], ["2026-11-01", "claude-code", 2]],
+
+def test_word_cloud_bounds_and_reserved_fields(result_fixture):
+    rows = [[f"term {index}", 1.0] for index in range(26)]
+    result = result_fixture([("term", "VARCHAR"), ("weight", "DOUBLE")], rows)
+    with pytest.raises(AnalyticsError, match="at most 25"):
+        check(result, type="wordcloud", x="term", y="weight")
+    reserved = result_fixture(
+        [("term", "VARCHAR"), ("weight", "DOUBLE"), ("__mash_color", "VARCHAR")],
+        [["search", 1.0, "#ffffff"]],
     )
-    spec = dated.chart(kind="heatmap", x="day", y="agent", color="n").to_dict()
-    assert spec["encoding"]["x"]["sort"] == "ascending"
-    # Bars still follow the query's order.
-    bars = result.chart(kind="bar", x="hour", y="n").to_dict()
-    assert bars["encoding"]["x"].get("sort") != "ascending"
+    with pytest.raises(AnalyticsError, match="presentation fields"):
+        check(reserved, type="wordcloud", x="term", y="weight")

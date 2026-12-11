@@ -121,9 +121,9 @@ def test_assignments_terms_and_duplicate_text_identities(prepared, installed):
         (unit.ref.source_id, unit.ref.chat_id) for unit in prepared.units
     )
     assert [row[2] for row in result.table().rows] == [4, 4, 4]
-    chart = result.table().vega_lite
+    chart = result.table().visualization
     assert chart is not None
-    assert chart["encoding"]["y"]["title"] == "Chats"
+    assert chart.y_title == "Chats"
     timeline = result.timeline()
     assert [row[3] for row in timeline.rows] == [4, 4, 4]
     assert timeline.columns[-1].type == "BIGINT"

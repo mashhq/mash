@@ -97,6 +97,7 @@ class ClusterResult(Record):
                 color="label",
                 title="Related chats",
                 color_domain=[str(row[1]) for row in rows],
+                y_title=f"{self.unit}s".capitalize(),
             ),
             presentation,
         )

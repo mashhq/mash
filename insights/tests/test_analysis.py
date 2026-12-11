@@ -20,6 +20,7 @@ from mash.insights.analysis.models import (
 from mash.insights.analysis.runtime import invoke
 from mash.insights.analysis.selection import prepare
 from mash.insights.analysis.worker import execute
+from mash.insights.chart_validation import validate_hint
 from mash.insights.models import Chat, Dataset, Message, Source, Turn
 from mash.insights.reports.models import (
     Definition,
@@ -225,22 +226,11 @@ def test_topic_mixtures_evidence_chart_and_count_validation(corpus):
     with pytest.raises(insights.AnalyticsError, match="another"):
         result.members(result.topics[1].id, cursor=page.next_cursor)
     table = result.table()
-    assert table.vega_lite is not None
-    assert table.vega_lite["encoding"]["x"]["title"] is None
-    assert table.vega_lite["encoding"]["y"]["title"] == "Chat contribution"
-    assert (
-        table.vega_lite
-        == table.chart(
-            kind="bar", x="label", y="weighted_units", color="label", title="Themes"
-        ).to_dict()
-    )
-    assert table.vega_lite["data"]["values"][0]["__mash_row"] == 0
-    assert (
-        "<svg"
-        in result.timeline()
-        .chart(kind="stacked_area", x="period", y="weighted_units", color="label")
-        .to_svg()
-    )
+    assert table.visualization is not None
+    assert table.visualization.y_title == "Chat contribution"
+    assert (table.visualization.x, table.visualization.y) == ("label", "weighted_units")
+    timeline = result.timeline().visualization
+    assert timeline is not None and timeline.type == "stacked_area"
     with pytest.raises(insights.AnalyticsError, match="between 1 and 9"):
         topics(prepare(corpus, options), options.model_copy(update={"topic_count": 10}))
 
@@ -272,14 +262,11 @@ def test_clusters_semantic_vectors_noise_and_identity(corpus):
     assert result.provenance.embedding_recipe == "test-semantic-v1"
     assert len(result.map(max_points=2).rows) == 2
     assert result.map(max_points=2).truncated
-    spec = result.map(max_points=2).vega_lite
-    assert spec is not None
-    assert spec["encoding"]["x"]["axis"] is None
-    assert spec["encoding"]["y"]["axis"] is None
-    assert spec["mark"]["filled"]
-    assert spec["encoding"]["color"]["scale"]["domain"] == [
-        group.id for group in result.clusters
-    ]
+    hint = result.map(max_points=2).visualization
+    assert hint is not None and hint.type == "scatter"
+    assert hint.color_domain == [group.id for group in result.clusters]
+    summary = result.table().visualization
+    assert summary is not None and summary.y_title == "Chats"
     auto = clusters(
         prepared,
         options.model_copy(update={"group_count": "auto"}),
@@ -492,10 +479,7 @@ def test_inspected_analysis_cannot_turn_into_sql_before_refresh(corpus, tmp_path
         )
 
 
-def test_chart_reserved_row_identity_and_readable_agent_labels(result_fixture):
+def test_chart_reserved_row_identity(result_fixture):
     reserved = result_fixture([("__mash_row", "BIGINT"), ("y", "BIGINT")], [[1, 2]])
     with pytest.raises(insights.AnalyticsError, match="reserved"):
-        reserved.chart(kind="bar", x="__mash_row", y="y")
-    agents = result_fixture([("agent", "VARCHAR"), ("n", "BIGINT")], [["codex", 9]])
-    chart = agents.chart(kind="bar", x="agent", y="n").to_dict()
-    assert '"codex":"Codex"' in chart["config"]["axis"]["labelExpr"]
+        validate_hint(reserved, insights.ChartSpec(type="bar", x="__mash_row", y="y"))

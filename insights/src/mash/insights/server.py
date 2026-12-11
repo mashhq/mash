@@ -49,8 +49,6 @@ PRELOAD = [
     "numpy",
     "sklearn",
     "umap",
-    "altair",
-    "vl_convert",
     "mash.insights.warm",
 ]
 

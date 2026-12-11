@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
@@ -13,9 +12,6 @@ from ..models import ChartSpec, Record
 from ..result import QueryResult
 from .models import AnalysisCoverage, AnalysisProvenance, Member, MemberPage
 from .result_common import chart_table, member_page
-
-if TYPE_CHECKING:
-    from ..chart import Chart
 
 Interval = Literal["day", "week", "month"]
 Count = Annotated[int, Field(ge=0, le=100_000)]
@@ -138,18 +134,6 @@ class TimelineData(Record):
     def displayed_end(self, phase: ProjectPhase) -> str:
         """Return the exclusive end a chart draws; without units, the bin end."""
         return phase.end
-
-    def chart(self) -> Chart:
-        """Build a locally rendered chart with a calendar date axis."""
-        from ..chart import Chart
-
-        table = self.table()
-        assert table.visualization is not None
-        return Chart(table, table.visualization)
-
-    def save(self, path: str | Path) -> None:
-        """Export the phase chart as SVG, PNG or self-contained HTML."""
-        self.chart().save(path)
 
 
 class ProjectTimeline(TimelineData):

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, TypeAdapter
 
@@ -28,9 +28,6 @@ from .models import (
 from .project_timeline import Interval, ProjectTimeline, TimelineData
 from .result_common import chart_table, member_page, presentation_for
 from .topic_other import OtherReason, TopicOtherSummary
-
-if TYPE_CHECKING:
-    from ..chart import Chart
 
 
 class TopicResult(Record):
@@ -90,10 +87,8 @@ class TopicResult(Record):
 
     def wordcloud(
         self, topic_id: str, *, presentation: AnalysisPresentation | None = None
-    ) -> Chart:
-        """Render measured term associations for one theme with native Vega."""
-        from ..chart import Chart
-
+    ) -> QueryResult:
+        """Return one theme's measured term weights with a word-cloud hint."""
         presentation = presentation_for(self.charts, presentation)
         topic = next((topic for topic in self.topics if topic.id == topic_id), None)
         if topic is None:
@@ -138,7 +133,7 @@ class TopicResult(Record):
                 "These terms aggregate the stored terms of merged topics, weighted "
                 "by their support. Full original vocabularies are unavailable."
             )
-        return Chart(result, specification)
+        return result
 
     def members(
         self,
@@ -192,7 +187,7 @@ class TopicResult(Record):
             {
                 f"wordcloud:{topic.id}": self.wordcloud(
                     topic.id, presentation=presentation
-                ).result
+                )
                 for topic in self.topics
                 if topic.terms
             }
@@ -269,6 +264,11 @@ class TopicResult(Record):
                 color="label",
                 title="Themes",
                 color_domain=[topic.label for topic in topics],
+                y_title=(
+                    f"{self.unit}s"
+                    if self.score_kind != "mixture"
+                    else f"{self.unit} contribution"
+                ).capitalize(),
             ),
             presentation,
         )

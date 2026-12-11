@@ -2,6 +2,7 @@
 
 import hashlib
 
+from ..chart_validation import validate_hint
 from ..errors import AnalyticsError
 from ..models import ChartSpec, Column, Scalar
 from ..result import QueryResult
@@ -59,5 +60,5 @@ def chart_table(
         ),
         visualization=chart,
     )
-    result.attach_chart()
+    validate_hint(result, chart)
     return result

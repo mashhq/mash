@@ -67,7 +67,6 @@ def test_fluent_query_uses_existing_transport_and_result(monkeypatch, result_fix
     assert result.metadata.timing_ms.database == 20.0
     assert result.metadata.advice[0].code == "exact_percentile"
     assert result.to_csv() == "agent,prompts\r\ncodex,2\r\n"
-    assert result.chart(kind="bar", x="agent", y="prompts").to_dict()
     assert len(calls) == 1
     command, payload, bounds = calls[0]
     assert command == [

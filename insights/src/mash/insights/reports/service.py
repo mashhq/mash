@@ -9,7 +9,7 @@ from ..analysis.models import AnalysisOptions, AnalysisRequest
 from ..analysis.results import ClusterResult, TopicResult
 from ..analysis.runtime import run
 from ..analysis.worker import execute as run_inline
-from ..chart import Chart
+from ..chart_validation import validate_hint
 from ..errors import AnalyticsError
 from ..models import Provenance, Query, Scalar
 from ..sdk import Session
@@ -101,9 +101,8 @@ def refresh_report(
             "scope_mismatch", "Connect using the saved report's history selection."
         )
     if report.definition.chart is not None:
-        Chart(result, report.definition.chart)
+        validate_hint(result, report.definition.chart)
         result.visualization = report.definition.chart
-        result.attach_chart()
     return store.complete_refresh(report.id, report.revision, result)
 
 
@@ -271,7 +270,7 @@ def refresh_query(
         )
     rendered = result.model_copy(deep=True)
     if definition.chart is not None:
-        Chart(rendered, definition.chart)
+        validate_hint(rendered, definition.chart)
         rendered.visualization = definition.chart
     rendered.enforce_byte_limit(query.limits.max_bytes)
     return store.complete_refresh(report.id, report.revision, rendered)
