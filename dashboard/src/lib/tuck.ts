@@ -127,8 +127,11 @@ function covering(circle: HTMLElement): boolean {
 
 /**
  * Reports `data-covering` on `root` while the circle rests over a control,
- * hiding much of it,
- * checked as the page scrolls, resizes or grows.
+ * hiding much of it, checked as the page scrolls, resizes or grows, and as
+ * its fonts and pictures arrive, which move what lies under the circle.
+ * `data-covering-checked` is on `root` while that answer is current, and off
+ * from a change until the check that follows it has run, so a test can wait
+ * for the decision before taking a picture.
  */
 export function watchCovering(
   circle: HTMLElement,
@@ -139,20 +142,28 @@ export function watchCovering(
     frame = 0;
     if (covering(circle)) root.dataset.covering = "";
     else delete root.dataset.covering;
+    root.dataset.coveringChecked = "";
   };
   const soon = (): void => {
+    delete root.dataset.coveringChecked;
     if (!frame) frame = requestAnimationFrame(check);
   };
   const grown = new ResizeObserver(soon);
   grown.observe(document.body);
   window.addEventListener("scroll", soon, { passive: true });
   window.addEventListener("resize", soon);
+  // A picture's load does not bubble; the capture phase still sees it.
+  document.addEventListener("load", soon, { capture: true, passive: true });
+  document.fonts.addEventListener("loadingdone", soon);
   soon();
   return () => {
     grown.disconnect();
     window.removeEventListener("scroll", soon);
     window.removeEventListener("resize", soon);
+    document.removeEventListener("load", soon, { capture: true });
+    document.fonts.removeEventListener("loadingdone", soon);
     cancelAnimationFrame(frame);
     delete root.dataset.covering;
+    delete root.dataset.coveringChecked;
   };
 }
