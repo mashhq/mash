@@ -20,6 +20,7 @@ import ReflectionPeriod from "./ReflectionPeriod.svelte";
 import ReflectionPriorities from "./ReflectionPriorities.svelte";
 import ReflectionProjects from "./ReflectionProjects.svelte";
 import ReflectionQuestions from "./ReflectionQuestions.svelte";
+import ReflectionSettled from "./ReflectionSettled.svelte";
 import ReflectionTopics from "./ReflectionTopics.svelte";
 import ReflectionWrite from "./ReflectionWrite.svelte";
 
@@ -28,8 +29,9 @@ import ReflectionWrite from "./ReflectionWrite.svelte";
 // facts SQL can count are shown, with how to install it. On a phone the
 // sections are one column, in reading order: what the month went to, what
 // it prioritized, where you work well and your habits by project, then
-// friction and fixes, what you keep asking for, questions and the pattern in
-// your time. Wider, the last four sit beside the rest. Two Insights pictures sit in the sections they show:
+// what the month settled in memory, friction and fixes, what you keep asking
+// for, questions and the pattern in your time. Wider, the last four sit
+// beside the rest. Two Insights pictures sit in the sections they show:
 // the week's hours by the pattern in your time, and the month's map of
 // chats under what you worked on. They cover the period and the
 // machines the reflection read, and load after the text, once near the screen.
@@ -69,6 +71,11 @@ const writeup = $derived(reflection?.writeup ?? null);
 const shown = $derived(reflection ? contextFacts(reflection.context) : facts);
 const topics = $derived(reflection && writeup ? topicsOf(reflection.context, writeup) : null);
 const sources = $derived(monthSources(reflection?.context ?? null));
+// Memory the month saved, replaced or withdrew; a month with none has no section.
+const settled = $derived.by(() => {
+  const memory = reflection?.context.memory ?? null;
+  return memory && memory.saved + memory.changes + memory.endings > 0 ? memory : null;
+});
 // The map colours topics in the order the list shows them, largest first.
 const mapTopics = $derived(
   writeup ? [...writeup.topics].sort((a, b) => (b.share ?? -1) - (a.share ?? -1)) : null,
@@ -89,6 +96,7 @@ const sections = $derived(
       label: "Habits",
       shown: Boolean(reflection && writeup?.projects.length),
     },
+    { id: "reflection-settled", label: "Settled", shown: settled !== null },
     {
       id: "reflection-friction",
       label: "Friction",
@@ -106,7 +114,7 @@ const sections = $derived(
 </script>
 
 {#snippet pattern()}
-  <section class="card pattern" style:order="11" aria-labelledby="reflection-pattern">
+  <section class="card pattern" style:order="12" aria-labelledby="reflection-pattern">
     <h2 class="eyebrow" id="reflection-pattern">A pattern in your time</h2>
     {#if writeup?.time_pattern}<p><Icon icon={MoonIcon} size={20} />{writeup.time_pattern}</p>{/if}
     <ReflectionActivity {period} {sources} lazy={lazyCharts} />
@@ -152,13 +160,16 @@ const sections = $derived(
       {#if reflection && writeup?.projects.length}
         <div style:order="7"><ReflectionProjects projects={writeup.projects} context={reflection.context} /></div>
       {/if}
-      <div style:order="12"><ReflectionFooter read={reflection?.context.read ?? null} {writeup} storageKey="mash.reflection.helpful.{period.start}" timeZone={period.timeZone} {refreshing} {onrefresh} /></div>
+      {#if settled}
+        <div style:order="8"><ReflectionSettled memory={settled} timeZone={period.timeZone} /></div>
+      {/if}
+      <div style:order="13"><ReflectionFooter read={reflection?.context.read ?? null} {writeup} storageKey="mash.reflection.helpful.{period.start}" timeZone={period.timeZone} {refreshing} {onrefresh} /></div>
     </div>
     {#if shown}
       <div class="m-col">
-        {#if reflection && writeup?.frictions.length}<div style:order="8"><ReflectionFriction frictions={writeup.frictions} context={reflection.context} /></div>{/if}
-        {#if reflection && writeup?.automations.length}<div style:order="9"><ReflectionAutomations automations={writeup.automations} context={reflection.context} /></div>{/if}
-        {#if writeup?.questions.length}<div style:order="10"><ReflectionQuestions questions={writeup.questions} /></div>{/if}
+        {#if reflection && writeup?.frictions.length}<div style:order="9"><ReflectionFriction frictions={writeup.frictions} context={reflection.context} /></div>{/if}
+        {#if reflection && writeup?.automations.length}<div style:order="10"><ReflectionAutomations automations={writeup.automations} context={reflection.context} /></div>{/if}
+        {#if writeup?.questions.length}<div style:order="11"><ReflectionQuestions questions={writeup.questions} /></div>{/if}
         {@render pattern()}
       </div>
     {/if}

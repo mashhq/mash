@@ -90,22 +90,45 @@ the service's saved reports, and writing a new one replaces it. A month is
 known by its start, its end and the clock its time zone keeps through it, not
 by the zone's name: a month written for `Asia/Ho_Chi_Minh` is found when the
 home zone is named `Asia/Saigon`, and Berlin and Paris share their months. When the
-month's history changes, for example a chat added later, it is shown marked
-as out of date, with **Write again**; Mashy does not rewrite it by itself.
+month's history changes, for example a chat added later, or its memory
+changes, for example a decision saved in it is revised or replaced, it is
+shown marked as out of date, with **Write again**; Mashy does not rewrite it
+by itself. A memory saved in March marks only March.
 
 The month's facts are kept beside its reflection with a fingerprint of the
 month's history that the service computes in a fraction of a second, and are
 served again while it is unchanged, so a month you open again appears at once
 instead of being read whole. Any change to the month's messages, its chats'
-titles, projects or starts, or the machines' coverage, and forgetting a chat,
+titles, projects or starts, or the machines' coverage, forgetting a chat, and
+any change to the memory saved, replaced or withdrawn in the month
 changes the fingerprint and has the facts measured again; so does a new
 version of the Insights runtime.
 
 `mash forget` deletes at once every written reflection whose month held the
 forgotten chat and every month's kept facts, so nothing from forgotten history
-stays. If the Insights runtime cannot be reached then, or a month being read or
-written at that moment still holds the chat, its copy is deleted or measured
-again when the month is next opened.
+stays. Forgetting a memory does the same for every month written with it: the
+months it was saved, replaced or withdrawn in. If the Insights runtime cannot
+be reached then, or a month being read or written at that moment still holds
+the chat or the memory, its copy is deleted or measured again when the month
+is next opened.
+
+### What you settled
+
+**What you settled** shows the [memory](records.md) the month saved: how many
+decisions, preferences and notes were first saved in it, by project, and how
+many of them still stand. Choose a project to see one of its records with the
+words it quotes, a link to that message in its chat and a link to the record.
+**Changed your mind** lists the records the month replaced, as what it was and
+what it is now, with both quotes; **Withdrawn** lists the ones ended with
+nothing in their place. Mash counts all of it from the saved records each time
+the page is shown, on the machines the month read, and lists at most eight
+projects and five changes of each kind. A month that saved, replaced and
+withdrew nothing has no such section, and a service from before memory could
+be counted leaves it out. A record whose quoted message has since changed or
+been forgotten is shown without its quote.
+
+Mashy is told what the month settled so that it does not suggest saving what
+is already saved, but writes nothing in this section.
 
 ### Priorities, habits, friction and repeats
 

@@ -6,6 +6,7 @@ import { projectLabel } from "../lib/browse";
 import { periodChoices } from "../lib/reflectionPeriod";
 import type { Answer, Wire } from "../lib/routes";
 import { chats } from "./history";
+import { reflectionMemory } from "./reflectionMemory";
 import { message, own, ref } from "./reflectionRefs";
 import { reflectionWriteup } from "./reflectionWriteup";
 
@@ -180,6 +181,7 @@ export function reflectionContext(period: DemoPeriod): Wire["Context"] {
       top_repository: "billing-service",
     },
     sample: [],
+    memory: reflectionMemory(period.start),
   };
 }
 

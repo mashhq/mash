@@ -84,6 +84,7 @@ const blocks = [
   "ReflectionPriorities",
   "ReflectionProjects",
   "ReflectionQuestions",
+  "ReflectionSettled",
   "ReflectionTopics",
   "ReflectionView",
   "ReflectionWrite",
