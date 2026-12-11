@@ -2,7 +2,8 @@
 //! back, which names no caller, reads exactly as before and is recorded
 //! without one; a client that names itself is recorded as it said; an
 //! unreadable caller is ignored, never refused. Forgetting the chat removes
-//! every event that named it, and clearing removes the group's log.
+//! every event that named it, and clearing removes the group's log. A recall
+//! that returns another machine's record names that machine, not the asker.
 use super::*;
 use mash_app::analytics::{Limits, Query, ResultSet, Scalar};
 use mash_model::caller::{CLIENT_HEADER, CLIENT_VERSION_HEADER, KIND_HEADER, SESSION_HEADER};
@@ -158,5 +159,56 @@ async fn http_usage_log_records_every_client_and_forgets_with_the_chat() {
     events(&service, 1).await;
     let cleared: Value = service.json("usage/clear", SECOND, &json!({})).await;
     assert_eq!(cleared["deleted"], 1);
+    service.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "requires current server binary and disposable PostgreSQL/Qdrant"]
+async fn http_usage_log_names_the_machine_that_saved_a_recalled_record() {
+    use mash_app::records::{self, Scope, recall};
+    let service = Service::start();
+    ingestion::seed(&service).await;
+    // The first machine saves a personal record; the second recalls it.
+    let saved: records::Receipt = service
+        .json("records/mutate", FIRST, &memory::creation())
+        .await;
+    let request = recall::Request {
+        scope: Scope::Personal,
+        query: Some("complete history".into()),
+        file: None,
+        include_personal: true,
+        include_review: false,
+        limit: None,
+        byte_budget: None,
+        machines: recall::Machines::Group,
+    };
+    let found: recall::Response = service.json("records/recall", SECOND, &request).await;
+    assert_eq!(found.records.len(), 1, "{found:?}");
+    assert_eq!(found.records[0].node_id.as_deref(), Some("first"));
+
+    let references = query(
+        "SELECT u.node AS asked_by,r.node AS saved_on,r.record_id,r.rank FROM usage u
+         JOIN usage_results r ON (r.usage_source_id,r.usage_id)=(u.source_id,u.id)
+         WHERE u.operation='recall_records'",
+    );
+    let mut rows = Vec::new();
+    for _ in 0..100 {
+        let result: ResultSet = service.json("analytics/query", SECOND, &references).await;
+        rows = result.rows;
+        if !rows.is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    // Asked by the second machine, about a record on the first.
+    assert_eq!(
+        rows,
+        vec![vec![
+            text("second"),
+            text("first"),
+            text(&saved.record_id),
+            Scalar::Integer(0),
+        ]]
+    );
     service.cleanup().await;
 }

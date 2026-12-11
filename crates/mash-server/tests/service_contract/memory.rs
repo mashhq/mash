@@ -4,7 +4,7 @@ use mash_app::records::{
     NoteState, Review, Scope,
 };
 
-fn creation() -> Mutation {
+pub(super) fn creation() -> Mutation {
     Mutation {
         operation_id: "create-note".into(),
         change: Change::Create {
