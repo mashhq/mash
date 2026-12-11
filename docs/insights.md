@@ -149,12 +149,14 @@ you began, except a chat's first prompt, with the end of the agent's message
 before it, and the service judges whether you pushed back on or corrected the
 agent. The section then says how many prompts and chats that was, and Mashy
 reads the highest-scored ones and the chats around them before it names any
-friction: a score is not proof. Each month is judged once: the scores are kept
-with the month, as message references and numbers without text, and every
-later read counts from them, so a prompt added afterwards is left unscored
-rather than the month sent again. Forgetting a chat removes its scores. If
-the scores do not come back with the month's facts, Mashy does not write it
-and the page says why, with Try again.
+friction: a score is not proof. Each prompt is judged once: the scores are
+kept with the month, as message references and numbers without text, and
+every later read counts from them. Writing the month again sends only the
+prompts added or changed since, and counts friction from the kept scores and
+the new ones together; until then a new prompt is left uncounted. Forgetting
+a chat removes its scores. If the service refuses part-way or the scores do
+not come back with the month's facts, Mashy does not write the month and the
+page says why, with Try again, which sends only what is still unscored.
 
 Without a decision service nothing is counted: Mashy finds friction only in
 the messages it reads and names no counts, and the section says so.

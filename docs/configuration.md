@@ -213,8 +213,9 @@ token_env = "TYPESAFE_API_KEY"
   process that runs `mash dash`, or keep the key in `~/.mash/node.env`, one
   `NAME=key` line, readable only by you. A variable that is set wins.
 - `max_prompts_per_month` (optional, default 6000, at most 12000) bounds how
-  many prompts one month may send. A month with more is written without
-  friction counts.
+  many such prompts a month may hold, whether or not they were judged
+  before. A month with more sends nothing and is written without friction
+  counts; scores it already has are kept in case you raise the bound.
 
 A key alone never turns it on; the table does, and it needs Mashy on, since
 friction is counted only when Mashy writes a month. Opening a month never
@@ -225,11 +226,23 @@ chat's first prompt and prompts an app composed for you, Mash sends its first
 600 characters and the last 300 characters of the agent's message before it,
 with recognizable credentials masked, and nothing else. A month of about
 5000 such prompts is about 3 million input tokens, which the service bills to
-your key. A month is judged once and kept with its facts until its history
-changes; changing `model` judges it again. Up to four requests run at once;
-one that never reached the service is tried once more, and any refusal, such
-as a key the service rejects (401), no credit left (402) or too many requests
-(429), stops the writing with that reason and nothing is saved. Remove the
+your key.
+
+**When it is sent.** Each prompt is sent once. Its score is kept with the
+month, and when Mashy writes the month again, as it does for the current
+month whenever you ask after new chats, Mash sends only the prompts that
+have no kept score: new ones, and ones whose own text or the end of the
+agent's message before them now reads differently. A month with nothing new
+sends nothing. Scores for prompts that are no longer in the month are dropped
+then, and forgetting a chat removes its scores at once. Changing `model`
+judges every prompt again, as does a Mash release that changes the question
+the service is asked.
+
+Up to four requests run at once; one that never reached the service is tried
+once more, and any refusal, such as a key the service rejects (401), no
+credit left (402) or too many requests (429), stops the writing with that
+reason, and Mash does not ask again by itself. The scores that arrived before the
+refusal are kept, so Try again sends only the rest. Remove the
 table to write months without friction counts.
 
 ## Insights' home time zone
