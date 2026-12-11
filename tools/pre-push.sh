@@ -255,10 +255,11 @@ else
 fi
 
 # Two checks build Rust: the history skill and the shared server's contract.
-# They build only in this checkout, never a temporary one, and only into the
-# shared Cargo target directory the justfile names (DEV_TARGET_DIR), never into
-# the checkout, so a warm cache makes them take seconds.
-target_dir=${CARGO_TARGET_DIR:-${DEV_TARGET_DIR:-$(sed -n "s/^DEV_TARGET_DIR := env('DEV_TARGET_DIR', '\(.*\)')$/\1/p" justfile 2> /dev/null)}}
+# They build only in this checkout, never a temporary one, and only into this
+# checkout's own Cargo target directory (tools/target-dir.sh, the justfile's
+# DEV_TARGET_DIR), never into the checkout, so a warm cache makes them take
+# seconds. A target shared with other worktrees served their crates here.
+target_dir=${CARGO_TARGET_DIR:-${DEV_TARGET_DIR:-$(bash tools/target-dir.sh 2> /dev/null)}}
 temporary_dir=${DEV_TMPDIR:-$(sed -n "s/^DEV_TMPDIR := env('DEV_TMPDIR', '\(.*\)')$/\1/p" justfile 2> /dev/null)}
 [[ -d $temporary_dir ]] || temporary_dir=${TMPDIR:-/tmp}
 launcher=()
@@ -268,7 +269,7 @@ rust_skip() {
     if [[ $root_holds_files == no ]]; then
         skip "$1: this checkout differs from the commit; commit, then $2"
     elif [[ -z $target_dir || ! -d $target_dir ]]; then
-        skip "$1: no shared Cargo target directory (${target_dir:-unset}); set CARGO_TARGET_DIR or $2"
+        skip "$1: no Cargo target directory yet (${target_dir:-unset}); build once with just iterate, set CARGO_TARGET_DIR, or $2"
     elif ! command -v cargo >/dev/null; then
         skip "$1: cargo is not installed"
     else

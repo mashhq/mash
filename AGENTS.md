@@ -573,23 +573,32 @@ for these artifacts. Earlier temporary artifacts were moved to
 `/home/james/scratch/mash-artifacts/tmp-migration-2026-09-30`.
 Use the persistent target and test temporary directories below for validation.
 
+Each checkout has its own persistent Xenia target directory, which
+`tools/target-dir.sh` prints: the main checkout's is
+`/home/james/scratch/achi-targets/integrated`, a worktree's
+`/home/james/scratch/achi-targets/NAME`. `just` recipes and `tools/pre-push.sh`
+use it by default. Never point a worktree at another checkout's target: a
+shared one served one worktree's compiled crates to another.
+`tools/worktree.sh done NAME` removes the worktree's target and
+`tools/worktree.sh targets --prune` removes any no worktree uses.
+
 Use the persistent Xenia target and temp directories:
 The raw broad commands below belong to release milestones; use the canonical
 focused runner during ordinary implementation.
 
 ```bash
 env TMPDIR=/home/james/scratch/achi-tmp \
-  CARGO_TARGET_DIR=/home/james/scratch/achi-targets/integrated \
+  CARGO_TARGET_DIR="$(tools/target-dir.sh)" \
   CARGO_INCREMENTAL=0 cargo test-clif
 
 env TMPDIR=/home/james/scratch/achi-tmp \
-  CARGO_TARGET_DIR=/home/james/scratch/achi-targets/integrated \
+  CARGO_TARGET_DIR="$(tools/target-dir.sh)" \
   CARGO_INCREMENTAL=0 cargo clippy --all-targets -- -D warnings
 
 cargo fmt --check
 
 env TMPDIR=/home/james/scratch/achi-tmp \
-  CARGO_TARGET_DIR=/home/james/scratch/achi-targets/integrated \
+  CARGO_TARGET_DIR="$(tools/target-dir.sh)" \
   CARGO_INCREMENTAL=0 cargo test --doc
 ```
 

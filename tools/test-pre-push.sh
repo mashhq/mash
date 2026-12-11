@@ -37,7 +37,7 @@ git init -q "$work"
 mkdir -p "$work/tools" "$work/.githooks" "$work/src" "$work/dashboard/src/lib" "$work/dashboard/node_modules/.bin"
 cp "$repository/tools/pre-push.sh" "$repository/tools/install-hooks.sh" \
     "$repository/tools/check_file_lines.py" "$repository/tools/file_growth.py" \
-    "$repository/tools/check_css_budget.py" "$work/tools/"
+    "$repository/tools/check_css_budget.py" "$repository/tools/target-dir.sh" "$work/tools/"
 cp "$repository/.githooks/pre-push" "$work/.githooks/"
 : > "$work/tools/file-lines-baseline.txt"
 printf '[package]\nname = "fixture"\nversion = "0.0.0"\nedition = "2021"\n' > "$work/Cargo.toml"
@@ -206,7 +206,15 @@ if command -v cargo > /dev/null; then
     HOME=$scratch/home CARGO_TARGET_DIR=$scratch/target expect 1 'a stale history skill' 'pre-push FAILED +history skill'
     [[ $(cat "$SKILL_CALLS") == "$scratch/target $base --check" ]] || fail "the skill check ran as: $(cat "$SKILL_CALLS")"
     rm "$SKILL_CALLS"
-    HOME=$scratch/home CARGO_TARGET_DIR=$scratch/missing expect 0 'no shared target directory' 'skip +history skill: no shared Cargo target directory'
+    HOME=$scratch/home CARGO_TARGET_DIR=$scratch/missing expect 0 'no target directory' 'skip +history skill: no Cargo target directory yet'
+    # Unset, the checkout's own target is used (tools/target-dir.sh): a main checkout's is ROOT/integrated.
+    mkdir -p "$scratch/targets/integrated"
+    (
+        unset CARGO_TARGET_DIR DEV_TARGET_DIR
+        HOME=$scratch/home MASH_TARGET_ROOT=$scratch/targets expect 1 'the checkout'"'"'s own target' 'pre-push FAILED +history skill'
+    ) || exit 1
+    [[ $(cat "$SKILL_CALLS") == "$scratch/targets/integrated $base --check" ]] || fail "the skill check built in: $(cat "$SKILL_CALLS")"
+    rm "$SKILL_CALLS"
     printf 'scratch\n' > "$work/notes.md"
     HOME=$scratch/home CARGO_TARGET_DIR=$scratch/target expect 0 'a checkout that differs from the commit' 'skip +history skill: this checkout differs'
     [[ ! -e $SKILL_CALLS ]] || fail 'the skill check built in a temporary checkout'

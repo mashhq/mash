@@ -24,7 +24,9 @@ CI runs. Arguments follow the recipe name (`just iterate 'test(name)'
 --package mash-dash`, `just deploy xenia`, `just release --dry-run 0.2.5`).
 The machine-specific settings are at the top of the justfile, with Xenia's
 values as defaults: `DEV_TMPDIR`, `DEV_TARGET_DIR` and `DEV_RUN` (the
-`agent-test` launcher where it is installed). Set one in the environment or
+`agent-test` launcher where it is installed). `DEV_TARGET_DIR` defaults to the
+checkout's own target directory, which `tools/target-dir.sh` prints (see
+Working in parallel). Set one in the environment or
 before the recipe: `DEV_TARGET_DIR=/somewhere just dev-build` and
 `just DEV_TARGET_DIR=/somewhere dev-build` are the same, and `DEV_RUN=` runs
 without the launcher.
@@ -716,10 +718,15 @@ tools/worktree.sh done search-fix
   later.
 - `preview NAME` and `previews` start, stop and list live dev servers of a
   worktree on the tailnet; see Previews below.
+- `targets [--prune]` lists the Cargo target directories with their sizes and
+  whether a worktree or the main checkout uses each; `--prune` removes those
+  none uses, such as one left by a worktree removed without `done`. A target
+  whose build lock is held is kept.
 - `deploy-tree [NAME]` prints a clean, detached tree at `origin/main`:
   `_deploy` for deploys and releases, or `_NAME` for a job that must not move
   that one (the Storybook build uses `_storybook`).
-- `done NAME` removes the worktree and deletes the branch, and its pushed copy
+- `done NAME` removes the worktree, its Cargo target directory and the
+  branch, and the branch's pushed copy
   once merged if GitHub has not already deleted it. It refuses while the
   worktree holds uncommitted or untracked files, or commits that are not on
   `origin/main`; `--force` discards them. The queue rebases, so the commits
@@ -734,15 +741,21 @@ checkout too. Do not switch branches, rebase or reset in the
 main checkout; keep it on `main`, and update it with `git pull --ff-only` when
 nobody is editing it.
 
-Rust builds need no per-worktree setup. The justfile pins one absolute target
-directory (`DEV_TARGET_DIR`), so `just iterate`, `just dev-build` and
-`just validate-dev` in any worktree reuse the compiled dependencies, and
-`tools/build-dev-linux.sh` takes a lock in that directory, so builds from
-different worktrees queue instead of running at once. The debug binary at
-`$DEV_TARGET_DIR/debug/mash` is whichever worktree built last: pass
-`DEV_TARGET_DIR=/home/james/scratch/achi-targets/NAME` to keep one of your
-own, at the cost of a cold build. A raw `cargo` command without
-`CARGO_TARGET_DIR` builds everything again in the worktree's own `target/`.
+Rust builds need no per-worktree setup, and each checkout builds into a target
+directory of its own: `tools/target-dir.sh` prints it, the justfile's
+`DEV_TARGET_DIR` defaults to it, and the pre-push check (so `land` too) builds
+there. The main checkout's is `/home/james/scratch/achi-targets/integrated`; a
+worktree's is `/home/james/scratch/achi-targets/NAME`, named after its
+directory (`MASH_TARGET_ROOT` moves them). A target shared by worktrees at
+different commits served one worktree's compiled crates to another, which
+showed as compile and contract failures that touching a source file cleared.
+The first build in a new worktree is cold (a few minutes for `just iterate`);
+later ones are warm. `tools/build-dev-linux.sh` still takes a lock in the
+target, so two builds of one worktree queue. Each target takes several
+gigabytes, up to tens for a release build: `done` removes the worktree's, and
+`tools/worktree.sh targets --prune` removes any no worktree uses. A raw `cargo`
+command without `CARGO_TARGET_DIR` builds everything again in the worktree's
+own `target/`; pass `CARGO_TARGET_DIR="$(tools/target-dir.sh)"`.
 
 ### Previews
 
@@ -836,9 +849,10 @@ with a cold cache) to a change of the MCP surface:
 | `raycast/src/` | Prettier and ESLint on the changed files | `npm run fix-lint` |
 
 It runs no test suite, and builds only the history skill's generator: in this
-checkout, never a temporary one, and only into the Cargo target directory the
-justfile names (`DEV_TARGET_DIR`, or `CARGO_TARGET_DIR` when set), never into
-the worktree. A missing tool, `node_modules` or target directory skips its
+checkout, never a temporary one, and only into the checkout's own Cargo
+target directory (`tools/target-dir.sh`, or `DEV_TARGET_DIR` or
+`CARGO_TARGET_DIR` when set), never into the worktree. A missing tool,
+`node_modules` or target directory (a worktree that has not built Rust yet) skips its
 check with a note; a worktree without `node_modules` borrows the main
 checkout's, and svelte-check runs only when those were installed from the
 commit's own `pnpm-lock.yaml`, since older ones report errors it does not have. The hook compares the commits being pushed with what the remote

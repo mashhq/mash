@@ -14,7 +14,9 @@
 #   DEV_TMPDIR       TMPDIR for Rust builds and tests. The default is Xenia's
 #                    disk-backed scratch directory.
 #   DEV_TARGET_DIR   the Cargo target directory `iterate`, `dev-build`, `test`,
-#                    `clippy` and `validate-dev` share, across worktrees too.
+#                    `clippy` and `validate-dev` share. Each checkout has its
+#                    own (tools/target-dir.sh): the main checkout's is
+#                    achi-targets/integrated, a worktree's achi-targets/NAME.
 #   DEV_RUN          a launcher put in front of heavy work: `agent-test` where
 #                    it is installed (Xenia), nothing elsewhere. `DEV_RUN=`
 #                    turns it off, as CI does.
@@ -27,7 +29,7 @@ set minimum-version := '1.55.0'
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 DEV_TMPDIR := env('DEV_TMPDIR', '/home/james/scratch/achi-tmp')
-DEV_TARGET_DIR := env('DEV_TARGET_DIR', '/home/james/scratch/achi-targets/integrated')
+DEV_TARGET_DIR := env('DEV_TARGET_DIR', shell('bash "$1"', justfile_directory() / 'tools' / 'target-dir.sh'))
 agent_test := '/home/james/.local/bin/agent-test'
 DEV_RUN := env('DEV_RUN', if path_exists(agent_test) == 'true' { agent_test } else { '' })
 CARGO_ARGS := env('CARGO_ARGS', '')

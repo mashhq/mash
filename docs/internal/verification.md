@@ -125,7 +125,7 @@ development guide):
 
 ```bash
 agent-test env TMPDIR=/home/james/scratch/achi-tmp \
-  CARGO_TARGET_DIR=/home/james/scratch/achi-targets/integrated \
+  CARGO_TARGET_DIR="$(tools/target-dir.sh)" \
   CARGO_INCREMENTAL=1 RUSTC_WRAPPER= \
   cargo test-clif --locked --lib --run-ignored only \
   -E 'test(qdrant_replay_interruption)' --no-tests fail --test-threads 1

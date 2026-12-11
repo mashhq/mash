@@ -13,6 +13,10 @@
 #                                      to main, past the queue and its checks
 #   tools/worktree.sh pr NAME          push the branch and open a pull request without queueing it
 #   tools/worktree.sh done NAME [--force]
+#                                      remove the worktree, its branch and its Cargo target
+#   tools/worktree.sh targets [--prune]
+#                                      the Cargo targets (tools/target-dir.sh) and their sizes;
+#                                      --prune removes those no worktree or checkout uses
 #   tools/worktree.sh deploy-tree [NAME]
 #                                      a clean tree at origin/main for fleet.sh and releases;
 #                                      NAME gives a job its own (_NAME), away from deploys
@@ -117,11 +121,10 @@ command_new() {
     [[ -z $deps ]] || install_dependencies "$deps"
     say "Created $tree on $branch from $base ($(git -C "$tree" rev-parse --short HEAD))."
     [[ -n $deps ]] || say 'Front-end checks need node_modules here: rerun with --deps dashboard,site,raycast or install in the package you touch.'
-    # The justfile pins one absolute target directory (DEV_TARGET_DIR) and
-    # build-dev-linux.sh serializes on a lock inside it, so worktrees share
-    # compiled dependencies without any per-worktree Cargo configuration.
-    say 'Rust: just iterate, dev-build and validate-dev share the justfile'"'"'s DEV_TARGET_DIR across worktrees (one build at a time);'
-    say '      its debug/mash is the last worktree'"'"'s build, so pass DEV_TARGET_DIR=... to keep a binary of your own.'
+    # Each worktree builds into a target of its own: a shared one served one
+    # checkout's compiled crates to another.
+    say "Rust: just iterate, dev-build, validate-dev and the pre-push check build into $(target_of "$name") (DEV_TARGET_DIR),"
+    say '      this worktree'"'"'s own; the first build is cold. done removes it.'
     say "Skills (.agents/skills, .claude) are links to the main checkout. Beads lives there too: (cd $main_checkout && bd ready)"
     say "When the work is committed: tools/worktree.sh land $name --wait   (the merge queue), then: done $name"
     printf '%s\n' "$tree"
@@ -239,6 +242,7 @@ command_done() {
     # A dev server left running would keep serving a directory that is gone.
     preview_tool stop-all "$name"
     [[ ! -d $tree ]] || repo worktree remove ${force:+--force} "$tree"
+    remove_target "$(target_of "$name")"
     ! repo show-ref --verify --quiet "refs/heads/$branch" || repo branch --quiet -D "$branch"
     # GitHub deletes a merged pull request's branch itself; this removes a
     # pushed copy it left. An unmerged one stays on the remote even with
@@ -266,6 +270,51 @@ command_deploy_tree() {
     printf '%s\n' "$tree"
 }
 
+# The Cargo target of worktree NAME, whether or not the worktree is still there.
+target_of() { bash "$(dirname "${BASH_SOURCE[0]}")/target-dir.sh" --worktree "$1"; }
+# Removes a worktree's Cargo target, unless a build holds its lock.
+remove_target() {
+    local target=$1 lock=$1/mash-development-build.lock
+    [[ -d $target ]] || return 0
+    if [[ -e $lock ]] && ! flock --nonblock "$lock" true; then
+        say "Kept $target: a build is using it."
+        return
+    fi
+    rm -rf "$target"
+    say "Removed its Cargo target $target."
+}
+
+# Every Cargo target under the root, its size, and the checkout using it.
+command_targets() {
+    local prune=no
+    case "${1:-}" in
+        '') ;;
+        --prune) prune=yes ;;
+        *) usage ;;
+    esac
+    [[ $# -le 1 ]] || usage
+    local root used=() path target size note
+    # Where every target lives: the parent of any worktree's.
+    root=$(dirname "$(target_of any)")
+    [[ -d $root ]] || { say "No Cargo targets under $root."; return; }
+    while IFS= read -r path; do
+        [[ -d $path ]] && used+=("$(bash "$(dirname "${BASH_SOURCE[0]}")/target-dir.sh" "$path")")
+    done < <(repo worktree list --porcelain | sed -n 's/^worktree //p')
+    for target in "$root"/*/; do
+        target=${target%/}
+        [[ -d $target ]] || continue
+        note=''
+        for path in "${used[@]}" "$root/integrated"; do [[ $path != "$target" ]] || note=used; done
+        if [[ -z $note && $prune == yes ]]; then
+            remove_target "$target"
+            continue
+        fi
+        size=$(du -sh "$target" 2> /dev/null | cut -f1)
+        say "$size	$target${note:+	}${note:-	(no worktree uses it)}"
+    done
+    [[ $prune == yes ]] || say 'tools/worktree.sh targets --prune removes those no worktree uses.'
+}
+
 # Live previews are their own file; this one only finds the worktree.
 preview_tool() { bash "$(dirname "${BASH_SOURCE[0]}")/worktree-preview.sh" "$@"; }
 command_preview() {
@@ -286,5 +335,6 @@ case "$operation" in
     deploy-tree) command_deploy_tree "$@" ;;
     preview) command_preview "$@" ;;
     previews) [[ $# -eq 0 ]] || usage; preview_tool list ;;
+    targets) command_targets "$@" ;;
     *) usage ;;
 esac
