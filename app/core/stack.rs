@@ -99,7 +99,7 @@ impl Host {
             preferred: set(selection::RUNTIME),
             supervisor: set("MASH_SERVICE_SUPERVISOR").is_none_or(|value| value != "none"),
             service_name: set("MASH_SERVICE_NAME"),
-            owner_program: std::env::current_exe().unwrap_or_else(|_| "mash".into()),
+            owner_program: crate::runtime::stable_executable().unwrap_or_else(|_| "mash".into()),
             server_program: Self::server_program().unwrap_or_else(|| "mash-server".into()),
         })
     }

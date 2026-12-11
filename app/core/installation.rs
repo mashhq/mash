@@ -519,17 +519,7 @@ pub(super) fn antigravity_plugin_current() -> bool {
     Environment::discover().is_some_and(|found| antigravity::plugin_current(&found))
 }
 
-/// The user-level Mash MCP registration `mash init` finds for an agent.
-#[derive(Debug, PartialEq, Eq)]
-pub(super) enum Registration {
-    /// This Mash binary.
-    Current,
-    /// Its command is missing, not executable, or another binary.
-    Stale { command: String },
-    /// Absent from user settings, or not resolvable without the agent's own
-    /// environment expansion; `init` leaves it as it is.
-    Unknown,
-}
+pub(super) use clients::Registration;
 
 pub(super) fn registration(agent: Agent) -> Registration {
     Environment::discover().map_or(Registration::Unknown, |environment| {

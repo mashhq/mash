@@ -60,7 +60,7 @@ fn superseded() -> AppError {
 fn executable() -> Result<(PathBuf, Identity), AppError> {
     let argument = std::env::args_os().next().ok_or_else(superseded)?;
     let directory = std::env::current_dir().map_err(|_| superseded())?;
-    let path = invoked(
+    let path = crate::platform::launcher::invoked(
         Path::new(&argument),
         &std::env::var_os("PATH").unwrap_or_default(),
         &directory,
@@ -74,20 +74,20 @@ fn executable() -> Result<(PathBuf, Identity), AppError> {
     Ok((path, running_identity))
 }
 
-/// The file `argument` (this process's first argument) names: itself when it
-/// is a path, otherwise the program a PATH lookup finds for it. A program
-/// started by bare name without a shell, as agents start `mash mcp`, has just
-/// `mash` there, which Windows found as `mash.exe`, so the lookup also tries
-/// the extensions Windows does.
-fn invoked(argument: &Path, path: &std::ffi::OsStr, directory: &Path) -> Option<PathBuf> {
-    if argument.components().count() > 1 || argument.is_absolute() {
-        return Some(directory.join(argument));
-    }
-    std::env::split_paths(path)
-        .map(|folder| folder.join(argument))
-        .find(|candidate| directory.join(candidate).is_file())
-        .or_else(|| crate::platform::find_program(&argument.to_string_lossy(), path, directory))
-        .map(|found| directory.join(found))
+/// The program to give others (an agent's connection, a service
+/// definition, a repair) to start this Mash: the link an installation keeps
+/// current when this is a build in a folder of its own, otherwise this
+/// executable. See [`mash_model::platform::launcher`].
+pub fn stable_executable() -> Result<PathBuf, AppError> {
+    crate::platform::launcher::stable_executable(env!("CARGO_PKG_VERSION"), crate::build_revision())
+        .map_err(AppError::io)
+}
+
+/// The link [`stable_executable`] names when this is a build in a folder of
+/// its own, and `None` otherwise.
+#[must_use]
+pub fn stable_launcher() -> Option<PathBuf> {
+    crate::platform::launcher::this_launcher(env!("CARGO_PKG_VERSION"), crate::build_revision())
 }
 
 /// The executable a long-lived process started from, kept so it can tell

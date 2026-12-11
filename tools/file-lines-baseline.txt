@@ -1,8 +1,8 @@
 # Files longer than the 500-line limit when it was introduced, with their
 # length then. Each may shrink but not grow; lower its entry as it shrinks
 # (python3 tools/check_file_lines.py --update). Do not add files.
-595 app/core/installation.rs
-553 app/core/installation/clients.rs
+585 app/core/installation.rs
+507 app/core/installation/clients.rs
 774 app/remote.rs
 761 crates/mash-dash/src/assistant.rs
 1157 crates/mash-dash/src/assistant/lookups.rs
