@@ -5,6 +5,7 @@ use axum::{
     Json,
     extract::{Extension, Request, State, rejection::JsonRejection},
 };
+use mash_app::core::insights::forget::Forgot;
 use mash_app::service_usage::Operation;
 use mash_app::{
     records,
@@ -16,18 +17,28 @@ pub(super) async fn mutate(
     Extension(identity): Extension<Identity>,
     request: Request,
 ) -> Result<Json<records::Receipt>, ApiError> {
-    mutations::run(
+    let runtime = app.insights.clone();
+    let group = identity.group_id.clone();
+    let (receipt, forgot) = mutations::run(
         app,
         identity,
         request,
         Kind::Memory,
         |store, identity, input: records::Mutation| async move {
-            store.mutate_record(&identity, input).await
+            let forgot = matches!(input.change, records::Change::Forget { .. });
+            let receipt = store.mutate_record(&identity, input).await?;
+            Ok((receipt, forgot))
         },
     )
-    .await
-    .map(Json)
-    .map_err(Into::into)
+    .await?;
+    // The record is gone from silver: now the Insights copies written with
+    // it, as after a chat is forgotten.
+    if forgot && let Some(runtime) = runtime {
+        runtime
+            .forget_reflections(&group, Forgot::Record(&receipt.record_id))
+            .await;
+    }
+    Ok(Json(receipt))
 }
 
 pub(super) async fn extract(

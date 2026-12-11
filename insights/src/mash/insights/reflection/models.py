@@ -13,9 +13,15 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, model_validator
+from pydantic import (
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from ..models import ChatRef, Record, Source
+from .memory import MemoryFacts
 
 # A reflection reads one period's dialogue whole; a year is the longest.
 MAX_PERIOD_DAYS = 366
@@ -309,6 +315,21 @@ class ReflectionContext(Record):
     projects: list[Project]
     late_sessions: LateSessions
     sample: list[SampleMessage]
+    # Memory saved and changed in the period (``memory.py``); null when the
+    # service sent no memory rows.
+    memory: MemoryFacts | None = None
+
+    @model_serializer(mode="wrap")
+    def without_unread_memory(self, handler: SerializerFunctionWrapHandler) -> dict:
+        """Leave ``memory`` out when unread: an earlier Mash refuses the field.
+
+        Only a Mash that knows the field sends memory rows, so only it is
+        answered with one.
+        """
+        written = handler(self)
+        if written.get("memory") is None:
+            written.pop("memory", None)
+        return written
 
 
 class InterruptedChat(ChatRef):

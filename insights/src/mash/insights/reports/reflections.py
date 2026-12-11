@@ -7,15 +7,17 @@ changes. It keeps the period's chats: forgetting one of them deletes the
 writeup at once (``forget``, which Mash asks for after the forget commits), and
 a writeup that still names a forgotten chat or cited message, saved while the
 forget ran or left by a runtime that was not reachable, is deleted when next
-read, so nothing written from forgotten history lingers here.
+read, so nothing written from forgotten history lingers here. It keeps the
+period's memory records the same way: forgetting one deletes the writeup, at
+once or when next read.
 
 Beside it, ``<key>.facts.json`` keeps the period's facts with the fingerprint
 Mash's service computed for the period's history when they were measured, so a
 period whose history is unchanged is served without reading it again. It is
-replaced whenever the facts are measured again. Forgetting any chat deletes
-every facts copy at once, since they are only a cache. A copy saved afterwards
-from a read begun before the forget carries the old fingerprint, so its period
-is measured again rather than served when next read.
+replaced whenever the facts are measured again. Forgetting any chat or memory
+record deletes every facts copy at once, since they are only a cache. A copy
+saved afterwards from a read begun before the forget carries the old
+fingerprint, so its period is measured again rather than served when next read.
 
 ``<key>.scores.json`` keeps the decision service's friction scores for the
 period, each with a digest of what the service read to give it. Scoring a
@@ -44,10 +46,11 @@ from typing import Literal
 
 import orjson
 from filelock import FileLock
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from ..errors import AnalyticsError
 from ..models import ChatRef, Record
+from ..reflection.memory import RecordRef
 from ..reflection.models import Period, ReflectionContext
 from ..reflection.writeup_models import Pushback, ReflectionWriteup, StaleReason
 from .store import sync_directory, write_atomically
@@ -80,6 +83,12 @@ class SavedReflection(Record):
     # The service's fingerprint of the period's history the writeup was last
     # found current against. Absent from writeups saved before it existed.
     month_fingerprint: str | None = None
+    # The period's memory records the writeup was written with, and their
+    # fingerprint (``reflection/memory.py``): losing one invalidates the
+    # writeup, and a change marks it stale. Absent from writeups saved before
+    # memory was read.
+    records: list[RecordRef] = Field(default_factory=list)
+    memory_fingerprint: str | None = None
 
 
 class StaleWriteup(Record):
@@ -292,15 +301,19 @@ class ReflectionStore:
             sync_directory(self.directory)
 
 
-def forget(reports_directory: str | Path, chat_ids: set[str]) -> int:
-    """Delete every copy that may hold one of ``chat_ids``; return how many.
+def forget(
+    reports_directory: str | Path,
+    chat_ids: set[str],
+    record_ids: set[str] | None = None,
+) -> int:
+    """Delete every copy that may hold one of the chats or records; return how many.
 
-    A writeup goes when its saved chats name one of them, or when it cannot be
-    read to tell. Facts copies (``*.facts.json``) all go: they only spare a
-    read, and the next one measures them again. Kept scores lose those chats'
-    scores and keep the rest, which cost money to get; a scores file that
-    cannot be read to tell goes. A directory that does not exist holds nothing
-    and is not created.
+    A writeup goes when its saved chats or memory records name one of them,
+    or when it cannot be read to tell. Facts copies (``*.facts.json``) all go:
+    they only spare a read, and the next one measures them again. Kept scores
+    lose those chats' scores and keep the rest, which cost money to get; a
+    scores file that cannot be read to tell goes. A directory that does not
+    exist holds nothing and is not created.
     """
     directory = Path(reports_directory) / "reflections"
     if not directory.is_dir():
@@ -316,7 +329,9 @@ def forget(reports_directory: str | Path, chat_ids: set[str]) -> int:
         for path in directory.glob("*.json"):
             if path.name.endswith(SCORES_SUFFIX):
                 continue
-            if path.name.endswith(FACTS_SUFFIX) or _names(path, chat_ids):
+            if path.name.endswith(FACTS_SUFFIX) or _names(
+                path, chat_ids, record_ids or set()
+            ):
                 path.unlink(missing_ok=True)
                 removed += 1
         if removed:
@@ -324,8 +339,8 @@ def forget(reports_directory: str | Path, chat_ids: set[str]) -> int:
     return removed
 
 
-def _names(path: Path, chat_ids: set[str]) -> bool:
-    """Whether the writeup at ``path`` names a chat, or cannot be read to tell."""
+def _names(path: Path, chat_ids: set[str], record_ids: set[str]) -> bool:
+    """Whether the writeup at ``path`` names one of them, or cannot be read to tell."""
     try:
         if path.is_symlink():
             return True
@@ -334,7 +349,9 @@ def _names(path: Path, chat_ids: set[str]) -> bool:
         saved = SavedReflection.model_validate_json(raw)
     except (OSError, ValidationError):
         return True
-    return any(chat.chat_id in chat_ids for chat in saved.chats)
+    return any(chat.chat_id in chat_ids for chat in saved.chats) or any(
+        record.record_id in record_ids for record in saved.records
+    )
 
 
 def _forget_scores(directory: Path, path: Path, chat_ids: set[str]) -> int:

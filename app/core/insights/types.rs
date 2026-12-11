@@ -327,6 +327,10 @@ pub(super) enum ProcessRequest {
         /// Only when a decision service scored the period, for the same reason.
         #[serde(skip_serializing_if = "Option::is_none")]
         pushback: Option<Box<super::reflection::Pushback>>,
+        /// Only when the service read the period's memory: a service with
+        /// the memory views runs a runtime that knows the field.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        memory: Option<super::reflection::MemoryRows>,
     },
     ReflectionPrompts {
         dataset: crate::analytics::Dataset,
@@ -344,7 +348,12 @@ pub(super) enum ProcessRequest {
         fingerprint: String,
     },
     ReflectionForget {
+        /// Each only when it names something: a runtime from before records
+        /// were named refuses the field it does not know.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
         chat_ids: Vec<String>,
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        record_ids: Vec<String>,
     },
 }
 

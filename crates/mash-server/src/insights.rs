@@ -9,6 +9,7 @@ use axum::{
     http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
     response::{IntoResponse, Response},
 };
+use mash_app::core::insights::forget::Forgot;
 use mash_app::shared::client::analytics::{RUNTIME_RESPONSE_BYTES, RUNTIME_TIMEOUT_HEADER};
 use mash_model::AppError;
 use std::time::Duration;
@@ -95,9 +96,12 @@ impl Runtime {
     /// hold the chat, within a short bound, and say how many went. A copy
     /// left behind, by a runtime that is busy, absent or older, is still
     /// deleted when its period is next read, so a failure is only logged.
-    pub(super) async fn forget_reflections(&self, group: &str, chat_id: &str) -> Option<u64> {
+    ///
+    /// A forgotten memory record is treated the same way: the copies are the
+    /// months written with it, and every kept copy of a month's facts.
+    pub(super) async fn forget_reflections(&self, group: &str, forgot: Forgot<'_>) -> Option<u64> {
         use mash_app::core::insights::forget;
-        let body = forget::encoded(chat_id).ok()?;
+        let body = forget::encoded(forgot).ok()?;
         let answer = tokio::time::timeout(
             Duration::from_millis(u64::from(forget::TIMEOUT_MS)),
             self.forward(group, forget::TIMEOUT_MS, body.into()),
@@ -281,7 +285,9 @@ mod tests {
     async fn insights_forget_asks_the_groups_runtime_and_survives_its_absence() {
         let (runtime, seen, task) = served().await;
         assert_eq!(
-            runtime.forget_reflections("personal", "chat-1").await,
+            runtime
+                .forget_reflections("personal", Forgot::Chat("chat-1"))
+                .await,
             Some(2)
         );
         {
@@ -289,12 +295,27 @@ mod tests {
             assert_eq!(seen[0].0, blake3::hash(b"personal").to_hex().as_str());
             assert_eq!(
                 seen[0].2.as_bytes(),
-                mash_app::core::insights::forget::encoded("chat-1").unwrap()
+                mash_app::core::insights::forget::encoded(Forgot::Chat("chat-1")).unwrap()
             );
         }
+        // A forgotten memory record is named the same way.
+        let record = Forgot::Record("record-1");
+        assert_eq!(
+            runtime.forget_reflections("personal", record).await,
+            Some(2)
+        );
+        assert_eq!(
+            seen.lock().unwrap()[1].2,
+            r#"{"operation":"reflection_forget","record_ids":["record-1"]}"#
+        );
         task.abort();
         let _ = task.await;
-        assert_eq!(runtime.forget_reflections("personal", "chat-1").await, None);
+        assert_eq!(
+            runtime
+                .forget_reflections("personal", Forgot::Chat("chat-1"))
+                .await,
+            None
+        );
     }
 
     #[test]

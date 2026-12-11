@@ -1,5 +1,6 @@
 //! The reflection contract, mirrored from `insights/src/mash/insights/reflection/models.py`.
 //! Mash Insights computes and checks everything here; these types only carry it.
+pub use super::scores::*;
 use super::writeup::Writeup;
 pub use crate::config::DecisionService;
 use schemars::JsonSchema;
@@ -64,6 +65,10 @@ pub struct Context {
     pub projects: Vec<Project>,
     pub late_sessions: LateSessions,
     pub sample: Vec<SampleMessage>,
+    /// Memory saved and changed in the period; absent when the service
+    /// could not read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory: Option<super::memory::MemoryFacts>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -348,102 +353,4 @@ pub struct Save {
     #[serde(default)]
     pub nodes: Option<Vec<String>>,
     pub writeup: Box<Writeup>,
-}
-
-/// A decision service's score for one candidate prompt.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct PromptScore {
-    #[serde(rename = "ref")]
-    pub reference: MessageRef,
-    pub score: f64,
-    /// Names what the service read to give the score, as the candidate did.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub input: Option<String>,
-}
-
-/// A decision service's scores for the candidate prompts judged this time,
-/// sent with the reflection: they join the period's kept scores by the same
-/// scorer, and its facts count pushback from them all.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Pushback {
-    pub service: DecisionService,
-    pub model: String,
-    pub scorer: String,
-    pub threshold: f64,
-    pub input_tokens: u64,
-    pub scores: Vec<PromptScore>,
-    /// Set, with no scores, when the period had more candidates than allowed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub skipped: Option<Skipped>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Skipped {
-    TooManyPrompts,
-}
-
-/// A period's facts scored by a decision service, to read and keep.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Scored {
-    #[serde(default)]
-    pub nodes: Option<Vec<String>>,
-    pub period: Period,
-    pub pushback: Pushback,
-}
-
-/// Ask for a period's candidate prompts, at most `limit` of them.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Prompts {
-    #[serde(default)]
-    pub nodes: Option<Vec<String>>,
-    pub period: Period,
-    pub limit: u32,
-    /// The scorer about to judge them: candidates whose kept score by it
-    /// still stands are left out. Omit for every candidate.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scorer: Option<String>,
-}
-
-/// One prompt for a decision service: all it reads.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct CandidatePrompt {
-    #[serde(rename = "ref")]
-    pub reference: MessageRef,
-    /// The end of the agent's message before the prompt.
-    pub agent_said: String,
-    /// The prompt's opening.
-    pub person_wrote: String,
-    /// Names those two texts, to send back with the score.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub input: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum PromptsKind {
-    ReflectionPromptsResult,
-}
-
-/// The period's candidate prompts still to judge; none when the period has
-/// more than the limit.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Candidates {
-    pub kind: PromptsKind,
-    /// Candidates in the period.
-    pub prompts: u64,
-    pub candidates: Vec<CandidatePrompt>,
-    /// Kept scores that still stand, so their prompts are not named.
-    #[serde(default)]
-    pub reused: u64,
-    /// Kept scores that no longer stand: the prompt left the period, reads
-    /// differently, or another scorer judged it.
-    #[serde(default)]
-    pub dropped: u64,
 }

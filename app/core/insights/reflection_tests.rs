@@ -1,4 +1,4 @@
-//! A reflection reads the period's dialogue and interruption counts from the
+//! A reflection reads the period's dialogue, interruption counts and memory from the
 //! service, hands them to the runtime unchanged and reads its answer typed.
 //! First it asks the runtime for the facts kept under the period's fingerprint.
 use super::{Request, Response, analysis, reflection, run};
@@ -20,6 +20,9 @@ struct Mock {
     fingerprints: Arc<Mutex<VecDeque<Value>>>,
     /// The runtime's answer to a request for kept facts.
     kept: Arc<Mutex<Value>>,
+    /// The period's memory records, in turn for each read of them; none is a
+    /// service from before the memory views.
+    memory: Arc<Mutex<VecDeque<Value>>>,
 }
 
 impl Mock {
@@ -77,6 +80,20 @@ async fn query(State(mock): State<Mock>, Json(request): Json<Value>) -> axum::re
             column("source_hash", "TEXT")
         ]);
         return Json(result_set(&columns, &json!([row]))).into_response();
+    }
+    if request["sql"] == crate::analytics::REFLECTION_MEMORY_LINKS {
+        return Json(result_set(&json!([]), &json!([]))).into_response();
+    }
+    if request["sql"] == crate::analytics::REFLECTION_MEMORY {
+        // Read without a selection, which would hide records saved in chats
+        // with no message in the period.
+        assert_eq!(request.get("selection"), None);
+        assert_eq!(request["parameters"]["to"], "2026-12-01T00:00:00-05:00");
+        let Some(rows) = mock.memory.lock().unwrap().pop_front() else {
+            let error = json!({"error":{"kind":"usage","message":"unknown analytical table"}});
+            return (axum::http::StatusCode::BAD_REQUEST, Json(error)).into_response();
+        };
+        return Json(result_set(&json!([]), &rows)).into_response();
     }
     mock.seen.lock().unwrap().push(("query", request));
     Json(result_set(
@@ -265,7 +282,7 @@ async fn scores_are_sent_with_a_fresh_read_never_answered_from_kept_facts() {
     assert_eq!(runtime["pushback"]["scores"][0]["input"], "input-1");
     assert_eq!(runtime["pushback"]["service"], "typesafe");
     assert!(runtime["pushback"].get("skipped").is_none());
-    assert_eq!(runtime["fingerprint"], "2:1:3:-12:2:34:5");
+    assert_eq!(runtime["fingerprint"], "2:1:3:-12:2:34:5:-");
 }
 
 #[tokio::test]
@@ -317,7 +334,7 @@ async fn kept_facts_for_the_periods_fingerprint_are_served_without_reading_it() 
     assert_eq!(scope["end"], 1_796_101_200_000_i64);
     assert_eq!(seen[0].1["nodes"], json!(["laptop"]));
     let asked = &seen[1].1;
-    assert_eq!(asked["fingerprint"], "2:1:3:-12:2:34:5");
+    assert_eq!(asked["fingerprint"], "2:1:3:-12:2:34:5:-");
     assert_eq!(asked["nodes"], json!(["laptop"]));
     assert_eq!(asked["period"]["time_zone"], "America/New_York");
 }
@@ -342,7 +359,7 @@ async fn a_miss_reads_the_period_and_keeps_its_facts_under_the_fingerprint() {
             "runtime"
         ]
     );
-    assert_eq!(seen[5].1["fingerprint"], "2:1:3:-12:2:34:5");
+    assert_eq!(seen[5].1["fingerprint"], "2:1:3:-12:2:34:5:-");
     // History that changed while it was read is not kept under either.
     let (_, seen) = reflect_with(
         read(),
@@ -374,7 +391,7 @@ async fn saving_never_serves_kept_facts_but_keeps_them() {
     );
     let runtime = &seen[5].1;
     assert_eq!(runtime["writeup"]["kind"], "reflection");
-    assert_eq!(runtime["fingerprint"], "2:1:3:-12:2:34:5");
+    assert_eq!(runtime["fingerprint"], "2:1:3:-12:2:34:5:-");
 }
 
 #[tokio::test]
@@ -385,6 +402,71 @@ async fn a_runtime_without_kept_facts_reads_the_period_as_before() {
     let names: Vec<_> = seen.iter().map(|(name, _)| *name).collect();
     assert_eq!(names, ["fingerprint", "kept", "source", "query", "runtime"]);
     assert!(seen[4].1.get("fingerprint").is_none());
+}
+
+/// A record of the period as the memory query returns it.
+fn memory_row(revision: i64) -> Value {
+    json!([[
+        "s-laptop",
+        "laptop",
+        "record-1",
+        revision,
+        "decision",
+        "Deploy from main",
+        "accepted",
+        "established",
+        "github.com/acme/atlas",
+        "codex",
+        1_794_000_000_000_i64,
+        null,
+        "web",
+        "m2",
+        "from main"
+    ]])
+}
+
+#[tokio::test]
+async fn the_periods_memory_is_sent_and_names_its_fingerprint() {
+    let miss = json!({"ok": true, "result": null});
+    let mock = Mock::with(&[fingerprint_row(3), fingerprint_row(3)], miss.clone());
+    mock.memory
+        .lock()
+        .unwrap()
+        .extend([memory_row(1), memory_row(1)]);
+    let (_, seen) = reflect_with(read(), mock).await;
+    let runtime = &seen.last().unwrap().1;
+    assert_eq!(runtime["memory"]["links"], json!([]));
+    let record = &runtime["memory"]["records"][0];
+    assert_eq!(record["id"], "record-1");
+    assert_eq!(record["first_saved_at"], 1_794_000_000_000_i64);
+    assert_eq!(
+        record["evidence"],
+        json!({"chat_id": "web", "message_id": "m2", "quote": "from main"})
+    );
+    let kept = runtime["fingerprint"].as_str().unwrap();
+    let term = kept.strip_prefix("2:1:3:-12:2:34:5:").unwrap();
+    assert_eq!(term.len(), 32);
+    // The kept facts were asked for under the same name.
+    assert_eq!(seen[1].1["fingerprint"], kept);
+
+    // A record revised while the period was read: nothing is kept.
+    let mock = Mock::with(&[fingerprint_row(3), fingerprint_row(3)], miss.clone());
+    mock.memory
+        .lock()
+        .unwrap()
+        .extend([memory_row(1), memory_row(2)]);
+    let (_, seen) = reflect_with(read(), mock).await;
+    let runtime = &seen.last().unwrap().1;
+    assert_eq!(runtime["memory"]["records"][0]["revision"], 2);
+    assert!(runtime.get("fingerprint").is_none());
+
+    // A service without the memory views: the reflection is read without it.
+    let (_, seen) = reflect_with(
+        read(),
+        Mock::with(&[fingerprint_row(3), fingerprint_row(3)], miss),
+    )
+    .await;
+    assert!(seen.last().unwrap().1.get("memory").is_none());
 }
 
 #[test]
