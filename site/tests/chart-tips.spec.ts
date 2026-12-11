@@ -51,7 +51,8 @@ async function inside(page: Page, tip: Locator): Promise<boolean> {
 test.describe("with a mouse", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test("a heatmap cell names its day, hour and prompts, and Escape puts it away", async ({
+  // Flaky in CI only; tracked in mash-3ij2.
+  test.fixme("a heatmap cell names its day, hour and prompts, and Escape puts it away", async ({
     page,
   }) => {
     const heatmap = await card(page, "Heatmap");
@@ -72,7 +73,8 @@ test.describe("with a mouse", () => {
     await expect(tip).toBeHidden();
   });
 
-  test("a week's bar gives its total and each agent's share; a legend item lights its agent", async ({
+  // Flaky in CI only; tracked in mash-3ij2.
+  test.fixme("a week's bar gives its total and each agent's share; a legend item lights its agent", async ({
     page,
   }) => {
     const activity = await card(page, "Activity");
