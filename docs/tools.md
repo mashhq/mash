@@ -303,7 +303,7 @@ history.
 <summary><span class="badge">READ</span><code>list_records</code><span class="about">List saved records (decisions, preferences and notes) without models.</span></summary>
 <ul>
 <li>Filter by kind, scope, chat (chats for several) or the query's phrase in the statement; scope identity is exact. ranked=true instead finds the query's words in the statement, reason or quotes, best match first, and each record's matched says where.</li>
-<li>Each is its current statement, reason, scope and source messages; detail=extended or get_record gives quotes, history and links. include_inactive adds candidates and retired or stale records; as_of (Unix ms) lists what held at that time, including records replaced or withdrawn since.</li>
+<li>Each is its current statement, reason, scope and source messages; detail=extended or get_record gives quotes, history and links. include_inactive adds candidates and retired or stale records; as_of (Unix ms) lists what held at that time, including records replaced or withdrawn since. reads=true adds how often each was asked for or shown by the hook, from the service's usage log.</li>
 <li>Results cover the configured service.</li>
 <li>Continue with cursor=next_cursor, including after an empty page.</li>
 </ul>
@@ -322,6 +322,7 @@ history.
 <div class="param"><span class="name"><code>offset</code><small>whole number</small></span><span class="about"><small>Default <code>0</code>.</small></span></div>
 <div class="param"><span class="name"><code>query</code><small>text</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>ranked</code><small>true or false</small></span><span class="about">With <code>query</code>: find its words in the statement, reason or quotes instead of the exact phrase in the statement, and order by relevance instead of newest first. Each record then says where it <code>matched</code>.</span></div>
+<div class="param"><span class="name"><code>reads</code><small>true or false</small></span><span class="about">Add each record's <code>reads</code>: how often it was asked for or shown.</span></div>
 <div class="param"><span class="name"><code>review</code><small>one of <code>candidate</code>, <code>established</code></small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>scope</code><small>object</small></span><span class="about">repository needs identity. local_project needs path. chat needs id.</span></div>
 <div class="param"><span class="name"><code>shared</code><small>true or false</small></span><span class="about"></span></div>
@@ -332,7 +333,7 @@ history.
 <details class="mash-tool read" id="tool-get_record">
 <summary><span class="badge">READ</span><code>get_record</code><span class="about">Read one record with its evidence quotes, confirmations and links.</span></summary>
 <ul>
-<li>Pass node_id from the list result to select its owning machine. history=true pages through revisions newest first (before_revision=next_before_revision); links page with link_offset=next_link_offset; follow cursors until null.</li>
+<li>Pass node_id from the list result to select its owning machine. history=true pages through revisions newest first (before_revision=next_before_revision); links page with link_offset=next_link_offset; follow cursors until null. reads=true adds how often it was asked for or shown by the hook and when last, from the service's usage log.</li>
 <li>Reading never confirms a record.</li>
 </ul>
 <h4>Parameters</h4>
@@ -343,6 +344,7 @@ history.
 <div class="param"><span class="name"><code>limit</code><small>whole number</small></span><span class="about">History page size, default 8, maximum 20.</span></div>
 <div class="param"><span class="name"><code>link_offset</code><small>whole number</small></span><span class="about"><small>Default <code>0</code>.</small></span></div>
 <div class="param"><span class="name"><code>node_id</code><small>text</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>reads</code><small>true or false</small></span><span class="about">Add the record's <code>reads</code>: how often it was asked for or shown.</span></div>
 </div>
 </details>
 
