@@ -60,6 +60,11 @@ dry() { just --dry-run "$@" 2>&1; }
 [[ $(dry DEV_RUN= DEV_TARGET_DIR=/target iterate 'test(a)' --package mash-dash --targets all | tail -n 1) == \
     *'CARGO_TARGET_DIR="/target" CARGO_INCREMENTAL=1 RUSTC_WRAPPER= MASH_ITERATE_LAUNCHER="" MASH_ITERATE_PACKAGE="mash-dash" bash tools/build-dev-linux.sh --focused "${focus}" --all-targets' ]] ||
     fail 'iterate does not pass its package, targets and settings'
+# Without a setting, each checkout builds into its own target (tools/target-dir.sh).
+[[ $(just --evaluate DEV_TARGET_DIR) == "$(bash tools/target-dir.sh)" ]] ||
+    fail 'DEV_TARGET_DIR is not the checkout'"'"'s own target directory'
+[[ $(MASH_TARGET_ROOT=/targets just --evaluate DEV_TARGET_DIR) == /targets/* ]] ||
+    fail 'DEV_TARGET_DIR does not come from tools/target-dir.sh'
 [[ $(DEV_RUN=launcher dry protocol-check) == 'launcher bash protocol/check.sh' ]] || fail 'DEV_RUN from the environment is not used'
 [[ $(DEV_RUN='' dry protocol-check) == ' bash protocol/check.sh' ]] || fail 'an empty DEV_RUN does not turn the launcher off'
 [[ $(dry build --release --locked | tail -n 1) == 'cargo build-clif --release --locked' ]] || fail 'build does not pass Cargo arguments'
