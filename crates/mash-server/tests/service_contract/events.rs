@@ -7,7 +7,7 @@ async fn http_event_hub_bounds_changed_ids_and_stops_open_streams() {
     let directory = tempfile::tempdir().unwrap();
     let service = mash_server::test_support::Service::start(directory.path()).await;
     let token = std::env::var("MASH_TEST_API_TOKEN").unwrap();
-    let client = reqwest::Client::new();
+    let client = mash_server::test_support::client();
     let listener = client
         .get(format!("{}/v1/events", service.url))
         .bearer_auth(&token)

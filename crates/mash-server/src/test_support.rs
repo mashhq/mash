@@ -3,6 +3,19 @@ use super::{App, Identity, admission, configuration, presence, roster, router, s
 use mash_silver::ingestion::{Command, Receipt, Stamp, Upload};
 use std::{path::Path, sync::Arc};
 
+/// An HTTP client that names this build's protocol and release on every
+/// request, as Mash's own client does. Tests that call the service directly
+/// use it, or the service refuses them as a Mash from before protocol
+/// versions.
+pub fn client() -> reqwest::Client {
+    let mut headers = reqwest::header::HeaderMap::new();
+    shared::client::window::insert(&mut headers);
+    reqwest::Client::builder()
+        .default_headers(headers)
+        .build()
+        .expect("test HTTP client")
+}
+
 pub struct Service {
     pub url: String,
     pub identity: Identity,
@@ -168,7 +181,7 @@ impl Service {
         for command in commands {
             *sequence += 1;
             let upload = Upload::new("fixture-client".into(), *sequence, command).unwrap();
-            let response = reqwest::Client::new()
+            let response = client()
                 .post(format!("{}/v1/ingestion", self.url))
                 .bearer_auth(std::env::var("MASH_TEST_API_TOKEN").unwrap())
                 .json(&upload)

@@ -6,6 +6,8 @@ if [[ $# != 1 || ! -x $1 ]]; then
     exit 2
 fi
 source_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# Every route but the readiness probe refuses a request that names no protocol.
+protocol=$(bash "$source_dir/../../tools/service-protocol.sh")
 artifact_root=${MASH_COMPOSE_ARTIFACTS:-/home/james/scratch/mash-artifacts/compose}
 mkdir -p "$artifact_root"
 run_dir=$(mktemp -d "$artifact_root/smoke.XXXXXXXX")
@@ -48,10 +50,11 @@ trap cleanup EXIT
 address=$("${compose[@]}" port mash 8787)
 code=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://$address/v1/freshness")
 [[ $code == 401 ]] || { echo "Expected unauthenticated HTTP 401, got $code" >&2; exit 1; }
-"${compose[@]}" exec -T mash sh -ec '
+"${compose[@]}" exec -T --env "MASH_PROTOCOL=$protocol" mash sh -ec '
     curl --fail --silent --max-time 10 \
       --header "Authorization: Bearer $MASH_NODE_TOKEN" \
       --header "x-mash-group: personal" --header "x-mash-node: desktop" \
+      --header "x-mash-protocol: $MASH_PROTOCOL" \
       http://127.0.0.1:8787/v1/analytics/schema
 ' > "$run_dir/schema.json"
 uv run --no-project python - "$run_dir/schema.json" <<'PY'
@@ -64,10 +67,11 @@ assert {"chats", "messages", "turns"} <= {table["name"] for table in schema["tab
 PY
 check_query() {
     printf '%s\n' '{"sql":"SELECT COUNT(*) AS chats FROM chats","parameters":{}}' |
-        "${compose[@]}" exec -T mash sh -ec '
+        "${compose[@]}" exec -T --env "MASH_PROTOCOL=$protocol" mash sh -ec '
             curl --fail --silent --max-time 10 \
               --header "Authorization: Bearer $MASH_NODE_TOKEN" \
               --header "x-mash-group: personal" --header "x-mash-node: desktop" \
+              --header "x-mash-protocol: $MASH_PROTOCOL" \
               --header "Content-Type: application/json" --data @- \
               http://127.0.0.1:8787/v1/analytics/query
         ' > "$run_dir/query.json"
@@ -85,10 +89,11 @@ check_query
 # The server's own Insights runtime draws a chart of a query's result and
 # keeps saved reports, both for a client that has no Python of its own.
 runtime() {
-    "${compose[@]}" exec -T mash sh -ec '
+    "${compose[@]}" exec -T --env "MASH_PROTOCOL=$protocol" mash sh -ec '
         curl --fail --silent --max-time 120 \
           --header "Authorization: Bearer $MASH_NODE_TOKEN" \
           --header "x-mash-group: personal" --header "x-mash-node: desktop" \
+          --header "x-mash-protocol: $MASH_PROTOCOL" \
           --header "Content-Type: application/json" --header "x-mash-timeout-ms: 60000" \
           --data-binary @- \
           http://127.0.0.1:8787/v1/analytics/runtime

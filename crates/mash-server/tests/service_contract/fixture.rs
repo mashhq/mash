@@ -96,6 +96,7 @@ impl Service {
             url: String::new(),
             group,
             client: reqwest::Client::builder()
+                .default_headers(client_headers())
                 .timeout(Duration::from_secs(120))
                 .build()
                 .unwrap(),
@@ -274,4 +275,13 @@ impl Drop for Service {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// The headers Mash's own client names itself with: this build's protocol
+/// and release. Without them the service refuses a request as a Mash from
+/// before protocol versions.
+pub(super) fn client_headers() -> reqwest::header::HeaderMap {
+    let mut headers = reqwest::header::HeaderMap::new();
+    mash_app::shared::client::window::insert(&mut headers);
+    headers
 }

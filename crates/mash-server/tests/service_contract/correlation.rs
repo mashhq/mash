@@ -30,7 +30,10 @@ async fn concurrent_http_calls_correlate_failures_and_bound_untrusted_metadata()
     let (bytes, dispatcher) = mash_app::observability::test_support::capture();
     let service = Service::traced();
     let url = format!("{}/v1/missing?query-canary", service.url());
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .default_headers(super::fixture::client_headers())
+        .build()
+        .unwrap();
     let call = |token| {
         mash_app::shared::client::response::<serde_json::Value>(
             client.get(&url).bearer_auth(token),

@@ -39,7 +39,7 @@ fn message(id: &str, role: Role, text: String) -> NormalizedMessage {
 }
 
 fn post(service: &RouterService, route: &str) -> reqwest::RequestBuilder {
-    reqwest::Client::new()
+    mash_server::test_support::client()
         .post(format!("{}/v1/{route}", service.url))
         .bearer_auth(std::env::var("MASH_TEST_API_TOKEN").unwrap())
 }
@@ -280,7 +280,7 @@ async fn http_vector_policy_validation_precedes_search_and_preserves_history() {
             .unwrap();
         assert_eq!(response.status(), status);
     }
-    let unauthorized = reqwest::Client::new()
+    let unauthorized = mash_server::test_support::client()
         .post(format!("{}/v1/search", service.url))
         .bearer_auth("invalid")
         .json(&json!({"query":"hello","vector_search":{"algorithm":"hnsw"}}))

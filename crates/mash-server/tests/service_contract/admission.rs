@@ -18,7 +18,7 @@ async fn http_busy_mutations_leave_authenticated_history_reads_available() {
         .acquire_many(u32::try_from(service.waiters.available_permits()).unwrap())
         .await
         .unwrap();
-    let client = reqwest::Client::new();
+    let client = mash_server::test_support::client();
     let upload = Upload::new(
         "busy-fixture".into(),
         1,
