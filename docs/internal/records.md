@@ -152,6 +152,18 @@ Detail kept out of the user guide (`docs/records.md`):
   the chat holding revision 1's first endorsement, else its first evidence.
   They are derived in recall's read transaction (`records/validity.rs`), never
   stored. A superseded or withdrawn candidate is inactive, not a candidate.
+- `get_record` and `list_records` carry the same three fields on each record,
+  from the same functions (`validity::stamp`), for the record's current
+  revision. `list_records` takes `as_of` (Unix ms) and keeps records whose
+  span contains it: `valid_from <= as_of < valid_until`, an absent end being
+  open and an unknown start never matching (`validity::held`). With `as_of`
+  the default listing admits superseded and withdrawn records as well as
+  current ones, still established and with current evidence;
+  `include_inactive` drops those two conditions as usual. The span is that of
+  the current revision, so a record revised in place is listed with today's
+  statement and `effective_at`. Both filters run after the SQL page is read,
+  so a page can be short, as with the default listing. `agent` filters in SQL
+  on the same chat `validity::agent` reads.
 - File recall matches the exact relative path in record text or retained
   quotes: `src/main.rs` does not match `other/src/main.rs` or
   `src/main.rs.bak`. Personal scope expansion is disabled for file requests.

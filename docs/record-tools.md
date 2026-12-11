@@ -39,7 +39,16 @@ its current statement, reason, scope and the messages it cites; pass
 - `include_inactive` adds candidates, older choices and records with changed
   or missing sources.
 - `kind`, `state` and `review` filter on the latest revision. `chat` selects
-  records citing that chat in any retained revision.
+  records citing that chat in any retained revision. `agent` selects records
+  whose first supporting chat was with that agent, such as `codex`.
+- Each record has `valid_from`, since when its statement holds: its
+  `effective_at`, or else the time of its earliest cited message. A record
+  that was replaced or withdrawn also has `valid_until`.
+- `as_of` (Unix milliseconds) lists what held at that time: records whose
+  `valid_from` is at or before it and whose `valid_until` is later or absent.
+  Records replaced or withdrawn since are included, with the statement they
+  have now. Records whose start is unknown are left out. Add
+  `include_inactive` to see candidates and proposals from that time too.
 - Follow `next_offset` to continue, keeping the filters unchanged. A page can
   be short or hold no current records without being the last one.
 

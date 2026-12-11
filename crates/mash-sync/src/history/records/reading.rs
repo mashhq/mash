@@ -76,6 +76,9 @@ pub(super) async fn read(
         conflicted: super::conflicted(connection, identity, &request.id).await?,
         next_before_revision,
         next_link_offset,
+        valid_from: None,
+        valid_until: None,
+        agent: None,
     };
     if records::encode(&result)?.len() > 16 * 1024 * 1024 {
         return Err(AppError::usage(
