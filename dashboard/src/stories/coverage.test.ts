@@ -69,6 +69,7 @@ const blocks = [
   "ReflectionEvidence",
   "ReflectionFooter",
   "ReflectionFriction",
+  "ReflectionIndex",
   "ReflectionMap",
   "ReflectionNumbers",
   "ReflectionObservations",

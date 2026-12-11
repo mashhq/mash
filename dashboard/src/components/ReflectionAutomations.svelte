@@ -9,17 +9,30 @@ import ReflectionEvidence from "./ReflectionEvidence.svelte";
 // "You keep asking for this": what the person asked agents for again and
 // again, as Mash counted it, and a draft that could ask for them: a rule, a
 // skill, a hook, a script or a note. The draft is text to copy and adapt;
-// the dashboard installs nothing.
+// the dashboard installs nothing. Each draft is tall, so a long list shows
+// its first two and the rest on request, below them, so nothing above moves.
 let {
   automations,
   context,
   opened = [],
+  expanded = false,
 }: {
   automations: readonly Automation[];
   context: ReflectionContext;
   /** Which items show their messages at first, by position; for stories. */
   opened?: readonly number[];
+  /** Whether a long list is shown whole at first; for stories. */
+  expanded?: boolean;
 } = $props();
+const FIRST = 2;
+let all = $state(false);
+$effect(() => {
+  all = expanded;
+});
+// Hiding a single item saves nothing, so a list one longer is shown whole.
+const listed = $derived(
+  all || automations.length <= FIRST + 1 ? automations : automations.slice(0, FIRST),
+);
 let open = $state<readonly number[]>([]);
 let copied = $state<number | null>(null);
 $effect(() => {
@@ -47,7 +60,7 @@ const kinds: Record<Automation["automation"]["kind"], string> = {
 
 <section class="card asks" aria-labelledby="reflection-asks">
   <h2 class="eyebrow" id="reflection-asks"><Icon icon={RepeatIcon} size={14} />You keep asking for this</h2>
-  {#each automations as item, index (index)}
+  {#each listed as item, index (index)}
     {@const on = open.includes(index)}
     <article>
       <p class="lead">{item.instruction}</p>
@@ -62,6 +75,9 @@ const kinds: Record<Automation["automation"]["kind"], string> = {
       </div>
     </article>
   {/each}
+  {#if listed.length < automations.length}
+    <button class="toggle more" type="button" onclick={() => (all = true)}>Show {automations.length - listed.length} more</button>
+  {/if}
 </section>
 
 <style>
@@ -79,4 +95,5 @@ const kinds: Record<Automation["automation"]["kind"], string> = {
   .mchip { font-size: 11.5px; }
   pre { margin: 0; padding: 10px 12px; max-height: 220px; overflow: auto; border-radius: var(--radius-5); background: var(--surface-muted); color: var(--text-strong); font: 12px/1.55 var(--type-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
   .btn { justify-self: start; }
+  .more { padding-top: 12px; border-top: var(--border-outline); width: 100%; text-align: left; }
 </style>
