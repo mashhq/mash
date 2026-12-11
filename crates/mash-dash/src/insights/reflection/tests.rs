@@ -151,14 +151,18 @@ fn draft() -> Value {
     writeup
 }
 
-/// The draft with every chat the model was shown assigned, the made-up
-/// ones to the third topic.
+/// The draft with every chat the model was shown assigned and tagged, the
+/// made-up ones to the third topic and to reliability.
 fn assigning_all(input: &Value) -> Value {
     let mut draft = draft();
     let listed = input["chats"].as_array().unwrap().len();
     let assignments = draft["assignments"].as_array_mut().unwrap();
     for n in assignments.len() + 1..=listed {
         assignments.push(json!([n, 3]));
+    }
+    let areas = draft["areas"].as_array_mut().unwrap();
+    for n in areas.len() + 1..=listed {
+        areas.push(json!([n, "reliability"]));
     }
     draft
 }
@@ -580,8 +584,9 @@ async fn topics_leaving_chats_out_get_one_correction_naming_them() {
         correction["content"].as_str().unwrap(),
         format!(
             "Mash rejected these fields. Return the whole corrected JSON object only, with no other text:\n\
-             assignments: 18 of the 20 chats are in no topic; assign each to the topic it belongs to: {}.",
-            missing.join(", ")
+             assignments: 18 of the 20 chats are in no topic; assign each to the topic it belongs to: {missing}.\n\
+             areas: 18 of the 20 chats have no area; tag each with the area its work attended to: {missing}.",
+            missing = missing.join(", ")
         )
     );
     let runtime = fixture.runtime.lock().unwrap();
@@ -1061,7 +1066,20 @@ fn areas_are_tagged_by_number_and_named_problems_refused() {
             "areas[0]: \"vibes\" is not one of the areas.",
             "areas[1]: 9 is not the n of a chats[] item.",
             "areas[2]: must be [n, area] or [n, area, area].",
+            "areas: 2 of the 2 chats have no area; tag each with the area its work attended to: 1, 2.",
         ]
+    );
+    // Like topics, areas hold nearly every chat: of two, one may go untagged.
+    let one = [json!([2, "docs"]).as_array().unwrap().clone()];
+    assert!(areas::areas(&one, &context).is_ok());
+    assert!(areas::areas(&[], &context).is_err());
+    assert_eq!(
+        (
+            areas::allowance(2),
+            areas::allowance(20),
+            areas::allowance(98)
+        ),
+        (1, 4, 19)
     );
 }
 

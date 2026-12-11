@@ -1,7 +1,10 @@
 //! Areas and automations as Mashy writes them. Areas are tagged like topics
 //! are placed: by the numbers of the context's chats, `[n, "area"]` or
-//! `[n, "area", "area"]`, leaving out a chat with none. Mash turns them into
-//! each area's chats and refuses unknown area names and numbers, naming them.
+//! `[n, "area", "area"]`. Like topics, areas must hold nearly every chat: a
+//! chat that truly attended to none may be left out, up to [`allowance`],
+//! because shares of a month that only a few chats were tagged in say little.
+//! Mash turns them into each area's chats and refuses unknown area names and
+//! numbers and the chats left out, naming them.
 //! An automation names the repeat it rests on by its number `n`, and Mash
 //! fills in how often that repeat was typed; the Insights runtime counts again
 //! when it saves.
@@ -10,6 +13,7 @@ use mash_app::core::insights::reflection::{
 };
 use serde::Deserialize;
 use serde_json::Value;
+use std::fmt::Write as _;
 
 /// One chat's areas: its number from 1, then one or two area names.
 pub(super) type Tagging = Vec<Value>;
@@ -22,6 +26,13 @@ pub(super) struct Proposed {
     instruction: String,
     evidence: Vec<Quote>,
     automation: AutomationDraft,
+}
+
+/// Listed chats the areas may leave out: a fifth, and at least one. The
+/// Insights runtime applies the same rule when it saves
+/// (`untagged_allowance` in `insights/src/mash/insights/reflection/sections.py`).
+pub(super) fn allowance(listed: usize) -> usize {
+    (listed / 5).max(1)
 }
 
 /// Each area with its chats, in the order of [`Area::ALL`], or every problem
@@ -58,6 +69,25 @@ pub(super) fn areas(taggings: &[Tagging], context: &Context) -> Result<Vec<AreaT
         if slot.len() > 2 {
             problems.push(format!("{field}: a chat has at most two areas."));
         }
+    }
+    let untagged: Vec<usize> = chosen
+        .iter()
+        .enumerate()
+        .filter(|(_, areas)| areas.is_empty())
+        .map(|(position, _)| position + 1)
+        .collect();
+    if untagged.len() > allowance(chosen.len()) {
+        let mut line = format!(
+            "areas: {} of the {} chats have no area; tag each with the area its work attended to:",
+            untagged.len(),
+            chosen.len()
+        );
+        for (index, chat) in untagged.iter().enumerate() {
+            let separator = if index == 0 { " " } else { ", " };
+            let _ = write!(line, "{separator}{chat}");
+        }
+        line.push('.');
+        problems.push(line);
     }
     if !problems.is_empty() {
         return Err(problems);

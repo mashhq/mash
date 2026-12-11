@@ -1,7 +1,9 @@
 """Checks and counts for the writeup's areas, project habits, friction and automations.
 
-Areas tag chats, like topics, but loosely: a chat may have none and at most
-two, and each area is one of ``writeup_models.AREAS``. Habits are written for
+Areas tag chats like topics place them: each area is one of
+``writeup_models.AREAS``, a chat has at most two, and together they tag nearly
+every chat the context listed; a chat that attended to none may be left out,
+up to ``untagged_allowance``. Habits are written for
 exactly the context's projects, each citing only that repository's chats.
 Friction carries a fix with optional memory, skill and AGENTS.md actions. An
 automation rests on one of the context's repeats, numbered from 1 as the
@@ -57,7 +59,7 @@ def problems(
                 raise
             found.append(str(error))
 
-    found.extend(areas(writeup, history))
+    found.extend(areas(writeup, history, facts))
     found.extend(projects(writeup, history, facts, check))
     check(count, "frictions", writeup.frictions, FRICTIONS)
     for index, friction in enumerate(writeup.frictions):
@@ -74,7 +76,18 @@ def problems(
     return found
 
 
-def areas(writeup: ReflectionWriteup, history: PeriodHistory) -> list[str]:
+def untagged_allowance(listed: int) -> int:
+    """Listed chats the areas may leave out: a fifth, and at least one.
+
+    Mashy's writer applies the same rule before saving
+    (`crates/mash-dash/src/insights/reflection/areas.rs`).
+    """
+    return max(listed // 5, 1)
+
+
+def areas(
+    writeup: ReflectionWriteup, history: PeriodHistory, facts: ReflectionContext
+) -> list[str]:
     found: list[str] = []
     if len(writeup.areas) > len(AREAS):
         found.append(f"areas: must hold at most {len(AREAS)} items.")
@@ -99,6 +112,13 @@ def areas(writeup: ReflectionWriteup, history: PeriodHistory) -> list[str]:
         found.append(
             f"areas: put {crowded} chats in more than {MAX_AREAS_PER_CHAT} areas;"
             f" give each chat at most {MAX_AREAS_PER_CHAT}."
+        )
+    listed = [(chat.ref.source_id, chat.ref.chat_id) for chat in facts.chats]
+    untagged = sum(key not in held for key in listed)
+    if untagged > untagged_allowance(len(listed)):
+        found.append(
+            f"areas: leave {untagged} of the period's {len(listed)} chats untagged;"
+            " tag nearly every chat with an area."
         )
     return found
 
