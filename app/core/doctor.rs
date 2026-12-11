@@ -150,7 +150,7 @@ impl Response {
 
 pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Response {
     let mut findings = Vec::new();
-    match inspection::status(configuration, None).await {
+    match inspection::status(configuration, None, None).await {
         Ok(status) => {
             let host = super::stack::Host::system().ok();
             let local = host.as_ref().and_then(super::stack::local_connection);

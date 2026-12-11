@@ -254,6 +254,10 @@ struct Status<'a> {
     watcher: Option<&'a crate::watch::Service>,
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     rereads: &'a [super::inspection::Reread],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    memory: Option<&'a super::inspection::ProjectMemory>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    memory_error: Option<&'a str>,
 }
 
 impl<'a> From<&'a StatusResponse> for Status<'a> {
@@ -271,6 +275,8 @@ impl<'a> From<&'a StatusResponse> for Status<'a> {
             coverage: value.coverage.as_ref(),
             watcher: value.watcher.as_ref(),
             rereads: &value.rereads,
+            memory: value.memory.as_ref(),
+            memory_error: value.memory_error.as_deref(),
         }
     }
 }

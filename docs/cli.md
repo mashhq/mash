@@ -30,7 +30,7 @@ the [dashboard](dashboard.md) with `mash dash` or ask a
 | `mash view MESSAGE_ID` | Returns one message from the service. | `--context N` adds up to N messages before and after. `--node NODE_ID` selects its source machine. |
 | `mash dash` | Serves the [dashboard](dashboard.md) at `http://127.0.0.1:8790`. | `--listen ADDRESS`. `--services-config PATH` enables [service management](services.md). |
 | `mash index` | Reads new or changed native history and uploads it to the service. See [keep history up to date](synchronization.md). | `--watch` keeps refreshing until interrupted. `--all-history` or `--since-days DAYS` includes older history. `--provider PROVIDER` selects an agent. `--reread` reads every admitted source again. |
-| `mash status` | Reports service connection, upload state and search readiness. | `--installation` checks agent connections. `--coverage` reports scoped retained-history and scan facts. |
+| `mash status` | Reports service connection, upload state and search readiness. Inside a Git checkout it adds the project's [saved memory and its session index](records.md#recall-records) against the byte budget. | `--installation` checks agent connections. `--coverage` reports scoped retained-history and scan facts. |
 | `mash doctor` | Examines this machine and names what is wrong, why, and the command that repairs it. Changes nothing; exits 1 when it finds a problem. See [troubleshooting](troubleshooting.md). | |
 | `mash models install` | Downloads the optional models for [semantic search](indexing.md#enable-semantic-search), about 177 MB. | |
 | `mash forget CHAT_ID` | [Removes one chat](privacy.md#remove-a-chat) from the index and does not import it again. | |

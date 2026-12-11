@@ -253,6 +253,7 @@ async fn assert_record(store: &HistoryStore, identity: &Identity, id: &str) {
                 limit: None,
                 byte_budget: None,
                 machines: records::recall::Machines::default(),
+                format: records::recall::Format::default(),
             },
             crate::redaction::Policy::ON,
         )

@@ -168,6 +168,7 @@ async fn postgres_records_capture_extraction_matches_and_recall_use_current_hist
         limit: None,
         byte_budget: None,
         machines: records::recall::Machines::default(),
+        format: records::recall::Format::default(),
     };
     let remembered = store
         .recall_records(&identity, &recall, crate::redaction::Policy::ON)

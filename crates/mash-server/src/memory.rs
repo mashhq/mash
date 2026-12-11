@@ -120,8 +120,11 @@ pub(super) async fn recall(
                 .records
                 .iter()
                 .map(|item| (item.node_id.as_deref(), &item.id));
-            let references = super::reads::memories(items, &identity.node_id);
-            (super::reads::count(found.records.len()), references)
+            // An index answers with lines instead of records.
+            let lines = found.index.iter().flat_map(|index| &index.lines);
+            let lines = lines.map(|line| (line.node_id.as_deref(), &line.id));
+            let references = super::reads::memories(items.chain(lines), &identity.node_id);
+            (super::reads::count(references.len()), references)
         },
     );
     Ok(Json(answer?))

@@ -206,7 +206,8 @@ Handlers are in `crates/mash-server/src/usage.rs` and `reads.rs`; storage is
   machine holding the item as the answer says: a search hit without a
   machine is counted but not referenced; recall reads only the asking
   machine's memories today, so a recall across machines must name each
-  item's machine. A search's
+  item's machine. A `format: index` recall references the records its lines
+  list, in order: what a session start or `mash status` was shown. A search's
   references are the service's lexical then semantic candidates, deduplicated;
   fusion and reranking happen on the client, whose local log keeps the shown
   order. A reference without `rank` was named by the request (the chat of a

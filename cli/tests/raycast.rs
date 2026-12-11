@@ -108,39 +108,17 @@ fn mash(fixture: &super::service::Fixture, arguments: &[String]) -> std::process
 /// `mash memory` has a row to check. It cites the message `cited`, which
 /// says "invoice exports".
 fn remember(fixture: &super::service::Fixture, cited: &str) {
-    use std::io::{BufRead, Write};
-    let mut server = fixture
-        .process(&["mcp"])
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .unwrap();
-    let mut stdin = server.stdin.take().unwrap();
-    let answers = std::io::BufReader::new(server.stdout.take().unwrap()).lines();
-    for message in [
-        serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-            "protocolVersion": "2025-03-26", "capabilities": {},
-            "clientInfo": {"name": "raycast-contract-test", "version": "1"}}}),
-        serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
-        serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
-            "name": "record", "arguments": {
-                "operation_id": "raycast-contract", "action": "create",
-                "scope": {"kind": "personal"}, "kind": "note", "state": "active", "recorded_by": "user", "review": "established",
-                "evidence": [{"message_id": cited, "quote": "invoice exports",
-                    "purpose": "endorsement"}],
-                "statement": "Invoice exports run nightly."}}}),
-    ] {
-        writeln!(stdin, "{message}").unwrap();
-    }
-    stdin.flush().unwrap();
-    let saved = answers
-        .map(|line| serde_json::from_str::<Value>(&line.unwrap()).unwrap())
-        .find(|answer| answer["id"] == 2)
-        .expect("the record call is answered");
-    assert_ne!(saved["result"]["isError"], true, "{saved}");
-    drop(stdin);
-    server.wait().unwrap();
+    let saved = fixture.tool(
+        fixture.path(),
+        "record",
+        &serde_json::json!({
+            "operation_id": "raycast-contract", "action": "create",
+            "scope": {"kind": "personal"}, "kind": "note", "state": "active", "recorded_by": "user", "review": "established",
+            "evidence": [{"message_id": cited, "quote": "invoice exports",
+                "purpose": "endorsement"}],
+            "statement": "Invoice exports run nightly."}),
+    );
+    assert_ne!(saved["isError"], true, "{saved}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -116,7 +116,10 @@ async fn health() -> Response {
 async fn status(State(state): State<Arc<Dash>>) -> Response {
     let request = Request {
         paths: state.paths.clone(),
-        operation: Operation::Status { coverage: None },
+        operation: Operation::Status {
+            coverage: None,
+            project: None,
+        },
     };
     json_result(core::execute(request).await)
 }

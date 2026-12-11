@@ -195,7 +195,12 @@ async fn mcp_status_reports_unreachable_service() {
         gate: Arc::new(tokio::sync::Mutex::new(())),
         model_work: Arc::new(tokio::sync::Semaphore::new(1)),
     };
-    let result = server.perform(Operation::Status { coverage: None }).await;
+    let result = server
+        .perform(Operation::Status {
+            coverage: None,
+            project: None,
+        })
+        .await;
     assert_ne!(result.is_error, Some(true));
     let status = result.structured_content.unwrap();
     assert_eq!(status["ready"], false);

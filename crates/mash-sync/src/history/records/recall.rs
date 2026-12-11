@@ -6,7 +6,7 @@ use crate::{
     AppError,
     records::{
         Review, Scope, bounded, bounded_text,
-        recall::{Item, Machines, Request, Response, Status},
+        recall::{Format, Item, Machines, Request, Response, Status},
     },
 };
 use sqlx::PgConnection;
@@ -40,6 +40,9 @@ impl HistoryStore {
         request: &Request,
         policy: crate::redaction::Policy,
     ) -> Result<Response, AppError> {
+        if request.format == Format::Index {
+            return self.recall_index(identity, request, policy).await;
+        }
         validate(request)?;
         let mut transaction = self.pool.begin().await.map_err(database)?;
         sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
@@ -108,6 +111,7 @@ impl HistoryStore {
             scan_limited,
             truncated: false,
             local_node: Some(identity.node_id.clone()),
+            index: None,
         };
         fit(response, items, limit, request.byte_budget.unwrap_or(6000))
     }

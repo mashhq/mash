@@ -215,9 +215,7 @@ impl Cli {
                         },
                     }
                 } else {
-                    Operation::Status {
-                        coverage: coverage.then_some(*scope),
-                    }
+                    Operation::status(coverage.then_some(*scope))
                 }
             }
             Command::Doctor => Operation::Doctor,

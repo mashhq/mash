@@ -239,6 +239,22 @@ Detail kept out of the user guide (`docs/records.md`):
   statement and `effective_at`. Both filters run after the SQL page is read,
   so a page can be short, as with the default listing. `agent` filters in SQL
   on the same chat `validity::agent` reads.
+- `format: index` (`records/recall_index.rs`) is recall without a query, for
+  the start of a session. It scans the same 256 records, ordered by scope
+  (the requested one before personal), then `recorded_at` descending, then
+  the caller's machine, and lists only established records in force with
+  current evidence and no conflict; candidates, stale and conflicted records
+  are counted in `needs_review`, ended and not-yet-effective ones dropped.
+  Statements collapse across machines as in ranked recall, except that the
+  caller's copy stands in the place of another machine's. The budget keeps a
+  prefix of that order: the first line that would pass `limit` or
+  `byte_budget` ends the list, and it and everything after it count as
+  `omitted`. Bytes are those of `recall::Line::text`, the one-line form the
+  hooks render (`- [ID] kind: "statement" since DAY (saved on NODE)`, the
+  statement a JSON string), plus a line break each. `mash status` (CLI and
+  MCP) asks for the default index of the checkout it runs in, repository
+  scope by its `origin` address as the hooks name it, else the local project,
+  and reports `memory`; the dashboard's status asks for none.
 - File recall matches the exact relative path in record text or retained
   quotes: `src/main.rs` does not match `other/src/main.rs` or
   `src/main.rs.bak`. Personal scope expansion is disabled for file requests.
@@ -246,7 +262,14 @@ Detail kept out of the user guide (`docs/records.md`):
   continue without record context if it fails; at session start they add one
   line naming the failure and `/mash:status`. They label a record whose
   `node_id` is neither the response's `local_node` nor shares its statement
-  with this machine "(saved on NODE)", and pass that `node_id` to `get_record`. The safety-net reminder rides
+  with this machine "(saved on NODE)", and pass that `node_id` to `get_record`.
+  The session-start hook asks for the index and renders its lines itself,
+  under a header that frames them as saved data, re-applying the line, byte
+  and statement caps whatever the service returned; an index with a line
+  whose ID or machine could break that framing is not shown. For such an
+  index, and from a Mash that refuses `format`, the hook asks for the earlier
+  three-record hint instead. The index is injected
+  at session start only. The safety-net reminder rides
   on the next prompt; the agent never takes a turn only to report that there
   was nothing to save.
 - `get_record` history returns up to eight revisions per page, newest first

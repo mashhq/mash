@@ -29,6 +29,30 @@ model. Established current records come first, then candidates with
 - `file: "src/main.rs"` with a repository or local-project scope matches that
   exact relative path in the record text or quotes.
 
+### The session index
+
+`format: "index"` returns what a session starts with instead of whole records:
+
+```json
+{"scope": {"kind": "repository", "identity": "YOUR_REPOSITORY_ID"}, "format": "index", "include_personal": true}
+```
+
+- `index.lines` holds one line for each established record in force: `id`,
+  `kind`, `statement` (flattened to one line of at most 120 characters),
+  `valid_from`, `node_id` when another machine saved it, and `agent_decided`
+  for a decision the agent made itself. Candidates, stale, inactive and
+  conflicted records are never listed; `index.needs_review` counts those
+  awaiting review.
+- The scope's records come before personal ones, each newest first. A
+  statement several machines saved is listed once, as this machine's when it
+  holds one.
+- `limit` is the most lines (1–60, 25 by default) and `byte_budget` the most
+  bytes of them as shown to an agent (1,024–8,192, 3,072 by default).
+  `index.bytes` is what the lines use, `index.budget` the budget, and
+  `index.omitted` the records left out, which a `recall_records` query or
+  `list_records` reaches.
+- It takes no `query`, `file` or `include_review`.
+
 ## Inspect existing records
 
 Call `list_records`. By default it returns established

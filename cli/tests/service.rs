@@ -93,6 +93,39 @@ impl Fixture {
         serde_json::from_slice(&output.stdout).unwrap()
     }
 
+    /// One MCP tool call's result, from a server started in `directory`.
+    pub fn tool(&self, directory: &Path, name: &str, arguments: &Value) -> Value {
+        use std::io::{BufRead, Write};
+        let mut server = self
+            .process(&["mcp"])
+            .current_dir(directory)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut stdin = server.stdin.take().unwrap();
+        let answers = std::io::BufReader::new(server.stdout.take().unwrap()).lines();
+        for message in [
+            serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "protocolVersion": "2025-03-26", "capabilities": {},
+                "clientInfo": {"name": "cli-contract-test", "version": "1"}}}),
+            serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+                "name": name, "arguments": arguments}}),
+        ] {
+            writeln!(stdin, "{message}").unwrap();
+        }
+        stdin.flush().unwrap();
+        let mut answer = answers
+            .map(|line| serde_json::from_str::<Value>(&line.unwrap()).unwrap())
+            .find(|answer| answer["id"] == 2)
+            .expect("the tool call is answered");
+        drop(stdin);
+        server.wait().unwrap();
+        answer["result"].take()
+    }
+
     pub async fn cleanup(&self) {
         self.service.cleanup().await;
     }
