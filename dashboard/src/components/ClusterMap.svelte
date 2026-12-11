@@ -8,7 +8,6 @@ import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { untrack } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
 import type { MapChat } from "../lib/clusterMap";
-import { isClusterRegions } from "../lib/clusterRegions";
 import {
   blendCamera,
   clampCamera,
@@ -24,19 +23,10 @@ import {
   zoomCamera,
 } from "../lib/mapCamera";
 import { mapGestures } from "../lib/mapGestures";
-import {
-  type Box,
-  drawnSize,
-  groupBox,
-  type MapLayout,
-  placeLabels,
-  semanticLayout,
-} from "../lib/mapLayout";
-import { regionLayout } from "../lib/mapRegions";
+import { type Box, drawnSize, groupBox, type MapLayout, placeLabels } from "../lib/mapLayout";
 import { canDrawMap, createMapRenderer, type MapRenderer } from "../lib/mapRender";
-import { chartRows } from "../lib/themeGroups";
+import { chartLayout, mapSvg } from "../lib/mapSvg";
 import type { ThemeChart } from "../lib/themeTypes";
-import InsightChart from "./InsightChart.svelte";
 import MapChatCard from "./MapChatCard.svelte";
 
 // The map of related chats, as a place to explore: the whole picture first,
@@ -82,7 +72,7 @@ let notice = $state<string | null>(null);
 let controlsWidth = $state(0);
 let cardWidth = $state(0);
 let cardHeight = $state(0);
-// Without WebGL the map is a still picture, drawn by the chart.
+// Without WebGL the map is a still picture, drawn as SVG.
 let still = $state(untrack(() => forceStill) || typeof document === "undefined" || !canDrawMap());
 let renderer = $state.raw<MapRenderer | null>(null);
 let layout = $state.raw<MapLayout | null>(null);
@@ -94,7 +84,6 @@ const coarse = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse
 const zoomKey =
   typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
-const regions = $derived(chart.vega != null && isClusterRegions(chart.vega));
 const chat = $derived(selected === null ? null : (chats.get(selected) ?? null));
 // Sized from its own width alone: a phone's window height changes as it scrolls.
 const height = $derived(
@@ -140,23 +129,19 @@ $effect(() => {
 
 $effect(() => {
   const target = renderer;
-  const host = stage;
+  const picture = still;
   const shown = chart;
   const known = chats;
   const area = size;
-  const grouped = regions;
-  if (!target || !host || !area.width || shown.rows.length === 0) return;
+  if ((!target && !picture) || !area.width || shown.rows.length === 0) return;
   let cancelled = false;
   // A first picture at once; a resize redraws when it settles.
   const timer = setTimeout(
     async () => {
       try {
-        const next =
-          grouped && shown.vega
-            ? await regionLayout(shown.vega, known, host, area)
-            : semanticLayout(chartRows(shown), known, area);
+        const next = chartLayout(shown, known, area);
         if (cancelled || !next) return;
-        await target.draw(
+        await target?.draw(
           next,
           area,
           untrack(() => camera),
@@ -291,6 +276,15 @@ function local(event: { clientX: number; clientY: number }): { x: number; y: num
 // one (phones move a tap onto a nearby button).
 function tap(event: MouseEvent): void {
   if (!layout || (event.target instanceof Element && event.target.closest("[data-map-ui]"))) return;
+  if (still) {
+    const row = Number(
+      event.target instanceof Element
+        ? event.target.closest("[data-row]")?.getAttribute("data-row")
+        : NaN,
+    );
+    if (chats.has(row)) selected = row;
+    return;
+  }
   const finger =
     (event instanceof PointerEvent && event.pointerType === "touch") ||
     performance.now() - lastTouch < 800;
@@ -335,10 +329,11 @@ function showGroup(group: string): void {
     ),
   );
 }
-/** A chat chosen on the still picture. */
-function pick(datum: Readonly<Record<string, unknown>>): void {
-  const row = datum.__mash_row;
-  if (typeof row === "number" && chats.has(row)) selected = row;
+/** Draw the still picture of the whole map. */
+function picture(shown: MapLayout, area: { width: number; height: number }) {
+  return (node: HTMLElement) => {
+    node.replaceChildren(mapSvg(shown, area, node, chats, title));
+  };
 }
 function keys(event: KeyboardEvent): void {
   if (event.ctrlKey || event.metaKey || event.altKey || still) return;
@@ -377,7 +372,7 @@ function group(id: string): void {
     {#if chart.rows.length === 0}
       <p class="none">No {unit}s to place on this map.</p>
     {:else if still}
-      {#if width > 0}<InsightChart spec={chart.vega ?? chart.vega_lite} kind="scatter" {title} {height} showLegend={false} onitem={pick} />{/if}
+      {#if layout}<div class="picture" {@attach picture(layout, size)}></div>{/if}
     {:else}
       <canvas class="points" bind:this={canvas} aria-hidden="true"></canvas>
       {#if ring}<span class="ring" style:left={`${ring.x}px`} style:top={`${ring.y}px`} style:width={`${ring.size}px`} style:height={`${ring.size}px`} aria-hidden="true"></span>{/if}
@@ -416,6 +411,8 @@ function group(id: string): void {
   .stage.pointing { cursor: pointer; }
   .stage.exploring { touch-action: none; box-shadow: inset 0 0 0 2px var(--focus); }
   .stage.still { cursor: default; touch-action: auto; }
+  .picture :global(svg) { display: block; }
+  .picture :global(circle) { cursor: pointer; }
   .points { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .none { display: grid; place-items: center; height: 100%; margin: 0; color: var(--text-muted); font-size: 13px; }
   .ring { position: absolute; border: 2px solid var(--text-strong); border-radius: var(--radius-round); transform: translate(-50%, -50%); pointer-events: none; }

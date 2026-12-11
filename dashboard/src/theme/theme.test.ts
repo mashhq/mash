@@ -64,13 +64,10 @@ describe("the theme is defined in one place", () => {
 
   it("names typefaces only through the theme's type tokens", () => {
     expect(offences(/font-family:(?!\s*(?:var\(--type-|inherit))/g)).toEqual([]);
-    // Vega takes resolved font values, read through the same theme tokens.
+    // The word cloud's canvas takes the face resolved from the type token.
     expect(
-      offences(
-        /\bfont:(?![^;]*var\(--type-)(?!\s*inherit)/g,
-        (line) =>
-          /font:\s*token\("--type-/.test(line) ||
-          /font:\s*\{\s*(?:signal:\s*"cloudFont"|field:\s*"__mash_font")\s*\}/.test(line),
+      offences(/\bfont:(?![^;]*var\(--type-)(?!\s*inherit)/g, (line) =>
+        /font:\s*family\b/.test(line),
       ),
     ).toEqual([]);
     expect(offences(/@fontsource\//g)).toEqual([]);

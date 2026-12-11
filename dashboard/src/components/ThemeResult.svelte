@@ -7,10 +7,11 @@ import Icon from "$lib/components/Icon.svelte";
 import * as Dialog from "$lib/components/ui/dialog";
 import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
-import { inlinedSvg, vegaSvg } from "../lib/chartSvg";
+import { inlinedSvg } from "../lib/chartSvg";
 import { nativeKind } from "../lib/chartView";
 import { clusterMapSample, completeClusterCharts, mapChats } from "../lib/clusterMap";
 import { chartPoints, csv } from "../lib/insightChart";
+import { chartLayout, mapSvg } from "../lib/mapSvg";
 import { chatHref } from "../lib/route.svelte";
 import { defaultThemePresentation, type ThemePresentation } from "../lib/themeControls";
 import { chartRows } from "../lib/themeGroups";
@@ -22,11 +23,12 @@ import {
   type ThemeOptions,
   type ThemeResult,
 } from "../lib/themes";
-import type { VegaChartSpec } from "../lib/vegaChart";
+import type { ThemeChart } from "../lib/themeTypes";
+import { cloudWords } from "../lib/wordcloud";
 import ChartView from "./ChartView.svelte";
 import ClusterMap from "./ClusterMap.svelte";
-import InsightChart from "./InsightChart.svelte";
 import ThemeDetails from "./ThemeDetails.svelte";
+import WordCloud from "./WordCloud.svelte";
 
 let {
   result: original,
@@ -191,16 +193,15 @@ function link(member: ThemeMember): string {
     result.provenance.sources.find((source) => source.id === member.ref.source_id)?.node ?? "";
   return chatHref(member.ref.chat_id, node, member.first_message_id ?? "");
 }
-function thumbnailSpec(spec: VegaChartSpec | null | undefined): VegaChartSpec | null {
-  if (!spec || !Array.isArray(spec.data)) return spec ?? null;
-  return {
-    ...spec,
-    data: spec.data.map((data: unknown) => {
-      if (!data || typeof data !== "object" || !("values" in data) || !Array.isArray(data.values))
-        return data;
-      return { ...data, values: data.values.slice(0, 6) };
-    }),
-  };
+function words(shown: ThemeChart | undefined, limit?: number) {
+  if (!shown?.visualization) return [];
+  return cloudWords(
+    shown.columns,
+    shown.rows.slice(0, limit),
+    shown.visualization,
+    presentation,
+    shown.row_ids,
+  );
 }
 function download(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -211,12 +212,14 @@ function download(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 async function exportChart(): Promise<void> {
-  const spec = chart?.vega ?? chart?.vega_lite;
-  const drawn = host?.querySelector<SVGSVGElement>(".chart svg, .chart-view .plot svg");
+  const drawn = host?.querySelector<SVGSVGElement>("figure > svg, .chart-view .plot svg");
+  const area = { width: host?.clientWidth ?? 0, height: 520 };
+  // The map is drawn with WebGL: its export is the whole map drawn as SVG.
+  const layout = chart && mapped && !drawn ? chartLayout(chart, mapChatsByRow, area) : null;
   const svg = drawn
     ? inlinedSvg(drawn)
-    : host && spec && mapped
-      ? await vegaSvg(spec, host, host.clientWidth, 520)
+    : host && layout
+      ? mapSvg(layout, area, host, mapChatsByRow, chart?.visualization?.title ?? "Related chats")
       : null;
   if (svg) {
     const exported = svg;
@@ -267,7 +270,7 @@ function exportTable(): void {
         <div class:cloud-plot={cloud} bind:this={host}>
           {#if chart && mapped}{#key `${result.run_id}:${view}`}<ClusterMap {chart} chats={mapChatsByRow} unit={result.unit} title={chart.visualization?.title ?? "Related chats"} ongroup={(id) => selected = id} />{/key}
           {:else if chart && chart.visualization && nativeKind(chart.visualization.type)}<ChartView {points} kind={chart.visualization.type} title={chart.visualization.title ?? "Themes"} onselect={evidence} height={380} valueTitle={chart.visualization.y_title ?? ""} {...chart.visualization.color_domain ? { seriesOrder: chart.visualization.color_domain } : {}} />
-          {:else if chart}<InsightChart {points} spec={chart.vega ?? chart.vega_lite} kind={chart.visualization?.type ?? "bar"} title={chart.visualization?.title ?? "Themes"} onselect={evidence} height={cloud ? 330 : 380} accentIndex={topicIndex} />
+          {:else if chart}<WordCloud words={words(chart)} title={chart.visualization?.title ?? "Themes"} onselect={evidence} height={330} color={colors[topicIndex % colors.length]} />
           {:else if cloud}<div class="missing-cloud"><p>This saved result has no term weights for a word cloud.</p><button class="btn" type="button" disabled={busy} onclick={() => onrefresh(result.provenance.request)}>Refresh themes</button></div>{/if}
         </div>
         {#if cloud && topic}
@@ -284,7 +287,7 @@ function exportTable(): void {
           {@const index = result.summaries.findIndex((summary) => summary.id === item.id)}
           {@const thumbnail = result.charts[`wordcloud:${item.id}`]}
           <ToggleGroup.Item value={item.id} class="theme-card" aria-label={`${item.label}, ${amount(item.value)}${thumbnail ? ", top six terms" : ""}`} style={`--theme-color: ${colors[index % colors.length]}`}>
-            <div class="cloud-thumbnail" aria-hidden="true">{#if thumbnail}<InsightChart spec={thumbnailSpec(thumbnail.vega ?? thumbnail.vega_lite)} kind="wordcloud" title={`Top six terms for ${item.label}`} height={108} showLegend={false} accentIndex={index} />{:else}<span>{item.keywords.join(" · ") || item.label}</span>{/if}</div>
+            <div class="cloud-thumbnail" aria-hidden="true">{#if thumbnail}<WordCloud words={words(thumbnail, 6)} title={`Top six terms for ${item.label}`} height={108} color={colors[index % colors.length]} />{:else}<span>{item.keywords.join(" · ") || item.label}</span>{/if}</div>
             <div class="card-label"><strong><i style:background={colors[index % colors.length]}></i>{item.label}</strong><span>{amount(item.value)}</span>{#if item.qualification?.status === "excluded"}<span>Below qualification threshold</span>{/if}</div>
           </ToggleGroup.Item>
         {/each}

@@ -62,9 +62,6 @@ export function completeClusterCharts(result: ThemeResult): ThemeResult {
         rows: members.map((member) =>
           names.map((name) => cells[name as (typeof mapColumns)[number]](member)),
         ),
-        // Both layouts are drawn from the rows; the sampled copies would go stale.
-        vega_lite: chart.vega_lite ? { ...chart.vega_lite, data: { values: [] } } : null,
-        ...(chart.vega === undefined ? {} : { vega: null }),
       };
       return [key, complete];
     }),

@@ -190,7 +190,7 @@ export function themeFixture(options: ThemeOptions, now: number): Record<string,
     ]),
   );
   const chart = (names: string[], rows: Scalar[][], visualization: ChartSpec) =>
-    themeChartFixture(names, rows, visualization, provenance, groups);
+    themeChartFixture(names, rows, visualization, provenance);
   const warnings = [
     "Made-up demo history. Run this view in your installation to analyse your own chats.",
   ];

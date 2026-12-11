@@ -20,8 +20,6 @@ export function clusterSpreadFixture(now: number): Record<string, unknown> {
       ...row.slice(2),
     ]);
   });
-  const spec = object(map.vega_lite);
-  const { mark, encoding, ...root } = spec;
   return {
     ...result,
     coverage: {
@@ -43,16 +41,7 @@ export function clusterSpreadFixture(now: number): Record<string, unknown> {
     })),
     charts: {
       map: { ...map, rows },
-      groups: {
-        ...map,
-        rows,
-        vega_lite: {
-          ...root,
-          facet: { field: "cluster_id", type: "nominal" },
-          resolve: { scale: { x: "independent", y: "independent" } },
-          spec: { mark, encoding },
-        },
-      },
+      groups: { ...map, rows },
     },
   };
 }

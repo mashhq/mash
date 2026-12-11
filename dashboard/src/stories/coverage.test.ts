@@ -31,7 +31,7 @@ const blocks = [
   "ExportOutcome",
   "KindIcon",
   "InsightActions",
-  "InsightChart",
+  "WordCloud",
   "ChartView",
   "UsagePanels",
   "InsightResult",

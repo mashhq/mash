@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { clusterScaleFixture } from "../stories/clusterScaleFixture";
 import { clusterSpreadFixture } from "../stories/clusterSpreadFixture";
 import { completeClusterCharts, mapChats } from "./clusterMap";
@@ -19,7 +19,6 @@ import { parseThemeResult } from "./themes";
 
 const now = Date.UTC(2026, 11, 7);
 const frame = { width: 900, height: 560 };
-afterEach(() => vi.unstubAllGlobals());
 
 function result(count: number) {
   const original = parseThemeResult(clusterScaleFixture(now, count));
@@ -62,13 +61,12 @@ describe("the semantic map's layout", () => {
 });
 
 describe("the membership layout", () => {
-  it("draws the groups that Vega places, with their names under them", async () => {
-    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#777777" }));
+  it("places every chat in its group's region, with the group's name under them", () => {
     const { original, shown } = result(1200);
     const chart = shown.charts.groups;
-    if (!chart?.vega) throw new Error("Missing groups");
+    if (!chart) throw new Error("Missing groups");
     const chats = mapChats(original, chartRows(chart));
-    const layout = await regionLayout(chart.vega, chats, {} as HTMLElement, frame);
+    const layout = regionLayout(chartRows(chart), chats, frame);
     expect(layout.rows).toHaveLength(1200);
     expect(new Set(layout.rows).size).toBe(1200);
     expect(inFrame(layout)).toBe(true);
@@ -85,15 +83,14 @@ describe("the membership layout", () => {
 });
 
 describe("saved cluster panels", () => {
-  it("become compact groups apart from each other, at every width", async () => {
-    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#777777" }));
+  it("become compact groups apart from each other, at every width", () => {
     const original = parseThemeResult(clusterSpreadFixture(now));
     const shown = presentThemes(completeClusterCharts(original), defaultThemePresentation());
     const chart = shown.charts.groups;
-    if (!chart?.vega) throw new Error("Missing groups");
+    if (!chart) throw new Error("Missing groups");
     const chats = mapChats(original, chartRows(chart));
     for (const area of [frame, { width: 340, height: 391 }]) {
-      const layout = await regionLayout(chart.vega, chats, {} as HTMLElement, area);
+      const layout = regionLayout(chartRows(chart), chats, area);
       expect(new Set(layout.rows).size).toBe(8);
       const groups = new Map<string, { x: number; y: number }[]>();
       for (const [index, row] of layout.rows.entries()) {

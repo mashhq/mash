@@ -221,10 +221,9 @@ describe("Themes evidence and presentation", () => {
     const view = presentThemes(result, { ...defaultThemePresentation(), show_ungrouped: false });
     expect(view.charts.map?.rows.length).toBe(rows.length - 1);
     expect(view.charts.groups?.rows).toEqual(view.charts.map?.rows);
-    const mapValues = object(view.charts.map?.vega_lite?.data).values;
     const groupValues = chartRows(view.charts.groups);
-    expect(groupValues).toEqual(mapValues);
-    expect(list(groupValues).map((row) => object(row).__mash_row)).toEqual(
+    expect(groupValues).toEqual(chartRows(view.charts.map));
+    expect(groupValues.map((row) => row.__mash_row)).toEqual(
       rows.slice(1).map((_, index) => index + 1),
     );
     expect(view.memberships.ungrouped).toHaveLength(1);
@@ -238,17 +237,12 @@ describe("Themes evidence and presentation", () => {
       ...defaultThemePresentation(),
       labels: [{ signature: first.signature, label: "Renamed group" }],
     });
-    const groups = renamed.charts.groups?.vega;
     expect(
       chartRows(renamed.charts.groups)
         .filter((row) => row.cluster_id === first.id)
         .every((row) => row.label === "Renamed group"),
     ).toBe(true);
-    expect(
-      list(groups?.scales)
-        .map(object)
-        .find((scale) => scale.name === "groups")?.domain,
-    ).toEqual(result.summaries.map((group) => group.id));
+    expect(renamed.charts.groups?.visualization?.layout).toBe("regions");
     expect(
       renamed.charts.groups?.rows.map((row) => [row[0], row[1], row[2], row[4], row[5]]),
     ).toEqual(result.charts.map?.rows.map((row) => [row[0], row[1], row[2], row[4], row[5]]));
@@ -256,13 +250,8 @@ describe("Themes evidence and presentation", () => {
   it("replaces saved cluster panels with a membership layout", () => {
     const saved = parseThemeResult(clusterSpreadFixture(now));
     const presented = presentThemes(saved, defaultThemePresentation());
-    expect(presented.charts.groups?.vega_lite).toBeNull();
-    expect(presented.charts.groups?.vega?.usermeta).toMatchObject({
-      "mash.layout": "cluster-regions-v1",
-    });
-    expect(saved.charts.groups?.vega_lite?.resolve).toEqual({
-      scale: { x: "independent", y: "independent" },
-    });
+    expect(saved.charts.groups?.visualization?.layout).toBeUndefined();
+    expect(presented.charts.groups?.visualization?.layout).toBe("regions");
     expect(presented.charts.groups?.rows.map((row) => row.slice(0, 3))).toEqual(
       saved.charts.groups?.rows.map((row) => row.slice(0, 3)),
     );

@@ -98,7 +98,6 @@ export function clusterScaleFixture(now: number, count: number): Record<string, 
       null,
       member.title,
     ]);
-  const names = list(map.columns).map((column) => String(object(column).name));
   return {
     ...base,
     coverage: {
@@ -112,19 +111,7 @@ export function clusterScaleFixture(now: number, count: number): Record<string, 
     membership,
     ungrouped_count: membership.filter((member) => member.cluster_id === null).length,
     charts: {
-      map: {
-        ...map,
-        rows,
-        vega_lite: {
-          ...object(map.vega_lite),
-          data: {
-            values: rows.map((row, __mash_row) => ({
-              ...Object.fromEntries(names.map((name, index) => [name, row[index]])),
-              __mash_row,
-            })),
-          },
-        },
-      },
+      map: { ...map, rows },
     },
   };
 }

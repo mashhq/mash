@@ -1,5 +1,3 @@
-import { wordcloudSpec } from "../lib/wordcloud";
-
 const vocabulary = [
   [
     "tests",
@@ -128,21 +126,6 @@ export function themeCloudFixture(topic: {
   readonly label: string;
   readonly terms: ReturnType<typeof themeTerms>;
 }): Record<string, unknown> {
-  const vega = wordcloudSpec({
-    usermeta: { "mash.x": "term", "mash.y": "weight" },
-    data: [
-      {
-        name: "words",
-        values: topic.terms.map(({ term, weight }, __mash_row) => ({
-          term,
-          weight,
-          topic_id: topic.id,
-          __mash_row,
-        })),
-      },
-    ],
-    marks: [{ type: "text" }],
-  });
   return {
     columns: [
       { name: "topic_id", type: "VARCHAR" },
@@ -151,8 +134,6 @@ export function themeCloudFixture(topic: {
     ],
     rows: topic.terms.map(({ term, weight }) => [topic.id, term, weight]),
     visualization: { type: "wordcloud", x: "term", y: "weight", title: topic.label },
-    vega,
-    vega_lite: null,
     warnings: [],
   };
 }

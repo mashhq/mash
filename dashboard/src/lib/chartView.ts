@@ -1,7 +1,7 @@
 // What the dashboard draws itself from Insights' renderer-neutral chart hint
 // (ChartSpec): each kind's rows and colours, worked out here so the
-// components only lay them out. Word clouds alone still go through Vega
-// (InsightChart) until they are replaced (mashhq/mash#273).
+// components only lay them out. Word clouds have their own layout
+// (wordcloud.ts, WordCloud).
 import { agentNamed, agents } from "./agents";
 import type { ChartKind, ChartPoint, ChartSettings } from "./insightChart";
 import type { ChartSpec, Scalar } from "./insights";
@@ -22,8 +22,8 @@ export function grouped(points: readonly ChartPoint[]): boolean {
   });
 }
 
-/** The categorical palette, in the order Vega-Lite gave series. */
-const palette = [
+/** The categorical palette, in the order series take it. */
+export const chartPalette = [
   "var(--chart-1)",
   "var(--chart-2)",
   "var(--chart-3)",
@@ -44,7 +44,7 @@ export interface SeriesEntry {
 
 /**
  * The series in colour order: those `order` names first, in its order, then
- * the rest ascending, as Vega-Lite's nominal colour scale sorted them. A
+ * the rest ascending, as the service's charts always sorted them. A
  * series named in `order` keeps its colour whether or not the others are
  * present, so a filtered chart colours an agent as the whole one did.
  */
@@ -63,7 +63,7 @@ export function seriesEntries(
       key: `s${position}`,
       name,
       label: label(name),
-      color: palette[index % palette.length] ?? palette[0],
+      color: chartPalette[index % chartPalette.length] ?? chartPalette[0],
     }));
 }
 
@@ -141,7 +141,7 @@ export function heatmapGrid(points: readonly ChartPoint[]): HeatmapGrid {
   };
 }
 
-/** Agent IDs read as the agents' names, as the Vega-Lite charts labelled them. */
+/** Agent IDs read as the agents' names. */
 export function displayName(value: string): string {
   const agent = agentNamed(value);
   return agent ? agents[agent].name : value;

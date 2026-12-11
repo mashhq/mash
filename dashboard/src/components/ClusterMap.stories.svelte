@@ -76,7 +76,7 @@ async function explore({ canvasElement }: Canvas): Promise<void> {
 <Story name="Semantic map selected chat" args={{ ...map(themeClusterManyResult, "map"), selected: chosen }} play={zoomIn} />
 <Story name="Selected chat without group actions" args={{ ongroup: null, selected: chosen }} play={zoomIn} />
 <Story name="Still picture without WebGL" args={{ still: true, selected: chosen }} play={pictured} />
-<Story name="No data" args={{ chart: { ...many.chart, rows: [], vega: null, vega_lite: null }, chats: new Map() }} />
+<Story name="No data" args={{ chart: { ...many.chart, rows: [] }, chats: new Map() }} />
 <Story name="Phone" args={{ touch: true }} play={({ canvasElement }) => settled(canvasElement)} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Phone selected chat" args={{ touch: true, selected: chosen }} play={zoomIn} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Phone tap to explore" args={{ touch: true }} play={explore} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
