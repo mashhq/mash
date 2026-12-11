@@ -39,6 +39,9 @@ function record(id: string, node: string, change: Partial<Revision> = {}): Nativ
     links: [],
     nextBeforeRevision: null,
     nextLinkOffset: null,
+    validFrom: null,
+    validUntil: null,
+    agent: null,
   };
 }
 
