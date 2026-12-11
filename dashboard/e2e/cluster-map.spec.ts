@@ -1,7 +1,8 @@
 import { mkdirSync } from "node:fs";
 import process from "node:process";
-import { type CDPSession, expect, type Page, test } from "@playwright/test";
+import { type CDPSession, expect, type Page } from "@playwright/test";
 import { findPoint, mapReady, mapScale } from "./mapPoints";
+import { test } from "./routes";
 import { fixture } from "./themes.fixture";
 
 // Where the pictures of a run go when asked for; they show made-up chats only.

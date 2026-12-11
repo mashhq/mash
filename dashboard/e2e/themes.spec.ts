@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import type { ThemeOptions } from "../src/lib/themes";
-import { endRouting } from "./routes";
+import { test } from "./routes";
 import { fixture } from "./themes.fixture";
 
 function requestedOptions(value: unknown): ThemeOptions {
@@ -319,7 +319,6 @@ test("qualification keeps excluded evidence and a source-safe comparison", async
   ).toHaveCount(0);
   await reread;
   await expect(page.getByRole("button", { name: "See themes", exact: true })).toBeEnabled();
-  await endRouting(page);
 });
 
 test("word colors update locally, survive saves and appear in SVG exports", async ({ page }) => {
@@ -385,5 +384,4 @@ test("word colors update locally, survive saves and appear in SVG exports", asyn
   await expect(page.locator(".cloud-plot svg text").first()).not.toHaveAttribute("fill", "#ABC123");
   expect(fits).toBe(fitted);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await endRouting(page);
 });

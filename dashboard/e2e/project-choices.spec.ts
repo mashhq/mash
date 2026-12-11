@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { endRouting, route as fixtureRoute } from "./routes";
+import { expect, type Page } from "@playwright/test";
+import { endRouting, route as fixtureRoute, test } from "./routes";
 import { rail } from "./shell";
 
 // Pinned projects come first on the projects page and in the sidebar, hidden

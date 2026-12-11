@@ -1,8 +1,8 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import type { BuilderRequest } from "../src/lib/insightBuilder";
 import type { InsightResult } from "../src/lib/insights";
 import type { UsageQuestion } from "../src/lib/usageQueries";
-import { endRouting } from "./routes";
+import { endRouting, test } from "./routes";
 import { fixture, mainReads, matchesQuestion, type Read, ready } from "./usage.fixture";
 
 async function question(page: Page, label: string): Promise<void> {
