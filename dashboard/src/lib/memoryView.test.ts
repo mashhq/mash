@@ -31,6 +31,7 @@ function record(id: string, recordedAt: number): NativeRecord {
     nextLinkOffset: null,
     validFrom: null,
     validUntil: null,
+    reviews: [],
     agent: null,
     icon: null,
   };

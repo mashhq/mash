@@ -482,6 +482,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/records/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the person's decision about a queued memory. */
+        post: operations["postApiRecordsReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -2425,6 +2442,11 @@ export interface components {
         };
         /** @description Known lifecycle states with unrecognized provider states retained verbatim. */
         ExecutionStatus: string;
+        Expected: {
+            id: string;
+            /** Format: int64 */
+            revision: number;
+        };
         /** @description What a failed request answers with, whatever the route. */
         Failure: {
             error: components["schemas"]["ErrorBody"];
@@ -3868,6 +3890,14 @@ export interface components {
         };
         /** @description Why an answer could not be given. */
         Reason: "failed" | "unreachable" | "refused" | "limited";
+        Receipt: {
+            record_id: string;
+            related?: components["schemas"]["Expected"] | null;
+            /** @default false */
+            reused: boolean;
+            /** Format: int64 */
+            revision: number;
+        };
         Receiving: {
             /** Format: uint64 */
             covered: number;
@@ -3993,25 +4023,6 @@ export interface components {
             /** @default null */
             state: components["schemas"]["Lifecycle"] | null;
         };
-        RecordQueue: {
-            /**
-             * @description At most [`LIMIT`] items: conflicts, then unconfirmed, then changed
-             *     sources, then records not asked for; newest first within each.
-             */
-            items: components["schemas"]["RecordQueueItem"][];
-            /**
-             * @description Names the queue's exact contents: it changes when an item joins or
-             *     leaves or a queued record gains a revision.
-             */
-            queue_revision: string;
-            /** @description More may exist than the bounded scan read; `total` counts what it read. */
-            scan_limited?: boolean;
-            /**
-             * Format: uint
-             * @description How many items the queue holds, including any beyond `items`.
-             */
-            total: number;
-        };
         /**
          * @description One queued record at its current revision, with what the stored record
          *     does not say about itself.
@@ -4068,6 +4079,14 @@ export interface components {
         };
         /** @description What the person decided. */
         RecordReviewAction: "keep" | "withdraw" | "holds" | "both_hold" | "still_holds";
+        /** @description The reviewed record at the revision the person saw. */
+        RecordReviewTarget: {
+            id: string;
+            /** @description The machine that holds the record; the caller's own when absent. */
+            node_id?: string | null;
+            /** Format: int64 */
+            revision: number;
+        };
         /**
          * @description Where the decision was made. Attribution, as `recorded_by` is: the
          *     dashboard's is the signed-in person's click, an agent's cites the
@@ -4457,6 +4476,47 @@ export interface components {
         RetrievalUnit: "message" | "parent-and-message";
         /** @enum {string} */
         Review: "candidate" | "established";
+        /**
+         * @description What the browser sends: the record and the queue as the page showed them,
+         *     and the decision. Where it was decided is not the browser's to say.
+         */
+        ReviewDecision: {
+            action: components["schemas"]["RecordReviewAction"];
+            /**
+             * @description Made once for a click and sent again unchanged after an unknown
+             *     outcome, so the same decision is never recorded twice.
+             */
+            operation_id: string;
+            /** @description The `queue_revision` the page read. */
+            queue_revision: string;
+            record: components["schemas"]["RecordReviewTarget"];
+            /**
+             * @description For `holds` and `both_hold`: the other record of the pair.
+             * @default null
+             */
+            related: components["schemas"]["Expected"] | null;
+        };
+        /** @description The queue, and whether this dashboard takes a review of what is in it. */
+        ReviewQueue: {
+            /**
+             * @description At most [`LIMIT`] items: conflicts, then unconfirmed, then changed
+             *     sources, then records not asked for; newest first within each.
+             */
+            items: components["schemas"]["RecordQueueItem"][];
+            /**
+             * @description Names the queue's exact contents: it changes when an item joins or
+             *     leaves or a queued record gains a revision.
+             */
+            queue_revision: string;
+            reviewable: boolean;
+            /** @description More may exist than the bounded scan read; `total` counts what it read. */
+            scan_limited?: boolean;
+            /**
+             * Format: uint
+             * @description How many items the queue holds, including any beyond `items`.
+             */
+            total: number;
+        };
         Role: string;
         /** @enum {string} */
         Role2: "user" | "assistant";
@@ -6612,12 +6672,76 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The queue, and whether this dashboard takes a review of what is in it. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RecordQueue"];
+                    "application/json": components["schemas"]["ReviewQueue"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiRecordsReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description What the browser sends: the record and the queue as the page showed them,
+         *     and the decision. Where it was decided is not the browser's to say.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDecision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

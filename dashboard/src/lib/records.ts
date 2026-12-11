@@ -85,6 +85,32 @@ export interface NativeRecord {
    * its statement. Null when neither, and the kind's own glyph is drawn.
    */
   icon: TopicIconName | null;
+  /** Your reviews of the current revision; its state and review already read as decided. */
+  reviews: readonly Review[];
+}
+/** A decision you made about a memory, kept beside it. */
+export interface Review {
+  action: Wire["RecordReviewAction"];
+  reviewedAt: number;
+  via: Wire["RecordReviewVia"];
+  /** The machine it was made from. */
+  machine: string;
+}
+const reviewed: Readonly<Record<Review["action"], string>> = {
+  keep: "Kept",
+  withdraw: "Withdrawn",
+  holds: "Chosen over another",
+  both_hold: "Both hold",
+  still_holds: "Still holds",
+};
+/** A review in a line, such as "Kept on Dec 11 from the dashboard". */
+export function reviewLine(review: Review): string {
+  const day = new Date(review.reviewedAt).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+  const from = review.via === "dashboard" ? "the dashboard" : "an agent";
+  return `${reviewed[review.action]} on ${day} from ${from}`;
 }
 export function timingLabel(revision: Revision, now: number): string | null {
   if (revision.effectiveAt !== null && revision.effectiveAt > now) return "Not yet effective";
@@ -154,6 +180,12 @@ export function parseRecord(row: Wire["Record"]): NativeRecord {
       null,
     ...(row.matched?.length ? { matched: row.matched } : {}),
     ...(row.reads ? { reads: parseReads(row.reads) } : {}),
+    reviews: (row.reviews ?? []).map((review) => ({
+      action: review.action,
+      reviewedAt: review.reviewed_at,
+      via: review.via,
+      machine: review.reviewer_node,
+    })),
     links: row.links.map((link) => ({
       sourceId: link.source_id,
       targetId: link.target_id,

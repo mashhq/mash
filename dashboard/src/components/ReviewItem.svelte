@@ -3,29 +3,47 @@ import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import CheckIcon from "phosphor-svelte/lib/CheckIcon";
 import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 import Icon from "$lib/components/Icon.svelte";
+import * as Dialog from "$lib/components/ui/dialog";
 import { currentOf } from "../lib/memoryView";
-import { label, scopeLabel, scopeName } from "../lib/records";
-import { type QueueItem, reviewPrompt, wording } from "../lib/reviewQueue";
+import { label, type NativeRecord, scopeLabel, scopeName } from "../lib/records";
+import {
+  actionLabel,
+  confirms,
+  type Decide,
+  type Decision,
+  forgetPrompt,
+  offered,
+  pairOffers,
+  ReviewRefused,
+} from "../lib/review";
+import { type QueueItem, type ReviewAction, reviewPrompt, wording } from "../lib/reviewQueue";
 import { chatHref, recordHref } from "../lib/route.svelte";
 import { kindFallback, kindTint } from "../lib/topicIcons";
 import ChatPlace from "./ChatPlace.svelte";
 import TopicTile from "./TopicTile.svelte";
 
 // One thing in the "Needs you" queue: a memory, or the two memories of a
-// conflict side by side, each with the words it rests on. The one action
-// copies a prompt for the reader's agent; nothing here changes a memory.
+// conflict side by side, each with the words it rests on. Where the
+// dashboard takes reviews (`decide`), buttons record the reader's decision
+// about the memory as shown; withdrawing one asks first. Forgetting, and
+// anything that changes a memory's words, stays a prompt for the reader's
+// agent, which is the one action where the dashboard takes no review.
 let {
   item,
   localNode = "",
   back = "#/records",
+  decide,
 }: {
   item: QueueItem;
-  /** This machine; a memory saved on another is changed there. */
+  /** This machine; a memory's words are changed where it was saved. */
   localNode?: string;
   back?: string;
+  /** Saves a review; absent where this dashboard takes none. */
+  decide?: Decide | undefined;
 } = $props();
 const prompt = $derived(reviewPrompt(item, localNode));
 const words = $derived(wording[item.reason]);
+const pair = $derived(item.records.length > 1);
 const elsewhere = $derived([
   ...new Set(
     item.records
@@ -33,15 +51,62 @@ const elsewhere = $derived([
       .filter((node) => node && localNode && node !== localNode),
   ),
 ]);
-let copied = $state<"" | "yes" | "no">("");
-async function copy(): Promise<void> {
+/** The single memory's review buttons; a pair's sit on its memories. */
+const single = $derived(decide && !pair && item.records[0] ? offered(item.records[0]) : []);
+const forgettable = $derived(
+  decide && !pair && (item.reason === "unconfirmed" || item.reason === "source_changed"),
+);
+const reviewing = $derived(single.length > 0 || (decide && pairOffers(item.records, "holds")));
+
+let copied = $state<"" | "review" | "forget" | "no">("");
+let shown = $state("");
+async function copy(text: string, what: "review" | "forget"): Promise<void> {
+  shown = text;
   try {
-    await navigator.clipboard.writeText(prompt);
-    copied = "yes";
+    await navigator.clipboard.writeText(text);
+    copied = what;
   } catch {
     copied = "no";
   }
 }
+
+let saving = $state(false);
+let failure = $state("");
+let asking = $state<Decision | null>(null);
+// A click's operation, kept so that trying again after an unknown outcome
+// repeats the same decision instead of making a second one.
+const operations = new Map<string, string>();
+async function save(decision: Decision): Promise<void> {
+  if (!decide || saving) return;
+  const key = [decision.action, decision.record.id, decision.record.currentRevision].join(" ");
+  const operation = operations.get(key) ?? crypto.randomUUID();
+  operations.set(key, operation);
+  saving = true;
+  failure = "";
+  copied = "";
+  try {
+    await decide(decision, operation);
+  } catch (error) {
+    failure =
+      error instanceof ReviewRefused && error.stale
+        ? "Not changed: this list had changed. It is up to date now."
+        : "Not changed. Try again.";
+  } finally {
+    saving = false;
+  }
+}
+function choose(action: ReviewAction, record: NativeRecord, other?: NativeRecord): void {
+  const decision = { action, record, ...(other ? { other } : {}) };
+  if (confirms(action)) asking = decision;
+  else void save(decision);
+}
+function confirmed(): void {
+  const decision = asking;
+  asking = null;
+  if (decision) void save(decision);
+}
+const statementOf = (record: NativeRecord | undefined): string =>
+  (record && currentOf(record)?.statement) ?? "";
 function day(ms: number): string {
   return new Date(ms).toLocaleDateString(undefined, {
     month: "short",
@@ -51,9 +116,9 @@ function day(ms: number): string {
 }
 </script>
 
-<article class="ri" class:pair={item.records.length > 1} aria-label={words.title}>
+<article class="ri" class:pair aria-label={words.title} aria-busy={saving}>
   <div class="ri-r">
-    {#each item.records as entry (JSON.stringify([entry.record.node, entry.record.id]))}
+    {#each item.records as entry, index (JSON.stringify([entry.record.node, entry.record.id]))}
       {@const revision = currentOf(entry.record)}
       {#if revision}
         {@const source = revision.evidence[0]}
@@ -73,19 +138,51 @@ function day(ms: number): string {
             <blockquote class:gone={item.reason === "source_changed"}>“{source.quote}”</blockquote>
             <a class="ri-go" href={chatHref(source.chatId, entry.record.node, source.messageId)}>Open the message<Icon icon={CaretRightIcon} size={14} /></a>
           {/if}
+          {#if decide && pairOffers(item.records, "holds")}
+            <button class="btn sm p ri-h" type="button" disabled={saving} onclick={() => choose("holds", entry.record, item.records[1 - index]?.record)}>{actionLabel.holds}</button>
+          {/if}
         </section>
       {/if}
     {/each}
   </div>
   <div class="ri-a">
-    <button class="btn sm" type="button" onclick={() => void copy()}><Icon icon={copied === "yes" ? CheckIcon : CopyIcon} size={14} />{words.action}</button>
-    <span class="ri-n" role="status">
-      {#if copied === "yes"}Copied. Paste it into your agent{#if elsewhere.length}{" "}on {elsewhere.join(" and ")}{/if}.
-      {:else if copied === "no"}Copy this into your agent: <code>{prompt}</code>
-      {:else if elsewhere.length}Saved on {elsewhere.join(" and ")}: run it there.{/if}
+    {#each single as action, index (action)}
+      <button class="btn sm" class:p={index === 0 && action !== "withdraw"} type="button" disabled={saving} onclick={() => item.records[0] && choose(action, item.records[0].record)}>{actionLabel[action]}</button>
+    {/each}
+    {#if decide && pairOffers(item.records, "both_hold")}
+      <button class="btn sm" type="button" disabled={saving} onclick={() => item.records[0] && choose("both_hold", item.records[0].record, item.records[1]?.record)}>{actionLabel.both_hold}</button>
+    {/if}
+    {#if forgettable && item.records[0]}
+      {@const record = item.records[0].record}
+      <button class="btn sm danger" type="button" onclick={() => void copy(forgetPrompt(record, localNode), "forget")}>Forget</button>
+    {/if}
+    <button class="btn sm" class:ghost={reviewing} type="button" onclick={() => void copy(prompt, "review")}><Icon icon={copied === "review" ? CheckIcon : CopyIcon} size={14} />{words.action}</button>
+    <span class="ri-n" class:bad={failure !== ""} role="status">
+      {#if saving}Saving…
+      {:else if failure}{failure}
+      {:else if copied === "review"}Copied. Paste it into your agent{#if elsewhere.length}{" "}on {elsewhere.join(" and ")}{/if}.
+      {:else if copied === "forget"}Copied. Your agent shows the memory and asks before removing it for good.
+      {:else if copied === "no"}Copy this into your agent: <code>{shown}</code>
+      {:else if elsewhere.length && !reviewing}Saved on {elsewhere.join(" and ")}: run it there.{/if}
     </span>
   </div>
 </article>
+
+<Dialog.Root open={asking !== null} onOpenChange={(open) => { if (!open) asking = null; }}>
+  <Dialog.Content class="h-fit w-[min(460px,94vw)] p-5" aria-describedby={undefined}>
+    {#if asking}
+      {@const leaving = asking.action === "holds" ? asking.other : asking.record}
+      <Dialog.Title>{asking.action === "holds" ? "This one holds?" : "Withdraw this memory?"}</Dialog.Title>
+      {#if asking.action === "holds"}<p class="ri-q">“{statementOf(asking.record)}” stays. This one is withdrawn:</p>{/if}
+      <blockquote>“{statementOf(leaving)}”</blockquote>
+      <p class="ri-q">Agents on every machine stop seeing it. It stays in Memory as withdrawn; nothing is deleted.</p>
+      <div class="ri-a">
+        <button class="btn p" type="button" onclick={confirmed}>{asking.action === "holds" ? actionLabel.holds : actionLabel.withdraw}</button>
+        <Dialog.Close class="btn">Cancel</Dialog.Close>
+      </div>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>
 
 <style>
   .ri {
@@ -188,6 +285,18 @@ function day(ms: number): string {
     font-size: 12.5px;
     color: var(--text-muted);
     overflow-wrap: anywhere;
+  }
+  .ri-n.bad {
+    color: var(--status-bad-text);
+  }
+  .ri-h {
+    align-self: flex-start;
+  }
+  .ri-q {
+    margin: 10px 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--text-muted);
   }
   .ri-n code {
     font-family: var(--type-mono);

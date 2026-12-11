@@ -49,9 +49,17 @@ function entry(
   };
 }
 
+/** The reviews Mash takes of a queued memory, by why it waits. */
+const actions: Readonly<Record<Reason, NonNullable<Entry["actions"]>>> = {
+  conflict: ["holds", "both_hold"],
+  may_conflict: ["holds", "both_hold"],
+  unconfirmed: ["keep", "withdraw"],
+  source_changed: ["withdraw"],
+  unasked_90_days: ["still_holds", "withdraw"],
+};
 const item = (reason: Reason, ...records: Entry[]): Answered["items"][number] => ({
   reason,
-  records,
+  records: records.map((each) => ({ ...each, actions: actions[reason] })),
   since: now - 3 * DAY,
 });
 
@@ -85,8 +93,17 @@ export const everyReason: Answered = {
   ],
   total: 6,
   queue_revision: "story-every-reason",
+  reviewable: true,
 };
-export const nothingWaiting: Answered = { items: [], total: 0, queue_revision: "story-empty" };
+export const nothingWaiting: Answered = {
+  items: [],
+  total: 0,
+  queue_revision: "story-empty",
+  reviewable: true,
+};
+/** The same queue on a dashboard that takes no review: other machines can
+ * reach it and it has no services configuration. */
+export const readOnly: Answered = { ...everyReason, reviewable: false };
 /** More waiting than one answer carries. */
 export const longQueue: Answered = { ...everyReason, total: 64 };
 

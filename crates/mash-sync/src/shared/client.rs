@@ -303,6 +303,16 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
                 error.error.retryable = matches!(status.as_u16(), 408 | 504);
                 return Err(error);
             }
+            // A record change names the revision it read; the service
+            // refuses one the record has moved past, and trying again
+            // unchanged would be refused again.
+            if status == reqwest::StatusCode::CONFLICT
+                && matches!(endpoint, Endpoint::RecordMutate | Endpoint::RecordReview)
+            {
+                return Err(crate::records::conflict(
+                    "the record changed since it was read, or the operation ID was used for another request; read the record again",
+                ));
+            }
             let message = match status.as_u16() {
                 409 if search => "Mash service changed while searching; retry the search",
                 401 | 403 => {

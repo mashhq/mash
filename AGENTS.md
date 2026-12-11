@@ -40,7 +40,7 @@ includes it) with its matching `insights uninstall` (saved reports stay),
 `uninstall` (a plan unless `--yes`: removes Mash's
 services, agent connections, index, models and configuration, never the executable,
 the agents' own histories or files in `~/.mash` it did not create), `mcp`, and `dash`
-(the local web dashboard: history is read-only; service management is opt-in),
+(the local web dashboard: history is read-only but for the person's review of a memory that needs them; service management is opt-in),
 with `dash remote` to keep it running behind a sign-in at a private Tailscale
 address.
 The desktop app (`desktop/`, Tauri 2) is a window onto `mash dash`: it bundles
@@ -398,7 +398,17 @@ downloads or runs a model itself.
 Service checks must not migrate databases. Keep process liveness, schema
 compatibility and application readiness distinct. Persist action receipts before
 calling a supervisor, never retry ambiguous mutations automatically, and keep
-remote credentials server-side. History routes remain read-only.
+remote credentials server-side. History routes remain read-only, with one
+exception: `POST /api/records/review` records the person's review of a memory
+in the Needs you queue (keep, withdraw, this one holds, both hold, still
+holds). It takes only that typed decision, never record text, evidence, a
+chat or a forget, which stays a copied `/mash:forget` prompt. It is a POST
+held to the request's own origin, behind sign-in, and accepted where settings
+changes are. The request states the record's revision and the queue's; a
+stale one is refused and never retried automatically. The dashboard relays it
+with its machine credential to the service's review route, which commits the
+review and its receipt in one transaction, so a repeated operation ID answers
+with the stored result.
 
 `dashboard/` holds the front end for `mash dash`, a local web
 dashboard (Beads mash-twg6; design mockup linked there). It uses Svelte 5, Vite,

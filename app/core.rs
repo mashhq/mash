@@ -275,6 +275,11 @@ async fn dispatch(
         Operation::RecordMutation(request) => maintenance::mutate_record(configuration, &request)
             .await
             .map(Response::RecordMutation),
+        Operation::RecordReview(request) => {
+            crate::shared::client::records::review(required_shared(configuration)?, &request)
+                .await
+                .map(Response::RecordMutation)
+        }
         query @ (Operation::Analytics(_) | Operation::Query { .. }) => {
             query::run(query, configuration, models).await
         }

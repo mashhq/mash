@@ -48,6 +48,8 @@ pub struct IndexRequest {
 #[derive(Debug, Clone)]
 pub enum Operation {
     RecordMutation(crate::records::Mutation),
+    /// The person's decision about a record, from the dashboard.
+    RecordReview(crate::records::review::Request),
     Records(crate::records::List),
     Record(crate::records::Get),
     RecallRecords(crate::records::recall::Request),
