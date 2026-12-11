@@ -154,7 +154,11 @@ function mountChart(box: HTMLElement): Stop {
     )
       hide();
   };
-  const moved = () => {
+  const moved = (event: Event) => {
+    // Only a scroll that carries the chart moves the tip: the page itself or
+    // an ancestor such as the card rail, never an unrelated scroller elsewhere.
+    const target = event.target;
+    if (event.type === "scroll" && target instanceof Element && !target.contains(box)) return;
     if (current >= 0 && !keyed()) hide();
     else if (current >= 0) show(current);
   };
