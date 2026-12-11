@@ -180,7 +180,8 @@ streaming.
 Mashy is off unless the table is present and the key is set. A key in your
 environment does not turn it on by itself. Once the table is there, the
 dashboard's **settings** page can switch Mashy off and on, change the model
-(choosing from the models the service lists) and replace the key.
+and the one that writes your months (choosing from the models the service
+lists; leave the second empty to use the first) and replace the key.
 
 **What is sent.** When Mashy looks something up, the chat text and memories it
 reads are sent to that service, with recognizable credentials masked like any

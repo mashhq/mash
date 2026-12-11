@@ -69,7 +69,8 @@ file: see [the model service and API key instructions](configuration.md#the-dash
 
 To change the model later, open **settings**, choose a model from that
 service, and select **Save to file**. If the service doesn’t list its models,
-type the name it uses.
+type the name it uses. **Your month's model** beside it writes your months;
+left empty, Mashy's model writes them.
 
 ## Turn Mashy off
 

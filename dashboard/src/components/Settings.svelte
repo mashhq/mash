@@ -326,6 +326,13 @@ async function save(): Promise<void> {
             <datalist id="assistant-models">{#each models.data ?? [] as model (model)}<option value={model}></option>{/each}</datalist>
           </span>
         </div>
+        <div class="set-row" class:changed={touched.has("reflection-model")}>
+          {@render title("Your month's model", "Writes Your month, once a month; a stronger model than Mashy's often reads it better. Empty, Mashy's model writes it.")}
+          <span class="set-c">
+            {@render changedPill("reflection-model")}
+            <input class="field" list="assistant-models" aria-label="Your month's model" placeholder={draft.assistant.model || "Mashy's model"} autocomplete="off" autocapitalize="off" spellcheck="false" style:width="min(100%, 280px)" value={draft.assistant.reflectionModel} oninput={(event) => { saved = 0; if (draft?.assistant) draft.assistant.reflectionModel = event.currentTarget.value; }} />
+          </span>
+        </div>
         <div class="set-foot">
           {#if file.assistant.enabled && assistant.data && !assistant.data.enabled}
             <p class="meta warn">Mashy has no API key on this computer yet.</p>
@@ -339,7 +346,7 @@ async function save(): Promise<void> {
       {:else}
         <dl class="set-dl set-mashy">
           {@render value("Mashy", assistant.data?.enabled ? "on" : "off", "Answers questions about your history.")}
-          {#if file?.assistant}{@render value("Mashy's model", file.assistant.model, "Used only when you ask Mashy something.")}{:else if assistant.data?.model}{@render value("Mashy's model", assistant.data.model, "Used only when you ask Mashy something.")}{/if}
+          {#if file?.assistant}{@render value("Mashy's model", file.assistant.model, "Used only when you ask Mashy something.")}{@render value("Your month's model", file.assistant.reflectionModel || file.assistant.model, "Writes Your month.")}{:else if assistant.data?.model}{@render value("Mashy's model", assistant.data.model, "Used only when you ask Mashy something.")}{/if}
         </dl>
         {#if !file?.assistant && !assistant.data?.enabled}
           <div class="set-foot">

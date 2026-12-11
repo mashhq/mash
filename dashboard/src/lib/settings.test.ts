@@ -68,6 +68,21 @@ test("Mashy's switch and model are offered only where an assistant is configured
   ]);
   draft.assistant.model = " ";
   expect(problem(settings, draft)).toContain("model");
+  draft.assistant.model = "c/d";
+  draft.assistant.reflectionModel = " e/f ";
+  expect(differences(settings, draft, names).at(-1)).toEqual({
+    key: "reflection-model",
+    label: "Your month's model",
+    from: "Mashy's model",
+    to: "e/f",
+  });
+  draft.assistant.reflectionModel = "x".repeat(201);
+  expect(problem(settings, draft)).toContain("Your month's model");
+  const stronger = parseSettings({
+    ...body,
+    assistant: { ...body.assistant, reflection_model: "e/f" },
+  });
+  expect(stronger.assistant?.reflectionModel).toBe("e/f");
   const without = parseSettings({ ...body, assistant: null });
   expect(without.assistant).toBeNull();
   expect(draftOf(without).assistant).toBeNull();

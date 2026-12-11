@@ -339,8 +339,8 @@ on the controller. Peer dashboards expose their local services only.
 The settings page may rewrite only the node configuration's typed, offered
 fields (indexed agents, history range, memory capture, credential
 masking, Insights' home time zone as a validated IANA name, and the
-assistant's switch and model where the file already configures one, never
-its address or key) against a stated file revision; history locations come from the
+assistant's switch, model and Your month's `reflection_model` where the
+file already configures one, never its address or key) against a stated file revision; history locations come from the
 machine's own detection, never from the browser. A dashboard bound beyond
 loopback accepts those changes only with a services configuration.
 The setup page asks what `mash init` asks, as typed choices only: which found

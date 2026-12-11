@@ -54,7 +54,8 @@ fn the_assistant_can_be_set_up_with_a_key_saved_under_its_variable() {
         view.assistant,
         Some(Assistant {
             enabled: true,
-            model: "anthropic/claude-haiku-5.5".into()
+            model: "anthropic/claude-haiku-5.5".into(),
+            reflection_model: None,
         })
     );
     // The key itself never goes into the file.
@@ -124,13 +125,15 @@ fn the_assistant_is_switched_and_given_a_model_only_where_one_is_configured() {
         view.assistant,
         Some(Assistant {
             enabled: true,
-            model: "a/b".into()
+            model: "a/b".into(),
+            reflection_model: None,
         })
     );
     let mut request = change(&with);
     request.assistant = Some(Assistant {
         enabled: false,
         model: "c/d".into(),
+        reflection_model: Some("e/f".into()),
     });
     let updated = revise(&with, &request, &detected()).unwrap();
     let view = describe(Path::new("/c.toml"), &updated, &detected()).unwrap();
@@ -146,8 +149,26 @@ fn the_assistant_is_switched_and_given_a_model_only_where_one_is_configured() {
     unnamed.assistant = Some(Assistant {
         enabled: true,
         model: " ".into(),
+        reflection_model: None,
     });
     assert!(revise(&with, &unnamed, &detected()).is_err());
+    unnamed.assistant = Some(Assistant {
+        enabled: true,
+        model: "c/d".into(),
+        reflection_model: Some(" ".into()),
+    });
+    assert!(revise(&with, &unnamed, &detected()).is_err());
+    // Null leaves Your month to Mashy's own model.
+    let mut own = change(&updated);
+    own.assistant = Some(Assistant {
+        enabled: true,
+        model: "c/d".into(),
+        reflection_model: None,
+    });
+    let cleared = revise(&updated, &own, &detected()).unwrap();
+    assert!(!cleared.contains("reflection_model"));
+    let view = describe(Path::new("/c.toml"), &cleared, &detected()).unwrap();
+    assert_eq!(view.assistant, own.assistant);
     let file = &file();
     assert!(
         describe(Path::new("/c.toml"), file, &detected())

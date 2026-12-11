@@ -1876,13 +1876,21 @@
       },
       "AssistantSettings": {
         "additionalProperties": false,
-        "description": "The assistant's switch and model. Its service and key stay in the file.",
+        "description": "The assistant's switch and models. Its service and key stay in the file.",
         "properties": {
           "enabled": {
             "type": "boolean"
           },
           "model": {
             "type": "string"
+          },
+          "reflection_model": {
+            "default": null,
+            "description": "The model that writes Your month; null, Mashy's `model` writes it.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
