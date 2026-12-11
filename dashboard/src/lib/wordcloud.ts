@@ -123,9 +123,11 @@ export function placeWords(
       font: family,
       fontWeight: 500,
       fontSize,
-      padding: 2,
+      // A gap that grows with the word, so large words do not run together.
+      padding: Math.max(4, Math.round(fontSize * 0.15)),
     });
-    const at = sprite ? layout.place(sprite) : null;
+    // Every word starts its search from the middle, so the cloud stays centred.
+    const at = sprite ? layout.place(sprite, { x: 0, y: 0 }) : null;
     if (!at) return null;
     placed.set(word, {
       ...word,

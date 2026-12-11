@@ -54,7 +54,8 @@ async function zoomIn({ canvasElement }: Canvas): Promise<void> {
 /** Waits for the still picture a browser without WebGL gets. */
 async function pictured({ canvasElement }: Canvas): Promise<void> {
   await waitFor(() => {
-    if (!canvasElement.querySelector(".chart svg path")) throw new Error("Waiting for the picture");
+    if (!canvasElement.querySelector(".picture svg circle"))
+      throw new Error("Waiting for the picture");
   });
 }
 async function explore({ canvasElement }: Canvas): Promise<void> {
