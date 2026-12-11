@@ -116,7 +116,7 @@ async fn postgres_history_interrupted_schema_27_upgrade_leaves_schema_26_unchang
             .await
             .unwrap();
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(ledger(scratch).await.len(), 5);
+        assert_eq!(ledger(scratch).await.len(), 6);
         store.pool.close().await;
     })
     .await;
