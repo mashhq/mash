@@ -127,6 +127,38 @@ Preserve non-destructive duplicate suggestions and explicit supersession history
 Historical extraction is explicit, bounded and checkpointed; it does not silently
 promote inferred decisions.
 
+## Needs-you queue
+
+`POST /v1/records/queue` (`records::queue`, store
+`history/records/queue.rs`) is a read across the group's machines. Nothing
+writes it: a record leaves when its owner changes it.
+
+- **Reasons, in order.** `conflict` is each `contradicts` link whose two
+  records are established and current (the predicate of `conflicted`), one
+  item per link. `unconfirmed` is a candidate that has not ended.
+  `source_changed` is an established record that has not ended and whose
+  `evidence_current` is false, as `get_record` computes it. A record is queued
+  once, under the first reason that applies; newest first within a reason.
+- **Reasons defined but not given.** `Reason` is an answer's enum, which
+  cannot gain a value inside the protocol window, so it already lists
+  `may_conflict` (suggested pairs) and `unasked_90_days`. The latter needs the
+  read signal over the usage log (`memory_reads`); until that view exists
+  `unasked` in `queue.rs` returns nothing, and
+  `postgres_queue_gives_no_reason_it_cannot_tell` holds that.
+- **Bounds.** At most 256 links and 256 candidate or suspect records are
+  examined (`scan_limited` says when more exist) and 50 items returned;
+  `total` counts all that were examined. `count_only` answers without records.
+- **`queue_revision`** is the blake3 of the sorted items, each its reason and
+  its records' `(node, id, revision)`. It changes when an item joins or leaves
+  or a queued record gains a revision.
+- **Masking and the usage log.** Records are masked with `responses()` like
+  every record answer. The read is not a usage event: the queue offered the
+  records, nobody asked for them, and counting it would mark every queued
+  record as asked for.
+- **Clients.** MCP `list_records` with `needs_review: true`
+  (`mash-mcp/src/listing.rs`) and the dashboard's `GET /api/records/queue`
+  (`?count=true` for the count) both run `Operation::RecordQueue`.
+
 ## Read limits and paging
 
 Detail kept out of the user guide (`docs/records.md`):

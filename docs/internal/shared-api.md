@@ -66,7 +66,8 @@ protocol 0, a Mash from before protocol versions.
   something older services do not take: a client works only with services
   at its own protocol or newer.
 - **History.** Protocol 1 added the window. Protocol 2 added the
-  `ObserveSources` ingestion command; services serving protocol 2 no longer
+  `ObserveSources` ingestion command and, before its release, the
+  `/v1/records/queue` read; services serving protocol 2 no longer
   serve Mash from before protocol versions (protocol 0).
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
@@ -175,6 +176,8 @@ The service records each history read it answers, once, at its route:
 (`get_record`) and `/v1/records/recall` (`recall_records`). As-you-type
 search (`/v1/search/typing`) and the dashboard's whole catalogue
 (`/v1/catalog`) are not recorded: they repeat on every keystroke and refresh.
+Nor is the needs-you queue (`/v1/records/queue`): it offers records nobody
+asked for.
 Handlers are in `crates/mash-server/src/usage.rs` and `reads.rs`; storage is
 `crates/mash-sync/src/history/usage.rs` and schema 27.
 
