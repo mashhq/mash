@@ -8,8 +8,6 @@ export interface MapRenderer {
   look(camera: MapCamera, frame: Frame, names: readonly PlacedLabel[]): void;
   /** How wide a group's name is drawn at 13 px, as `placeLabels` measures it. */
   measure(text: string): number;
-  /** The point drawn nearest a place on the frame, within `reach` px. */
-  pointAt(x: number, y: number, reach: number): number | null;
   /** The group whose name is drawn at a place on the frame. */
   groupAt(x: number, y: number): string | null;
   destroy(): void;
@@ -37,7 +35,8 @@ export function fitName(text: string, widest: number, measure: (text: string) =>
  * the whole-map zoom, centred, y up, so the camera's scale is deck.gl's zoom
  * as a power of two. A 3D view would be a second function of this shape
  * (an OrbitView and its view state from its own camera), chosen in
- * `createMapRenderer`; the layers and picking stay as they are.
+ * `createMapRenderer`; the layers stay as they are, and `mapPick` finds
+ * points from the same camera.
  */
 export function flatViewState(
   camera: MapCamera,

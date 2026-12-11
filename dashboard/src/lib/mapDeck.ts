@@ -31,7 +31,7 @@ type Points = {
 };
 
 /**
- * Draw a map with deck.gl on `canvas`. deck.gl only draws and picks: the map's
+ * Draw a map with deck.gl on `canvas`. deck.gl only draws and picks names: the map's
  * own gestures move its camera (`look`), and it never sees a pointer itself.
  */
 export async function startDeck(
@@ -71,7 +71,6 @@ export async function startDeck(
   let current = frame;
   let camera: MapCamera = { scale: 1, x: 0, y: 0 };
   let points: Points = { length: 0, attributes: {} };
-  let rows: readonly number[] = [];
   let names: Name[] = [];
   let texts = new Map<string, string>();
 
@@ -84,7 +83,8 @@ export async function startDeck(
         radiusScale: pointGrowth(camera),
         stroked: false,
         antialiasing: true,
-        pickable: true,
+        // Points are found on the CPU (`mapPick`): a GPU pick stalls every pointer move.
+        pickable: false,
       }),
       // No names yet would build an empty glyph atlas, which WebGL warns about.
       names.length > 0 &&
@@ -160,7 +160,6 @@ export async function startDeck(
           getRadius: { value: radius, size: 1 },
         },
       };
-      rows = layout.rows;
       const widest = Math.min(200, next.width * 0.42);
       texts = new Map(
         layout.labels.map((label) => [label.group, fitName(label.text, widest, measure)]),
@@ -179,10 +178,6 @@ export async function startDeck(
       show();
     },
     measure,
-    pointAt(x, y, reach) {
-      const found = deck.pickObject({ x, y, radius: reach, layerIds: ["points"] });
-      return found && found.index >= 0 && found.index < rows.length ? found.index : null;
-    },
     groupAt(x, y) {
       const found = deck.pickObject({ x, y, radius: 2, layerIds: ["labels"] });
       return (found?.object as Name | undefined)?.placed.label.group ?? null;
