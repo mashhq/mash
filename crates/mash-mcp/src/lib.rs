@@ -31,6 +31,8 @@ use serde::Deserialize;
 
 pub mod console;
 pub mod guidance;
+mod listing;
+use listing::ListRecords;
 // Renders docs/tools.md; only its currency test runs it.
 mod record;
 #[cfg(test)]
@@ -73,16 +75,6 @@ struct ListChats {
     /// Include metadata source outcomes and listing/merge timings.
     #[serde(default)]
     diagnostics: bool,
-}
-
-#[derive(Deserialize, serde::Serialize, schemars::JsonSchema)]
-struct ListRecords {
-    /// compact (default) gives each record's current statement, reason, scope and sources;
-    /// extended includes quotes, fingerprints, confirmations and links.
-    #[serde(default)]
-    detail: Detail,
-    #[serde(flatten)]
-    input: crate::records::List,
 }
 
 #[derive(Deserialize, serde::Serialize, schemars::JsonSchema)]
@@ -478,11 +470,14 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "List saved records (decisions, preferences and notes) without models. Filter by kind, scope, chat (chats for several) or the query's phrase in the statement; scope identity is exact. ranked=true instead finds the query's words in the statement, reason or quotes, best match first, and each record's matched says where. Each is its current statement, reason, scope and source messages; detail=extended or get_record gives quotes, history and links. include_inactive adds candidates and retired or stale records; as_of (Unix ms) lists what held at that time, including records replaced or withdrawn since. reads=true adds how often each was asked for or shown by the hook, from the service's usage log. Results cover the configured service. Continue with cursor=next_cursor, including after an empty page."
+        description = "List saved records (decisions, preferences and notes) without models. Filter by kind, scope, chat (chats for several) or the query's phrase in the statement; scope identity is exact. ranked=true instead finds the query's words in the statement, reason or quotes, best match first, and each record's matched says where. Each is its current statement, reason, scope and source messages; detail=extended or get_record gives quotes, history and links. include_inactive adds candidates and retired or stale records; as_of (Unix ms) lists what held at that time, including records replaced or withdrawn since. reads=true adds how often each was asked for or shown by the hook, from the service's usage log. needs_review=true returns instead the records that need the person, each item with its reason (conflict, unconfirmed, source_changed, unasked_90_days) and since. Results cover the configured service. Continue with cursor=next_cursor, including after an empty page."
     )]
     async fn list_records(&self, Parameters(request): Parameters<ListRecords>) -> CallToolResult {
-        self.execute_detailed(Operation::Records(request.input), request.detail)
-            .await
+        let detail = request.detail;
+        match request.operation() {
+            Ok(operation) => self.execute_detailed(operation, detail).await,
+            Err(error) => tool_result(Err(error)),
+        }
     }
 
     #[tool(
