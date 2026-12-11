@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { recordFixture } from "./record-fixtures";
 import { fitsViewport, searchBox } from "./shell";
 
 const now = Date.now();
@@ -357,4 +358,85 @@ test("search mode applies on request, follows the result page, and resets for a 
   expect(requests.at(-1)).toEqual({ intent: null, offset: "0" });
   await page.goBack();
   await expect(page.getByRole("button", { name: "search: words" })).toBeVisible();
+});
+
+test("a search shows saved memory as results of its own and the chats it was saved from", async ({
+  page,
+}) => {
+  await mockCatalogue(page);
+  const memory = { ...recordFixture("memory-1", "decision"), node_id: "local" };
+  memory.revisions[0]?.evidence.splice(0, 1, {
+    chat_id: "chat-3",
+    message_id: "m-9",
+    fingerprint: "fixture-fingerprint",
+    quote: "The deploy service uses port 8080.",
+    purpose: "endorsement",
+    source_role: "user",
+  });
+  const asked: Record<string, string>[] = [];
+  // Registered after the catalogue's route, so it answers the record reads.
+  await page.route("**/api/records?**", (route) => {
+    const params = Object.fromEntries(new URL(route.request().url()).searchParams);
+    asked.push(params);
+    const records =
+      params.ranked === "true"
+        ? [{ ...memory, matched: ["statement", "quote"] }]
+        : params.chats?.split(",").includes("chat-3")
+          ? [memory]
+          : [];
+    return route.fulfill({ json: { records, next_offset: null } });
+  });
+  let searches = 0;
+  await page.route("**/api/search?**", (route) => {
+    searches += 1;
+    return route.fulfill({
+      json: {
+        results: [3, 4].map((index) => ({
+          ...chats[index],
+          matches: [{ message_id: `m-${index}`, snippet: "the deploy port is 8080" }],
+        })),
+        next_offset: null,
+      },
+    });
+  });
+  await page.goto("/#/search?q=port+8080");
+  const fromMemory = page.getByRole("region", { name: "From memory" });
+  await expect(
+    fromMemory.getByRole("link", { name: "decision fixture on port 8080" }),
+  ).toHaveAttribute("href", /#\/record\/memory-1\?node=local/);
+  // What it rests on, where that was said, and why it was found.
+  await expect(fromMemory).toContainText("The deploy service uses port 8080.");
+  await expect(fromMemory).toContainText("Conversation 3");
+  await expect(fromMemory).toContainText("Matched in the statement and a quoted message");
+  await expect(fromMemory.getByRole("link", { name: "Open the message" })).toHaveAttribute(
+    "href",
+    /#\/chat\/chat-3\?node=local&message=m-9/,
+  );
+  // Memory is its own group above the chats, never a row among them.
+  const chatList = page.getByRole("region", { name: "Chats" });
+  await expect(chatList.getByRole("link", { name: /Conversation [34]/ })).toHaveCount(2);
+  await expect(chatList).not.toContainText("decision fixture");
+  // The chat the memory was saved from says so; the other does not.
+  const saved = chatList.getByRole("link", { name: "Saved as a decision" });
+  await expect(saved).toHaveCount(1);
+  await expect(saved).toHaveAttribute("href", /#\/record\/memory-1\?node=local/);
+  expect(asked).toContainEqual({ q: "port 8080", ranked: "true" });
+  expect(asked).toContainEqual({ chats: "chat-3,chat-4" });
+
+  // Showing one kind of result changes the address and rereads nothing.
+  const show = page.getByRole("group", { name: "Show" });
+  await show.getByRole("radio", { name: "Memory" }).click();
+  await expect(page).toHaveURL(/show=memory/);
+  await expect(chatList).toBeHidden();
+  await expect(fromMemory).toBeVisible();
+  await show.getByRole("radio", { name: "Chats" }).click();
+  await expect(page).toHaveURL(/show=chats/);
+  await expect(fromMemory).toBeHidden();
+  await expect(chatList.getByRole("link", { name: /Conversation [34]/ })).toHaveCount(2);
+  await show.getByRole("radio", { name: "All" }).click();
+  await expect(page).not.toHaveURL(/show=/);
+  await expect(fromMemory).toBeVisible();
+  expect(searches).toBe(1);
+  expect(asked.filter((params) => params.ranked === "true")).toHaveLength(1);
+  expect(await fitsViewport(page)).toBe(true);
 });

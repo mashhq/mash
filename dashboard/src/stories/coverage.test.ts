@@ -50,6 +50,7 @@ const blocks = [
   "MachineCard",
   "MachineIcon",
   "MemoryItem",
+  "MemoryResults",
   "MoreDetails",
   "MemoryRow",
   "SavedMemory",

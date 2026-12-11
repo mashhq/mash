@@ -1,11 +1,16 @@
 <script lang="ts">
 import { createQuery } from "@tanstack/svelte-query";
+import Icon from "$lib/components/Icon.svelte";
 import { whenLabel } from "../lib/browse";
 import { chatMenu } from "../lib/chatMenu";
 import { contextMenu } from "../lib/contextMenu.svelte";
 import { plainTitle } from "../lib/markdown";
+import { current } from "../lib/memorySearch";
 import { onThisMachine } from "../lib/openIn";
 import { catalogOptions } from "../lib/queries";
+import { kindIcons } from "../lib/recordIcons";
+import { kindWithArticle, type NativeRecord } from "../lib/records";
+import { recordHref, recordsHref } from "../lib/route.svelte";
 import { recency } from "../lib/tone";
 import type { ChatSummary } from "../lib/types";
 import AgentMark from "./AgentMark.svelte";
@@ -16,13 +21,15 @@ import SubagentPill from "./SubagentPill.svelte";
 
 // One chat in the search page's list: its agent and title with its age, the
 // passage that matched with the searched words marked, then where it ran.
-// The row the preview shows is the current one.
+// The row the preview shows is the current one. A chat that memories were
+// saved from says so under the row, each a link to its memory.
 let {
   chat,
   href,
   query = "",
   snippet = "",
   decisions = 0,
+  saved = [],
   parentTitle,
   selected = false,
   onselect,
@@ -32,12 +39,17 @@ let {
   query?: string;
   snippet?: string;
   decisions?: number;
+  /** The memories in force that were saved from this chat. */
+  saved?: readonly NativeRecord[];
   parentTitle?: string | undefined;
   selected?: boolean;
   /** The reader moved to this row, with the pointer or the keyboard. */
   onselect?: () => void;
 } = $props();
 const now = Date.now();
+const savedShown = 2;
+// A memory's page returns to the memories saved from this chat.
+const memoryHref = $derived(recordsHref(new URLSearchParams({ chat: chat.id })));
 // A right-click offers the chat's own menu (lib/chatMenu.ts).
 const catalogue = createQuery(() => catalogOptions);
 function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
@@ -46,6 +58,7 @@ function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
 }
 </script>
 
+<div class="sr-w">
 <a class="sr chatrow" class:on={selected} {href} oncontextmenu={(event) => menu(event, chat, href)} aria-current={selected ? "true" : undefined} data-row onmouseenter={onselect} onfocus={onselect}>
   <span class="sr-t">
     <AgentMark agent={chat.agent} size="sm" />
@@ -57,8 +70,30 @@ function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
   {#if snippet}<span class="sr-s"><Highlight text={plainTitle(snippet)} {query} /></span>{/if}
   <span class="sr-m"><ChatPlace agent={chat.agent} machine={chat.machine} project={chat.project ?? ""} led /></span>
 </a>
+{#if saved.length}
+  <p class="sr-saved">
+    {#each saved.slice(0, savedShown) as record (record.node + record.id)}
+      {@const revision = current(record)}
+      {#if revision}<a class="pill kind-{revision.details.kind}" href={recordHref(record.id, record.node, memoryHref)} title={revision.statement}><Icon icon={kindIcons[revision.details.kind]} size={12} />Saved as {kindWithArticle(revision.details.kind)}</a>{/if}
+    {/each}
+    {#if saved.length > savedShown}<a class="a" href={memoryHref}>and {saved.length - savedShown} more</a>{/if}
+  </p>
+{/if}
+</div>
 
 <style>
+  .sr-w {
+    display: flex;
+    flex-direction: column;
+  }
+  .sr-saved {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 0 14px 10px 44px;
+    font-size: 12px;
+  }
   .sr {
     display: flex;
     flex-direction: column;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appliedHref, parseApplied, sameSearch } from "./search";
+import { appliedHref, chatsParams, parseApplied, sameSearch } from "./search";
 
 describe("applied searches", () => {
   it("round-trips a search through its address", () => {
@@ -18,6 +18,7 @@ describe("applied searches", () => {
       offset: 40,
       subagents: "folded",
       subagentHits: "hidden",
+      show: "all",
     });
     expect(parseApplied(appliedHref(applied).split("?")[1] ?? "")).toEqual(applied);
     expect(appliedHref(parseApplied(""))).toBe("#/search");
@@ -31,6 +32,14 @@ describe("applied searches", () => {
     expect(appliedHref(parseApplied("q=x&subagent_hits=included"))).toBe(
       "#/search?q=x&subagent_hits=included",
     );
+    // Which results are shown is part of the address but not of the search.
+    expect(parseApplied("q=x&show=memory").show).toBe("memory");
+    expect(parseApplied("q=x&show=sideways").show).toBe("all");
+    expect(parseApplied("show=memory").show).toBe("all");
+    expect(appliedHref(parseApplied("q=x&show=chats"))).toBe("#/search?q=x&show=chats");
+    expect(sameSearch(parseApplied("q=x&show=memory"), parseApplied("q=x"))).toBe(true);
+    expect(chatsParams("q=x+y&show=memory&offset=10")).toBe("q=x+y&offset=10");
+    expect(chatsParams("q=x+y&offset=10")).toBe("q=x+y&offset=10");
     // Without a query there are no results to include anything in.
     expect(appliedHref(parseApplied("subagent_hits=included"))).toBe("#/search");
   });
