@@ -11,6 +11,7 @@ import {
   type InsightMeasure,
 } from "../lib/insightQueries";
 import { type InsightQuery, insightSchemaOptions, parseParameters } from "../lib/insights";
+import CodeField from "./CodeField.svelte";
 import QueryError from "./QueryError.svelte";
 
 let {
@@ -81,9 +82,9 @@ function run(): void {
     <div class="sql-layout">
       <div class="fields">
         <label for="insight-sql">Read-only SQL</label>
-        <textarea id="insight-sql" bind:value={sql} rows="12" spellcheck="false" placeholder="SELECT agent, count(*) FROM chats GROUP BY agent" onkeydown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); if (!running) run(); } }}></textarea>
+        <CodeField id="insight-sql" language="sql" bind:value={sql} rows={12} placeholder="SELECT agent, count(*) FROM chats GROUP BY agent" onkeydown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); if (!running) run(); } }} />
         <label for="insight-parameters">Bound parameters · JSON object</label>
-        <textarea id="insight-parameters" bind:value={parameters} rows="4" spellcheck="false"></textarea>
+        <CodeField id="insight-parameters" language="json" bind:value={parameters} rows={4} />
       </div>
       <aside aria-label="Analytical schema">
         <h3>Schema</h3>
@@ -106,7 +107,6 @@ function run(): void {
   label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-muted); }
   .sql-layout { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 20px; }
   .fields { display: grid; gap: 8px; min-width: 0; }
-  textarea { width: 100%; resize: vertical; background: var(--surface-well); color: var(--text-body); border: var(--border-strong); border-radius: var(--radius-4); padding: 12px; font: 12px/1.65 var(--type-mono); }
   aside { min-width: 0; max-height: 430px; overflow: auto; }
   h3 { margin: 0 0 12px; font-size: 13px; }
   aside details { padding: 9px 0; border-top: var(--border-divider); }
