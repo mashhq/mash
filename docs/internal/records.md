@@ -113,6 +113,47 @@ The [PostgreSQL migration contract](database-migrations.md) defines schema
 upgrades. Memory mutations and their receipts commit atomically under the same
 machine transaction boundary as other canonical mutations.
 
+## Topic icons
+
+A record body may carry `icon`, one name of a fixed list of 49
+(`crates/mash-model/src/topic_icons.json`: name, label, group and the words
+the nearest-label match reads). The file is the list's one source. Three
+typed copies are each tested against it: `mash_model::topic_icon::TopicIcon`,
+`ICONS` in `insights/src/mash/insights/reflection/icons.py`, and
+`dashboard/src/lib/topicIcons.ts`, whose names come from the generated
+contract. Agents send these names, so the list only grows; never remove or
+rename one.
+
+- **Write.** `Body::validate` refuses a name outside the list. The icon is
+  part of the body's JSON, so it needed no migration, and it is not among the
+  fields that make two records the same for duplicate detection.
+- **Read.** A name this build does not know reads as `TopicIcon::Unknown`
+  and is left out when the body is serialized, so a newer service's icon
+  never breaks an older reader and is never passed on as `unknown`.
+  Protocol 1 clients read the body strictly, so the service leaves `icon`
+  out of their answers.
+- **Fallback.** Only a reader that draws icons asks for one. The dashboard's
+  record reads (`crates/mash-dash/src/history.rs`) call
+  `core::icons::draw`, which fills `Record.icon` with the body's icon or the
+  nearest label to the statement by the installed embedding model
+  (all-MiniLM-L6-v2 through `load_search`, labels and texts embedded
+  together, cosine, ties to the earlier of the list). Matches are kept in an
+  in-process cache of 8192 texts for the models directory; nothing is stored,
+  nothing is downloaded, and agents' reads never load a model for it.
+  Without an installed model `Record.icon` stays empty and the dashboard
+  draws the kind's own glyph.
+- **Your month.** The writeup's topics, observations, tendencies, frictions,
+  fixes, automations and questions each take an optional `icon`, and the
+  writeup a `time_pattern_icon`. Mashy's instructions list the names; an
+  unlisted one is a `field: problem` line for its one correction
+  (`Writeup::icon_problems`, and `icons.problems` in the runtime when it
+  saves). Format 2 is unchanged, and a month written before icons stays
+  current: `reflection::draw_icons` fills what is missing with nearest labels
+  when the page is shown, and the same for the records under **What you
+  settled**, whose rows do not carry a saved icon because adding it would
+  change every month's fingerprint. Areas are a fixed list with fixed icons
+  in the dashboard (`reflectionTints.ts`).
+
 ## Agent interface and recall
 
 Typed MCP operations call the Rust application core to record, revise, transition,
