@@ -138,6 +138,17 @@ Should two paths come out on the same port, the second run stops with "is
 already used"; set `MASH_DASHBOARD_E2E_PORT` or `MASH_SITE_E2E_PORT` to
 another. `MASH_BROWSER_ARTIFACTS` puts the dashboard's results elsewhere.
 
+### Ending a spec's routes
+
+A fixture that answers requests registers its route with `route` from
+`dashboard/e2e/routes.ts`, and a spec that must stop answering ends with
+`endRouting(page)`. Never use `page.unrouteAll({ behavior: "wait" })`: with
+two handlers still answering, Playwright 1.64 switches interception off when
+the first returns, sends the other request to the network and fails its
+`route.fulfill` with "Route is already handled!". `endRouting` waits for every
+tracked handler and every request one took, then removes the routes while one
+that matches nothing keeps interception on.
+
 ## Replay interruption
 
 `qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repairs`
