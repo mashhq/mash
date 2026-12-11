@@ -90,16 +90,53 @@ export interface Phase {
   readonly to: number;
   /** The dates it ran between, as the band says them. */
   readonly dates: string;
+  /** What the work of the phase was, for its tooltip. */
+  readonly about: string;
   readonly colour: number;
 }
 
 /** The phases of the billing API's autumn, which overlap as real work does. */
 export const phases: readonly Phase[] = [
-  { name: "sign-in · tokens", from: 0, to: 0.3, dates: "Sep 7 to Oct 1", colour: 1 },
-  { name: "refresh · rotation", from: 0.2, to: 0.52, dates: "Sep 24 to Oct 19", colour: 2 },
-  { name: "webhooks · signing", from: 0.44, to: 0.76, dates: "Oct 12 to Nov 7", colour: 3 },
-  { name: "checkout · tests", from: 0.6, to: 0.88, dates: "Oct 26 to Nov 17", colour: 4 },
-  { name: "mobile · sign-out", from: 0.78, to: 1, dates: "Nov 9 to Nov 25", colour: 5 },
+  {
+    name: "sign-in · tokens",
+    from: 0,
+    to: 0.3,
+    dates: "Sep 7 to Oct 1",
+    about: "Moved sign-in to short-lived tokens",
+    colour: 1,
+  },
+  {
+    name: "refresh · rotation",
+    from: 0.2,
+    to: 0.52,
+    dates: "Sep 24 to Oct 19",
+    about: "Rotated refresh tokens on every use",
+    colour: 2,
+  },
+  {
+    name: "webhooks · signing",
+    from: 0.44,
+    to: 0.76,
+    dates: "Oct 12 to Nov 7",
+    about: "Signed and verified billing webhooks",
+    colour: 3,
+  },
+  {
+    name: "checkout · tests",
+    from: 0.6,
+    to: 0.88,
+    dates: "Oct 26 to Nov 17",
+    about: "Covered checkout with end-to-end tests",
+    colour: 4,
+  },
+  {
+    name: "mobile · sign-out",
+    from: 0.78,
+    to: 1,
+    dates: "Nov 9 to Nov 25",
+    about: "Signed the mobile app out everywhere at once",
+    colour: 5,
+  },
 ];
 
 /** Where the project's focus changed, along the same twelve weeks. */
@@ -206,6 +243,20 @@ export const cloud: readonly (readonly [string, number])[] = [
 
 export const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
+/** The days in full, as a heatmap cell's tooltip names them. */
+export const dayNames = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+/** Prompts in the busiest hour of the week; the others are its share of them. */
+export const peakPrompts = 42;
+
 /**
  * How busy each hour of each day was, from 0 to 1: a working day that peaks
  * after lunch, a quieter weekend, and a little late at night. The wobble is
@@ -234,4 +285,20 @@ export const total: number = sum(byAgent);
 /** The top of a chart's value axis: the largest stack, rounded up to a whole step. */
 export function ceiling(rows: readonly (readonly number[])[], step: number): number {
   return Math.ceil(Math.max(...rows.map(sum)) / step) * step;
+}
+
+/** An hour of the day as a tooltip says it: "12 AM", "4 PM". */
+export function hourName(hour: number): string {
+  return `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+/**
+ * A chart tooltip's text, as a mark carries it in `data-tip`: a heading,
+ * then a line per series as its colour, name and figure, separated by tabs.
+ * src/chartTips.ts draws it.
+ */
+export function tipText(heading: string, rows: readonly (readonly [Series, number])[]): string {
+  return [heading, ...rows.map(([{ colour, name }, value]) => `${colour}\t${name}\t${value}`)].join(
+    "\n",
+  );
 }

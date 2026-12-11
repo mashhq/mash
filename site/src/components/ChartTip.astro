@@ -1,0 +1,70 @@
+---
+// The tooltip a chart's marks share: a heading and a line per series, filled
+// and placed by src/chartTips.ts when the reader points at, taps or steps to
+// a mark. It is a popover, so it is drawn above the page, clear of the rail
+// that clips the cards, and without the script it is never shown.
+---
+
+<div class="chart-tip" popover="manual" role="tooltip" data-chart-tip></div>
+
+<style>
+  .chart-tip {
+    position: fixed;
+    inset: 0 auto auto 0;
+    display: grid;
+    gap: 0.25rem;
+    max-width: min(16rem, calc(100vw - 1rem));
+    margin: 0;
+    padding: 0.5rem 0.625rem;
+    overflow: visible;
+    border: 0;
+    border-radius: var(--radius-4);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-float);
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  /* Its own display would otherwise show it closed. */
+  .chart-tip:not(:popover-open) {
+    display: none;
+  }
+  .chart-tip :global(b) {
+    color: var(--text-strong);
+    font-weight: 600;
+  }
+  .chart-tip :global(.row) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.375rem;
+    align-items: center;
+  }
+  .chart-tip :global(em) {
+    color: var(--text-strong);
+    font-style: normal;
+    text-align: end;
+  }
+  .chart-tip :global(i) {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: var(--radius-round);
+    background: var(--c, var(--chart-other));
+  }
+  .chart-tip :global(.c1) {
+    --c: var(--chart-1);
+  }
+  .chart-tip :global(.c2) {
+    --c: var(--chart-2);
+  }
+  .chart-tip :global(.c3) {
+    --c: var(--chart-3);
+  }
+  .chart-tip :global(.c4) {
+    --c: var(--chart-4);
+  }
+  .chart-tip :global(.c5) {
+    --c: var(--chart-5);
+  }
+</style>
