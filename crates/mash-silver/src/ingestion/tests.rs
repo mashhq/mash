@@ -368,3 +368,32 @@ fn ingestion_attachment_is_bounded_and_integrity_checked() {
         .is_err()
     );
 }
+
+#[test]
+fn ingestion_observation_batches_are_bounded_and_name_each_source_once() {
+    let observed = |index: usize| Observation {
+        source: Source {
+            provider: Provider::Codex,
+            key: blake3::hash(&index.to_le_bytes()).to_hex().to_string(),
+        },
+        stamp: Stamp {
+            size_bytes: 1,
+            modified_ns: 1,
+            fingerprint: "source".into(),
+            interpretation_version: crate::certificate::INTERPRETATION_VERSION,
+        },
+    };
+    let batch = |sources: Vec<Observation>| Command::ObserveSources {
+        scan: "scan".into(),
+        sources,
+    };
+    let full = (0..MAX_OBSERVATIONS).map(observed).collect();
+    assert!(Upload::new("instance".into(), 1, batch(full)).is_ok());
+    for sources in [
+        Vec::new(),
+        (0..=MAX_OBSERVATIONS).map(observed).collect(),
+        vec![observed(0), observed(1), observed(0)],
+    ] {
+        assert!(Upload::new("instance".into(), 1, batch(sources)).is_err());
+    }
+}

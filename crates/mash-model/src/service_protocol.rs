@@ -12,8 +12,11 @@ use serde::{Deserialize, Serialize};
 
 /// The protocol this build speaks. Raise it when the service starts to rely
 /// on something older clients do not send, or must branch on what a client
-/// understands; never for an additive change.
-pub const PROTOCOL: u32 = 1;
+/// understands, or when clients start to send something older services do
+/// not take; never for a change only the service makes.
+///
+/// 2: ingestion takes `ObserveSources`, a batch of unchanged sources.
+pub const PROTOCOL: u32 = 2;
 /// How many protocols behind its own a service still serves clients.
 pub const WINDOW: u32 = 1;
 /// The oldest client protocol this build's service serves. A request without

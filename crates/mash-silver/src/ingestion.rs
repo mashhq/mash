@@ -16,6 +16,8 @@ pub const MAX_CHUNK_MESSAGES: usize = 1024;
 pub const MAX_SOURCE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 pub const MAX_SOURCE_MESSAGES: u64 = 2_000_000;
 pub const VERSION: u32 = 1;
+/// Unchanged sources one `ObserveSources` command names, at most.
+pub const MAX_OBSERVATIONS: usize = 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -64,6 +66,14 @@ pub struct Stamp {
     pub modified_ns: i64,
     pub fingerprint: String,
     pub interpretation_version: u32,
+}
+
+/// One unchanged source and the stamp its committed contribution carries.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Observation {
+    pub source: Source,
+    pub stamp: Stamp,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,6 +148,13 @@ pub enum Command {
         scan: String,
         source: Source,
         stamp: Stamp,
+    },
+    /// Up to [`MAX_OBSERVATIONS`] unchanged sources in one command, so an
+    /// index that finds nothing new costs one service transaction per batch
+    /// rather than one per source. Protocol 2 and later.
+    ObserveSources {
+        scan: String,
+        sources: Vec<Observation>,
     },
     /// An incomplete source retains its previous committed contribution.
     RejectSource {
