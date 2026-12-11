@@ -588,7 +588,15 @@ to show measured association. Overrides accept up to 100 unique, case-sensitive
 terms of 1–200 characters and six-digit hexadecimal colors.
 The [Themes guide](../docs/themes.md#analyse-with-python) has worked examples.
 
-## Shared chart rendering
+## Chart hints and rendering
+
+A result's `visualization` (`ChartSpec`) is the renderer-neutral chart
+contract, the same in the SDK and over MCP: the chart type and which columns
+are `x`, `y` and `color` (the series, or a heatmap's cell value), with an
+optional title and axis titles carrying units. Renderers draw rows in their
+returned order and stack each color group for stacked kinds; the dashboard
+draws stacked bars, stacked areas and heatmaps from it natively. The
+`vega_lite` and `vega` fields below are being retired.
 
 `Chart.to_dict()` produces the inline definition used for SVG, PNG and HTML
 exports. Word clouds use native Vega 5 and appear in the result's `vega` field.

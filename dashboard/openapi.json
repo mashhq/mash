@@ -2592,8 +2592,10 @@
       },
       "Chart": {
         "additionalProperties": false,
+        "description": "Renderer-neutral chart hint: which result columns to draw and how.\n\nMash returns the data and this hint; each surface draws it with its own\ntools. Columns name the result's columns. Draw rows in their returned\norder (the query's ORDER BY is the sort), except a heatmap's numeric and\ndate axes, which ascend. Stacked kinds stack the y values of each color\ngroup from zero. `x_title` and `y_title` name the axes and carry units,\nfor example \"Seconds\".",
         "properties": {
           "bins": {
+            "description": "Histograms only: increasing bin edges over the numeric x column.",
             "items": {
               "format": "double",
               "type": "number"
@@ -2606,12 +2608,14 @@
             ]
           },
           "color": {
+            "description": "Column that splits rows into series (one colour each); a heatmap's cell value.",
             "type": [
               "string",
               "null"
             ]
           },
           "color_domain": {
+            "description": "Series in colour order; series outside it follow.",
             "items": {
               "type": "string"
             },
@@ -2621,6 +2625,7 @@
             ]
           },
           "facet": {
+            "description": "Scatter only: column whose values each get their own panel.",
             "maxLength": 256,
             "minLength": 1,
             "type": [
@@ -2636,7 +2641,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Scatter only: draw color groups as regions."
           },
           "normalize": {
             "anyOf": [
@@ -2646,7 +2652,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Histograms only: show shares within each color group."
           },
           "orientation": {
             "anyOf": [
@@ -2656,21 +2663,25 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Bar kinds only: horizontal puts categories on the vertical axis."
           },
           "overflow": {
+            "description": "Histograms only: add underflow and overflow bins.",
             "type": [
               "boolean",
               "null"
             ]
           },
           "title": {
+            "description": "Suggested chart title.",
             "type": [
               "string",
               "null"
             ]
           },
           "tooltip": {
+            "description": "Columns to show when pointing at a mark.",
             "items": {
               "type": "string"
             },
@@ -2681,12 +2692,19 @@
             ]
           },
           "type": {
-            "$ref": "#/components/schemas/ChartKind"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChartKind"
+              }
+            ],
+            "description": "Chart kind. A heatmap draws one cell per row at x and y, shaded by\nthe numeric color column."
           },
           "x": {
+            "description": "Column for the categories or positions along the horizontal axis.",
             "type": "string"
           },
           "x_end": {
+            "description": "Range bars only: column for each bar's end.",
             "maxLength": 256,
             "minLength": 1,
             "type": [
@@ -2695,6 +2713,7 @@
             ]
           },
           "x_title": {
+            "description": "Horizontal axis title, with its unit.",
             "maxLength": 256,
             "type": [
               "string",
@@ -2702,12 +2721,14 @@
             ]
           },
           "y": {
+            "description": "Column for the measured value; a heatmap's vertical category.",
             "type": [
               "string",
               "null"
             ]
           },
           "y_title": {
+            "description": "Vertical axis title, with its unit.",
             "maxLength": 256,
             "type": [
               "string",

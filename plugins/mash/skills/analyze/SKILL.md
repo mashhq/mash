@@ -116,10 +116,13 @@ The Python SDK also supports `mash.project_timeline(...)` and
 chart. Include the interval and support thresholds with reproducible results.
 
 Use a chart when it makes the answer easier to understand. Specify the chart's
-type and result-column names through `query_analytics_builder` or `query_analytics`; the dashboard renders
-that specification. For requested standalone files, the optional Mash Insights
-Python SDK can export SVG, PNG, offline HTML and CSV from the same query.
-Say when the host only exposes the chart specification and data.
+type and result-column names through `query_analytics_builder` or `query_analytics`.
+The result's `visualization` is a renderer-neutral hint: `type`, `x`, `y`,
+`color` (the series; a heatmap's cell value), `title` and axis titles with
+units. Draw it from the returned rows with the host's own charting, keeping
+row order and stacking each `color` group for stacked kinds; the dashboard
+draws the same hint. Do not rely on the `vega_lite` or `vega` fields, which
+are being retired. Without a way to draw, give a small table of the rows.
 
 Give a concise answer, the period and scope, and links to supporting messages
 when reporting an interpretation. Counts measure recorded activity. Claims

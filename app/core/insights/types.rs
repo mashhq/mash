@@ -79,40 +79,65 @@ pub struct Query {
     pub chart: Option<Chart>,
 }
 
+/// Renderer-neutral chart hint: which result columns to draw and how.
+///
+/// Mash returns the data and this hint; each surface draws it with its own
+/// tools. Columns name the result's columns. Draw rows in their returned
+/// order (the query's ORDER BY is the sort), except a heatmap's numeric and
+/// date axes, which ascend. Stacked kinds stack the y values of each color
+/// group from zero. `x_title` and `y_title` name the axes and carry units,
+/// for example "Seconds".
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Chart {
+    /// Chart kind. A heatmap draws one cell per row at x and y, shaded by
+    /// the numeric color column.
     #[serde(rename = "type")]
     pub kind: ChartKind,
+    /// Column for the categories or positions along the horizontal axis.
     pub x: String,
+    /// Column for the measured value; a heatmap's vertical category.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub y: Option<String>,
+    /// Range bars only: column for each bar's end.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(length(min = 1, max = 256))]
     pub x_end: Option<String>,
+    /// Column that splits rows into series (one colour each); a heatmap's cell value.
     pub color: Option<String>,
+    /// Series in colour order; series outside it follow.
     pub color_domain: Option<Vec<String>>,
+    /// Suggested chart title.
     pub title: Option<String>,
+    /// Scatter only: column whose values each get their own panel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(length(min = 1, max = 256))]
     pub facet: Option<String>,
+    /// Scatter only: draw color groups as regions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<ChartLayout>,
+    /// Bar kinds only: horizontal puts categories on the vertical axis.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orientation: Option<ChartOrientation>,
+    /// Columns to show when pointing at a mark.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(length(max = 32))]
     pub tooltip: Option<Vec<String>>,
+    /// Histograms only: increasing bin edges over the numeric x column.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(length(min = 2, max = 201))]
     pub bins: Option<Vec<f64>>,
+    /// Histograms only: add underflow and overflow bins.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub overflow: Option<bool>,
+    /// Histograms only: show shares within each color group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub normalize: Option<ChartNormalization>,
+    /// Horizontal axis title, with its unit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(length(max = 256))]
     pub x_title: Option<String>,
+    /// Vertical axis title, with its unit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(length(max = 256))]
     pub y_title: Option<String>,
