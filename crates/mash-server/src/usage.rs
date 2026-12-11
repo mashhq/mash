@@ -69,6 +69,14 @@ impl Recorder {
         }
     }
 
+    /// Say on a record's read counts whether this service keeps the log
+    /// they are counted from, so no reads is told apart from no log.
+    pub(crate) fn mark(&self, record: &mut crate::records::Record) {
+        if let Some(reads) = &mut record.reads {
+            reads.recording = Some(self.sender.is_some());
+        }
+    }
+
     fn submit(&self, event: Event) {
         let Some(sender) = &self.sender else {
             return;

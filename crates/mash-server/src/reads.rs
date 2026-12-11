@@ -40,6 +40,7 @@ pub(super) async fn list_records(
     let mut page = answer?;
     for record in &mut page.records {
         record.redact(app.store.responses());
+        app.usage.mark(record);
     }
     Ok(Json(page))
 }
@@ -68,6 +69,7 @@ pub(super) async fn get_record(
     );
     let mut record = answer?;
     record.redact(app.store.responses());
+    app.usage.mark(&mut record);
     Ok(Json(record))
 }
 

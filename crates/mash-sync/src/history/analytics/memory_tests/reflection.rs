@@ -4,7 +4,10 @@ use super::{apply, cite, expected, note, store, text};
 use crate::{
     history::{
         HistoryStore,
-        analytics::{Query, REFLECTION_MEMORY, REFLECTION_MEMORY_LINKS, Scalar, sql, tests::query},
+        analytics::{
+            Query, REFLECTION_MEMORY, REFLECTION_MEMORY_LINKS, REFLECTION_MEMORY_READS, Scalar,
+            sql, tests::query,
+        },
     },
     records::{self, Change, EvidenceUse, NoteState, Scope},
     shared::server::Identity,
@@ -50,7 +53,11 @@ async fn rows(
 #[test]
 fn reflection_memory_queries_are_ordinary_checked_queries() {
     let names = ["from".to_owned(), "to".to_owned()];
-    for sql in [REFLECTION_MEMORY, REFLECTION_MEMORY_LINKS] {
+    for sql in [
+        REFLECTION_MEMORY,
+        REFLECTION_MEMORY_LINKS,
+        REFLECTION_MEMORY_READS,
+    ] {
         let checked = sql::check(sql, &names).unwrap();
         assert!(!checked.uses_tool_calls);
     }

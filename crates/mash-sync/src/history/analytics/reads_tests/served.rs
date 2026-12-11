@@ -75,13 +75,23 @@ async fn postgres_records_answer_their_reads_across_the_group_only_when_asked() 
             last_asked_at: Some(5_000),
             last_injected_at: Some(2_000),
             agents: vec!["claude-code".into(), "codex".into()],
+            // The store does not know the service's setting; the counts are
+            // of reads since the log's oldest event.
+            recording: None,
+            since: Some(1_000),
         })
     );
     let never = store
         .get_record(&identity, &get(&unread, true))
         .await
         .unwrap();
-    assert_eq!(never.reads, Some(Reads::default()));
+    assert_eq!(
+        never.reads,
+        Some(Reads {
+            since: Some(1_000),
+            ..Reads::default()
+        })
+    );
     // A list answers each record's own count, and only when asked.
     let list = |reads: bool| records::List {
         reads,
@@ -129,8 +139,11 @@ async fn postgres_records_answer_their_reads_across_the_group_only_when_asked() 
             last_asked_at: Some(5_000),
             last_injected_at: Some(2_000),
             agents: vec!["claude-code".into()],
+            recording: None,
+            since: after.reads.as_ref().and_then(|reads| reads.since),
         })
     );
+    assert!(after.reads.is_some_and(|reads| reads.since.is_some()));
     store.retire(&laptop).await.unwrap();
     store.retire(&identity).await.unwrap();
 }

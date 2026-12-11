@@ -5098,7 +5098,7 @@
         "type": "string"
       },
       "Reads": {
-        "description": "Reads of one record by the group's machines. A record nobody read has\nzero counts; a service that keeps no usage log answers the same.",
+        "description": "Reads of one record by the group's machines. A record nobody read has\nzero counts, and so has every record on a service that keeps no usage\nlog: `recording` and `since` tell the two apart.",
         "properties": {
           "agents": {
             "default": [],
@@ -5134,6 +5134,21 @@
           "last_injected_at": {
             "default": null,
             "description": "When the hook last showed it.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "recording": {
+            "description": "Whether the service keeps a usage log now (`[usage] record`). Absent\nfrom a service that does not say.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "since": {
+            "description": "The oldest read the log still holds for the group, in milliseconds\nsince the Unix epoch: the counts are of reads since then. Absent when\nthe log holds nothing.",
             "format": "int64",
             "type": [
               "integer",

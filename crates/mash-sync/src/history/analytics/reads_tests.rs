@@ -11,6 +11,7 @@ use crate::{
 use serde_json::{Value, json};
 
 mod generated;
+mod leaned;
 mod scope;
 mod served;
 

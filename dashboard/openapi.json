@@ -6955,6 +6955,32 @@
         ],
         "type": "object"
       },
+      "LeanedOn": {
+        "additionalProperties": false,
+        "description": "A record agents asked for in the period: how often, and which agents.",
+        "properties": {
+          "agents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "asked": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "record": {
+            "$ref": "#/components/schemas/CitedRecord"
+          }
+        },
+        "required": [
+          "record",
+          "asked",
+          "agents"
+        ],
+        "type": "object"
+      },
       "Lifecycle": {
         "enum": [
           "proposed",
@@ -7461,6 +7487,17 @@
           },
           "kind": {
             "$ref": "#/components/schemas/MemoryKind"
+          },
+          "leaned_on": {
+            "default": null,
+            "description": "The records agents asked for most in the period, most first, at most\nthree; null when the service's usage log could not be read.",
+            "items": {
+              "$ref": "#/components/schemas/LeanedOn"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "saved": {
             "description": "Records first saved in the period, and how many of them still stand.",
@@ -9606,7 +9643,7 @@
         "type": "string"
       },
       "Reads": {
-        "description": "Reads of one record by the group's machines. A record nobody read has\nzero counts; a service that keeps no usage log answers the same.",
+        "description": "Reads of one record by the group's machines. A record nobody read has\nzero counts, and so has every record on a service that keeps no usage\nlog: `recording` and `since` tell the two apart.",
         "properties": {
           "agents": {
             "default": [],
@@ -9642,6 +9679,21 @@
           "last_injected_at": {
             "default": null,
             "description": "When the hook last showed it.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "recording": {
+            "description": "Whether the service keeps a usage log now (`[usage] record`). Absent\nfrom a service that does not say.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "since": {
+            "description": "The oldest read the log still holds for the group, in milliseconds\nsince the Unix epoch: the counts are of reads since then. Absent when\nthe log holds nothing.",
             "format": "int64",
             "type": [
               "integer",
@@ -9996,6 +10048,11 @@
           "ranked": {
             "default": false,
             "description": "With `q`: its words anywhere in the memory, best match first, each\nsaying where it `matched`; otherwise the phrase in the statement.",
+            "type": "boolean"
+          },
+          "reads": {
+            "default": false,
+            "description": "Add each memory's `reads`: how often agents asked for it.",
             "type": "boolean"
           },
           "review": {
@@ -15890,6 +15947,17 @@
             "schema": {
               "default": false,
               "description": "With `q`: its words anywhere in the memory, best match first, each\nsaying where it `matched`; otherwise the phrase in the statement.",
+              "type": "boolean"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Add each memory's `reads`: how often agents asked for it.",
+            "in": "query",
+            "name": "reads",
+            "schema": {
+              "default": false,
+              "description": "Add each memory's `reads`: how often agents asked for it.",
               "type": "boolean"
             },
             "style": "form"

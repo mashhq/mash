@@ -151,6 +151,8 @@ struct RecordParams {
     /// Records that held at this time (Unix ms), replaced ones included.
     as_of: Option<i64>,
     offset: usize,
+    /// Add each memory's `reads`: how often agents asked for it.
+    reads: bool,
 }
 
 async fn list_records(
@@ -172,6 +174,7 @@ async fn list_records(
         agent: params.agent,
         as_of: params.as_of,
         offset: params.offset,
+        reads: params.reads,
         include_inactive: true,
         ..Default::default()
     });
@@ -204,6 +207,8 @@ async fn record(
         history: true,
         before_revision: params.before_revision,
         link_offset: params.link_offset,
+        // The page says how often agents asked for the memory.
+        reads: true,
         ..Default::default()
     });
     json_result(

@@ -170,6 +170,23 @@ writes it: a record leaves when its owner changes it.
   (`mash-mcp/src/listing.rs`) and the dashboard's `GET /api/records/queue`
   (`?count=true` for the count) both run `Operation::RecordQueue`.
 
+## Read signal on a record
+
+`get_record` and `list_records` with `reads: true` answer `reads` on each
+record (`records::Reads`, counted in `history/records/reads.rs`). Beside the
+counts it carries what tells no reads from no log, both additions to a lenient
+answer type that older clients ignore:
+
+- `since`: the group's oldest usage event of any kind, in milliseconds, set by
+  the store with the counts; absent when the log holds nothing for the group.
+- `recording`: whether this service keeps the log (`[usage] record`), set by
+  `mash-server` (`usage::Recorder::mark`) on the way out, since the store does
+  not know the setting; absent from a service that predates it.
+
+The dashboard's `/api/record` always asks for `reads`, and `/api/records`
+takes `reads=true`; both are the dashboard's own reads, which the log records
+as such and the asked count leaves out.
+
 ## Read limits and paging
 
 Detail kept out of the user guide (`docs/records.md`):
