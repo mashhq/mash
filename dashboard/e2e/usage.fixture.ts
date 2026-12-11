@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import type { BuilderRequest } from "../src/lib/insightBuilder";
 import type { InsightResult } from "../src/lib/insights";
 import type { UsageQuestion } from "../src/lib/usageQueries";
+import { route as fixtureRoute } from "./routes";
 
 export interface Read {
   request: BuilderRequest;
@@ -28,7 +29,7 @@ export async function fixture(page: Page, missing = false): Promise<Read[]> {
         ),
     });
   });
-  await page.route("**/api/**", async (route) => {
+  await fixtureRoute(page, "**/api/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/api/insights/builder/query") {

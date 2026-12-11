@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { route as fixtureRoute } from "./routes";
 
 export async function fixture(
   page: Page,
@@ -26,7 +27,7 @@ export async function fixture(
         ),
     });
   });
-  await page.route("**/api/**", async (route) => {
+  await fixtureRoute(page, "**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/insights/status")
       return route.fulfill({
