@@ -25,8 +25,8 @@ pub fn stamp(request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
         .header(VERSION_HEADER, VERSION)
 }
 
-/// The same, for a request whose headers are assembled first.
-pub(super) fn insert(headers: &mut reqwest::header::HeaderMap) {
+/// The same, for a request or client whose headers are assembled first.
+pub fn insert(headers: &mut reqwest::header::HeaderMap) {
     headers.insert(PROTOCOL_HEADER, PROTOCOL.into());
     headers.insert(
         VERSION_HEADER,

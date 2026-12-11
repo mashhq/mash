@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import process from "node:process";
@@ -9,6 +10,17 @@ import { original, source, statement } from "./service-history";
 import { Process, unusedPort } from "./service-process";
 
 const execute = promisify(execFile);
+// The protocol this checkout speaks, from its one definition: every route but
+// the readiness probe refuses a request that names none.
+const protocol = ((): string => {
+  const source = readFileSync(
+    new URL("../../crates/mash-model/src/service_protocol.rs", import.meta.url),
+    "utf8",
+  );
+  const value = /^pub const PROTOCOL: u32 = (\d+);$/m.exec(source)?.[1];
+  if (!value) throw new Error("No PROTOCOL in crates/mash-model/src/service_protocol.rs");
+  return value;
+})();
 const token = "browser-acceptance-laptop-token-32-characters";
 const secondToken = "browser-acceptance-desktop-token-32-characters";
 const required = (name: string): string => {
@@ -86,7 +98,11 @@ class Service {
   async memory(message: string, chat: string): Promise<void> {
     const response = await fetch(`${this.address}/v1/records/mutate`, {
       method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+        "x-mash-protocol": protocol,
+      },
       body: JSON.stringify({
         operation_id: "browser-memory",
         change: {

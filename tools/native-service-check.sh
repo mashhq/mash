@@ -70,12 +70,15 @@ fail() { echo "FAILED: $*" >&2; exit 1; }
 child() { state "next(c for c in s['children'] if c['child'] == '$1').get('$2', 0)"; }
 children() { state "' '.join(c['child'] for c in s['children'])"; }
 setting() { sed -n "s/^$1=//p" "$service/.env"; }
+# The protocol this checkout speaks: the server refuses requests without it.
+protocol=$(bash "$(dirname "${BASH_SOURCE[0]}")/service-protocol.sh")
 # A request to the server as this machine; the body is a file or '-'.
 server() {
   curl --silent --max-time 120 --output "$work/answer.json" --write-out '%{http_code}' \
     --request POST "http://127.0.0.1:$(setting MASH_PORT)/v1/analytics/runtime" \
     --header "Authorization: Bearer $(setting MASH_NODE_TOKEN)" \
     --header 'x-mash-group: personal' --header 'x-mash-node: desktop' \
+    --header "x-mash-protocol: $protocol" \
     --header 'content-type: application/json' --data-binary "@$1"
 }
 
