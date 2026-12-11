@@ -243,6 +243,28 @@ WHERE review = 'established' AND state IN ('accepted', 'active')
 ORDER BY recorded_at DESC LIMIT 50
 ```
 
+## Which saved memories are never asked for?
+
+`memory_reads` has a row each time a record was read, from the service's usage
+log: only as far back as the log is kept (90 days by default), and empty when
+it is off, so say which before calling a record unused. `asked` is false when
+Mash's plugin showed the record unasked; a record that is shown often and
+never asked for or `opened` is one to review, not to remove. Empty recalls are
+in `memory_misses`, by `scope_kind` and `project`.
+
+```sql
+SELECT m.id, m.kind, m.body, m.agent,
+       sum(CASE WHEN r.asked AND r.tool <> 'dashboard' THEN 1 ELSE 0 END) AS asked,
+       sum(CASE WHEN r.asked = false THEN 1 ELSE 0 END) AS shown,
+       max(r.read_at) AS last_read
+FROM memory_records m
+LEFT JOIN memory_reads r ON (r.source_id, r.record_id) = (m.source_id, m.id)
+WHERE m.review = 'established' AND m.state IN ('accepted', 'active')
+GROUP BY m.id, m.kind, m.body, m.agent
+HAVING sum(CASE WHEN r.asked AND r.tool <> 'dashboard' THEN 1 ELSE 0 END) = 0
+ORDER BY shown DESC LIMIT 50
+```
+
 ## Before answering
 
 - State the period, time zone, machines, selection and measurement units.
