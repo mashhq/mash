@@ -185,9 +185,17 @@ Fingerprint = Annotated[str, Field(min_length=1, max_length=512)]
 MAX_SCORED_PROMPTS = 12_000
 
 
+# Names what a decision service read of one prompt (``Candidate.input``).
+ScoredInput = Annotated[str, Field(min_length=1, max_length=128)]
+
+
 class PromptScore(Record):
     ref: MessageRef
     score: Annotated[float, Field(ge=0, le=1)]
+    # What the service read when it gave the score, so a prompt that reads
+    # differently now is judged again. Absent from scores kept before it
+    # existed, which stand for whatever the prompt reads now.
+    input: ScoredInput | None = None
 
 
 class Pushback(Record):
@@ -195,7 +203,10 @@ class Pushback(Record):
 
     The dashboard scores the candidates ``reflection_prompts`` named and sends
     them with the reflection; ``friction.py`` counts those at or above the
-    threshold. ``skipped`` is set, with no scores, when the period had more
+    threshold. Sent with a reflection, ``scores`` holds only the prompts
+    judged this time, which join the period's kept scores by the same scorer;
+    kept, it holds them all, and ``input_tokens`` what they cost together.
+    ``skipped`` is set, with no new scores, when the period had more
     candidates than the configured bound.
     """
 
@@ -231,6 +242,10 @@ class ReflectionPromptsRequest(Record):
     dataset: Dataset
     period: Period
     limit: Annotated[int, Field(ge=1, le=MAX_SCORED_PROMPTS)]
+    nodes: list[str] | None = None
+    # The scorer about to judge them: candidates whose kept score by it
+    # still stands are left out. Absent, every candidate is named.
+    scorer: Annotated[str, Field(min_length=1, max_length=128)] | None = None
 
 
 class CandidatePrompt(Record):
@@ -239,14 +254,20 @@ class CandidatePrompt(Record):
     # opening: all the service reads.
     agent_said: str
     person_wrote: str
+    # Names these two texts; sent back with the score.
+    input: ScoredInput
 
 
 class ReflectionPromptsResult(Record):
     kind: Literal["reflection_prompts_result"] = "reflection_prompts_result"
     # Candidates in the period; ``candidates`` is empty when this exceeds
-    # the request's limit.
+    # the request's limit, and otherwise holds those still to be judged.
     prompts: int
     candidates: list[CandidatePrompt]
+    # Kept scores that still stand, and kept scores that no longer do: their
+    # prompt left the period, reads differently, or another scorer gave them.
+    reused: int = 0
+    dropped: int = 0
 
 
 class ReflectionFactsRequest(Record):

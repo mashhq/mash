@@ -83,13 +83,15 @@ pub(super) async fn prompts(
     request: Prompts,
 ) -> Result<Candidates, AppError> {
     let (options, selection) = reading(&request.period)?;
-    let dataset = super::source(configuration, request.nodes, Some(selection)).await?;
+    let dataset = super::source(configuration, request.nodes.clone(), Some(selection)).await?;
     runtime::invoke(
         configuration,
         ProcessRequest::ReflectionPrompts {
             dataset,
             period: request.period,
             limit: request.limit,
+            nodes: request.nodes,
+            scorer: request.scorer,
         },
         options.limits.timeout_ms,
     )

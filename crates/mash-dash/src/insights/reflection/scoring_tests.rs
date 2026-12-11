@@ -24,6 +24,8 @@ struct Service {
     most: Arc<AtomicUsize>,
     /// Answer every request with this status instead of a decision.
     status: Option<u16>,
+    /// Answer with `status` only from this request on, counting from zero.
+    refuse_from: usize,
     /// Wait this long before answering.
     pause: Duration,
 }
@@ -39,10 +41,16 @@ async fn decide(
         .get("authorization")
         .and_then(|value| value.to_str().ok())
         .map(str::to_owned);
-    service.asked.lock().unwrap().push((key, body.clone()));
+    let position = {
+        let mut asked = service.asked.lock().unwrap();
+        asked.push((key, body.clone()));
+        asked.len() - 1
+    };
     tokio::time::sleep(service.pause).await;
     service.running.fetch_sub(1, Ordering::SeqCst);
-    if let Some(code) = service.status {
+    if let Some(code) = service.status
+        && position >= service.refuse_from
+    {
         return (
             StatusCode::from_u16(code).unwrap(),
             Json(json!({"error": "no"})),
@@ -89,6 +97,7 @@ fn candidate(number: usize, wrote: &str) -> CandidatePrompt {
         },
         agent_said: "Done: the tests pass.".into(),
         person_wrote: wrote.into(),
+        input: Some(format!("input-{number}")),
     }
 }
 
@@ -121,10 +130,15 @@ async fn each_prompt_is_asked_once_with_the_question_and_at_most_four_at_once() 
         month(12),
         Duration::from_secs(5),
     )
-    .await
-    .unwrap();
+    .await;
     task.abort();
+    assert_eq!(scored.stopped, None);
+    let scored = scored.pushback;
     assert_eq!(scored.scores.len(), 12);
+    // Each score names what was read, as its candidate did.
+    assert!(scored.scores.iter().all(|score| {
+        score.input.as_deref() == Some(&format!("input-{}", &score.reference.message_id[1..]))
+    }));
     assert_eq!(scored.input_tokens, 12 * 575);
     assert_eq!(
         (scored.threshold, scored.model.as_str()),
@@ -173,23 +187,50 @@ async fn refusals_are_named_and_stop_the_scoring() {
             ..Service::default()
         };
         let (endpoint, task) = serve(service.clone()).await;
-        let error = score(
+        let scoring = score(
             &endpoint,
             "key",
             &decisions(),
             month(40),
             Duration::from_secs(5),
         )
-        .await
-        .unwrap_err();
+        .await;
         task.abort();
-        assert_eq!(error, refusal);
+        assert_eq!(scoring.stopped, Some(refusal));
+        assert!(scoring.pushback.scores.is_empty());
+        let error = refusal;
         // Nothing more is sent once the first answers come back refused.
         let asked = service.asked.lock().unwrap().len();
         assert!(asked < 40, "{asked} asked after a {code}");
         let message = crate::AppError::from(error).error.message;
-        assert!(message.contains("nothing was saved"), "{message}");
+        assert!(message.contains("did not write the month"), "{message}");
     }
+}
+
+#[tokio::test]
+async fn scores_that_arrived_before_a_refusal_are_handed_back_and_nothing_is_retried() {
+    let service = Service {
+        status: Some(402),
+        refuse_from: 6,
+        ..Service::default()
+    };
+    let (endpoint, task) = serve(service.clone()).await;
+    let scoring = score(
+        &endpoint,
+        "key",
+        &decisions(),
+        month(40),
+        Duration::from_secs(5),
+    )
+    .await;
+    task.abort();
+    assert_eq!(scoring.stopped, Some(Refusal::NoCredits));
+    let kept = scoring.pushback.scores.len();
+    assert!((1..=6).contains(&kept), "{kept} kept");
+    assert_eq!(scoring.pushback.input_tokens, 575 * kept as u64);
+    // The refused prompt and those after it are not asked again.
+    let asked = service.asked.lock().unwrap().len();
+    assert!(asked < 40, "{asked} asked");
 }
 
 #[tokio::test]
@@ -206,10 +247,9 @@ async fn a_slow_answer_times_out_and_is_not_asked_again() {
         month(1),
         Duration::from_millis(200),
     )
-    .await
-    .unwrap_err();
+    .await;
     task.abort();
-    assert_eq!(error, Refusal::Timeout);
+    assert_eq!(error.stopped, Some(Refusal::Timeout));
     assert_eq!(service.asked.lock().unwrap().len(), 1);
 }
 
@@ -227,9 +267,8 @@ async fn a_service_that_cannot_be_reached_is_tried_once_more() {
         month(1),
         Duration::from_secs(5),
     )
-    .await
-    .unwrap_err();
-    assert_eq!(error, Refusal::Unreachable);
+    .await;
+    assert_eq!(error.stopped, Some(Refusal::Unreachable));
 }
 
 #[test]

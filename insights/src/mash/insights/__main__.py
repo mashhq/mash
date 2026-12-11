@@ -54,7 +54,7 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
             "result": None if kept is None else kept.model_dump(mode="json"),
         }
     if isinstance(request, ReflectionPromptsRequest):
-        result = reflection_prompts(request)
+        result = reflection_prompts(request, reports_dir)
         return {"ok": True, "result": result.model_dump(mode="json")}
     if isinstance(request, ReflectionForgetRequest):
         # Without saved report storage there is nothing kept to remove.

@@ -5,9 +5,11 @@
 //! once, each within [`REQUEST_DEADLINE`], all within [`TOTAL_DEADLINE`].
 //! A request that never reached the service (no connection) is tried once
 //! more; any other failure, including a timeout, which may have been
-//! billed, stops the scoring, and the month is not written.
+//! billed, stops the scoring, and the month is not written. The scores that
+//! arrived before it are still handed back to be kept, so the next writing
+//! asks only for the rest.
 use crate::AppError;
-use futures_util::{StreamExt, TryStreamExt, stream};
+use futures_util::{StreamExt, stream};
 use mash_app::{
     config::Decisions,
     core::insights::reflection::{CandidatePrompt, PromptScore, Pushback},
@@ -38,7 +40,8 @@ const YES: &str =
     "The person pushes back on, disputes or corrects the agent's work or understanding.";
 const NO: &str = "A new request, continuation, approval, answer, information or neutral question.";
 
-/// Why scoring stopped. Nothing is saved, and the month is not written.
+/// Why scoring stopped. The month is not written; the scores that arrived
+/// first are kept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Refusal {
     /// 401 or 403: the key is wrong or revoked.
@@ -73,13 +76,14 @@ impl From<Refusal> for AppError {
             Refusal::TookTooLong => "Counting friction took longer than 15 minutes.".to_owned(),
         };
         AppError::model_unreachable(format!(
-            "{said} Mashy did not write the month and nothing was saved; remove [decisions] to write it without friction counts."
+            "{said} Mashy did not write the month. The scores that arrived are kept, so trying again sends only the rest; remove [decisions] to write it without friction counts."
         ))
     }
 }
 
-/// Names the scorer: the service, model, question and threshold. Facts
-/// scored by another are scored again.
+/// Names the scorer: the service, model, question and threshold. A prompt's
+/// kept score by this scorer is reused; prompts scored by another are scored
+/// again.
 pub(super) fn scorer(decisions: &Decisions) -> String {
     let identity = serde_json::json!({
         "endpoint": decisions.endpoint(),
@@ -162,42 +166,70 @@ struct Usage {
     input_tokens: u64,
 }
 
-/// Score every candidate, or stop at the first refusal.
+/// The scores that came back, and why scoring stopped early if it did.
+pub(super) struct Scoring {
+    pub(super) pushback: Pushback,
+    pub(super) stopped: Option<Refusal>,
+}
+
+/// Score every candidate, or stop at the first refusal with the scores that
+/// arrived before it. Nothing refused is asked again.
 pub(super) async fn score(
     endpoint: &str,
     token: &str,
     decisions: &Decisions,
     candidates: Vec<CandidatePrompt>,
     deadline: Duration,
-) -> Result<Pushback, Refusal> {
-    let client = crate::assistant::client::CLIENT
-        .as_ref()
-        .map_err(|_| Refusal::Unreachable)?;
-    let asked = stream::iter(candidates)
-        .map(|candidate| {
-            ask(
+) -> Scoring {
+    let mut scored = Vec::new();
+    let stopped = match crate::assistant::client::CLIENT.as_ref() {
+        Ok(client) => {
+            let asking = ask_all(
                 client,
-                endpoint,
-                token,
-                &decisions.model,
-                candidate,
+                (endpoint, token, &decisions.model),
+                candidates,
                 deadline,
-            )
-        })
-        .buffer_unordered(CONCURRENCY)
-        .try_collect::<Vec<_>>();
-    let scored = tokio::time::timeout(TOTAL_DEADLINE, asked)
-        .await
-        .map_err(|_| Refusal::TookTooLong)??;
-    Ok(Pushback {
-        service: decisions.service,
-        model: decisions.model.clone(),
-        scorer: scorer(decisions),
-        threshold: THRESHOLD,
-        input_tokens: scored.iter().map(|(_, tokens)| tokens).sum(),
-        scores: scored.into_iter().map(|(score, _)| score).collect(),
-        skipped: None,
-    })
+                &mut scored,
+            );
+            tokio::time::timeout(TOTAL_DEADLINE, asking)
+                .await
+                .unwrap_or(Some(Refusal::TookTooLong))
+        }
+        Err(_) => Some(Refusal::Unreachable),
+    };
+    Scoring {
+        pushback: Pushback {
+            service: decisions.service,
+            model: decisions.model.clone(),
+            scorer: scorer(decisions),
+            threshold: THRESHOLD,
+            input_tokens: scored.iter().map(|(_, tokens)| tokens).sum(),
+            scores: scored.into_iter().map(|(score, _)| score).collect(),
+            skipped: None,
+        },
+        stopped,
+    }
+}
+
+/// Ask for each candidate, a few at once, adding each answer to `scored`
+/// as it arrives; the first refusal ends the asking and is returned.
+async fn ask_all(
+    client: &reqwest::Client,
+    (endpoint, token, model): (&str, &str, &str),
+    candidates: Vec<CandidatePrompt>,
+    deadline: Duration,
+    scored: &mut Vec<(PromptScore, u64)>,
+) -> Option<Refusal> {
+    let mut asked = stream::iter(candidates)
+        .map(|candidate| ask(client, endpoint, token, model, candidate, deadline))
+        .buffer_unordered(CONCURRENCY);
+    while let Some(answer) = asked.next().await {
+        match answer {
+            Ok(score) => scored.push(score),
+            Err(refusal) => return Some(refusal),
+        }
+    }
+    None
 }
 
 /// One decision, with the input tokens it was billed for.
@@ -251,6 +283,7 @@ async fn ask(
         PromptScore {
             reference: candidate.reference,
             score,
+            input: candidate.input,
         },
         decided.usage.input_tokens,
     ))

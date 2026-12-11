@@ -357,10 +357,14 @@ pub struct PromptScore {
     #[serde(rename = "ref")]
     pub reference: MessageRef,
     pub score: f64,
+    /// Names what the service read to give the score, as the candidate did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<String>,
 }
 
-/// A decision service's scores for a period's candidate prompts, sent with
-/// the reflection so its facts count pushback.
+/// A decision service's scores for the candidate prompts judged this time,
+/// sent with the reflection: they join the period's kept scores by the same
+/// scorer, and its facts count pushback from them all.
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Pushback {
@@ -399,6 +403,10 @@ pub struct Prompts {
     pub nodes: Option<Vec<String>>,
     pub period: Period,
     pub limit: u32,
+    /// The scorer about to judge them: candidates whose kept score by it
+    /// still stands are left out. Omit for every candidate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scorer: Option<String>,
 }
 
 /// One prompt for a decision service: all it reads.
@@ -411,6 +419,9 @@ pub struct CandidatePrompt {
     pub agent_said: String,
     /// The prompt's opening.
     pub person_wrote: String,
+    /// Names those two texts, to send back with the score.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -419,7 +430,8 @@ pub enum PromptsKind {
     ReflectionPromptsResult,
 }
 
-/// The period's candidate prompts; none when there are more than the limit.
+/// The period's candidate prompts still to judge; none when the period has
+/// more than the limit.
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Candidates {
@@ -427,4 +439,11 @@ pub struct Candidates {
     /// Candidates in the period.
     pub prompts: u64,
     pub candidates: Vec<CandidatePrompt>,
+    /// Kept scores that still stand, so their prompts are not named.
+    #[serde(default)]
+    pub reused: u64,
+    /// Kept scores that no longer stand: the prompt left the period, reads
+    /// differently, or another scorer judged it.
+    #[serde(default)]
+    pub dropped: u64,
 }

@@ -2,16 +2,22 @@
 //! before Mashy writes a month, each candidate prompt the Insights runtime
 //! names is sent, with the end of the agent's message before it, to the
 //! service, which judges whether the person pushed back on the agent. The
-//! scores go back to the runtime, which counts those at or above
-//! [`THRESHOLD`] and keeps them with the month's facts, so a month whose
-//! history is unchanged is never scored twice. A plain page view never
-//! scores: only writing a month does.
+//! scores go back to the runtime, which keeps each with the period and
+//! counts those at or above [`THRESHOLD`]. A plain page view never scores:
+//! only writing a month does.
+//!
+//! A prompt is sent once. The runtime names only the candidates with no kept
+//! score by this scorer for what the prompt reads now, so writing a month
+//! again sends its new and changed prompts and nothing else, and a month
+//! whose prompts are unchanged sends nothing. When the service refuses
+//! part-way, the scores that arrived are kept before the writing fails, and
+//! the next writing asks for the rest; nothing here tries again by itself.
 //!
 //! Asking the service is `scoring`'s; the runtime keeps the scores for the
 //! period on their own, so a later read of the month, saving its writeup
 //! included, counts friction from them. Scores that do not come back with
 //! the facts stop the writing: Mashy never writes such a month unscored.
-use super::scoring::{REQUEST_DEADLINE, THRESHOLD, score, scorer};
+use super::scoring::{REQUEST_DEADLINE, Scoring, THRESHOLD, score, scorer};
 use crate::{AppError, Dash};
 use mash_app::{
     config::Decisions,
@@ -28,12 +34,13 @@ struct Tally {
     step: &'static str,
     prompts: u64,
     candidates: usize,
+    reused: u64,
     scores: usize,
     input_tokens: u64,
 }
 
 /// The month's facts with friction scored by the decision service: `current`
-/// itself when it was already scored by this scorer.
+/// itself when every prompt already has its score by this scorer.
 pub(super) async fn judge(
     state: &Dash,
     period: reflection::Period,
@@ -52,6 +59,7 @@ pub(super) async fn judge(
             step = tally.step,
             prompts = tally.prompts,
             candidates = tally.candidates,
+            reused = tally.reused,
             scores = tally.scores,
             input_tokens = tally.input_tokens,
             pushback = reflection
@@ -67,6 +75,7 @@ pub(super) async fn judge(
             step = tally.step,
             prompts = tally.prompts,
             candidates = tally.candidates,
+            reused = tally.reused,
             scores = tally.scores,
             input_tokens = tally.input_tokens,
             elapsed_ms,
@@ -86,21 +95,6 @@ async fn judged(
     tally: &mut Tally,
 ) -> Result<reflection::Reflection, AppError> {
     let scorer = scorer(decisions);
-    if current
-        .context
-        .friction
-        .as_ref()
-        .is_some_and(|friction| friction.scorer == scorer)
-    {
-        tally.step = "already_scored";
-        return Ok(current);
-    }
-    let token = decisions.token().ok_or_else(|| {
-        AppError::configuration(format!(
-            "Set the decision service's key in {} or remove [decisions] to write without friction counts.",
-            decisions.token_env
-        ))
-    })?;
     let limit = decisions.max_prompts_per_month;
     tally.step = "prompts";
     let found = super::execute(
@@ -109,6 +103,7 @@ async fn judged(
             nodes: None,
             period: period.clone(),
             limit,
+            scorer: Some(scorer.clone()),
         })),
     )
     .await?;
@@ -117,18 +112,38 @@ async fn judged(
     };
     tally.prompts = found.prompts;
     tally.candidates = found.candidates.len();
+    tally.reused = found.reused;
+    let over = found.prompts > u64::from(limit);
+    // Nothing to judge and no kept score to drop: the facts stand as read.
+    if !over
+        && found.candidates.is_empty()
+        && found.dropped == 0
+        && carries(&current.context, &scorer, false)
+    {
+        tally.step = "already_scored";
+        return Ok(current);
+    }
     tally.step = "score";
-    let pushback = if found.prompts > u64::from(limit) {
-        Pushback {
-            service: decisions.service,
-            model: decisions.model.clone(),
-            scorer,
-            threshold: THRESHOLD,
-            input_tokens: 0,
-            scores: Vec::new(),
-            skipped: Some(Skipped::TooManyPrompts),
+    let Scoring { pushback, stopped } = if over || found.candidates.is_empty() {
+        Scoring {
+            pushback: Pushback {
+                service: decisions.service,
+                model: decisions.model.clone(),
+                scorer,
+                threshold: THRESHOLD,
+                input_tokens: 0,
+                scores: Vec::new(),
+                skipped: over.then_some(Skipped::TooManyPrompts),
+            },
+            stopped: None,
         }
     } else {
+        let token = decisions.token().ok_or_else(|| {
+            AppError::configuration(format!(
+                "Set the decision service's key in {} or remove [decisions] to write without friction counts.",
+                decisions.token_env
+            ))
+        })?;
         score(
             &endpoint(decisions),
             &token,
@@ -136,10 +151,15 @@ async fn judged(
             found.candidates,
             REQUEST_DEADLINE,
         )
-        .await?
+        .await
     };
     tally.scores = pushback.scores.len();
     tally.input_tokens = pushback.input_tokens;
+    if let Some(refusal) = stopped
+        && pushback.scores.is_empty()
+    {
+        return Err(refusal.into());
+    }
     tally.step = "keep";
     let skipped = pushback.skipped.is_some();
     let scorer = pushback.scorer.clone();
@@ -151,7 +171,18 @@ async fn judged(
             pushback,
         })),
     )
-    .await?;
+    .await;
+    if let Some(refusal) = stopped {
+        // What arrived was paid for and is kept; the month is not written,
+        // and the next writing asks only for the prompts still unscored.
+        tally.step = if answer.is_ok() {
+            "stopped_kept"
+        } else {
+            "stopped_not_kept"
+        };
+        return Err(refusal.into());
+    }
+    let answer = answer?;
     let insights::Response::Reflection(reflection) = answer else {
         return Err(super::unexpected());
     };

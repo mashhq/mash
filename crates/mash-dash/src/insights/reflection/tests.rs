@@ -43,9 +43,15 @@ enum Mode {
     LeavesChatsOutOnce,
     /// As `LeavesChatsOutOnce`, but the correction still assigns two.
     LeavesChatsOut,
-    /// `[decisions]` is configured, and the month's facts were already
-    /// scored by its scorer.
+    /// `[decisions]` is configured, and the month's one candidate prompt
+    /// already has a kept score by its scorer.
     Judged,
+    /// `[decisions]` is configured and the month was scored before; since
+    /// then it gained one prompt, the only candidate the runtime names.
+    OneNew,
+    /// As `Scores`, but the decision service answers the first prompt and
+    /// then says the account is out of credits.
+    Refuses,
     /// `[decisions]` is configured with a bound of one prompt, and the month
     /// has more.
     TooManyPrompts,
@@ -62,9 +68,9 @@ enum Mode {
 fn candidates() -> Value {
     json!([
         {"ref":{"source_id":"s-laptop","chat_id":"billing","message_id":"billing-m3"},
-         "agent_said":"Done.","person_wrote":"No, that is still wrong"},
+         "agent_said":"Done.","person_wrote":"No, that is still wrong","input":"input-3"},
         {"ref":{"source_id":"s-laptop","chat_id":"billing","message_id":"billing-m4"},
-         "agent_said":"Fixed.","person_wrote":"Ship it"}
+         "agent_said":"Fixed.","person_wrote":"Ship it","input":"input-4"}
     ])
 }
 
@@ -236,6 +242,8 @@ fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Vec<Value>>>) -> 
                     | Mode::LeavesChatsOutOnce
                     | Mode::LeavesChatsOut
                     | Mode::Judged
+                    | Mode::OneNew
+                    | Mode::Refuses
                     | Mode::TooManyPrompts
                     | Mode::Scores
                     | Mode::ScoresLost => written(),
@@ -247,6 +255,47 @@ fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Vec<Value>>>) -> 
 
 /// The service and runtime; the runtime keeps what it saved, so a read after
 /// a save finds the month written.
+/// The made-up decision service: "No," at the start reads as pushback.
+async fn decide(
+    mode: Mode,
+    headers: axum::http::HeaderMap,
+    Json(asked): Json<Value>,
+) -> (axum::http::StatusCode, Json<Value>) {
+    assert!(headers.contains_key("authorization"));
+    let wrote = asked["state"]["person_wrote"].as_str().unwrap();
+    let score = if wrote.starts_with("No,") { 0.9 } else { 0.1 };
+    if matches!(mode, Mode::Refuses) && score < 0.5 {
+        // After the other prompt's answer has arrived.
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        return (
+            axum::http::StatusCode::PAYMENT_REQUIRED,
+            Json(json!({"error": "no credits"})),
+        );
+    }
+    (
+        axum::http::StatusCode::OK,
+        Json(json!({
+            "answers": {"person_pushes_back_on_agent": {"noul": score}},
+            "usage": {"input_tokens": 575}
+        })),
+    )
+}
+
+/// The runtime's answer naming the month's prompts still to judge.
+fn named(mode: Mode) -> Value {
+    let (prompts, candidates, standing) = match mode {
+        Mode::Scores | Mode::ScoresThenRambles | Mode::Refuses => (2, candidates(), 0),
+        Mode::OneNew => (3, json!([candidates()[0]]), 2),
+        Mode::Judged => (1, json!([]), 1),
+        Mode::ScoresLost => (0, json!([]), 0),
+        _ => (5, json!([]), 0),
+    };
+    json!({"ok": true, "result": {
+        "kind": "reflection_prompts_result", "prompts": prompts,
+        "candidates": candidates, "reused": standing, "dropped": 0
+    }})
+}
+
 fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
     let saved = Arc::new(AtomicBool::new(false));
     let refused = Arc::new(AtomicUsize::new(0));
@@ -266,26 +315,14 @@ fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
                 "provenance":{"source_revision":"revision-1","sources":[],"sql":"","parameters":{},"executed_at":"now","scope":null,"excluded_undated_messages":0}
             }))
         }))
-        .route("/v1/systemone", post(|headers: axum::http::HeaderMap, Json(asked): Json<Value>| async move {
-            assert!(headers.contains_key("authorization"));
-            let wrote = asked["state"]["person_wrote"].as_str().unwrap();
-            let score = if wrote.starts_with("No,") { 0.9 } else { 0.1 };
-            Json(json!({"answers":{"person_pushes_back_on_agent":{"noul":score}},"usage":{"input_tokens":575}}))
-        }))
+        .route("/v1/systemone", post(move |headers, asked| decide(mode, headers, asked)))
         .route("/v1/analytics/runtime", post(move |Json(request): Json<Value>| async move {
             let saving = !request["writeup"].is_null();
             let operation = request["operation"].clone();
             let scored = request.get("pushback").is_some();
             seen.lock().unwrap().push(request);
             if operation == "reflection_prompts" {
-                let (prompts, candidates) = match mode {
-                    Mode::Scores | Mode::ScoresThenRambles => (2, candidates()),
-                    Mode::ScoresLost => (0, json!([])),
-                    _ => (5, json!([])),
-                };
-                return Json(json!({"ok": true, "result": {
-                    "kind": "reflection_prompts_result", "prompts": prompts, "candidates": candidates
-                }}));
+                return Json(named(mode));
             }
             let turned_down = match mode {
                 Mode::Misquotes => true,
@@ -308,7 +345,11 @@ fn history(mode: Mode, seen: Arc<Mutex<Vec<Value>>>) -> Router {
             let pushback = seen.lock().unwrap().last().unwrap()["pushback"].clone();
             if matches!(
                 mode,
-                Mode::Scores | Mode::ScoresThenRambles | Mode::TooManyPrompts
+                Mode::Scores
+                    | Mode::ScoresThenRambles
+                    | Mode::OneNew
+                    | Mode::Refuses
+                    | Mode::TooManyPrompts
             ) && scored
             {
                 let friction = if pushback["skipped"].is_null() {
@@ -374,12 +415,17 @@ async fn fixture(mode: Mode, enabled: bool) -> Fixture {
     if matches!(
         mode,
         Mode::Judged
+            | Mode::OneNew
+            | Mode::Refuses
             | Mode::TooManyPrompts
             | Mode::Scores
             | Mode::ScoresThenRambles
             | Mode::ScoresLost
     ) {
-        let bound = if matches!(mode, Mode::Scores | Mode::ScoresThenRambles) {
+        let bound = if matches!(
+            mode,
+            Mode::Scores | Mode::ScoresThenRambles | Mode::OneNew | Mode::Refuses
+        ) {
             100
         } else {
             1
@@ -712,17 +758,80 @@ async fn without_decisions_no_prompts_are_read_or_scored() {
 }
 
 #[tokio::test]
-async fn facts_already_scored_by_this_scorer_are_not_scored_again() {
+async fn a_month_whose_prompts_all_have_kept_scores_sends_the_decision_service_nothing() {
     let fixture = fixture(Mode::Judged, true).await;
+    // No decision service is reachable in this test: asking it would fail.
     generate(&fixture.state, november(), Asked::ByReader)
         .await
         .unwrap();
-    assert!(
-        operations(&fixture)
-            .iter()
-            .all(|(operation, scored)| operation == "reflection" && !scored)
-    );
+    let operations = operations(&fixture);
+    assert!(operations.iter().all(|(_, scored)| !scored));
+    let runtime = fixture.runtime.lock().unwrap().clone();
+    let asked: Vec<_> = runtime
+        .iter()
+        .filter(|request| request["operation"] == "reflection_prompts")
+        .collect();
+    assert_eq!(asked.len(), 1);
+    // The runtime is told the scorer, to leave out what it already judged.
+    assert_eq!(asked[0]["scorer"], super::scoring::scorer(&judging()));
     assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn writing_again_sends_only_the_prompt_without_a_kept_score() {
+    let fixture = fixture(Mode::OneNew, true).await;
+    let endpoint = format!("http://{}/v1/systemone", fixture.address);
+    let reflection = super::decisions::TEST_ENDPOINT
+        .scope(
+            endpoint,
+            generate(&fixture.state, november(), Asked::ByReader),
+        )
+        .await
+        .unwrap();
+    assert!(reflection.writeup.is_some());
+    let runtime = fixture.runtime.lock().unwrap().clone();
+    let request = runtime
+        .iter()
+        .find(|request| request.get("pushback").is_some())
+        .unwrap();
+    // One score for the one prompt named, with what was read to give it;
+    // the runtime joins it to the two it kept.
+    assert_eq!(
+        request["pushback"]["scores"],
+        json!([{
+            "ref": {"source_id":"s-laptop","chat_id":"billing","message_id":"billing-m3"},
+            "score": 0.9,
+            "input": "input-3"
+        }])
+    );
+    assert_eq!(request["pushback"]["input_tokens"], 575);
+}
+
+#[tokio::test]
+async fn a_refusal_part_way_keeps_the_scores_that_arrived_and_writes_nothing() {
+    let fixture = fixture(Mode::Refuses, true).await;
+    let endpoint = format!("http://{}/v1/systemone", fixture.address);
+    let error = super::decisions::TEST_ENDPOINT
+        .scope(
+            endpoint,
+            generate(&fixture.state, november(), Asked::ByReader),
+        )
+        .await
+        .unwrap_err();
+    assert!(error.error.message.contains("needs more credits"));
+    assert!(error.error.message.contains("sends only the rest"));
+    let runtime = fixture.runtime.lock().unwrap().clone();
+    let kept: Vec<_> = runtime
+        .iter()
+        .filter(|request| request.get("pushback").is_some())
+        .collect();
+    assert_eq!(kept.len(), 1);
+    let scores = kept[0]["pushback"]["scores"].as_array().unwrap();
+    assert_eq!(scores.len(), 1);
+    assert_eq!(scores[0]["ref"]["message_id"], "billing-m3");
+    // Mashy was not asked, nothing was saved, and nothing was asked twice.
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(saves(&fixture), 0);
 }
 
 #[tokio::test]
