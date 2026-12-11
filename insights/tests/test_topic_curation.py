@@ -135,8 +135,7 @@ def test_merge_terms_retain_missing_vocabulary_mass_and_report_basis(result):
     assert sum(term.weight for term in topic.terms) == 0.5
     assert topic.term_basis == "merged_stored_terms"
     assert any(
-        "stored terms" in warning
-        for warning in merged.wordcloud(topic.id).result.warnings
+        "stored terms" in warning for warning in merged.wordcloud(topic.id).warnings
     )
     assert (
         merged.provenance.topic_merges[0].term_aggregation

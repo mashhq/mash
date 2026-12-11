@@ -4,10 +4,8 @@ version = "0.1.0"
 description = "Read-only analytics over Mash's canonical silver history"
 requires-python = ">=3.12"
 dependencies = [
-    "altair>=6.3,<7",
     "pydantic>=2.12,<3",
     "orjson>=3.11,<4",
-    "vl-convert-python==2.0.0rc7",
     "filelock>=4.3.2",
     "tzdata>=2026.6",
     "pytz>=2026.6",

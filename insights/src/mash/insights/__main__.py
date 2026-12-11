@@ -14,7 +14,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from .analysis.models import AnalysisRequest
 from .analysis.worker import execute as run_analysis
-from .chart import Chart
+from .chart_validation import validate_hint
 from .errors import AnalyticsError
 from .models import Error, Failure
 from .protocol import ChartRequest, ProcessRequest
@@ -80,7 +80,7 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
         }
     if isinstance(request, ChartRequest):
         result = request.result.model_copy(deep=True)
-        Chart(result, request.chart)
+        validate_hint(result, request.chart)
         result.visualization = request.chart
         result.enforce_byte_limit(request.limits.max_bytes)
         return {"ok": True, "result": result.model_dump(mode="json")}

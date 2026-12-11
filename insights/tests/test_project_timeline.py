@@ -18,6 +18,7 @@ from mash.insights.analysis.models import (
 )
 from mash.insights.analysis.project_timeline import TimelineData
 from mash.insights.analysis.results import TopicResult
+from mash.insights.chart_validation import validate_hint
 from mash.insights.reports import Definition, ReportStore, refresh_report
 
 
@@ -206,7 +207,7 @@ def test_empty_and_bounded_timeline(topics, monkeypatch):
         timeline.phases == timeline.markers == timeline.gaps == timeline.activity == []
     )
     assert timeline.coverage.start is None and timeline.coverage.end is None
-    assert timeline.chart().to_dict()["data"]["values"] == []
+    assert timeline.table().rows == []
 
 
 def test_calendar_months_and_sparse_century_gaps(topics):
@@ -255,36 +256,32 @@ def test_duplicate_labels_preserve_separate_topic_lanes(topics):
             insights.DisplayLabel(signature="theme-b", label="Work"),
         ]
     )
-    chart = topics.project_timeline(interval="day", presentation=presentation).chart()
-    spec = chart.to_dict()
-    assert spec["encoding"]["y"]["field"] == "topic_id"
-    assert {row["topic_id"] for row in spec["data"]["values"]} == {"a", "b"}
-    assert {row["topic_label"] for row in spec["data"]["values"]} == {"Work"}
+    table = topics.project_timeline(interval="day", presentation=presentation).table()
+    assert table.visualization is not None
+    assert table.visualization.y == "topic_id"
+    names = [column.name for column in table.columns]
+    rows = [dict(zip(names, row, strict=True)) for row in table.rows]
+    assert {row["topic_id"] for row in rows} == {"a", "b"}
+    assert {row["topic_label"] for row in rows} == {"Work"}
 
 
-def test_range_chart_exports_and_validation(topics, tmp_path):
-    timeline = topics.project_timeline(interval="day")
-    chart = timeline.chart()
-    spec = chart.to_dict()
-    assert spec["encoding"]["x"]["type"] == "temporal"
-    assert spec["encoding"]["x"]["scale"]["type"] == "utc"
-    assert spec["encoding"]["x2"]["field"] == "end"
-    assert spec["encoding"]["y"]["field"] == "topic_id"
-    assert spec["encoding"]["color"]["legend"] is None
-    assert spec["height"] == {"step": 26}
-    assert "label" in [tip["field"] for tip in spec["encoding"]["tooltip"]]
-    for extension in ("svg", "png", "html"):
-        path = tmp_path / f"timeline.{extension}"
-        timeline.save(path)
-        assert path.stat().st_size > 100
-    assert "run-1" in (tmp_path / "timeline.svg").read_text()
-    table = timeline.table()
-    with pytest.raises(insights.AnalyticsError, match="temporal"):
-        table.chart(kind="range_bar", x="start", y="label")
-    with pytest.raises(insights.AnalyticsError, match="temporal"):
-        table.chart(kind="range_bar", x="start", x_end="label", y="label")
-    with pytest.raises(insights.AnalyticsError, match="categorical"):
-        table.chart(kind="range_bar", x="start", x_end="end", y="unit_count")
+def test_range_hint_and_validation(topics):
+    table = topics.project_timeline(interval="day").table()
+    hint = table.visualization
+    assert hint is not None
+    assert (hint.type, hint.x, hint.x_end, hint.y) == (
+        "range_bar",
+        "start",
+        "end",
+        "topic_id",
+    )
+    for wrong, message in (
+        ({"x_end": None}, "temporal"),
+        ({"x_end": "label"}, "temporal"),
+        ({"y": "unit_count"}, "categorical"),
+    ):
+        with pytest.raises(insights.AnalyticsError, match=message):
+            validate_hint(table, hint.model_copy(update=wrong))
 
 
 def test_sdk_category_prepare_and_report_refresh(
