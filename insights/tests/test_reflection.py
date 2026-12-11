@@ -401,13 +401,16 @@ def test_topics_must_hold_nearly_every_listed_chat(month, tmp_path):
     # Twenty chats: the topics may leave out two of them, not eighteen.
     with pytest.raises(AnalyticsError) as error:
         save(month.dataset(), tmp_path, writeup())
-    assert str(error.value) == (
+    assert str(error.value).splitlines() == [
         "topics: leave out 18 of the period's 20 chats;"
-        " put nearly every chat in a topic."
-    )
+        " put nearly every chat in a topic.",
+        "areas: leave 18 of the period's 20 chats untagged;"
+        " tag nearly every chat with an area.",
+    ]
     refs = [{"source_id": "s-desk", "chat_id": f"extra-{n}"} for n in range(16)]
     base = writeup().model_dump(mode="json")
     base["topics"][2]["chats"] += refs
+    base["areas"][0]["chats"] += refs
     kept = save(
         month.dataset(),
         tmp_path,

@@ -105,9 +105,11 @@ again when the month is next opened.
 ### Priorities, habits, friction and repeats
 
 **What you prioritize** shows what the month's chats attended to beyond their
-subject. Mashy tags each chat with up to two areas, or none, from a fixed list,
-and Mash counts each area's share of the month's chats; a chat in two areas
-counts toward both, so the shares can add up to more than 100%. Choose one of
+subject. Mashy tags each chat with one or two areas from a fixed list, and Mash
+counts each area's share of the month's chats; a chat in two areas counts
+toward both, so the shares can add up to more than 100%. Like topics, the
+areas must cover all but a fifth of the month's chats, which leaves room for a
+chat that attended to none of them, so a share is of the whole month. Choose one of
 your largest projects to see its own chats' shares.
 
 | Area | Covers |

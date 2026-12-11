@@ -6,6 +6,7 @@ from test_reflection import PERIOD, Builder, at, chat, november, save, writeup
 
 from mash.insights.errors import AnalyticsError
 from mash.insights.reflection.projects import MIN_PROJECT_CHATS
+from mash.insights.reflection.sections import untagged_allowance
 from mash.insights.reflection.writeup_models import ReflectionWriteup
 from mash.insights.reports.reflections import ReflectionStore
 
@@ -14,14 +15,21 @@ WEB = {"source_id": "s-desk", "chat_id": "web"}
 
 
 def changed(built: Builder | None = None, **sections) -> ReflectionWriteup:
-    """The test writeup with other sections; its last topic holds all of ``built``."""
+    """The test writeup with other sections.
+
+    Its last topic holds all of ``built``, and unless ``areas`` is given, its
+    reliability area does too.
+    """
     base = writeup().model_dump(mode="json") | sections
     if built is not None:
-        base["topics"][2]["chats"] = [
+        listed = [
             {"source_id": item.source_id, "chat_id": item.id}
             for item in built.chats
             if item.id not in {"helper", "old"}
         ]
+        base["topics"][2]["chats"] = listed
+        if "areas" not in sections:
+            base["areas"] = [{"area": "reliability", "chats": listed}]
     return ReflectionWriteup.model_validate_json(orjson.dumps(base))
 
 
@@ -78,10 +86,15 @@ def test_an_unknown_area_is_refused_by_the_contract():
         changed(areas=[{"area": "vibes", "chats": [BILLING]}])
 
 
-def test_a_chat_may_have_no_area(tmp_path):
-    assert save(november().dataset(), tmp_path, changed(areas=[])).writeup_state == (
-        "current"
-    )
+def test_areas_tag_nearly_every_chat(tmp_path):
+    # Of the month's two chats, one may go untagged, but not both.
+    one = changed(areas=[{"area": "docs", "chats": [WEB]}])
+    assert save(november().dataset(), tmp_path, one).writeup_state == "current"
+    assert rejected(november(), tmp_path, changed(areas=[])) == [
+        "areas: leave 2 of the period's 2 chats untagged;"
+        " tag nearly every chat with an area."
+    ]
+    assert [untagged_allowance(listed) for listed in (2, 10, 98)] == [1, 2, 19]
 
 
 def project_month() -> Builder:
@@ -125,12 +138,20 @@ def test_habits_are_written_for_each_project_from_its_own_chats(tmp_path):
                 {
                     "area": "code_quality",
                     "chats": [{"source_id": "s-desk", "chat_id": "shop0"}],
-                }
+                },
+                {
+                    "area": "testing",
+                    "chats": [
+                        {"source_id": "s-desk", "chat_id": f"shop{index}"}
+                        for index in range(1, MIN_PROJECT_CHATS)
+                    ],
+                },
             ],
         ),
     )
     assert kept.writeup is not None
-    [area] = kept.writeup.areas
+    area, _ = kept.writeup.areas
+    assert area.area == "code_quality"
     [share] = area.projects
     assert (share.name, share.chats, share.share) == ("shop", 1, 0.125)
     lines = rejected(
