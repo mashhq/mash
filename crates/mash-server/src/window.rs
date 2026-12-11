@@ -6,8 +6,13 @@
 //! A request without a protocol header is protocol 0, a Mash from before
 //! protocol versions. Handlers that must answer an older client differently
 //! read the client's [`Client`] from the request's extensions.
+//!
+//! The one exception is the readiness probe, `GET /v1/freshness`: health
+//! checks, supervisors and `curl` call it without naming a protocol, so it is
+//! served to any client. It only reads, and its answer still names the
+//! service's protocol, so a client learns from it whether it is served.
 use axum::extract::Request;
-use axum::http::{HeaderValue, StatusCode};
+use axum::http::{HeaderValue, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use mash_model::service_protocol::{
@@ -17,6 +22,9 @@ use mash_model::service_protocol::{
 
 /// This service's release, as its answers name it.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The readiness route probes call, served outside the window.
+const PROBE: &str = "/v1/freshness";
 
 /// The protocol and release a request's client named.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,7 +41,10 @@ pub(crate) async fn negotiate(mut request: Request, next: Next) -> Response {
     let version = headers
         .get(VERSION_HEADER)
         .and_then(|value| release(value.as_bytes()));
+    let probe = request.method() == Method::GET && request.uri().path() == PROBE;
     let refusal = match protocol.unwrap_or(Some(0)) {
+        None if probe => Ok(0),
+        Some(protocol) if probe => Ok(protocol),
         None => Err(mash_model::AppError::usage(
             "invalid x-mash-protocol header",
         )),
@@ -67,23 +78,29 @@ mod tests {
 
     async fn serve() -> String {
         let router = axum::Router::new()
-            .route(
-                "/v1/echo",
-                axum::routing::get(|Extension(client): Extension<Client>| async move {
-                    client.protocol.to_string()
-                }),
-            )
+            .route("/v1/echo", axum::routing::get(echo).post(echo))
+            .route(super::PROBE, axum::routing::get(echo).post(echo))
             .layer(axum::middleware::from_fn(negotiate));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/v1/echo", listener.local_addr().unwrap());
+        let url = format!("http://{}", listener.local_addr().unwrap());
         tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
         url
     }
 
+    async fn echo(Extension(client): Extension<Client>) -> String {
+        client.protocol.to_string()
+    }
+
     async fn call(url: &str, protocol: Option<&str>) -> reqwest::Response {
-        let mut request = reqwest::Client::new()
-            .get(url)
-            .header(VERSION_HEADER, "0.0.1");
+        send(
+            reqwest::Client::new().get(format!("{url}/v1/echo")),
+            protocol,
+        )
+        .await
+    }
+
+    async fn send(request: reqwest::RequestBuilder, protocol: Option<&str>) -> reqwest::Response {
+        let mut request = request.header(VERSION_HEADER, "0.0.1");
         if let Some(protocol) = protocol {
             request = request.header(PROTOCOL_HEADER, protocol);
         }
@@ -143,5 +160,30 @@ mod tests {
         let response = call(&url, Some("one")).await;
         assert_eq!(response.status(), 400);
         assert_eq!(header(&response, PROTOCOL_HEADER), PROTOCOL.to_string());
+    }
+
+    #[tokio::test]
+    async fn the_readiness_probe_is_served_to_any_client_and_nothing_else_is() {
+        let url = serve().await;
+        let probe = format!("{url}{}", super::PROBE);
+        // Health checks and supervisors name no protocol, or an odd one.
+        for protocol in [
+            None,
+            Some("0"),
+            Some("one"),
+            Some(&*(PROTOCOL + 1).to_string()),
+        ] {
+            let response = send(reqwest::Client::new().get(&probe), protocol).await;
+            assert_eq!(response.status(), 200, "{protocol:?}");
+            assert_eq!(header(&response, PROTOCOL_HEADER), PROTOCOL.to_string());
+            assert_eq!(header(&response, OLDEST_HEADER), OLDEST_CLIENT.to_string());
+        }
+        // Only the probe's GET: other methods and routes stay in the window.
+        if OLDEST_CLIENT > 0 {
+            let response = send(reqwest::Client::new().post(&probe), None).await;
+            assert_eq!(response.status(), 400);
+            let response = call(&url, None).await;
+            assert_eq!(response.status(), 400);
+        }
     }
 }

@@ -11,8 +11,10 @@ use reqwest::StatusCode;
 #[ignore = "requires disposable PostgreSQL/Qdrant and the current server binary"]
 async fn the_service_serves_its_protocol_window_and_names_it_on_every_answer() {
     let service = Service::start();
-    let freshness = |protocol: Option<u32>| {
-        let mut request = service.request(reqwest::Method::GET, "freshness", FIRST);
+    let status = |protocol: Option<u32>| {
+        let mut request = reqwest::Client::new()
+            .get(format!("{}/v1/status", service.url()))
+            .bearer_auth(FIRST);
         if let Some(protocol) = protocol {
             request = request
                 .header(PROTOCOL_HEADER, protocol)
@@ -32,16 +34,25 @@ async fn the_service_serves_its_protocol_window_and_names_it_on_every_answer() {
         served.push(None);
     }
     for protocol in served {
-        let response = freshness(protocol).await.unwrap();
+        let response = status(protocol).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK, "{protocol:?}");
         named(&response);
     }
-    let newer = freshness(Some(PROTOCOL + 1)).await.unwrap();
+    let newer = status(Some(PROTOCOL + 1)).await.unwrap();
     assert_eq!(newer.status(), StatusCode::BAD_REQUEST);
     named(&newer);
     let error: mash_model::AppError = newer.json().await.unwrap();
     assert_eq!(error.error.kind, mash_model::ErrorKind::SchemaIncompatible);
     assert!(error.error.message.contains("upgrade the service first"));
+    // The readiness probe answers health checks that name no protocol.
+    let probe = reqwest::Client::new()
+        .get(format!("{}/v1/freshness", service.url()))
+        .bearer_auth(FIRST)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(probe.status(), StatusCode::OK);
+    named(&probe);
     // A refused credential's answer names the protocol too.
     let refused = service
         .request(
