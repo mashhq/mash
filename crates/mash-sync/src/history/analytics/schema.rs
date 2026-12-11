@@ -49,8 +49,8 @@ pub fn schema() -> Schema {
         ),
         (
             "memory_records",
-            "Every saved memory record at its current revision, including candidate, stale, superseded and withdrawn ones; forgotten records are absent. state is the kind's lifecycle state and review candidate or established. scope_kind is personal, repository, local_project or chat, and project the repository or path it names. ended_at is when a superseded or withdrawn record stopped applying. evidence_current is false when a cited message changed or was forgotten; memories holds only those where it is true. conflicted marks an active contradiction. chat_id is the chat whose message the first revision cites, agent that chat's agent, machine the machine that saved it.",
-            "source_id,id,kind,scope,revision,body,recorded_at,state,review,decided_by,scope_kind,project,rationale,effective_at,ended_at,first_saved_at,evidence_current,conflicted,chat_id,agent,machine",
+            "Every saved memory record at its current revision, including candidate, stale, superseded and withdrawn ones; forgotten records are absent. state is the kind's lifecycle state and review candidate or established. scope_kind is personal, repository, local_project or chat, and project the repository or path it names. ended_at is when a superseded or withdrawn record stopped applying. evidence_current is false when a cited message changed or was forgotten; memories holds only those where it is true. conflicted marks an active contradiction. chat_id is the chat whose message the first revision cites, agent that chat's agent, machine the machine that saved it. state and review are what the record's owner wrote; effective_state and effective_review are how it reads once the person's reviews of its current revision are applied (a kept candidate is established, a withdrawn record withdrawn), and review_action and reviewed_at the latest such review.",
+            "source_id,id,kind,scope,revision,body,recorded_at,state,review,decided_by,scope_kind,project,rationale,effective_at,ended_at,first_saved_at,evidence_current,conflicted,chat_id,agent,machine,review_action,reviewed_at,effective_state,effective_review",
         ),
         (
             "memory_events",
@@ -61,6 +61,11 @@ pub fn schema() -> Schema {
             "memory_links",
             "Links between live memory records: record_id supersedes, supports or contradicts target_id. linked_at is null for support and contradiction links made before schema 28.",
             "source_id,record_id,target_id,relation,linked_at,machine",
+        ),
+        (
+            "memory_reviews",
+            "The person's reviews of live memory records, one row each: action is keep, withdraw, holds, both_hold or still_holds, made via the dashboard or an agent from reviewer_machine. applies is true while the reviewed revision is the record's current one, so the review still decides how it reads; related_id is the other record of a holds, both_hold or implied withdraw.",
+            "source_id,record_id,revision,action,reviewed_at,via,reviewer_machine,related_id,applies,machine",
         ),
         (
             "memory_reads",

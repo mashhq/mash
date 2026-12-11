@@ -27,6 +27,9 @@ mod recall;
 mod recall_group_tests;
 mod recall_index;
 mod relations;
+mod review;
+#[cfg(test)]
+mod review_tests;
 mod revisions;
 mod search_text;
 #[cfg(test)]
@@ -95,6 +98,6 @@ async fn conflicted(
     identity: &Identity,
     id: &str,
 ) -> Result<bool, AppError> {
-    sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.record_links l JOIN mash.records a ON a.group_id=l.group_id AND a.node_id=l.node_id AND a.id=l.source_id JOIN mash.records b ON b.group_id=l.group_id AND b.node_id=l.node_id AND b.id=l.target_id JOIN mash.record_revisions av ON av.group_id=a.group_id AND av.node_id=a.node_id AND av.record_id=a.id AND av.revision=a.revision JOIN mash.record_revisions bv ON bv.group_id=b.group_id AND bv.node_id=b.node_id AND bv.record_id=b.id AND bv.revision=b.revision WHERE l.group_id=$1 AND l.node_id=$2 AND l.relation='contradicts' AND (a.id=$3 OR b.id=$3) AND NOT a.forgotten AND NOT b.forgotten AND av.display_body->>'review'='established' AND bv.display_body->>'review'='established' AND av.display_body->'details'->>'state' IN ('accepted','active') AND bv.display_body->'details'->>'state' IN ('accepted','active') AND coalesce((av.display_body->>'effective_at')::bigint,$4)<=$4 AND coalesce((bv.display_body->>'effective_at')::bigint,$4)<=$4)")
+    sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.record_links l JOIN mash.records a ON a.group_id=l.group_id AND a.node_id=l.node_id AND a.id=l.source_id JOIN mash.records b ON b.group_id=l.group_id AND b.node_id=l.node_id AND b.id=l.target_id JOIN mash.record_revisions av ON av.group_id=a.group_id AND av.node_id=a.node_id AND av.record_id=a.id AND av.revision=a.revision JOIN mash.record_revisions bv ON bv.group_id=b.group_id AND bv.node_id=b.node_id AND bv.record_id=b.id AND bv.revision=b.revision WHERE l.group_id=$1 AND l.node_id=$2 AND l.relation='contradicts' AND (a.id=$3 OR b.id=$3) AND NOT a.forgotten AND NOT b.forgotten AND NOT EXISTS(SELECT 1 FROM mash.record_reviews d WHERE d.group_id=a.group_id AND d.node_id=a.node_id AND d.record_id=a.id AND d.revision=a.revision AND d.action='both_hold' AND d.related_id=b.id AND d.related_revision=b.revision) AND mash.effective_body(av)->>'review'='established' AND mash.effective_body(bv)->>'review'='established' AND mash.effective_body(av)->'details'->>'state' IN ('accepted','active') AND mash.effective_body(bv)->'details'->>'state' IN ('accepted','active') AND coalesce((mash.effective_body(av)->>'effective_at')::bigint,$4)<=$4 AND coalesce((mash.effective_body(bv)->>'effective_at')::bigint,$4)<=$4)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(now()?).fetch_one(connection).await.map_err(database)
 }

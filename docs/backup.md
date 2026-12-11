@@ -28,8 +28,8 @@ The result reports the chat and message counts. The directory contains
 `history.jsonl` and `manifest.json`. Keep both files together.
 
 The archive includes chats, messages, branch relationships, retained
-attachments, saved memories and their supporting evidence, and deletion
-records. It preserves the chat, message and memory identifiers that connect
+attachments, saved memories with their supporting evidence and your reviews
+of them, and deletion records. It preserves the chat, message and memory identifiers that connect
 these records.
 
 **Keep backups private.** They contain canonical chat text, including

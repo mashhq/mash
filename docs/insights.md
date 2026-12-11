@@ -580,8 +580,8 @@ Add the package's `dataframes` extra to use `activity.to_pandas()`.
 Use `mash.tables()` and `mash.describe("messages")` to discover the analytical
 views. They cover sources, chats, messages, turns, tool calls, memories and evidence,
 the history of saved memory in `memory_records`, `memory_events` and
-`memory_links`, and how often it is read in `memory_reads` and
-`memory_misses`. Joins use both `source_id` and the row's ID to keep machines
+`memory_links`, your reviews of it in `memory_reviews`, and how often it is
+read in `memory_reads` and `memory_misses`. Joins use both `source_id` and the row's ID to keep machines
 distinct. Timestamp columns include their time zone. Missing timestamps remain null.
 
 `memories` holds the records whose quoted evidence still matches.
@@ -593,6 +593,14 @@ it with. `memory_events` lists every save, revision, acceptance, supersession,
 withdrawal, confirmation and link with its time. For example,
 `SELECT agent, count(*) FROM memory_events WHERE event = 'saved' GROUP BY agent`
 counts the records each agent saved.
+
+`memory_reviews` has a row for each review you made of a record: `action` is
+`keep`, `withdraw`, `holds`, `both_hold` or `still_holds`, `via` says whether
+it came from the dashboard or an agent, and `applies` is true while the
+reviewed revision is still the record's current one. A review never rewrites
+the record, so `memory_records` keeps `state` and `review` as the agent
+saved them and adds `effective_state` and `effective_review`, how the record
+reads once your reviews apply; count what agents see with those.
 
 `memory_reads` has a row each time a saved record was read: `asked` is true
 when an agent or a command asked for it, and false when Mash's plugin showed

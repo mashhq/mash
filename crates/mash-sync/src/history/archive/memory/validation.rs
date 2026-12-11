@@ -47,6 +47,30 @@ pub(super) fn row(row: &Row) -> Result<(), AppError> {
                 }
             }
         }
+        Row::Review {
+            id,
+            revision,
+            related_id,
+            related_revision,
+            reviewer,
+            evidence_chat,
+            evidence_message,
+            operation_id,
+            ..
+        } => {
+            records::bounded(id, 512, "record ID")?;
+            records::bounded(operation_id, 256, "memory operation ID")?;
+            let names = [related_id, reviewer, evidence_chat, evidence_message];
+            for name in names.into_iter().flatten() {
+                records::bounded(name, 512, "review reference")?;
+            }
+            if !(1..=1001).contains(revision)
+                || related_id.is_some() != related_revision.is_some()
+                || evidence_chat.is_some() != evidence_message.is_some()
+            {
+                return Err(invalid("invalid memory review"));
+            }
+        }
         Row::Checkpoint {
             chat_id,
             source_fingerprint,
@@ -80,6 +104,10 @@ pub(in crate::history::archive) async fn verify(
         (
             "SELECT EXISTS(SELECT 1 FROM mash.record_confirmations c WHERE c.group_id=$1 AND c.node_id=$2 AND NOT EXISTS(SELECT 1 FROM mash.record_evidence e WHERE e.group_id=c.group_id AND e.node_id=c.node_id AND e.record_id=c.record_id AND e.revision=c.revision AND e.message_id=c.message_id))",
             "confirmation has no retained evidence",
+        ),
+        (
+            "SELECT EXISTS(SELECT 1 FROM mash.record_reviews d WHERE d.group_id=$1 AND d.node_id=$2 AND d.related_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM mash.records r WHERE r.group_id=d.group_id AND r.node_id=d.node_id AND r.id=d.related_id AND NOT r.forgotten AND r.revision>=d.related_revision))",
+            "memory review names a missing record",
         ),
         (
             "SELECT EXISTS(SELECT 1 FROM mash.record_links a JOIN mash.record_links b ON b.group_id=a.group_id AND b.node_id=a.node_id AND ((a.source_id=b.source_id AND a.target_id=b.target_id) OR (a.source_id=b.target_id AND a.target_id=b.source_id)) WHERE a.group_id=$1 AND a.node_id=$2 AND a.relation='supports' AND b.relation='contradicts')",

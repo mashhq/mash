@@ -14,6 +14,9 @@ impl HistoryStore {
             return Err(AppError::usage("record operation exceeds 160000 bytes"));
         }
         let digest = blake3::hash(serialized.as_bytes()).to_hex().to_string();
+        if let Some(review) = super::review::of(request) {
+            return self.review_record(identity, &review).await;
+        }
         let mut transaction = self.write(identity).await?;
         let previous: Option<(String,Json<records::Receipt>)> = sqlx::query_as("SELECT request_digest,result FROM mash.record_operations WHERE group_id=$1 AND node_id=$2 AND operation_id=$3")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&request.operation_id).fetch_optional(&mut *transaction).await.map_err(database)?;
@@ -62,7 +65,7 @@ pub(super) async fn current(
     identity: &Identity,
     expected: &records::Expected,
 ) -> Result<records::Record, AppError> {
-    let record = super::reading::read(
+    let record = super::reading::stored(
         connection,
         identity,
         &records::Get {
@@ -162,6 +165,17 @@ pub(in crate::history) async fn purge(
 ) -> Result<(), AppError> {
     sqlx::query(
         "DELETE FROM mash.record_revisions WHERE group_id=$1 AND node_id=$2 AND record_id=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(id)
+    .execute(&mut *connection)
+    .await
+    .map_err(database)?;
+    // Its own reviews went with its revisions; these name it as the other
+    // record of a pair.
+    sqlx::query(
+        "DELETE FROM mash.record_reviews WHERE group_id=$1 AND node_id=$2 AND related_id=$3",
     )
     .bind(&identity.group_id)
     .bind(&identity.node_id)

@@ -38,10 +38,16 @@ project's scope and then personal scope, list candidates with `review:
 "candidate"` and `include_inactive`, and stale and conflicting records with
 `recall_records` and `include_review`.
 
-A record can be changed only on the machine that saved it. Each record
-names that machine as `node_id`. When it is not this machine, show the
-record, do not try to change it, and tell the person which machine to run
-`/mash:review-memory` on.
+Each record names the machine that saved it as `node_id`. Only that machine
+can change a record's words or evidence, but the person's decision about a
+record can be recorded from any machine with `record` and `action:
+"review"`: pass `expected` (the id and revision you read), `node_id` when it
+is not this machine, a `decision`, and as the one `evidence` citation the
+person's own reply in this conversation (`session_id` and their exact
+words). A review never rewrites the record; it applies until the owner next
+revises it. If `record` refuses `action: "review"` (an older Mash), show a
+record on another machine without changing it and tell the person which
+machine to run `/mash:review-memory` on.
 
 ## Go through them
 
@@ -52,33 +58,41 @@ both records side by side.
 
 Ask what to do with each, and act only on the person's answer:
 
-- **Keep it (confirm a candidate):** `record` with `action: "revise"`, the
-  same body, and `review: "established"`. A decision or preference needs
-  evidence that the person endorsed it: cite their answer in this
-  conversation by `session_id` with their exact words and purpose
-  `endorsement`, and keep the original citation as `context`. A bare "yes"
-  does not say what was endorsed, so ask in a way that their answer names
-  the choice, and cite that. Do not use `action: "confirm"` for this; it
-  only adds evidence to a record that is already established. A decision
-  marked as the agent's own (`decided_by: "agent"`) is different: it is
-  established by citing the agent's message that made the choice, and the
-  person's answer here is why you are keeping it, not its evidence.
+- **Keep it (confirm a candidate):** on this machine, `record` with
+  `action: "revise"`, the same body, and `review: "established"`. A
+  decision or preference needs evidence that the person endorsed it: cite
+  their answer in this conversation by `session_id` with their exact words
+  and purpose `endorsement`, and keep the original citation as `context`. A
+  bare "yes" does not say what was endorsed, so ask in a way that their
+  answer names the choice, and cite that. Do not use `action: "confirm"`
+  for this; it only adds evidence to a record that is already established.
+  A decision marked as the agent's own (`decided_by: "agent"`) is
+  different: it is established by citing the agent's message that made the
+  choice, and the person's answer here is why you are keeping it, not its
+  evidence. For a candidate on another machine, review it with `decision:
+  "keep"`, citing the same answer.
 - **Fix it:** `revise` with the corrected statement, on the same terms.
-- **It changed:** `supersede` with the new choice.
-- **No longer true:** revise its state to withdrawn.
+  Words can be changed only on the record's own machine.
+- **It changed:** `supersede` with the new choice, on the record's machine.
+- **No longer true:** on this machine revise its state to withdrawn; on
+  another machine review it with `decision: "withdraw"`.
 - **Remove it:** only when they say remove or delete. Follow the `forget`
   skill for that one record: show it, say it is permanent, and get a yes.
 - **Stale evidence** (the cited message changed or is gone): `revise` with
   evidence that still matches, or withdraw it. Do not keep it on trust.
-- **A conflict:** ask which of the two holds, then supersede or withdraw
-  the other. Never pick the winner yourself.
+- **A conflict:** ask which of the two holds. Never pick the winner
+  yourself. Review the one that holds with `decision: "holds"` and the
+  other record as `target` (its id and revision): the other then reads as
+  withdrawn. When the person says both hold, review either with `decision:
+  "both_hold"` and the other as `target`; the pair stops conflicting until
+  one of them changes. When the choice itself changed, `supersede` instead.
 - **Not asked for in 90 days:** ask whether it still holds. If it does,
-  `confirm` it with the person's answer as new evidence; if not, withdraw
-  it.
+  review it with `decision: "still_holds"`; if not, withdraw it.
 - **Skip:** leave it as it is.
 
 Pass the `expected` id and revision you just read and a new `operation_id`
-for every change. One record per change; never apply an answer to records
+for every change. A review of a revision the record has moved past is
+refused: read the record again and ask again. One record per change; never apply an answer to records
 the person has not seen. On an unknown outcome, do not send it again: read
 the record and report its state.
 

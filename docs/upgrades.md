@@ -183,6 +183,11 @@ Schema 30 changes no stored history and needs no reindex: it adds the views
 `memory_reads` and `memory_misses`, which count how often saved memory is read
 from the usage log the service already keeps.
 
+Schema 31 changes no stored history and needs no reindex: it adds a table for
+your reviews of saved memory (keep, withdraw, this one holds), which any of
+your machines can make for a memory another one saved, and the view
+`memory_reviews`.
+
 A release can also pin a newer PostgreSQL major version, whose data
 directory the earlier one cannot share:
 [PostgreSQL major upgrades](#postgresql-major-upgrades).

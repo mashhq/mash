@@ -237,6 +237,20 @@ async fn native_records_sdk_mutations_reads_and_writer_admission_need_no_models(
     assert_eq!(page["revisions"][0]["revision"], 1);
     assert_eq!(page["revisions"][0]["evidence_current"], true);
     assert!(page["next_before_revision"].is_null());
+    // The person's review of the record as it reads now, citing their reply:
+    // the record lists it, and a revision it moved past is refused.
+    let review = |operation: &str, revision: i64| json!({"operation_id":operation,"action":"review","decision":"still_holds","expected":{"id":receipt["record_id"],"revision":revision},"evidence":[{"message_id":"message-2","quote":"Yes, let's use Qdrant."}]});
+    let reviewed = call("record", review("sdk-review", 2)).await.unwrap();
+    assert_ne!(reviewed.is_error, Some(true), "{reviewed:?}");
+    let page = call("get_record", json!({"id":receipt["record_id"]}))
+        .await
+        .unwrap()
+        .structured_content
+        .unwrap();
+    assert_eq!(page["reviews"][0]["action"], "still_holds");
+    assert_eq!(page["reviews"][0]["via"], "agent");
+    let stale = call("record", review("sdk-review-stale", 1)).await;
+    assert!(stale.map_or(true, |result| result.is_error == Some(true)));
     let forgotten = call("record",json!({"operation_id":"sdk-forget","action":"forget","expected":{"id":receipt["record_id"],"revision":2}})).await.unwrap();
     assert_ne!(forgotten.is_error, Some(true), "{forgotten:?}");
     assert_eq!(

@@ -1,12 +1,14 @@
 //! The records that need the person, across the group's machines. A read:
-//! it changes nothing, and a record leaves the queue only when its owner
-//! changes it.
+//! it changes nothing. A record leaves the queue when its owner changes it or
+//! the person reviews it: every test here reads the record as its reviews
+//! make it read.
 use super::{HistoryStore, Identity, database, now, reading, validity};
 use crate::{
     AppError,
     records::{
         self, Review,
         queue::{Entry, Item, LIMIT, Reason, Request, Response},
+        review::Action,
     },
 };
 use sqlx::PgConnection;
@@ -91,10 +93,13 @@ impl HistoryStore {
                 let mut records = Vec::new();
                 for key in &item.records {
                     let read = entries.iter().position(|(entry, _)| entry == key);
-                    records.push(match read {
+                    let mut entry = match read {
                         Some(at) => entries.swap_remove(at).1,
                         None => entry(&mut transaction, identity, key).await?,
-                    });
+                    };
+                    entry.actions =
+                        offered(&mut transaction, identity, item.reason, key, &entry).await?;
+                    records.push(entry);
                 }
                 items.push(Item {
                     reason: item.reason,
@@ -120,7 +125,7 @@ async fn conflicts(
     identity: &Identity,
     timestamp: i64,
 ) -> Result<(Vec<Found>, bool), AppError> {
-    let rows: Vec<(String,String,String,i64)> = sqlx::query_as("SELECT l.node_id,l.source_id,l.target_id,coalesce(l.linked_at,greatest(av.recorded_at,bv.recorded_at)) AS since FROM mash.record_links l JOIN mash.records a ON a.group_id=l.group_id AND a.node_id=l.node_id AND a.id=l.source_id JOIN mash.records b ON b.group_id=l.group_id AND b.node_id=l.node_id AND b.id=l.target_id JOIN mash.record_revisions av ON av.group_id=a.group_id AND av.node_id=a.node_id AND av.record_id=a.id AND av.revision=a.revision JOIN mash.record_revisions bv ON bv.group_id=b.group_id AND bv.node_id=b.node_id AND bv.record_id=b.id AND bv.revision=b.revision WHERE l.group_id=$1 AND l.relation='contradicts' AND NOT a.forgotten AND NOT b.forgotten AND av.display_body->>'review'='established' AND bv.display_body->>'review'='established' AND av.display_body->'details'->>'state' IN ('accepted','active') AND bv.display_body->'details'->>'state' IN ('accepted','active') AND coalesce((av.display_body->>'effective_at')::bigint,$2)<=$2 AND coalesce((bv.display_body->>'effective_at')::bigint,$2)<=$2 ORDER BY since DESC,l.node_id,l.source_id,l.target_id LIMIT $3")
+    let rows: Vec<(String,String,String,i64)> = sqlx::query_as("SELECT l.node_id,l.source_id,l.target_id,coalesce(l.linked_at,greatest(av.recorded_at,bv.recorded_at)) AS since FROM mash.record_links l JOIN mash.records a ON a.group_id=l.group_id AND a.node_id=l.node_id AND a.id=l.source_id JOIN mash.records b ON b.group_id=l.group_id AND b.node_id=l.node_id AND b.id=l.target_id JOIN mash.record_revisions av ON av.group_id=a.group_id AND av.node_id=a.node_id AND av.record_id=a.id AND av.revision=a.revision JOIN mash.record_revisions bv ON bv.group_id=b.group_id AND bv.node_id=b.node_id AND bv.record_id=b.id AND bv.revision=b.revision WHERE l.group_id=$1 AND l.relation='contradicts' AND NOT a.forgotten AND NOT b.forgotten AND NOT EXISTS(SELECT 1 FROM mash.record_reviews d WHERE d.group_id=a.group_id AND d.node_id=a.node_id AND d.record_id=a.id AND d.revision=a.revision AND d.action='both_hold' AND d.related_id=b.id AND d.related_revision=b.revision) AND mash.effective_body(av)->>'review'='established' AND mash.effective_body(bv)->>'review'='established' AND mash.effective_body(av)->'details'->>'state' IN ('accepted','active') AND mash.effective_body(bv)->'details'->>'state' IN ('accepted','active') AND coalesce((mash.effective_body(av)->>'effective_at')::bigint,$2)<=$2 AND coalesce((mash.effective_body(bv)->>'effective_at')::bigint,$2)<=$2 ORDER BY since DESC,l.node_id,l.source_id,l.target_id LIMIT $3")
         .bind(&identity.group_id).bind(timestamp).bind(i64::try_from(SCAN + 1).unwrap_or(i64::MAX))
         .fetch_all(connection).await.map_err(database)?;
     let limited = rows.len() > SCAN;
@@ -142,7 +147,7 @@ async fn suspects(
     connection: &mut PgConnection,
     identity: &Identity,
 ) -> Result<(Vec<(Key, i64)>, bool), AppError> {
-    let rows: Vec<(String,String,i64)> = sqlx::query_as("SELECT r.node_id,r.id,v.recorded_at FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND v.display_body->'details'->>'state' NOT IN ('superseded','withdrawn') AND (v.display_body->>'review'='candidate' OR NOT EXISTS(SELECT 1 FROM mash.record_evidence e WHERE e.group_id=r.group_id AND e.node_id=r.node_id AND e.record_id=r.id AND e.revision=r.revision) OR EXISTS(SELECT 1 FROM mash.record_evidence e LEFT JOIN mash.message_details m ON m.group_id=e.group_id AND m.node_id=e.node_id AND m.chat_id=e.chat_id AND m.id=e.message_id WHERE e.group_id=r.group_id AND e.node_id=r.node_id AND e.record_id=r.id AND e.revision=r.revision AND NOT coalesce(m.content_fingerprint=e.fingerprint AND position(e.quote IN m.content)>0 AND (e.source_role IS NULL OR e.source_role=m.role),false))) ORDER BY v.recorded_at DESC,r.node_id,r.id LIMIT $2")
+    let rows: Vec<(String,String,i64)> = sqlx::query_as("SELECT r.node_id,r.id,v.recorded_at FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND mash.effective_body(v)->'details'->>'state' NOT IN ('superseded','withdrawn') AND (mash.effective_body(v)->>'review'='candidate' OR NOT EXISTS(SELECT 1 FROM mash.record_evidence e WHERE e.group_id=r.group_id AND e.node_id=r.node_id AND e.record_id=r.id AND e.revision=r.revision) OR EXISTS(SELECT 1 FROM mash.record_evidence e LEFT JOIN mash.message_details m ON m.group_id=e.group_id AND m.node_id=e.node_id AND m.chat_id=e.chat_id AND m.id=e.message_id WHERE e.group_id=r.group_id AND e.node_id=r.node_id AND e.record_id=r.id AND e.revision=r.revision AND NOT coalesce(m.content_fingerprint=e.fingerprint AND position(e.quote IN m.content)>0 AND (e.source_role IS NULL OR e.source_role=m.role),false))) ORDER BY v.recorded_at DESC,r.node_id,r.id LIMIT $2")
         .bind(&identity.group_id).bind(i64::try_from(SCAN + 1).unwrap_or(i64::MAX))
         .fetch_all(connection).await.map_err(database)?;
     let limited = rows.len() > SCAN;
@@ -186,7 +191,7 @@ async fn unasked(
     if began.is_none_or(|began| began > since + COVER_SLACK_MS) {
         return Ok((Vec::new(), false));
     }
-    let rows: Vec<(String,String,i64)> = sqlx::query_as("SELECT r.node_id,r.id,v.recorded_at FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND v.display_body->>'review'='established' AND v.display_body->'details'->>'state' IN ('accepted','active') AND coalesce((v.display_body->>'effective_at')::bigint,$2)<=$2 AND v.recorded_at<=$3 AND NOT EXISTS(SELECT 1 FROM mash.record_confirmations c WHERE c.group_id=r.group_id AND c.node_id=r.node_id AND c.record_id=r.id AND c.confirmed_at>$3) AND NOT EXISTS(SELECT 1 FROM mash.usage_events e WHERE e.group_id=r.group_id AND e.occurred_at>$3 AND e.outcome='ok' AND e.operation IN ('recall_records','list_records','get_record') AND e.results @> jsonb_build_array(jsonb_build_object('node',r.node_id,'record',r.id)) AND NOT (COALESCE(e.caller='hook',false) OR COALESCE(e.client ~ '^mash-.*-hook$',false)) AND NOT COALESCE(e.caller IN ('dashboard','desktop'),false) AND NOT EXISTS(SELECT 1 FROM mash.tombstones t WHERE t.group_id=e.group_id AND t.node_id=e.node_id AND t.chat_id=e.caller_session)) ORDER BY v.recorded_at DESC,r.node_id,r.id LIMIT $4")
+    let rows: Vec<(String,String,i64)> = sqlx::query_as("SELECT r.node_id,r.id,v.recorded_at FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND mash.effective_body(v)->>'review'='established' AND mash.effective_body(v)->'details'->>'state' IN ('accepted','active') AND coalesce((mash.effective_body(v)->>'effective_at')::bigint,$2)<=$2 AND v.recorded_at<=$3 AND NOT EXISTS(SELECT 1 FROM mash.record_confirmations c WHERE c.group_id=r.group_id AND c.node_id=r.node_id AND c.record_id=r.id AND c.confirmed_at>$3) AND NOT EXISTS(SELECT 1 FROM mash.record_reviews d WHERE d.group_id=r.group_id AND d.node_id=r.node_id AND d.record_id=r.id AND d.revision=r.revision AND d.reviewed_at>$3) AND NOT EXISTS(SELECT 1 FROM mash.usage_events e WHERE e.group_id=r.group_id AND e.occurred_at>$3 AND e.outcome='ok' AND e.operation IN ('recall_records','list_records','get_record') AND e.results @> jsonb_build_array(jsonb_build_object('node',r.node_id,'record',r.id)) AND NOT (COALESCE(e.caller='hook',false) OR COALESCE(e.client ~ '^mash-.*-hook$',false)) AND NOT COALESCE(e.caller IN ('dashboard','desktop'),false) AND NOT EXISTS(SELECT 1 FROM mash.tombstones t WHERE t.group_id=e.group_id AND t.node_id=e.node_id AND t.chat_id=e.caller_session)) ORDER BY v.recorded_at DESC,r.node_id,r.id LIMIT $4")
         .bind(&identity.group_id).bind(timestamp).bind(since).bind(i64::try_from(SCAN + 1).unwrap_or(i64::MAX))
         .fetch_all(connection).await.map_err(database)?;
     let limited = rows.len() > SCAN;
@@ -228,6 +233,40 @@ async fn entry(
         agent: validity::agent(connection, &owner, id).await?,
         valid_from,
         record,
+        actions: Vec::new(),
+    })
+}
+
+/// The reviews the service takes of a queued record without a citation.
+async fn offered(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    reason: Reason,
+    (node, id): &Key,
+    entry: &Entry,
+) -> Result<Vec<Action>, AppError> {
+    Ok(match reason {
+        Reason::Conflict | Reason::MayConflict => vec![Action::Holds, Action::BothHold],
+        Reason::SourceChanged => vec![Action::Withdraw],
+        Reason::Unasked90Days => vec![Action::StillHolds, Action::Withdraw],
+        Reason::Unconfirmed => {
+            let owner = Identity {
+                node_id: node.clone(),
+                ..identity.clone()
+            };
+            let revision = entry.record.revisions.first();
+            let keep = match revision {
+                Some(revision) if revision.evidence_current => {
+                    super::review::person_cited(connection, &owner, id, revision.revision).await?
+                }
+                _ => false,
+            };
+            if keep {
+                vec![Action::Keep, Action::Withdraw]
+            } else {
+                vec![Action::Withdraw]
+            }
+        }
     })
 }
 

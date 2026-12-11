@@ -162,3 +162,24 @@ pub(super) async fn queue(
     );
     Ok(Json(queue))
 }
+
+/// The person's decision about a record on any machine of the caller's
+/// group, written under that machine's lock like its own changes.
+pub(super) async fn review(
+    State(app): State<App>,
+    Extension(identity): Extension<Identity>,
+    request: Request,
+) -> Result<Json<records::Receipt>, ApiError> {
+    mutations::run(
+        app,
+        identity,
+        request,
+        Kind::Memory,
+        |store, identity, input: records::review::Request| async move {
+            store.review_record(&identity, input).await
+        },
+    )
+    .await
+    .map(Json)
+    .map_err(Into::into)
+}

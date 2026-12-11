@@ -1,7 +1,64 @@
 use super::{AppError, Identity, PgConnection, database, records};
 use sqlx::types::Json;
 
+/// One review of a revision: its action, time, origin, reviewer and the
+/// other record of its pair.
+type Reviewed = (
+    Json<records::review::Action>,
+    i64,
+    Json<records::review::Via>,
+    String,
+    Option<String>,
+);
+
+/// The record as it reads: what its owner wrote, with the person's reviews of
+/// its current revision applied. A kept candidate reads as established and a
+/// withdrawn record as withdrawn; the stored revision is unchanged.
 pub(super) async fn read(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    request: &records::Get,
+) -> Result<records::Record, AppError> {
+    let mut record = stored(connection, identity, request).await?;
+    let rows: Vec<Reviewed> = sqlx::query_as("SELECT to_jsonb(action),reviewed_at,to_jsonb(via),reviewer_node,related_id FROM mash.record_reviews WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4 ORDER BY reviewed_at,action,related_id")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(&record.id).bind(record.current_revision)
+        .fetch_all(connection).await.map_err(database)?;
+    record.reviews = rows
+        .into_iter()
+        .map(
+            |(action, reviewed_at, via, reviewer_node, related_id)| records::review::Applied {
+                action: action.0,
+                reviewed_at,
+                via: via.0,
+                reviewer_node,
+                related_id,
+            },
+        )
+        .collect();
+    let current = record.current_revision;
+    if let Some(revision) = record
+        .revisions
+        .iter_mut()
+        .find(|item| item.revision == current)
+    {
+        for review in &record.reviews {
+            match review.action {
+                records::review::Action::Keep => {
+                    revision.body.review = records::Review::Established;
+                }
+                records::review::Action::Withdraw => revision.body.details.withdraw(),
+                records::review::Action::Holds
+                | records::review::Action::BothHold
+                | records::review::Action::StillHolds => {}
+            }
+        }
+    }
+    Ok(record)
+}
+
+/// The record exactly as its owner wrote it, which the owner's own changes
+/// start from.
+pub(super) async fn stored(
     connection: &mut PgConnection,
     identity: &Identity,
     request: &records::Get,
@@ -82,6 +139,7 @@ pub(super) async fn read(
         matched: Vec::new(),
         reads: None,
         icon: None,
+        reviews: Vec::new(),
     };
     if records::encode(&result)?.len() > 16 * 1024 * 1024 {
         return Err(AppError::usage(

@@ -139,6 +139,11 @@ pub(super) async fn apply(
             mutation::purge(connection, identity, &expected.id).await?;
             Ok(receipt(expected.id.clone(), expected.revision + 1))
         }
+        // A review is written under the lock of the record's own machine,
+        // which `mutate_record` hands to `review_record` before this.
+        records::Change::Review { .. } => Err(AppError::internal(
+            "a record review reached the owner's changes",
+        )),
     }
 }
 

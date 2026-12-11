@@ -117,6 +117,47 @@ async fn topic_icon(service: &Service, record: &records::Record, get: &Get) {
     );
 }
 
+/// Another machine of the group reviews the first machine's record; a
+/// machine of another group cannot, and a repeated request replays.
+async fn reviewed_from_another_machine(service: &Service, saved: &records::Receipt) {
+    let review = records::review::Request {
+        operation_id: "still-holds".into(),
+        record: records::review::Target {
+            node_id: Some("first".into()),
+            id: saved.record_id.clone(),
+            revision: saved.revision,
+        },
+        action: records::review::Action::StillHolds,
+        related: None,
+        via: records::review::Via::Dashboard,
+        evidence: Vec::new(),
+    };
+    let refused = service.post("records/review", OTHER, &review).await;
+    assert!(refused.status().is_client_error());
+    let receipt: records::Receipt = service.json("records/review", SECOND, &review).await;
+    assert_eq!(receipt.revision, saved.revision);
+    let replayed: records::Receipt = service.json("records/review", SECOND, &review).await;
+    assert_eq!(replayed.record_id, receipt.record_id);
+    let get = Get {
+        id: saved.record_id.clone(),
+        node_id: Some("first".into()),
+        ..Default::default()
+    };
+    let record: records::Record = service.json("record", SECOND, &get).await;
+    assert_eq!(record.reviews.len(), 1);
+    assert_eq!(record.reviews[0].reviewer_node, "second");
+    let stale = records::review::Request {
+        operation_id: "stale".into(),
+        record: records::review::Target {
+            revision: saved.revision + 1,
+            ..review.record.clone()
+        },
+        ..review
+    };
+    let refused = service.post("records/review", SECOND, &stale).await;
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+}
+
 #[tokio::test]
 #[ignore = "requires current server binary and disposable PostgreSQL/Qdrant"]
 async fn http_memory_mutation_receipts_citations_and_forget() {
@@ -153,6 +194,7 @@ async fn http_memory_mutation_receipts_citations_and_forget() {
             .is_client_error()
     );
     ranked_list(&service).await;
+    reviewed_from_another_machine(&service, &saved).await;
     let mut conflicting = create.clone();
     conflicting.change = Change::Forget {
         expected: Expected {

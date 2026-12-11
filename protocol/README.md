@@ -519,10 +519,44 @@ reads committed rows and adds no modeled step or state either. Schema 30's read 
 is likewise views over the usage log and one read-only query inside the
 record read's own transaction: a read writes nothing, so no model changes.
 
-`RecordsSplitReceipt` must violate `CompleteReceipt`, and
-`RecordsNoRevisionGuard` must violate `SingleSuccessor`. Actual PostgreSQL
+Schema 31 adds a second writer of a machine's record state: the person's
+review, which any machine of the group may write for a record another machine
+owns (`history/records/review.rs::review_record`). `Observe` is the reviewer
+reading the record and stating the revision the person saw; `Review` is its
+one PostgreSQL transaction, which takes the owner's machine row lock (the lock
+`HistoryStore::write` takes for the owner's own `Commit` and `Forget`),
+compares the stated revision with the record's, writes the review row, the
+receipt and the owner's record revision, and commits. `Refuse` is that
+transaction rejecting a stale or forgotten target and leaving nothing. A
+review never changes a revision: a record reads as reviewed only while the row
+names its current revision, so the owner's `Commit` ends every earlier review
+without a step of its own. `EffectiveReviewNamesCurrentRevision` requires
+every acknowledged review to name the revision that was current when it
+committed, and `ForgottenHasNoReviews` that `Forget` leaves none: reviews
+cascade from their revision rows, and `mutation::purge` deletes the ones that
+name the forgotten record as the other record of a pair in the same
+transaction. The model has one reviewer and one review; a review's receipt
+uses the same `record_operations` row and transaction boundary as `Commit`, so
+`CompleteReceipt` is not modeled again for it. A review with a pair (`holds`,
+`both_hold`) writes both rows in that one transaction, and both records are on
+the locked machine. Forgetting a chat on the reviewer's machine deletes the
+reviews that cite it inside that machine's forget transaction and increments
+each owner's record revision without first taking the owner's lock; two such
+forgets on two machines that each hold the other's review evidence can
+deadlock, which PostgreSQL resolves by aborting one, and the aborted forget
+is retried by its caller. That ordering is not modeled.
+`IngestionForgetting` needs no change: purge still runs in one transaction.
+
+`RecordsSplitReceipt` must violate `CompleteReceipt`,
+`RecordsNoRevisionGuard` must violate `SingleSuccessor`, and
+`RecordsReviewNoRevisionGuard` must violate
+`EffectiveReviewNamesCurrentRevision`. Actual PostgreSQL
 regressions in `history/records/tests.rs` and `concurrency_tests.rs` cover concurrent
-retries, revision conflicts, group isolation and forgetting. The model assumes
+retries, revision conflicts, group isolation and forgetting; `review_tests.rs`
+covers a review racing the owner's revision over two connections, receipt
+replay, pair atomicity and purge from both sides, and
+`review_tests/generated.rs` checks generated interleavings of owner revisions,
+reviews and forgets against a reference model. The model assumes
 PostgreSQL transaction atomicity and machine-row serialization. It abstracts
 payload digests, evidence meaning and storage durability.
 

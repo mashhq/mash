@@ -45,6 +45,7 @@ pub(super) async fn forget(
     for record in &records {
         super::records::mutation::purge(connection, identity, record).await?;
     }
+    forget_reviews(connection, identity, id).await?;
     sqlx::query(
         "DELETE FROM mash.record_checkpoints WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
     )
@@ -77,6 +78,26 @@ pub(super) async fn forget(
         forgotten: true,
         revision,
     })
+}
+
+/// A review that cited the forgotten chat goes with it, whichever machine
+/// owns the record it decided: the record reads as it did before the review.
+async fn forget_reviews(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+) -> Result<(), AppError> {
+    let owners: Vec<String> = sqlx::query_scalar("WITH gone AS (DELETE FROM mash.record_reviews WHERE group_id=$1 AND reviewer_node=$2 AND evidence_chat=$3 RETURNING node_id) SELECT DISTINCT node_id FROM gone ORDER BY node_id")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(chat)
+        .fetch_all(&mut *connection).await.map_err(database)?;
+    for node_id in owners {
+        let owner = Identity {
+            node_id,
+            ..identity.clone()
+        };
+        super::records::mutation::bump(connection, &owner).await?;
+    }
+    Ok(())
 }
 
 async fn forget_contributions(

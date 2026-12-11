@@ -16,6 +16,7 @@ pub enum Endpoint {
     RecordExtract,
     RecordRecall,
     RecordQueue,
+    RecordReview,
     Catalog,
     ChatPage,
     View,
@@ -69,6 +70,7 @@ impl Endpoint {
             Self::RecordExtract => "records/extract",
             Self::RecordRecall => "records/recall",
             Self::RecordQueue => "records/queue",
+            Self::RecordReview => "records/review",
             Self::Catalog => "catalog",
             Self::ChatPage => "chat",
             Self::View => "view",
@@ -130,6 +132,7 @@ impl Endpoint {
             Self::Query
                 | Self::Coverage
                 | Self::RecordMutate
+                | Self::RecordReview
                 | Self::RecordExtract
                 | Self::Forget
                 | Self::UsageClear

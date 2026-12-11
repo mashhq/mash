@@ -93,6 +93,21 @@ async fn clean(store: &HistoryStore, identity: &Identity) {
 async fn postgres_archive_round_trip_preserves_canonical_identity_and_memory_receipts() {
     let (store, source, target, dir) = fixture().await;
     let mutation = populate(&store, &source).await;
+    // The machine's own review of its record travels with it.
+    let saved = store.mutate_record(&source, &mutation).await.unwrap();
+    let review = records::review::Request {
+        operation_id: "still-holds".into(),
+        record: records::review::Target {
+            node_id: None,
+            id: saved.record_id,
+            revision: saved.revision,
+        },
+        action: records::review::Action::StillHolds,
+        related: None,
+        via: records::review::Via::Dashboard,
+        evidence: Vec::new(),
+    };
+    store.review_record(&source, &review).await.unwrap();
     let original = store.head(&source).await.unwrap().unwrap();
     let target_instance = sqlx::query_scalar::<_, String>(
         "SELECT instance FROM mash.machines WHERE group_id=$1 AND node_id=$2",
@@ -146,6 +161,11 @@ async fn postgres_archive_round_trip_preserves_canonical_identity_and_memory_rec
         .await
         .unwrap();
     assert!(record.revisions[0].evidence_current);
+    // The restored review is this machine's now, and its receipt replays.
+    assert_eq!(record.reviews.len(), 1);
+    assert_eq!(record.reviews[0].reviewer_node, target.node_id);
+    let replayed = store.review_record(&target, &review).await.unwrap();
+    assert_eq!(replayed.revision, new.revision);
     let sequence: i64 = sqlx::query_scalar(
         "SELECT ingestion_sequence FROM mash.machines WHERE group_id=$1 AND node_id=$2",
     )

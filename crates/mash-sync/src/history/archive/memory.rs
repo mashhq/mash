@@ -16,6 +16,7 @@ pub(super) async fn export(
         "SELECT json_build_object('type','memory','row',json_build_object('type','revision','id',record_id,'revision',revision,'body',body,'recorded_at',recorded_at)) FROM mash.record_revisions WHERE group_id=$1 AND node_id=$2 ORDER BY record_id,revision",
         "SELECT jsonb_build_object('type','memory','row',jsonb_build_object('type','link','link',jsonb_build_object('source_id',source_id,'target_id',target_id,'relation',relation))) FROM mash.record_links WHERE group_id=$1 AND node_id=$2 ORDER BY source_id,target_id,relation",
         "SELECT jsonb_build_object('type','memory','row',jsonb_build_object('type','confirmation','id',record_id,'revision',revision,'message_id',message_id,'confirmed_at',confirmed_at)) FROM mash.record_confirmations WHERE group_id=$1 AND node_id=$2 ORDER BY record_id,revision,message_id",
+        "SELECT jsonb_build_object('type','memory','row',jsonb_build_object('type','review','id',record_id,'revision',revision,'action',action,'related_id',related_id,'related_revision',related_revision,'reviewed_at',reviewed_at,'reviewer',nullif(reviewer_node,node_id),'via',via,'evidence_chat',evidence_chat,'evidence_message',evidence_message,'operation_id',operation_id)) FROM mash.record_reviews WHERE group_id=$1 AND node_id=$2 ORDER BY record_id,revision,action,related_id",
         "SELECT jsonb_build_object('type','memory','row',jsonb_build_object('type','operation','id',operation_id,'digest',request_digest,'result',result)) FROM mash.record_operations WHERE group_id=$1 AND node_id=$2 ORDER BY operation_id",
         "SELECT jsonb_build_object('type','memory','row',jsonb_build_object('type','extraction_operation','id',operation_id,'digest',request_digest,'result',result)) FROM mash.record_extractions WHERE group_id=$1 AND node_id=$2 ORDER BY operation_id",
         "SELECT json_build_object('type','memory','row',json_build_object('type','checkpoint','scope',scope::json,'chat_id',chat_id,'source_fingerprint',source_fingerprint)) FROM mash.record_checkpoints WHERE group_id=$1 AND node_id=$2 ORDER BY scope,chat_id",
@@ -119,6 +120,10 @@ pub(super) async fn import(
         }
         Row::Confirmation { .. } => {
             "INSERT INTO mash.record_confirmations(group_id,node_id,record_id,revision,message_id,confirmed_at) SELECT $1,$2,$3->>'id',($3->>'revision')::bigint,$3->>'message_id',($3->>'confirmed_at')::bigint FROM (SELECT $4::jsonb) d"
+        }
+        // A review the archived machine wrote itself is now this machine's.
+        Row::Review { .. } => {
+            "INSERT INTO mash.record_reviews(group_id,node_id,record_id,revision,action,related_id,related_revision,reviewed_at,reviewer_node,via,evidence_chat,evidence_message,operation_id) SELECT $1,$2,$3->>'id',($3->>'revision')::bigint,$3->>'action',$3->>'related_id',($3->>'related_revision')::bigint,($3->>'reviewed_at')::bigint,coalesce($3->>'reviewer',$2),$3->>'via',$3->>'evidence_chat',$3->>'evidence_message',$3->>'operation_id' FROM (SELECT $4::jsonb) d"
         }
         Row::Operation { .. } => {
             "INSERT INTO mash.record_operations(group_id,node_id,operation_id,request_digest,result) SELECT $1,$2,$3->>'id',$3->>'digest',$3->'result' FROM (SELECT $4::jsonb) d"

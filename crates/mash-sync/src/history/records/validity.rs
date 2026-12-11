@@ -20,7 +20,7 @@ pub(super) async fn span(
             .fetch_one(&mut *connection).await.map_err(database)?,
     };
     let until = if ended(&body.details) {
-        until(connection, identity, id).await?
+        until(connection, identity, id, revision).await?
     } else {
         None
     };
@@ -77,11 +77,20 @@ pub(super) const fn ended(details: &records::Details) -> bool {
 
 /// The successor's effective time, else when the successor was first saved;
 /// without a live successor, the first revision after the record last held.
+/// A record the person's review withdrew held until that review.
 async fn until(
     connection: &mut PgConnection,
     identity: &Identity,
     id: &str,
+    revision: i64,
 ) -> Result<Option<i64>, AppError> {
+    // The person's review withdrew this revision: it held until then.
+    let reviewed: Option<i64> = sqlx::query_scalar("SELECT min(reviewed_at) FROM mash.record_reviews WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4 AND action='withdraw'")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(revision)
+        .fetch_one(&mut *connection).await.map_err(database)?;
+    if reviewed.is_some() {
+        return Ok(reviewed);
+    }
     let successor: Option<i64> = sqlx::query_scalar("SELECT coalesce((sv.display_body->>'effective_at')::bigint,(SELECT f.recorded_at FROM mash.record_revisions f WHERE f.group_id=s.group_id AND f.node_id=s.node_id AND f.record_id=s.id AND f.revision=1)) FROM mash.record_links l JOIN mash.records s ON s.group_id=l.group_id AND s.node_id=l.node_id AND s.id=l.source_id JOIN mash.record_revisions sv ON sv.group_id=s.group_id AND sv.node_id=s.node_id AND sv.record_id=s.id AND sv.revision=s.revision WHERE l.group_id=$1 AND l.node_id=$2 AND l.target_id=$3 AND l.relation='supersedes' AND NOT s.forgotten ORDER BY l.source_id LIMIT 1")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id)
         .fetch_optional(&mut *connection).await.map_err(database)?.flatten();

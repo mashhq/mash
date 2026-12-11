@@ -110,6 +110,15 @@ impl Details {
         Ok(())
     }
 
+    /// Read as withdrawn, as the person's review decided.
+    pub const fn withdraw(&mut self) {
+        match self {
+            Self::Decision { state, .. } => *state = DecisionState::Withdrawn,
+            Self::Preference { state, .. } => *state = PreferenceState::Withdrawn,
+            Self::Note { state } => *state = NoteState::Withdrawn,
+        }
+    }
+
     /// A choice the agent made itself, which the person has not endorsed.
     pub const fn agent_decided(&self) -> bool {
         matches!(
