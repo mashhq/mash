@@ -11,6 +11,7 @@ impl Operation {
             Self::Records(_)
             | Self::Record(_)
             | Self::RecallRecords(_)
+            | Self::RecordQueue(_)
             | Self::RecordCapture(_)
             | Self::RecordMatches(_)
             | Self::ExtractionCheckpoint(_) => "records",
@@ -73,6 +74,7 @@ impl Operation {
             Self::Records(_)
             | Self::Record(_)
             | Self::RecallRecords(_)
+            | Self::RecordQueue(_)
             | Self::RecordCapture(_)
             | Self::RecordMatches(_)
             | Self::ExtractionCheckpoint(_)

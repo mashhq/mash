@@ -10,6 +10,7 @@ mod field;
 mod hygiene;
 mod listing;
 pub mod matches;
+pub mod queue;
 mod reads;
 pub mod recall;
 pub mod transfer;

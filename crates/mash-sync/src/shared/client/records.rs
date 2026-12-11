@@ -59,3 +59,11 @@ pub async fn recall(
 ) -> Result<records::recall::Response, AppError> {
     post(config, Endpoint::RecordRecall, request).await
 }
+
+/// The records that need the person, across the group's machines.
+pub async fn queue(
+    config: &SharedConfig,
+    request: &records::queue::Request,
+) -> Result<records::queue::Response, AppError> {
+    post(config, Endpoint::RecordQueue, request).await
+}

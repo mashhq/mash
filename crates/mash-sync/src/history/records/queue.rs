@@ -1,0 +1,228 @@
+//! The records that need the person, across the group's machines. A read:
+//! it changes nothing, and a record leaves the queue only when its owner
+//! changes it.
+use super::{HistoryStore, Identity, database, now, reading, validity};
+use crate::{
+    AppError,
+    records::{
+        self, Review,
+        queue::{Entry, Item, LIMIT, Reason, Request, Response},
+    },
+};
+use sqlx::PgConnection;
+use std::collections::HashSet;
+
+/// How many links, and how many records, one read examines.
+const SCAN: usize = 256;
+
+/// A queued record: its owning machine and its ID.
+type Key = (String, String);
+
+/// What the scan found, before any record is read in full.
+struct Found {
+    reason: Reason,
+    records: Vec<Key>,
+    since: i64,
+}
+
+impl HistoryStore {
+    pub async fn record_queue(
+        &self,
+        identity: &Identity,
+        request: &Request,
+    ) -> Result<Response, AppError> {
+        let mut transaction = self.pool.begin().await.map_err(database)?;
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            .execute(&mut *transaction)
+            .await
+            .map_err(database)?;
+        let timestamp = now()?;
+        let (mut found, mut scan_limited) =
+            conflicts(&mut transaction, identity, timestamp).await?;
+        let mut queued: HashSet<Key> = found
+            .iter()
+            .flat_map(|item| item.records.iter().cloned())
+            .collect();
+        let (suspects, limited) = suspects(&mut transaction, identity).await?;
+        scan_limited |= limited;
+        let mut entries = Vec::new();
+        let mut changed = Vec::new();
+        for (key, since) in suspects {
+            if queued.contains(&key) {
+                continue;
+            }
+            let entry = entry(&mut transaction, identity, &key).await?;
+            let Some(revision) = entry.record.revisions.first() else {
+                continue;
+            };
+            // The scan's test for a changed source is wider than the record's
+            // own: a record saved from a live session is current until its
+            // chat is indexed past it.
+            let reason = if revision.body.review == Review::Candidate {
+                Reason::Unconfirmed
+            } else if revision.evidence_current {
+                continue;
+            } else {
+                Reason::SourceChanged
+            };
+            queued.insert(key.clone());
+            let item = Found {
+                reason,
+                records: vec![key.clone()],
+                since,
+            };
+            if reason == Reason::Unconfirmed {
+                found.push(item);
+            } else {
+                changed.push(item);
+            }
+            entries.push((key, entry));
+        }
+        found.append(&mut changed);
+        found.extend(unasked());
+        let total = found.len();
+        let queue_revision = revision(&mut transaction, identity, &found).await?;
+        let mut items = Vec::new();
+        if !request.count_only {
+            for item in found.into_iter().take(LIMIT) {
+                let mut records = Vec::new();
+                for key in &item.records {
+                    let read = entries.iter().position(|(entry, _)| entry == key);
+                    records.push(match read {
+                        Some(at) => entries.swap_remove(at).1,
+                        None => entry(&mut transaction, identity, key).await?,
+                    });
+                }
+                items.push(Item {
+                    reason: item.reason,
+                    records,
+                    since: item.since,
+                });
+            }
+        }
+        transaction.commit().await.map_err(database)?;
+        Ok(Response {
+            items,
+            total,
+            scan_limited,
+            queue_revision,
+        })
+    }
+}
+
+/// Each active contradiction once: two current, established records in one
+/// machine's scope, newest link first. The predicate is `conflicted`'s.
+async fn conflicts(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    timestamp: i64,
+) -> Result<(Vec<Found>, bool), AppError> {
+    let rows: Vec<(String,String,String,i64)> = sqlx::query_as("SELECT l.node_id,l.source_id,l.target_id,coalesce(l.linked_at,greatest(av.recorded_at,bv.recorded_at)) AS since FROM mash.record_links l JOIN mash.records a ON a.group_id=l.group_id AND a.node_id=l.node_id AND a.id=l.source_id JOIN mash.records b ON b.group_id=l.group_id AND b.node_id=l.node_id AND b.id=l.target_id JOIN mash.record_revisions av ON av.group_id=a.group_id AND av.node_id=a.node_id AND av.record_id=a.id AND av.revision=a.revision JOIN mash.record_revisions bv ON bv.group_id=b.group_id AND bv.node_id=b.node_id AND bv.record_id=b.id AND bv.revision=b.revision WHERE l.group_id=$1 AND l.relation='contradicts' AND NOT a.forgotten AND NOT b.forgotten AND av.display_body->>'review'='established' AND bv.display_body->>'review'='established' AND av.display_body->'details'->>'state' IN ('accepted','active') AND bv.display_body->'details'->>'state' IN ('accepted','active') AND coalesce((av.display_body->>'effective_at')::bigint,$2)<=$2 AND coalesce((bv.display_body->>'effective_at')::bigint,$2)<=$2 ORDER BY since DESC,l.node_id,l.source_id,l.target_id LIMIT $3")
+        .bind(&identity.group_id).bind(timestamp).bind(i64::try_from(SCAN + 1).unwrap_or(i64::MAX))
+        .fetch_all(connection).await.map_err(database)?;
+    let limited = rows.len() > SCAN;
+    let found = rows
+        .into_iter()
+        .take(SCAN)
+        .map(|(node, source, target, since)| Found {
+            reason: Reason::Conflict,
+            records: vec![(node.clone(), source), (node, target)],
+            since,
+        })
+        .collect();
+    Ok((found, limited))
+}
+
+/// Live records that still stand and are either candidates or cite a message
+/// that is missing or no longer matches, newest first.
+async fn suspects(
+    connection: &mut PgConnection,
+    identity: &Identity,
+) -> Result<(Vec<(Key, i64)>, bool), AppError> {
+    let rows: Vec<(String,String,i64)> = sqlx::query_as("SELECT r.node_id,r.id,v.recorded_at FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND v.display_body->'details'->>'state' NOT IN ('superseded','withdrawn') AND (v.display_body->>'review'='candidate' OR NOT EXISTS(SELECT 1 FROM mash.record_evidence e WHERE e.group_id=r.group_id AND e.node_id=r.node_id AND e.record_id=r.id AND e.revision=r.revision) OR EXISTS(SELECT 1 FROM mash.record_evidence e LEFT JOIN mash.message_details m ON m.group_id=e.group_id AND m.node_id=e.node_id AND m.chat_id=e.chat_id AND m.id=e.message_id WHERE e.group_id=r.group_id AND e.node_id=r.node_id AND e.record_id=r.id AND e.revision=r.revision AND NOT coalesce(m.content_fingerprint=e.fingerprint AND position(e.quote IN m.content)>0 AND (e.source_role IS NULL OR e.source_role=m.role),false))) ORDER BY v.recorded_at DESC,r.node_id,r.id LIMIT $2")
+        .bind(&identity.group_id).bind(i64::try_from(SCAN + 1).unwrap_or(i64::MAX))
+        .fetch_all(connection).await.map_err(database)?;
+    let limited = rows.len() > SCAN;
+    let found = rows
+        .into_iter()
+        .take(SCAN)
+        .map(|(node, id, since)| ((node, id), since))
+        .collect();
+    Ok((found, limited))
+}
+
+/// Established, current records no agent asked for in 90 days. Telling them
+/// needs the read signal over the usage log (the `memory_reads` view), which
+/// this schema does not have, so the queue gives none: a record is never
+/// called unasked for on a guess.
+fn unasked() -> Vec<Found> {
+    Vec::new()
+}
+
+async fn entry(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    (node, id): &Key,
+) -> Result<Entry, AppError> {
+    let owner = Identity {
+        node_id: node.clone(),
+        ..identity.clone()
+    };
+    let get = records::Get {
+        id: id.clone(),
+        ..Default::default()
+    };
+    let record = reading::read(connection, &owner, &get).await?;
+    let valid_from = match record.revisions.first() {
+        Some(revision) => {
+            validity::span(connection, &owner, id, revision.revision, &revision.body)
+                .await?
+                .0
+        }
+        None => None,
+    };
+    Ok(Entry {
+        agent: validity::agent(connection, &owner, id).await?,
+        valid_from,
+        record,
+    })
+}
+
+/// The blake3 of every item's reason and its records' machine, ID and
+/// revision, in sorted order.
+async fn revision(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    found: &[Found],
+) -> Result<String, AppError> {
+    let (nodes, ids): (Vec<&str>, Vec<&str>) = found
+        .iter()
+        .flat_map(|item| &item.records)
+        .map(|(node, id)| (node.as_str(), id.as_str()))
+        .unzip();
+    let revisions: Vec<(String,String,i64)> = sqlx::query_as("SELECT r.node_id,r.id,r.revision FROM mash.records r JOIN unnest($2::text[],$3::text[]) AS q(node_id,id) ON q.node_id=r.node_id AND q.id=r.id WHERE r.group_id=$1")
+        .bind(&identity.group_id).bind(&nodes).bind(&ids)
+        .fetch_all(connection).await.map_err(database)?;
+    let mut lines: Vec<String> = found
+        .iter()
+        .map(|item| {
+            let mut records: Vec<String> = item
+                .records
+                .iter()
+                .map(|(node, id)| {
+                    let revision = revisions
+                        .iter()
+                        .find(|(n, i, _)| n == node && i == id)
+                        .map_or(0, |found| found.2);
+                    records::encode(&(node, id, revision))
+                })
+                .collect::<Result<_, _>>()?;
+            records.sort();
+            Ok(format!("{}\n{}", item.reason.name(), records.join("\n")))
+        })
+        .collect::<Result<_, AppError>>()?;
+    lines.sort();
+    Ok(blake3::hash(lines.join("\n\n").as_bytes())
+        .to_hex()
+        .to_string())
+}
