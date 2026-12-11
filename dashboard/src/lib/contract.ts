@@ -303,8 +303,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction. It is not retried, except that a writing the page asked for by itself (automatic) whose reply after the correction was still not a reflection draft gets one fresh conversation, without scoring friction again. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on. */
+        /** Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction. It is not retried, except that a writing the page asked for by itself (automatic) whose reply after the correction was still not a reflection draft gets one fresh conversation, without scoring friction again. Follow it with /api/insights/reflection/writing. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on. */
         post: operations["postApiInsightsReflectionGenerate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/reflection/writing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Only whether Mashy is writing the period's reflection or failed to, from this dashboard's memory: no history is read, so the page asks this while Mashy writes and reads the reflection again once the writing ends. */
+        get: operations["getApiInsightsReflectionWriting"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3753,6 +3770,11 @@ export interface components {
             /** @constant */
             state: "failed";
         };
+        /** @description How the month's writing stands, without the reflection. */
+        ReflectionWritingStatus: {
+            /** @description Mashy writing this month, or its last failure; null when neither. */
+            writing?: components["schemas"]["ReflectionWriting"] | null;
+        };
         /** @enum {string} */
         Refresh: "manual" | "on_open";
         /** @enum {string} */
@@ -5781,6 +5803,42 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiInsightsReflectionWriting: {
+        parameters: {
+            query: {
+                /** @description Exclusive end, RFC 3339 with an offset. */
+                end: string;
+                /** @description Inclusive start, RFC 3339 with an offset. */
+                start: string;
+                /** @description The IANA time zone local days and hours are counted in. */
+                tz: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How the month's writing stands, without the reflection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReflectionWritingStatus"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

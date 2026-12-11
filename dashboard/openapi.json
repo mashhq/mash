@@ -9803,6 +9803,23 @@
           }
         ]
       },
+      "ReflectionWritingStatus": {
+        "description": "How the month's writing stands, without the reflection.",
+        "properties": {
+          "writing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReflectionWriting"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mashy writing this month, or its last failure; null when neither."
+          }
+        },
+        "type": "object"
+      },
       "Refresh": {
         "enum": [
           "manual",
@@ -14762,7 +14779,70 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction. It is not retried, except that a writing the page asked for by itself (automatic) whose reply after the correction was still not a reflection draft gets one fresh conversation, without scoring friction again. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on."
+        "summary": "Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction. It is not retried, except that a writing the page asked for by itself (automatic) whose reply after the correction was still not a reflection draft gets one fresh conversation, without scoring friction again. Follow it with /api/insights/reflection/writing. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on."
+      }
+    },
+    "/api/insights/reflection/writing": {
+      "get": {
+        "operationId": "getApiInsightsReflectionWriting",
+        "parameters": [
+          {
+            "description": "Exclusive end, RFC 3339 with an offset.",
+            "in": "query",
+            "name": "end",
+            "required": true,
+            "schema": {
+              "description": "Exclusive end, RFC 3339 with an offset.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Inclusive start, RFC 3339 with an offset.",
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "description": "Inclusive start, RFC 3339 with an offset.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "The IANA time zone local days and hours are counted in.",
+            "in": "query",
+            "name": "tz",
+            "required": true,
+            "schema": {
+              "description": "The IANA time zone local days and hours are counted in.",
+              "type": "string"
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReflectionWritingStatus"
+                }
+              }
+            },
+            "description": "How the month's writing stands, without the reflection."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Only whether Mashy is writing the period's reflection or failed to, from this dashboard's memory: no history is read, so the page asks this while Mashy writes and reads the reflection again once the writing ends."
       }
     },
     "/api/insights/reports": {

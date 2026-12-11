@@ -202,6 +202,19 @@ export function demoActivity(): number[][] {
     .filter((row) => (row[2] ?? 0) > 0);
 }
 
+/** How the demo's writing of a period stands: Mashy is writing the month in progress. */
+export function writingDemo(
+  period: DemoPeriod,
+  now: number,
+): Answer<"/api/insights/reflection/writing"> {
+  return {
+    writing:
+      Date.parse(period.end) <= now
+        ? null
+        : { state: "writing", started_at: new Date(now - 40_000).toISOString() },
+  };
+}
+
 /** The demo's answer to `GET /api/insights/reflection` for a period. */
 export function reflectionDemo(
   period: DemoPeriod,
@@ -215,8 +228,6 @@ export function reflectionDemo(
     writeup_state: written ? "current" : "none",
     stale_reason: null,
     saved_at: written ? period.end : null,
-    writing: written
-      ? null
-      : { state: "writing", started_at: new Date(now - 40_000).toISOString() },
+    writing: writingDemo(period, now).writing ?? null,
   };
 }
