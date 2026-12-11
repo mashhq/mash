@@ -39,7 +39,7 @@ the [dashboard](dashboard.md) with `mash dash` or ask a
 | `mash import DIRECTORY` | Restores a backup for a newly configured machine and prepares its search data. | Use a machine with an unused upload queue. See [restore a backup](backup.md#restore-without-replacing-your-current-history). |
 | `mash mcp` | Serves Mash's tools to an agent over stdio. Agents start it themselves; see [connect another MCP client](mcp.md). | `--lean` offers only the eight tools that find and read, for a small model. |
 | `mash uninstall` | Previews removal of managed client services, connections, configuration and delivery state. See [uninstall](uninstall.md). | Use `--yes` to remove what is listed. The service's history stays: in `~/.mash/service/native/data`, or in its Docker or Podman volumes. |
-| `mash usage off` | Stops recording calls in the [usage log](#usage-log). What is recorded stays until cleared. | `mash usage on` records again. `mash usage clear` deletes every recorded call, and the service's [log of history reads](privacy.md#the-services-log-of-history-reads); it asks first, or pass `--yes`. |
+| `mash usage off` | Stops recording calls in the [usage log](#usage-log). What is recorded stays for its 90 days unless cleared. | `mash usage on` records again. `mash usage clear` deletes every recorded call, and the service's [log of history reads](privacy.md#the-services-log-of-history-reads); it asks first, or pass `--yes`. |
 
 Use `--config PATH` for a different client configuration and `--models-dir PATH`
 for model assets outside their default location. The service owns PostgreSQL
@@ -59,9 +59,11 @@ For sharing between machines, see [multi-machine setup](shared-index.md).
 Mash records every command and tool call in `usage.sqlite3`, beside the configuration
 (by default `~/.mash/usage.sqlite3`): searches, reads, memory lookups and
 actions, from the terminal, connected agents and the dashboard, with the
-arguments each was given and what it returned. It never leaves this machine
-and is kept until you clear it. [What it holds and how to turn it off](privacy.md#the-usage-log)
-The service keeps a separate, 90-day [log of the history reads it answers](privacy.md#the-services-log-of-history-reads),
+arguments each was given and what it returned. It never leaves this machine,
+keeps 90 days, and drops the calls that named a chat or memory you forget.
+[What it holds and how to turn it off](privacy.md#the-usage-log)
+The service keeps a separate [log of the history reads it answers](privacy.md#the-services-log-of-history-reads)
+for every machine, also for 90 days and also following `forget`,
 which `mash query --sql` reads from the `usage` and `usage_results` views.
 
 The log is a plain SQLite file. Query it with any SQLite tool, such as
@@ -126,6 +128,7 @@ references rather than content:
 | `lexical_score`, `semantic_score` | The word and meaning scores, for a search by messages. |
 | `lexical_match` | 1 when the query's words were found in the result. |
 | `matches` | How many excerpts a chat result carried. |
+| `chat_id` | For a message or attachment, the chat it belongs to. Empty for results recorded before Mash kept it. |
 
 The scores are filled for searches from agents and the terminal, and empty
 for other calls and for results recorded before Mash kept them.

@@ -105,10 +105,21 @@ also holds this machine's name, the calling agent's ID for its session, and
 what Mash measured while answering: how a search was run, how long each stage
 took, each result's scores, and the size of the index at that moment.
 Recognizable credentials are masked, and join strings and keys are never
-stored. The log is readable only by you, never leaves this machine, and is
-kept until you clear it. It is a plain SQLite file you can query yourself.
+stored. The log is readable only by you and never leaves this machine. It is
+a plain SQLite file you can query yourself.
 [Query the usage log](cli.md#usage-log)
 
+- **How long:** 90 days. Mash deletes older calls as it records new ones; to
+  keep more or less, [set `retention_days`](configuration.md#usage-log).
+- **Forgetting:** `mash forget CHAT_ID`, from the terminal or an agent, deletes
+  every call in this computer's log that named the chat: a search or listing
+  that returned it or one of its messages, a call whose arguments give its ID,
+  and every call Claude Code or Codex made from that chat. Forgetting a memory
+  deletes every call that named it. The forget's own row records the ID as
+  `[FORGOTTEN]`. Other computers' logs keep their calls that named the chat
+  until they age out or are cleared there, and so do calls recorded before
+  this version that returned only its messages, and calls that named a memory
+  the forget deleted because it cited the chat.
 - Stop recording with `mash usage off`, and start again with `mash usage on`.
   Setting `MASH_USAGE=0` in the environment also turns it off.
 - Delete everything recorded with `mash usage clear`. It asks first; pass
@@ -204,8 +215,9 @@ Mash removes the owning machine's retained chat and its associated memory
 evidence, then updates search data. It also deletes every written
 [Your month](insights.md#your-month) reflection whose month held the chat, and
 every month's kept facts, on the service and on a computer with its own
-Insights runtime, and every event in the service's
-[log of history reads](#the-services-log-of-history-reads) that named the chat. A persistent deletion record
+Insights runtime, every event in the service's
+[log of history reads](#the-services-log-of-history-reads) that named the chat,
+and every call in this computer's [usage log](#the-usage-log) that named it. A persistent deletion record
 prevents subsequent indexing from restoring that chat. Check the command's result
 for any pending search cleanup.
 

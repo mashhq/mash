@@ -249,6 +249,20 @@ Mash refuses a name its time zone database does not know, such as
 `Berlin` or `+01:00`. Remove the line to go back to the machine's zone.
 `mash status` reports the zone in use as `configuration.home_time_zone`.
 
+## Usage log
+
+The [usage log](privacy.md#the-usage-log) on this computer keeps each call for
+90 days. To keep calls for another period, from 1 to 3650 days:
+
+```toml
+[usage]
+retention_days = 30
+```
+
+Mash deletes older calls as it records new ones, a few hundred at a time, so
+a shorter period takes effect over the next calls rather than at once.
+`mash usage clear` deletes everything at any time.
+
 ## GPU embedding on Windows
 
 When the embedding process runs natively on Windows, it can use DirectML. It works

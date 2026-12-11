@@ -111,8 +111,11 @@ this to another agent.
 
 - Use SQLx with its PostgreSQL driver on Tokio for canonical storage, pooling
   and migrations. Retire sqlc generation for canonical queries. Keep Rusqlite
-  for read-only native agent databases. SQLite history migration is a one-off
-  operator tool outside the core product and its dependency graph.
+  for read-only native agent databases and the local usage log. The local
+  usage log (`~/.mash/usage.sqlite3`) is this machine's SQLite diagnostic
+  trace of its own calls, not history: it keeps 90 days by default
+  (`[usage] retention_days`) and follows `forget`. SQLite history migration
+  is a one-off operator tool outside the core product and its dependency graph.
 - The service owns the Qdrant engine and collection schema for lexical/vector
   search. Clients retain ingestion checkpoints and bounded pending uploads.
 - PostgreSQL is the canonical history store for every configured group and
