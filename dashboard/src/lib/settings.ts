@@ -23,7 +23,7 @@ export interface Settings {
   readonly memoryCapture: boolean;
   readonly hideInResults: boolean;
   readonly hideWhenPublishing: boolean;
-  /** The assistant's switch and model, when the file configures a service. */
+  /** The assistant's switch and models, when the file configures a service. */
   readonly assistant: AssistantChoice | null;
   /** The time zone Insights counts in, and whether the file names it. */
   readonly homeTimeZone: HomeTimeZone;
@@ -37,6 +37,8 @@ interface HomeTimeZone {
 interface AssistantChoice {
   readonly enabled: boolean;
   readonly model: string;
+  /** The model that writes Your month; empty, Mashy's own model writes it. */
+  readonly reflectionModel: string;
 }
 /** What the page has chosen, which may differ from the file. */
 export interface Draft {
@@ -45,7 +47,7 @@ export interface Draft {
   memoryCapture: boolean;
   hideInResults: boolean;
   hideWhenPublishing: boolean;
-  assistant: { enabled: boolean; model: string } | null;
+  assistant: { enabled: boolean; model: string; reflectionModel: string } | null;
   /** Insights' home time zone; null leaves it to the machine's own zone. */
   timeZone: string | null;
 }
@@ -63,7 +65,11 @@ export function parseSettings(body: Answer<"/api/services/settings">): Settings 
     hideInResults: body.hide_credentials.output,
     hideWhenPublishing: body.hide_credentials.publication,
     assistant: body.assistant
-      ? { enabled: body.assistant.enabled, model: body.assistant.model }
+      ? {
+          enabled: body.assistant.enabled,
+          model: body.assistant.model,
+          reflectionModel: body.assistant.reflection_model ?? "",
+        }
       : null,
     homeTimeZone: { name: body.home_time_zone.time_zone, source: body.home_time_zone.source },
   };
@@ -157,6 +163,13 @@ export function differences(
   if (settings.assistant && draft.assistant) {
     row("mashy", "Mashy", onOff(settings.assistant.enabled), onOff(draft.assistant.enabled));
     row("model", "Mashy's model", settings.assistant.model, draft.assistant.model.trim());
+    const writer = (name: string): string => name || "Mashy's model";
+    row(
+      "reflection-model",
+      "Your month's model",
+      writer(settings.assistant.reflectionModel),
+      writer(draft.assistant.reflectionModel.trim()),
+    );
   }
   return changed;
 }
@@ -175,6 +188,8 @@ export function problem(settings: Settings, draft: Draft): string {
   const model = draft.assistant?.model.trim();
   if (draft.assistant && (!model || model.length > 200))
     return "Mashy's model must be a name of at most 200 characters.";
+  if (draft.assistant && draft.assistant.reflectionModel.trim().length > 200)
+    return "Your month's model must be a name of at most 200 characters.";
   return "";
 }
 
@@ -233,7 +248,11 @@ export async function saveSettings(settings: Settings, draft: Draft): Promise<Se
       memory_capture: draft.memoryCapture,
       hide_credentials: { output: draft.hideInResults, publication: draft.hideWhenPublishing },
       assistant: draft.assistant
-        ? { enabled: draft.assistant.enabled, model: draft.assistant.model.trim() }
+        ? {
+            enabled: draft.assistant.enabled,
+            model: draft.assistant.model.trim(),
+            reflection_model: draft.assistant.reflectionModel.trim() || null,
+          }
         : null,
       time_zone: draft.timeZone,
     }),

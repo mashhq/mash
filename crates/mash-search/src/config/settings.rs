@@ -28,13 +28,16 @@ pub struct View {
     home_time_zone: super::HomeTimeZone,
 }
 
-/// The assistant's switch and model. Its service and key stay in the file.
+/// The assistant's switch and models. Its service and key stay in the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[schemars(rename = "AssistantSettings")]
 #[serde(deny_unknown_fields)]
 pub struct Assistant {
     enabled: bool,
     model: String,
+    /// The model that writes Your month; null, Mashy's `model` writes it.
+    #[serde(default)]
+    reflection_model: Option<String>,
 }
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
@@ -106,6 +109,7 @@ fn describe(path: &Path, text: &str, detected: &ProviderRoots) -> Result<View, A
         assistant: document.assistant.map(|assistant| Assistant {
             enabled: assistant.enabled,
             model: assistant.model,
+            reflection_model: assistant.reflection_model,
         }),
         home_time_zone: document.analytics.home_time_zone(),
     })
@@ -243,10 +247,13 @@ fn revise(text: &str, change: &Change, detected: &ProviderRoots) -> Result<Strin
             since_days: change.since_days,
             memory_capture: change.memory_capture,
             redaction: change.hide_credentials,
-            assistant: change
-                .assistant
-                .as_ref()
-                .map(|assistant| (assistant.enabled, assistant.model.as_str())),
+            assistant: change.assistant.as_ref().map(|assistant| {
+                (
+                    assistant.enabled,
+                    assistant.model.as_str(),
+                    assistant.reflection_model.as_deref(),
+                )
+            }),
             time_zone: change.time_zone.as_deref(),
         },
     )

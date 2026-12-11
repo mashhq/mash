@@ -1313,10 +1313,15 @@ export interface components {
              */
             utc_offset: number | null;
         };
-        /** @description The assistant's switch and model. Its service and key stay in the file. */
+        /** @description The assistant's switch and models. Its service and key stay in the file. */
         AssistantSettings: {
             enabled: boolean;
             model: string;
+            /**
+             * @description The model that writes Your month; null, Mashy's `model` writes it.
+             * @default null
+             */
+            reflection_model: string | null;
         };
         /**
          * @description What the dashboard sends to set Mashy up: a service, its API key and a
