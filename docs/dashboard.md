@@ -175,6 +175,15 @@ Choose a tag to remove it.
 
 ![Searching for “checkout” finds a saved memory and chats from two agents, with the matching words highlighted and the selected chat previewed beside them](../assets/screenshots/search.webp)
 
+Saved memory that holds every word of your search is listed first, under
+**From memory**, as results of its own: the best three matches, each with the
+message it quotes, the chat, agent and machine that message came from, and a
+line saying where your words matched (the statement, the reason or a quoted
+message). **Open the message** goes to the quoted message; the statement opens
+the memory. Use **All**, **Chats** and **Memory** above the results to show
+both, or only one. A chat that a memory was saved from says so under its row,
+for example **Saved as a decision**, which opens that memory.
+
 If a filtered search comes back empty, choose **Clear filters** to try the
 same query across your chats. If your dashboard opens the chat list, submit
 the query again. Choose **Browse chats** to open the chat list with the

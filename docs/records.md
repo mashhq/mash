@@ -42,6 +42,13 @@ can also use `/mash:show-memory refresh tokens`.
 
 `show-memory` retrieves saved records. Use the `history` skill to find the
 original conversations, including decisions that were never saved as memory.
+In the dashboard, a search lists matching memory above the chats it finds:
+[Find and read a chat](dashboard.md#find-and-read-a-chat).
+
+Memory is found by its words: in the statement, the reason and the messages it
+quotes. A longer word also finds words that begin with it, so "deploy" finds
+"deploys"; other word forms are not matched, so try the form you would have
+written.
 
 The plugin can bring a few relevant memories into a new session and when the
 agent reads a file. The session starts with a line such as "Mash recalled 3

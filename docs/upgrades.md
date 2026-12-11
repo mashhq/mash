@@ -175,6 +175,10 @@ memory, and records when each new link between records is made. Links made
 earlier have no time; a supersession's is read from when its successor was
 saved.
 
+Schema 29 gives every saved memory a search key, so memory is found by its
+words and ranked. The upgrade fills the key for the memory you already have,
+in the same step and without a reindex; it changes nothing else stored.
+
 A release can also pin a newer PostgreSQL major version, whose data
 directory the earlier one cannot share:
 [PostgreSQL major upgrades](#postgresql-major-upgrades).
