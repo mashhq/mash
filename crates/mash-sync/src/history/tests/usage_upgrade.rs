@@ -53,7 +53,8 @@ async fn postgres_history_schema_27_adds_the_usage_log_and_keeps_history() {
                 (25, true),
                 (26, true),
                 (27, true),
-                (28, true)
+                (28, true),
+                (29, true)
             ]
         );
         assert_eq!(chats(scratch).await, before);
@@ -116,7 +117,7 @@ async fn postgres_history_interrupted_schema_27_upgrade_leaves_schema_26_unchang
             .await
             .unwrap();
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(ledger(scratch).await.len(), 6);
+        assert_eq!(ledger(scratch).await.len(), MIGRATIONS.iter().count());
         store.pool.close().await;
     })
     .await;

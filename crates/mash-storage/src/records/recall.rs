@@ -1,5 +1,5 @@
 //! Small, explicitly scoped context packets for agent sessions.
-use super::{Body, Scope};
+use super::{Body, Field, Scope};
 use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -79,6 +79,9 @@ pub struct Item {
     /// The agent whose chat first supports the record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<crate::provider::Provider>,
+    /// With a query: where its words were found.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub matched: Vec<Field>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]

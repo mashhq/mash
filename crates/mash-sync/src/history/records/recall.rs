@@ -1,4 +1,6 @@
-use super::{HistoryStore, Identity, database, now, reading, validate_scope, validity};
+use super::{
+    HistoryStore, Identity, database, now, reading, search_text, validate_scope, validity,
+};
 use crate::records::encode;
 use crate::{
     AppError,
@@ -13,13 +15,18 @@ use std::collections::HashMap;
 const CANDIDATES: usize = 256;
 
 /// A record the scan may recall, with what identifies its statement across
-/// machines: the same kind and the same lowercased statement.
+/// machines: the same kind and the same lowercased statement. With a query,
+/// also its rank in thousandths and the fields the query's words are in.
 #[derive(sqlx::FromRow)]
 struct Candidate {
     node_id: String,
     id: String,
     kind: String,
     statement_lower: Vec<u8>,
+    rank: i32,
+    in_statement: bool,
+    in_rationale: bool,
+    in_quote: bool,
 }
 
 type Statement = (String, Vec<u8>);
@@ -39,25 +46,27 @@ impl HistoryStore {
             .execute(&mut *transaction)
             .await
             .map_err(database)?;
-        let mut found = candidates(&mut transaction, identity, request).await?;
+        let timestamp = now()?;
+        // A query of punctuation alone names no word, so it finds nothing.
+        let words = request.query.as_deref().map(search_text::query);
+        let mut found = match &words {
+            Some(None) => Vec::new(),
+            Some(Some(words)) => {
+                candidates(&mut transaction, identity, request, Some(words), timestamp).await?
+            }
+            None => candidates(&mut transaction, identity, request, None, timestamp).await?,
+        };
         let scan_limited = found.len() > CANDIDATES;
         found.truncate(CANDIDATES);
         let scanned = found.len();
-        let timestamp = now()?;
-        let terms = terms(request.query.as_deref().unwrap_or_default());
         let mut items = Vec::new();
         for candidate in found {
-            let owner = Identity {
-                node_id: candidate.node_id,
-                ..identity.clone()
-            };
-            let id = candidate.id;
             let item = assess(
                 &mut transaction,
-                &owner,
-                id,
+                identity,
+                &candidate,
                 request,
-                &terms,
+                words.is_some(),
                 timestamp,
                 policy,
             );
@@ -107,13 +116,18 @@ impl HistoryStore {
 /// The recall item for one candidate, or none when the request leaves it out.
 async fn assess(
     connection: &mut PgConnection,
-    owner: &Identity,
-    id: String,
+    identity: &Identity,
+    candidate: &Candidate,
     request: &Request,
-    terms: &[String],
+    ranked: bool,
     timestamp: i64,
     policy: crate::redaction::Policy,
 ) -> Result<Option<Item>, AppError> {
+    let owner = &Identity {
+        node_id: candidate.node_id.clone(),
+        ..identity.clone()
+    };
+    let id = candidate.id.clone();
     let mut record = reading::read(
         connection,
         owner,
@@ -146,39 +160,30 @@ async fn assess(
     if review_only && !request.include_review {
         return Ok(None);
     }
-    let mut text = format!("{}\n{}", revision.body.statement, revision.body.rationale);
-    for evidence in &revision.evidence {
-        text.push('\n');
-        text.push_str(&evidence.quote);
-    }
-    if request
-        .file
-        .as_ref()
-        .is_some_and(|file| !mentions_file(&text, file))
-    {
-        return Ok(None);
-    }
-    let text = text.to_lowercase();
-    let matches = terms
-        .iter()
-        .filter(|term| text.contains(term.as_str()))
-        .count();
-    if !terms.is_empty() && matches == 0 {
-        return Ok(None);
+    if let Some(file) = &request.file {
+        let mut text = format!("{}\n{}", revision.body.statement, revision.body.rationale);
+        for evidence in &revision.evidence {
+            text.push('\n');
+            text.push_str(&evidence.quote);
+        }
+        if !mentions_file(&text, file) {
+            return Ok(None);
+        }
     }
     let last_confirmed_at = revision
         .confirmation_history
         .iter()
         .map(|confirmation| confirmation.confirmed_at)
         .max();
+    // A query's rank already holds its recency, as at most a tenth of it.
     let age_days = timestamp.saturating_sub(revision.recorded_at).max(0) / 86_400_000;
-    let recency = match age_days {
+    let relevance = match age_days {
+        _ if ranked => u32::try_from(candidate.rank).unwrap_or(0),
         0..=7 => 8,
         8..=30 => 4,
         31..=90 => 2,
         _ => 0,
     };
-    let relevance = u32::try_from(matches).unwrap_or(16) * 16;
     Ok(Some(Item {
         node_id: Some(owner.node_id.clone()),
         also_on: Vec::new(),
@@ -191,10 +196,15 @@ async fn assess(
         conflicted: record.conflicted,
         confirmations: revision.confirmations,
         last_confirmed_at,
-        score: relevance + revision.confirmations.min(8) * 2 + recency,
+        score: relevance + revision.confirmations.min(8) * 2,
         valid_from: None,
         valid_until: None,
         agent: None,
+        matched: search_text::fields(
+            candidate.in_statement,
+            candidate.in_rationale,
+            candidate.in_quote,
+        ),
     }))
 }
 
@@ -223,18 +233,39 @@ fn collapse(items: Vec<(Statement, Item)>) -> Vec<Item> {
     kept
 }
 
+/// The scope's records: newest first without a query, and with one the best
+/// ranked of those holding any of its words, so an old record that answers the
+/// query is not cut off by newer ones that do not.
 async fn candidates(
     connection: &mut PgConnection,
     identity: &Identity,
     request: &Request,
+    words: Option<&search_text::Query>,
+    timestamp: i64,
 ) -> Result<Vec<Candidate>, AppError> {
     // Paths and chats name one machine; a repository or the person does not.
     let group = request.machines == Machines::Group;
     let shared = group && matches!(request.scope, Scope::Repository { .. } | Scope::Personal);
-    sqlx::query_as("SELECT r.node_id,r.id,r.kind,v.statement_lower FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND ((r.scope=$3 AND (r.node_id=$2 OR $6)) OR ($4 AND r.scope=$5 AND (r.node_id=$2 OR $7))) ORDER BY r.node_id<>$2,v.recorded_at DESC,r.node_id,r.id LIMIT 257")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(encode(&request.scope)?).bind(request.include_personal).bind(encode(&Scope::Personal)?)
-        .bind(shared).bind(group)
-        .fetch_all(connection).await.map_err(database)
+    let sql = format!(
+        "SELECT r.node_id,r.id,r.kind,v.statement_lower,coalesce(round({score}*1000)::int4,0) AS rank,{statement} AS in_statement,{rationale} AS in_rationale,{quote} AS in_quote FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND ((r.scope=$3 AND (r.node_id=$2 OR $6)) OR ($4 AND r.scope=$5 AND (r.node_id=$2 OR $7))) AND ($8::text IS NULL OR v.search_text@@to_tsquery('pg_catalog.simple'::regconfig,$8)) ORDER BY rank DESC,r.node_id<>$2,v.recorded_at DESC,r.node_id,r.id LIMIT 257",
+        score = search_text::score(8, 9),
+        statement = search_text::matches('a', 8),
+        rationale = search_text::matches('b', 8),
+        quote = search_text::matches('c', 8),
+    );
+    sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(encode(&request.scope)?)
+        .bind(request.include_personal)
+        .bind(encode(&Scope::Personal)?)
+        .bind(shared)
+        .bind(group)
+        .bind(words.map(|words| words.any.as_str()))
+        .bind(timestamp)
+        .fetch_all(connection)
+        .await
+        .map_err(database)
 }
 
 fn validate(request: &Request) -> Result<(), AppError> {
@@ -265,17 +296,6 @@ fn validate(request: &Request) -> Result<(), AppError> {
         }
     }
     Ok(())
-}
-
-fn terms(query: &str) -> Vec<String> {
-    let mut terms = query
-        .split_whitespace()
-        .map(str::to_lowercase)
-        .take(16)
-        .collect::<Vec<_>>();
-    terms.sort();
-    terms.dedup();
-    terms
 }
 
 fn mentions_file(text: &str, file: &str) -> bool {

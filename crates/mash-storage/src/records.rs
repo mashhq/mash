@@ -6,12 +6,14 @@ use crate::AppError;
 pub mod capture;
 mod details;
 pub mod extraction;
+mod field;
 mod hygiene;
 pub mod matches;
 pub mod recall;
 pub mod transfer;
 
 pub use details::{DecidedBy, DecisionState, Details, NoteState, PreferenceState};
+pub use field::Field;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -252,6 +254,9 @@ pub struct Record {
     /// The agent whose chat first supports the record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<crate::provider::Provider>,
+    /// In a ranked list: where the query's words were found.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub matched: Vec<Field>,
 }
 
 impl Change {
@@ -352,6 +357,11 @@ pub struct List {
     pub cursor: Option<Cursor>,
     pub scope: Option<Scope>,
     pub query: Option<String>,
+    /// With `query`: find its words in the statement, reason or quotes
+    /// instead of the exact phrase in the statement, and order by relevance
+    /// instead of newest first. Each record then says where it `matched`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ranked: bool,
     pub kind: Option<Kind>,
     pub state: Option<Lifecycle>,
     pub review: Option<Review>,
@@ -367,6 +377,10 @@ pub struct List {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0))]
     pub as_of: Option<i64>,
+    /// Records citing any of these chats, at most 50, like `chat`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(length(max = 50))]
+    pub chats: Vec<String>,
     #[serde(default)]
     pub include_inactive: bool,
     #[serde(default)]

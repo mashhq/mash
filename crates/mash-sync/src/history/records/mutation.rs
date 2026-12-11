@@ -125,8 +125,8 @@ pub(in crate::history) async fn insert_body(
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(revision)
         .bind(JsonText(body)).bind(Json(analytical_json(&display)?)).bind(timestamp)
         .bind(body.statement.split('\0').collect::<Vec<_>>()).bind(contains_nul(body)?)
-        .execute(connection).await.map_err(database)?;
-    Ok(())
+        .execute(&mut *connection).await.map_err(database)?;
+    super::search_text::refresh(connection, identity, id, revision).await
 }
 
 pub(in crate::history) async fn insert_evidence(
@@ -149,9 +149,10 @@ pub(in crate::history) async fn insert_evidence(
     if source.quote.contains('\0') {
         sqlx::query("UPDATE mash.record_revisions SET analytical_nul=true WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4")
             .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(revision)
-            .execute(connection).await.map_err(database)?;
+            .execute(&mut *connection).await.map_err(database)?;
     }
-    Ok(())
+    // The quote is part of the revision's full-text key.
+    super::search_text::refresh(connection, identity, id, revision).await
 }
 
 pub(in crate::history) async fn purge(
