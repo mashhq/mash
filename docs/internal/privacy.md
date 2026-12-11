@@ -57,6 +57,11 @@ security-barrier logical views. Protected transaction context determines the
 authorized group, machines, date scope and masked fields. Read-only SQL and
 bounded execution/output checks supplement the database privilege boundary.
 
+The service's usage log (`mash.usage_events`, schema 27) is read through the
+`usage` and `usage_results` views under the same scope, by the machine that
+asked. It is not canonical history: it is not exported, replayed or
+searched. See [the usage log](shared-api.md#usage-log).
+
 Canonical numerical datasets use the same scoped source identities and
 revisions. Python rendering and analysis receive only the bounded selected
 dataset. Provider files and ingestion checkpoints remain outside the analytical

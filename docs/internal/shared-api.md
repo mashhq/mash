@@ -167,6 +167,71 @@ Results include selected source identities, revisions and coverage. The Python
 SDK requests bounded canonical datasets for numerical work and rendering.
 Its public contract is maintained in [insights/README.md](../../insights/README.md).
 
+## Usage log
+
+The service records each history read it answers, once, at its route:
+`/v1/search` (`search`), `/v1/view` (`view`), `/v1/chat` (`read_chat`),
+`/v1/chats` (`list_chats`), `/v1/records` (`list_records`), `/v1/record`
+(`get_record`) and `/v1/records/recall` (`recall_records`). As-you-type
+search (`/v1/search/typing`) and the dashboard's whole catalogue
+(`/v1/catalog`) are not recorded: they repeat on every keystroke and refresh.
+Handlers are in `crates/mash-server/src/usage.rs` and `reads.rs`; storage is
+`crates/mash-sync/src/history/usage.rs` and schema 27.
+
+- **Caller.** The machine comes from the credential and its release from
+  `x-mash-version`. Four optional headers (`mash_model::caller`) say the rest:
+  `x-mash-caller` (`mcp`, `cli`, `dashboard`, `raycast`, `desktop`, `hook`, or
+  another lowercase word, kept as sent), `x-mash-client`, `x-mash-client-version` and
+  `x-mash-caller-session`. A value that is not printable ASCII of at most 128
+  bytes is ignored, never refused, so no protocol change was needed and an
+  older client is recorded without them. Each process names its caller once
+  (`shared::client::caller`): the CLI as it starts, from `MASH_CLIENT`
+  (Raycast sets `raycast`; the desktop app starts `mash dash` with `desktop`)
+  and the agent environment; `mash mcp` from the client's `initialize`
+  handshake; `mash dash` as the dashboard. A client named `mash-…-hook` is
+  the plugin's own hook (`mash-file-hook` and `mash-session-hook` set
+  `MASH_CLIENT` for the commands they run; `mash-recall-hook` is an MCP
+  client name) and is recorded with kind `hook`. The calling chat's session is
+  `CLAUDE_CODE_SESSION_ID`, which Claude Code gives the commands and MCP
+  servers it starts, else `CODEX_THREAD_ID`, which Codex gives its shell
+  commands; the dashboard never sends one.
+- **What an event keeps.** Query words (masked with the credential masking
+  used for displayed history, at most 4 KiB), the other request fields
+  without text, vectors or the IDs a reference already holds (at most 4 KiB),
+  outcome and error kind, the answer's item count, latency, and at most 50
+  references `{node, chat, message, record, rank, via}`. Each names the
+  machine holding the item as the answer says: a search hit without a
+  machine is counted but not referenced; recall reads only the asking
+  machine's memories today, so a recall across machines must name each
+  item's machine. A search's
+  references are the service's lexical then semantic candidates, deduplicated;
+  fusion and reranking happen on the client, whose local log keeps the shown
+  order. A reference without `rank` was named by the request (the chat of a
+  chat page, the chat a memory list was filtered by).
+- **Writing.** Handlers send events to a bounded channel (1024); one task
+  writes batches of up to 64 in a transaction, dropping events of machines
+  without a `mash.machines` row. A full channel drops the event; recording
+  never delays or fails the read.
+- **Retention and forgetting.** Every hour the service deletes events older
+  than `[usage] retention_days` (default 90) in batches of 5000. Forgetting
+  a chat deletes, in the forget's transaction, every event of the group whose
+  references name that chat on that machine (a GIN `jsonb_path_ops` index on
+  `results`), and every event that machine made from the chat, whose
+  `caller_session` is the chat's ID or its recorded `source_session`; forgetting a memory (`records::mutation::purge`) does the same
+  for the memory. An event written while a forget commits is caught by the
+  writer's own check after insert, and anything left by the hourly sweep; the
+  `usage_results` view hides references to forgotten chats meanwhile. Query
+  words are not matched against forgotten text: they are the asker's words,
+  removed with their event or by clearing. Removing a machine cascades to its
+  events.
+- **Clearing.** `POST /v1/usage/clear` deletes the caller's whole group log
+  (any member may, as any member may forget a chat). `mash usage clear` calls
+  it after clearing the local SQLite log.
+- **Not history.** `mash export` does not include the log: an archive is the
+  portable, replayable canonical history of one machine, and the log is an
+  operational record of reads across machines whose references may not exist
+  in the restoring service. It is not searched or replayed into Qdrant.
+
 ## Search and result context
 
 Search carries client-computed query embeddings where needed and returns

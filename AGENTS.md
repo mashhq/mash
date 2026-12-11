@@ -136,6 +136,14 @@ this to another agent.
   for branch ancestry. Do not introduce a generic object model, external content
   connectors or connector ingress. Slack, Obsidian, and other
   non-agent content are outside the product boundary.
+- The service keeps a usage log of the history reads it answers (search,
+  view, chat pages, chat and memory lists), naming the caller from optional
+  headers no client is required to send, in its own table beside history:
+  never exported, searched or replayed, kept 90 days (`[usage]`), deleted
+  with a forgotten chat (events naming it or made from it) or memory and by
+  `mash usage clear`, and read only
+  through the scoped `usage` analytical views. Its query text is history:
+  it never leaves the service.
 - Search covers dialogue only. Tool calls and their outputs remain in the history
   database for viewing, export and analytics. Do not add tool-output search.
 - Use SQLx PostgreSQL migrations with monotonic versions and migration locking.

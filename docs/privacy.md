@@ -112,7 +112,39 @@ kept until you clear it. It is a plain SQLite file you can query yourself.
 - Stop recording with `mash usage off`, and start again with `mash usage on`.
   Setting `MASH_USAGE=0` in the environment also turns it off.
 - Delete everything recorded with `mash usage clear`. It asks first; pass
-  `--yes` in a script.
+  `--yes` in a script. It also clears the service's log below.
+
+### The service's log of history reads
+
+The Mash service keeps its own log of the history reads it answers: each
+search, view, page of a chat, chat list and memory list, lookup or recall,
+from any program and any machine connected to it, including older Mash
+releases. Each event holds when it happened, which machine asked, the kind of
+program (`mcp`, `cli`, `dashboard`, `raycast`, `desktop`, or `hook` for the
+Mash plugin's own hooks reading for an agent unasked), the program's
+name and version where it says (such as the agent an MCP client announces),
+the calling agent's ID for the chat it asked from where the agent gives one
+(Claude Code and Codex do), the search words and other parameters, whether it
+succeeded, how long it took, and up to 50 references to the chats, messages
+and memories the answer named. A search's references are the candidates the
+service returned, before your computer ranks them. Never stored: message
+text, search vectors, or anything sent anywhere else.
+
+- **Where it lives:** in the service's history database, beside your history
+  but not part of it. `mash export` does not include it, search does not read
+  it, and it is never sent beyond the service.
+- **Who can read it:** your machines, through
+  [read-only SQL](insights.md) on the `usage` and `usage_results` views, scoped
+  like history: a machine sees its group's machines only. Search words are
+  sensitive, like your history: recognizable credentials are masked before
+  they are kept.
+- **How long:** 90 days. Older events are deleted every hour.
+- **Forgetting:** `mash forget CHAT_ID` deletes every event that named the
+  chat, from every machine in the group, and every event made from that chat
+  by its agent; forgetting a memory deletes every event that named it. An event's search words are kept with the events that
+  did not name the chat; `mash usage clear` removes them all.
+- **Turn it off or change how long it keeps:** in the service's configuration,
+  `[usage]` takes `record = false` and `retention_days = 1` to `3650`.
 
 ## Try a small local setup
 
@@ -172,7 +204,8 @@ Mash removes the owning machine's retained chat and its associated memory
 evidence, then updates search data. It also deletes every written
 [Your month](insights.md#your-month) reflection whose month held the chat, and
 every month's kept facts, on the service and on a computer with its own
-Insights runtime. A persistent deletion record
+Insights runtime, and every event in the service's
+[log of history reads](#the-services-log-of-history-reads) that named the chat. A persistent deletion record
 prevents subsequent indexing from restoring that chat. Check the command's result
 for any pending search cleanup.
 

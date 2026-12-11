@@ -39,7 +39,7 @@ the [dashboard](dashboard.md) with `mash dash` or ask a
 | `mash import DIRECTORY` | Restores a backup for a newly configured machine and prepares its search data. | Use a machine with an unused upload queue. See [restore a backup](backup.md#restore-without-replacing-your-current-history). |
 | `mash mcp` | Serves Mash's tools to an agent over stdio. Agents start it themselves; see [connect another MCP client](mcp.md). | `--lean` offers only the eight tools that find and read, for a small model. |
 | `mash uninstall` | Previews removal of managed client services, connections, configuration and delivery state. See [uninstall](uninstall.md). | Use `--yes` to remove what is listed. The service's history stays: in `~/.mash/service/native/data`, or in its Docker or Podman volumes. |
-| `mash usage off` | Stops recording calls in the [usage log](#usage-log). What is recorded stays until cleared. | `mash usage on` records again. `mash usage clear` deletes every recorded call; it asks first, or pass `--yes`. |
+| `mash usage off` | Stops recording calls in the [usage log](#usage-log). What is recorded stays until cleared. | `mash usage on` records again. `mash usage clear` deletes every recorded call, and the service's [log of history reads](privacy.md#the-services-log-of-history-reads); it asks first, or pass `--yes`. |
 
 Use `--config PATH` for a different client configuration and `--models-dir PATH`
 for model assets outside their default location. The service owns PostgreSQL
@@ -61,6 +61,8 @@ Mash records every command and tool call in `usage.sqlite3`, beside the configur
 actions, from the terminal, connected agents and the dashboard, with the
 arguments each was given and what it returned. It never leaves this machine
 and is kept until you clear it. [What it holds and how to turn it off](privacy.md#the-usage-log)
+The service keeps a separate, 90-day [log of the history reads it answers](privacy.md#the-services-log-of-history-reads),
+which `mash query --sql` reads from the `usage` and `usage_results` views.
 
 The log is a plain SQLite file. Query it with any SQLite tool, such as
 `sqlite3` or Python's `sqlite3` module. Mash writes in short transactions in
