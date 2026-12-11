@@ -32,9 +32,28 @@ fn id(receipt: &Receipt) -> &str {
 }
 
 fn secret_note(state: NoteState) -> Body {
-    let mut body = note(&format!("Deploy with {TOKEN}"), state);
-    body.rationale = format!("The token {TOKEN} rotates monthly");
+    let mut body = note("Deploy with the token", state);
+    body.rationale = "The token rotates monthly".into();
     body
+}
+
+/// Stores a credential in a record's statement and rationale as a release
+/// before writes refused one did: whole in the body, masked in the copy shown.
+async fn hold_credential(store: &HistoryStore, identity: &Identity, record: &str) {
+    let text = |words: &str| serde_json::json!({"statement": words, "rationale": words});
+    sqlx::query(
+        "UPDATE mash.record_revisions SET body=(body::jsonb || $4)::json,
+                display_body=display_body || $5
+         WHERE group_id=$1 AND node_id=$2 AND record_id=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(record)
+    .bind(text(&format!("Deploy with {TOKEN}")))
+    .bind(text("Deploy with [REDACTED_SECRET]"))
+    .execute(&store.pool)
+    .await
+    .unwrap();
 }
 
 fn decision(state: DecisionState, review: Review) -> Body {
@@ -132,6 +151,7 @@ async fn postgres_analytics_memory_records_derive_state_attribution_and_masked_t
     let (store, identity) = store().await;
     let nodes = [identity.node_id.clone()];
     let saved = history(&store, &identity).await;
+    hold_credential(&store, &identity, id(&saved.withdrawn)).await;
     let records = read(&store, &identity, &nodes, "SELECT id,kind,state,review,decided_by,scope_kind,project,chat_id,agent,machine,evidence_current,conflicted,body,rationale,ended_at IS NOT NULL AS ended,first_saved_at<=recorded_at AS ordered,effective_at IS NOT NULL AS dated FROM memory_records").await;
     let row = |receipt: &Receipt| {
         let id = text(&receipt.record_id);
