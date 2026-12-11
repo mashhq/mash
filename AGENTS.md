@@ -427,7 +427,10 @@ and host checks as the history routes. Before completing front-end changes, run 
 `pnpm knip` (unused files, exports and dependencies), `pnpm run check`,
 `pnpm run test` and `pnpm run build` in `dashboard/`.
 While editing, `pnpm test:changed` and `pnpm e2e:affected` run only the tests a
-change can affect; see "Fast loops" in `docs/internal/verification.md`.
+change can affect; see "Fast loops" in `docs/internal/verification.md`. Run one
+spec at a time while editing, repeat only a test whose waiting you changed, and
+take visual pictures once at the end for what the change affects: the merge
+queue runs every spec and picture ("What an iteration runs").
 Render all chat content as text or through a sanitizer; archived history is
 untrusted.
 

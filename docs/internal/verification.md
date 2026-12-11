@@ -84,6 +84,25 @@ The whole suite is still required:
 
 `tools/pre-push.sh` runs no browser spec, selected or not.
 
+### What an iteration runs
+
+Browser runs, not compilation, take most of an agent's time on a dashboard
+change: in one measured chart change, 20 of its 40 minutes of waiting were
+Playwright and visual runs. The merge queue repeats all of them, so locally:
+
+- While editing, run the spec you are changing alone
+  (`agent-test pnpm exec playwright test e2e/usage.spec.ts -g brush`), and
+  `pnpm e2e:affected` once when the change is done.
+- Repeat a test (`--repeat-each`) only when you wrote or changed its waiting,
+  or are fixing it as flaky, and then that test alone (`-g`). Ten repeats
+  check a new wait; a flake fix needs more, with the count stated.
+- Take visual pictures once, at the end, for the pictures the change can
+  affect (`bash tools/visual.sh dashboard -- -g NAME`, or
+  `-- --project stories -g NAME` for stories). `visual.yml` compares every
+  picture in the queue.
+- A spec that already fails on `origin/main` is not yours to chase within the
+  change: confirm it fails there, say so and file it in Beads.
+
 ### Keeping `affected.json` true
 
 The file is reviewed by hand, and the selection is only as good as it is.
