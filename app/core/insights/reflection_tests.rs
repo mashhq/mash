@@ -228,6 +228,7 @@ fn pushback() -> reflection::Pushback {
                 message_id: "m2".into(),
             },
             score: 0.9,
+            input: Some("input-1".into()),
         }],
         skipped: None,
     }
@@ -261,6 +262,7 @@ async fn scores_are_sent_with_a_fresh_read_never_answered_from_kept_facts() {
     );
     let runtime = &seen[5].1;
     assert_eq!(runtime["pushback"]["scores"][0]["score"], 0.9);
+    assert_eq!(runtime["pushback"]["scores"][0]["input"], "input-1");
     assert_eq!(runtime["pushback"]["service"], "typesafe");
     assert!(runtime["pushback"].get("skipped").is_none());
     assert_eq!(runtime["fingerprint"], "2:1:3:-12:2:34:5");
@@ -272,6 +274,7 @@ async fn candidate_prompts_are_read_from_the_periods_dialogue() {
         nodes: None,
         period: reflection::period(&options()).unwrap(),
         limit: 6000,
+        scorer: Some("pushback-1".into()),
     }));
     let (answer, seen) = serve(request, Mock::default()).await;
     let Response::ReflectionPrompts(found) = answer else {
@@ -285,6 +288,7 @@ async fn candidate_prompts_are_read_from_the_periods_dialogue() {
     let runtime = &seen[1].1;
     assert_eq!(runtime["operation"], "reflection_prompts");
     assert_eq!(runtime["limit"], 6000);
+    assert_eq!(runtime["scorer"], "pushback-1");
     assert_eq!(runtime["period"]["time_zone"], "America/New_York");
 }
 

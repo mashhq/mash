@@ -18,12 +18,15 @@ from a read begun before the forget carries the old fingerprint, so its period
 is measured again rather than served when next read.
 
 ``<key>.scores.json`` keeps the decision service's friction scores for the
-period, as Mash sent them when Mashy wrote it. Scoring a month costs real
-money, so the scores do not live only in the facts copy, which any read may
-replace: every read of the period counts friction from them, and a facts copy
-is served only while it was measured with the scores kept now (its
-``scores`` digest). They name messages and hold numbers, never text;
-forgetting a chat removes its scores and keeps the rest.
+period, each with a digest of what the service read to give it. Scoring a
+month costs real money, so the scores do not live only in the facts copy,
+which any read may replace: every read of the period counts friction from
+them, a facts copy is served only while it was measured with the scores kept
+now (its ``scores`` digest), and writing the period again sends the service
+only the prompts with no score that still stands. Scores for prompts that
+left the period or read differently are dropped when it is written again.
+They name messages and hold numbers and digests, never text; forgetting a
+chat removes its scores and keeps the rest.
 
 A writeup saved in format 1, before areas, habits by project, friction and
 automations, is not served: the period reads as written by no one, so the

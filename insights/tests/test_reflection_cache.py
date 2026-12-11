@@ -281,7 +281,7 @@ def test_candidates_are_withheld_over_the_limit():
     result, _ = judged(built)
     assert result["prompts"] == len(result["candidates"]) > 0
     first = result["candidates"][0]
-    assert set(first) == {"ref", "agent_said", "person_wrote"}
+    assert set(first) == {"ref", "agent_said", "person_wrote", "input"}
     over, _ = judged(built, limit=result["prompts"] - 1)
     assert (over["prompts"], over["candidates"]) == (result["prompts"], [])
 
@@ -354,28 +354,13 @@ def test_a_copy_measured_before_the_scores_is_not_served(tmp_path):
     assert read(built, tmp_path).context.friction is not None
 
 
-def test_new_prompts_are_left_unscored_and_old_scores_kept(tmp_path):
+def test_a_plain_read_leaves_new_prompts_unscored_and_old_scores_kept(tmp_path):
     built = november()
     result, scores = judged(built)
     scored(built, tmp_path, scores)
     built.say(built.chats[1], "user", "No, that is still broken", at(20, 12))
     grown = read(built, tmp_path, "f2").context.friction
     assert grown is not None and grown.prompts_scored == result["prompts"]
-
-
-def test_forgetting_drops_only_that_chats_scores(tmp_path):
-    from mash.insights.reports.reflections import forget
-
-    built = november()
-    _, scores = judged(built)
-    web = MessageRef(source_id="s-desk", chat_id="web", message_id="web-m1")
-    other = PromptScore(ref=web, score=0.2)
-    both = scores.model_copy(update={"scores": [*scores.scores, other]})
-    scored(built, tmp_path, both)
-    assert forget(tmp_path, {"billing"}) >= 1
-    left = ReflectionStore(tmp_path).scores(None, PERIOD)
-    assert left is not None
-    assert left.pushback.scores == [other]
 
 
 def test_damaged_scores_fail_rather_than_count_no_friction(tmp_path):

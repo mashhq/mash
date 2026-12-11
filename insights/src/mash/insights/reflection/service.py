@@ -17,8 +17,10 @@ from ..reports.reflections import (
     StaleWriteup,
 )
 from . import context, history, sections, writeup
+from .friction import named, standing
 from .models import ReflectionContext
 from .writeup_models import (
+    MAX_SCORED_PROMPTS,
     CandidatePrompt,
     Pushback,
     ReflectionFactsRequest,
@@ -67,6 +69,10 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
     store = ReflectionStore(reports_dir) if reports_dir is not None else None
     scores, scores_digest = kept_scores(store, nodes, request)
     period_history = history.read(request.dataset, request.period)
+    if store is not None and scores is not None and request.pushback is not None:
+        scores, scores_digest = settled(
+            store, nodes, request, (scores, scores_digest), period_history
+        )
     facts = context.build(period_history, request.interruptions, scores)
     if store is None:
         if request.writeup is not None:
@@ -98,35 +104,112 @@ def kept_scores(
 ) -> tuple[Pushback | None, str | None]:
     """The scores to count friction from, and the digest of their kept copy.
 
-    Scores sent with the request are kept first, so a failure later in the
-    read loses nothing that was paid for; without them, the period's kept
-    scores count.
+    Scores sent with the request join the period's kept scores by the same
+    scorer and are kept first, so a failure later in the read loses nothing
+    that was paid for; without them, the period's kept scores count.
     """
     if store is None:
         return request.pushback, None
-    if request.pushback is not None:
-        saved = SavedScores(
-            nodes=nodes,
-            period=request.period,
-            saved_at=now(),
-            pushback=request.pushback,
-        )
-        return request.pushback, store.save_scores(saved)
-    kept = store.scores(nodes, request.period)
-    if kept is None:
-        return None, None
-    return kept.pushback, kept.digest
+    if request.pushback is None:
+        kept = store.scores(nodes, request.period)
+        if kept is None:
+            return None, None
+        return kept.pushback, kept.digest
+    try:
+        earlier = store.scores(nodes, request.period)
+    except AnalyticsError:
+        # A damaged copy is replaced by the scores that just arrived.
+        earlier = None
+    joined = join(None if earlier is None else earlier.pushback, request.pushback)
+    return joined, keep(store, nodes, request, joined)
+
+
+def join(earlier: Pushback | None, new: Pushback) -> Pushback:
+    """``new`` with the scores ``earlier`` holds by the same scorer for other prompts.
+
+    A period skipped for its size keeps its earlier scores for a later
+    writing with a larger bound.
+    """
+    if earlier is None or earlier.scorer != new.scorer:
+        return new
+    judged = {named(score.ref) for score in new.scores}
+    room = MAX_SCORED_PROMPTS - len(new.scores)
+    others = [score for score in earlier.scores if named(score.ref) not in judged][
+        :room
+    ]
+    return new.model_copy(
+        update={
+            "scores": [*others, *new.scores],
+            "input_tokens": earlier.input_tokens + new.input_tokens,
+        }
+    )
+
+
+def keep(
+    store: ReflectionStore,
+    nodes: list[str] | None,
+    request: ReflectionRequest,
+    pushback: Pushback,
+) -> str:
+    saved = SavedScores(
+        nodes=nodes, period=request.period, saved_at=now(), pushback=pushback
+    )
+    return store.save_scores(saved)
+
+
+def settled(
+    store: ReflectionStore,
+    nodes: list[str] | None,
+    request: ReflectionRequest,
+    kept: tuple[Pushback, str | None],
+    period_history: history.PeriodHistory,
+) -> tuple[Pushback, str | None]:
+    """The scores that stand for the period as read, kept in place of ``scores``.
+
+    Scores for prompts that left the period or read differently now are
+    dropped here, when the period is written, and never by a plain read.
+    """
+    scores, digest = kept
+    left = standing(context.scorable(period_history), scores)
+    if left == scores.scores:
+        return scores, digest
+    settled_scores = scores.model_copy(update={"scores": left})
+    return settled_scores, keep(store, nodes, request, settled_scores)
 
 
 def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def prompts(request: ReflectionPromptsRequest) -> ReflectionPromptsResult:
-    """The period's candidate prompts, or none when there are more than the limit."""
+def prompts(
+    request: ReflectionPromptsRequest, reports_dir: Path | None = None
+) -> ReflectionPromptsResult:
+    """The period's candidate prompts still to judge; none over the limit.
+
+    A candidate whose kept score by the request's scorer still stands is not
+    named again, so writing a period a second time sends only what is new or
+    reads differently. The limit bounds the period's candidates, not the ones
+    still to judge. Nothing is changed here: scores that no longer stand are
+    dropped when the new ones are kept (``settled``).
+    """
     found = context.scorable(history.read(request.dataset, request.period))
+    kept = None
+    if reports_dir is not None and request.scorer is not None:
+        nodes = sorted(request.nodes) if request.nodes is not None else None
+        try:
+            kept = ReflectionStore(reports_dir).scores(nodes, request.period)
+        except AnalyticsError:
+            # A damaged copy holds nothing to reuse; new scores replace it.
+            kept = None
+    held = 0 if kept is None else len(kept.pushback.scores)
+    judged: set[tuple[str, str, str]] = set()
+    if kept is not None and kept.pushback.scorer == request.scorer:
+        judged = {named(score.ref) for score in standing(found, kept.pushback)}
+    dropped = held - len(judged)
     if len(found) > request.limit:
-        return ReflectionPromptsResult(prompts=len(found), candidates=[])
+        return ReflectionPromptsResult(
+            prompts=len(found), candidates=[], reused=len(judged), dropped=dropped
+        )
     return ReflectionPromptsResult(
         prompts=len(found),
         candidates=[
@@ -134,9 +217,13 @@ def prompts(request: ReflectionPromptsRequest) -> ReflectionPromptsResult:
                 ref=candidate.ref,
                 agent_said=candidate.agent_said,
                 person_wrote=candidate.person_wrote,
+                input=candidate.input,
             )
             for candidate in found
+            if named(candidate.ref) not in judged
         ],
+        reused=len(judged),
+        dropped=dropped,
     )
 
 

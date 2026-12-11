@@ -332,6 +332,11 @@ pub(super) enum ProcessRequest {
         dataset: crate::analytics::Dataset,
         period: super::reflection::Period,
         limit: u32,
+        /// Each only when set: older runtimes refuse fields they do not know.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        nodes: Option<Vec<String>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        scorer: Option<String>,
     },
     ReflectionFacts {
         period: super::reflection::Period,
