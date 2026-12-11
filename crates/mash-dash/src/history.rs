@@ -127,6 +127,11 @@ struct RecordParams {
     state: Option<crate::records::Lifecycle>,
     review: Option<crate::records::Review>,
     chat: Option<String>,
+    /// Comma-separated chat IDs, at most 50: the memories citing any of them.
+    chats: String,
+    /// With `q`: its words anywhere in the memory, best match first, each
+    /// saying where it `matched`; otherwise the phrase in the statement.
+    ranked: bool,
     node: Option<String>,
     /// The agent whose chat first supports the record.
     agent: Option<crate::provider::Provider>,
@@ -139,18 +144,22 @@ async fn list_records(
     State(state): State<Arc<Dash>>,
     axum::extract::Query(params): axum::extract::Query<RecordParams>,
 ) -> Response {
+    let chats = super::search::split(&params.chats);
     let operation = Operation::Records(crate::records::List {
         query: params.q.filter(|query| !query.trim().is_empty()),
         kind: params.kind,
         state: params.state,
         review: params.review,
         chat: params.chat,
+        ranked: params.ranked,
+        // One call covers a page of search results, whatever each chat saved.
+        limit: Some(if chats.is_empty() { 20 } else { 100 }),
+        chats,
         node_id: params.node,
         agent: params.agent,
         as_of: params.as_of,
         offset: params.offset,
         include_inactive: true,
-        limit: Some(20),
         ..Default::default()
     });
     json_result(

@@ -3678,6 +3678,8 @@ export interface components {
             current_revision: number;
             id: string;
             links: components["schemas"]["Link"][];
+            /** @description In a ranked list: where the query's words were found. */
+            matched?: components["schemas"]["RecordField"][];
             /** Format: int64 */
             next_before_revision?: number | null;
             /** Format: uint */
@@ -3723,6 +3725,8 @@ export interface components {
             /** @default null */
             source_role: components["schemas"]["Role"] | null;
         };
+        /** @description A part of a record that full-text ranking reads, strongest first. */
+        RecordField: ("statement" | "rationale") | "quote";
         RecordParams: {
             /**
              * @description The agent whose chat first supports the record.
@@ -3737,6 +3741,11 @@ export interface components {
             as_of: number | null;
             /** @default null */
             chat: string | null;
+            /**
+             * @description Comma-separated chat IDs, at most 50: the memories citing any of them.
+             * @default
+             */
+            chats: string;
             /** @default null */
             kind: components["schemas"]["Kind"] | null;
             /** @default null */
@@ -3748,6 +3757,12 @@ export interface components {
             offset: number;
             /** @default null */
             q: string | null;
+            /**
+             * @description With `q`: its words anywhere in the memory, best match first, each
+             *     saying where it `matched`; otherwise the phrase in the statement.
+             * @default false
+             */
+            ranked: boolean;
             /** @default null */
             review: components["schemas"]["Review"] | null;
             /** @default null */
@@ -6214,10 +6229,17 @@ export interface operations {
                 /** @description Records that held at this time (Unix ms), replaced ones included. */
                 as_of?: number;
                 chat?: string;
+                /** @description Comma-separated chat IDs, at most 50: the memories citing any of them. */
+                chats?: string;
                 kind?: components["schemas"]["Kind"];
                 node?: string;
                 offset?: number;
                 q?: string;
+                /**
+                 * @description With `q`: its words anywhere in the memory, best match first, each
+                 *     saying where it `matched`; otherwise the phrase in the statement.
+                 */
+                ranked?: boolean;
                 review?: components["schemas"]["Review"];
                 state?: components["schemas"]["Lifecycle"];
             };

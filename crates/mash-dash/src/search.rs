@@ -31,7 +31,7 @@ pub(super) struct SearchParams {
     pub(super) include_subagents: bool,
 }
 
-fn split(list: &str) -> Vec<String> {
+pub(super) fn split(list: &str) -> Vec<String> {
     list.split(',')
         .map(str::trim)
         .filter(|item| !item.is_empty())

@@ -16,11 +16,17 @@ pub(super) async fn list_records(
 ) -> Result<Json<crate::records::Page>, ApiError> {
     let input = json(input)?;
     let node = input.node_id.clone().unwrap_or_else(|| id.node_id.clone());
-    let mut read = Read::of(Operation::ListRecords, &input, &["query"], &["chat"]);
-    // A list filtered by a chat names it, so forgetting it forgets the list.
-    read.named.extend(input.chat.clone().map(|chat| Reference {
+    let mut read = Read::of(
+        Operation::ListRecords,
+        &input,
+        &["query"],
+        &["chat", "chats"],
+    );
+    // A list filtered by chats names them, so forgetting one forgets the list.
+    let chats = input.chat.iter().chain(&input.chats);
+    read.named.extend(chats.map(|chat| Reference {
         node: node.clone(),
-        chat: Some(chat),
+        chat: Some(chat.clone()),
         ..Reference::default()
     }));
     let answer = app.store.list_records(&id, input).await.map_err(Into::into);

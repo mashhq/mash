@@ -9442,6 +9442,13 @@
             },
             "type": "array"
           },
+          "matched": {
+            "description": "In a ranked list: where the query's words were found.",
+            "items": {
+              "$ref": "#/components/schemas/RecordField"
+            },
+            "type": "array"
+          },
           "next_before_revision": {
             "format": "int64",
             "type": [
@@ -9580,6 +9587,23 @@
         ],
         "type": "object"
       },
+      "RecordField": {
+        "description": "A part of a record that full-text ranking reads, strongest first.",
+        "oneOf": [
+          {
+            "enum": [
+              "statement",
+              "rationale"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "quote",
+            "description": "A quote the record cites from a chat.",
+            "type": "string"
+          }
+        ]
+      },
       "RecordParams": {
         "additionalProperties": false,
         "properties": {
@@ -9611,6 +9635,11 @@
               "null"
             ]
           },
+          "chats": {
+            "default": "",
+            "description": "Comma-separated chat IDs, at most 50: the memories citing any of them.",
+            "type": "string"
+          },
           "kind": {
             "anyOf": [
               {
@@ -9641,6 +9670,11 @@
               "string",
               "null"
             ]
+          },
+          "ranked": {
+            "default": false,
+            "description": "With `q`: its words anywhere in the memory, best match first, each\nsaying where it `matched`; otherwise the phrase in the statement.",
+            "type": "boolean"
           },
           "review": {
             "anyOf": [
@@ -15319,6 +15353,17 @@
             "style": "form"
           },
           {
+            "description": "Comma-separated chat IDs, at most 50: the memories citing any of them.",
+            "in": "query",
+            "name": "chats",
+            "schema": {
+              "default": "",
+              "description": "Comma-separated chat IDs, at most 50: the memories citing any of them.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
             "in": "query",
             "name": "kind",
             "schema": {
@@ -15353,6 +15398,17 @@
             "schema": {
               "default": null,
               "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "With `q`: its words anywhere in the memory, best match first, each\nsaying where it `matched`; otherwise the phrase in the statement.",
+            "in": "query",
+            "name": "ranked",
+            "schema": {
+              "default": false,
+              "description": "With `q`: its words anywhere in the memory, best match first, each\nsaying where it `matched`; otherwise the phrase in the statement.",
+              "type": "boolean"
             },
             "style": "form"
           },

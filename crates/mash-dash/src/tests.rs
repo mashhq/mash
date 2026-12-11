@@ -233,7 +233,7 @@ async fn dashboard_records_expose_real_filtered_history_without_mutation() {
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let client = reqwest::Client::new();
     let list = format!(
-        "http://{address}/api/records?kind=preference&state=active&review=established&chat=fixture&q=8080"
+        "http://{address}/api/records?kind=preference&state=active&review=established&chat=fixture&q=8080&ranked=true&chats=first,%20second"
     );
     let response = client.get(&list).send().await.unwrap();
     assert_eq!(response.status(), reqwest::StatusCode::OK);
