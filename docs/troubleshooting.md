@@ -34,6 +34,13 @@ common reason search stops after an update. Update the other copy with the
 command shown, or, in the Mac app, choose **Use the App’s Mash Everywhere**
 when it offers.
 
+It also warns when an agent's connection names the file of one build where
+your installation keeps a link that follows upgrades, such as Homebrew's
+`Cellar/mash/VERSION/bin/mash` behind `bin/mash`: the connection works now,
+but stays on that build after the next upgrade. The repair registers the
+link instead. `mash init` and `mash services start` register the link
+themselves when they were started through it or find it on your PATH.
+
 To inspect a particular part of your setup, use the matching status command.
 
 ```sh

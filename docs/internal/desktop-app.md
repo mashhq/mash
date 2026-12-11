@@ -206,6 +206,16 @@ beside the app's `mash.exe` and `uninstall.exe`). The existing `processes` and `
 cover what is already running. The schema and contract refusals in the
 commands themselves are unchanged and remain what actually stops a mismatch.
 
+A build kept in a folder named for its version or commit, behind a link that
+an upgrade re-points (Homebrew's Cellar, or `~/.local/lib/mash/COMMIT/mash`
+behind `~/.local/bin/mash`), is given to others by that link:
+`mash_model::platform::launcher` finds it among the path the process was
+started by and each `mash` on its PATH, and `init`, `services start`,
+`dash remote` and the doctor's repairs use it. A connection naming the
+build's own file is a `copies` finding even while that build is current.
+Every other installation, the app's bundled `mash` included, is given by its
+own path, so the app keeps connections on its own `mash`.
+
 At launch the app runs the bundled `mash doctor` and, when `copies` reports
 anything, shows one notice (`src-tauri/src/lockstep.rs`). On macOS it offers
 **Use the App’s Mash Everywhere**, **Keep Separate** (remembered) and **Not
