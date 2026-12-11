@@ -65,6 +65,7 @@ pub(super) fn load_from_paths(
                 providers,
                 since_days: Some(DEFAULT_SINCE_DAYS),
                 connected_agents: Vec::new(),
+                usage: super::Usage::default(),
             });
         }
         Err(error) => return Err(path_error("inspect", &path, &error)),
@@ -120,6 +121,7 @@ pub(super) fn load_from_paths(
         shared: parsed.shared,
         views: parsed.views,
         connected_agents: parsed.connected_agents,
+        usage: parsed.usage,
     })
 }
 

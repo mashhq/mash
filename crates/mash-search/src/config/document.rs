@@ -25,6 +25,7 @@ pub(super) struct ParsedDocument {
     pub(super) shared: Option<SharedConfig>,
     pub(super) views: crate::views::config::Configuration,
     pub(super) connected_agents: Vec<Agent>,
+    pub(super) usage: super::Usage,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -58,6 +59,8 @@ struct RawDocument {
     views: crate::views::config::Configuration,
     #[serde(default)]
     redaction: crate::redaction::Settings,
+    #[serde(default, skip_serializing_if = "super::Usage::is_default")]
+    usage: super::Usage,
 }
 
 type RawProviders = BTreeMap<Provider, RawProvider>;
@@ -189,6 +192,7 @@ fn validate_tables(raw: &RawDocument) -> Result<(), AppError> {
         .as_ref()
         .map_or(Ok(()), super::Decisions::validate)?;
     raw.views.validate()?;
+    raw.usage.validate()?;
     raw.attachments.validate()
 }
 
@@ -288,6 +292,7 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
         shared: raw.shared,
         views: raw.views,
         connected_agents,
+        usage: raw.usage,
     })
 }
 
