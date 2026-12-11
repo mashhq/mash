@@ -303,7 +303,7 @@ history.
 <summary><span class="badge">READ</span><code>list_records</code><span class="about">List saved records (decisions, preferences and notes) without models.</span></summary>
 <ul>
 <li>Filter by kind, scope, chat (chats for several) or the query's phrase in the statement; scope identity is exact. ranked=true instead finds the query's words in the statement, reason or quotes, best match first, and each record's matched says where.</li>
-<li>Each is its current statement, reason, scope and source messages; detail=extended or get_record gives quotes, history and links. include_inactive adds candidates and retired or stale records; as_of (Unix ms) lists what held at that time, including records replaced or withdrawn since. reads=true adds how often each was asked for or shown by the hook, from the service's usage log.</li>
+<li>Each is its current statement, reason, scope and source messages; detail=extended or get_record gives quotes, history and links. include_inactive adds candidates and retired or stale records; as_of (Unix ms) lists what held at that time, including records replaced or withdrawn since. reads=true adds how often each was asked for or shown by the hook, from the service's usage log. needs_review=true returns instead the records that need the person, each item with its reason (conflict, unconfirmed, source_changed, unasked_90_days) and since.</li>
 <li>Results cover the configured service.</li>
 <li>Continue with cursor=next_cursor, including after an empty page.</li>
 </ul>
@@ -318,6 +318,7 @@ history.
 <div class="param"><span class="name"><code>include_inactive</code><small>true or false</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>kind</code><small>one of <code>decision</code>, <code>preference</code>, <code>note</code></small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>limit</code><small>whole number</small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>needs_review</code><small>true or false</small></span><span class="about">Only the records that need the person, each item with its <code>reason</code> and the records it concerns. Reads every machine in the group; pass no other filter with it.</span></div>
 <div class="param"><span class="name"><code>node_id</code><small>text</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>offset</code><small>whole number</small></span><span class="about"><small>Default <code>0</code>.</small></span></div>
 <div class="param"><span class="name"><code>query</code><small>text</small></span><span class="about"></span></div>
