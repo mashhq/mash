@@ -1,7 +1,9 @@
 """SessionStart hook: inject project-scoped Mash recall as additional context,
 and keep the index current without a daemon.
 
-Reads current project records and recent agent chats from Mash. At most once per
+Reads the project's memory index (one line for each established record,
+within a byte budget; the rest stays behind `recall_records`) and recent agent
+chats from Mash. At most once per
 CATCH_UP seconds it starts a detached, low-priority incremental `mash index`
 and returns without waiting;
 `MASH_AUTO_INDEX=off` disables that. That index also warms an opted-in remote
@@ -178,15 +180,13 @@ def context(payload: Any, end: float) -> str:
         pass  # Recall still works from the existing index.
     git_timeout = min(1.0, end - time.monotonic())
     toplevel, repository = common.resolve_project(payload["cwd"], git_timeout)
+    problem: list[str] = []
     try:
-        recalled = record_recall.recall(
-            binary, toplevel, repository, end - time.monotonic()
-        )
-        records, problem = recalled.lines, []
-        records += [record_recall.MORE] if recalled.more else []
+        remaining = end - time.monotonic()
+        memory = record_recall.index(binary, toplevel, repository, remaining).block()
     except record_recall.Unavailable as error:
         # Say so once, so the agent can tell no memory from no answer.
-        recalled, records, problem = record_recall.Recalled([]), [], [error.line()]
+        memory, problem = [], [error.line()]
     available = True  # Saving needs the same local index that listing reads.
     try:
         recent = scan(binary, toplevel, repository, payload["session_id"], end)
@@ -204,7 +204,7 @@ def context(payload: Any, end: float) -> str:
         if saving and available
         else []
     )
-    if not recent and not records:
+    if not recent and not memory:
         return "\n".join(problem + save)
     place = f"{repository} ({toplevel})" if repository else toplevel
     header = [f"Mash recall for {place}; " + EVIDENCE]
@@ -214,21 +214,16 @@ def context(payload: Any, end: float) -> str:
         chats_shown.append(
             f"- {when(chat.updated_at)} {label(chat)} chat={chat.id}{view}"
         )
-    count = len(recalled.lines)
-    sections = [
-        [
-            f"Mash recalled {count} record{'' if count == 1 else 's'} for this"
-            " project (inspect evidence with get_record; any marked unconfirmed"
-            " are not settled):",
-            *records,
-        ],
-        chats_shown,
-    ]
     tail = problem + [
         "Use Mash view to read relevant chats before relying on their contents."
     ]
     # Recall outranks the saving note when a long project path leaves no room.
-    return fit(header, sections, tail + save) or fit(header, sections, tail)
+    rest = fit(header, [chats_shown], tail + save) or fit(header, [chats_shown], tail)
+    if not rest:
+        return "\n".join(memory)
+    # The index has its own budget; it follows the header.
+    first, *others = rest.split("\n")
+    return "\n".join([first, *memory, *others])
 
 
 def main() -> int:
