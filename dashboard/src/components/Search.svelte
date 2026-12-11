@@ -11,21 +11,31 @@ import QuestionIcon from "phosphor-svelte/lib/QuestionIcon";
 import TerminalIcon from "phosphor-svelte/lib/TerminalIcon";
 import { untrack } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
+import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { agents as agentInfo } from "../lib/agents";
 import { browse, isAgent, search } from "../lib/api";
 import { asset } from "../lib/asset";
 import { groupChats, projectLabel } from "../lib/browse";
+import { chatKey, rankedMemory, savedFrom } from "../lib/memorySearch";
+import { navigate } from "../lib/navigation";
 import { searchQueryKey, stableRead } from "../lib/queries";
 import { decisionOptions, decisionsByChat } from "../lib/records";
-import { chatHref, router } from "../lib/route.svelte";
+import { chatHref, recordsHref, router } from "../lib/route.svelte";
 import { scopeText } from "../lib/scope.svelte";
 import { createScoped } from "../lib/scoped.svelte";
-import { type Applied, appliedHref, filtersOf, parseApplied } from "../lib/search";
+import {
+  type Applied,
+  appliedHref,
+  chatsParams,
+  filtersOf,
+  parseApplied,
+  shows,
+} from "../lib/search";
 import { withoutCopies } from "../lib/sshCopies";
 import { foldedNote, parentOf } from "../lib/subagents";
 import { followTopBar } from "../lib/topBar";
 import type { ChatSummary } from "../lib/types";
-import MemoryMatches from "./MemoryMatches.svelte";
+import MemoryResults from "./MemoryResults.svelte";
 import QueryError from "./QueryError.svelte";
 import ScopeNote from "./ScopeNote.svelte";
 import SearchFilters from "./SearchFilters.svelte";
@@ -38,6 +48,8 @@ import SearchRow from "./SearchRow.svelte";
 let { params }: { params: string } = $props();
 const pageSize = 10;
 const applied = $derived(parseApplied(params));
+// What was searched, whichever of its results are shown.
+const searched = $derived(chatsParams(params));
 const filtered = $derived(
   applied.agents.length > 0 ||
     applied.machines.length > 0 ||
@@ -82,9 +94,9 @@ const result = createQuery(() => ({
   // A list of chats without a question follows the chat list as it updates;
   // a submitted search keeps its results until it is submitted again.
   queryKey: applied.query
-    ? [...searchQueryKey(params), scopeKey]
-    : ["chat-list", params, catalogue.dataUpdatedAt, scopeKey],
-  placeholderData: (previous, query) => (query?.queryKey[1] === params ? previous : undefined),
+    ? [...searchQueryKey(searched), scopeKey]
+    : ["chat-list", searched, catalogue.dataUpdatedAt, scopeKey],
+  placeholderData: (previous, query) => (query?.queryKey[1] === searched ? previous : undefined),
   enabled: catalogue.data !== undefined,
   queryFn: async ({ signal }: { signal: AbortSignal }) => {
     const data = catalogue.data;
@@ -120,6 +132,21 @@ const result = createQuery(() => ({
 }));
 const view = $derived(result.data);
 const hits = $derived(view?.hits ?? []);
+// Saved memory is searched beside the chats and shown as results of its own,
+// above the first page of chats or alone. Its ranks are not comparable with
+// a chat's, so the two are never mixed into one list.
+const memory = createQuery(() => rankedMemory(applied.query, catalogue.data?.scope));
+const onlyMemory = $derived(!!applied.query && applied.show === "memory");
+const remembered = $derived(
+  applied.show !== "chats" && (onlyMemory || view?.first === 0) ? (memory.data ?? []) : [],
+);
+const memoryHref = $derived(recordsHref(new URLSearchParams({ q: applied.query })));
+// A chat a memory was saved from says so, with the way to the memory.
+const saved = createQuery(() => savedFrom(applied.query ? hits.map((hit) => hit.chat.id) : []));
+function choose(next: string): void {
+  const show = shows.find((option) => option.value === next)?.value;
+  if (show) navigate(appliedHref({ ...applied, show }));
+}
 // Chats that produced decisions say how many; the memory page reads the same list.
 const decisions = createQuery(() => decisionOptions);
 const decided = $derived(decisionsByChat(decisions.data?.records ?? []));
@@ -173,7 +200,7 @@ $effect(() => {
   wideQuery.addEventListener("change", update);
   return () => wideQuery.removeEventListener("change", update);
 });
-const split = $derived(!!applied.query && wide && hits.length > 0);
+const split = $derived(!!applied.query && wide && hits.length > 0 && !onlyMemory);
 // The page is a full-width pair of panes only while it is the page shown:
 // it stays mounted, hidden, while a chat is open.
 const shown = $derived(router.current.page === "search");
@@ -199,7 +226,12 @@ function step(event: KeyboardEvent): void {
   <header class="sx-h">
     {#if applied.query}<h1 class="sr-only">Search results</h1><p class="meta sx-scope"><ScopeNote scoped={catalogue.data} /></p>{:else}<div><h1 class="h1">Chats</h1><p class="meta">Every chat Mash has indexed, from all your agents.<ScopeNote scoped={catalogue.data} /></p></div>{/if}
     <SearchFilters {applied} bind:draft {options} {hasSubagents} resolvedIntent={view?.intent} />
-    {#if view && hits.length}
+    {#if applied.query}
+      <ToggleGroup.Root type="single" aria-label="Show" value={applied.show} onValueChange={choose} class="self-start">
+        {#each shows as show (show.value)}<ToggleGroup.Item value={show.value}>{show.label}</ToggleGroup.Item>{/each}
+      </ToggleGroup.Root>
+    {/if}
+    {#if view && hits.length && !onlyMemory}
       <div class="sx-count">
         {#if applied.query}
           <p class="meta" role="status">{rangeLabel}</p>
@@ -223,11 +255,22 @@ function step(event: KeyboardEvent): void {
   {/if}
   {#if view}
     {#each view.warnings as warning (warning)}<p class="meta" role="status">{warning}</p>{/each}
-    {#if !hits.length}
+    {#if catalogue.data}<MemoryResults records={remembered} chats={catalogue.data.all} query={applied.query} {memoryHref} limit={onlyMemory ? 20 : 3} />{/if}
+    {#if onlyMemory}
+      {#if memory.data && !memory.data.length}
+        <div class="card empty">
+          <img src={asset("mashy.png")} alt="" />
+          <h2>No saved memory matches</h2>
+          <p>Nothing saved holds every word of “{applied.query}”. The chats may still mention it.</p>
+          <div class="acts" style:justify-content="center"><a class="btn p" href={appliedHref({ ...applied, show: "all" })}><Icon icon={ChatsIcon} size={14} state="strong" />Show chats too</a></div>
+        </div>
+      {/if}
+    {:else if !hits.length}
       <div class="card empty">
         <img src={asset("mashy.png")} alt="" />
         <h2>
           {#if view.first > 0}No results on this page
+          {:else if remembered.length}No chats found
           {:else if applied.query || filtered}No results
           {:else}No chats to show{/if}
         </h2>
@@ -256,7 +299,6 @@ function step(event: KeyboardEvent): void {
         </div>
       </div>
     {:else}
-      {#if applied.query && view.first === 0 && catalogue.data}<MemoryMatches query={applied.query} scoped={catalogue.data} />{/if}
       <section id="reslist" aria-label={applied.query ? "Chats" : undefined}>
         {#if applied.query}<h2 class="sx-label">Chats</h2>{/if}
         <!-- Moving to a result keeps the list where it is while more arrive. -->
@@ -267,7 +309,8 @@ function step(event: KeyboardEvent): void {
               href={chatHref(hit.chat.id, hit.chat.machine, hit.messageId)}
               query={applied.query}
               snippet={applied.query ? hit.before : ""}
-              decisions={decided.get(hit.chat.id) ?? 0}
+              decisions={applied.query ? 0 : (decided.get(hit.chat.id) ?? 0)}
+              saved={saved.data?.get(chatKey(hit.chat.machine, hit.chat.id)) ?? []}
               parentTitle={parentTitle(hit.chat)}
               selected={split && index === selected}
               onselect={() => (selected = index)}

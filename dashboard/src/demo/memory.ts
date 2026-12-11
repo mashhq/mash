@@ -72,8 +72,25 @@ export function record(entry: Entry, now: number): Answer<"/api/record"> {
     agent: agentOf(entry),
   };
 }
+/** Where a ranked search found its words in a memory, strongest first. */
+function matched(entry: Entry, wanted: readonly string[]): ("statement" | "rationale" | "quote")[] {
+  const holds = (text: string) => wanted.some((term) => text.toLowerCase().includes(term));
+  return [
+    ...(holds(entry.statement) ? (["statement"] as const) : []),
+    ...(holds(entry.rationale) ? (["rationale"] as const) : []),
+    ...(holds(entry.source.quote) ? (["quote"] as const) : []),
+  ];
+}
 export function recordList(params: URLSearchParams, now: number): Answer<"/api/records"> {
   const wanted = terms(params.get("q") ?? "");
+  // Ranked, the words may be anywhere in the memory, its quote included, and
+  // the best field decides the order; otherwise newest first, as saved.
+  const ranked = params.get("ranked") === "true" && wanted.length > 0;
+  const chats = (params.get("chats") ?? "").split(",").filter(Boolean);
+  const text = (entry: Entry) =>
+    `${entry.statement} ${entry.rationale}${ranked ? ` ${entry.source.quote}` : ""}`.toLowerCase();
+  const weight = (entry: Entry) =>
+    ["statement", "rationale", "quote"].indexOf(matched(entry, wanted)[0] ?? "");
   const kind = params.get("kind");
   const review = params.get("review");
   const chat = params.get("chat");
@@ -92,12 +109,15 @@ export function recordList(params: URLSearchParams, now: number): Answer<"/api/r
           (!kind || entry.kind === kind) &&
           (!review || entry.review === review) &&
           (!chat || entry.source.chat === chat) &&
+          (!chats.length || chats.includes(entry.source.chat)) &&
           (!state || current.includes(state)) &&
-          wanted.every((term) =>
-            `${entry.statement} ${entry.rationale}`.toLowerCase().includes(term),
-          ),
+          wanted.every((term) => text(entry).includes(term)),
       )
-      .map((entry) => record(entry, now)),
+      .sort((a, b) => (ranked ? weight(a) - weight(b) : 0))
+      .map((entry) => ({
+        ...record(entry, now),
+        ...(ranked ? { matched: matched(entry, wanted) } : {}),
+      })),
     next_offset: null,
   };
 }

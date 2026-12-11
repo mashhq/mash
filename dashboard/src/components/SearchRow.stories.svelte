@@ -2,7 +2,7 @@
 import { defineMeta } from "@storybook/addon-svelte-csf";
 import Case from "../stories/Case.svelte";
 import Cases from "../stories/Cases.svelte";
-import { chat, subagentChat } from "../stories/fixtures";
+import { chat, recordOf, subagentChat } from "../stories/fixtures";
 import SearchRow from "./SearchRow.svelte";
 
 const found = chat("sign-in-tokens");
@@ -23,6 +23,8 @@ const { Story } = defineMeta({
     <Case label="found by its words"><SearchRow chat={found} href="#/chat/sign-in-tokens" query="tokens" snippet={passage} /></Case>
     <Case label="current" note="the row the preview shows"><SearchRow chat={found} href="#/chat/sign-in-tokens" query="tokens" snippet={passage} selected /></Case>
     <Case label="with decisions"><SearchRow chat={found} href="#/chat/sign-in-tokens" query="tokens" snippet={passage} decisions={2} /></Case>
+    <Case label="saved as a memory" note="each chip opens its memory"><SearchRow chat={found} href="#/chat/sign-in-tokens" query="tokens" snippet={passage} saved={[recordOf("decision")]} /></Case>
+    <Case label="saved as several" note="two are named"><SearchRow chat={found} href="#/chat/sign-in-tokens" query="tokens" snippet={passage} saved={[recordOf("decision"), recordOf("preference"), recordOf("decision")]} /></Case>
     <Case label="a subagent"><SearchRow chat={subagentChat} href="#/chat/{subagentChat.id}" query="release" snippet="Checked the release notes against the merged pull requests." parentTitle="Ship the 0.2.0 release" /></Case>
     <Case label="no passage" note="listed, not searched"><SearchRow chat={found} href="#/chat/sign-in-tokens" /></Case>
   </Cases>

@@ -51,6 +51,8 @@ export interface Revision {
   evidenceCurrent: boolean;
   confirmations: number;
 }
+/** A part of a memory a ranked search read: its words were found there. */
+export type Field = "statement" | "rationale" | "quote";
 export interface NativeRecord {
   id: string;
   owner: string;
@@ -72,6 +74,8 @@ export interface NativeRecord {
   validUntil: number | null;
   /** The agent whose chat first supports it. */
   agent: Wire["Provider"] | null;
+  /** In a ranked search: where the query's words were found. */
+  matched?: readonly Field[];
 }
 export function timingLabel(revision: Revision, now: number): string | null {
   if (revision.effectiveAt !== null && revision.effectiveAt > now) return "Not yet effective";
@@ -135,6 +139,7 @@ export function parseRecord(row: Wire["Record"]): NativeRecord {
     validFrom: row.valid_from ?? null,
     validUntil: row.valid_until ?? null,
     agent: row.agent ?? null,
+    ...(row.matched?.length ? { matched: row.matched } : {}),
     links: row.links.map((link) => ({
       sourceId: link.source_id,
       targetId: link.target_id,
@@ -217,6 +222,12 @@ export function scopeLabel(value: Scope): string {
     case "chat":
       return `Chat ${value.id}`;
   }
+}
+
+/** "a decision", "an observation": a kind of memory with its article. */
+export function kindWithArticle(kind: string): string {
+  const word = label(kind).toLowerCase();
+  return `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
 }
 
 /** How settled a revision is, in the words lists and pages show. */

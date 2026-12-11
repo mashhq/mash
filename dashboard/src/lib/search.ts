@@ -31,6 +31,14 @@ export function parseIntent(value: string | null): SearchIntent {
   return searchIntents.find((intent) => intent.value === value)?.value ?? "default";
 }
 
+/** What a query's results show: chats and saved memory, or one of them. */
+export const shows = [
+  { value: "all", label: "All" },
+  { value: "chats", label: "Chats" },
+  { value: "memory", label: "Memory" },
+] as const;
+type Show = (typeof shows)[number]["value"];
+
 /**
  * A search as the address bar states it. Results are read from this, so the
  * controls on the page stay drafts until they are applied.
@@ -52,6 +60,8 @@ export interface Applied {
   readonly subagents: "folded" | "shown";
   /** Whether a query's results include matches in subagent chats. */
   readonly subagentHits: "included" | "hidden";
+  /** Which of a query's results are shown; it never changes what was searched. */
+  readonly show: Show;
 }
 
 export const subagentViews = [
@@ -85,6 +95,7 @@ export function parseApplied(params: string): Applied {
     offset: Number.isSafeInteger(offset) && offset > 0 ? offset : 0,
     subagents: values.get("subagents") === "shown" ? "shown" : "folded",
     subagentHits: values.get("subagent_hits") === "included" ? "included" : "hidden",
+    show: (query && shows.find((show) => show.value === values.get("show"))?.value) || "all",
   };
 }
 
@@ -104,6 +115,7 @@ export function appliedHref(applied: Applied, base = "#/search"): string {
   if (applied.offset) params.set("offset", String(applied.offset));
   if (applied.subagents === "shown") params.set("subagents", "shown");
   if (applied.query && applied.subagentHits === "included") params.set("subagent_hits", "included");
+  if (applied.query && applied.show !== "all") params.set("show", applied.show);
   return params.size ? `${base}?${params}` : base;
 }
 
@@ -118,5 +130,18 @@ export function filtersOf(applied: Applied): SearchFilters {
 
 /** Whether two searches would return the same results, ignoring the page. */
 export function sameSearch(a: Applied, b: Applied): boolean {
-  return appliedHref({ ...a, offset: 0 }) === appliedHref({ ...b, offset: 0 });
+  return searchedHref(a) === searchedHref(b);
+}
+
+/** A search's address without its page or which results are shown: what was
+ * asked. Results are kept under it, so changing either rereads nothing. */
+function searchedHref(applied: Applied): string {
+  return appliedHref({ ...applied, offset: 0, show: "all" });
+}
+
+/** The parameters of a query's page of chats, whichever results are shown. */
+export function chatsParams(params: string): string {
+  const values = new URLSearchParams(params);
+  values.delete("show");
+  return values.toString();
 }
