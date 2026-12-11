@@ -298,10 +298,29 @@ test("qualification keeps excluded evidence and a source-safe comparison", async
   await expect(page.getByRole("dialog")).toContainText("min_chats");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.keyboard.press("Escape");
+  // A history change rereads the preview and the saved views. Both answers
+  // must be in before the routes go: unrouteAll stops intercepting as soon as
+  // the first of two answering handlers returns, which sends the other request
+  // to the network and fails its fulfil.
+  const reread = Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/insights/analysis") &&
+        (response.request().postDataJSON() as { request?: { action?: string } }).request?.action ===
+          "preview",
+    ),
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/insights/reports") &&
+        (response.request().postDataJSON() as { action?: string }).action === "list",
+    ),
+  ]);
   await page.evaluate(() => Reflect.get(window, "themeHistoryChanged")());
   await expect(
     page.getByRole("button", { name: "Details and comparison", exact: true }),
   ).toHaveCount(0);
+  await reread;
+  await expect(page.getByRole("button", { name: "See themes", exact: true })).toBeEnabled();
   await page.unrouteAll({ behavior: "wait" });
 });
 
