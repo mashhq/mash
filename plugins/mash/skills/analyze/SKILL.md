@@ -11,7 +11,8 @@ for structured queries and `inspect_analytics_query` to validate a request and
 see its generated SQL and bound parameters. Hosts may prefix tool names.
 Read live tool help before composing a request. The [worked queries](references/queries.md)
 cover prompt share, agent–machine rankings, model usage, response length,
-session distributions, slow tools and filtered custom aggregates.
+session distributions, slow tools, filtered custom aggregates and saved
+memory: which agents save it, what changed each week and what needs review.
 
 Turn the question into a measure, grouping, period and machine selection.
 Use the requested time zone and make date bounds explicit. Choose a reasonable
@@ -33,7 +34,10 @@ catalogue and retain the corrected request with the result.
 For SQL outside the builder's vocabulary, use `describe_analytics` followed by
 `query_analytics` over its versioned logical views. Bind values through parameters.
 Join identities using both `source_id` and the relevant chat, message, turn or
-record ID. Keep the SQL and parameters for reproduction.
+record ID. Keep the SQL and parameters for reproduction. Saved memory is in
+`memory_records` (every record, whatever its state), `memory_events` (each
+change) and `memory_links`; `memories` holds only records whose evidence still
+matches.
 
 Read `result.truncated`, warnings and provenance on builder responses. Read the
 same fields at the top level for SQL responses. Increase a bounded

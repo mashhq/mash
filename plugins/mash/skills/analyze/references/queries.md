@@ -202,6 +202,47 @@ percentiles require more computation than counts or means.
 }
 ```
 
+## Which agents save memory, and how much of it is still in use?
+
+Saved memory is in SQL views, not builder measures: pass the SQL to
+`query_analytics`. `agent` comes from the chat each record was saved in, not
+from the name the agent signed it with. A record is in use while it is
+established, accepted or active, and its quoted evidence still matches.
+
+```sql
+SELECT agent, count(*) AS saved,
+       sum(CASE WHEN review = 'established' AND state IN ('accepted', 'active')
+                 AND evidence_current THEN 1 ELSE 0 END) AS in_use
+FROM memory_records GROUP BY agent ORDER BY saved DESC
+```
+
+## What changed in saved memory each week?
+
+`memory_events` has one row per save, revision, acceptance, supersession,
+withdrawal, confirmation and link. Links made before schema 28 have no time
+and fall outside any period.
+
+```sql
+SELECT date_trunc('week', occurred_at) AS week, event, count(*) AS changes
+FROM memory_events
+WHERE occurred_at >= '2026-11-01T00:00:00Z' AND occurred_at < '2026-12-01T00:00:00Z'
+GROUP BY week, event ORDER BY week, event
+```
+
+## Which saved memories need review?
+
+Records still in force whose evidence changed, or that an active
+contradiction links to another. Read each with `get_record` before proposing a
+change, and leave the change to the person.
+
+```sql
+SELECT id, kind, body, agent, machine, evidence_current, conflicted
+FROM memory_records
+WHERE review = 'established' AND state IN ('accepted', 'active')
+  AND (NOT evidence_current OR conflicted)
+ORDER BY recorded_at DESC LIMIT 50
+```
+
 ## Before answering
 
 - State the period, time zone, machines, selection and measurement units.
