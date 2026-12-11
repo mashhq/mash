@@ -226,17 +226,29 @@ class MashError(Exception):
         self.code = code
 
 
-def run(command: list[str], timeout: float) -> subprocess.CompletedProcess[bytes]:
+def run(
+    command: list[str], timeout: float, client: str | None = None
+) -> subprocess.CompletedProcess[bytes]:
     if timeout <= 0:
         raise TimeoutError("deadline exceeded")
+    # A hook names itself, so Mash's usage logs tell its reads from a person's.
+    env = None if client is None else {**os.environ, "MASH_CLIENT": client}
     return subprocess.run(
-        command, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout
+        command,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=timeout,
+        env=env,
     )
 
 
-def run_mash(binary: str, arguments: list[str], timeout: float) -> dict[str, Any]:
-    """Mash's JSON output; raises on failure, timeout or a non-object result."""
-    result = run([binary, *arguments], timeout)
+def run_mash(
+    binary: str, arguments: list[str], timeout: float, client: str | None = None
+) -> dict[str, Any]:
+    """Mash's JSON output; raises on failure, timeout or a non-object result.
+
+    `client` names the hook running Mash, such as `mash-file-hook`."""
+    result = run([binary, *arguments], timeout, client)
     try:
         value = json.loads(result.stdout or b"null")
     except ValueError:

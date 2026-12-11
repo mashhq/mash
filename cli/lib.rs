@@ -124,6 +124,7 @@ where
     // A person at a terminal reads text; `--json`, a pipe or a script gets JSON.
     let terminal = terminal && !cli::asks_for_json(&arguments);
     let recording = cli::usage::start(&arguments);
+    usage::name_caller(usage::Surface::Cli, None);
     let trace = usage::Trace::default();
     let result = trace.sync_scope(|| cli::run(arguments.clone()));
     let mut counted = Counted {

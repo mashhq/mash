@@ -85,7 +85,9 @@ def scan(
     offset, prefix = 0, common.path_key(toplevel) + "/"
     for _ in range(PAGES):
         arguments = f"list-chats --local --limit {PAGE} --offset {offset}".split()
-        page = common.run_mash(binary, arguments, end - time.monotonic())
+        page = common.run_mash(
+            binary, arguments, end - time.monotonic(), "mash-session-hook"
+        )
         chats = [chat for row in page["chats"] if (chat := parse_chat(row))]
         for chat in chats:
             mine = repository and chat.repository == repository
