@@ -54,7 +54,10 @@ fn mcp(tool: &str, text: &str) -> Result<(), String> {
             input.input.validate().map_err(|error| error.error.message)
         }
         "view" => arguments::<View>(text).map(|_| ()),
-        "list_records" => arguments::<crate::records::List>(text).map(|_| ()),
+        "list_records" => arguments::<ListRecords>(text)?
+            .operation()
+            .map(|_| ())
+            .map_err(|error| error.error.message),
         "get_record" => arguments::<crate::records::Get>(text).map(|_| ()),
         "recall_records" => arguments::<crate::records::recall::Request>(text).map(|_| ()),
         "get_record_capture" => arguments::<crate::records::capture::Request>(text).map(|_| ()),

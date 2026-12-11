@@ -14,18 +14,34 @@ each one. Hosts may prefix the tool names.
 
 1. Call `help` with `tool: "record"` and `topic: "records"` for the current
    arguments and rules; live help is authoritative.
-2. In this project's scope, and then personal scope:
-   - candidates: `list_records` with `review: "candidate"` and
-     `include_inactive`
-   - stale and conflicting records: `recall_records` with `include_review`;
-     for a conflict, `get_record` links give the other record
-   `recall_records` returns only a few records by default and stops
-   scanning after a bound: raise `limit`, and when the result says
-   `truncated` or `scan_limited`, say there are at least that many, not a
-   firm count.
-3. Say how many there are of each. If there are many, start with this
-   project's candidates and offer the rest afterwards. If there are none,
-   say memory needs no attention and stop.
+2. Call `list_records` with `needs_review: true` and no other filter. It
+   reads the queue the dashboard shows as "Needs you", across every machine
+   in the group. Each item has a `reason`, the records it concerns and
+   `since`; `total` counts items beyond those returned:
+   - `conflict`: two established records in one scope linked as
+     contradicting; the item holds both
+   - `unconfirmed`: a candidate nobody has confirmed
+   - `source_changed`: the message the record quotes changed or is gone
+   - `unasked_90_days`: established, but no agent asked for it in 90 days
+     and the person has not confirmed it since
+   - `may_conflict`: two records that may say different things
+3. When the person's message names record IDs (the dashboard's "Review with
+   my agent" copies `/mash:review-memory ID ...` with the reason in
+   brackets), review those items first and offer the rest afterwards. An ID
+   that is no longer in the queue was already settled: say so.
+4. Say how many there are of each reason. If there are many, start with
+   the conflicts and this project's candidates and offer the rest
+   afterwards. If there are none, say memory needs no attention and stop.
+
+Only if `list_records` refuses `needs_review` (an older Mash): in this
+project's scope and then personal scope, list candidates with `review:
+"candidate"` and `include_inactive`, and stale and conflicting records with
+`recall_records` and `include_review`.
+
+A record can be changed only on the machine that saved it. Each record
+names that machine as `node_id`. When it is not this machine, show the
+record, do not try to change it, and tell the person which machine to run
+`/mash:review-memory` on.
 
 ## Go through them
 
@@ -56,6 +72,9 @@ Ask what to do with each, and act only on the person's answer:
   evidence that still matches, or withdraw it. Do not keep it on trust.
 - **A conflict:** ask which of the two holds, then supersede or withdraw
   the other. Never pick the winner yourself.
+- **Not asked for in 90 days:** ask whether it still holds. If it does,
+  `confirm` it with the person's answer as new evidence; if not, withdraw
+  it.
 - **Skip:** leave it as it is.
 
 Pass the `expected` id and revision you just read and a new `operation_id`

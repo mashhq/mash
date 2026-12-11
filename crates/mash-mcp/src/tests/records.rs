@@ -135,6 +135,10 @@ fn assert_compact_list(compact: &rmcp::model::CallToolResult) {
 }
 
 #[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one session shows every record read and write beside the writer gate"
+)]
 async fn native_records_sdk_mutations_reads_and_writer_admission_need_no_models() {
     let root = tempfile::tempdir().unwrap();
     let (backend, paths) = super::workflows::decision_history(root.path()).await;
@@ -174,6 +178,20 @@ async fn native_records_sdk_mutations_reads_and_writer_admission_need_no_models(
     let retry = call("record", request).await.unwrap();
     assert_eq!(retry.structured_content.as_ref(), Some(&receipt));
     assert_compact_list(&call("list_records", json!({})).await.unwrap());
+    // An established record with its source intact needs nobody; the queue
+    // is the whole group's, so it takes no filter.
+    let queue = call("list_records", json!({"needs_review":true}))
+        .await
+        .unwrap();
+    assert_ne!(queue.is_error, Some(true), "{queue:?}");
+    let queue = queue.structured_content.unwrap();
+    assert_eq!((&queue["total"], &queue["items"]), (&json!(0), &json!([])));
+    assert!(queue["queue_revision"].is_string());
+    let filtered = call(
+        "list_records",
+        json!({"needs_review":true,"kind":"decision"}),
+    );
+    assert_eq!(filtered.await.unwrap().is_error, Some(true));
     let listed = call("list_records", json!({"detail":"extended"}))
         .await
         .unwrap();
