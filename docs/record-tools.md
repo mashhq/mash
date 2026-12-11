@@ -110,7 +110,7 @@ not yet in effect are left out of the default list.
 
 **Review** is `candidate` (the default) or `established`. Keep uncertain
 interpretations as candidates. An established decision, preference or note
-requires an `endorsement` citation of a user message. A note is saved only when
+requires an `endorsement` citation of a message the person typed. A note is saved only when
 the person asks for one, so it must be `established`. A decision with
 `"decided_by": "agent"` instead requires a citation of the
 agent's own message, and cannot revise or supersede a decision made by the
@@ -122,8 +122,11 @@ identity.
 - `context` (the default): surrounding material, such as the proposal a short
   approval answers. Cite the proposal as `context` and the approval as
   `endorsement`.
-- `endorsement`: the person visibly said it. User-role messages sometimes
-  contain automated reports; do not cite those as endorsements.
+- `endorsement`: the person visibly said it. Hook output, task notifications,
+  other agents' messages, programs and scheduled prompts also appear on the
+  person's side of a chat. Mash knows which messages those are, and a quote
+  from one supports a record only as context: it cannot make the record
+  established.
 - `report`: a source's attributed factual claim. It does not assert the
   person's approval.
 
@@ -134,8 +137,13 @@ ID. Mash cites the latest message in that session containing the quote:
 {"session_id": "THE_AGENTS_SESSION_ID", "quote": "Yes, let's use Qdrant.", "purpose": "endorsement"}
 ```
 
-Record writes reject text containing private spans, and normal output applies
-your configured credential masking.
+Record writes reject text containing private spans. They also reject a
+statement, rationale, `recorded_by` or detail that contains a credential Mash
+recognizes, or a chat-template token such as `<|im_start|>`, `[INST]`, `</s>`,
+`<system>` or a `Human:` or `Assistant:` label at the start of a line: describe
+the credential without its value. Quotes are not checked, because they must
+match the message exactly; normal output applies your configured credential
+masking to them.
 
 ### Check for duplicates
 

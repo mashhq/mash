@@ -167,6 +167,7 @@ async fn verified(
 ) -> Result<Vec<records::Evidence>, AppError> {
     super::validate_scope(scope)?;
     body.validate()?;
+    body.check_text()?;
     let sources = evidence::verify(
         connection,
         identity,

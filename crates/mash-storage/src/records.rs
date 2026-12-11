@@ -6,6 +6,7 @@ use crate::AppError;
 pub mod capture;
 mod details;
 pub mod extraction;
+mod hygiene;
 pub mod matches;
 pub mod recall;
 pub mod transfer;
