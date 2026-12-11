@@ -216,7 +216,9 @@ test("on a phone the circle tucks while it rests over a control, and only then",
 test("on a wide screen the circle stays where it is over a control", async ({ page }) => {
   await midChat(page, 1440, 900);
   await buttonUnderCircle(page);
-  await page.waitForTimeout(300);
+  // The check has run on the button's place, so the circle has had its chance to tuck.
+  await expect(page.locator("html")).toHaveAttribute("data-covering", "");
+  await expect(page.locator("html")).toHaveAttribute("data-covering-checked", "");
   await expect(page.locator("#mashy-fab")).toHaveCSS("pointer-events", "auto");
   await expect(page.locator("#mashy-fab")).toHaveCSS("opacity", "1");
 });

@@ -6,6 +6,7 @@
 // the clock is fixed (the demo dates its history from the browser's clock),
 // motion and the caret are off, fonts and images have arrived, and what is
 // not the dashboard's own is hidden (still.css) or masked.
+import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { seedChartLayout } from "./chartLayout";
 
@@ -187,18 +188,31 @@ function variable(page: Page): Locator[] {
   return [page.getByText(/^(build|contract) [0-9a-f]{6,}$/)];
 }
 
+/** The picture's stylesheet (still.css), which takes the demo's banner out and moves the page up. */
+const still = fileURLToPath(new URL("./still.css", import.meta.url));
+
 /**
  * Waits for what arrives after the page: its fonts, its pictures and its late
  * requests, and for the end of any scroll it made, which tucks Mashy's circle
- * away on a phone until the page rests.
+ * away on a phone until the page rests. On a phone the circle also tucks
+ * while it rests over a control, which depends on where the page's parts
+ * finally lie: the picture's own stylesheet is applied first, so the page is
+ * laid out as it will be pictured, and the circle's check is waited for.
  */
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState("networkidle");
+  await page.addStyleTag({ path: still });
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));
+    // Two frames: a change of layout has been seen by then, and its check is due.
+    for (const _ of [1, 2]) await new Promise((done) => requestAnimationFrame(done));
   });
-  await page.waitForFunction(() => document.documentElement.dataset.scrolling === undefined);
+  await page.waitForFunction(() => {
+    const root = document.documentElement.dataset;
+    const circle = document.getElementById("mashy-fab");
+    return root.scrolling === undefined && (!circle || root.coveringChecked !== undefined);
+  });
 }
 
 for (const shot of shots) {
