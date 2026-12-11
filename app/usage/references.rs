@@ -87,7 +87,8 @@ fn identify(fields: &Map<String, Value>) -> Option<Reference> {
 }
 
 /// A record's kind, from its current revision when the response lists
-/// revisions, or from the record itself when it is flat.
+/// revisions, or from the record itself, or its body as recall returns it,
+/// when it is flat.
 fn record_kind(fields: &Map<String, Value>) -> Option<String> {
     let current = fields.get("current_revision").and_then(Value::as_i64);
     let revisions = fields.get("revisions").and_then(Value::as_array);
@@ -100,8 +101,12 @@ fn record_kind(fields: &Map<String, Value>) -> Option<String> {
     let from_revision = revision
         .and_then(|revision| revision.pointer("/body/details/kind"))
         .and_then(Value::as_str);
+    let from_body = fields
+        .get("body")
+        .and_then(|body| body.pointer("/details/kind"));
     from_revision
         .or_else(|| text(fields, "kind"))
+        .or_else(|| from_body.and_then(Value::as_str))
         .map(str::to_owned)
 }
 
@@ -129,6 +134,22 @@ mod tests {
                 .iter()
                 .all(|reference| reference.kind == "record")
         );
+    }
+
+    #[test]
+    fn recalled_records_name_the_machine_that_saved_them() {
+        // Group recall returns one record ID from two machines; both count.
+        let item = |node: &str| {
+            serde_json::json!({"id": "record/o/1", "node_id": node, "also_on": ["desktop"],
+                "body": {"details": {"kind": "note"}, "statement": "s"}})
+        };
+        let response = serde_json::json!({"records": [item("laptop"), item("server")],
+            "local_node": "desktop"});
+        let (references, total) = extract(&response);
+        assert_eq!(total, 2);
+        let nodes = references.iter().map(|reference| reference.node.as_deref());
+        assert_eq!(nodes.collect::<Vec<_>>(), [Some("laptop"), Some("server")]);
+        assert_eq!(references[0].record_kind.as_deref(), Some("note"));
     }
 
     #[test]
