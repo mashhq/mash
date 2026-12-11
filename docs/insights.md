@@ -423,7 +423,9 @@ is read-only and has time, memory and output limits.
 
 **Save report** keeps the query, parameters, chart settings, collection and
 refresh preference. Fixed periods retain their calendar dates. Rolling periods
-move with the current date in the chosen time zone. Period-aware SQL uses
+move with the current date in the chosen time zone, which starts as the home
+time zone Your month uses; saved Themes and project timelines use it too.
+Period-aware SQL uses
 `$from` for the inclusive start and `$to` for the exclusive end.
 
 Report files store definitions. Results are recomputed when you refresh or open

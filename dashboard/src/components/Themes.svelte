@@ -11,6 +11,7 @@ import { onDestroy } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
 import * as Dialog from "$lib/components/ui/dialog";
 import * as Select from "$lib/components/ui/select";
+import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { onChange } from "../lib/live";
 import { stableRead } from "../lib/queries";
 import {
@@ -74,6 +75,8 @@ let scopeOpen = $state(false);
 let oneChat = $state(false);
 let saving = $state(false);
 let saveName = $state("");
+// Saved views count their days in the home time zone, as Your month does.
+const homeZone = createQuery(() => homeTimeZoneOptions);
 let savePeriod = $state("fixed");
 let days = $state(30);
 let busy = $state(false);
@@ -297,7 +300,7 @@ async function save(): Promise<void> {
           sql: null,
           parameters: {},
           period: savePeriod === "rolling" ? { mode: "rolling", days } : null,
-          time_zone: "UTC",
+          time_zone: homeZone.data ?? "UTC",
           chart: null,
           show_legend: true,
           refresh: "manual",

@@ -1,9 +1,11 @@
 <script lang="ts">
+import { createQuery } from "@tanstack/svelte-query";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
 import * as Dialog from "$lib/components/ui/dialog";
 import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
+import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { reportAction, type SavedReport } from "../lib/insightReports";
 import type { InsightQuery } from "../lib/insights";
 
@@ -25,6 +27,13 @@ let days = $state(30);
 let start = $state("");
 let end = $state("");
 let zone = $state("UTC");
+// A new report counts its dates in the home time zone, as Your month does,
+// until the reader names another.
+const home = createQuery(() => homeTimeZoneOptions);
+let zoneChosen = false;
+$effect(() => {
+  if (!existing && !zoneChosen && home.data) zone = home.data;
+});
 let busy = $state(false);
 let showLegend = $state(true);
 let refreshOnOpen = $state(false);
@@ -35,7 +44,7 @@ $effect(() => {
   initialized = true;
   name = existing?.definition.name ?? query.chart?.title ?? "My analysis";
   collection = existing?.definition.collection ?? "My reports";
-  zone = existing?.definition.time_zone ?? "UTC";
+  zone = existing?.definition.time_zone ?? home.data ?? "UTC";
   showLegend = existing?.definition.show_legend ?? true;
   refreshOnOpen = existing?.definition.refresh === "on_open";
   const period = existing?.definition.period;
@@ -102,7 +111,7 @@ async function save(): Promise<void> {
       <div class="period"><span>Date range</span><ToggleGroup.Root type="single" value={mode} onValueChange={(value) => { if (value) mode = value; }} aria-label="Report date range"><ToggleGroup.Item value="parameters">As queried</ToggleGroup.Item><ToggleGroup.Item value="fixed">Fixed</ToggleGroup.Item><ToggleGroup.Item value="rolling">Rolling</ToggleGroup.Item></ToggleGroup.Root></div>
       {#if mode === "rolling"}<label>Last days<input type="number" min="1" max="36500" bind:value={days} required /></label>{/if}
       {#if mode === "fixed"}<div class="dates"><label>From<input type="date" bind:value={start} required /></label><label>Before<input type="date" bind:value={end} required /></label></div>{/if}
-      {#if mode !== "parameters"}<label>Time zone<input bind:value={zone} required placeholder="Europe/Berlin" /></label><p>The date range supplies the query’s $from and $to parameters. The end is exclusive.</p>{/if}
+      {#if mode !== "parameters"}<label>Time zone<input bind:value={zone} oninput={() => (zoneChosen = true)} required placeholder="Europe/Berlin" /></label><p>The date range supplies the query’s $from and $to parameters. The end is exclusive.</p>{/if}
       <label class="option"><span>Show chart legend</span><Switch bind:checked={showLegend} /></label>
       <label class="option"><span>Refresh when opening</span><Switch bind:checked={refreshOnOpen} /></label>
       <p>Source changes clear displayed results. You can refresh a report at any time.</p>

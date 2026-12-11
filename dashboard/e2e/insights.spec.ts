@@ -232,6 +232,10 @@ test("Vega-Lite six renders without eval and keeps SVG evidence identities on ph
 
 test("shows a chart, traces evidence and saves an inspectable rolling report", async ({ page }) => {
   await fixture(page);
+  // A new report counts its days in the home time zone.
+  await page.route("**/api/insights/time-zone*", (route) =>
+    route.fulfill({ json: { time_zone: "Asia/Tokyo", source: "configured" } }),
+  );
   await page.goto("/#/insights?tab=overview");
   await expect(page.getByRole("img", { name: "Conversations by week" })).toBeVisible();
   await expect(page.getByText(/Mashlytics|Powered by/i)).toHaveCount(0);
@@ -247,12 +251,15 @@ test("shows a chart, traces evidence and saves an inspectable rolling report", a
   await page.getByLabel("Name", { exact: true }).fill("Weekly review");
   await page.getByRole("radio", { name: "Rolling", exact: true }).click();
   await page.getByLabel("Last days").fill("14");
+  await expect(page.getByLabel("Time zone")).toHaveValue("Asia/Tokyo");
   const saved = page.waitForRequest(
     (request) =>
       request.url().includes("/api/insights/reports") && request.postDataJSON().action === "save",
   );
   await page.getByRole("dialog").getByRole("button", { name: "Save report", exact: true }).click();
-  expect((await saved).postDataJSON().definition.period).toEqual({ mode: "rolling", days: 14 });
+  const definition = (await saved).postDataJSON().definition;
+  expect(definition.period).toEqual({ mode: "rolling", days: 14 });
+  expect(definition.time_zone).toBe("Asia/Tokyo");
   await expect(page.getByRole("status")).toContainText("Saved Weekly review");
 });
 
