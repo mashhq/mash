@@ -1,6 +1,7 @@
 // When a memory held: the span its pages show, and the days the memory list
 // can look back to. Dates are read in the home time zone, so every device
 // names the same day.
+import { dayOf, zoneMidnight } from "./zoneDays";
 
 function day(ms: number, zone: string | undefined, year: boolean): string {
   return new Date(ms).toLocaleDateString(undefined, {
@@ -11,27 +12,9 @@ function day(ms: number, zone: string | undefined, year: boolean): string {
   });
 }
 
-/** The zone's calendar and clock at `ms`, as the UTC time that reads the same. */
-function wall(ms: number, zone: string | undefined): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: zone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-    second: "numeric",
-  }).formatToParts(ms);
-  const part = (type: string) => Number(parts.find((entry) => entry.type === type)?.value);
-  return Date.UTC(
-    part("year"),
-    part("month") - 1,
-    part("day"),
-    part("hour"),
-    part("minute"),
-    part("second"),
-  );
+/** The home time zone, or the browser's when the dashboard cannot name it. */
+function zoneOr(zone: string | undefined): string {
+  return zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 /** A date with its year, such as "Oct 31, 2026". */
@@ -51,7 +34,7 @@ export function spanLabel(
   now: number,
   zone?: string,
 ): string | null {
-  const year = (ms: number) => new Date(wall(ms, zone)).getUTCFullYear();
+  const year = (ms: number) => dayOf(ms, zoneOr(zone)).slice(0, 4);
   if (until === null) {
     if (from === null) return null;
     return `${from > now ? "From" : "Since"} ${day(from, zone, year(from) !== year(now))}`;
@@ -65,15 +48,11 @@ export function spanLabel(
  * first: the days "as it stood on" offers.
  */
 export function monthEnds(now: number, count: number, zone?: string): number[] {
-  const local = new Date(wall(now, zone));
-  const ends: number[] = [];
-  for (let back = 0; back < count; back += 1) {
-    // Midnight on the first of the month, as that zone's clock reads it.
-    const first = Date.UTC(local.getUTCFullYear(), local.getUTCMonth() - back, 1);
-    let at = first - (wall(first, zone) - first);
-    // Across a clock change the first guess is an hour out.
-    at -= wall(at, zone) - first;
-    ends.push(at - 1);
-  }
-  return ends;
+  const home = zoneOr(zone);
+  const [year = 1970, month = 1] = dayOf(now, home).split("-").map(Number);
+  // The first of a month begins a millisecond after the month before ends.
+  return Array.from(
+    { length: count },
+    (_, back) => zoneMidnight(year, month - 1 - back, 1, home) - 1,
+  );
 }
