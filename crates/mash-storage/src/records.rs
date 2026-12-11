@@ -13,6 +13,7 @@ pub mod matches;
 pub mod queue;
 mod reads;
 pub mod recall;
+pub mod review;
 pub mod transfer;
 
 pub use details::{DecidedBy, DecisionState, Details, NoteState, PreferenceState};
@@ -189,6 +190,20 @@ pub enum Change {
     Forget {
         expected: Expected,
     },
+    /// The person's decision about a record on any machine in the group. It
+    /// is stored beside the record and never changes what its owner wrote.
+    Review {
+        expected: Expected,
+        /// The machine that holds the record, when it is not this one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        node_id: Option<String>,
+        decision: review::Action,
+        /// For `holds` and `both_hold`: the other record of the pair.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<Expected>,
+        /// The person's own message deciding it.
+        evidence: Vec<Citation>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -275,6 +290,10 @@ pub struct Record {
     /// the installed embedding model. The service never fills it in.
     #[serde(default, skip_serializing_if = "TopicIcon::unset")]
     pub icon: Option<TopicIcon>,
+    /// The person's reviews of the current revision. `keep` and `withdraw`
+    /// are already applied to how that revision reads here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reviews: Vec<review::Applied>,
 }
 
 impl Change {
@@ -283,7 +302,8 @@ impl Change {
             Self::Create { evidence, .. }
             | Self::Revise { evidence, .. }
             | Self::Supersede { evidence, .. }
-            | Self::Confirm { evidence, .. } => Some(evidence),
+            | Self::Confirm { evidence, .. }
+            | Self::Review { evidence, .. } => Some(evidence),
             Self::Link { .. } | Self::Forget { .. } => None,
         }
     }
@@ -294,7 +314,8 @@ impl Change {
             Self::Create { evidence, .. }
             | Self::Revise { evidence, .. }
             | Self::Supersede { evidence, .. }
-            | Self::Confirm { evidence, .. } => evidence
+            | Self::Confirm { evidence, .. }
+            | Self::Review { evidence, .. } => evidence
                 .iter()
                 .any(|citation| citation.session_id.is_some()),
             Self::Link { .. } | Self::Forget { .. } => false,

@@ -215,6 +215,14 @@ of a supersession or a link's target. `memory_links` lists supersedes, supports
 and contradicts links; `linked_at` is null for support and contradiction links
 made before schema 28. A selection keeps the records saved in its chats.
 
+`memory_reviews` has one row per review of a live record: `action` (`keep`,
+`withdraw`, `holds`, `both_hold`, `still_holds`), `via` (`dashboard` or
+`agent`), `reviewer_machine`, `related_id` for the other record of a pair, and
+`applies`, true while the reviewed revision is the record's current one.
+`memory_records.state` and `review` are what the owner wrote;
+`effective_state` and `effective_review` apply the reviews of the current
+revision, and `review_action` and `reviewed_at` are the latest of them.
+
 `memory_reads` has one row per answered read and live record it named: a
 recall, a list or a lookup, from the usage log and so only as far back as the
 log is kept. Join `memory_records` on `(source_id, record_id) = (source_id,

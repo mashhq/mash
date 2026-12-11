@@ -37,6 +37,21 @@ pub enum Row {
         message_id: String,
         confirmed_at: i64,
     },
+    /// The person's review of one revision. `reviewer` is the machine that
+    /// wrote it, absent when that is the archived machine itself.
+    Review {
+        id: String,
+        revision: i64,
+        action: super::review::Action,
+        related_id: Option<String>,
+        related_revision: Option<i64>,
+        reviewed_at: i64,
+        reviewer: Option<String>,
+        via: super::review::Via,
+        evidence_chat: Option<String>,
+        evidence_message: Option<String>,
+        operation_id: String,
+    },
     Operation {
         id: String,
         digest: String,

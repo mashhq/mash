@@ -730,6 +730,16 @@ holds the record, and hide reads of forgotten records and reads made from a
 tombstoned chat without waiting for the log's own pruning. A read does not
 bump `record_revision`: a saved report over these views is a snapshot of a
 log that ages out, and its provenance does not change when more reads arrive.
+
+Schema 31 adds `mash.record_reviews`, the person's decisions about record
+revisions ([records](records.md#reviews)), keyed like its neighbours by the
+record owner's `(group_id, node_id)` and cascading from `record_revisions`.
+`mash.effective_body` is the service's own function for a revision's masked
+body with its reviews applied; the analytics reader may not run it, so the
+views say the same inline. `memory_records` keeps its columns and appends
+`review_action`, `reviewed_at`, `effective_state` and `effective_review`, and
+`memory_reviews` is new. A review increments the owner's `record_revision`,
+so saved reports over these views are invalidated as by any record change.
 `get_record` and `list_records` answer the same counts per record, group-wide,
 as `reads` when the request sets `reads`
 (`crates/mash-sync/src/history/records/reads.rs`): one grouped query through

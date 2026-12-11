@@ -85,9 +85,20 @@ async fn postgres_history_schema_30_adds_the_read_signal_views_and_keeps_every_r
         assert_eq!(stored(scratch).await, before);
         // The released views keep every column in place.
         assert_eq!(columns(scratch, "mash_analytics_v1.usage").await, usage);
+        // Schema 31 appends how a record reads once its reviews apply.
+        let mut reviewed = records;
+        reviewed.extend(
+            [
+                "review_action",
+                "reviewed_at",
+                "effective_state",
+                "effective_review",
+            ]
+            .map(str::to_owned),
+        );
         assert_eq!(
             columns(scratch, "mash_analytics_v1.memory_records").await,
-            records
+            reviewed
         );
         // The restricted reader sees the new views and still not the table.
         let granted: Vec<(String, bool)> = sqlx::query_as(

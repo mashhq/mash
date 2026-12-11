@@ -77,6 +77,10 @@ impl Store {
         input: crate::records::Mutation,
     ) -> Result<crate::records::Receipt, AppError> {
         let result = self.history.mutate_record(identity, &input).await?;
+        if let crate::records::Change::Review { node_id, .. } = &input.change {
+            self.announce_review(identity, node_id.as_deref()).await?;
+            return Ok(result);
+        }
         let revision = self
             .history
             .head(identity)
@@ -84,6 +88,37 @@ impl Store {
             .map_or(0, |head| head.revision);
         self.events.announce_all(identity, revision, true);
         Ok(result)
+    }
+
+    /// The person's decision about a record on any machine of the group.
+    /// Both the reviewer's and the owner's listeners hear of it.
+    pub async fn review_record(
+        &self,
+        identity: &Identity,
+        input: crate::records::review::Request,
+    ) -> Result<crate::records::Receipt, AppError> {
+        let result = self.history.review_record(identity, &input).await?;
+        self.announce_review(identity, input.record.node_id.as_deref())
+            .await?;
+        Ok(result)
+    }
+
+    async fn announce_review(
+        &self,
+        identity: &Identity,
+        owner: Option<&str>,
+    ) -> Result<(), AppError> {
+        let owner = Identity {
+            node_id: owner.unwrap_or(&identity.node_id).to_owned(),
+            ..identity.clone()
+        };
+        let revision = self
+            .history
+            .head(&owner)
+            .await?
+            .map_or(0, |head| head.revision);
+        self.events.announce_all(&owner, revision, true);
+        Ok(())
     }
 
     pub async fn list_records(&self, identity: &Identity, input: List) -> Result<Page, AppError> {

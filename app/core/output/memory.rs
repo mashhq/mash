@@ -40,6 +40,10 @@ struct Memory<'a> {
     matched: &'a [crate::records::Field],
     #[serde(skip_serializing_if = "Option::is_none")]
     reads: Option<&'a crate::records::Reads>,
+    /// The person's reviews of this revision; `state` and `review` already
+    /// read as they decided.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    reviews: &'a [crate::records::review::Applied],
 }
 
 /// The message a record cites.
@@ -88,6 +92,7 @@ impl<'a> Memory<'a> {
             valid_until: record.valid_until,
             matched: &record.matched,
             reads: record.reads.as_ref(),
+            reviews: &record.reviews,
         })
     }
 }

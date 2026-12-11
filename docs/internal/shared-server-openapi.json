@@ -1751,6 +1751,54 @@
               "expected"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The person's decision about a record on any machine in the group. It\nis stored beside the record and never changes what its owner wrote.",
+            "properties": {
+              "action": {
+                "const": "review",
+                "type": "string"
+              },
+              "decision": {
+                "$ref": "#/components/schemas/RecordReviewAction"
+              },
+              "evidence": {
+                "description": "The person's own message deciding it.",
+                "items": {
+                  "$ref": "#/components/schemas/Citation"
+                },
+                "type": "array"
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Expected"
+              },
+              "node_id": {
+                "description": "The machine that holds the record, when it is not this one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "target": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Expected"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For `holds` and `both_hold`: the other record of the pair."
+              }
+            },
+            "required": [
+              "action",
+              "expected",
+              "decision",
+              "evidence"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -5370,6 +5418,13 @@
             ],
             "description": "How often it was read, when the request asked with `reads`."
           },
+          "reviews": {
+            "description": "The person's reviews of the current revision. `keep` and `withdraw`\nare already applied to how that revision reads here.",
+            "items": {
+              "$ref": "#/components/schemas/RecordReview"
+            },
+            "type": "array"
+          },
           "revisions": {
             "items": {
               "$ref": "#/components/schemas/RecordRevision"
@@ -5504,6 +5559,13 @@
       "RecordQueueEntry": {
         "description": "One queued record at its current revision, with what the stored record\ndoes not say about itself.",
         "properties": {
+          "actions": {
+            "description": "The reviews the service takes of this record for this item without a\ncitation, as the dashboard makes them. `keep` is among them only when\nthe record already cites the person's own message; an agent that\ncites the person's reply may keep any candidate.",
+            "items": {
+              "$ref": "#/components/schemas/RecordReviewAction"
+            },
+            "type": "array"
+          },
           "agent": {
             "anyOf": [
               {
@@ -5596,6 +5658,146 @@
           }
         },
         "type": "object"
+      },
+      "RecordReview": {
+        "description": "A review of a record's current revision, as the record shows it.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/RecordReviewAction"
+          },
+          "related_id": {
+            "description": "The other record of a pair.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_at": {
+            "description": "When it was made (Unix ms).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "reviewer_node": {
+            "description": "The machine whose credential wrote it.",
+            "type": "string"
+          },
+          "via": {
+            "$ref": "#/components/schemas/RecordReviewVia"
+          }
+        },
+        "required": [
+          "action",
+          "reviewed_at",
+          "via",
+          "reviewer_node"
+        ],
+        "type": "object"
+      },
+      "RecordReviewAction": {
+        "description": "What the person decided.",
+        "oneOf": [
+          {
+            "const": "keep",
+            "description": "A candidate is what the person meant: it reads as established.",
+            "type": "string"
+          },
+          {
+            "const": "withdraw",
+            "description": "The record no longer holds: it reads as withdrawn from now.",
+            "type": "string"
+          },
+          {
+            "const": "holds",
+            "description": "Of two records that contradict, this one holds: the other reads as\nwithdrawn.",
+            "type": "string"
+          },
+          {
+            "const": "both_hold",
+            "description": "Two records linked as contradicting both hold: they stop conflicting.",
+            "type": "string"
+          },
+          {
+            "const": "still_holds",
+            "description": "An established record still holds: it is not asked about again for\n90 days.",
+            "type": "string"
+          }
+        ]
+      },
+      "RecordReviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/RecordReviewAction"
+          },
+          "evidence": {
+            "description": "An agent's review cites the person's own message deciding it, in a\nchat on the calling machine. The dashboard's cites nothing.",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array"
+          },
+          "operation_id": {
+            "description": "A stable ID for this decision, so a retry is safe.",
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/RecordReviewTarget"
+          },
+          "related": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Expected"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `holds` and `both_hold`: the other record of the pair, on the\nsame machine, at the revision the person saw."
+          },
+          "via": {
+            "$ref": "#/components/schemas/RecordReviewVia"
+          }
+        },
+        "required": [
+          "operation_id",
+          "record",
+          "action",
+          "via"
+        ],
+        "type": "object"
+      },
+      "RecordReviewTarget": {
+        "additionalProperties": false,
+        "description": "The reviewed record at the revision the person saw.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node_id": {
+            "description": "The machine that holds the record; the caller's own when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "RecordReviewVia": {
+        "description": "Where the decision was made. Attribution, as `recorded_by` is: the\ndashboard's is the signed-in person's click, an agent's cites the\nperson's own message.",
+        "enum": [
+          "dashboard",
+          "agent"
+        ],
+        "type": "string"
       },
       "RecordRevision": {
         "properties": {
@@ -9337,6 +9539,32 @@
               }
             },
             "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/records/review": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": ""
           }
         }
       }

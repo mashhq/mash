@@ -67,3 +67,11 @@ pub async fn queue(
 ) -> Result<records::queue::Response, AppError> {
     post(config, Endpoint::RecordQueue, request).await
 }
+
+/// The person's decision about a record on any machine of the group.
+pub async fn review(
+    config: &SharedConfig,
+    request: &records::review::Request,
+) -> Result<records::Receipt, AppError> {
+    post(config, Endpoint::RecordReview, request).await
+}

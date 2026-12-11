@@ -83,7 +83,8 @@ its current statement, reason, scope and the messages it cites; pass
   group: up to 50 `items`, each with a `reason` (`conflict`, `unconfirmed`,
   `source_changed`, `unasked_90_days`, `may_conflict`), the records it concerns
   and `since`. `total` counts every item and `queue_revision` changes when
-  the queue does. Pass it with `detail` alone.
+  the queue does. Pass it with `detail` alone. Settle an item with a
+  [review](#review-a-record-on-any-machine) or an edit.
 
 Call `get_record` with a returned ID to read one record and its evidence. Set
 `history` to `true` for prior revisions, confirmations and links to
@@ -254,6 +255,34 @@ has changed that revision, reread the record before trying again.
 To establish a candidate, `revise` it with a complete `body` that has
 `review: "established"` and verified evidence. Reading or confirming a
 candidate does not establish it.
+
+### Review a record on any machine
+
+Edits work only on the machine that saved the record. A review records the
+person's decision about a record from any machine in the group, without
+changing what was saved:
+
+```json
+{"operation_id": "review-1", "action": "review", "decision": "keep",
+ "expected": {"id": "RECORD_ID", "revision": 1}, "node_id": "desktop",
+ "evidence": [{"session_id": "SESSION_ID", "quote": "yes, three retries is right"}]}
+```
+
+- `decision` is `keep` (a candidate is what the person meant: it reads as
+  established), `withdraw` (it no longer holds), `holds` (of two records
+  linked as contradicting, this one holds and `target` reads as withdrawn),
+  `both_hold` (this record and `target` do not conflict) or `still_holds`
+  (it is not asked about again for 90 days).
+- `node_id` is the record's machine, from the record; leave it out for this
+  machine. `target` is the other record's `{id, revision}` for `holds` and
+  `both_hold`.
+- `evidence` is exactly one citation: the person's own reply deciding it, in
+  your session.
+
+The record then reads as decided everywhere, and lists its `reviews`. A
+review applies to the revision in `expected`: when the record's own machine
+next revises it, the review stops applying, and a review of a revision the
+record has moved past is refused.
 
 Reindexing a changed chat keeps its records but marks changed evidence stale.
 **Forgetting a cited chat also removes every dependent record**, including

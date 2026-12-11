@@ -24,6 +24,7 @@ pub(crate) enum Action {
     Confirm,
     Link,
     Forget,
+    Review,
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize, schemars::JsonSchema)]
@@ -162,6 +163,7 @@ with_record_fields! {
         /// revise (a correction) and supersede (the choice changed) need expected
         /// and the same record fields. confirm needs expected and new evidence.
         /// link needs expected, target and relation. forget needs expected.
+        /// review needs expected, decision and the person's reply as evidence.
         action: Action,
         /// Where a new record applies: {kind: personal}, {kind: repository,
         /// identity}, {kind: `local_project`, path} or {kind: chat, id}.
@@ -186,7 +188,8 @@ with_record_fields! {
             skip_serializing_if = "Option::is_none"
         )]
         expected: Option<Expected>,
-        /// For link: the other record and its revision.
+        /// For link, and for a review's holds or `both_hold`: the other record
+        /// and its revision.
         #[serde(
             default,
             deserialize_with = "given",
@@ -200,6 +203,24 @@ with_record_fields! {
             skip_serializing_if = "Option::is_none"
         )]
         relation: Option<AssertionRelation>,
+        /// For review: what the person decided about the record as it reads at
+        /// `expected`. keep (a candidate is what they meant), withdraw (it no
+        /// longer holds), holds (it wins over target, which is withdrawn),
+        /// `both_hold` (it and target do not conflict) or `still_holds`.
+        #[serde(
+            default,
+            deserialize_with = "given",
+            skip_serializing_if = "Option::is_none"
+        )]
+        decision: Option<crate::records::review::Action>,
+        /// For review: the machine that holds the record, from its `node_id`,
+        /// when it is not this one.
+        #[serde(
+            default,
+            deserialize_with = "given",
+            skip_serializing_if = "Option::is_none"
+        )]
+        node_id: Option<String>,
         /// For create: report (default) an identical live record, or reuse it.
         #[serde(
             default,
@@ -500,6 +521,33 @@ mod tests {
         );
         assert!(
             change(json!({"operation_id": "three", "action": "create", "change": {}})).is_err()
+        );
+        // A review takes a decision and no record fields; other actions take
+        // no decision.
+        let review = json!({"operation_id": "four", "action": "review", "decision": "holds",
+            "node_id": "desktop", "expected": {"id": "r", "revision": 2},
+            "target": {"id": "o", "revision": 1},
+            "evidence": [{"session_id": "s1", "quote": "the first one holds"}]});
+        let reviewed = change(review.clone()).unwrap();
+        assert!(
+            matches!(reviewed.change, Change::Review { ref node_id, .. } if node_id.as_deref() == Some("desktop"))
+        );
+        let mut back = Record::arguments(&reviewed).unwrap();
+        for field in ["purpose", "expected_fingerprint"] {
+            back["evidence"][0].as_object_mut().unwrap().remove(field);
+        }
+        assert_eq!(back, review);
+        assert!(
+            message(json!({"operation_id": "five", "action": "review",
+            "expected": {"id": "r", "revision": 2}}))
+            .contains("decision")
+        );
+        assert!(
+            message(
+                json!({"operation_id": "six", "action": "forget", "decision": "keep",
+            "expected": {"id": "r", "revision": 2}})
+            )
+            .contains("decision")
         );
     }
 

@@ -63,6 +63,12 @@ pub struct Entry {
     /// earliest cited message.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub valid_from: Option<i64>,
+    /// The reviews the service takes of this record for this item without a
+    /// citation, as the dashboard makes them. `keep` is among them only when
+    /// the record already cites the person's own message; an agent that
+    /// cites the person's reply may keep any candidate.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<super::review::Action>,
 }
 
 /// One thing to settle: a record, or the two records of a conflict.

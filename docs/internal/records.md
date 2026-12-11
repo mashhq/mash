@@ -172,7 +172,13 @@ promote inferred decisions.
 
 `POST /v1/records/queue` (`records::queue`, store
 `history/records/queue.rs`) is a read across the group's machines. Nothing
-writes it: a record leaves when its owner changes it.
+writes it: a record leaves when its owner changes it or the person
+[reviews](#reviews) it, and every test below reads the record as its reviews
+make it read. Each queued record carries `actions`: the reviews the service
+takes of it for that item without a citation (`holds` and `both_hold` for a
+conflict; `keep`, when the record cites the person's own message, and
+`withdraw` for a candidate; `withdraw` for a changed source; `still_holds`
+and `withdraw` for an unasked record).
 
 - **Reasons, in order.** `conflict` is each `contradicts` link whose two
   records are established and current (the predicate of `conflicted`), one
@@ -181,8 +187,8 @@ writes it: a record leaves when its owner changes it.
   `evidence_current` is false, as `get_record` computes it. A record is queued
   once, under the first reason that applies; newest first within a reason.
 - **`unasked_90_days`** is an established record in force whose current
-  revision is at least 90 days old, that has no confirmation since and that
-  no agent asked for in those 90 days (`unasked` in `queue.rs`). Asked is the
+  revision is at least 90 days old, that has no confirmation or review of
+  that revision since and that no agent asked for in those 90 days (`unasked` in `queue.rs`). Asked is the
   read signal's rule (`reads.rs`, the `memory_reads` view): an answered
   `recall_records`, `list_records` or `get_record` naming the record, from
   any machine of the group, other than a hook's injection, the dashboard's
@@ -227,6 +233,67 @@ answer type that older clients ignore:
 The dashboard's `/api/record` always asks for `reads`, and `/api/records`
 takes `reads=true`; both are the dashboard's own reads, which the log records
 as such and the asked count leaves out.
+
+## Reviews
+
+A review is the person's decision about one revision of one record
+(`records::review`, store `history/records/review.rs`, table
+`mash.record_reviews`, schema 31). Any machine of the group may write one,
+for a record any of them owns: the person owns every machine, and the
+dashboard and an agent on the laptop must be able to settle a record the
+desktop saved. Ownership does not change. Only the owner writes revisions;
+a review is stored beside the record under the owner's `node_id`, with
+`reviewer_node` naming the machine whose credential wrote it.
+
+- **Effect.** A review applies only while the revision it names is the
+  record's current one, so the owner's next revision ends it and there is
+  nothing to reconcile. `keep` makes a candidate read as established;
+  `withdraw` makes the record read as withdrawn, `valid_until` being the
+  review's time; `holds` settles a `contradicts` pair for the reviewed
+  record and writes a `withdraw` for the other in the same transaction;
+  `both_hold` writes a row on each record of the pair, after which the pair
+  is neither `conflicted` nor queued until either gains a revision;
+  `still_holds` changes nothing but the 90-day clock. `reading::read`
+  applies `keep` and `withdraw` to the current revision's body and lists the
+  reviews as the record's `reviews`; `reading::stored` is the owner's own
+  words, which the owner's changes start from. SQL that filters on state or
+  review (`listing.rs`, `queue.rs`, `conflicted`) reads
+  `mash.effective_body(revision)`, the same overlay on the masked body.
+- **What each needs.** `keep`: a candidate, not ended, with current
+  evidence. `withdraw`: a record not already superseded or withdrawn.
+  `still_holds`: established and in force. `holds` and `both_hold`: two
+  different records on the same machine linked as contradicting, both
+  established and in force, each at the stated revision.
+- **Evidence.** `via` is `agent` or `dashboard`. An agent's review cites
+  exactly one message: the person's own (`origin = person`, user role), in a
+  chat on the reviewing machine, checked by `evidence::verify` as an
+  endorsement without the record's scope. The dashboard's cites nothing: it
+  is the signed-in person's click, attribution of the same standing as
+  `recorded_by`, not proof. So a dashboard `keep` is taken only when the
+  candidate's revision already cites a message the person typed; any other
+  candidate is kept through an agent. Forgetting the cited chat deletes the
+  review (`forget.rs`) and the record reads as before it.
+- **Transaction.** `POST /v1/records/review` runs through `mutations::run`
+  like every canonical write. The transaction takes the owner's machine row
+  lock (the one the owner's own mutations and forgets take), answers a
+  repeated `operation_id` from `record_operations` (under the owner's node;
+  a different request with the same ID is a conflict), checks the stated
+  revision, writes the rows and the receipt and increments the owner's
+  `record_revision`, then commits. A stale revision is refused with a
+  conflict. The protocol model is `protocol/Records.tla`.
+- **Agents.** `record` with `action: "review"` (`Change::Review`) is sent to
+  `/v1/records/mutate`, which hands it to the same transaction with
+  `via = agent`; `node_id` names the owner when it is not the caller.
+- **Forgetting and archives.** A record's reviews cascade from its
+  revisions; `mutation::purge` also deletes reviews naming it as the other
+  record. An archive carries a machine's reviews of its own records, with
+  the reviewer left out when it is that machine, so a restore makes them the
+  restoring machine's.
+- **Analytics.** `memory_reviews` has a row per review with `applies`;
+  `memory_records` appends `review_action`, `reviewed_at`, `effective_state`
+  and `effective_review`. Its `state`, `review` and `conflicted`, and
+  `memory_events`, stay what the owner wrote, as released views keep their
+  columns' meaning.
 
 ## Read limits and paging
 

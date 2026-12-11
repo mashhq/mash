@@ -104,7 +104,8 @@ WITH mash_query_nodes AS MATERIALIZED (
     -- chat has a selected message.
     SELECT r.source_id,r.id,r.kind,r.scope,r.revision,r.body,r.recorded_at,r.state,r.review,r.decided_by,
            r.scope_kind,r.project,r.rationale,r.effective_at,r.ended_at,r.first_saved_at,
-           r.evidence_current,r.conflicted,r.chat_id,r.agent,r.machine
+           r.evidence_current,r.conflicted,r.chat_id,r.agent,r.machine,
+           r.review_action,r.reviewed_at,r.effective_state,r.effective_review
     FROM mash_analytics_v1.memory_records r JOIN mash_query_nodes n USING(group_id,node_id)
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
            OR EXISTS (SELECT 1 FROM mash_query_data_messages m
@@ -121,6 +122,13 @@ WITH mash_query_nodes AS MATERIALIZED (
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
            OR EXISTS (SELECT 1 FROM mash_query_data_memory_records r
                       WHERE (r.source_id,r.id)=(l.source_id,l.record_id)))
+), mash_query_data_memory_reviews AS NOT MATERIALIZED (
+    SELECT d.source_id,d.record_id,d.revision,d.action,d.reviewed_at,d.via,d.reviewer_machine,
+           d.related_id,d.applies,d.machine
+    FROM mash_analytics_v1.memory_reviews d JOIN mash_query_nodes n USING(group_id,node_id)
+    WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
+           OR EXISTS (SELECT 1 FROM mash_query_data_memory_records r
+                      WHERE (r.source_id,r.id)=(d.source_id,d.record_id)))
 ), mash_query_data_memory_reads AS NOT MATERIALIZED (
     -- Reads the selected machines made of records the selected machines
     -- hold, within the selected period; like the usage log they come from,

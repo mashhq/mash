@@ -149,10 +149,25 @@ waits, the Memory page says nothing and the queue is one line.
 **Review with my agent** copies a prompt such as
 `/mash:review-memory rec_a3 rec_b7 (conflict: keep one)`. Paste it into an
 agent with the Mash plugin: it shows you each memory and changes one only on
-your answer. A memory can be changed only on the machine that saved it, so the
-prompt names another machine when that is where to run it. The page itself
-changes nothing. An agent reads the same queue with `list_records` and
-`needs_review: true`.
+your answer. The page itself changes nothing. An agent reads the same queue
+with `list_records` and `needs_review: true`.
+
+Your decision about a memory is a **review**, and it works from any of your
+machines, whichever one saved the memory:
+
+- **Keep** an unconfirmed memory: it reads as established everywhere.
+- **Withdraw** one that no longer holds: agents stop seeing it.
+- **This one holds**, for a conflict: the other memory is withdrawn.
+- **Both hold**, for a conflict: the two stop being reported as conflicting.
+- **Still holds**, for one not asked for in 90 days: it is not raised again
+  for another 90.
+
+A review never rewrites the memory. It is kept beside it, with when it was
+made and from where, and applies to the wording you saw: if the machine that
+saved the memory later corrects it, the review no longer applies and the
+memory may wait for you again. Changing a memory's words or the messages it
+cites still happens on the machine that saved it, so the prompt names that
+machine when a memory needs fixing rather than a decision.
 
 You can also ask the agent to forget a record. That removes its revisions
 and quotes. If you [forget a cited chat](privacy.md#remove-a-chat), Mash also

@@ -17,7 +17,7 @@ mod expressions;
 #[cfg(test)]
 mod tests;
 
-pub const TABLES: [&str; 14] = [
+pub const TABLES: [&str; 15] = [
     "sources",
     "chats",
     "messages",
@@ -30,6 +30,7 @@ pub const TABLES: [&str; 14] = [
     "memory_records",
     "memory_events",
     "memory_links",
+    "memory_reviews",
     "memory_reads",
     "memory_misses",
 ];

@@ -13,14 +13,14 @@ use records::{
     Receipt, Review, Scope,
 };
 
-async fn store() -> HistoryStore {
+pub(super) async fn store() -> HistoryStore {
     HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
         .await
         .unwrap()
 }
 
 /// A machine in `group` with one chat holding the person's `message`.
-async fn machine(store: &HistoryStore, group: &str, node: &str) -> Identity {
+pub(super) async fn machine(store: &HistoryStore, group: &str, node: &str) -> Identity {
     let identity = Identity {
         group_id: group.into(),
         node_id: node.into(),
@@ -32,7 +32,7 @@ async fn machine(store: &HistoryStore, group: &str, node: &str) -> Identity {
     identity
 }
 
-async fn write(store: &HistoryStore, identity: &Identity, message: MessageRecord) {
+pub(super) async fn write(store: &HistoryStore, identity: &Identity, message: MessageRecord) {
     let mut transaction = store.write(identity).await.unwrap();
     crate::history::replace_chat(&mut transaction, identity, &chat(), &[message])
         .await
@@ -40,7 +40,12 @@ async fn write(store: &HistoryStore, identity: &Identity, message: MessageRecord
     transaction.commit().await.unwrap();
 }
 
-async fn change(store: &HistoryStore, identity: &Identity, id: &str, change: Change) -> Receipt {
+pub(super) async fn change(
+    store: &HistoryStore,
+    identity: &Identity,
+    id: &str,
+    change: Change,
+) -> Receipt {
     let mutation = Mutation {
         operation_id: id.into(),
         change,
@@ -48,7 +53,12 @@ async fn change(store: &HistoryStore, identity: &Identity, id: &str, change: Cha
     store.mutate_record(identity, &mutation).await.unwrap()
 }
 
-async fn save(store: &HistoryStore, identity: &Identity, id: &str, body: Body) -> Expected {
+pub(super) async fn save(
+    store: &HistoryStore,
+    identity: &Identity,
+    id: &str,
+    body: Body,
+) -> Expected {
     let create = Change::Create {
         scope: Scope::Personal,
         body,
@@ -62,7 +72,7 @@ async fn save(store: &HistoryStore, identity: &Identity, id: &str, body: Body) -
     }
 }
 
-fn candidate(statement: &str) -> Body {
+pub(super) fn candidate(statement: &str) -> Body {
     Body {
         review: Review::Candidate,
         details: Details::Preference {
@@ -73,7 +83,7 @@ fn candidate(statement: &str) -> Body {
     }
 }
 
-async fn queue(store: &HistoryStore, identity: &Identity) -> Response {
+pub(super) async fn queue(store: &HistoryStore, identity: &Identity) -> Response {
     store
         .record_queue(identity, &Request::default())
         .await
@@ -81,7 +91,7 @@ async fn queue(store: &HistoryStore, identity: &Identity) -> Response {
 }
 
 /// Each item as its reason and its records' statements.
-fn items(response: &Response) -> Vec<(Reason, Vec<String>)> {
+pub(super) fn items(response: &Response) -> Vec<(Reason, Vec<String>)> {
     let statements = |item: &records::queue::Item| {
         let mut statements: Vec<String> = item
             .records

@@ -3901,6 +3901,11 @@ export interface components {
             owner: string;
             /** @description How often it was read, when the request asked with `reads`. */
             reads?: components["schemas"]["Reads"] | null;
+            /**
+             * @description The person's reviews of the current revision. `keep` and `withdraw`
+             *     are already applied to how that revision reads here.
+             */
+            reviews?: components["schemas"]["RecordReview"][];
             revisions: components["schemas"]["RecordRevision"][];
             scope: components["schemas"]["Scope"];
             /**
@@ -4012,6 +4017,13 @@ export interface components {
          *     does not say about itself.
          */
         RecordQueueEntry: {
+            /**
+             * @description The reviews the service takes of this record for this item without a
+             *     citation, as the dashboard makes them. `keep` is among them only when
+             *     the record already cites the person's own message; an agent that
+             *     cites the person's reply may keep any candidate.
+             */
+            actions?: components["schemas"]["RecordReviewAction"][];
             /** @description The agent whose chat first supports the record. */
             agent?: components["schemas"]["Provider"] | null;
             record: components["schemas"]["Record"];
@@ -4040,6 +4052,29 @@ export interface components {
          *     `unasked_90_days` only while the usage log covers the 90 days.
          */
         RecordQueueReason: "conflict" | "may_conflict" | "unconfirmed" | "source_changed" | "unasked_90_days";
+        /** @description A review of a record's current revision, as the record shows it. */
+        RecordReview: {
+            action: components["schemas"]["RecordReviewAction"];
+            /** @description The other record of a pair. */
+            related_id?: string | null;
+            /**
+             * Format: int64
+             * @description When it was made (Unix ms).
+             */
+            reviewed_at: number;
+            /** @description The machine whose credential wrote it. */
+            reviewer_node: string;
+            via: components["schemas"]["RecordReviewVia"];
+        };
+        /** @description What the person decided. */
+        RecordReviewAction: "keep" | "withdraw" | "holds" | "both_hold" | "still_holds";
+        /**
+         * @description Where the decision was made. Attribution, as `recorded_by` is: the
+         *     dashboard's is the signed-in person's click, an agent's cites the
+         *     person's own message.
+         * @enum {string}
+         */
+        RecordReviewVia: "dashboard" | "agent";
         RecordRevision: {
             body: components["schemas"]["Body"];
             confirmation_history: components["schemas"]["Confirmation"][];

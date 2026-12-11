@@ -170,6 +170,7 @@ for model in "${models[@]}"; do
         Records)
             check Records RecordsSplitReceipt CompleteReceipt
             check Records RecordsNoRevisionGuard SingleSuccessor
+            check Records RecordsReviewNoRevisionGuard EffectiveReviewNamesCurrentRevision
             ;;
         ServiceViews)
             check ServiceViews ServiceViewsReplayClearFirst NeverFalselyCurrent

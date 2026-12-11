@@ -67,9 +67,10 @@ protocol 0, a Mash from before protocol versions.
   at its own protocol or newer.
 - **History.** Protocol 1 added the window. Protocol 2 added the
   `ObserveSources` ingestion command and, before its release, the
-  `/v1/records/queue` read and a record body's optional `icon`, which is
-  left out of answers to protocol 1 clients because they read the body
-  strictly (`window::fit_records`); services serving protocol 2 no longer
+  `/v1/records/queue` read, the `/v1/records/review` write, the `review`
+  record change and a record body's optional `icon`, which is left out of
+  answers to protocol 1 clients because they read the body strictly
+  (`window::fit_records`); services serving protocol 2 no longer
   serve Mash from before protocol versions (protocol 0).
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
