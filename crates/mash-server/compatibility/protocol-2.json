@@ -5337,6 +5337,133 @@
           }
         ]
       },
+      "RecordQueue": {
+        "properties": {
+          "items": {
+            "description": "At most [`LIMIT`] items: conflicts, then unconfirmed, then changed\nsources, then records not asked for; newest first within each.",
+            "items": {
+              "$ref": "#/components/schemas/RecordQueueItem"
+            },
+            "type": "array"
+          },
+          "queue_revision": {
+            "description": "Names the queue's exact contents: it changes when an item joins or\nleaves or a queued record gains a revision.",
+            "type": "string"
+          },
+          "scan_limited": {
+            "description": "More may exist than the bounded scan read; `total` counts what it read.",
+            "type": "boolean"
+          },
+          "total": {
+            "description": "How many items the queue holds, including any beyond `items`.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "queue_revision"
+        ],
+        "type": "object"
+      },
+      "RecordQueueEntry": {
+        "description": "One queued record at its current revision, with what the stored record\ndoes not say about itself.",
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent whose chat first supports the record."
+          },
+          "record": {
+            "$ref": "#/components/schemas/Record"
+          },
+          "valid_from": {
+            "description": "Since when the statement holds (Unix ms): its effective time, else its\nearliest cited message.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "type": "object"
+      },
+      "RecordQueueItem": {
+        "description": "One thing to settle: a record, or the two records of a conflict.",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/RecordQueueReason"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/RecordQueueEntry"
+            },
+            "type": "array"
+          },
+          "since": {
+            "description": "Since when it has needed the person (Unix ms): when the records were\nlinked, or when the record's current revision was saved.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reason",
+          "records",
+          "since"
+        ],
+        "type": "object"
+      },
+      "RecordQueueReason": {
+        "description": "Why a record is in the queue. An answer's enum cannot gain a value while\nolder clients read it, so every reason the queue will ever give is here:\n`may_conflict` is given only once the service can tell it, and\n`unasked_90_days` only while the usage log covers the 90 days.",
+        "oneOf": [
+          {
+            "const": "conflict",
+            "description": "Two current, established records in one scope linked as contradicting.",
+            "type": "string"
+          },
+          {
+            "const": "may_conflict",
+            "description": "Two current records that may say different things; nobody linked them.",
+            "type": "string"
+          },
+          {
+            "const": "unconfirmed",
+            "description": "A current candidate: an agent's reading the person has not confirmed.",
+            "type": "string"
+          },
+          {
+            "const": "source_changed",
+            "description": "A current record whose cited message changed or is gone.",
+            "type": "string"
+          },
+          {
+            "const": "unasked_90_days",
+            "description": "Established and current, but no agent asked for it in 90 days and the\nperson has not confirmed it since.",
+            "type": "string"
+          }
+        ]
+      },
+      "RecordQueueRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "count_only": {
+            "description": "Answer with `total` and `queue_revision` only, and no items.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "RecordRevision": {
         "properties": {
           "body": {
@@ -8887,6 +9014,62 @@
               }
             },
             "description": ""
+          }
+        }
+      }
+    },
+    "/v1/records/queue": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordQueueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordQueue"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
           }
         }
       }

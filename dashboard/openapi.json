@@ -9857,7 +9857,7 @@
         "type": "object"
       },
       "RecordQueueReason": {
-        "description": "Why a record is in the queue. An answer's enum cannot gain a value while\nolder clients read it, so every reason the queue will ever give is here:\n`may_conflict` and `unasked_90_days` are given only once the service can\ntell them.",
+        "description": "Why a record is in the queue. An answer's enum cannot gain a value while\nolder clients read it, so every reason the queue will ever give is here:\n`may_conflict` is given only once the service can tell it, and\n`unasked_90_days` only while the usage log covers the 90 days.",
         "oneOf": [
           {
             "const": "conflict",
