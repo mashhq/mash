@@ -73,6 +73,10 @@ pub(super) fn status(out: &mut String, value: &Status<'_>) -> Result<(), serde_j
     for reread in value.rereads {
         warning(out, "history needs reading again", Some(&reread.summary));
     }
+    if let Some(memory) = value.memory {
+        line(out, &memory_line(memory));
+    }
+    warning(out, "memory", value.memory_error);
     if let Some(report) = value.coverage {
         coverage(out, report)?;
     }
@@ -110,6 +114,23 @@ pub(super) fn freshness(
         }
     }
     Ok(())
+}
+
+/// Saved memory for the project, and its session-start index against the
+/// budget.
+fn memory_line(memory: &crate::core::inspection::ProjectMemory) -> String {
+    let omitted = match memory.index_omitted {
+        0 => String::new(),
+        omitted => format!(" · {omitted} not listed: use recall_records"),
+    };
+    format!(
+        "Memory for {}: {} in force · {} to review · session index {} of {} bytes{omitted}",
+        super::scope(&memory.scope),
+        memory.records,
+        memory.needs_review,
+        memory.index_bytes,
+        memory.index_budget
+    )
 }
 
 /// One line per connected agent, and what would repair the first that needs

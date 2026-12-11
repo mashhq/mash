@@ -358,9 +358,11 @@ async fn dispatch(
         } => inspection::chat_messages(configuration, chat_id, offset, limit, node)
             .await
             .map(Response::View),
-        Operation::Status { coverage } => inspection::status(configuration, coverage)
-            .await
-            .map(|status| Response::Status(Box::new(status))),
+        Operation::Status { coverage, project } => {
+            inspection::status(configuration, coverage, project.as_deref())
+                .await
+                .map(|status| Response::Status(Box::new(status)))
+        }
         Operation::Doctor => Ok(Response::Doctor(
             doctor::examine(configuration, models).await,
         )),

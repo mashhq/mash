@@ -8579,6 +8579,56 @@
         ],
         "type": "object"
       },
+      "ProjectMemory": {
+        "properties": {
+          "index_budget": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "index_bytes": {
+            "description": "Bytes of the index a session starts with.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "index_omitted": {
+            "description": "Records the budget leaves to `recall_records`.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "needs_review": {
+            "description": "Records the index never lists: unconfirmed, resting on changed\nevidence or in conflict. Review them with `/mash:review-memory`.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "records": {
+            "description": "Established records in force for the project and the person.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "scope": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Scope"
+              }
+            ],
+            "description": "The project whose records were counted."
+          }
+        },
+        "required": [
+          "scope",
+          "records",
+          "needs_review",
+          "index_bytes",
+          "index_budget",
+          "index_omitted"
+        ],
+        "type": "object"
+      },
       "ProjectPhase": {
         "additionalProperties": false,
         "properties": {
@@ -13032,6 +13082,24 @@
           },
           "installation": {
             "$ref": "#/components/schemas/Summary"
+          },
+          "memory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectMemory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Saved memory for the project status was asked from, and how much of\nthe session-start index's budget it uses."
+          },
+          "memory_error": {
+            "description": "Why memory could not be read from a service that answered.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "ready": {
             "type": "boolean"

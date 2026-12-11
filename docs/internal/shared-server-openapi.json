@@ -3167,6 +3167,21 @@
         ],
         "type": "object"
       },
+      "Format": {
+        "description": "What a recall returns.",
+        "oneOf": [
+          {
+            "const": "records",
+            "description": "Whole records, ranked.",
+            "type": "string"
+          },
+          {
+            "const": "index",
+            "description": "One short line per established record in force, this scope's before\npersonal ones, newest first. Never candidates, stale, inactive or\nconflicted records. Takes no `query`, `file` or `include_review`;\n`limit` is 1..60 lines (default 25) and `byte_budget` 1024..8192\n(default 3072).",
+            "type": "string"
+          }
+        ]
+      },
       "Freshness": {
         "properties": {
           "activity": {
@@ -3408,6 +3423,48 @@
         "required": [
           "operation_id",
           "digest"
+        ],
+        "type": "object"
+      },
+      "Index": {
+        "properties": {
+          "budget": {
+            "description": "The byte budget the lines were held to.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bytes": {
+            "description": "Bytes of the lines as shown, one line break each.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "type": "array"
+          },
+          "needs_review": {
+            "description": "Records the index never lists because they are unconfirmed, rest on\nchanged evidence or conflict with another record.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "omitted": {
+            "description": "Established records in force that the budget left out.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines",
+          "omitted",
+          "bytes",
+          "budget",
+          "needs_review"
         ],
         "type": "object"
       },
@@ -3655,6 +3712,45 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "Line": {
+        "properties": {
+          "agent_decided": {
+            "description": "A decision the agent made itself, not the person's word.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "node_id": {
+            "description": "The machine that saved it, when that is not the one asking: read the\nrecord with `get_record` and this `node_id`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "statement": {
+            "description": "The statement on one line, cut to 120 characters with an ellipsis.",
+            "type": "string"
+          },
+          "valid_from": {
+            "description": "Since when it holds (Unix ms).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "statement"
+        ],
         "type": "object"
       },
       "Link": {
@@ -5647,6 +5743,14 @@
               "null"
             ]
           },
+          "format": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Format"
+              }
+            ],
+            "description": "`records` (the default) returns whole records; `index` one short line\nfor each established record in force, for the start of a session."
+          },
           "include_personal": {
             "default": false,
             "type": "boolean"
@@ -5783,6 +5887,17 @@
       },
       "Response3": {
         "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Index"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lines of a `format: index` recall, which returns no `records`."
+          },
           "local_node": {
             "description": "The machine that asked; records with another `node_id` were saved\nelsewhere in the group.",
             "type": [

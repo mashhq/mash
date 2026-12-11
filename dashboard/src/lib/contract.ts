@@ -3437,6 +3437,33 @@ export interface components {
             repository: string;
             tendencies: components["schemas"]["Observation"][];
         };
+        ProjectMemory: {
+            /** Format: uint */
+            index_budget: number;
+            /**
+             * Format: uint
+             * @description Bytes of the index a session starts with.
+             */
+            index_bytes: number;
+            /**
+             * Format: uint
+             * @description Records the budget leaves to `recall_records`.
+             */
+            index_omitted: number;
+            /**
+             * Format: uint
+             * @description Records the index never lists: unconfirmed, resting on changed
+             *     evidence or in conflict. Review them with `/mash:review-memory`.
+             */
+            needs_review: number;
+            /**
+             * Format: uint
+             * @description Established records in force for the project and the person.
+             */
+            records: number;
+            /** @description The project whose records were counted. */
+            scope: components["schemas"]["Scope"];
+        };
         ProjectPhase: {
             activity: components["schemas"]["PhaseActivity"][];
             end: string;
@@ -4854,6 +4881,13 @@ export interface components {
             coverage?: components["schemas"]["CoverageReport"] | null;
             history?: components["schemas"]["Freshness"] | null;
             installation: components["schemas"]["Summary"];
+            /**
+             * @description Saved memory for the project status was asked from, and how much of
+             *     the session-start index's budget it uses.
+             */
+            memory?: components["schemas"]["ProjectMemory"] | null;
+            /** @description Why memory could not be read from a service that answered. */
+            memory_error?: string | null;
             ready: boolean;
             /** @description Machines whose history an upgrade asks to be read again. */
             rereads?: components["schemas"]["Reread2"][];

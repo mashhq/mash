@@ -2,8 +2,10 @@
 use super::{ViewResponse, required_shared};
 use crate::{AppError, config::ResolvedConfig, shared};
 
+mod memory;
 mod reread;
 mod status;
+pub use memory::ProjectMemory;
 pub use reread::Reread;
 pub(super) use status::status;
 

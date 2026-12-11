@@ -181,6 +181,7 @@ async fn http_usage_log_names_the_machine_that_saved_a_recalled_record() {
         limit: None,
         byte_budget: None,
         machines: recall::Machines::Group,
+        format: recall::Format::Records,
     };
     let found: recall::Response = service.json("records/recall", SECOND, &request).await;
     assert_eq!(found.records.len(), 1, "{found:?}");

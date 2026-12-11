@@ -10,6 +10,7 @@ use records::recall::{Machines, Request, Response};
 use records::{Body, Change, Details, Mutation, PreferenceState, Receipt, Review, Scope};
 
 mod generated;
+mod index;
 
 async fn store() -> HistoryStore {
     HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
@@ -101,6 +102,7 @@ fn request(scope: Scope) -> Request {
         limit: None,
         byte_budget: None,
         machines: Machines::Group,
+        format: records::recall::Format::Records,
     }
 }
 

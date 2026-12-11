@@ -6,6 +6,7 @@ use crate::config::{ConnectionState, ResolvedConfig, ServerConnection};
 pub(in crate::core) async fn status(
     configuration: &ResolvedConfig,
     coverage: Option<crate::core::coverage::Scope>,
+    project: Option<&std::path::Path>,
 ) -> Result<StatusResponse, AppError> {
     if let Some(scope) = &coverage {
         scope.validate()?;
@@ -67,8 +68,17 @@ pub(in crate::core) async fn status(
             uploads.as_ref(),
         )
     });
+    // Memory is read only from a service that answered, for a named project.
+    let (memory, memory_error) = match (&configuration.shared, project) {
+        (Some(server), Some(project)) if history.is_some() => {
+            super::memory::memory(server, project).await
+        }
+        _ => (None, None),
+    };
     Ok(StatusResponse {
         rereads,
+        memory,
+        memory_error,
         installation: crate::core::installation::summary(&configuration.connected_agents),
         ready,
         server,

@@ -3,6 +3,9 @@ use super::{Body, Field, Scope};
 use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+pub mod index;
+pub use index::{Format, Index, Line};
+
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Request {
@@ -22,6 +25,10 @@ pub struct Request {
     /// they name.
     #[serde(default, skip_serializing_if = "Machines::is_group")]
     pub machines: Machines,
+    /// `records` (the default) returns whole records; `index` one short line
+    /// for each established record in force, for the start of a session.
+    #[serde(default, skip_serializing_if = "Format::is_records")]
+    pub format: Format,
 }
 
 /// Which machines' records a recall reads.
@@ -96,4 +103,7 @@ pub struct Response {
     /// elsewhere in the group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local_node: Option<String>,
+    /// The lines of a `format: index` recall, which returns no `records`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<Index>,
 }

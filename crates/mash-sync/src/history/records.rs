@@ -25,6 +25,7 @@ mod reads;
 mod recall;
 #[cfg(test)]
 mod recall_group_tests;
+mod recall_index;
 mod relations;
 mod revisions;
 mod search_text;

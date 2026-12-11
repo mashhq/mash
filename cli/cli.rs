@@ -347,7 +347,7 @@ mod tests {
         .unwrap()
         .into_request()
         .unwrap();
-        let Operation::Status { coverage } = request.operation else {
+        let Operation::Status { coverage, .. } = request.operation else {
             panic!("status")
         };
         let scope = coverage.unwrap();

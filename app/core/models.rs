@@ -105,6 +105,9 @@ pub enum Operation {
     },
     Status {
         coverage: Option<super::coverage::Scope>,
+        /// The directory whose project's memory is reported; none reads no
+        /// memory.
+        project: Option<std::path::PathBuf>,
     },
     /// Examine this machine and name what is wrong and how to repair it.
     Doctor,
@@ -154,6 +157,17 @@ pub enum Operation {
         shared: Option<String>,
     },
     ChatAttachment(ChatAttachment),
+}
+
+impl Operation {
+    /// Status as a person or agent asks for it, with the memory of the
+    /// project the process runs in.
+    pub fn status(coverage: Option<super::coverage::Scope>) -> Self {
+        Self::Status {
+            coverage,
+            project: std::env::current_dir().ok(),
+        }
+    }
 }
 
 /// One attachment of a message the dashboard shows, read from where

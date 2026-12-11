@@ -116,6 +116,13 @@ pub struct StatusResponse {
     /// Machines whose history an upgrade asks to be read again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(in crate::core) rereads: Vec<crate::core::inspection::Reread>,
+    /// Saved memory for the project status was asked from, and how much of
+    /// the session-start index's budget it uses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(in crate::core) memory: Option<crate::core::inspection::ProjectMemory>,
+    /// Why memory could not be read from a service that answered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(in crate::core) memory_error: Option<String>,
 }
 
 pub type ForgetResponse = shared::protocol::ForgetResult;

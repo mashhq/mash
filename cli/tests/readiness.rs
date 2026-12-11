@@ -4,6 +4,7 @@ use mash_model::provider::Provider;
 use mash_silver::ingestion::Command as Ingestion;
 
 mod fixtures;
+mod memory;
 mod models;
 use fixtures::{chat, seed_canonical, upload};
 
