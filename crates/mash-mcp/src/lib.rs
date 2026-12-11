@@ -478,7 +478,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "List saved records (decisions, preferences and notes) without models. Filter by kind, scope, chat or words in the statement; scope identity is exact. Each is its current statement, reason, scope and source messages; detail=extended or get_record gives quotes, history and links. include_inactive adds candidates and retired or stale records. Results cover the configured service. Continue with cursor=next_cursor, including after an empty page."
+        description = "List saved records (decisions, preferences and notes) without models. Filter by kind, scope, chat or words in the statement; scope identity is exact. Each is its current statement, reason, scope and source messages; detail=extended or get_record gives quotes, history and links. include_inactive adds candidates and retired or stale records; as_of (Unix ms) lists what held at that time, including records replaced or withdrawn since. Results cover the configured service. Continue with cursor=next_cursor, including after an empty page."
     )]
     async fn list_records(&self, Parameters(request): Parameters<ListRecords>) -> CallToolResult {
         self.execute_detailed(Operation::Records(request.input), request.detail)

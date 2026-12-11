@@ -27,6 +27,37 @@ pub(super) async fn span(
     Ok((from, until))
 }
 
+/// Fill in when `record`'s current statement held and whose chat first
+/// supports it.
+pub(super) async fn stamp(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    record: &mut records::Record,
+) -> Result<(), AppError> {
+    let current = record.current_revision;
+    let shown = record
+        .revisions
+        .iter()
+        .find(|item| item.revision == current);
+    // An older page of history leaves the current revision out.
+    let body = match shown {
+        Some(revision) => revision.body.clone(),
+        None => sqlx::query_scalar::<_, Json<records::Body>>("SELECT body FROM mash.record_revisions WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(&record.id).bind(current)
+            .fetch_one(&mut *connection).await.map_err(database)?.0,
+    };
+    (record.valid_from, record.valid_until) =
+        span(connection, identity, &record.id, current, &body).await?;
+    record.agent = agent(connection, identity, &record.id).await?;
+    Ok(())
+}
+
+/// Whether a record with this span held at `at`: from its start, up to but
+/// not including its end. An unknown start never holds.
+pub(super) fn held(from: Option<i64>, until: Option<i64>, at: i64) -> bool {
+    from.is_some_and(|from| from <= at) && until.is_none_or(|until| at < until)
+}
+
 /// The record stopped holding, rather than never starting to.
 pub(super) const fn ended(details: &records::Details) -> bool {
     use records::{DecisionState, NoteState, PreferenceState};

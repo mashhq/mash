@@ -3668,6 +3668,26 @@
       "List": {
         "additionalProperties": false,
         "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Records whose first supporting chat was with this agent."
+          },
+          "as_of": {
+            "description": "Records that held at this time (Unix ms): those whose `valid_from` is\nat or before it and whose `valid_until` is after it or absent. Ones\nsuperseded or withdrawn since are included, as they read now; ones\nwhose start is unknown are not.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "chat": {
             "description": "Records citing this chat in any retained revision, regardless of scope.",
             "type": [
@@ -5075,6 +5095,17 @@
       },
       "Record": {
         "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent whose chat first supports the record."
+          },
           "conflicted": {
             "type": "boolean"
           },
@@ -5123,6 +5154,22 @@
           },
           "scope": {
             "$ref": "#/components/schemas/Scope"
+          },
+          "valid_from": {
+            "description": "Since when the current statement holds (Unix ms): its effective time,\nelse its earliest cited message.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "valid_until": {
+            "description": "When it stopped holding: its successor's effective time, or when it was\nsuperseded or withdrawn. Only such records have one.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [

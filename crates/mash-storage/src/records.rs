@@ -241,6 +241,17 @@ pub struct Record {
     pub conflicted: bool,
     pub next_before_revision: Option<i64>,
     pub next_link_offset: Option<usize>,
+    /// Since when the current statement holds (Unix ms): its effective time,
+    /// else its earliest cited message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valid_from: Option<i64>,
+    /// When it stopped holding: its successor's effective time, or when it was
+    /// superseded or withdrawn. Only such records have one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valid_until: Option<i64>,
+    /// The agent whose chat first supports the record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<crate::provider::Provider>,
 }
 
 impl Change {
@@ -346,6 +357,16 @@ pub struct List {
     pub review: Option<Review>,
     /// Records citing this chat in any retained revision, regardless of scope.
     pub chat: Option<String>,
+    /// Records whose first supporting chat was with this agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<crate::provider::Provider>,
+    /// Records that held at this time (Unix ms): those whose `valid_from` is
+    /// at or before it and whose `valid_until` is after it or absent. Ones
+    /// superseded or withdrawn since are included, as they read now; ones
+    /// whose start is unknown are not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0))]
+    pub as_of: Option<i64>,
     #[serde(default)]
     pub include_inactive: bool,
     #[serde(default)]

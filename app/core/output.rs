@@ -254,6 +254,11 @@ struct Memory<'a> {
     evidence_stale: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     conflicted: bool,
+    /// Since when it holds and, once replaced or withdrawn, until when (Unix ms).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    valid_from: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    valid_until: Option<i64>,
 }
 
 /// The message a record cites.
@@ -297,6 +302,8 @@ impl<'a> Memory<'a> {
                 .collect(),
             evidence_stale: !revision.evidence_current,
             conflicted: record.conflicted,
+            valid_from: record.valid_from,
+            valid_until: record.valid_until,
         })
     }
 }
