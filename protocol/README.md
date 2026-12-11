@@ -510,6 +510,9 @@ and evidence while retaining a forgotten identity. An old receipt cannot recreat
 that text. Supersession, resolution and relationship operations use the same
 transaction boundary. The model's competing-successor bound applies to record
 revisions. Ordinary Rust tests cover additive relationships and duplicate reuse.
+Schema 28 stamps each new link with the mutation's time in the link's own
+insert, inside that transaction, and adds read-only analytical views over the
+committed rows, so it adds no modeled step or state.
 
 `RecordsSplitReceipt` must violate `CompleteReceipt`, and
 `RecordsNoRevisionGuard` must violate `SingleSuccessor`. Actual PostgreSQL
