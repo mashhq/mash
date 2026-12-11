@@ -14,9 +14,24 @@ from typing import Any
 
 HOOKS = Path(__file__).resolve().parent.parent
 ORIGIN = "https://example.test/repo.git"
-# The fake supports only chat listing and incremental indexing.
+# The fake supports only chat listing, incremental indexing and recalling no
+# records.
 FAKE = """
 import json, os, sys, time
+if sys.argv[1] == "mcp":  # Recall answers that nothing is saved.
+    for line in sys.stdin:
+        request = json.loads(line)
+        if request["method"] == "initialize":
+            result = {"protocolVersion": request["params"]["protocolVersion"]}
+        elif request["method"] != "tools/call":
+            continue
+        elif request["params"]["name"] == "recall_records":
+            result = {"structuredContent": {"records": [], "truncated": False}}
+        else:
+            sys.exit(1)
+        print(json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": result}))
+        sys.stdout.flush()
+    sys.exit(0)
 path = os.environ["FAKE_MASH"]
 data = json.load(open(path))
 time.sleep(data.get("sleep", 0))

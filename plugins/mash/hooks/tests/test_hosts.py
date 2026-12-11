@@ -19,11 +19,24 @@ sys.path.insert(0, str(HOOKS))
 import recall_common as common  # noqa: E402
 
 ORIGIN = "https://example.test/repo.git"
-# A stand-in Mash: version info from $FAKE_SESSIONS, one search result, no MCP.
+# A stand-in Mash: version info from $FAKE_SESSIONS, one search result, and
+# an MCP server that only recalls no records.
 FAKE = """
 import json, os, sys
-if sys.argv[1] == "mcp":
-    sys.exit(1)
+if sys.argv[1] == "mcp":  # Recall answers that nothing is saved.
+    for line in sys.stdin:
+        request = json.loads(line)
+        if request["method"] == "initialize":
+            result = {"protocolVersion": request["params"]["protocolVersion"]}
+        elif request["method"] != "tools/call":
+            continue
+        elif request["params"]["name"] == "recall_records":
+            result = {"structuredContent": {"records": [], "truncated": False}}
+        else:
+            sys.exit(1)
+        print(json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": result}))
+        sys.stdout.flush()
+    sys.exit(0)
 if sys.argv[1] == "--version-info":
     info = {"record_citations": ["message_id", "session_id"]}
     if os.environ.get("FAKE_SESSIONS"):

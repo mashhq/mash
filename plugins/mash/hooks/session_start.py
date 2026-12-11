@@ -6,8 +6,10 @@ CATCH_UP seconds it starts a detached, low-priority incremental `mash index`
 and returns without waiting;
 `MASH_AUTO_INDEX=off` disables that. That index also warms an opted-in remote
 reranking worker, since a search is likely; `MASH_RERANK_WARMUP=off` disables
-the warm-up. Fails open: any error, a missing
-executable or index, or the deadline produces no output and exit status 0.
+the warm-up. Fails open: a missing executable or index, any other error, or
+the deadline produces no output and exit status 0, except that a recall Mash
+could not answer adds one line naming why, so the agent can tell no memory
+from no answer.
 """
 
 from __future__ import annotations
@@ -176,7 +178,15 @@ def context(payload: Any, end: float) -> str:
         pass  # Recall still works from the existing index.
     git_timeout = min(1.0, end - time.monotonic())
     toplevel, repository = common.resolve_project(payload["cwd"], git_timeout)
-    records = record_recall.hints(binary, toplevel, repository, end - time.monotonic())
+    try:
+        recalled = record_recall.recall(
+            binary, toplevel, repository, end - time.monotonic()
+        )
+        records, problem = recalled.lines, []
+        records += [record_recall.MORE] if recalled.more else []
+    except record_recall.Unavailable as error:
+        # Say so once, so the agent can tell no memory from no answer.
+        recalled, records, problem = record_recall.Recalled([]), [], [error.line()]
     available = True  # Saving needs the same local index that listing reads.
     try:
         recent = scan(binary, toplevel, repository, payload["session_id"], end)
@@ -195,24 +205,28 @@ def context(payload: Any, end: float) -> str:
         else []
     )
     if not recent and not records:
-        return "\n".join(save)
+        return "\n".join(problem + save)
     place = f"{repository} ({toplevel})" if repository else toplevel
-    header = [f"Mash recall for {place}, from local history; " + EVIDENCE]
-    chats_shown = ["Recent project chats (view = latest message):"]
+    header = [f"Mash recall for {place}; " + EVIDENCE]
+    chats_shown = ["Recent project chats on this machine (view = latest message):"]
     for chat in recent:
         view = f" view={lookup(chat.last, 4)}" if chat.last else ""
         chats_shown.append(
             f"- {when(chat.updated_at)} {label(chat)} chat={chat.id}{view}"
         )
+    count = len(recalled.lines)
     sections = [
         [
-            "Project records (inspect evidence with get_record; any marked "
-            "unconfirmed are not settled):",
+            f"Mash recalled {count} record{'' if count == 1 else 's'} for this"
+            " project (inspect evidence with get_record; any marked unconfirmed"
+            " are not settled):",
             *records,
         ],
         chats_shown,
     ]
-    tail = ["Use Mash view to read relevant chats before relying on their contents."]
+    tail = problem + [
+        "Use Mash view to read relevant chats before relying on their contents."
+    ]
     # Recall outranks the saving note when a long project path leaves no room.
     return fit(header, sections, tail + save) or fit(header, sections, tail)
 
