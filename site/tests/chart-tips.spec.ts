@@ -9,6 +9,19 @@ async function card(page: Page, name: string): Promise<Locator> {
   const band = page.locator("#welcome-insights");
   await band.locator("[data-rail]").scrollIntoViewIfNeeded();
   await expect(band.locator("[data-reveal]")).toHaveClass(/\bshown\b/);
+  // The band rises into place (a GSAP tween that hands its inline style back
+  // when it ends) and its bars grow (stylesheet transitions). Pointing at a
+  // mark that is still moving makes Playwright retry with the mark scrolled
+  // to other edges, and a rail scrolled off its snap point slides back under
+  // the pointer, which puts the tip away again.
+  await band.evaluate(async (node) => {
+    const placed = () =>
+      [node, ...node.querySelectorAll<HTMLElement>("*")].every(
+        (part) => part.style.transform === "" && part.style.opacity === "",
+      );
+    while (!placed()) await new Promise((resolve) => requestAnimationFrame(resolve));
+    await Promise.all(node.getAnimations({ subtree: true }).map((motion) => motion.finished));
+  });
   const found = band
     .locator(".viz-card")
     .filter({ has: page.locator(".viz-h span", { hasText: name }) });
@@ -16,15 +29,16 @@ async function card(page: Page, name: string): Promise<Locator> {
   await expect(found.locator("[data-tips]").first()).toHaveClass(/\btips-live\b/);
   await found.evaluate((node) => node.scrollIntoView({ block: "center", inline: "start" }));
   await expect(found).toBeInViewport({ ratio: 0.9 });
-  // Scrolling puts a tip away, so wait for the rail to come to rest.
+  // Scrolling puts a tip away, so wait for the page and the rail to come to rest.
   await band.locator("[data-rail-track]").evaluate(
     (node) =>
       new Promise<void>((resolve) => {
-        let last = -1;
+        let last = "";
         let still = 0;
         const look = () => {
-          still = node.scrollLeft === last ? still + 1 : 0;
-          last = node.scrollLeft;
+          const now = `${window.scrollY} ${node.scrollLeft}`;
+          still = now === last ? still + 1 : 0;
+          last = now;
           if (still >= 10) resolve();
           else requestAnimationFrame(look);
         };
@@ -51,41 +65,31 @@ async function inside(page: Page, tip: Locator): Promise<boolean> {
 test.describe("with a mouse", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  // Flaky in CI only; tracked in mash-3ij2.
-  test.fixme("a heatmap cell names its day, hour and prompts, and Escape puts it away", async ({
+  test("a heatmap cell names its day, hour and prompts, and Escape puts it away", async ({
     page,
   }) => {
     const heatmap = await card(page, "Heatmap");
     const tip = heatmap.locator("[data-chart-tip]");
     await expect(tip).toBeHidden();
     // Tuesday is the second row; 4 PM its seventeenth cell.
-    // A late scroll from the page settling puts a tip away, so point again until it shows.
-    await expect(async () => {
-      await heatmap
-        .locator(".heat i")
-        .nth(24 + 16)
-        .hover();
-      await expect(tip).toBeVisible({ timeout: 1000 });
-    }).toPass();
+    await heatmap
+      .locator(".heat i")
+      .nth(24 + 16)
+      .hover();
     await expect(tip).toHaveText(/^Tuesday 4 PM · \d+ prompts$/);
     expect(await inside(page, tip)).toBe(true);
     await page.keyboard.press("Escape");
     await expect(tip).toBeHidden();
   });
 
-  // Flaky in CI only; tracked in mash-3ij2.
-  test.fixme("a week's bar gives its total and each agent's share; a legend item lights its agent", async ({
+  test("a week's bar gives its total and each agent's share; a legend item lights its agent", async ({
     page,
   }) => {
     const activity = await card(page, "Activity");
     const tip = activity.locator("[data-chart-tip]");
-    await expect(async () => {
-      await activity.locator(".col").nth(10).hover();
-      await expect(tip.locator("b")).toHaveText("Week of Nov 16 · 40 conversations", {
-        timeout: 1000,
-      });
-      await expect(activity.locator(".col").nth(10)).toHaveClass(/\btip-on\b/, { timeout: 1000 });
-    }).toPass();
+    await activity.locator(".col").nth(10).hover();
+    await expect(tip.locator("b")).toHaveText("Week of Nov 16 · 40 conversations");
+    await expect(activity.locator(".col").nth(10)).toHaveClass(/\btip-on\b/);
     await expect(tip.locator(".row")).toHaveText([
       "Claude Code14",
       "Codex13",
@@ -119,6 +123,21 @@ test.describe("with a mouse", () => {
     await expect(phase).toHaveText(
       "webhooks · signingOct 12 to Nov 7Signed and verified billing webhooks",
     );
+  });
+
+  test("a scroll puts the tip away and moving over the mark brings it back", async ({ page }) => {
+    const heatmap = await card(page, "Heatmap");
+    const tip = heatmap.locator("[data-chart-tip]");
+    const cell = heatmap.locator(".heat i").nth(24 + 16);
+    await cell.hover();
+    await expect(tip).toHaveText(/^Tuesday 4 PM · /);
+    // The page moves a little under a still pointer, as a wheel would move it.
+    await page.evaluate(() => window.scrollBy(0, 4));
+    await expect(tip).toBeHidden();
+    const box = await cell.boundingBox();
+    if (!box) throw new Error("the cell has no box");
+    await page.mouse.move(box.x + box.width / 2 + 2, box.y + box.height / 2 + 2);
+    await expect(tip).toHaveText(/^Tuesday 4 PM · /);
   });
 
   test("with the focus, the arrow keys step through the cells", async ({ page }) => {
