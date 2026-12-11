@@ -7,7 +7,9 @@ impl Operation {
     /// The name its request is logged under.
     pub fn name(&self) -> &'static str {
         match self {
-            Self::RecordMutation(_) | Self::ExtractRecords(_) => "record_mutation",
+            Self::RecordMutation(_) | Self::RecordReview(_) | Self::ExtractRecords(_) => {
+                "record_mutation"
+            }
             Self::Records(_)
             | Self::Record(_)
             | Self::RecallRecords(_)
@@ -60,6 +62,7 @@ impl Operation {
             Self::Analytics(super::insights::Request::ReflectionSave(_))
             | Self::Index(_)
             | Self::RecordMutation(_)
+            | Self::RecordReview(_)
             | Self::ExtractRecords(_)
             | Self::Forget { .. }
             | Self::ModelsInstall

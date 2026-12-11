@@ -1,10 +1,10 @@
 // Answers dashboard requests from demo history, validated by the real API parsers in tests.
 
-import type { Answer, ReadPath } from "../lib/routes";
+import type { Answer, ReadPath, Sent } from "../lib/routes";
 import type { Transport } from "../lib/transport";
 import { chats, type DemoChat, type DemoMessage, localMachine } from "./history";
 import { insightDemo, insightReads } from "./insights";
-import { record, recordList, recordQueue } from "./memory";
+import { record, recordList, recordQueue, review } from "./memory";
 import { recordReads } from "./memoryInsights";
 import { records } from "./records";
 import { demoTimeZone, reflectionDemo, writingDemo } from "./reflection";
@@ -285,17 +285,27 @@ export function respond(url: string, method: string, now: number): Reply {
     : { status: 200, body: answer };
 }
 
+/** A review of a demo memory changes this page only; nothing is kept. */
+function reviewed(sent: Sent<"/api/records/review">): Reply {
+  const receipt = review(sent, Date.now());
+  return receipt
+    ? { status: 200, body: receipt }
+    : {
+        status: 409,
+        body: { error: { message: "What needs you changed since this page read it." } },
+      };
+}
+
 /** Installed by the demo's entry point in place of requests to `mash dash`. */
 export const transport: Transport = (path, init) => {
   const url = new URL(path, "http://demo.invalid");
+  const sent = typeof init.body === "string" ? JSON.parse(init.body) : null;
   const answer =
-    init.method === "POST" && url.pathname.startsWith("/api/insights/")
-      ? insightDemo(
-          url.pathname,
-          typeof init.body === "string" ? JSON.parse(init.body) : null,
-          Date.now(),
-        )
-      : respond(path, init.method ?? "GET", Date.now());
+    init.method === "POST" && url.pathname === "/api/records/review"
+      ? reviewed(sent)
+      : init.method === "POST" && url.pathname.startsWith("/api/insights/")
+        ? insightDemo(url.pathname, sent, Date.now())
+        : respond(path, init.method ?? "GET", Date.now());
   return Promise.resolve(
     new Response(JSON.stringify(answer.body), {
       status: answer.status,

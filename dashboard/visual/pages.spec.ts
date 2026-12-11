@@ -138,6 +138,15 @@ const shots: readonly Shot[] = [
   { name: "memory", route: "#/records", shows: "What your agents saved" },
   { name: "review", route: "#/records/review", shows: "What your agents could not settle alone" },
   {
+    name: "review-progress",
+    route: "#/records/review",
+    shows: "What your agents could not settle alone",
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "Keep", exact: true }).first().click();
+      await expect(page.getByText("Kept. Agents on every machine will see it.")).toBeVisible();
+    },
+  },
+  {
     name: "record",
     route: "#/record/record-sign-in-tokens?node=laptop",
     shows: "Revision history",

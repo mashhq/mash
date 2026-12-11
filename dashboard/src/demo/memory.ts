@@ -1,4 +1,4 @@
-import type { Answer, Wire } from "../lib/routes";
+import type { Answer, Changed, Sent, Wire } from "../lib/routes";
 import { chats, localMachine } from "./history";
 import { recordReads } from "./memoryInsights";
 import { records } from "./records";
@@ -8,6 +8,16 @@ import { terms } from "./search";
 
 const DAY = 86_400_000;
 type Entry = (typeof records)[number];
+type Decided = "keep" | "withdraw";
+
+// The reviews made on this page. The demo keeps nothing: a reload starts over.
+const reviews = new Map<string, { readonly action: Decided; readonly at: number }>();
+/** Forgets the page's reviews, as a reload does. */
+export function resetReviews(): void {
+  reviews.clear();
+}
+const reviewOf = (entry: Entry) =>
+  reviews.get(entry.id)?.action === "keep" ? "established" : entry.review;
 
 /** Where a memory was saved: the machine of the chat it quotes. */
 function savedOn(entry: Entry): string {
@@ -23,15 +33,21 @@ function agentOf(entry: Entry): Wire["Provider"] | null {
 }
 /** A memory preserves the identity of the machine that supplied its source. */
 export function record(entry: Entry, now: number): Answer<"/api/record"> {
+  const decided = reviews.get(entry.id);
+  const withdrawn = decided?.action === "withdraw";
   const details =
     entry.kind === "decision"
       ? {
           kind: entry.kind,
-          state: "accepted" as const,
+          state: withdrawn ? ("withdrawn" as const) : ("accepted" as const),
           alternatives: [...(entry.alternatives ?? [])],
           consequences: [...(entry.consequences ?? [])],
         }
-      : { kind: entry.kind, state: "active" as const, conditions: [] };
+      : {
+          kind: entry.kind,
+          state: withdrawn ? ("withdrawn" as const) : ("active" as const),
+          conditions: [],
+        };
   return {
     id: entry.id,
     owner: "sam",
@@ -51,7 +67,7 @@ export function record(entry: Entry, now: number): Answer<"/api/record"> {
           rationale: entry.rationale,
           recorded_by: entry.recordedBy,
           effective_at: null,
-          review: entry.review,
+          review: reviewOf(entry),
           details,
           ...(entry.icon ? { icon: entry.icon } : {}),
         },
@@ -71,7 +87,20 @@ export function record(entry: Entry, now: number): Answer<"/api/record"> {
     next_before_revision: null,
     next_link_offset: null,
     valid_from: savedAt(entry, now),
+    ...(withdrawn && decided ? { valid_until: decided.at } : {}),
     agent: agentOf(entry),
+    ...(decided
+      ? {
+          reviews: [
+            {
+              action: decided.action,
+              reviewed_at: decided.at,
+              via: "dashboard" as const,
+              reviewer_node: localMachine,
+            },
+          ],
+        }
+      : {}),
   };
 }
 /** Where a ranked search found its words in a memory, strongest first. */
@@ -109,7 +138,7 @@ export function recordList(params: URLSearchParams, now: number): Answer<"/api/r
           (!agent || agentOf(entry) === agent) &&
           (!asOf || savedAt(entry, now) <= Number(asOf)) &&
           (!kind || entry.kind === kind) &&
-          (!review || entry.review === review) &&
+          (!review || reviewOf(entry) === review) &&
           (!chat || entry.source.chat === chat) &&
           (!chats.length || chats.includes(entry.source.chat)) &&
           (!state || current.includes(state)) &&
@@ -125,17 +154,22 @@ export function recordList(params: URLSearchParams, now: number): Answer<"/api/r
   };
 }
 
+const waiting = (): Entry[] =>
+  records
+    .filter((entry) => entry.review === "candidate" && !reviews.has(entry.id))
+    .sort((a, b) => a.daysAgo - b.daysAgo);
+const revisionOf = (entries: readonly Entry[]): string =>
+  `demo-${entries.map((entry) => entry.id).join("-")}`;
+
 /** What waits for the reader in the demo: the memories nobody has confirmed,
  * newest first. A count carries the number without the records. */
 export function recordQueue(params: URLSearchParams, now: number): Answer<"/api/records/queue"> {
-  const waiting = records
-    .filter((entry) => entry.review === "candidate")
-    .sort((a, b) => a.daysAgo - b.daysAgo);
+  const queued = waiting();
   const saved = (entry: Entry): number => Math.round(now - entry.daysAgo * DAY);
   return {
     items: params.has("count")
       ? []
-      : waiting.map((entry) => ({
+      : queued.map((entry) => ({
           reason: "unconfirmed" as const,
           since: saved(entry),
           records: [
@@ -143,10 +177,25 @@ export function recordQueue(params: URLSearchParams, now: number): Answer<"/api/
               record: record(entry, now),
               agent: chats.find((chat) => chat.id === entry.source.chat)?.agent ?? null,
               valid_from: saved(entry),
+              actions: ["keep" as const, "withdraw" as const],
             },
           ],
         })),
-    total: waiting.length,
-    queue_revision: `demo-${waiting.map((entry) => entry.id).join("-")}`,
+    total: queued.length,
+    queue_revision: revisionOf(queued),
+    reviewable: true,
   };
+}
+
+/** A review of a waiting memory, kept for this page only. `null` is a queue
+ * the page no longer shows, or a review the demo has no item for. */
+export function review(
+  sent: Sent<"/api/records/review">,
+  now: number,
+): Changed<"/api/records/review"> | null {
+  const entry = waiting().find((each) => each.id === sent.record.id);
+  if (!entry || sent.queue_revision !== revisionOf(waiting())) return null;
+  if (sent.action !== "keep" && sent.action !== "withdraw") return null;
+  reviews.set(entry.id, { action: sent.action, at: now });
+  return { record_id: entry.id, revision: 1, related: null, reused: false };
 }

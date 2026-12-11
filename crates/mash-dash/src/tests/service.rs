@@ -86,4 +86,15 @@ pub(crate) fn routes() -> Router {
             };
             Json(json!({"items":items,"total":1,"queue_revision":"fixture"}))
         }))
+        // The service's own guard: a revision the record has moved past is a
+        // conflict, and a repeated operation answers as it did.
+        .route("/v1/records/review", post(|Json(input): Json<Value>| async move {
+            assert_eq!(input["via"], "dashboard");
+            assert_eq!(input["record"]["node_id"], "local");
+            assert!(input.get("evidence").is_none() && input.get("queue_revision").is_none());
+            if input["record"]["revision"] != 1 {
+                return (axum::http::StatusCode::CONFLICT, Json(json!({"error":{"kind":"conflict","message":"record revision changed; reread before reviewing","retryable":false}}))).into_response();
+            }
+            Json(json!({"record_id":input["record"]["id"],"revision":1,"related":null,"reused":false})).into_response()
+        }))
 }

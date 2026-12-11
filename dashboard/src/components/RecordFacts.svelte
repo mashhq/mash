@@ -3,6 +3,7 @@ import {
   label,
   type NativeRecord,
   type Revision,
+  reviewLine,
   scopeLabel,
   scopeName,
   standing,
@@ -20,6 +21,7 @@ let { record, revision, machine }: { record: NativeRecord; revision: Revision; m
   <div><dt>Confidence</dt><dd>{label(standing(revision))}</dd></div>
   <div><dt>Applies to</dt><dd title={scopeLabel(record.scope)}>{scopeName(record.scope)}</dd></div>
   {#if revision.confirmations}<div><dt>Confirmed</dt><dd>{revision.confirmations.toLocaleString()} time{revision.confirmations === 1 ? "" : "s"}</dd></div>{/if}
+  {#each record.reviews as review (review.action)}<div><dt>Your review</dt><dd title="From {review.machine}">{reviewLine(review)}</dd></div>{/each}
   <div><dt>Machine</dt><dd>{machine}</dd></div>
   <div><dt>Owner</dt><dd>{record.owner}</dd></div>
   <div><dt>ID</dt><dd class="mono" title={record.id}>{record.id}</dd></div>

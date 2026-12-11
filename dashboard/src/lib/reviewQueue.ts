@@ -1,6 +1,6 @@
 // The "Needs you" queue: the memories only the person can settle, each with
-// why. Reading it changes nothing; what the reader does about an item goes
-// through their agent.
+// why. Reading it changes nothing; the reader settles an item with a review
+// (see `review.ts`) or through their agent.
 import { read } from "./api";
 import { type NativeRecord, parseRecord } from "./records";
 import type { Answer, Wire } from "./routes";
@@ -15,7 +15,11 @@ interface QueueEntry {
   readonly agent: Agent | null;
   /** Since when its statement holds, when Mash can tell. */
   readonly validFrom: number | null;
+  /** The reviews Mash takes of it from this page. */
+  readonly actions: readonly ReviewAction[];
 }
+export type ReviewAction = Wire["RecordReviewAction"];
+export type QueuedMemory = QueueEntry;
 /** One thing to settle: a memory, or the two memories of a conflict. */
 export interface QueueItem {
   readonly reason: Reason;
@@ -27,6 +31,8 @@ export interface Queue {
   /** How many items there are, including any beyond `items`. */
   readonly total: number;
   readonly revision: string;
+  /** Whether this dashboard takes a review; otherwise an agent settles them. */
+  readonly reviewable: boolean;
 }
 
 /** The reasons in the order the queue lists them. */
@@ -87,6 +93,7 @@ function parseEntry(row: Wire["RecordQueueEntry"]): QueueEntry {
     record: parseRecord(row.record),
     agent: row.agent ?? null,
     validFrom: row.valid_from ?? null,
+    actions: row.actions ?? [],
   };
 }
 
@@ -107,7 +114,12 @@ export function parseQueue(row: Answer<"/api/records/queue">): Queue {
   );
   if (!whole)
     throw new Error("Mash returned an invalid review queue. Reload after updating the dashboard.");
-  return { items, total: row.total, revision: row.queue_revision };
+  return {
+    items,
+    total: row.total,
+    revision: row.queue_revision,
+    reviewable: row.reviewable,
+  };
 }
 
 /** The queue's items in sections, one per reason that has any, in queue order. */
@@ -121,8 +133,8 @@ export function sections(
 
 /**
  * What "Review with my agent" copies: the review skill, the item's records
- * and why they wait. A memory can be changed only on the machine that saved
- * it, so a prompt for one saved elsewhere says where to run it.
+ * and why they wait. A memory's words can be changed only on the machine that
+ * saved it, so a prompt for one saved elsewhere says where to run it.
  */
 export function reviewPrompt(item: QueueItem, localNode: string): string {
   const ids = item.records.map(({ record }) => record.id).join(" ");

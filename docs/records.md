@@ -146,14 +146,10 @@ page lists them under the reason each one waits:
 A memory appears once, under the first reason that applies. When nothing
 waits, the Memory page says nothing and the queue is one line.
 
-**Review with my agent** copies a prompt such as
-`/mash:review-memory rec_a3 rec_b7 (conflict: keep one)`. Paste it into an
-agent with the Mash plugin: it shows you each memory and changes one only on
-your answer. The page itself changes nothing. An agent reads the same queue
-with `list_records` and `needs_review: true`.
-
-Your decision about a memory is a **review**, and it works from any of your
-machines, whichever one saved the memory:
+Your decision about a memory is a **review**. Make it with the buttons on
+the [Needs you page](dashboard.md#memory-that-needs-you), or tell an agent,
+which reads the same queue with `list_records` and `needs_review: true`. It
+works from any of your machines, whichever one saved the memory:
 
 - **Keep** an unconfirmed memory: it reads as established everywhere.
 - **Withdraw** one that no longer holds: agents stop seeing it.
@@ -165,9 +161,15 @@ machines, whichever one saved the memory:
 A review never rewrites the memory. It is kept beside it, with when it was
 made and from where, and applies to the wording you saw: if the machine that
 saved the memory later corrects it, the review no longer applies and the
-memory may wait for you again. Changing a memory's words or the messages it
-cites still happens on the machine that saved it, so the prompt names that
-machine when a memory needs fixing rather than a decision.
+memory may wait for you again. From the dashboard, **Keep** is offered for an
+unconfirmed memory only when it quotes something you typed; an agent can keep
+any, by quoting your answer.
+
+Changing a memory's words or the messages it cites happens with an agent, on
+the machine that saved it. **Review with my agent** copies a prompt such as
+`/mash:review-memory rec_a3 rec_b7 (conflict: keep one)` for an agent with
+the Mash plugin, and names that machine when it is another one. The agent
+shows you each memory and changes one only on your answer.
 
 You can also ask the agent to forget a record. That removes its revisions
 and quotes. If you [forget a cited chat](privacy.md#remove-a-chat), Mash also

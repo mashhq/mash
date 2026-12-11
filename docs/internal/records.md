@@ -215,7 +215,8 @@ and `withdraw` for an unasked record).
   record as asked for.
 - **Clients.** MCP `list_records` with `needs_review: true`
   (`mash-mcp/src/listing.rs`) and the dashboard's `GET /api/records/queue`
-  (`?count=true` for the count) both run `Operation::RecordQueue`.
+  (`?count=true` for the count) both run `Operation::RecordQueue`. The
+  dashboard's answer adds `reviewable`: whether it takes a review.
 
 ## Read signal on a record
 
@@ -284,6 +285,21 @@ a review is stored beside the record under the owner's `node_id`, with
 - **Agents.** `record` with `action: "review"` (`Change::Review`) is sent to
   `/v1/records/mutate`, which hands it to the same transaction with
   `via = agent`; `node_id` names the owner when it is not the caller.
+- **Dashboard.** `POST /api/records/review` (`mash-dash/src/review.rs`) is
+  the one history route that is not a read. It is in `access::takes_post`,
+  so a request with an `Origin` must match its `Host`; it needs sign-in like
+  every `/api` route; and it answers 403 unless the dashboard is on loopback
+  or was started with a services configuration, the rule for settings
+  changes. The body is `{operation_id, record, action, related,
+  queue_revision}` and nothing else: `via` is set to `dashboard` on the
+  server and unknown fields are refused. The handler compares
+  `queue_revision` with the queue as it is (409 when the page is out of
+  date), then runs `Operation::RecordReview` with the machine credential;
+  the service checks the record's revision in its transaction and a conflict
+  comes back as 409. The browser makes one `operation_id` a click and
+  reuses it when the reader presses again after an unknown outcome; neither
+  it nor the dashboard sends a review twice by itself. The page rereads the
+  queue after a review instead of guessing what it changed.
 - **Forgetting and archives.** A record's reviews cascade from its
   revisions; `mutation::purge` also deletes reviews naming it as the other
   record. An archive carries a machine's reviews of its own records, with

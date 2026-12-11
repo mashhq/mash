@@ -68,16 +68,6 @@ pub(super) fn routes(router: aide::axum::ApiRouter<Arc<Dash>>) -> aide::axum::Ap
             ),
         )
         .api_route(
-            "/api/records/queue",
-            get_with(
-                record_queue,
-                reads::<crate::records::queue::Response>(
-                    "/api/records/queue",
-                    "The memories that need the person, each with why.",
-                ),
-            ),
-        )
-        .api_route(
             "/api/console/tools",
             get_with(
                 console_tools,
@@ -224,24 +214,6 @@ async fn record(
         // The page says how often agents asked for the memory.
         reads: true,
         ..Default::default()
-    });
-    json_result(with_icons(&state, operation).await)
-}
-
-#[derive(serde::Deserialize, Default, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
-struct QueueParams {
-    /// Only how many there are, without the records.
-    count: bool,
-}
-
-/// The "Needs you" queue. Reading it changes no record.
-async fn record_queue(
-    State(state): State<Arc<Dash>>,
-    axum::extract::Query(params): axum::extract::Query<QueueParams>,
-) -> Response {
-    let operation = Operation::RecordQueue(crate::records::queue::Request {
-        count_only: params.count,
     });
     json_result(with_icons(&state, operation).await)
 }

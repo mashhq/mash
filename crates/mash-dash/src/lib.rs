@@ -33,6 +33,7 @@ mod insights;
 mod live;
 mod open_in;
 mod project_choices;
+mod review;
 mod search;
 mod server;
 mod services;
@@ -85,9 +86,9 @@ fn api() -> (Router<Arc<Dash>>, aide::openapi::OpenApi) {
         },
         ..Default::default()
     };
-    let router = insights::routes(project_choices::routes(settings::routes(history::routes(
-        setup::routes(assistant::routes(live::routes(services::routes(
-            server::routes(aide::axum::ApiRouter::new()),
+    let router = insights::routes(project_choices::routes(settings::routes(review::routes(
+        history::routes(setup::routes(assistant::routes(live::routes(
+            services::routes(server::routes(aide::axum::ApiRouter::new())),
         )))),
     ))))
     .finish_api(&mut document);

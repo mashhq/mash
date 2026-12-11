@@ -224,7 +224,8 @@ page says that Mash is not keeping a usage log, which is different from a
 memory nobody asked for. [Insights → Memory](insights.md#see-what-memory-holds-and-whether-agents-use-it)
 shows the same for all your memory.
 
-Chat and memory views are read-only.
+Chat and memory views are read-only, with one exception: your
+[review of a memory that needs you](#memory-that-needs-you).
 
 ### Memory that needs you
 
@@ -235,10 +236,35 @@ memories, an unconfirmed reading, a source that changed, or a memory no agent
 has asked for in 90 days. Each shows its statement, the words it rests on, the
 agent and machine that saved it, and when.
 
-Each item has one action, **Review with my agent**, which copies a
-`/mash:review-memory` prompt for an agent with the Mash plugin. Nothing on the
-page changes a memory. With nothing waiting, the sidebar and the Memory page
-show nothing and the queue is a single line.
+Settle each one with its buttons:
+
+- **Keep** an unconfirmed memory, or one not asked for in 90 days.
+- **Withdraw** a memory that no longer holds. Mash asks first, because agents
+  stop seeing it.
+- **This one holds** on one memory of a conflict withdraws the other, after
+  asking. **Both hold** keeps both and stops reporting the pair.
+
+The item leaves the list, the page says what was done, and the memory's own
+page shows it, for example **Kept on Dec 11 from the dashboard**. Your choice
+is a [review](records.md#what-needs-you): it is kept beside the memory and
+never changes its words or the messages it cites. It applies to the memory
+as the page showed it. If the memory or the list changed in the meantime,
+nothing is saved and the page shows the current list. If Mash does not
+answer, the page says **Not changed. Try again**, and pressing the button
+again cannot record the decision twice.
+
+**Review with my agent** stays on every item. It copies a
+`/mash:review-memory` prompt for an agent with the Mash plugin, for a memory
+that needs new wording or a new source rather than a decision. **Forget** is
+always such a prompt (`/mash:forget`): removing a memory deletes it for good,
+so the agent shows it and asks.
+
+The buttons appear on the computer running the dashboard. A
+[dashboard other devices can reach](dashboard-access.md) takes reviews only
+when [service access is enabled](services.md#enable-service-access), like
+[settings](dashboard-settings.md#if-settings-are-read-only); otherwise each
+item offers the prompt alone. With nothing waiting, the sidebar and the Memory
+page show nothing and the queue is a single line.
 [What each reason means](records.md#what-needs-you)
 
 ### Subagent chats

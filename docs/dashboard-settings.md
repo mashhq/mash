@@ -82,7 +82,8 @@ agent session after adding or removing its Mash connection.
 ## If settings are read-only
 
 A dashboard set up for remote use accepts edits only when service access is
-enabled. To make changes on the host, run `mash dash` there and open its local
+enabled. The same holds for the one change it makes to memory, a
+[review of a memory that needs you](dashboard.md#memory-that-needs-you). To make changes on the host, run `mash dash` there and open its local
 address, or edit the configuration file shown at the top of **settings**.
 [Enable service access](services.md#enable-service-access) or
 [edit your configuration](configuration.md).

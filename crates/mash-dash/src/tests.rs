@@ -1,6 +1,7 @@
 use super::search::{SearchParams, search_operation};
 use super::{Operation, allowed_hosts, content_type};
 
+mod review;
 pub(crate) mod service;
 
 async fn record_fixture() -> (tempfile::TempDir, crate::core::Paths, String) {
