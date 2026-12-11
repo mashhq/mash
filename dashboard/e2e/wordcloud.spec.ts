@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { cloudPhrases } from "../src/stories/wordcloudFixture";
+import { test } from "./routes";
 import { fixture } from "./themes.fixture";
 
 test("phone theme cards retain their six preview terms at actual card widths", async ({ page }) => {

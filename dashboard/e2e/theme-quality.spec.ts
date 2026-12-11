@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./routes";
 import { fixture } from "./themes.fixture";
 
 async function chooseSemanticMethod(page: Page) {

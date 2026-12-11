@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { mapReady } from "./mapPoints";
+import { test } from "./routes";
 import { fixture } from "./themes.fixture";
 
 test("saved cluster panels are drawn on one canvas at every width", async ({ page }) => {

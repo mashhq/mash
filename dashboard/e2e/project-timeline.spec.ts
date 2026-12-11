@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { endRouting } from "./routes";
+import { expect } from "@playwright/test";
+import { test } from "./routes";
 import { fixture } from "./themes.fixture";
 
 test("project timeline selects evidence, zooms, saves labels and clears changed history", async ({
@@ -62,7 +62,6 @@ test("project timeline selects evidence, zooms, saves labels and clears changed 
   await page.getByRole("button", { name: "Find related turns", exact: true }).click();
   expect((await clusterRequest).postDataJSON().request.timeline).toBeNull();
   await expect(page.getByRole("heading", { name: "Turns that belong together" })).toBeVisible();
-  await endRouting(page);
 });
 
 test("timeline saved views exclude ordinary theme reports", async ({ page }) => {
@@ -72,7 +71,6 @@ test("timeline saved views exclude ordinary theme reports", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "Older saved view", exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: "Themes", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Older saved view", exact: true })).toBeVisible();
-  await endRouting(page);
 });
 
 test("phone places evidence immediately after the selected phase", async ({ page }) => {

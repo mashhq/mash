@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import type { BuilderRequest } from "../src/lib/insightBuilder";
 import type { InsightResult } from "../src/lib/insights";
+import { test } from "./routes";
 import { fixture, mainReads, ready } from "./usage.fixture";
 
 test("builder results from a different revision cannot supply supporting charts or evidence", async ({

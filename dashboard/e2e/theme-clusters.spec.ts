@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { findPoint, mapReady } from "./mapPoints";
+import { test } from "./routes";
 import { fixture } from "./themes.fixture";
 
 test("cluster groups preserve evidence, names and coordinates across views and phone resize", async ({
