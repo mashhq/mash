@@ -9,7 +9,7 @@ import {
   withClusterBudget,
 } from "./themeScope";
 import { parseThemeResult, runThemes, themeCatalog } from "./themes";
-import { parseVegaChart, pointSpec } from "./vegaChart";
+import { parseVegaChart } from "./vegaChart";
 
 const options = { ...defaultThemeOptions(), selection: {} };
 const now = Date.parse("2026-12-03T12:00:00Z");
@@ -235,11 +235,6 @@ describe("Themes boundary", () => {
 });
 
 describe("shared Vega-Lite definition", () => {
-  it("keeps real chart fields and original row identities", () => {
-    const spec = pointSpec([{ label: "a", series: "value", value: -2, row: 4 }], "bar");
-    expect(parseVegaChart(spec)).toBe(spec);
-    expect(spec?.data).toEqual({ values: [{ label: "a", series: "value", value: -2, row: 4 }] });
-  });
   it("refuses external data and link channels", () => {
     const base = { $schema: "https://vega.github.io/schema/vega-lite/v5.json" };
     expect(() => parseVegaChart({ ...base, data: { url: "https://example.com" } })).toThrow(

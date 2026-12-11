@@ -5,6 +5,8 @@ export interface ChartPoint {
   readonly series: string;
   readonly value: number;
   readonly row: number;
+  /** Range bars only: where the bar starts; `value` is where it ends. */
+  readonly from?: number;
 }
 
 export type ChartKind =

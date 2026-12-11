@@ -11,7 +11,7 @@ test("Themes entry renders both previews and evidence stays source-linked", asyn
   await fixture(page);
   await page.goto("/#/insights?tab=themes");
   await expect(page.getByRole("heading", { name: "Themes", exact: true })).toBeVisible();
-  await expect(page.locator("figure svg")).toHaveCount(2);
+  await expect(page.locator("figure .plot")).toHaveCount(2);
   await page.getByRole("button", { name: "See themes", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
   await expect(page.locator(".cloud-plot svg")).toHaveCount(1);
@@ -32,9 +32,9 @@ test("Themes entry renders both previews and evidence stays source-linked", asyn
   );
   await page.keyboard.press("Escape");
   await page.getByRole("radio", { name: "Over time", exact: true }).click();
-  await expect(page.locator("figure svg")).toHaveCount(1);
+  await expect(page.locator("figure .plot")).toHaveCount(1);
   await page.getByRole("radio", { name: "Summary", exact: true }).click();
-  await expect(page.locator("figure svg")).toHaveCount(1);
+  await expect(page.locator("figure .plot")).toHaveCount(1);
   await page.getByRole("button", { name: "Details", exact: true }).click();
   await expect(page.getByText("Use the same settings in Python", { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toContainText('chart(kind="stacked_area"');

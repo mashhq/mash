@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { themeCloudFixture, themeTerms } from "../demo/themeClouds";
 import distributions from "../stories/insightDistributions.json";
 import { parseChart, parseResult } from "./insights";
-import { parseVegaChart, pointSpec, themedSpec } from "./vegaChart";
+import { parseVegaChart, themedSpec } from "./vegaChart";
 
 const cloud = themeCloudFixture({ id: "topic-1", label: "Tests", terms: themeTerms(0) });
 const spec = parseVegaChart(cloud.vega);
@@ -181,7 +181,6 @@ describe("native Vega word clouds", () => {
     expect(result.vega).toBe(cloud.vega);
     expect(result.rows).toEqual(cloud.rows);
     expect(result.vega_lite).toBeNull();
-    expect(pointSpec([], "wordcloud")).toBeNull();
   });
 
   it("uses theme tokens and responsive dimensions without replacing measured data", () => {

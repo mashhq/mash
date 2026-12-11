@@ -2,7 +2,6 @@ import type { Spec } from "vega";
 import type { TopLevelSpec } from "vega-lite";
 import { agents } from "./agents";
 import { isClusterRegions, themedClusterRegions } from "./clusterRegions";
-import type { ChartKind, ChartPoint } from "./insightChart";
 import { wordcloudSpec } from "./wordcloud";
 
 export type VegaChartSpec = Readonly<Record<string, unknown>>;
@@ -34,63 +33,6 @@ export function parseVegaChart(value: unknown): VegaChartSpec | null {
   }
   inspect(spec);
   return spec;
-}
-
-/** Local chart settings and model-produced measurements also use Vega-Lite. */
-export function pointSpec(points: readonly ChartPoint[], kind: ChartKind): VegaChartSpec | null {
-  if (kind === "wordcloud" || kind === "pie" || kind === "donut" || kind === "histogram")
-    return null;
-  const labelExpr = `${JSON.stringify(Object.fromEntries(Object.entries(agents).map(([id, agent]) => [id, agent.name])))}[datum.label] || datum.label`;
-  const x = {
-    field: "label",
-    type:
-      kind === "scatter" && points.every((point) => Number.isFinite(Number(point.label)))
-        ? "quantitative"
-        : "nominal",
-    sort: null,
-    axis: { title: null, labelAngle: 0, labelOverlap: "greedy", labelLimit: 110 },
-  };
-  return {
-    $schema: "https://vega.github.io/schema/vega-lite/v5.json",
-    data: {
-      values: points.map((point) => ({
-        ...point,
-        label: x.type === "quantitative" ? Number(point.label) : point.label,
-      })),
-    },
-    mark: {
-      type:
-        kind === "heatmap"
-          ? "rect"
-          : kind === "scatter"
-            ? "point"
-            : kind === "stacked_bar"
-              ? "bar"
-              : kind === "stacked_area"
-                ? "area"
-                : kind,
-      tooltip: true,
-      ...(kind === "line" ? { point: true } : {}),
-    },
-    encoding:
-      kind === "heatmap"
-        ? {
-            x,
-            y: { field: "series", type: "nominal", title: null },
-            color: { field: "value", type: "quantitative", title: null },
-          }
-        : {
-            x,
-            y: {
-              field: "value",
-              type: "quantitative",
-              title: null,
-              stack: kind === "stacked_bar" || kind === "stacked_area" ? "zero" : null,
-            },
-            color: { field: "series", type: "nominal", title: null, legend: { labelExpr } },
-            ...(kind === "bar" ? { xOffset: { field: "series" } } : {}),
-          },
-  };
 }
 
 export function themedSpec(

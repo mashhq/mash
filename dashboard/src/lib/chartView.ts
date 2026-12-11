@@ -1,15 +1,25 @@
 // What the dashboard draws itself from Insights' renderer-neutral chart hint
-// (ChartSpec): each native kind's rows and colours, worked out here so the
-// components only lay them out. Every other kind still goes through Vega-Lite
-// (InsightChart) until it is replaced (mashhq/mash#273).
+// (ChartSpec): each kind's rows and colours, worked out here so the
+// components only lay them out. Word clouds alone still go through Vega
+// (InsightChart) until they are replaced (mashhq/mash#273).
 import { agentNamed, agents } from "./agents";
 import type { ChartKind, ChartPoint, ChartSettings } from "./insightChart";
 import type { ChartSpec, Scalar } from "./insights";
 
-export type NativeKind = "stacked_bar" | "stacked_area" | "heatmap";
+export type NativeKind = Exclude<ChartKind, "wordcloud">;
 
 export function nativeKind(kind: ChartKind): kind is NativeKind {
-  return kind === "stacked_bar" || kind === "stacked_area" || kind === "heatmap";
+  return kind !== "wordcloud";
+}
+
+/** Bars side by side only where a category holds more than one series. */
+export function grouped(points: readonly ChartPoint[]): boolean {
+  const seen = new Map<string, string>();
+  return points.some((point) => {
+    const series = seen.get(point.label);
+    seen.set(point.label, point.series);
+    return series !== undefined && series !== point.series;
+  });
 }
 
 /** The categorical palette, in the order Vega-Lite gave series. */
@@ -96,7 +106,7 @@ export function stackedRows(
 }
 
 /** Numbers and ISO dates ascend; other categories keep the order they first appear in. */
-function categories(values: readonly string[]): readonly string[] {
+export function categories(values: readonly string[]): readonly string[] {
   const unique = [...new Set(values)];
   if (unique.length > 0 && unique.every((value) => Number.isFinite(Number(value))))
     return unique.toSorted((left, right) => Number(left) - Number(right));
@@ -158,7 +168,7 @@ export function settingsFromSpec(
   const x = spec?.x ?? columns[0]?.name ?? "";
   if (spec?.type === "heatmap") return { kind, x, y: spec.color ?? "", series: spec.y ?? "" };
   // Horizontal bars put the category in y and the value in x.
-  if (spec?.type === "stacked_bar" && spec.orientation === "horizontal")
+  if ((spec?.type === "bar" || spec?.type === "stacked_bar") && spec.orientation === "horizontal")
     return { kind, x: spec.y ?? "", y: spec.x, series: spec.color ?? "" };
   const y = spec?.type === "histogram" ? "" : (spec?.y ?? numeric?.name ?? "");
   return { kind, x, y, series: spec?.color ?? "" };

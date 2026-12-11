@@ -1,17 +1,26 @@
 <script lang="ts">
 import { agentNamed, agents } from "../lib/agents";
+import type { ChartDetail } from "../lib/chartData";
 import {
   displayName,
+  grouped,
   heatmapGrid,
   type NativeKind,
+  categories as ordered,
   seriesEntries,
   stackedRows,
 } from "../lib/chartView";
 import type { ChartPoint } from "../lib/insightChart";
+import type BarsChart from "./BarsChart.svelte";
+import type HeatmapChart from "./HeatmapChart.svelte";
+import type PointChart from "./PointChart.svelte";
+import type RangeChart from "./RangeChart.svelte";
+import type ShareChart from "./ShareChart.svelte";
+import type TrendChart from "./TrendChart.svelte";
 
-// The charts the dashboard draws itself from an Insights chart hint, one
-// component per kind, loaded when first drawn so LayerChart stays out of the
-// first page load. InsightChart still draws every other kind with Vega-Lite.
+// The charts the dashboard draws from an Insights chart hint, one component
+// per family of kinds, loaded when first drawn so LayerChart stays out of the
+// first page load. InsightChart draws only word clouds, with Vega.
 let {
   kind,
   points,
@@ -27,7 +36,11 @@ let {
   categories = [],
   ticks,
   integer = false,
+  percent = false,
+  time = false,
+  axes = true,
   tooltip = true,
+  details,
   onselect,
   onitem,
   onhover,
@@ -54,8 +67,16 @@ let {
   ticks?: readonly string[];
   /** Values are counts: whole numbers on the axis. */
   integer?: boolean;
+  /** Values are shares of one: named as percentages. */
+  percent?: boolean;
+  /** Range bars only: positions are epoch milliseconds, drawn on a calendar. */
+  time?: boolean;
+  /** Draw axes, grid and tooltips; an illustration has none. */
+  axes?: boolean;
   /** Heatmaps only: name the cell under the pointer. */
   tooltip?: boolean;
+  /** What to show for a chosen mark; its category, series and value when absent. */
+  details?: (point: ChartPoint) => readonly ChartDetail[];
   onselect?: (row: number) => void;
   /** The point behind the mark the reader clicked. */
   onitem?: (point: ChartPoint) => void;
@@ -65,17 +86,62 @@ let {
   onbrush?: (range: readonly [string, string] | null) => void;
 } = $props();
 
-// Each kind maps to its component; stacked bars and areas share one.
-const heatmap = $derived(kind === "heatmap" ? import("./HeatmapChart.svelte") : null);
-const stacked = $derived(kind === "heatmap" ? null : import("./StackedChart.svelte"));
+// Each family of kinds has its component, loaded when first drawn.
+const drawings = {
+  heatmap: () => import("./HeatmapChart.svelte"),
+  trend: () => import("./TrendChart.svelte"),
+  points: () => import("./PointChart.svelte"),
+  share: () => import("./ShareChart.svelte"),
+  range: () => import("./RangeChart.svelte"),
+  bars: () => import("./BarsChart.svelte"),
+};
+const family = $derived(
+  kind === "heatmap"
+    ? "heatmap"
+    : kind === "stacked_area" || kind === "line"
+      ? "trend"
+      : kind === "scatter"
+        ? "points"
+        : kind === "pie" || kind === "donut"
+          ? "share"
+          : kind === "range_bar"
+            ? "range"
+            : "bars",
+);
 const order = $derived(
   seriesOrder ??
     (points.some((point) => agentNamed(point.series) === point.series) ? Object.keys(agents) : []),
 );
-const series = $derived(seriesEntries(points, order, seriesLabel));
-const rows = $derived(kind === "heatmap" ? [] : stackedRows(points, series, categories));
+// A pie's slices are its categories.
+const keyed = $derived(
+  family === "share" ? points.map((point) => ({ ...point, series: point.label })) : points,
+);
+const series = $derived(
+  seriesEntries(keyed, order, family === "share" ? categoryLabel : seriesLabel),
+);
+const along = $derived(
+  categories.length || family !== "trend"
+    ? categories
+    : ordered(points.map((point) => point.label)),
+);
+const rows = $derived(
+  family === "bars" || family === "trend" ? stackedRows(points, series, along) : [],
+);
+const layout = $derived(!grouped(points) ? "single" : kind === "stacked_bar" ? "stack" : "group");
 const grid = $derived(heatmapGrid(points));
 const byRow = $derived(new Map(points.map((point) => [point.row, point])));
+// A bar coloured by its own category needs no legend.
+const legend = $derived(
+  showLegend &&
+    series.length > 0 &&
+    family !== "heatmap" &&
+    family !== "range" &&
+    (family === "share" || points.some((point) => point.series !== point.label)),
+);
+const format = (value: number): string =>
+  percent
+    ? value.toLocaleString(undefined, { style: "percent", maximumFractionDigits: 0 })
+    : value.toLocaleString(undefined, { maximumFractionDigits: integer ? 0 : 1 });
 let hovered = $state<ChartPoint | null>(null);
 let pointer = $state({ x: 0, y: 0 });
 let selected = $state<ChartPoint | null>(null);
@@ -104,25 +170,36 @@ function hover(point: ChartPoint | null): void {
   {#if points.length === 0}
     <div class="empty" style:min-height="{height}px">Choose a numeric column to draw a chart.</div>
   {:else}
-    {#if heatmap}
-      {#await heatmap}
-        <div class="waiting" style:min-height="{height}px" aria-hidden="true"></div>
-      {:then { default: Heatmap }}
-        <div class="plot" role="img" aria-label={title}><Heatmap {grid} {height} {categoryLabel} {ticks} oncell={(cell) => pick(cell.row)} onhover={hover} /></div>
-      {:catch}
-        <p role="alert">The chart could not be drawn.</p>
-      {/await}
-    {:else if stacked}
-      {#await stacked}
-        <div class="waiting" style:min-height="{height}px" aria-hidden="true"></div>
-      {:then { default: Stacked }}
-        <div class="plot" role="img" aria-label={title}><Stacked area={kind === "stacked_area"} {rows} {series} {height} {horizontal} {valueTitle} {categoryTitle} {categoryLabel} {integer} onsegment={pick} {...onbrush ? { onrange: onbrush } : {}} /></div>
-      {:catch}
-        <p role="alert">The chart could not be drawn.</p>
-      {/await}
-    {/if}
+    <!-- The picture is named only once it is drawn, so a reader never finds an empty one. -->
+    {#await drawings[family]()}
+      <div class="waiting" style:min-height="{height}px" aria-hidden="true"></div>
+    {:then drawing}
+      <div class="plot" role="img" aria-label={title}>
+        {#if family === "heatmap"}
+          {@const Heatmap = drawing.default as typeof HeatmapChart}
+          <Heatmap {grid} {height} {categoryLabel} {ticks} oncell={(cell) => pick(cell.row)} onhover={hover} />
+        {:else if family === "trend"}
+          {@const Trend = drawing.default as typeof TrendChart}
+          <Trend area={kind === "stacked_area"} {rows} {points} {series} {height} {valueTitle} {categoryTitle} {categoryLabel} {format} {integer} {axes} onsegment={pick} />
+        {:else if family === "points"}
+          {@const Scatter = drawing.default as typeof PointChart}
+          <Scatter {points} {series} {height} {valueTitle} {categoryTitle} {categoryLabel} {format} {axes} onpoint={pick} />
+        {:else if family === "share"}
+          {@const Share = drawing.default as typeof ShareChart}
+          <Share points={keyed} {series} {height} donut={kind === "donut"} onslice={pick} />
+        {:else if family === "range"}
+          {@const Range = drawing.default as typeof RangeChart}
+          <Range {points} {series} {height} {time} {categoryLabel} onbar={pick} />
+        {:else}
+          {@const Bars = drawing.default as typeof BarsChart}
+          <Bars {layout} {rows} {points} {series} {height} {horizontal} {valueTitle} {categoryTitle} {categoryLabel} {format} {integer} onsegment={pick} {...onbrush ? { onrange: onbrush } : {}} />
+        {/if}
+      </div>
+    {:catch}
+      <p role="alert">The chart could not be drawn.</p>
+    {/await}
   {/if}
-  {#if kind !== "heatmap" && showLegend && series.length > 0}
+  {#if legend}
     <div class="legend">
       {#each series as entry (entry.key)}<span><i style:background={entry.color}></i>{entry.label}</span>{/each}
     </div>
@@ -137,7 +214,11 @@ function hover(point: ChartPoint | null): void {
   {/if}
   {#if selected}
     <dl class="selected-values" aria-label="Selected chart values" aria-live="polite">
-      <div><dt>{categoryLabel(selected.label)} · {seriesLabel(selected.series)}</dt><dd>{selected.value.toLocaleString()} {valueTitle.toLowerCase()}</dd></div>
+      {#if details}
+        {#each details(selected) as entry (entry.label)}<div><dt>{entry.label}</dt><dd>{entry.value}</dd></div>{/each}
+      {:else}
+        <div><dt>{categoryLabel(selected.label)} · {seriesLabel(selected.series)}</dt><dd>{format(selected.value)} {valueTitle.toLowerCase()}</dd></div>
+      {/if}
     </dl>
   {/if}
   {#if onselect && points.length}

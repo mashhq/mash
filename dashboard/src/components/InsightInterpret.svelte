@@ -7,9 +7,9 @@ import { type AnalysisKind, type Interpretation, interpretHistory } from "../lib
 import type { InsightFilters } from "../lib/insightQueries";
 import { onChange } from "../lib/live";
 import { chatHref } from "../lib/route.svelte";
+import ChartView from "./ChartView.svelte";
 import CommandCopy from "./CommandCopy.svelte";
 import InsightActions from "./InsightActions.svelte";
-import InsightChart from "./InsightChart.svelte";
 
 let {
   kind,
@@ -107,7 +107,7 @@ function continuation(index: number): string {
         {#if group.measurements.length}
           <dl>{#each group.measurements as measurement, i (i)}<div><dt>{measurement.name}</dt><dd>{measurement.value ?? "Unknown"} {measurement.unit ?? ""}</dd></div>{/each}</dl>
           {#each [...new Set(group.measurements.map((item) => item.unit ?? ""))] as unit (unit)}
-            <InsightChart kind="bar" title={`Recorded measurements ${unit}`} points={group.measurements.flatMap((item, row) => item.value !== null && (item.unit ?? "") === unit ? [{ label: item.name, series: unit || "value", value: item.value, row }] : [])} />
+            <ChartView kind="bar" title={`Recorded measurements ${unit}`} points={group.measurements.flatMap((item, row) => item.value !== null && (item.unit ?? "") === unit ? [{ label: item.name, series: unit || "value", value: item.value, row }] : [])} />
           {/each}
         {/if}
         <details><summary>{group.evidence.length} supporting messages</summary>{#each group.evidence as item, i (i)}<blockquote><p>{item.quote}</p><a href={chatHref(item.chat_id, result.sources.find((source) => source.id === item.source_id)?.node ?? "", item.message_id)}>Open conversation</a></blockquote>{/each}</details>
