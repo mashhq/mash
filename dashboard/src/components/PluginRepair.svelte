@@ -8,6 +8,7 @@ import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import WrenchIcon from "phosphor-svelte/lib/WrenchIcon";
 import { onDestroy } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
+import { setupBuild } from "../lib/agentSetup";
 import { type RepairResult, type RepairStage, repairPlugin } from "../lib/pluginRepair";
 import {
   fleetCatalogOptions,
@@ -15,7 +16,6 @@ import {
   reinstallPlugin,
   serviceHistory,
   serviceRequestId,
-  setupBuild,
   submitFleetJob,
 } from "../lib/services.svelte";
 import ToneIcon from "./ToneIcon.svelte";
@@ -135,20 +135,22 @@ const busy = $derived(stage !== null);
 {/snippet}
 
 <div class="rp" role="group" aria-label="Fix the plugin on {machineId}">
-  <ol>
-    {#if deployRevision}
+  <!-- The steps are said once the fix starts; before that, one line says what the button does. -->
+  {#if stage || result}
+    <ol>
+      {#if deployRevision}
+        <li>
+          <span>Update Mash on {machineId} through Fleet manager. {@render mark(updateMark)}</span>
+          {#if stage?.stage === "updating" && stage.detail}<span class="meta rp-detail">{stage.detail}</span>{/if}
+        </li>
+      {/if}
+      <li><span>Reinstall the plugin there, as <code>mash init --yes --no-index</code> does. {@render mark(reinstallMark)}</span></li>
       <li>
-        <span>Update Mash on {machineId} through Fleet manager. {@render mark(updateMark)}</span>
-        {#if stage?.stage === "updating" && stage.detail}<span class="meta rp-detail">{stage.detail}</span>{/if}
+        <span class:rp-left={result?.ok}>Restart {agentName} on {machineId}. {#if result?.ok}<strong>This one is yours:</strong> {agentName} loads its plugins when it starts, so Mash cannot do it for you.{:else}You do this one: Mash cannot restart it.{/if}</span>
       </li>
-    {/if}
-    <li><span>Reinstall the plugin there, as <code>mash init --yes --no-index</code> does. {@render mark(reinstallMark)}</span></li>
-    <li>
-      <span class:rp-left={result?.ok}>Restart {agentName} on {machineId}. {#if result?.ok}<strong>This one is yours:</strong> {agentName} loads its plugins when it starts, so Mash cannot do it for you.{:else}You do this one: Mash cannot restart it.{/if}</span>
-    </li>
-  </ol>
-  {#if !deployRevision && !result}
-    <p class="meta rp-note">This dashboard cannot update Mash on {machineId}. If Mash itself is out of date there, update it first: see the steps by hand.</p>
+    </ol>
+  {:else if !confirming}
+    <p class="meta rp-note">{#if deployRevision}Updates Mash on {machineId} and reinstalls the plugin; restarting the agent afterwards is up to you.{:else}This dashboard cannot update Mash on {machineId}. The button reinstalls the plugin; restarting the agent afterwards is up to you.{/if}</p>
   {/if}
   {#if result?.ok}
     <p class="ok rp-out" role="status"><Icon icon={CheckIcon} size={16} /><span><strong>Plugin reinstalled on {machineId}.</strong> {result.message}</span></p>
@@ -177,6 +179,27 @@ const busy = $derived(stage !== null);
     flex-direction: column;
     gap: 10px;
   }
+  .rp ol {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13.5px;
+    color: var(--text-body);
+  }
+  .rp li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .rp code {
+    padding: 1px 6px;
+    border-radius: var(--radius-2);
+    background: var(--surface-muted);
+    font: 12.5px var(--type-mono);
+    color: var(--text-strong);
+  }
   .rp-mark {
     display: inline-flex;
     align-items: center;
@@ -187,7 +210,6 @@ const busy = $derived(stage !== null);
     vertical-align: middle;
   }
   .rp-detail {
-    grid-column: 2;
     overflow-wrap: anywhere;
   }
   .rp-left {

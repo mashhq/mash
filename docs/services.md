@@ -24,9 +24,15 @@ appear through the service's machine catalog and optional peer dashboards.
   with. A server running an older Mash doesn't report this, so the box says
   so instead of guessing.
 - Agent sessions on an older build show as **reconnect to update**, and an
-  unsupervised watcher has no verdict. Neither counts against the machine.
-- **Needs attention** lists every machine's faults and what to do, with a
-  button such as **Start** where a control would fix it.
+  unsupervised watcher has no verdict. Neither counts against the machine;
+  under agent setup the older sessions are one quiet line, such as "2 agent
+  sessions still use an older Mash", since they update when those sessions
+  restart.
+- **Needs attention** lists each fault once, with what to do, and merges
+  faults that share a cause and remedy, such as several machines that did not
+  answer. A button such as **Start** appears where a control would fix it.
+- **Every service on MACHINE** opens the full list: each service's status,
+  process ID and controls, and notes on what the check covers.
 - **Check again** refreshes the report. Nothing polls on a timer, so an old
   green result is not a current one.
 
@@ -36,9 +42,12 @@ operations are opt-in and described from
 
 ## Check each machine's agent setup
 
-Under the selected machine's services, **agent setup** gives each agent one
-line of status, such as **Ready** or **Hooks need approval**, then each part of
-the integration. `mash status --installation` runs the same check on one machine.
+Under the selected machine's services, **agent setup** gives each ready agent
+one line. Anything to do is a card that says what is wrong and the one fix;
+agents needing the same fix share one card. **Details** lists every part of
+each agent's integration, once, with what each check found and the build that
+checked it. `mash status --installation` runs the same check on one machine.
+The same section appears on the **Tools** page and on each machine's page.
 
 - **Connection:** the agent has Mash registered as an MCP server.
 - **Plugin** and **Skill:** the Mash plugin is installed and matches the Mash
@@ -47,10 +56,11 @@ the integration. `mash status --installation` runs the same check on one machine
 - **Hook approval:** Codex only. Codex runs a plugin's hooks after you review
   them in its `/hooks` screen, and asks again when they change.
 
-A part that needs attention shows what to do. Mash only reads settings and
-files, so a part can read as present without having run, and an approved Codex
-hook reads as recorded because only Codex can confirm it matches the current
-hooks. A machine running an older Mash cannot report its setup: update it first.
+Mash only reads settings and files, so a part can read as present without
+having run. An approved Codex hook is not a fault: only Codex can confirm it
+matches the current hooks, so Details marks it as one only the agent can
+verify and no card asks you to act. A machine running an older Mash cannot
+report its setup: update it first.
 
 When the plugin does not match the installed Mash, **Reinstall the plugin**
 does what `mash init --yes --no-index` does, inside that machine's dashboard:
@@ -62,7 +72,7 @@ it to restart on the new release when the fleet inventory lists that
 dashboard as a controllable service (see
 [Run fleet operations](#run-fleet-operations)); otherwise it asks you to
 restart that dashboard. Restarting the agent is always left to you. The steps
-by hand stay folded underneath and open when the button cannot finish.
+by hand stay folded under the button and open when it cannot finish.
 
 ## Interpret status and schema warnings
 

@@ -2364,7 +2364,7 @@ button:disabled {
   min-height: 30px;
 }
 
-/* The one fix for an agent's setup: the cause, the steps, and a command to copy. */
+/* A next step's box: a warm outline round the cause and what to do. */
 .fix {
   display: flex;
   flex-direction: column;
@@ -2376,79 +2376,9 @@ button:disabled {
   background: color-mix(in srgb, var(--status-warn) 7%, var(--surface-raised));
   font-size: 14px;
 }
-.fix .why {
-  display: flex;
-  gap: 8px;
-  margin: 0;
-  font-weight: var(--weight-strong);
-}
-.fix .why svg {
-  flex: none;
-  margin-top: 3px;
-  color: var(--status-warn);
-}
-.fix ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: fix;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  color: var(--text-body);
-}
-.fix li {
-  counter-increment: fix;
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  gap: 6px 8px;
-}
-.fix li::before {
-  content: counter(fix);
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-round);
-  background: var(--line-outline);
-  color: var(--surface-raised);
-  font-size: 12.5px;
-  font-weight: var(--weight-strong);
-}
-.fix .cmd {
-  grid-column: 2;
-  display: flex;
-  align-items: stretch;
-  border: var(--border-outline);
-  border-radius: var(--radius-5);
-  background: var(--surface-field);
-  overflow: hidden;
-}
-.fix .cmd code {
-  flex: 1;
-  min-width: 0;
-  padding: 9px 10px;
-  font-size: 13px;
-  white-space: nowrap;
-  overflow-x: auto;
-}
-.fix .cmd button {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  border: 0;
-  border-left: var(--border-outline);
-  background: transparent;
-  color: var(--text-body);
-}
-.fix .cmd button:hover {
-  color: var(--text-strong);
-  background: var(--surface-raised);
-}
 
-/* Services and agent setup as one list across machines: a row per item, with
-   the machine as a column. */
+/* Services as one list across machines: a row per item, with the machine as
+   a column. */
 .rws {
   --rw: minmax(0, 1.5fr) minmax(0, 1fr) 104px minmax(0, 1.7fr);
   border: var(--border-strong);
@@ -2456,34 +2386,8 @@ button:disabled {
   overflow: hidden;
   background: var(--surface-raised);
 }
-.rws.solo {
-  --rw: minmax(0, 1.5fr) 104px minmax(0, 1.7fr);
-}
-.rws.agentset {
-  --rw: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 2fr) fit-content(45%);
-  border-color: var(--line-outline);
-  box-shadow: var(--shadow-panel);
-}
-.rws.agentset.solo {
-  --rw: minmax(0, 1fr) minmax(0, 2fr) fit-content(45%);
-}
 /* The agent setup list as in the wireframes: a raised card whose header is
    plain words, agent names at body size, and the status at the right edge. */
-.rws.agentset > .rw.head {
-  border-bottom: var(--border-divider);
-  background: transparent;
-  font-size: 12px;
-  font-weight: var(--weight-label);
-  letter-spacing: 0;
-  text-transform: none;
-}
-.rws.agentset .rw-n strong {
-  font-size: 13px;
-  font-weight: var(--weight-label);
-}
-.rws.agentset .rw > :last-child {
-  justify-self: end;
-}
 .rw {
   display: grid;
   grid-template-columns: var(--rw);
@@ -2505,29 +2409,15 @@ button:disabled {
   text-transform: uppercase;
   color: var(--text-muted);
 }
-.rws > .rw:last-child,
-.rws > .rw-d:last-child:not([open]) > .rw,
-.rws > .rw-d:last-child > .rw-b,
-.rws > .rw-note:last-child {
+.rws > .rw:last-child {
   border-bottom: 0;
-}
-.rw-d[open] > summary.rw,
-.rw-d[open] > .rw-b {
-  background: var(--surface-muted);
 }
 .rw-kind {
   font: 13px var(--type-mono);
   color: var(--text-body);
 }
-a.rw:hover,
-summary.rw:hover {
+a.rw:hover {
   background: var(--surface-hover);
-}
-summary.rw {
-  list-style: none;
-}
-summary.rw::-webkit-details-marker {
-  display: none;
 }
 .rw > * {
   min-width: 0;
@@ -2549,31 +2439,6 @@ summary.rw::-webkit-details-marker {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rw-parts {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.rw-parts {
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-/* A part of an agent's setup: its tick, then its name. */
-.rw-part {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-.rw-b {
-  padding: 4px 16px 14px;
-  border-bottom: var(--border-divider);
-}
-.rw-note {
-  padding: 10px 16px;
-  border-bottom: var(--border-divider);
-}
 @media (max-width: 640px) {
   .rw.head {
     display: none;
@@ -2581,11 +2446,8 @@ summary.rw::-webkit-details-marker {
   .rw {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .rw > .rw-parts {
-    grid-column: 1 / -1;
-  }
   /* The icon already says the kind. */
-  .rws:not(.agentset) .rw > :nth-last-child(2) {
+  .rws .rw > :nth-last-child(2) {
     display: none;
   }
 }

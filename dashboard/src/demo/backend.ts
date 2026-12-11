@@ -228,16 +228,31 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
   "/api/services/log": () => refuse(404, "No configured log source for this service"),
   "/api/services/installation": () => ({
     build: tools.build_revision,
+    // Both agents are ready. Codex's hook approval is recorded where only
+    // Codex can verify it, which is expected and nothing to act on.
     agents: (["claude-code", "codex"] as const).map((name) => ({
       agent: name,
       expected: true,
       connected: true,
-      steps: (["plugin", "skill", "mcp"] as const).map((component) => ({
-        component,
-        state: "present" as const,
-        message: "Installed and readable.",
-        remediation: null,
-      })),
+      steps: [
+        ...(["mcp", "plugin", "skill", "hooks"] as const).map((component) => ({
+          component,
+          state: "present" as const,
+          message: "Installed and readable.",
+          remediation: null,
+        })),
+        ...(name === "codex"
+          ? [
+              {
+                component: "hook_trust" as const,
+                state: "unverified" as const,
+                message:
+                  "Codex hook trust record exists; only Codex can verify its hash against the effective hook definition.",
+                remediation: "Open /hooks in Codex, review and trust the current Mash hooks.",
+              },
+            ]
+          : []),
+      ],
     })),
   }),
 };

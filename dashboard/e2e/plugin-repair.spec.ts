@@ -175,10 +175,12 @@ for (const width of [390, 1280]) {
     await page.goto("/#/services?machine=macbook");
     const fix = page.getByRole("group", { name: "Fix the plugin on macbook" });
     await expect(fix).toBeVisible();
-    await expect(page.getByText("does not match the Mash installed on this machine")).toBeVisible();
+    await expect(page.getByText("does not match the Mash installed on macbook")).toBeVisible();
     // The manual steps stay as a fallback, folded away.
     await expect(page.getByText("Do it by hand")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Copy the command" })).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Copy mash init --yes --no-index" }),
+    ).toBeHidden();
     await page.screenshot({ path: `test-results/plugin-repair-${width}.png`, fullPage: true });
     await fix.getByRole("button", { name: "Update Mash and the plugin" }).click();
     // Deploying is heavy, so it is confirmed first.
@@ -204,9 +206,7 @@ for (const width of [390, 1280]) {
     await page.screenshot({ path: `test-results/plugin-repair-done-${width}.png`, fullPage: true });
     // A fresh check finds the plugin current; the restart reminder stays.
     await fix.getByRole("button", { name: "Check the plugin again" }).click();
-    await expect(page.getByText("does not match the Mash installed on this machine")).toHaveCount(
-      0,
-    );
+    await expect(page.getByText("does not match the Mash installed on macbook")).toHaveCount(0);
     await expect(page.getByText("This one is yours:")).toBeVisible();
     expect(await fitsViewport(page)).toBe(true);
   });
@@ -225,7 +225,7 @@ test("without fleet access the button only reinstalls, and a refusal opens the m
   );
   expect(seen.deploys).toHaveLength(0);
   expect(seen.reinstalls).toHaveLength(1);
-  await expect(page.getByRole("button", { name: "Copy the command" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy mash init --yes --no-index" })).toBeVisible();
 });
 
 test("a deploy that leaves the dashboard running says to restart it when the reinstall is refused", async ({

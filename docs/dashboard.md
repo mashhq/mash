@@ -90,8 +90,10 @@ index until your chats appear.
 
 The left rail is the way around. On a phone it opens from the menu button.
 
-- **overview:** your latest chats and memories, and each machine and agent
-  with its chat count.
+- **overview:** one line each for agents, services, the watcher, search and
+  machines, with a card under a line only for something to do and its one
+  fix; then your latest chats and memories, and each machine and agent with
+  its chat count. Each line opens the page holding that part's details.
 - **chats:** every chat, newest first, with a search box. **viewing history**
   lists chats you opened in this browser session; each reopens where you left
   it.
