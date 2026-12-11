@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { ThemeOptions } from "../src/lib/themes";
+import { endRouting } from "./routes";
 import { fixture } from "./themes.fixture";
 
 function requestedOptions(value: unknown): ThemeOptions {
@@ -298,10 +299,7 @@ test("qualification keeps excluded evidence and a source-safe comparison", async
   await expect(page.getByRole("dialog")).toContainText("min_chats");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.keyboard.press("Escape");
-  // A history change rereads the preview and the saved views. Both answers
-  // must be in before the routes go: unrouteAll stops intercepting as soon as
-  // the first of two answering handlers returns, which sends the other request
-  // to the network and fails its fulfil.
+  // A history change rereads the selection preview and the saved views.
   const reread = Promise.all([
     page.waitForResponse(
       (response) =>
@@ -321,7 +319,7 @@ test("qualification keeps excluded evidence and a source-safe comparison", async
   ).toHaveCount(0);
   await reread;
   await expect(page.getByRole("button", { name: "See themes", exact: true })).toBeEnabled();
-  await page.unrouteAll({ behavior: "wait" });
+  await endRouting(page);
 });
 
 test("word colors update locally, survive saves and appear in SVG exports", async ({ page }) => {
@@ -387,5 +385,5 @@ test("word colors update locally, survive saves and appear in SVG exports", asyn
   await expect(page.locator(".cloud-plot svg text").first()).not.toHaveAttribute("fill", "#ABC123");
   expect(fits).toBe(fitted);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.unrouteAll({ behavior: "wait" });
+  await endRouting(page);
 });

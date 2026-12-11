@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import type { BuilderRequest } from "../src/lib/insightBuilder";
 import type { InsightResult } from "../src/lib/insights";
 import type { UsageQuestion } from "../src/lib/usageQueries";
+import { endRouting } from "./routes";
 import { fixture, mainReads, matchesQuestion, type Read, ready } from "./usage.fixture";
 
 async function question(page: Page, label: string): Promise<void> {
@@ -181,7 +182,7 @@ test("a brush submits once at gesture completion and keeps keyboard date selecti
   await expect.poll(() => mainReads(reads).length).toBe(count + 2);
   await assertTotals(page, reads);
   // The selection also rereads session spans; let that read finish.
-  await page.unrouteAll({ behavior: "wait" });
+  await endRouting(page);
 });
 
 test("missing models, durations and coverage stay explicit", async ({ page }) => {
@@ -303,7 +304,7 @@ test("cancelled and superseded responses cannot restore stale charts", async ({ 
   await expect(page.getByRole("region", { name: "Recorded turn spans", exact: true })).toHaveCount(
     0,
   );
-  await page.unrouteAll({ behavior: "wait" });
+  await endRouting(page);
   await expect(
     page
       .getByRole("region", { name: "Session spans", exact: true })

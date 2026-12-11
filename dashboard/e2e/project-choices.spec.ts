@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { endRouting, route as fixtureRoute } from "./routes";
 import { rail } from "./shell";
 
 // Pinned projects come first on the projects page and in the sidebar, hidden
@@ -23,7 +24,7 @@ interface Choices {
 async function mock(page: Page, options: { editable: boolean; refuse?: boolean }) {
   const saved: Choices[] = [];
   let choices: Choices = { pinned: [], hidden: [] };
-  await page.route("**/api/**", (route) => {
+  await fixtureRoute(page, "**/api/**", (route) => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.pathname === "/api/chats")
@@ -104,7 +105,7 @@ test("a refused pin goes back, and a dashboard that takes no changes offers none
     "false",
   );
   await expect(cards(page)).toHaveText("billing");
-  await page.unrouteAll();
+  await endRouting(page);
   await mock(page, { editable: false });
   await page.reload();
   await expect(cards(page)).toHaveText("billing");
