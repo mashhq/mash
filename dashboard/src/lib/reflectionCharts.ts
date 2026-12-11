@@ -33,7 +33,7 @@ export function activityQuery(period: Period, sources: MonthSources): InsightQue
   };
 }
 
-const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /**
  * Every weekday and hour, Monday first and midnight first, with the hours

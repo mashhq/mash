@@ -48,7 +48,11 @@ machines its reflection read: a weekday-by-hour heatmap of the prompts you
 typed, in the home time zone, under **A pattern in your time**; and the
 [map of related chats](themes.md), coloured by Mashy's topics once the month
 is written, under **What you worked on**. They load after the text, as you
-scroll to them, and the map takes as long as it does in the Themes tab. For
+scroll to them, and the map takes as long as it does in the Themes tab.
+Pointing at a heatmap cell names its day, hour and prompts; clicking or
+tapping one lists the chats you prompted in that hour, and a topic's,
+repository's or area's bar lists its month's chats the same way, each opening
+its transcript. For
 a month's phases of work, use the
 [project timeline](themes.md#follow-a-projects-phases) tab.
 

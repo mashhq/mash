@@ -9,7 +9,7 @@ import {
 } from "../lib/insights";
 import type { Answer } from "../lib/routes";
 import { chats, localMachine } from "./history";
-import { demoActivity } from "./reflection";
+import { demoActivity, demoHourChats } from "./reflection";
 import { themeCatalogFixture, themeDemo, themeSavedFixtures } from "./themes";
 import { traceDemo } from "./trace";
 import { usageDemo } from "./usage";
@@ -96,6 +96,9 @@ export function insightFixture(
   if (sql.includes("AS weekday")) {
     names = ["weekday", "hour", "prompts"];
     rows = demoActivity();
+  } else if (sql.includes("AS hour_prompts")) {
+    names = ["chat_id", "node_id", "title", "agent", "hour_prompts"];
+    rows = demoHourChats(Number(parameters.weekday), Number(parameters.hour));
   } else if (sql.includes("SELECT c.source_id, c.id AS chat_id")) {
     names = ["source_id", "chat_id", "title", "agent", "project", "node_id"];
     rows = selected.map((chat) => [
