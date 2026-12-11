@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { parseSetup } from "../lib/agentSetup";
 import { parseCatalog, parseMessages, parseSearch } from "../lib/api";
 import { parseConsole } from "../lib/console";
 import { messageText } from "../lib/message";
 import { parseRecord, parseRecordPage } from "../lib/records";
 import type { Answer, ReadPath } from "../lib/routes";
-import {
-  parseFleetCatalog,
-  parseFleetJob,
-  parseMachines,
-  parseSetup,
-} from "../lib/services.svelte";
+import { parseFleetCatalog, parseFleetJob, parseMachines } from "../lib/services.svelte";
 import { parseSettings } from "../lib/settings";
 import { parseFirstRun } from "../lib/setup";
 import { parseStatus } from "../lib/status";

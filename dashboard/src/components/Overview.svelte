@@ -1,7 +1,8 @@
 <script lang="ts">
-// The overview: a greeting and what the history holds, the latest chat to
-// pick up, a row of counts, then recent chats beside what is waiting in
-// memory and where the history comes from. Every number is counted from what
+// The overview: a greeting and what the history holds, one line per part of
+// Mash with a card for anything to do, the latest chat to pick up, a row of
+// counts, then recent chats beside what is waiting in memory and where the
+// history comes from. Every number is counted from what
 // the dashboard has read; nothing here is estimated.
 
 import { createQuery } from "@tanstack/svelte-query";
@@ -11,7 +12,6 @@ import ChatIcon from "phosphor-svelte/lib/ChatIcon";
 import ClockIcon from "phosphor-svelte/lib/ClockIcon";
 import LaptopIcon from "phosphor-svelte/lib/LaptopIcon";
 import RobotIcon from "phosphor-svelte/lib/RobotIcon";
-import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { agents as agentInfo } from "../lib/agents";
 import { asset } from "../lib/asset";
@@ -26,8 +26,8 @@ import {
 } from "../lib/records";
 import { scope, scopeText } from "../lib/scope.svelte";
 import { createScoped } from "../lib/scoped.svelte";
-import { statusOptions } from "../lib/status";
 import { foldedNote } from "../lib/subagents";
+import HealthSummary from "./HealthSummary.svelte";
 import OverviewChats from "./OverviewChats.svelte";
 import OverviewResume from "./OverviewResume.svelte";
 import OverviewSide from "./OverviewSide.svelte";
@@ -37,7 +37,6 @@ import Skeleton from "./Skeleton.svelte";
 
 // Everything here follows the viewing scope chosen in the top bar.
 const catalogue = createScoped();
-const status = createQuery(() => statusOptions);
 // A catalogue failure still permits a memory request to the same server.
 const reading = $derived(
   catalogue.data?.scope ?? (catalogue.isError ? scope.resolve() : undefined),
@@ -140,8 +139,7 @@ const tiles = $derived([
   <h1 class="h1 ov-h1">{greeting}</h1>
   <p class="ov-sum">{summary}<ScopeNote scoped={catalogue.data} /></p>
 </div>
-{#if status.data && !status.data.configuration.loaded}<p class="card tight warn" style:display="flex" style:gap="10px" style:align-items="flex-start"><Icon icon={WarningIcon} size={17} style="flex:none;margin-top:2px" state="strong" /><span>Mash is not set up on this machine yet. <a class="a" href="#/setup">Set it up here</a>: choose which agent histories to index and connect your agents.</span></p>{/if}
-{#each status.data?.rereads ?? [] as reread (reread.summary)}<p class="card tight warn" role="status" style:display="flex" style:gap="10px" style:align-items="flex-start"><Icon icon={WarningIcon} size={17} style="flex:none;margin-top:2px" state="strong" /><span>{reread.summary}</span></p>{/each}
+<HealthSummary />
 <QueryError title="Couldn’t load chats" query={catalogue} />
 {#if latest && catalogue.data}
   <OverviewResume chat={latest} local={onThisMachine(latest, localNode)} />
@@ -284,6 +282,13 @@ const tiles = $derived([
   @media (max-width: 640px) {
     .ov-h h2 :global(svg) {
       display: block;
+    }
+  }
+  /* A phone has the summary's counts in the first line already, and needs
+     the room for the health lines and recent chats on one screen. */
+  @media (max-width: 640px) {
+    .ov-tiles {
+      display: none;
     }
   }
   @media (max-width: 800px) {

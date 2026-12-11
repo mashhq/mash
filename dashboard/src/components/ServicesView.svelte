@@ -6,14 +6,13 @@ import CaretLeftIcon from "phosphor-svelte/lib/CaretLeftIcon";
 import CheckIcon from "phosphor-svelte/lib/CheckIcon";
 import HardDrivesIcon from "phosphor-svelte/lib/HardDrivesIcon";
 import InfoIcon from "phosphor-svelte/lib/InfoIcon";
-import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import PlayIcon from "phosphor-svelte/lib/PlayIcon";
-import RobotIcon from "phosphor-svelte/lib/RobotIcon";
 import ScrollIcon from "phosphor-svelte/lib/ScrollIcon";
 import StopIcon from "phosphor-svelte/lib/StopIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { agoLabel } from "../lib/browse";
+import { serviceIssues } from "../lib/health";
 import { stableRead } from "../lib/queries";
 import { reported, serverReport, serverSearch, serverViewOptions } from "../lib/serverStatus";
 import {
@@ -21,6 +20,7 @@ import {
   type Machine,
   machineState,
   type Operation,
+  type Problem,
   problems,
   type Service,
   type ServiceAction,
@@ -35,10 +35,12 @@ import { statusOptions } from "../lib/status";
 import { serviceTone } from "../lib/tone";
 import { machineMap, type PlaceId } from "../lib/topology";
 import { updates } from "../lib/updates.svelte";
+import AgentSetupList from "./AgentSetupList.svelte";
 import ConfirmCard from "./ConfirmCard.svelte";
+import IssueCard from "./IssueCard.svelte";
 import LoadError from "./LoadError.svelte";
-import MachineSetup from "./MachineSetup.svelte";
 import MapPanel from "./MapPanel.svelte";
+import MoreDetails from "./MoreDetails.svelte";
 import QueryError from "./QueryError.svelte";
 import ServiceActivity from "./ServiceActivity.svelte";
 import ServiceList from "./ServiceList.svelte";
@@ -109,6 +111,7 @@ let confirm = $state<Target | null>(null);
 const shown = $derived(
   (fleet.data ?? []).filter((candidate) => !machineId || candidate.id === machineId),
 );
+const reachable = $derived(shown.filter((candidate) => candidate.reachable));
 const issue = $derived(
   problems(machine ? [machine] : []).find((found) => found.service?.id === serviceId),
 );
@@ -209,34 +212,26 @@ const checked = $derived(Math.max(0, ...(fleet.data ?? []).map((entry) => entry.
   {#if confirm?.from === "list" && confirm.service.id === entry.id && confirm.machine.id === machine?.id}{@render confirmation(confirm)}{/if}
 {/snippet}
 
-{#snippet attention()}
-  <!-- The map shows every machine, so every machine's faults are listed. -->
-  {#each fleet.data ?? [] as machine (machine.id)}
-    {@const issues = problems([machine])}
-    {#if issues.length}
-      <section class="sec" aria-label="Needs attention on {machine.id}">
-        <h2 class="h2"><Icon icon={WarningIcon} size={15} state="strong" />Needs attention on {machine.id}</h2>
-        {#each issues as issue (`${issue.machine.id}/${issue.service?.id ?? ""}`)}
-          {@const entry = issue.service}
-          <div class="card next-step">
-            <div class="g">
-              <p><strong>{entry ? entry.name : issue.machine.id}</strong> <span>{entry ? entry.summary : "Could not be reached"}</span></p>
-              <p class="meta">{issue.fix}</p>
-            </div>
-            <span class="acts">
-              {#if entry}
-                {#each issue.actions as action (action)}{@const ActionIcon = actionIcon[action]}<button class="btn sm p" type="button" disabled={blocked} onclick={() => (confirm = { machine: issue.machine, service: entry, action })}><Icon icon={ActionIcon} size={14} />{actionLabel[action]}</button>{/each}
-                <a class="btn sm" href={servicesHref(issue.machine.id, entry.id)}><Icon icon={InfoIcon} size={14} />Details</a>
-              {:else}
-                <button class="btn sm" type="button" disabled={fleet.isFetching || pending} onclick={refresh}><Icon icon={ArrowsClockwiseIcon} size={15} />Check again</button>
-              {/if}
-            </span>
-          </div>
-          {#if entry && confirm && !confirm.from && confirm.service.id === entry.id && confirm.machine.id === issue.machine.id}{@render confirmation(confirm)}{/if}
-        {/each}
-      </section>
+{#snippet serviceFix(problem: Problem)}
+  {@const entry = problem.service}
+    <p>{problem.fix}</p>
+    {#if entry}
+      <span class="acts">
+        {#each problem.actions as action (action)}{@const ActionIcon = actionIcon[action]}<button class="btn sm p" type="button" disabled={blocked} onclick={() => (confirm = { machine: problem.machine, service: entry, action })}><Icon icon={ActionIcon} size={14} />{actionLabel[action]}</button>{/each}
+        <a class="btn sm" href={servicesHref(problem.machine.id, entry.id)}><Icon icon={InfoIcon} size={14} />Details</a>
+      </span>
+      {#if confirm && !confirm.from && confirm.service.id === entry.id && confirm.machine.id === problem.machine.id}{@render confirmation(confirm)}{/if}
     {/if}
-  {/each}
+{/snippet}
+{#snippet attention()}
+  <!-- The map shows every machine, so every machine's faults are listed, worst first, alike ones merged. -->
+  {@const issues = serviceIssues(fleet.data ?? [])}
+  {#if issues.length}
+    <section class="sec" aria-label="Needs attention">
+      <h2 class="h2"><Icon icon={WarningIcon} size={15} state="strong" />Needs attention</h2>
+      {#each issues as issue (issue.id)}<IssueCard {issue} service={serviceFix} />{/each}
+    </section>
+  {/if}
 {/snippet}
 {#if serviceId}
   {@const KindIcon = service ? kindIcon[service.kind] : HardDrivesIcon}
@@ -310,47 +305,29 @@ const checked = $derived(Math.max(0, ...(fleet.data ?? []).map((entry) => entry.
   {#if machineId && !machine}<div class="state-c"><p role="alert">This machine is not in the configured inventory.</p></div>{/if}
   <div class="cols map-side">
     <div class="c-main stack">
+      {@render attention()}
       {#if map}<ServicesMap {map} {others} selected={placeId} {report} />{/if}
-      {#if machine}<ServiceList {machine} disabled={blocked} ask={(entry, action) => machine && (confirm = { machine, service: entry, action, from: "list" })} confirmation={listConfirmation} />{/if}
-      {#each shown as machine (machine.id)}
-        {#if machine.reachable}{#each machine.warnings as warning (warning)}<p class="meta">{machine.id}: {warning}</p>{/each}{/if}
-      {/each}
-      {#if shown.some((machine) => machine.reachable)}
-        <section class="sec">
-          <div class="hd"><h2 class="h2"><Icon icon={RobotIcon} size={15} />Agent setup</h2>{#if shown.length === 1 && shown[0]}<SetupLink machineId={shown[0].id} />{/if}</div>
-          <div class="rws agentset" class:solo={shown.length < 2}>
-            <div class="rw head" aria-hidden="true"><span>Agent</span>{#if shown.length > 1}<span>Machine</span>{/if}<span>Parts</span><span>Status</span></div>
-            {#each shown.filter((machine) => machine.reachable) as machine (machine.id)}<MachineSetup machineId={machine.id} {enabled} showMachine={shown.length > 1} />{/each}
-          </div>
-          <p class="meta">Mash reads settings and files for this; it does not start the agents.</p>
-        </section>
+      {#if machine}
+        <MoreDetails label="Every service on {machine.id}">
+          <ServiceList {machine} disabled={blocked} ask={(entry, action) => machine && (confirm = { machine, service: entry, action, from: "list" })} confirmation={listConfirmation} />
+          {#if machine.reachable}{#each machine.warnings as warning (warning)}<p class="meta">{warning}</p>{/each}{/if}
+        </MoreDetails>
       {/if}
+      {#each reachable as entry (entry.id)}
+        <AgentSetupList machineId={entry.id} {enabled} title={reachable.length > 1 ? `Agent setup on ${entry.id}` : "Agent setup"}>
+          {#snippet action()}<SetupLink machineId={entry.id} />{/snippet}
+        </AgentSetupList>
+      {/each}
     </div>
     <div class="c-side">
       {#if map && place}<MapPanel {map} {place} {report} uploads={uploadStatus?.uploads ?? null} uploadError={uploadStatus?.uploadError ?? null} controls={serviceControls} />{/if}
       {#if selectedId}{@render activity()}{/if}
-      {@render attention()}
     </div>
   </div>
 {/if}
 {#if enabled && selectedId && serviceId}{@render activity()}{/if}
 
 <style>
-  /* A fault and what to do about it: a raised card with a butter ring. */
-  .next-step {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 16px;
-    border-color: transparent;
-    border-radius: var(--radius-9);
-    box-shadow:
-      0 0 0 1px var(--memory-ring),
-      var(--memory-glow);
-  }
-  .next-step .acts {
-    flex-wrap: wrap;
-  }
   .svc-health {
     gap: 7px;
   }

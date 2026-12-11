@@ -181,12 +181,15 @@ export function server(now: number): Answer<"/api/server"> {
 
 export function machine(now: number): Answer<"/api/services/local"> {
   const checked = Math.round(now / 1000);
-  // A client uploads history and queries its Mash server.
+  // A client uploads history and queries its Mash server. Mostly healthy, as a
+  // machine in use is: one agent session still runs the Mash from before the
+  // last update, which it drops when that session restarts.
   const process = (
     id: string,
     name: string,
-    kind: "watcher" | "server" | "mcp",
+    kind: "watcher" | "server" | "mcp" | "dashboard",
     summary: string,
+    pid: number | null = null,
   ) => ({
     id,
     name,
@@ -194,7 +197,7 @@ export function machine(now: number): Answer<"/api/services/local"> {
     state: "healthy" as const,
     summary,
     checked_at: checked,
-    pid: null,
+    pid,
     actions: [],
     control_note: "Read by this demo; nothing here can be started or stopped.",
     control_revision: null,
@@ -207,11 +210,26 @@ export function machine(now: number): Answer<"/api/services/local"> {
     platform: "linux",
     checked_at: checked,
     reachable: true,
-    warnings: [],
+    warnings: [
+      "Process inventory covers registered MCP and watcher processes for this configuration.",
+    ],
     services: [
       process("watcher-leadership", "Index watcher", "watcher", "Running · watching this index"),
       process("server", "Mash server", "server", "Connected"),
-      process("runtime-1", "Mash MCP", "mcp", "Connected"),
+      process("runtime-48211", "Mash MCP · PID 48211", "mcp", "Running · current build", 48211),
+      {
+        ...process(
+          "runtime-47102",
+          "Mash MCP · PID 47102",
+          "mcp",
+          "Running · older build; reconnect Mash in the agent to update",
+          47102,
+        ),
+        state: "degraded" as const,
+        control_note:
+          "The agent owns this stdio process. Reconnect Mash from that agent to use an upgraded binary.",
+      },
+      process("dashboard", "Dashboard", "dashboard", "Running · serving this request", 48090),
     ],
   };
 }

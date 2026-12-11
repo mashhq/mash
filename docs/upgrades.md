@@ -185,7 +185,8 @@ when changing an existing deployment.
 Some releases change how Mash reads your agents' history, as schemas 24 and
 25 did. Every chat read by the earlier release is then read again, and until
 that is done search is not ready and `mash status` and `mash doctor` say how
-many sources wait and what to run. The dashboard's overview says the same.
+many sources wait and what to run. The dashboard's overview says the same, with
+the command, under its **Search** line.
 
 ```text
 Warning — history needs reading again: 1519 of 1519 sources on this computer were read by an earlier release of Mash, so search is not ready until they are read again. Run `mash index`; it takes about as long as the first index did.

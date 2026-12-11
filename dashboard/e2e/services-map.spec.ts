@@ -214,9 +214,9 @@ test.describe("at 1440px", () => {
       "Mash MCP queries Mash server: broken",
     );
     await expect(map.getByRole("link", { name: /workstation.*Did not answer/ })).toBeVisible();
-    await expect(
-      page.getByRole("region", { name: "Needs attention on workstation" }),
-    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "Needs attention" })).toContainText(
+      "workstation could not be reached.",
+    );
     const panel = page.getByRole("complementary", { name: "Mash server details" });
     await expect(panel).toContainText("What this stops");
     await panel.getByRole("button", { name: "Start", exact: true }).click();

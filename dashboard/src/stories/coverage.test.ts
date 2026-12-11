@@ -13,7 +13,9 @@ const components = join(src, "components");
 /** The building blocks pages are made of; each has `NAME.stories.svelte` beside it. */
 const blocks = [
   "AgentCard",
+  "AgentChecks",
   "AgentMark",
+  "AgentSetupList",
   "ChatPlace",
   "ChatRow",
   "ChatTrace",
@@ -24,6 +26,8 @@ const blocks = [
   "DecisionCount",
   "EmptyState",
   "EvidenceCard",
+  "HealthStrip",
+  "IssueCard",
   "ExportOutcome",
   "KindIcon",
   "InsightActions",
@@ -44,6 +48,7 @@ const blocks = [
   "MachineCard",
   "MachineIcon",
   "MemoryItem",
+  "MoreDetails",
   "MemoryRow",
   "SavedMemory",
   "SearchRow",

@@ -8,6 +8,7 @@ import { groupOrder, locked, parseConsole } from "../lib/console";
 import { stableRead } from "../lib/queries";
 import { serviceAccessOptions, serviceOptions } from "../lib/services.svelte";
 import AgentSetupList from "./AgentSetupList.svelte";
+import MoreDetails from "./MoreDetails.svelte";
 import QueryError from "./QueryError.svelte";
 import Skeleton from "./Skeleton.svelte";
 import ToolDetail from "./ToolDetail.svelte";
@@ -83,14 +84,16 @@ const chosen = $derived(matching.find((entry) => entry.name === open));
     <h1 class="h1">Tools</h1>
     <p class="meta" style:max-width="64ch" style:margin-top="4px">Which agents can reach Mash, and every tool they can call, with what it takes and what it returns. Run the read-only ones here and see exactly what comes back.</p>
   </div>
-  {#if listing.data}
-    <span class="pills" style:gap="8px"><span class="pill plain mono">build {listing.data.build.slice(0, 8)}</span><span class="pill plain mono">contract {listing.data.contract.slice(0, 8)}</span></span>
-  {/if}
 </div>
+{#snippet reference()}
+  {#if listing.data}<p class="meta">These tools are from build <span class="mono">{listing.data.build.slice(0, 8)}</span>, contract <span class="mono">{listing.data.contract.slice(0, 8)}</span>.</p>{/if}
+{/snippet}
 <QueryError title="Couldn’t load the tool list" query={listing} />
 {#if listing.isPending}<Skeleton rows={5} />{/if}
-{#if own && reachable}
-  <AgentSetupList machineId={own} enabled title="Connected agents" note="Connection lets an agent call these tools; the plugin and skill teach it when to." />
+{#if !own || !reachable}
+  {#if listing.data}<MoreDetails>{@render reference()}</MoreDetails>{/if}
+{:else}
+  <AgentSetupList machineId={own} enabled title="Connected agents" note="Connection lets an agent call these tools; the plugin and skill teach it when to." details={reference} />
 {/if}
 {#if listing.data}
   <section class="sec">
@@ -128,11 +131,3 @@ const chosen = $derived(matching.find((entry) => entry.name === open));
     </div>
   </section>
 {/if}
-
-<style>
-  /* The build and contract are reference numbers, so they read quietly. */
-  .pills .pill.mono {
-    font-weight: var(--weight-regular);
-    color: var(--text-muted);
-  }
-</style>

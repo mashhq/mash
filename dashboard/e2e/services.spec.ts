@@ -153,11 +153,11 @@ for (const width of [390, 1440]) {
     // The map shows the local machine in full and the others as cards.
     const map = page.getByRole("region", { name: "How your services connect" });
     await expect(map.getByRole("link", { name: /macbook.*Did not answer/ })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Needs attention on macbook" })).toBeVisible();
+    const attention = page.getByRole("region", { name: "Needs attention" });
+    await expect(attention).toContainText("macbook could not be reached.");
     await expect(map.getByRole("link", { name: /Automatic indexing/ })).toBeVisible();
     // Each fault is listed with what to do about it and, where one exists, its control.
-    const attention = page.getByRole("region", { name: "Needs attention on xenia" });
-    await expect(attention.getByText("Running · older build", { exact: true })).toBeVisible();
+    await expect(attention).toContainText("Mash MCP · PID 10 on xenia: Running · older build.");
     await expect(attention.getByText("Reconnect the MCP.")).toBeVisible();
     await attention.getByRole("button", { name: "Start", exact: true }).click();
     const inline = attention.getByRole("group", { name: "Confirm service action" });
@@ -168,7 +168,9 @@ for (const width of [390, 1440]) {
     const setup = page
       .locator("section")
       .filter({ has: page.getByRole("heading", { name: "Agent setup", exact: true }) });
-    await expect(setup.getByText("Hooks need approval")).toBeVisible();
+    await expect(
+      setup.getByText("Codex has not approved the Mash hooks, so they do not run."),
+    ).toBeVisible();
     await expect(setup.getByText("Ready", { exact: true })).toBeVisible();
     await expect(
       setup.getByText("Open /hooks in Codex, trust the Mash hooks, then start a new session."),
@@ -184,12 +186,12 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
     await page.getByRole("link", { name: "Back to services" }).click();
     await expect(page).toHaveURL(/#\/services\?machine=xenia$/);
-    await expect(setup.getByText("Hooks need approval")).toBeVisible();
+    await expect(setup.getByText("Codex has not approved the Mash hooks")).toBeVisible();
     // A machine's card opens its own map; its faults stay listed.
     await map.getByRole("link", { name: /macbook/ }).click();
     await expect(page).toHaveURL(/machine=macbook/);
-    await expect(page.getByRole("region", { name: "Needs attention on macbook" })).toContainText(
-      "Could not be reached",
+    await expect(page.getByRole("region", { name: "Needs attention" })).toContainText(
+      "macbook could not be reached.",
     );
     await expect(map.getByRole("link", { name: /Automatic indexing/ })).toHaveCount(0);
     await map.getByRole("link", { name: /xenia/ }).click();
@@ -315,8 +317,11 @@ for (const width of [390, 1440]) {
     const setup = page
       .locator("section")
       .filter({ has: page.getByRole("heading", { name: "Agent setup", exact: true }) });
+    // A ready agent is one line; its checks are behind Details, each said once.
+    await expect(setup.getByText("Ready", { exact: true })).toBeVisible();
+    await setup.getByText("Details", { exact: true }).click();
     for (const part of ["Connection", "Plugin", "Skill"])
-      await expect(setup.locator("summary").getByText(part, { exact: true })).toBeVisible();
+      await expect(setup.getByText(part, { exact: true })).toHaveCount(1);
     await expect(setup.getByRole("link", { name: "Connect an agent" })).toHaveAttribute(
       "href",
       "#/setup",
