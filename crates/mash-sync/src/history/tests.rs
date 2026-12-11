@@ -163,6 +163,7 @@ mod metadata;
 mod origin_upgrade;
 mod schema;
 pub(super) mod scratch;
+mod search_upgrade;
 mod start_upgrade;
 mod transcript;
 mod usage_upgrade;

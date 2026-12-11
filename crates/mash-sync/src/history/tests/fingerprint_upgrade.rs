@@ -91,7 +91,8 @@ async fn postgres_history_schema_26_upgrades_25_in_place_and_keeps_history() {
                 (25, true),
                 (26, true),
                 (27, true),
-                (28, true)
+                (28, true),
+                (29, true)
             ]
         );
         assert_eq!(history(scratch).await, before);
@@ -168,7 +169,8 @@ async fn postgres_history_interrupted_schema_26_upgrade_leaves_schema_25_unchang
                     (25, true),
                     (26, true),
                     (27, true),
-                    (28, true)
+                    (28, true),
+                    (29, true)
                 ]
             );
             assert_eq!(history(scratch).await, rows);
