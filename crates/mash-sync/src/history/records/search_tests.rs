@@ -117,6 +117,7 @@ fn recall(query: &str) -> Request {
         limit: None,
         byte_budget: None,
         machines: Machines::Group,
+        format: records::recall::Format::Records,
     }
 }
 
