@@ -3,12 +3,15 @@ import WarningCircleIcon from "phosphor-svelte/lib/WarningCircleIcon";
 import Icon from "$lib/components/Icon.svelte";
 import type { FixAction, Friction, ReflectionContext } from "../lib/reflection";
 import { type ActionSheet, actionLabel, actionSheet } from "../lib/reflectionActions";
+import { sectionIcons } from "../lib/reflectionTints";
 import ReflectionActionSheet from "./ReflectionActionSheet.svelte";
 import ReflectionEvidence from "./ReflectionEvidence.svelte";
+import TopicTile from "./TopicTile.svelte";
 
 // "Friction and fixes": what kept slowing the work, the messages that show
 // it, and how to get around it. Each fix's action opens a sheet with its
 // text; the dashboard writes nothing, and the agent it hands to asks first.
+// A friction item's tile is neutral and its fix's is the action colour.
 let {
   frictions,
   context,
@@ -56,15 +59,13 @@ $effect(() => {
   {#each frictions as friction, index (index)}
     {@const on = open.includes(index)}
     <article>
-      <p class="lead">{friction.title}</p>
-      <p>{friction.detail}</p>
+      <div class="tiled"><TopicTile icon={friction.icon} fallback={sectionIcons.friction} /><div><p class="lead">{friction.title}</p><p>{friction.detail}</p></div></div>
       {#if friction.evidence.length}
         <button class="toggle" type="button" aria-expanded={on} onclick={() => toggle(index)}>{on ? "Hide" : "See"} the {friction.evidence.length === 1 ? "message" : `${friction.evidence.length} messages`}</button>
         {#if on}<ReflectionEvidence evidence={friction.evidence} {context} />{/if}
       {/if}
       <div class="fix">
-        <p class="fix-title">{friction.fix.title}</p>
-        <p>{friction.fix.detail}</p>
+        <div class="tiled"><TopicTile icon={friction.fix.icon} fallback={sectionIcons.fix} tint="fix" compact /><div><p class="fix-title">{friction.fix.title}</p><p>{friction.fix.detail}</p></div></div>
         {#if friction.fix.actions.length}
           <div class="actions">{#each friction.fix.actions as action, position (position)}<button class="btn" class:p={position === 0} type="button" onclick={() => show(action, friction)}>{actionLabel(action)}</button>{/each}</div>
         {/if}
@@ -80,6 +81,8 @@ $effect(() => {
   h2 { display: flex; align-items: center; gap: 6px; margin: 0; }
   article { display: grid; gap: 8px; }
   article + article { padding-top: 16px; border-top: var(--border-outline); }
+  .tiled { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; }
+  .tiled > div { display: grid; gap: 6px; min-width: 0; }
   .count { font-size: 13px; }
   .lead { margin: 0; color: var(--text-strong); font-size: 16px; font-weight: var(--weight-strong); line-height: 1.4; letter-spacing: -0.015em; }
   p { margin: 0; color: var(--text-muted); font-size: 13.5px; line-height: 1.6; }

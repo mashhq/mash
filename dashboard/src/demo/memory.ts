@@ -53,6 +53,7 @@ export function record(entry: Entry, now: number): Answer<"/api/record"> {
           effective_at: null,
           review: entry.review,
           details,
+          ...(entry.icon ? { icon: entry.icon } : {}),
         },
         evidence: [
           {

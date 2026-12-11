@@ -70,6 +70,16 @@ const states = [
   </Cases>
 </Story>
 
+<Story name="Topic icons" asChild>
+  <Cases width={760}>
+    {#each kinds as entry (entry.label)}
+      <Case label="{entry.label}: the icon its saver chose, or Mash matched"><MemoryItem record={entry.record} {...shared} /></Case>
+      <Case label="{entry.label}: no icon, the kind's own glyph"><MemoryItem record={{ ...entry.record, icon: null }} {...shared} /></Case>
+    {/each}
+    <Case label="an icon from a newer Mash: the kind's own glyph"><MemoryItem record={{ ...decision, icon: "sparkle" as never }} {...shared} /></Case>
+  </Cases>
+</Story>
+
 <Story name="Kinds by state" asChild>
   <Cases width={760}>
     {#each kinds as kind (kind.label)}

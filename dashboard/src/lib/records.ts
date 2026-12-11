@@ -3,6 +3,7 @@ import { stableRead } from "./queries";
 import { parseReads, type RecordReads } from "./recordReads";
 import type { Answer, Wire } from "./routes";
 import type { Scope as Viewing } from "./scope.svelte";
+import type { TopicIconName } from "./topicIcons";
 
 export const kinds = ["decision", "preference", "note"] as const;
 export const states = ["proposed", "accepted", "active", "superseded", "withdrawn"] as const;
@@ -79,6 +80,11 @@ export interface NativeRecord {
   matched?: readonly Field[];
   /** How often agents asked for it, when the read asked the service to count. */
   reads?: RecordReads;
+  /**
+   * The topic icon to draw it with: its saver's, else the one Mash matched to
+   * its statement. Null when neither, and the kind's own glyph is drawn.
+   */
+  icon: TopicIconName | null;
 }
 export function timingLabel(revision: Revision, now: number): string | null {
   if (revision.effectiveAt !== null && revision.effectiveAt > now) return "Not yet effective";
@@ -142,6 +148,10 @@ export function parseRecord(row: Wire["Record"]): NativeRecord {
     validFrom: row.valid_from ?? null,
     validUntil: row.valid_until ?? null,
     agent: row.agent ?? null,
+    icon:
+      row.icon ??
+      row.revisions.find((revision) => revision.revision === row.current_revision)?.body.icon ??
+      null,
     ...(row.matched?.length ? { matched: row.matched } : {}),
     ...(row.reads ? { reads: parseReads(row.reads) } : {}),
     links: row.links.map((link) => ({

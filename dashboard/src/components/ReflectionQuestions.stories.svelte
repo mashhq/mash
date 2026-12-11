@@ -20,5 +20,6 @@ const { Story } = defineMeta({
   <Cases width={480}>
     <Case label="closed"><ReflectionQuestions {questions} /></Case>
     <Case label="one open with its prompt"><ReflectionQuestions {questions} opened={0} /></Case>
+    <Case label="written before icons, with no model to match them: the section's plain glyph"><ReflectionQuestions questions={questions.map((item) => ({ ...item, icon: null }))} /></Case>
   </Cases>
 </Story>

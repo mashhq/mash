@@ -222,7 +222,7 @@ export function note(): NativeRecord {
       statement: "The staging database is refreshed from production every Sunday night.",
       details: { kind: "note", state: "active" },
     },
-    { id: "record-staging-refresh" },
+    { id: "record-staging-refresh", icon: "calendar-blank" },
   );
 }
 

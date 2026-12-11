@@ -7,7 +7,9 @@ import { currentOf } from "../lib/memoryView";
 import { label, scopeLabel, scopeName } from "../lib/records";
 import { type QueueItem, reviewPrompt, wording } from "../lib/reviewQueue";
 import { chatHref, recordHref } from "../lib/route.svelte";
+import { kindFallback, kindTint } from "../lib/topicIcons";
 import ChatPlace from "./ChatPlace.svelte";
+import TopicTile from "./TopicTile.svelte";
 
 // One thing in the "Needs you" queue: a memory, or the two memories of a
 // conflict side by side, each with the words it rests on. The one action
@@ -56,7 +58,7 @@ function day(ms: number): string {
       {#if revision}
         {@const source = revision.evidence[0]}
         <section class="ri-m">
-          <h3><a href={recordHref(entry.record.id, entry.record.node, back)}>{revision.statement}</a></h3>
+          <h3><TopicTile icon={entry.record.icon} fallback={kindFallback[revision.details.kind] ?? "pencil-simple"} tint={kindTint(revision.details.kind)} compact /><a href={recordHref(entry.record.id, entry.record.node, back)}>{revision.statement}</a></h3>
           <p class="ri-f">
             <span class="ink-{revision.details.kind}">{label(revision.details.kind)}</span>
             <span class="sep" aria-hidden="true">·</span>
@@ -117,11 +119,19 @@ function day(ms: number): string {
     background: var(--surface-muted);
   }
   h3 {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
     font-size: 15px;
     font-weight: var(--weight-strong);
     line-height: 1.4;
     color: var(--text-strong);
     overflow-wrap: anywhere;
+  }
+  /* Beside the tile the statement sits on its optical centre. */
+  h3 a {
+    min-width: 0;
+    padding-top: 6px;
   }
   h3 a:hover {
     color: var(--accent);

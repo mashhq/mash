@@ -13,7 +13,14 @@ const saved = demoAnswer("/api/records").records;
 /** One of the demo's memories as the queue would carry it. */
 function entry(
   index: number,
-  change: { id?: string; statement?: string; quote?: string; node?: string; stale?: boolean } = {},
+  change: {
+    id?: string;
+    statement?: string;
+    quote?: string;
+    node?: string;
+    stale?: boolean;
+    icon?: Wire["TopicIcon"];
+  } = {},
 ): Entry {
   const record = saved[index % saved.length];
   if (!record) throw new Error("the demo has no memories");
@@ -28,7 +35,11 @@ function entry(
         ...revision,
         recorded_at: now - (18 + index * 9) * DAY,
         evidence_current: !change.stale,
-        body: { ...revision.body, statement: change.statement ?? revision.body.statement },
+        body: {
+          ...revision.body,
+          statement: change.statement ?? revision.body.statement,
+          ...(change.icon ? { icon: change.icon } : {}),
+        },
         evidence: revision.evidence.map((source) => ({
           ...source,
           quote: change.quote ?? source.quote,
@@ -48,12 +59,14 @@ const pair = [
   entry(0, {
     statement: "Storefront caches search results for ten minutes.",
     quote: "Cache search results for ten minutes.",
+    icon: "lightning",
   }),
   // A conflict is between two memories one machine saved in one project.
   entry(0, {
     id: "record-search-always-fresh",
     statement: "Storefront never caches search results.",
     quote: "No caching on search, results have to be fresh.",
+    icon: "magnifying-glass",
   }),
 ];
 

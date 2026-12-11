@@ -21,6 +21,7 @@ const { Story } = defineMeta({
   <Cases width={640}>
     <Case label="closed"><ReflectionProjects {projects} {context} /></Case>
     <Case label="a tendency opened onto its message"><ReflectionProjects {projects} {context} opened={["billing-service/0"]} /></Case>
+    <Case label="written before icons, with no model to match them: the section's plain glyph"><ReflectionProjects projects={projects.map((project) => ({ ...project, tendencies: project.tendencies.map((item) => ({ ...item, icon: null })) }))} {context} /></Case>
     <Case label="one project"><ReflectionProjects projects={projects.slice(0, 1)} {context} /></Case>
   </Cases>
 </Story>

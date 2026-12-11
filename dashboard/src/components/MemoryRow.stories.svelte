@@ -27,6 +27,8 @@ const { Story } = defineMeta({ title: "Blocks/MemoryRow", component: MemoryRow }
         <MemoryRow record={revised(decision, { review: "established", details: { kind: "decision", state: "accepted", decidedBy: "agent", alternatives: [], consequences: [] } })} />
       </div>
     </Case>
+    <Case label="no icon: the kind's own glyph"><div class="card pad0 list"><MemoryRow record={{ ...decision, icon: null }} /></div></Case>
+    <Case label="replaced: dimmed"><div class="card pad0 list"><MemoryRow record={{ ...decision, validUntil: decision.revisions[0]?.recordedAt ?? 0 }} /></div></Case>
     <Case label="a list">
       <div class="card pad0 list"><MemoryRow record={decision} /><MemoryRow record={preference} /><MemoryRow record={note()} /></div>
     </Case>

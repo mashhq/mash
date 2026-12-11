@@ -1,19 +1,27 @@
 <script lang="ts">
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import Icon from "$lib/components/Icon.svelte";
-import type { CitedRecord, MemoryFacts } from "../lib/reflection";
+import type { CitedRecord, MemoryFacts, ReflectionContext } from "../lib/reflection";
+import { projectTints } from "../lib/reflectionTints";
 import { chatHref, recordHref } from "../lib/route.svelte";
+import { kindFallback, kindTint, tintColor } from "../lib/topicIcons";
+import TopicTile from "./TopicTile.svelte";
 
 // "What you settled": the memory the month saved, by project, what it
 // replaced and what it withdrew. Mash counts every number from the saved
 // records; each row opens the record it shows, with the words it cites and
-// the way to that message and to the record itself.
+// the way to that message and to the record itself. A project's bar is in
+// its colour, the same as on the rest of the page; a record's tile shows its
+// topic, tinted by its kind.
 let {
   memory,
+  context = null,
   timeZone,
   opened = [],
 }: {
   memory: MemoryFacts;
+  /** The month's context, which gives each project its colour on the page. */
+  context?: ReflectionContext | null;
   /** The zone the month is counted in, for the days shown. */
   timeZone: string;
   /** Which rows are open at first, as "project/NAME", "change/N" or "ended/N"; for stories. */
@@ -26,6 +34,11 @@ $effect(() => {
 function toggle(key: string): void {
   open = open.includes(key) ? open.filter((item) => item !== key) : [...open, key];
 }
+const tints = $derived(projectTints(context ?? null));
+const barColor = (name: string | null | undefined) => {
+  const tint = tints(name);
+  return tint === "neutral" ? undefined : tintColor(tint);
+};
 const most = $derived(Math.max(1, ...memory.settled.map((project) => project.records)));
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 const day = (at: string) =>
@@ -34,6 +47,7 @@ const more = (shown: number, all: number) =>
   all > shown ? ` · ${all - shown} more not shown` : "";
 </script>
 
+{#snippet tile(record: CitedRecord, dim: boolean)}<TopicTile icon={record.icon} fallback={kindFallback[record.kind] ?? "pencil-simple"} tint={kindTint(record.kind)} {dim} compact />{/snippet}
 {#snippet cited(record: CitedRecord)}
   <div class="cite">
     {#if record.evidence}
@@ -60,10 +74,10 @@ const more = (shown: number, all: number) =>
     <div class="row">
       <button type="button" class="pick" aria-expanded={on} aria-label="{project.name ?? 'No project'}: {plural(project.records, 'record')} saved. Show one" onclick={() => toggle(key)}>
         <span class="top"><b>{project.name ?? "No project"}</b><span class="num">{project.records}</span></span>
-        <span class="share-bar"><i style:width="{(project.records / most) * 100}%"></i></span>
+        <span class="share-bar"><i style:width="{(project.records / most) * 100}%" style:background={barColor(project.name)}></i></span>
       </button>
       {#if on}
-        <p class="statement">{project.example.statement}{project.example.truncated ? "…" : ""}</p>
+        <p class="statement">{@render tile(project.example, false)}<span>{project.example.statement}{project.example.truncated ? "…" : ""}</span></p>
         {@render cited(project.example)}
       {/if}
     </div>
@@ -74,6 +88,7 @@ const more = (shown: number, all: number) =>
       {@const key = `change/${index}`}
       {@const on = open.includes(key)}
       <div class="change">
+        {@render tile(change.now, false)}
         <dl>
           <dt>Was</dt><dd><s>{change.was.statement}{change.was.truncated ? "…" : ""}</s></dd>
           <dt>Now</dt><dd>{change.now.statement}{change.now.truncated ? "…" : ""}</dd>
@@ -90,6 +105,7 @@ const more = (shown: number, all: number) =>
       {@const key = `ended/${index}`}
       {@const on = open.includes(key)}
       <div class="change">
+        {@render tile(ended.record, true)}
         <dl><dt>Ended</dt><dd><s>{ended.record.statement}{ended.record.truncated ? "…" : ""}</s></dd></dl>
         <button type="button" class="more" aria-expanded={on} onclick={() => toggle(key)}>See the record<Icon icon={CaretRightIcon} size={13} /></button>
         <span class="meta">{ended.record.project ?? "No project"} · withdrawn {day(ended.ended_at)}</span>
@@ -114,9 +130,12 @@ const more = (shown: number, all: number) =>
   .num { margin-left: auto; color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .share-bar { display: block; height: 6px; border-radius: var(--radius-pill); background: var(--surface-muted); overflow: hidden; }
   .share-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-  .statement { color: var(--text-body); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+  .statement { display: flex; align-items: center; gap: 10px; color: var(--text-body); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+  .statement span { min-width: 0; }
   .change { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border: var(--border-outline); border-radius: var(--radius-6); background: var(--surface-page); }
-  dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; flex: 1 0 100%; }
+  dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; flex: 1 0 calc(100% - 46px); min-width: 0; }
+  .change > :global(.tt) { align-self: flex-start; }
+  .change .more { margin-left: 46px; }
   dt { padding-top: 2px; color: var(--text-faint); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
   dd { color: var(--text-strong); line-height: 1.45; overflow-wrap: anywhere; }
   dd s { color: var(--text-muted); }

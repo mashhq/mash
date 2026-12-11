@@ -1,3 +1,4 @@
+import type { TopicIconName } from "../lib/topicIcons";
 import { projects } from "./history";
 
 interface DemoRecord {
@@ -9,6 +10,8 @@ interface DemoRecord {
   readonly recordedBy: string;
   readonly project: string | null;
   readonly daysAgo: number;
+  /** The topic icon its saver chose; without one the kind's own glyph is drawn. */
+  readonly icon?: TopicIconName;
   readonly alternatives?: readonly string[];
   readonly consequences?: readonly string[];
   /** The chat and the position of the message the record quotes. */
@@ -26,6 +29,7 @@ export const records: readonly DemoRecord[] = [
     recordedBy: "Claude Code",
     project: projects.storefront.repository,
     daysAgo: 0.1,
+    icon: "key",
     alternatives: ["Keep session cookies and add a server-side session table"],
     consequences: ["The mobile app stores its refresh token in the device keychain"],
     source: {
@@ -44,6 +48,7 @@ export const records: readonly DemoRecord[] = [
     recordedBy: "Claude Code",
     project: projects.billing.repository,
     daysAgo: 2.3,
+    icon: "arrows-clockwise",
     alternatives: ["Redis streams", "A hosted queue"],
     consequences: [
       "Workers claim a job for ten minutes at a time and extend the claim while working",
@@ -59,6 +64,7 @@ export const records: readonly DemoRecord[] = [
     recordedBy: "Codex",
     project: projects.infra.repository,
     daysAgo: 41.3,
+    icon: "database",
     source: {
       chat: "checkout-outage-review",
       message: 4,
@@ -74,6 +80,7 @@ export const records: readonly DemoRecord[] = [
     recordedBy: "GitHub Copilot",
     project: projects.billing.repository,
     daysAgo: 9.3,
+    icon: "receipt",
     source: { chat: "refund-rounding", message: 2, quote: "yes. and add a test for it" },
   },
   {
@@ -86,6 +93,7 @@ export const records: readonly DemoRecord[] = [
     recordedBy: "Claude Code",
     project: projects.infra.repository,
     daysAgo: 15.6,
+    icon: "shield-check",
     alternatives: [],
     consequences: ["A scheduled job opens a reminder issue every ninety days"],
     source: { chat: "rotate-deploy-keys", message: 2, quote: "go ahead. ninety days is fine" },

@@ -81,19 +81,16 @@
   margin-left: -2px;
 }
 
-/* Memory kinds: the same tint on a pill, a tile and a lone icon. */
-.pill.kind-decision,
-.tile.kind-decision {
+/* Memory kinds: the same tint on a pill and a lone icon. */
+.pill.kind-decision {
   background: var(--kind-decision-bg);
   color: var(--kind-decision-text);
 }
-.pill.kind-preference,
-.tile.kind-preference {
+.pill.kind-preference {
   background: var(--kind-preference-bg);
   color: var(--kind-preference-text);
 }
-.pill.kind-note,
-.tile.kind-note {
+.pill.kind-note {
   background: var(--kind-note-bg);
   color: var(--kind-note-text);
 }

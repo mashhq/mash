@@ -4,13 +4,16 @@ import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 import RepeatIcon from "phosphor-svelte/lib/RepeatIcon";
 import Icon from "$lib/components/Icon.svelte";
 import type { Automation, ReflectionContext } from "../lib/reflection";
+import { evidenceTint, projectTints, sectionIcons } from "../lib/reflectionTints";
 import ReflectionEvidence from "./ReflectionEvidence.svelte";
+import TopicTile from "./TopicTile.svelte";
 
 // "You keep asking for this": what the person asked agents for again and
 // again, as Mash counted it, and a draft that could ask for them: a rule, a
 // skill, a hook, a script or a note. The draft is text to copy and adapt;
 // the dashboard installs nothing. Each draft is tall, so a long list shows
 // its first two and the rest on request, below them, so nothing above moves.
+// An item's tile takes the colour of the project it was asked in, when one.
 let {
   automations,
   context,
@@ -33,6 +36,7 @@ $effect(() => {
 const listed = $derived(
   all || automations.length <= FIRST + 1 ? automations : automations.slice(0, FIRST),
 );
+const tints = $derived(projectTints(context));
 let open = $state<readonly number[]>([]);
 let copied = $state<number | null>(null);
 $effect(() => {
@@ -63,8 +67,7 @@ const kinds: Record<Automation["automation"]["kind"], string> = {
   {#each listed as item, index (index)}
     {@const on = open.includes(index)}
     <article>
-      <p class="lead">{item.instruction}</p>
-      <p class="count">{item.times} times in {item.chats} {item.chats === 1 ? "chat" : "separate chats"}</p>
+      <div class="tiled"><TopicTile icon={item.icon} fallback={sectionIcons.repeat} tint={evidenceTint(context, item.evidence, tints)} /><div><p class="lead">{item.instruction}</p><p class="count">{item.times} times in {item.chats} {item.chats === 1 ? "chat" : "separate chats"}</p></div></div>
       <button class="toggle" type="button" aria-expanded={on} onclick={() => toggle(index)}>{on ? "Hide" : "See"} the {item.evidence.length === 1 ? "message" : `${item.evidence.length} messages`}</button>
       {#if on}<ReflectionEvidence evidence={item.evidence} {context} />{/if}
       <div class="draft">
@@ -85,6 +88,8 @@ const kinds: Record<Automation["automation"]["kind"], string> = {
   h2 { display: flex; align-items: center; gap: 6px; margin: 0; }
   article { display: grid; gap: 8px; }
   article + article { padding-top: 16px; border-top: var(--border-outline); }
+  .tiled { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; }
+  .tiled > div { display: grid; gap: 4px; min-width: 0; }
   .lead { color: var(--text-strong); font-size: 15px; font-weight: var(--weight-strong); line-height: 1.4; }
   p { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.55; }
   .count { font-size: 12.5px; font-variant-numeric: tabular-nums; }

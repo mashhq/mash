@@ -1,6 +1,5 @@
 <script lang="ts">
 import ArrowSquareOutIcon from "phosphor-svelte/lib/ArrowSquareOutIcon";
-import BrainIcon from "phosphor-svelte/lib/BrainIcon";
 import CircleDashedIcon from "phosphor-svelte/lib/CircleDashedIcon";
 import FileDashedIcon from "phosphor-svelte/lib/FileDashedIcon";
 import GitDiffIcon from "phosphor-svelte/lib/GitDiffIcon";
@@ -17,10 +16,12 @@ import {
 } from "../lib/records";
 import { chatHref, recordHref } from "../lib/route.svelte";
 import { standingTone } from "../lib/tone";
+import { kindFallback, kindTint } from "../lib/topicIcons";
 import type { ChatSummary } from "../lib/types";
 import ChatPlace from "./ChatPlace.svelte";
 import Highlight from "./Highlight.svelte";
 import KindPill from "./KindPill.svelte";
+import TopicTile from "./TopicTile.svelte";
 
 // "From memory" on the search page: the saved memories a search found, as
 // results of their own above the chats and never mixed in among them. Each
@@ -57,7 +58,7 @@ const shown = $derived(records.slice(0, limit));
         {@const settled = standing(revision)}
         {@const reason = why(matched)}
         <article class="mr-r">
-          <span class="mr-i" aria-hidden="true"><Icon icon={BrainIcon} size={13} /></span>
+          <TopicTile icon={record.icon} fallback={kindFallback[revision.details.kind] ?? "pencil-simple"} tint={kindTint(revision.details.kind)} dim={statePill(revision.details.state) === "bad"} />
           <div class="mr-t">
             <a class="mr-s" href={recordHref(record.id, record.node, memoryHref)}><Highlight text={revision.statement} {query} /></a>
             <p class="mr-m">
@@ -103,17 +104,6 @@ const shown = $derived(records.slice(0, limit));
       0 0 0 var(--stroke-outline) var(--memory-ring),
       var(--memory-glow);
     color: var(--text-strong);
-  }
-  .mr-i {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: var(--radius-5);
-    background: var(--memory-tile);
-    color: var(--memory-tile-text);
   }
   .mr-t {
     flex: 1;
