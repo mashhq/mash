@@ -215,6 +215,15 @@ session ID** to
 [reopen an original session](pick-up-work.md#reopen-the-original-session),
 or [pick up the work in a new session](pick-up-work.md#ask-an-agent-for-a-recap).
 
+A memory's page says how often agents asked for it: **Asked for 14 times, last
+on Dec 9, 2026, by Claude Code and Codex**, with how often Mash's plugin showed
+it to an agent unasked, or **Never asked for since** the date of the oldest
+read the service's [usage log](privacy.md) holds. The counts cover only what
+that log holds. On a server that keeps none (`[usage] record = false`) the
+page says that Mash is not keeping a usage log, which is different from a
+memory nobody asked for. [Insights → Memory](insights.md#see-what-memory-holds-and-whether-agents-use-it)
+shows the same for all your memory.
+
 Chat and memory views are read-only.
 
 ### Memory that needs you

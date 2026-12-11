@@ -130,6 +130,16 @@ been forgotten is shown without its quote.
 Mashy is told what the month settled so that it does not suggest saving what
 is already saved, but writes nothing in this section.
 
+**What agents leaned on** lists up to three records your agents asked Mash for
+most in the month, whenever they were saved: how often each was asked for, by
+which agents, with a link to the record and to the message it rests on. Mash
+counts this from the service's [usage log](privacy.md): an agent recalling,
+listing or looking up a record counts, and Mash's plugin showing one unasked
+does not. The section is absent for a month the log holds no asked read of,
+which is every month before the log began and any month on a server that keeps
+none. It is a reading of the log when the month's facts were measured, so it
+does not mark a written month out of date, and Mashy is never shown it.
+
 ### Priorities, habits, friction and repeats
 
 **What you prioritize** shows what the month's chats attended to beyond their
@@ -198,6 +208,39 @@ recorded tool calls keep a tool's name, not its command.
 A month written before these sections existed is written again by Mashy when
 you open it, in the current form, and replaces the old one. Your month needs the Insights runtime: run `mash insights install`
 on the computer that runs the Mash service. [Where Insights runs](#where-insights-runs)
+
+## See what memory holds and whether agents use it
+
+**Insights → Memory** answers two questions about [saved memory](records.md):
+what it holds, and whether your agents use it. It counts records and reads,
+and never scores or ranks you or an agent. Weeks and dates are in
+[Insights' home time zone](configuration.md#insights-home-time-zone).
+
+| Section | Shows | Choosing a mark |
+| --- | --- | --- |
+| **Saved each week** | Every record by the week it was first saved, coloured by project or by kind, including ones replaced or withdrawn since | Lists that week's records |
+| **What agents asked for** | The eight records agents asked for most, each bar split by the agent that asked, and one row for records in use that were never asked for | Opens the record with its counts, or lists the ones never asked for |
+| **Since an agent last asked** | Records in use, grouped by how long since an agent asked for each or you saved, changed or confirmed it | Lists the group; **Quiet for over 90 days** links to [Needs you](dashboard.md#memory-that-needs-you) |
+| **Recalls that came back empty** | The times an agent, or Mash's plugin for it, looked for memory and nothing applied, by the project it looked in | Lists those recalls with the chat each came from |
+
+Every listed record opens its own page.
+
+The last three sections are counted from the service's
+[usage log](privacy.md), so they reach back only as far as it does: 90 days
+by default, and no further than the day the server began keeping it. The page
+says the date its counts start from. Until the log covers 90 days, an old
+record nobody asked for is grouped as **Older than the usage log, not asked for
+since**, not as quiet. An asked read is an agent or a command recalling,
+listing or looking up a record; Mash's plugin showing a record at the start of
+a session or beside a file is counted apart, and the dashboard's own pages are
+not counted. On a server with `[usage] record = false` the page shows **Saved
+each week** and one line saying that Mash keeps no usage log. A section with
+nothing to show is one line. The log holds no search words, so an empty recall
+shows where and when it happened, never what was looked for.
+
+The page reads four SQL queries over `memory_records`, `memory_events`,
+`memory_reads` and `memory_misses`, described under
+[Use Python](#use-python); an agent can ask the same with `/mash:analyze`.
 
 ## Where Insights runs
 

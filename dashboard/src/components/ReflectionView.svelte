@@ -13,6 +13,7 @@ import ReflectionAutomations from "./ReflectionAutomations.svelte";
 import ReflectionFooter from "./ReflectionFooter.svelte";
 import ReflectionFriction from "./ReflectionFriction.svelte";
 import ReflectionIndex from "./ReflectionIndex.svelte";
+import ReflectionLeaned from "./ReflectionLeaned.svelte";
 import ReflectionMap from "./ReflectionMap.svelte";
 import ReflectionNumbers from "./ReflectionNumbers.svelte";
 import ReflectionObservations from "./ReflectionObservations.svelte";
@@ -76,6 +77,8 @@ const settled = $derived.by(() => {
   const memory = reflection?.context.memory ?? null;
   return memory && memory.saved + memory.changes + memory.endings > 0 ? memory : null;
 });
+// The records agents asked for most; none without a usage log for the month.
+const leaned = $derived(reflection?.context.memory?.leaned_on ?? []);
 // The map colours topics in the order the list shows them, largest first.
 const mapTopics = $derived(
   writeup ? [...writeup.topics].sort((a, b) => (b.share ?? -1) - (a.share ?? -1)) : null,
@@ -97,6 +100,7 @@ const sections = $derived(
       shown: Boolean(reflection && writeup?.projects.length),
     },
     { id: "reflection-settled", label: "Settled", shown: settled !== null },
+    { id: "reflection-leaned", label: "Leaned on", shown: leaned.length > 0 },
     {
       id: "reflection-friction",
       label: "Friction",
@@ -162,6 +166,9 @@ const sections = $derived(
       {/if}
       {#if settled}
         <div style:order="8"><ReflectionSettled memory={settled} timeZone={period.timeZone} /></div>
+      {/if}
+      {#if leaned.length}
+        <div style:order="8"><ReflectionLeaned {leaned} /></div>
       {/if}
       <div style:order="13"><ReflectionFooter read={reflection?.context.read ?? null} {writeup} storageKey="mash.reflection.helpful.{period.start}" timeZone={period.timeZone} {refreshing} {onrefresh} /></div>
     </div>

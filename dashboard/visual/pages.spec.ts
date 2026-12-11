@@ -72,6 +72,14 @@ const shots: readonly Shot[] = [
       await expect(page.getByRole("list", { name: "Map key" })).toBeVisible();
     },
   },
+  {
+    name: "insights-memory",
+    route: "#/insights?tab=memory",
+    shows: "What your memory holds",
+    prepare: async (page) => {
+      await expect(page.getByRole("img", { name: /^Records saved each week/ })).toBeVisible();
+    },
+  },
   { name: "insights", route: "#/insights?tab=overview", shows: "Conversations by week" },
   { name: "insights-explore", route: "#/insights?tab=explore", shows: "Build a query" },
   { name: "insights-usage", route: "#/insights?tab=usage", shows: "Prompts over time" },

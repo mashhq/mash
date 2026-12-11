@@ -1,5 +1,6 @@
 import type { Answer, Wire } from "../lib/routes";
 import { chats, localMachine } from "./history";
+import { recordReads } from "./memoryInsights";
 import { records } from "./records";
 import { terms } from "./search";
 
@@ -117,6 +118,7 @@ export function recordList(params: URLSearchParams, now: number): Answer<"/api/r
       .map((entry) => ({
         ...record(entry, now),
         ...(ranked ? { matched: matched(entry, wanted) } : {}),
+        ...(params.get("reads") === "true" ? { reads: recordReads(entry, now) } : {}),
       })),
     next_offset: null,
   };

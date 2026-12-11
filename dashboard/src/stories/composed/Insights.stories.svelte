@@ -10,6 +10,8 @@ const { Story } = defineMeta({
 </script>
 <Story name="Your month" />
 <Story name="Your month phone" tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
+<Story name="Memory" args={{ params: "tab=memory" }} />
+<Story name="Memory phone" args={{ params: "tab=memory" }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Overview" args={{ params: "tab=overview" }} />
 <Story name="Usage" args={{ params: "tab=usage" }} />
 <Story name="Usage phone" args={{ params: "tab=usage" }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />

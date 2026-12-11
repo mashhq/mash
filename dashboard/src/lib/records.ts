@@ -1,5 +1,6 @@
 import { read } from "./api";
 import { stableRead } from "./queries";
+import { parseReads, type RecordReads } from "./recordReads";
 import type { Answer, Wire } from "./routes";
 import type { Scope as Viewing } from "./scope.svelte";
 
@@ -76,6 +77,8 @@ export interface NativeRecord {
   agent: Wire["Provider"] | null;
   /** In a ranked search: where the query's words were found. */
   matched?: readonly Field[];
+  /** How often agents asked for it, when the read asked the service to count. */
+  reads?: RecordReads;
 }
 export function timingLabel(revision: Revision, now: number): string | null {
   if (revision.effectiveAt !== null && revision.effectiveAt > now) return "Not yet effective";
@@ -140,6 +143,7 @@ export function parseRecord(row: Wire["Record"]): NativeRecord {
     validUntil: row.valid_until ?? null,
     agent: row.agent ?? null,
     ...(row.matched?.length ? { matched: row.matched } : {}),
+    ...(row.reads ? { reads: parseReads(row.reads) } : {}),
     links: row.links.map((link) => ({
       sourceId: link.source_id,
       targetId: link.target_id,

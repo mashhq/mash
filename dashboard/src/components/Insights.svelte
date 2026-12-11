@@ -32,6 +32,7 @@ import InsightInterpret from "./InsightInterpret.svelte";
 import InsightReports from "./InsightReports.svelte";
 import InsightResultView from "./InsightResult.svelte";
 import InsightSave from "./InsightSave.svelte";
+import InsightsMemory from "./InsightsMemory.svelte";
 import InsightTable from "./InsightTable.svelte";
 import QueryError from "./QueryError.svelte";
 import Reflection from "./Reflection.svelte";
@@ -54,6 +55,7 @@ const tab = $derived(
     (new URLSearchParams(params).has("report") ? "overview" : "month"),
 );
 const pages = [
+  { id: "memory", label: "Memory", href: "#/insights?tab=memory" },
   { id: "overview", label: "Overview", href: "#/insights?tab=overview" },
   { id: "usage", label: "Usage", href: "#/insights?tab=usage" },
   { id: "explore", label: "Explore", href: "#/insights?tab=explore" },
@@ -197,18 +199,18 @@ function showEvidence(row: number): void {
 </script>
 
 <div class="insights">
-  {#if tab !== "themes" && tab !== "timeline" && tab !== "month"}<header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div></header>{/if}
+  {#if tab !== "themes" && tab !== "timeline" && tab !== "month" && tab !== "memory"}<header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div></header>{/if}
   <nav aria-label="Insights pages" bind:this={tabs}><a href="#/insights" aria-current={tab === "month" ? "page" : undefined}>Your month</a>{#each pages as page (page.id)}<a href={page.href} aria-current={tab === page.id ? "page" : undefined}>{page.label}</a>{/each}</nav>
   <QueryError title="Could not check Mash Insights" query={status} />
   {#if status.isPending}<p role="status">Checking Mash Insights…</p>
   {:else if status.data && !status.data.available}<section class="unavailable"><Icon icon={ChartBarIcon} size={36} /><h2>Insights is unavailable</h2><p>{status.data.message}</p><p><a href="#/settings">Check your Mash server connection</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
   {:else if status.data?.available}
     {#if tab === "month"}<Reflection />
-    {:else if tab === "usage" || tab === "themes" || tab === "timeline"}
+    {:else if tab === "usage" || tab === "themes" || tab === "timeline" || tab === "memory"}
       {#if home.isPending}<Skeleton rows={5} />
       {:else}
         <QueryError title="Could not read Insights' time zone, so days are counted in UTC" query={home} />
-        {#key `${tab} ${timeZone}`}{#if tab === "usage"}<Usage {timeZone} />{:else}<Themes timeline={tab === "timeline"} {timeZone} />{/if}{/key}
+        {#key `${tab} ${timeZone}`}{#if tab === "usage"}<Usage {timeZone} />{:else if tab === "memory"}<InsightsMemory {timeZone} />{:else}<Themes timeline={tab === "timeline"} {timeZone} />{/if}{/key}
       {/if}
     {:else if tab === "saved"}<InsightReports />
     {:else}
