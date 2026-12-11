@@ -52,6 +52,13 @@ its current statement, reason, scope and the messages it cites; pass
 - Follow `next_offset` to continue, keeping the filters unchanged. A page can
   be short or hold no current records without being the last one.
 
+- `needs_review: true` returns instead the records that
+  [need the person](records.md#what-needs-you), across every machine in the
+  group: up to 50 `items`, each with a `reason` (`conflict`, `unconfirmed`,
+  `source_changed`, `unasked_90_days`, `may_conflict`), the records it concerns
+  and `since`. `total` counts every item and `queue_revision` changes when
+  the queue does. Pass it with `detail` alone.
+
 Call `get_record` with a returned ID to read one record and its evidence. Set
 `history` to `true` for prior revisions, confirmations and links to
 replacement records, following the returned cursors until they are null.

@@ -217,6 +217,21 @@ or [pick up the work in a new session](pick-up-work.md#ask-an-agent-for-a-recap)
 
 Chat and memory views are read-only.
 
+### Memory that needs you
+
+When memories wait for a decision of yours, the **Memory** row in the sidebar
+shows how many, and the Memory page says so in one line with a link to
+**Needs you**. That page groups them by why they wait: a conflict between two
+memories, an unconfirmed reading, a source that changed, or a memory no agent
+has asked for in 90 days. Each shows its statement, the words it rests on, the
+agent and machine that saved it, and when.
+
+Each item has one action, **Review with my agent**, which copies a
+`/mash:review-memory` prompt for an agent with the Mash plugin. Nothing on the
+page changes a memory. With nothing waiting, the sidebar and the Memory page
+show nothing and the queue is a single line.
+[What each reason means](records.md#what-needs-you)
+
 ### Subagent chats
 
 Claude Code, Codex and Cursor can start a subagent: a separate chat for part

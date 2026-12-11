@@ -87,6 +87,34 @@ using the conversation where you made the correction. Use the `review-memory`
 skill, or `/mash:review-memory` in Claude Code, for candidates, stale sources and
 conflicting decisions. Looking at a record leaves its status untouched.
 
+### What needs you
+
+Some memories wait for a decision only you can make. The dashboard's Memory
+page says how many in one line, **4 need you · Review**, and the **Needs you**
+page lists them under the reason each one waits:
+
+- **Conflict:** two current, established memories in one project were linked
+  as saying different things. Choose the one that holds.
+- **Unconfirmed:** an agent read this from your words but was not sure. Keep
+  it, fix it or withdraw it.
+- **Source changed:** the message it quotes changed or is gone, so agents no
+  longer see it. Cite it again or withdraw it.
+- **Not asked for in 90 days:** an established memory that no agent has asked
+  for in 90 days and you have not confirmed since. It still reaches agents;
+  say whether it still holds. Mash gives this reason only once it keeps the
+  record of which memories agents ask for.
+
+A memory appears once, under the first reason that applies. When nothing
+waits, the Memory page says nothing and the queue is one line.
+
+**Review with my agent** copies a prompt such as
+`/mash:review-memory rec_a3 rec_b7 (conflict: keep one)`. Paste it into an
+agent with the Mash plugin: it shows you each memory and changes one only on
+your answer. A memory can be changed only on the machine that saved it, so the
+prompt names another machine when that is where to run it. The page itself
+changes nothing. An agent reads the same queue with `list_records` and
+`needs_review: true`.
+
 You can also ask the agent to forget a record. That removes its revisions
 and quotes. If you [forget a cited chat](privacy.md#remove-a-chat), Mash also
 removes the dependent records.
