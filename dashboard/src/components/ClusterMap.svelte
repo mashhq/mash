@@ -24,6 +24,7 @@ import {
 } from "../lib/mapCamera";
 import { mapGestures } from "../lib/mapGestures";
 import { type Box, drawnSize, groupBox, type MapLayout, placeLabels } from "../lib/mapLayout";
+import { pointGrid, pointNear } from "../lib/mapPick";
 import { canDrawMap, createMapRenderer, type MapRenderer } from "../lib/mapRender";
 import { chartLayout, mapSvg } from "../lib/mapSvg";
 import type { ThemeChart } from "../lib/themeTypes";
@@ -239,6 +240,11 @@ const labels = $derived(
   layout && renderer ? placeLabels(layout.labels, camera, size, renderer.measure, avoid) : [],
 );
 const index = $derived(new Map(layout?.rows.map((row, at) => [row, at]) ?? []));
+const grid = $derived(layout ? pointGrid(layout) : null);
+/** The point drawn nearest a place on the frame, within `reach` px; the still picture marks its own. */
+function pointAt(x: number, y: number, reach: number): number | null {
+  return layout && grid && !still ? pointNear(grid, layout, camera, size, x, y, reach) : null;
+}
 function marker(at: number | undefined, extra: number) {
   if (!layout || at === undefined) return null;
   const place = toScreen(camera, size, layout.u[at] ?? 0, layout.v[at] ?? 0);
@@ -291,7 +297,7 @@ function tap(event: MouseEvent): void {
   const clicked = local(event);
   const at =
     pressed && Math.hypot(pressed.x - clicked.x, pressed.y - clicked.y) < 2 ? pressed : clicked;
-  const found = renderer?.pointAt(at.x, at.y, finger ? 22 : mouseReach) ?? null;
+  const found = pointAt(at.x, at.y, finger ? 22 : mouseReach);
   const row = found === null ? undefined : layout.rows[found];
   if (row !== undefined && chats.has(row)) {
     selected = row;
@@ -306,7 +312,7 @@ function track(event: PointerEvent): void {
   const at = local(event);
   cancelAnimationFrame(hoverFrame);
   hoverFrame = requestAnimationFrame(() => {
-    const found = layout ? (renderer?.pointAt(at.x, at.y, mouseReach) ?? null) : null;
+    const found = pointAt(at.x, at.y, mouseReach);
     hover = found === null ? null : { index: found, ...at };
   });
 }
