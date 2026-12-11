@@ -4,9 +4,6 @@ import { test } from "./routes";
 import { fixture } from "./themes.fixture";
 
 test("phone theme cards retain their six preview terms at actual card widths", async ({ page }) => {
-  await page.addInitScript(() => {
-    Math.random = () => 0.5;
-  });
   await fixture(page);
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/#/insights?tab=themes");
