@@ -465,6 +465,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/records/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The memories that need the person, each with why. */
+        get: operations["getApiRecordsQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -3639,6 +3656,13 @@ export interface components {
             prompt: string;
             text: string;
         };
+        QueueParams: {
+            /**
+             * @description Only how many there are, without the records.
+             * @default false
+             */
+            count: boolean;
+        };
         Quote: {
             chat_id: string;
             message_id: string;
@@ -3806,6 +3830,58 @@ export interface components {
             /** @default null */
             state: components["schemas"]["Lifecycle"] | null;
         };
+        RecordQueue: {
+            /**
+             * @description At most [`LIMIT`] items: conflicts, then unconfirmed, then changed
+             *     sources, then records not asked for; newest first within each.
+             */
+            items: components["schemas"]["RecordQueueItem"][];
+            /**
+             * @description Names the queue's exact contents: it changes when an item joins or
+             *     leaves or a queued record gains a revision.
+             */
+            queue_revision: string;
+            /** @description More may exist than the bounded scan read; `total` counts what it read. */
+            scan_limited?: boolean;
+            /**
+             * Format: uint
+             * @description How many items the queue holds, including any beyond `items`.
+             */
+            total: number;
+        };
+        /**
+         * @description One queued record at its current revision, with what the stored record
+         *     does not say about itself.
+         */
+        RecordQueueEntry: {
+            /** @description The agent whose chat first supports the record. */
+            agent?: components["schemas"]["Provider"] | null;
+            record: components["schemas"]["Record"];
+            /**
+             * Format: int64
+             * @description Since when the statement holds (Unix ms): its effective time, else its
+             *     earliest cited message.
+             */
+            valid_from?: number | null;
+        };
+        /** @description One thing to settle: a record, or the two records of a conflict. */
+        RecordQueueItem: {
+            reason: components["schemas"]["RecordQueueReason"];
+            records: components["schemas"]["RecordQueueEntry"][];
+            /**
+             * Format: int64
+             * @description Since when it has needed the person (Unix ms): when the records were
+             *     linked, or when the record's current revision was saved.
+             */
+            since: number;
+        };
+        /**
+         * @description Why a record is in the queue. An answer's enum cannot gain a value while
+         *     older clients read it, so every reason the queue will ever give is here:
+         *     `may_conflict` and `unasked_90_days` are given only once the service can
+         *     tell them.
+         */
+        RecordQueueReason: "conflict" | "may_conflict" | "unconfirmed" | "source_changed" | "unasked_90_days";
         RecordRevision: {
             body: components["schemas"]["Body"];
             confirmation_history: components["schemas"]["Confirmation"][];
@@ -6293,6 +6369,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiRecordsQueue: {
+        parameters: {
+            query?: {
+                /** @description Only how many there are, without the records. */
+                count?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordQueue"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

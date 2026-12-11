@@ -95,6 +95,7 @@ async fn a_reachable_dashboard_serves_history_only_after_sign_in() {
         "/api/search?q=port",
         "/api/view?id=source",
         "/api/records",
+        "/api/records/queue",
         "/api/console/tools",
         "/api/services",
         "/api/services/access",
@@ -275,6 +276,7 @@ async fn dashboard_records_expose_real_filtered_history_without_mutation() {
         "/api/records?state=unknown",
         "/api/records?node=remote&shared=true",
         "/api/record?id=missing&unknown=true",
+        "/api/records/queue?reason=unconfirmed",
     ] {
         assert_eq!(
             client
@@ -287,6 +289,24 @@ async fn dashboard_records_expose_real_filtered_history_without_mutation() {
             "{path}"
         );
     }
+    // The queue names why each record needs the person; a count has none.
+    let queue = format!("http://{address}/api/records/queue");
+    let response = client.get(&queue).send().await.unwrap();
+    assert_eq!(response.headers()["cache-control"], "no-store");
+    let found: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(found["total"], 1);
+    assert_eq!(found["items"][0]["reason"], "unconfirmed");
+    assert_eq!(found["items"][0]["records"][0]["record"]["id"], id);
+    let count = client.get(format!("{queue}?count=true")).send().await;
+    let count: serde_json::Value = count.unwrap().json().await.unwrap();
+    assert_eq!(
+        (&count["total"], &count["items"]),
+        (&1.into(), &serde_json::json!([]))
+    );
+    assert_eq!(
+        client.post(&queue).send().await.unwrap().status(),
+        reqwest::StatusCode::METHOD_NOT_ALLOWED
+    );
     let after: serde_json::Value = client
         .get(&detail)
         .send()

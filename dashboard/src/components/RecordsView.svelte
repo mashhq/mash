@@ -11,11 +11,13 @@ import { navigate } from "../lib/navigation";
 import { stableRead } from "../lib/queries";
 import { kindIcons } from "../lib/recordIcons";
 import { kinds, label, scopedRecordPage } from "../lib/records";
+import { queueCountOptions } from "../lib/reviewQueue";
 import { recordHref, recordsHref } from "../lib/route.svelte";
 import { scope, scopeText } from "../lib/scope.svelte";
 import { createScoped } from "../lib/scoped.svelte";
 import MemoryItem from "./MemoryItem.svelte";
 import MemoryPreview from "./MemoryPreview.svelte";
+import NeedsYou from "./NeedsYou.svelte";
 import QueryError from "./QueryError.svelte";
 import RecordFilters from "./RecordFilters.svelte";
 import ScopeNote from "./ScopeNote.svelte";
@@ -47,6 +49,8 @@ const page = $derived({
   error: result.error,
   isPending: result.isPending,
 });
+// What waits for the reader, across every machine whatever the scope.
+const waiting = createQuery(() => queueCountOptions);
 const hasNext = $derived(page.data && page.data.nextOffset !== null);
 function nextPage(): void {
   if (!page.data) return;
@@ -96,6 +100,7 @@ $effect(() => {
 <header class="mem-h">
   <div class="mem-t"><h1 class="h1">Memory</h1><p class="meta">What your agents saved, with the messages behind it<ScopeNote scoped={scoped.data} /></p></div>
 </header>
+<NeedsYou count={waiting.data ?? 0} />
 <div class="mem-bar">
   <nav class="mem-seg" aria-label="Memory kind" bind:this={kindTrack}>
     <span class="seg-on" aria-hidden="true" bind:this={kindHighlight}></span>

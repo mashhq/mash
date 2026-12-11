@@ -26,6 +26,8 @@ export type Route =
   /** The desktop app's quick search panel, shown alone from the menu bar. */
   | { readonly page: "quick" }
   | { readonly page: "records"; readonly params: string }
+  /** The memories that need the reader: the "Needs you" queue. */
+  | { readonly page: "review" }
   | { readonly page: "record"; readonly id: string; readonly node: string; readonly back: string }
   | {
       readonly page: "chat";
@@ -47,6 +49,7 @@ const plain = {
   "#/setup": { page: "setup" },
   "#/quick": { page: "quick" },
   "#/fleet": { page: "fleet", action: "" },
+  "#/records/review": { page: "review" },
   // Earlier dashboards linked these; they now live on other pages.
   "#/status": { page: "services", params: "" },
   "#/continue": { page: "history" },

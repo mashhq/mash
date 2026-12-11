@@ -78,4 +78,12 @@ pub(crate) fn routes() -> Router {
             Json(json!({"records":[record()],"next_offset":null,"next_cursor":null}))
         }))
         .route("/v1/record", post(detail))
+        .route("/v1/records/queue", post(|Json(input): Json<Value>| async move {
+            let items = if input["count_only"] == true {
+                json!([])
+            } else {
+                json!([{"reason":"unconfirmed","since":1,"records":[{"record":record(),"agent":"codex","valid_from":1}]}])
+            };
+            Json(json!({"items":items,"total":1,"queue_revision":"fixture"}))
+        }))
 }

@@ -66,6 +66,9 @@ describe("routes", () => {
       back: "#/records",
     });
     expect(parseRoute("#/record/%ZZ")).toEqual({ page: "missing" });
+    // The queue is its own page, not a filter of the list or a record's id.
+    expect(parseRoute("#/records/review")).toEqual({ page: "review" });
+    expect(parseRoute("#/records/elsewhere")).toEqual({ page: "missing" });
   });
   it("round-trips chat ids, including ones that need escaping", () => {
     for (const id of ["backfill", "a b/c?d"]) {

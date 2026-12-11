@@ -53,6 +53,8 @@ const blocks = [
   "MemoryResults",
   "MoreDetails",
   "MemoryRow",
+  "NeedsYou",
+  "ReviewItem",
   "SavedMemory",
   "SearchRow",
   "ServiceList",
@@ -88,7 +90,7 @@ const blocks = [
 ];
 
 /** Composed pieces, whose stories live under src/stories/composed. */
-const composed = ["Mashy", "QuickSearch", "Rail", "TopBar", "Insights"];
+const composed = ["Mashy", "QuickSearch", "Rail", "TopBar", "Insights", "Memory", "ReviewQueue"];
 
 const hasStory = (path: string): boolean =>
   existsSync(path) && /<Story\b/.test(readFileSync(path, "utf8"));

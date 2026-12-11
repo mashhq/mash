@@ -22,6 +22,7 @@ import QuickSearch from "./components/QuickSearch.svelte";
 import Rail from "./components/Rail.svelte";
 import RecordsView from "./components/RecordsView.svelte";
 import RecordView from "./components/RecordView.svelte";
+import ReviewQueue from "./components/ReviewQueue.svelte";
 import Search from "./components/Search.svelte";
 import ServicesView from "./components/ServicesView.svelte";
 import Settings from "./components/Settings.svelte";
@@ -64,6 +65,7 @@ $effect(() => {
       void client.invalidateQueries({
         predicate: ({ queryKey: [kind, params] }) =>
           kind === "chat-memory" ||
+          kind === "record-queue" ||
           (kind === "records" &&
             typeof params === "string" &&
             !new URLSearchParams(params).has("q")),
@@ -122,6 +124,7 @@ $effect(() => {
 // A detail page reads best at a narrower measure than a list or a table.
 const narrow = $derived(
   route.page === "record" ||
+    route.page === "review" ||
     (route.page === "fleet" && !!route.action) ||
     (route.page === "services" && new URLSearchParams(route.params).has("service")),
 );
@@ -270,6 +273,8 @@ function skip(event: MouseEvent): void {
         <Settings />
       {:else if route.page === "records"}
         {#key route.params}<RecordsView params={route.params} />{/key}
+      {:else if route.page === "review"}
+        <ReviewQueue />
       {:else if route.page === "record"}
         {#key JSON.stringify([route.id, route.node])}<RecordView id={route.id} node={route.node} back={route.back} />{/key}
       {:else if route.page === "chat"}

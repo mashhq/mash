@@ -4,7 +4,7 @@ import type { Answer, ReadPath } from "../lib/routes";
 import type { Transport } from "../lib/transport";
 import { chats, type DemoChat, type DemoMessage, localMachine } from "./history";
 import { insightDemo, insightReads } from "./insights";
-import { record, recordList } from "./memory";
+import { record, recordList, recordQueue } from "./memory";
 import { records } from "./records";
 import { demoTimeZone, reflectionDemo, writingDemo } from "./reflection";
 import { messageMatcher, searchSnippet, terms } from "./search";
@@ -215,6 +215,7 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
   "/api/server": (_, now) => server(now),
   "/api/server/admin": () => refuse(403, "Server administration is read-only in the demo."),
   "/api/records": recordList,
+  "/api/records/queue": recordQueue,
   "/api/record": (params, now) => {
     const entry = records.find((candidate) => candidate.id === params.get("id"));
     return entry ? record(entry, now) : refuse(404, "That memory is not in the demo.");
