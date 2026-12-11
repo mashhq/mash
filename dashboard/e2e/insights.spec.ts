@@ -333,6 +333,47 @@ test("SQL errors remain actionable and bound parameters reach the query", async 
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
+test("the SQL and its parameters are coloured as they are typed, and run from the keyboard", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.goto("/#/insights?tab=explore");
+  await page.getByRole("radio", { name: "SQL", exact: true }).click();
+  const field = page.getByLabel("Read-only SQL");
+  const copy = page.locator(".code-field", { has: field }).locator("pre");
+  // The coloured copy is hidden from screen readers; the textarea is read.
+  await expect(copy).toHaveAttribute("aria-hidden", "true");
+  await field.fill("");
+  await field.pressSequentially("SELECT agent FROM chats");
+  await expect(copy).toHaveText("SELECT agent FROM chats\n");
+  const keyword = copy.locator("span", { hasText: "SELECT" });
+  await expect(keyword).toHaveCSS(
+    "color",
+    await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--code-keyword)";
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    }),
+  );
+  await field.press("End");
+  await field.pressSequentially(" WHERE agent = 'codex'");
+  await expect(copy.locator("span", { hasText: "'codex'" })).toHaveCount(1);
+  await expect(field).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  const parameters = page.getByLabel("Bound parameters");
+  await parameters.fill('{"limit": 5}');
+  await expect(
+    page.locator(".code-field", { has: parameters }).locator("span", { hasText: "5" }),
+  ).toHaveCount(1);
+  const sent = page.waitForRequest((request) => request.url().endsWith("/api/insights/query"));
+  await field.press("ControlOrMeta+Enter");
+  const body = (await sent).postDataJSON();
+  expect(body.sql).toBe("SELECT agent FROM chats WHERE agent = 'codex'");
+  expect(body.parameters).toEqual({ limit: 5 });
+});
+
 test("source changes clear the displayed result until an explicit refresh", async ({ page }) => {
   await fixture(page);
   await page.goto("/#/insights?tab=overview");

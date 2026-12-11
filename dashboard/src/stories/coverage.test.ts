@@ -37,6 +37,7 @@ const blocks = [
   "ThemeCard",
   "ThemeResult",
   "ClusterMap",
+  "CodeField",
   "ThemeSettings",
   "ThemeDetails",
   "ProjectTimeline",
