@@ -7,6 +7,10 @@ use super::{Kind, Lifecycle, Record, Review, Scope};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is an independent switch of the list request's wire form"
+)]
 pub struct List {
     #[serde(default)]
     pub shared: bool,
