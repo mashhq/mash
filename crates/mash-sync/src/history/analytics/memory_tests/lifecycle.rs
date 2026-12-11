@@ -293,3 +293,30 @@ async fn postgres_analytics_memory_events_and_links_follow_each_change() {
     );
     store.retire(&identity).await.unwrap();
 }
+
+/// The analyze skill's worked memory queries run through the restricted SQL.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
+async fn postgres_analytics_memory_worked_queries_run() {
+    let (store, identity) = store().await;
+    let nodes = [identity.node_id.clone()];
+    history(&store, &identity).await;
+    let examples =
+        include_str!("../../../../../../plugins/mash/skills/analyze/references/queries.md");
+    let mut answers = Vec::new();
+    for block in examples.split("```sql\n").skip(1) {
+        let sql = block.split("```").next().unwrap();
+        answers.push(read(&store, &identity, &nodes, sql).await);
+    }
+    let in_use = |agent: &str, saved, in_use| {
+        vec![text(agent), Scalar::Integer(saved), Scalar::Integer(in_use)]
+    };
+    assert_eq!(
+        answers[0],
+        [in_use("codex", 3, 2), in_use("opencode", 2, 1)]
+    );
+    assert_eq!(answers[1], Vec::<Vec<Scalar>>::new());
+    assert_eq!(answers[2].len(), 2);
+    assert_eq!(answers.len(), 3);
+    store.retire(&identity).await.unwrap();
+}
