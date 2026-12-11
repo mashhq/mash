@@ -148,6 +148,8 @@ export async function fixture(
       );
       return route.fulfill({ json: response });
     }
+    if (path === "/api/insights/time-zone")
+      return route.fulfill({ json: { time_zone: "UTC", source: "configured" } });
     if (path === "/api/session")
       return route.fulfill({ json: { required: false, signed_in: false } });
     if (path === "/api/setup") return route.fulfill({ status: 404 });

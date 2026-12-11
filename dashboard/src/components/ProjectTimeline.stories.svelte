@@ -24,6 +24,7 @@ const { Story } = defineMeta({
   component: ProjectTimeline,
   args: {
     result: projectTimelineResult,
+    timeZone: "UTC",
     presentation: defaultThemePresentation(),
     busy: false,
     onpresentation: () => {},

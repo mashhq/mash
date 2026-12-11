@@ -6,18 +6,26 @@ import {
   type ThemePresentation,
 } from "./themeControls";
 import type { ThemeOptions, ThemeResult, ThemeSelection } from "./themes";
+import { addDays, dayOf, dayStart } from "./zoneDays";
 
-export function defaultThemeOptions(action: "topics" | "clusters" = "topics"): ThemeOptions {
-  const end = new Date();
-  end.setUTCHours(0, 0, 0, 0);
-  end.setUTCDate(end.getUTCDate() + 1);
-  const start = new Date(end);
-  start.setUTCDate(start.getUTCDate() - 30);
+/**
+ * The starting request: the last thirty days, today included, from midnight
+ * to midnight in the home time zone. Callers that replace the selection need
+ * not name a zone.
+ */
+export function defaultThemeOptions(
+  action: "topics" | "clusters" = "topics",
+  timeZone = "UTC",
+): ThemeOptions {
+  const today = dayOf(Date.now(), timeZone);
   return {
     action,
     unit: "chat",
     text: "user",
-    selection: { start: start.toISOString(), end: end.toISOString() },
+    selection: {
+      start: new Date(dayStart(addDays(today, -29), timeZone)).toISOString(),
+      end: new Date(dayStart(addDays(today, 1), timeZone)).toISOString(),
+    },
     topic_count: 8,
     group_count: "auto",
     seed: 0,
@@ -90,7 +98,8 @@ export function sameThemeOptions(left: ThemeOptions, right: ThemeOptions): boole
   };
   return JSON.stringify(normalize(left)) === JSON.stringify(normalize(right));
 }
-export function scopeLabel(options: ThemeOptions): string {
+/** What a request covers, its dates as days in the home time zone. */
+export function scopeLabel(options: ThemeOptions, timeZone: string): string {
   const selection = options.selection;
   if (selection.turns) return `${selection.turns.length} selected turns`;
   if (selection.chats)
@@ -102,7 +111,7 @@ export function scopeLabel(options: ThemeOptions): string {
   const format = new Intl.DateTimeFormat(undefined, {
     month: "short",
     day: "numeric",
-    timeZone: "UTC",
+    timeZone,
   });
   const start = selection.start ? format.format(new Date(selection.start)) : null;
   const end = selection.end ? format.format(new Date(selection.end).getTime() - 1) : null;
@@ -112,12 +121,19 @@ export function scopeLabel(options: ThemeOptions): string {
   else if (end) dates = `Through ${end}`;
   return `${dates} · ${selection.projects?.join(", ") || "All projects"}`;
 }
-export function filterSelection(filters: InsightFilters, source: string): ThemeSelection {
-  const end = filters.until ? new Date(`${filters.until}T00:00:00Z`) : null;
-  end?.setUTCDate(end.getUTCDate() + 1);
+/** A selection from midnight on its first day to midnight after its last, in the home time zone. */
+export function filterSelection(
+  filters: InsightFilters,
+  source: string,
+  timeZone: string,
+): ThemeSelection {
+  const instant = (day: string) => {
+    const start = dayStart(day, timeZone);
+    return Number.isFinite(start) ? new Date(start).toISOString() : null;
+  };
   return {
-    start: filters.since ? `${filters.since}T00:00:00Z` : null,
-    end: end?.toISOString() ?? null,
+    start: filters.since ? instant(filters.since) : null,
+    end: filters.until && instant(filters.until) ? instant(addDays(filters.until, 1)) : null,
     projects: filters.project ? [filters.project] : null,
     agents: filters.agent ? [filters.agent] : null,
     sources: source ? [source] : null,

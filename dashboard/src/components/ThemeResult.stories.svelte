@@ -55,6 +55,7 @@ const { Story } = defineMeta({
   component: ThemeResult,
   args: {
     result: themeTopicResult,
+    timeZone: "UTC",
     busy: false,
     onback: () => {},
     onrefresh: () => {},

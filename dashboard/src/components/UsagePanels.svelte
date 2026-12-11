@@ -3,7 +3,6 @@ import type { InsightFilters } from "../lib/insightQueries";
 import type { InsightResult } from "../lib/insights";
 import { questionChart, type UsageChart, usageCharts } from "../lib/usageCharts";
 import type { UsageQuestion } from "../lib/usageQueries";
-import { dayRange } from "../lib/usageState";
 import ChartView from "./ChartView.svelte";
 
 let {
@@ -17,7 +16,8 @@ let {
   result: InsightResult;
   sessions?: InsightResult | undefined;
   onfilter: (patch: Partial<InsightFilters>) => void;
-  onbrush?: (range: readonly [number, number] | null) => void;
+  /** The first and last days dragged across, or null when the brush is cleared. */
+  onbrush?: (range: readonly [string, string] | null) => void;
 } = $props();
 
 const usage = $derived(question === "usage" ? usageCharts(result) : null);
@@ -31,7 +31,7 @@ function select(chart: UsageChart, row: number): void {
 </script>
 
 {#snippet draw(chart: UsageChart, height: number, legend: boolean, brush = false)}
-  <ChartView kind={chart.kind} title={chart.title} points={chart.points} {height} showLegend={legend} {...chart.view} onselect={(row) => select(chart, row)} {...brush ? { onbrush: (range: readonly [string, string] | null) => onbrush?.(range && dayRange(range)) } : {}} />
+  <ChartView kind={chart.kind} title={chart.title} points={chart.points} {height} showLegend={legend} {...chart.view} onselect={(row) => select(chart, row)} {...brush ? { onbrush: (range: readonly [string, string] | null) => onbrush?.(range) } : {}} />
 {/snippet}
 
 {#snippet panel(chart: UsageChart, height = 240, legend = true)}

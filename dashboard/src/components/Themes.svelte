@@ -7,11 +7,10 @@ import ChatCircleIcon from "phosphor-svelte/lib/ChatCircleIcon";
 import SlidersHorizontalIcon from "phosphor-svelte/lib/SlidersHorizontalIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
-import { onDestroy } from "svelte";
+import { onDestroy, untrack } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
 import * as Dialog from "$lib/components/ui/dialog";
 import * as Select from "$lib/components/ui/select";
-import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { onChange } from "../lib/live";
 import { stableRead } from "../lib/queries";
 import {
@@ -42,16 +41,23 @@ import ThemeResultView from "./ThemeResult.svelte";
 import ThemeScope from "./ThemeScope.svelte";
 import ThemeSettings from "./ThemeSettings.svelte";
 
-let { timeline = false }: { timeline?: boolean } = $props();
+let {
+  timeline = false,
+  timeZone,
+}: {
+  timeline?: boolean;
+  /** The home time zone the scope's days are counted in; the page is made again when it changes. */
+  timeZone: string;
+} = $props();
 const client = useQueryClient();
-let options = $state(defaultThemeOptions());
+let options = $state(untrack(() => defaultThemeOptions("topics", timeZone)));
 let initialized = false;
 $effect(() => {
   if (initialized) return;
   initialized = true;
   if (timeline)
     options = {
-      ...defaultThemeOptions(),
+      ...defaultThemeOptions("topics", timeZone),
       unit: "turn",
       timeline: { interval: "day", min_share: 0.15, min_units: 1 },
       limits: {
@@ -75,8 +81,6 @@ let scopeOpen = $state(false);
 let oneChat = $state(false);
 let saving = $state(false);
 let saveName = $state("");
-// Saved views count their days in the home time zone, as Your month does.
-const homeZone = createQuery(() => homeTimeZoneOptions);
 let savePeriod = $state("fixed");
 let days = $state(30);
 let busy = $state(false);
@@ -300,7 +304,8 @@ async function save(): Promise<void> {
           sql: null,
           parameters: {},
           period: savePeriod === "rolling" ? { mode: "rolling", days } : null,
-          time_zone: homeZone.data ?? "UTC",
+          // Saved views count their days in the home time zone too.
+          time_zone: timeZone,
           chart: null,
           show_legend: true,
           refresh: "manual",
@@ -326,11 +331,11 @@ async function save(): Promise<void> {
   {#if failure}<p class="notice" role="alert">{failure}</p>{/if}
   <QueryError title="Could not analyse this selection" query={analysis} />
   {#if analysis.isFetching}<div class="running" role="status"><strong>{submitted?.action === "topics" ? "Finding recurring themes…" : "Finding related chats…"}</strong><p>Reading the selected dialogue on this machine.</p><button class="btn" type="button" onclick={() => { void client.cancelQueries({ queryKey: ["insights", "themes"] }); notice = "Analysis cancelled."; }}>Cancel</button></div>{/if}
-  {#if displayed && (timeline || displayed.provenance.request.timeline)}<ProjectTimeline result={displayed} {presentation} onpresentation={(next) => presentation = next} onsettings={() => { settingsSection = ""; settingsOpen = true; }} busy={analysis.isFetching || busy} onback={newView} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = "My project timeline"; saving = true; }} />
-  {:else if displayed}<ThemeResultView result={displayed} {previous} {presentation} onpresentation={(next) => presentation = next} onsettings={() => { settingsSection = ""; settingsOpen = true; }} busy={analysis.isFetching || busy} onback={newView} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = displayed?.kind === "topics" ? "My recurring themes" : "Related chats"; saving = true; }} onanalyse={reanalyse} />
+  {#if displayed && (timeline || displayed.provenance.request.timeline)}<ProjectTimeline result={displayed} {timeZone} {presentation} onpresentation={(next) => presentation = next} onsettings={() => { settingsSection = ""; settingsOpen = true; }} busy={analysis.isFetching || busy} onback={newView} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = "My project timeline"; saving = true; }} />
+  {:else if displayed}<ThemeResultView result={displayed} {timeZone} {previous} {presentation} onpresentation={(next) => presentation = next} onsettings={() => { settingsSection = ""; settingsOpen = true; }} busy={analysis.isFetching || busy} onback={newView} onrefresh={run} onchange={() => scopeOpen = true} onsave={() => { saveName = displayed?.kind === "topics" ? "My recurring themes" : "Related chats"; saving = true; }} onanalyse={reanalyse} />
   {:else}
     <header><h2>{timeline ? "Project timeline" : "Themes"}</h2><p>{timeline ? "Follow how your project’s focus changed, with the conversations behind each phase." : "See what you keep coming back to, and find the conversations that belong together."}</p></header>
-    <button class="scope btn" type="button" onclick={() => { oneChat = false; scopeOpen = true; }}><Icon icon={CalendarBlankIcon} size={16} /><span>{scopeLabel(options)}</span>{#if preview.data}<small>{preview.data.coverage.selected_units.toLocaleString()} {options.unit}s</small>{/if}<Icon icon={CaretDownIcon} size={14} /></button>
+    <button class="scope btn" type="button" onclick={() => { oneChat = false; scopeOpen = true; }}><Icon icon={CalendarBlankIcon} size={16} /><span>{scopeLabel(options, timeZone)}</span>{#if preview.data}<small>{preview.data.coverage.selected_units.toLocaleString()} {options.unit}s</small>{/if}<Icon icon={CaretDownIcon} size={14} /></button>
     <div class="refine"><button class="btn" type="button" onclick={() => { settingsSection = ""; settingsOpen = true; }}><Icon icon={SlidersHorizontalIcon} size={16} />Refine</button><button class="btn" type="button" onclick={() => { options = { ...options, action: "topics" }; settingsSection = "categories"; settingsOpen = true; }}>Use my categories</button>{#if options.controls?.categories.length}<span>{options.controls.categories.length} categories configured</span>{/if}</div>
     <QueryError title="Could not check the selection" query={preview} />
     {#if timeline && preview.isFetching}<p role="status">Checking selected conversations…</p>{/if}
@@ -339,11 +344,11 @@ async function save(): Promise<void> {
     {#if timeline}<div><button class="btn p" type="button" disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("topics")}>{analysis.isFetching ? "Building timeline…" : "Build timeline"}</button></div>
     {:else}<div class="cards"><ThemeCard kind="topics" categories={!!options.controls?.categories.length} disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("topics")} /><ThemeCard kind="clusters" unit={options.unit} disabled={analysis.isFetching || preview.isFetching || preview.data?.coverage.attempted_units === 0} onclick={() => start("clusters")} /></div>
     <div class="one-chat"><Icon icon={ChatCircleIcon} size={22} /><div><strong>Explore one conversation</strong><p>Find the themes and related turns inside a chat.</p></div><button class="btn" type="button" onclick={() => { oneChat = true; scopeOpen = true; }}>Choose a chat</button></div>{/if}
-    <section class="saved"><h3>Saved views</h3><QueryError title="Could not load saved views" query={saved} />{#if saved.isPending}<p role="status">Loading saved views…</p>{:else if !savedViews.length}<p>Save a view after exploring to come back to it here.</p>{:else}<div class="saved-grid">{#each savedViews as report (report.id)}<article><div class="saved-title"><h4>{report.definition.name}</h4><button class="btn icon sm" type="button" aria-label={`Delete ${report.definition.name}`} disabled={busy} onclick={() => deleting = report}><Icon icon={TrashIcon} size={15} /></button></div><p>{report.definition.analysis.timeline ? "Project timeline" : report.definition.analysis.action === "topics" ? "Recurring themes" : "Related chats"} · {report.definition.analysis.text === "user" ? "Your messages" : "Full dialogue"}</p><p>{report.definition.period?.mode === "rolling" ? `Last ${report.definition.period.days} days` : scopeLabel(report.definition.analysis)}</p><small>{report.needs_refresh ? "Ready to refresh" : `Updated ${new Date(report.updated_at).toLocaleDateString()}`}</small><div class="saved-actions"><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("get", report)}>Open</button><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("refresh", report)}><Icon icon={ArrowClockwiseIcon} size={15} />Refresh</button></div></article>{/each}</div>{/if}</section>
+    <section class="saved"><h3>Saved views</h3><QueryError title="Could not load saved views" query={saved} />{#if saved.isPending}<p role="status">Loading saved views…</p>{:else if !savedViews.length}<p>Save a view after exploring to come back to it here.</p>{:else}<div class="saved-grid">{#each savedViews as report (report.id)}<article><div class="saved-title"><h4>{report.definition.name}</h4><button class="btn icon sm" type="button" aria-label={`Delete ${report.definition.name}`} disabled={busy} onclick={() => deleting = report}><Icon icon={TrashIcon} size={15} /></button></div><p>{report.definition.analysis.timeline ? "Project timeline" : report.definition.analysis.action === "topics" ? "Recurring themes" : "Related chats"} · {report.definition.analysis.text === "user" ? "Your messages" : "Full dialogue"}</p><p>{report.definition.period?.mode === "rolling" ? `Last ${report.definition.period.days} days` : scopeLabel(report.definition.analysis, timeZone)}</p><small>{report.needs_refresh ? "Ready to refresh" : `Updated ${new Date(report.updated_at).toLocaleDateString()}`}</small><div class="saved-actions"><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("get", report)}>Open</button><button class="btn" type="button" disabled={busy} onclick={() => void reportAction("refresh", report)}><Icon icon={ArrowClockwiseIcon} size={15} />Refresh</button></div></article>{/each}</div>{/if}</section>
   {/if}
 </section>
 
-{#if scopeOpen}<ThemeScope {options} sources={preview.data?.sources ?? displayed?.provenance.sources ?? []} {oneChat} onclose={() => scopeOpen = false} onchange={changeScope} />{/if}
+{#if scopeOpen}<ThemeScope {options} {timeZone} sources={preview.data?.sources ?? displayed?.provenance.sources ?? []} {oneChat} onclose={() => scopeOpen = false} onchange={changeScope} />{/if}
 {#if settingsOpen}<ThemeSettings {options} {presentation} initialSection={settingsSection} onapply={applySettings} onclose={() => settingsOpen = false} />{/if}
 <Dialog.Root bind:open={saving}><Dialog.Content class="w-[min(480px,96vw)] p-6" aria-describedby={undefined}><div class="saved-title"><Dialog.Title>Save this view</Dialog.Title><Dialog.Close class="btn icon" aria-label="Close save view"><Icon icon={XIcon} size={16} /></Dialog.Close></div><form onsubmit={(event) => { event.preventDefault(); void save(); }}><label>Name<input bind:value={saveName} required maxlength="160" /></label><label>Date range<Select.Root type="single" bind:value={savePeriod}><Select.Trigger aria-label="Saved date range">{savePeriod === "rolling" ? "Rolling window" : "Keep this selection"}</Select.Trigger><Select.Content><Select.Item value="fixed" label="Keep this selection" /><Select.Item value="rolling" label="Rolling window" /></Select.Content></Select.Root></label>{#if savePeriod === "rolling"}<label>Last days<input type="number" min="1" max="36500" bind:value={days} required /></label>{/if}<p>Saved views keep your selection and settings. Refresh runs them against the current history.</p>{#if failure}<p role="alert">{failure}</p>{/if}<button class="btn p" type="submit" disabled={busy}>{busy ? "Saving…" : "Save view"}</button></form></Dialog.Content></Dialog.Root>
 <Dialog.Root open={deleting !== null} onOpenChange={(open) => { if (!open) deleting = null; }}><Dialog.Content class="w-[min(460px,96vw)] p-6" aria-describedby={undefined}><Dialog.Title>Delete “{deleting?.definition.name}”?</Dialog.Title><p>This removes the saved selection and settings.</p><div class="saved-actions"><Dialog.Close class="btn">Cancel</Dialog.Close><button class="btn p" type="button" disabled={busy} onclick={() => { if (deleting) void reportAction("delete", deleting); }}>Delete view</button></div></Dialog.Content></Dialog.Root>

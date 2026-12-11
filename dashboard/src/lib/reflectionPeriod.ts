@@ -4,6 +4,8 @@
 // so a month is the same month on every device that reads it. The default is
 // the last complete month; this month so far is offered too.
 
+import { zoneMidnight, zoneOffset } from "./zoneDays";
+
 export interface Period {
   /** RFC 3339, inclusive. */
   readonly start: string;
@@ -17,44 +19,9 @@ export interface Period {
   readonly short: string;
 }
 
-/** How far ahead of UTC the zone's clock is at an instant, in milliseconds. */
-function offset(instant: number, timeZone: string): number {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    })
-      .formatToParts(instant)
-      .map((part) => [part.type, Number(part.value)]),
-  );
-  const local = Date.UTC(
-    parts.year ?? 1970,
-    (parts.month ?? 1) - 1,
-    parts.day ?? 1,
-    parts.hour ?? 0,
-    parts.minute ?? 0,
-    parts.second ?? 0,
-  );
-  return local - (instant - (instant % 1000));
-}
-
-/** The instant the first of a month begins in a time zone. */
-function monthStart(year: number, month: number, timeZone: string): number {
-  const guess = Date.UTC(year, month, 1);
-  const first = guess - offset(guess, timeZone);
-  // Across a daylight-saving change the offset at the answer can differ.
-  return guess - offset(first, timeZone);
-}
-
 /** The year and month (0-11) an instant falls in, in a time zone. */
 function monthOf(instant: number, timeZone: string): { year: number; month: number } {
-  const local = new Date(instant + offset(instant, timeZone));
+  const local = new Date(instant + zoneOffset(instant, timeZone));
   return { year: local.getUTCFullYear(), month: local.getUTCMonth() };
 }
 
@@ -71,8 +38,8 @@ function period(rawYear: number, rawMonth: number, timeZone: string, soFar: bool
   const month = first.getUTCMonth();
   const name = monthName(year, month);
   return {
-    start: new Date(monthStart(year, month, timeZone)).toISOString(),
-    end: new Date(monthStart(year, month + 1, timeZone)).toISOString(),
+    start: new Date(zoneMidnight(year, month, 1, timeZone)).toISOString(),
+    end: new Date(zoneMidnight(year, month + 1, 1, timeZone)).toISOString(),
     timeZone,
     label: `${name} ${year}${soFar ? " so far" : ""}`,
     short: soFar ? `${name} so far` : name,

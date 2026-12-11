@@ -9,7 +9,11 @@ import {
   usageQuery,
   usageQuestions,
 } from "../lib/usageQueries";
+import { dayOf } from "../lib/zoneDays";
 import { chats, type DemoChat, type DemoMessage } from "./history";
+
+/** The zone the demo's own pages count days in; a request names its own. */
+const demoZone = "UTC";
 
 interface Event {
   readonly message: DemoMessage;
@@ -163,6 +167,7 @@ function table(
   question: UsageQuestion,
   selected: readonly Sample[],
   evidence: boolean,
+  timeZone: string,
 ): { names: string[]; rows: Scalar[][] } {
   if (evidence) {
     const eligible =
@@ -205,11 +210,7 @@ function table(
     };
   }
   const keys: Record<UsageQuestion, (sample: Sample) => readonly Scalar[]> = {
-    usage: (row) => [
-      new Date(row.time).toISOString().slice(0, 10),
-      row.chat.agent,
-      row.chat.machine,
-    ],
+    usage: (row) => [dayOf(row.time, timeZone), row.chat.agent, row.chat.machine],
     models: (row) => [row.category, row.chat.agent, row.missing],
     responses: (row) => [row.chat.agent],
     turns: (row) => [row.chat.agent],
@@ -238,13 +239,27 @@ function table(
   return { names: names[question], rows };
 }
 
+/** The zone a request buckets its days in, as the service would read it. */
+function bucketZone(dimensions: unknown): string | null {
+  for (const dimension of Array.isArray(dimensions) ? dimensions : []) {
+    if (dimension && typeof dimension === "object" && "timezone" in dimension)
+      return text(dimension.timezone);
+  }
+  return null;
+}
+
 function result(
   question: UsageQuestion,
   query: BuilderRequest,
   now: number,
   evidence = false,
 ): InsightResult {
-  const { names, rows } = table(question, samples(question, query, now), evidence);
+  const { names, rows } = table(
+    question,
+    samples(question, query, now),
+    evidence,
+    bucketZone(query.group_by) ?? demoZone,
+  );
   const sources = [...new Set(chats.map((chat) => chat.machine))]
     .filter((node) => !query.nodes || query.nodes.includes(node))
     .map((node) => ({
@@ -287,7 +302,7 @@ export function usageFixture(
   filters: InsightFilters,
   now: number,
 ): InsightResult {
-  return result(question, usageQuery(question, filters), now);
+  return result(question, usageQuery(question, filters, demoZone), now);
 }
 
 function sameShape(value: unknown, expected: unknown): boolean {
@@ -312,8 +327,9 @@ export function usageDemo(value: unknown, now: number): InsightResult | null {
   const { nodes, selection, ...shape } = request;
   const filters = { since: "", until: "", project: "", agent: "", machine: "" };
   const evidence = request.evidence !== undefined;
+  const zone = bucketZone(request.group_by) ?? demoZone;
   for (const { id } of usageQuestions) {
-    const query = evidence ? usageEvidenceQuery(id, filters) : usageQuery(id, filters);
+    const query = evidence ? usageEvidenceQuery(id, filters, zone) : usageQuery(id, filters, zone);
     const { selection: _selection, ...expected } = query;
     if (!sameShape(shape, expected)) continue;
     return result(

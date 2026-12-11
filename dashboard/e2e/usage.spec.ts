@@ -125,6 +125,26 @@ test("agent, machine and date selections keep charts and conversation evidence l
   expect(opened.searchParams.get("node")).toBe(expectedNode);
 });
 
+test("days are counted in the home time zone, which the period names", async ({ page }) => {
+  const reads = await fixture(page);
+  // Five and a half hours ahead of UTC: a day begins at 18:30 UTC the day before.
+  await page.route("**/api/insights/time-zone*", (route) =>
+    route.fulfill({ json: { time_zone: "Asia/Kolkata", source: "configured" } }),
+  );
+  await page.goto("/#/insights?tab=usage");
+  await ready(page);
+  await expect(page.getByLabel("Current usage filters")).toContainText("· Asia/Kolkata time");
+  const request = mainReads(reads).at(-1)?.request;
+  expect(request?.group_by?.[0]).toMatchObject({ bucket: "day", timezone: "Asia/Kolkata" });
+  const { start, end } = request?.selection ?? {};
+  expect(new Date(start ?? 0).toISOString()).toMatch(/T18:30:00\.000Z$/);
+  expect(new Date(end ?? 0).toISOString()).toMatch(/T18:30:00\.000Z$/);
+  expect((end ?? 0) - (start ?? 0)).toBe(30 * 86_400_000);
+  expect(mainReads(reads, "sessions").at(-1)?.request.selection).toEqual(request?.selection);
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Dates are in Asia/Kolkata time");
+});
+
 test("all six questions preserve selected filters and draw their recorded measures", async ({
   page,
 }) => {

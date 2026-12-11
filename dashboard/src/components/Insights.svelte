@@ -6,6 +6,7 @@ import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
 import * as Dialog from "$lib/components/ui/dialog";
 import { specFromSettings } from "../lib/chartView";
+import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import type { InstructionEvidence } from "../lib/insightActions";
 import type { ChartSettings } from "../lib/insightChart";
 import {
@@ -34,12 +35,18 @@ import InsightSave from "./InsightSave.svelte";
 import InsightTable from "./InsightTable.svelte";
 import QueryError from "./QueryError.svelte";
 import Reflection from "./Reflection.svelte";
+import Skeleton from "./Skeleton.svelte";
 import Themes from "./Themes.svelte";
 import Usage from "./Usage.svelte";
 
 let { params }: { params: string } = $props();
 const client = useQueryClient();
 const status = createQuery(() => insightStatusOptions);
+// Usage, Themes and the Project timeline count days in the home time zone the
+// machine's configuration names, as Your month does, never the browser's.
+// When it cannot be read they say so and count in UTC, labelled.
+const home = createQuery(() => homeTimeZoneOptions);
+const timeZone = $derived(home.data ?? "UTC");
 // Insights opens on "Your month"; the other pages follow it in one row.
 // A report link without a tab still opens the overview it belongs to.
 const tab = $derived(
@@ -197,8 +204,12 @@ function showEvidence(row: number): void {
   {:else if status.data && !status.data.available}<section class="unavailable"><Icon icon={ChartBarIcon} size={36} /><h2>Insights is unavailable</h2><p>{status.data.message}</p><p><a href="#/settings">Check your Mash server connection</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
   {:else if status.data?.available}
     {#if tab === "month"}<Reflection />
-    {:else if tab === "usage"}<Usage />
-    {:else if tab === "themes" || tab === "timeline"}{#key tab}<Themes timeline={tab === "timeline"} />{/key}
+    {:else if tab === "usage" || tab === "themes" || tab === "timeline"}
+      {#if home.isPending}<Skeleton rows={5} />
+      {:else}
+        <QueryError title="Could not read Insights' time zone, so days are counted in UTC" query={home} />
+        {#key `${tab} ${timeZone}`}{#if tab === "usage"}<Usage {timeZone} />{:else}<Themes timeline={tab === "timeline"} {timeZone} />{/if}{/key}
+      {/if}
     {:else if tab === "saved"}<InsightReports />
     {:else}
       <InsightFilters value={filters} onchange={(value) => filters = value} />

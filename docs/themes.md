@@ -49,6 +49,9 @@ The selection controls determine what gets analysed.
 
 The default text selection uses your messages. Choose **Full dialogue** to
 include assistant responses. Tool calls and their outputs are excluded.
+In the dashboard, From and Through are days in your home time zone, the one
+Your month uses: the selection runs from midnight on the first to midnight
+after the last there, and the starting selection is the last 30 of those days.
 Date filters include messages from the start up to, but excluding, the end.
 Messages without timestamps are counted in the exclusions when dates apply.
 
@@ -115,7 +118,8 @@ Change markers indicate shifts in the leading theme. Review their supporting
 conversations when interpreting what happened. Claims that a feature shipped
 or a project reached a milestone require evidence in the original messages.
 
-Dates use UTC. A period labelled **No analysed conversations** has no dated
+A timeline's days, weeks and months are UTC calendar bins, so its dates are
+shown and labelled in UTC whatever your home time zone is. A period labelled **No analysed conversations** has no dated
 analysed units in this result. Filters, sampling and missing timestamps affect
 what the timeline can show. A quiet period alone cannot establish whether
 work stopped or history is missing. Source coverage and exclusions remain

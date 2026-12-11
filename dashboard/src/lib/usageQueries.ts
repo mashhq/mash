@@ -1,12 +1,13 @@
 import { isAgent } from "./api";
 import type { BuilderRequest } from "./insightBuilder";
 import type { InsightFilters } from "./insightQueries";
+import { addDays, dayStart } from "./zoneDays";
 
 export const usageQuestions = [
   {
     id: "usage",
     label: "Prompting",
-    description: "User messages with dialogue, by their recorded UTC date.",
+    description: "User messages with dialogue, by the day they were recorded.",
   },
   {
     id: "models",
@@ -43,16 +44,25 @@ export const usageQuestions = [
 export type UsageQuestion = (typeof usageQuestions)[number]["id"];
 export const usageEvidenceLimit = 100;
 
-function dateBound(value: string): number {
-  const timestamp = Date.parse(`${value}T00:00:00.000Z`);
-  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value)
-    throw new Error("Choose a valid date for the usage period.");
+/** The instant a day of the period begins in the home time zone. */
+function dateBound(value: string, timeZone: string): number {
+  const timestamp = dayStart(value, timeZone);
+  if (!Number.isFinite(timestamp)) throw new Error("Choose a valid date for the usage period.");
   return timestamp;
 }
 
-function scope(filters: InsightFilters): Pick<BuilderRequest, "selection" | "nodes"> {
-  const start = filters.since ? dateBound(filters.since) : undefined;
-  const end = filters.until ? dateBound(filters.until) + 86_400_000 : undefined;
+/**
+ * The period runs from midnight on its first day to midnight after its last,
+ * both in the home time zone, so its ends agree with the days the service
+ * buckets in that zone.
+ */
+function scope(
+  filters: InsightFilters,
+  timeZone: string,
+): Pick<BuilderRequest, "selection" | "nodes"> {
+  const start = filters.since ? dateBound(filters.since, timeZone) : undefined;
+  const last = filters.until ? dateBound(filters.until, timeZone) : undefined;
+  const end = last === undefined ? undefined : dateBound(addDays(filters.until, 1), timeZone);
   if (start !== undefined && end !== undefined && start >= end)
     throw new Error("The usage period must end on or after its first day.");
   if (filters.agent && !isAgent(filters.agent)) throw new Error("Choose an available agent.");
@@ -67,17 +77,21 @@ function scope(filters: InsightFilters): Pick<BuilderRequest, "selection" | "nod
   };
 }
 
-const queries: Record<UsageQuestion, BuilderRequest> = {
-  usage: {
+/** Prompts by day: the service buckets the days in the home time zone. */
+function prompts(timeZone: string): BuilderRequest {
+  return {
     version: 1,
     measures: [{ name: "prompts" }],
     group_by: [
-      { kind: "time", field: "created_at", bucket: "day", timezone: "UTC", alias: "day" },
+      { kind: "time", field: "created_at", bucket: "day", timezone: timeZone, alias: "day" },
       "agent",
       "machine",
     ],
     order_by: [{ field: "day" }, { field: "agent" }, { field: "machine" }],
-  },
+  };
+}
+
+const queries: Record<Exclude<UsageQuestion, "usage">, BuilderRequest> = {
   models: {
     version: 1,
     measures: [{ name: "model_messages", alias: "messages" }],
@@ -142,8 +156,17 @@ const queries: Record<UsageQuestion, BuilderRequest> = {
   },
 };
 
-export function usageQuery(question: UsageQuestion, filters: InsightFilters): BuilderRequest {
-  return { ...queries[question], ...scope(filters) };
+function definition(question: UsageQuestion, timeZone: string): BuilderRequest {
+  return question === "usage" ? prompts(timeZone) : queries[question];
+}
+
+/** A usage question over a period of days in the home time zone. */
+export function usageQuery(
+  question: UsageQuestion,
+  filters: InsightFilters,
+  timeZone: string,
+): BuilderRequest {
+  return { ...definition(question, timeZone), ...scope(filters, timeZone) };
 }
 
 const evidenceMeasures: Record<UsageQuestion, string> = {
@@ -158,12 +181,13 @@ const evidenceMeasures: Record<UsageQuestion, string> = {
 export function usageEvidenceQuery(
   question: UsageQuestion,
   filters: InsightFilters,
+  timeZone: string,
 ): BuilderRequest {
-  const query = queries[question];
+  const query = definition(question, timeZone);
   const alias = evidenceMeasures[question];
   return {
     version: 1,
-    ...scope(filters),
+    ...scope(filters, timeZone),
     measures: query.measures.filter((measure) => (measure.alias ?? measure.name) === alias),
     ...(query.session ? { session: query.session } : {}),
     evidence: { limit: usageEvidenceLimit, measures: [alias] },

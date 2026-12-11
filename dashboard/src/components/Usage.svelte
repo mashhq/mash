@@ -1,6 +1,7 @@
 <script lang="ts">
 import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
+import { untrack } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
 import { runBuilder } from "../lib/insightBuilder";
 import type { InsightFilters } from "../lib/insightQueries";
@@ -20,10 +21,13 @@ import UsageEvidence from "./UsageEvidence.svelte";
 import UsageFilters from "./UsageFilters.svelte";
 import UsagePanels from "./UsagePanels.svelte";
 
+// The days of the period, the chart's buckets and its brush are all days in
+// this zone; the page is made again when the zone changes.
+const { timeZone }: { timeZone: string } = $props();
 const client = useQueryClient();
 const catalog = createQuery(() => catalogOptions);
 let question = $state<UsageQuestion>("usage");
-const initialFilters = defaultUsageFilters();
+const initialFilters = untrack(() => defaultUsageFilters(timeZone));
 let localFilters = $state(initialFilters);
 let dateWindow = $state({ since: initialFilters.since, until: initialFilters.until });
 let generation = $state(0);
@@ -40,24 +44,24 @@ const ready = $derived(valid && machineScope !== null && !invalidated && !cancel
 const current = $derived(usageQuestions.find((item) => item.id === question));
 const main = createQuery(() => ({
   ...stableRead,
-  queryKey: ["insights", "usage", "main", question, filters, generation],
+  queryKey: ["insights", "usage", "main", question, filters, timeZone, generation],
   enabled: ready,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    runBuilder(usageQuery(question, filters), signal),
+    runBuilder(usageQuery(question, filters, timeZone), signal),
 }));
 const sessions = createQuery(() => ({
   ...stableRead,
-  queryKey: ["insights", "usage", "sessions", filters, generation],
+  queryKey: ["insights", "usage", "sessions", filters, timeZone, generation],
   enabled: ready && question === "usage" && main.isSuccess,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    runBuilder(usageQuery("sessions", filters), signal),
+    runBuilder(usageQuery("sessions", filters, timeZone), signal),
 }));
 const evidence = createQuery(() => ({
   ...stableRead,
-  queryKey: ["insights", "usage", "evidence", question, filters, generation],
+  queryKey: ["insights", "usage", "evidence", question, filters, timeZone, generation],
   enabled: ready && evidenceOpen && main.isSuccess,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    runBuilder(usageEvidenceQuery(question, filters), signal),
+    runBuilder(usageEvidenceQuery(question, filters, timeZone), signal),
 }));
 const execution = $derived(!invalidated && !cancelled && !main.isFetching ? main.data : undefined);
 const result = $derived(execution?.result);
@@ -124,7 +128,7 @@ function select(patch: Partial<InsightFilters>): void {
   }
   change(next, false);
 }
-function brush(range: readonly [number, number] | null): void {
+function brush(range: readonly [string, string] | null): void {
   const dates = range ? brushedDays(range, filters) : dateWindow;
   if (!dates || (dates.since === filters.since && dates.until === filters.until)) return;
   localFilters = { ...localFilters, ...dates };
@@ -152,11 +156,12 @@ $effect(() =>
   <UsageFilters
     {question}
     {filters}
+    {timeZone}
     {projects}
     {machines}
     onchange={change}
     onquestion={(next) => { question = next; resume(); }}
-    onreset={() => change(defaultUsageFilters())}
+    onreset={() => change(defaultUsageFilters(timeZone))}
   />
   <div class="intro">
     <p>{current?.description}</p>
@@ -202,7 +207,7 @@ $effect(() =>
       {/if}
       <ul>{#each result.provenance.sources as source (source.id)}<li>{source.node} · {source.coverage} coverage · revision {source.revision}</li>{/each}</ul>
       <InsightTable {result} />
-      <h3>Selection</h3><pre>{JSON.stringify(result.provenance.scope ?? usageQuery(question, filters).selection, null, 2)}</pre>
+      <h3>Selection</h3><pre>{JSON.stringify(result.provenance.scope ?? usageQuery(question, filters, timeZone).selection, null, 2)}</pre>
       <h3>SQL</h3><pre>{result.provenance.sql}</pre>
       <h3>Parameters</h3><pre>{JSON.stringify(result.provenance.parameters, null, 2)}</pre>
     </details>

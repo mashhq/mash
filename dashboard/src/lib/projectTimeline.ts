@@ -190,6 +190,10 @@ export function phaseLabel(phase: ProjectPhase, presentation: ThemePresentation)
     phase.topic_label
   );
 }
+// A timeline's phases, bins, gaps and markers are the UTC calendar days,
+// weeks and months the analysis put dialogue in, so its dates are shown as
+// those UTC dates, and labelled UTC, whatever the home time zone is: naming
+// them in another zone would put a bin's edge on the wrong day.
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",

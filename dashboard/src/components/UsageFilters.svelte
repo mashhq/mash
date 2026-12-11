@@ -9,10 +9,12 @@ import { agents } from "../lib/agents";
 import type { InsightFilters } from "../lib/insightQueries";
 import { type UsageQuestion, usageQuestions } from "../lib/usageQueries";
 import { usagePeriod, validUsageDates } from "../lib/usageState";
+import { zoneName } from "../lib/zoneDays";
 
 let {
   question,
   filters,
+  timeZone,
   projects = [],
   machines = [],
   onchange,
@@ -21,6 +23,8 @@ let {
 }: {
   question: UsageQuestion;
   filters: InsightFilters;
+  /** The home time zone the period's days are counted in. */
+  timeZone: string;
   projects?: readonly string[];
   machines?: readonly string[];
   onchange: (filters: InsightFilters) => void;
@@ -32,7 +36,7 @@ let draft = $state<InsightFilters>({ since: "", until: "", project: "", agent: "
 const current = $derived(usageQuestions.find((item) => item.id === question));
 const period = $derived(
   [7, 30, 90].find((days) => {
-    const value = usagePeriod(days);
+    const value = usagePeriod(days, timeZone);
     return value.since === filters.since && value.until === filters.until;
   }),
 );
@@ -70,14 +74,14 @@ function openFilters(): void {
     </Select.Root>
   </div>
   <div class="period">
-    <ToggleGroup.Root type="single" value={period ? String(period) : ""} onValueChange={(value) => { if (value) onchange({ ...filters, ...usagePeriod(Number(value)) }); }} aria-label="Usage period">
+    <ToggleGroup.Root type="single" value={period ? String(period) : ""} onValueChange={(value) => { if (value) onchange({ ...filters, ...usagePeriod(Number(value), timeZone) }); }} aria-label="Usage period">
       {#each [7, 30, 90] as days (days)}<ToggleGroup.Item value={String(days)} aria-label={`Last ${days} days`}>{days} days</ToggleGroup.Item>{/each}
     </ToggleGroup.Root>
     <button class="btn" type="button" onclick={openFilters}><Icon icon={CalendarBlankIcon} size={16} />Filters</button>
   </div>
 </div>
 <div class="selection" aria-label="Current usage filters">
-  <span>{filters.since} – {filters.until} · UTC</span>
+  <span>{filters.since} – {filters.until} · {zoneName(timeZone)}</span>
   {#each selected as item (item.key)}<button class="btn sm" type="button" aria-label={`Clear ${item.key} filter`} onclick={() => onchange({ ...filters, [item.key]: "" })}>{item.label}<Icon icon={XIcon} size={13} /></button>{/each}
   {#if selected.length || period !== 30}<button class="btn sm" type="button" onclick={onreset}>Reset filters</button>{/if}
 </div>
@@ -87,7 +91,7 @@ function openFilters(): void {
     <header><Dialog.Title>Filter usage</Dialog.Title><Dialog.Close class="btn icon" aria-label="Close filters"><Icon icon={XIcon} size={16} /></Dialog.Close></header>
     <form onsubmit={(event) => { event.preventDefault(); if (validUsageDates(draft)) { onchange(draft); open = false; } }}>
       <div class="dates"><label>From<input type="date" required bind:value={draft.since} /></label><label>Through<input type="date" required min={draft.since} bind:value={draft.until} /></label></div>
-      <p>Dates use UTC.</p>
+      <p>{timeZone === "UTC" ? "Dates use UTC." : `Dates are in ${zoneName(timeZone)}, the home time zone in Settings.`}</p>
       <label>Agent<Select.Root type="single" bind:value={draft.agent}><Select.Trigger aria-label="Usage agent">{Object.entries(agents).find(([id]) => id === draft.agent)?.[1].name ?? "All agents"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="" label="All agents" />{#each Object.entries(agents) as [id, info] (id)}<Select.Item value={id} label={info.name} />{/each}</Select.Content></Select.Root></label>
       <label>Machine<Select.Root type="single" bind:value={draft.machine}><Select.Trigger aria-label="Usage machine">{draft.machine || "All machines"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="" label="All machines" />{#each machineOptions as item (item)}<Select.Item value={item} label={item} />{/each}</Select.Content></Select.Root></label>
       <label>Project<Select.Root type="single" bind:value={draft.project}><Select.Trigger aria-label="Usage project">{draft.project || "All projects"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="" label="All projects" />{#each projectOptions as item (item)}<Select.Item value={item} label={item} />{/each}</Select.Content></Select.Root></label>
