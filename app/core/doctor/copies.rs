@@ -8,10 +8,12 @@
 //! names the other copy, who installed it when that can be told, and the
 //! command that brings it into step; the schema and contract checks in the
 //! commands themselves remain what actually refuses a mismatch.
-use super::{Check, Finding, State, restart_watcher};
-use crate::core::installation::{Agent, Registration, registration};
-use crate::runtime;
+use super::{Check, Finding, State};
 use std::path::{Path, PathBuf};
+
+mod connections;
+pub(super) use connections::processes;
+use connections::{Rerun, connections};
 use std::time::Duration;
 
 /// How long another copy may take to say what it is.
@@ -134,10 +136,11 @@ pub(super) async fn copies() -> Vec<Finding> {
     else {
         return Vec::new();
     };
+    let rerun = Rerun::here(&this);
     let mut findings = Vec::new();
     findings.extend(command(&this).await);
-    findings.extend(services(&this).await);
-    findings.extend(connections(&this).await);
+    findings.extend(services(&this, &rerun).await);
+    findings.extend(connections(&rerun).await);
     if findings.is_empty() {
         findings.push(Finding::ok(
             Check::Copies,
@@ -234,7 +237,7 @@ fn is_mash(program: &Path) -> bool {
 /// The dashboard and watcher services, by what their definitions start. A
 /// watcher started through a launcher script is not judged here; the
 /// processes check sees the build it actually runs.
-async fn services(this: &Path) -> Vec<Finding> {
+async fn services(this: &Path, rerun: &Rerun) -> Vec<Finding> {
     let mut findings = Vec::new();
     let dashboard = crate::remote::installed();
     let definitions = [
@@ -243,12 +246,12 @@ async fn services(this: &Path) -> Vec<Finding> {
             dashboard
                 .as_ref()
                 .map(|(layout, _)| layout.unit_file.clone()),
-            format!("{} dash remote", this.display()),
+            rerun.command("dash remote"),
         ),
         (
             "watcher",
             crate::watch::installed_definition(),
-            restart_watcher().to_owned(),
+            super::restart_watcher().to_owned(),
         ),
     ];
     let mut dashboard_differs = false;
@@ -327,64 +330,6 @@ async fn served_build(port: u16) -> Option<String> {
         .await
         .ok()?;
     Some(health.json::<Health>().await.ok()?.build)
-}
-
-/// Agents whose Mash connection starts some other program.
-async fn connections(this: &Path) -> Vec<Finding> {
-    let mut findings = Vec::new();
-    for agent in Agent::ALL {
-        let found = crate::blocking(move || Ok(registration(agent))).await;
-        if let Ok(Registration::Stale { command }) = found {
-            findings.push(
-                Finding::found(
-                    Check::Copies,
-                    State::Warning,
-                    format!(
-                        "{}'s Mash connection runs `{command}`, not this copy.",
-                        agent.display_name()
-                    ),
-                )
-                .repair(format!("{} init --yes --no-index", this.display())),
-            );
-        }
-    }
-    findings
-}
-
-/// Long-lived Mash processes left running on a build that has been replaced.
-pub(super) fn processes(inventory: &runtime::Inventory) -> Finding {
-    let stale = |kind: fn(&runtime::Kind) -> bool| {
-        inventory
-            .processes
-            .iter()
-            .filter(|process| process.state != runtime::State::Current && kind(&process.kind))
-            .map(|process| process.pid.to_string())
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    let watchers = stale(|kind| matches!(kind, runtime::Kind::IndexWatch));
-    let servers = stale(|kind| matches!(kind, runtime::Kind::Mcp));
-    if !watchers.is_empty() {
-        return Finding::found(
-            Check::Processes,
-            State::Problem,
-            format!("An index watcher (process {watchers}) is still running a build that has been replaced."),
-        )
-        .cause("A replaced watcher refuses new writes, so indexing has stopped until it restarts.")
-        .repair(restart_watcher());
-    }
-    if !servers.is_empty() {
-        return Finding::found(
-            Check::Processes,
-            State::Warning,
-            format!("An agent's Mash connection (process {servers}) is still running a build that has been replaced."),
-        )
-        .repair("Reconnect Mash in that agent, or restart the agent session.");
-    }
-    Finding::ok(
-        Check::Processes,
-        "Every running Mash process is this build.",
-    )
 }
 
 #[cfg(test)]
