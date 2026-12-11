@@ -4,8 +4,9 @@
 //! ones are told it is under way. At most [`MAX_WRITINGS`] run at once. The
 //! writing runs apart from the request that started it, and how it ended is
 //! kept in memory: a failure stays, shown with the month, until the reader
-//! asks again. Nothing is retried by itself.
-use super::Period;
+//! asks again. Nothing is retried by itself beyond the one fresh
+//! conversation an automatic writing may get (see [`super::Asked`]).
+use super::{Asked, Period};
 use crate::{AppError, Dash};
 use std::{
     collections::HashMap,
@@ -116,7 +117,11 @@ fn offsets(zone: &str, start: jiff::Timestamp, end: jiff::Timestamp) -> String {
 }
 
 /// Start writing the month, or report the writing already under way.
-pub(super) async fn start(state: Arc<Dash>, period: Period) -> Result<Writing, AppError> {
+pub(super) async fn start(
+    state: Arc<Dash>,
+    period: Period,
+    asked: Asked,
+) -> Result<Writing, AppError> {
     let key = key(&period)?;
     // Refuse at once what could never start: Mashy off, or no key.
     crate::insights::interpret::assistant(&state).await?;
@@ -140,7 +145,7 @@ pub(super) async fn start(state: Arc<Dash>, period: Period) -> Result<Writing, A
     };
     let mut guard = Unfinished(Some((state.clone(), key)));
     tokio::spawn(async move {
-        let failure = super::generate(&state, period)
+        let failure = super::generate(&state, period, asked)
             .await
             .err()
             .map(|error| error.error.message);

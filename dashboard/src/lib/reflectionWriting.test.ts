@@ -42,15 +42,22 @@ describe("writing a month by itself", () => {
 
   it("asks once for a month however often the page is drawn", async () => {
     const posts: string[] = [];
+    const bodies: unknown[] = [];
     install((path, init) => {
       posts.push(`${init.method} ${path}`);
+      bodies.push(JSON.parse(String(init.body)));
       return Promise.resolve(
         Response.json({ state: "writing", started_at: "2026-11-20T00:00:00Z" }),
       );
     });
     const month = period("2026-10-31T00:00:00.000Z");
     expect(writesItself(month, unwritten, true)).toBe(true);
-    await writeReflection(month);
+    await writeReflection(month, true);
+    // The page asked by itself, so the server may give a reply that is no
+    // draft one fresh conversation.
+    expect(bodies).toEqual([
+      { start: month.start, end: month.end, tz: month.timeZone, automatic: true },
+    ]);
     // A second view of the month, or the page drawn again, does not ask.
     expect(writesItself(month, unwritten, true)).toBe(false);
     expect(writesItself({ ...month }, unwritten, true)).toBe(false);

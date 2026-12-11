@@ -1,7 +1,9 @@
 //! Mashy writing one month: the context, up to [`MAX_LOOKUPS`] read-only
 //! lookups, a draft, Mash's checks, and at most one correction. Nothing is
-//! retried beyond that, and nothing is saved that did not pass.
-use super::{model, save};
+//! retried beyond that here, and nothing is saved that did not pass; the
+//! caller decides whether a reply that was not a draft at all is worth one
+//! fresh conversation ([`Unwritten::unreadable`]).
+use super::{model, reply, save};
 use crate::{
     AppError, Dash,
     assistant::{Lookups, Message},
@@ -23,29 +25,57 @@ pub(super) struct Writer<'a> {
     pub(super) lookups: Lookups,
 }
 
+/// A writing that saved nothing.
+pub(super) struct Unwritten {
+    pub(super) error: AppError,
+    /// The last reply, after the correction, was not a draft at all: empty,
+    /// not JSON, or not shaped as one. Its checks never ran, so no content
+    /// was judged.
+    pub(super) unreadable: bool,
+}
+
+impl From<AppError> for Unwritten {
+    fn from(error: AppError) -> Self {
+        Self {
+            error,
+            unreadable: false,
+        }
+    }
+}
+
 /// Have the model write the month and keep what passes Mash's checks.
 pub(super) async fn write(
     writer: &mut Writer<'_>,
     context: &Context,
     now: &str,
-) -> Result<Reflection, AppError> {
+) -> Result<Reflection, Unwritten> {
     let input = super::topics::numbered(context)
         .map_err(|_| AppError::internal("encode the reflection context"))?;
     if input.len() > model::MAX_INPUT {
         return Err(AppError::usage(
             "This period's reflection context is too large to send. Choose a shorter period.",
-        ));
+        )
+        .into());
     }
     let tools = Lookups::tools();
     let mut messages = vec![
         Message::text("system", model::INSTRUCTIONS.to_owned()),
         Message::text("user", input),
     ];
-    let reply = draft(writer, &mut messages, &tools).await?;
-    let problems = match attempt(writer, context, now, &reply).await {
+    let (reply, finish_reason) = draft(writer, &mut messages, &tools).await?;
+    let problems = match attempt(
+        writer,
+        context,
+        now,
+        &reply,
+        finish_reason.as_deref(),
+        "draft",
+    )
+    .await
+    {
         Ok(reflection) => return Ok(reflection),
-        Err(Rejection::Problems(problems)) => problems,
-        Err(Rejection::Failed(error)) => return Err(error),
+        Err(Rejection::Problems(problems) | Rejection::Unread(problems)) => problems,
+        Err(Rejection::Failed(error)) => return Err(error.into()),
     };
     // One correction, naming every field that failed; then no more.
     messages.push(Message::text("assistant", reply));
@@ -55,16 +85,21 @@ pub(super) async fn write(
             "Mash rejected these fields. Return the whole corrected JSON object only, with no other text:\n{problems}"
         ),
     ));
-    let corrected = model::exchange(writer.assistant, writer.token, &messages, &tools, false)
-        .await?
-        .text
-        .unwrap_or_default();
-    match attempt(writer, context, now, &corrected).await {
-        Ok(reflection) => Ok(reflection),
-        Err(Rejection::Problems(problems)) => Err(AppError::configuration(format!(
+    let corrected =
+        model::exchange(writer.assistant, writer.token, &messages, &tools, false).await?;
+    let text = corrected.text.unwrap_or_default();
+    let finish_reason = corrected.finish_reason.as_deref();
+    let failed = |problems: String, unreadable: bool| Unwritten {
+        error: AppError::configuration(format!(
             "Mashy's reflection did not pass Mash's checks after one correction, so nothing was saved:\n{problems}"
-        ))),
-        Err(Rejection::Failed(error)) => Err(error),
+        )),
+        unreadable,
+    };
+    match attempt(writer, context, now, &text, finish_reason, "correction").await {
+        Ok(reflection) => Ok(reflection),
+        Err(Rejection::Problems(problems)) => Err(failed(problems, false)),
+        Err(Rejection::Unread(problem)) => Err(failed(problem, true)),
+        Err(Rejection::Failed(error)) => Err(error.into()),
     }
 }
 
@@ -74,13 +109,13 @@ async fn draft(
     writer: &mut Writer<'_>,
     messages: &mut Vec<Message>,
     tools: &[crate::assistant::Tool],
-) -> Result<String, AppError> {
+) -> Result<(String, Option<String>), AppError> {
     let mut used = 0;
     for _ in 0..MAX_ROUNDS {
         let look = used < MAX_LOOKUPS;
         let turn = model::exchange(writer.assistant, writer.token, messages, tools, look).await?;
         if turn.calls.is_empty() || !look {
-            return Ok(turn.text.unwrap_or_default());
+            return Ok((turn.text.unwrap_or_default(), turn.finish_reason));
         }
         messages.push(Message {
             role: "assistant",
@@ -119,6 +154,8 @@ enum Rejection {
     /// What Mash's checks or the reader found wrong, one field a line: the
     /// model may correct these once.
     Problems(String),
+    /// The reply was not a draft; what was wrong with its form, one line.
+    Unread(String),
     Failed(AppError),
 }
 
@@ -128,11 +165,12 @@ async fn attempt(
     context: &Context,
     now: &str,
     reply: &str,
+    finish_reason: Option<&str>,
+    stage: &str,
 ) -> Result<Reflection, Rejection> {
-    let draft = model::read(reply).map_err(|_| {
-        Rejection::Problems(
-            "reply: must be one JSON object with exactly the fields asked for.".to_owned(),
-        )
+    let draft = reply::read(reply).map_err(|unread| {
+        unread.log(finish_reason, stage);
+        Rejection::Unread(unread.problem)
     })?;
     // Assignments that do not hold are corrected before anything is saved.
     let writeup = draft

@@ -29,6 +29,7 @@ reqwest = { version = "0.12", default-features = false, features = ["gzip", "jso
 schemars = "1.2"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }
+serde_path_to_error = "0.1.20"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "sync", "fs", "net", "io-util", "process"] }
 tower-http = { version = "0.6", features = ["compression-gzip"] }
 tracing = "0.1"

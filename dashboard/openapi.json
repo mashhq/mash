@@ -9731,6 +9731,35 @@
         ],
         "type": "object"
       },
+      "ReflectionWriteRequest": {
+        "additionalProperties": false,
+        "description": "A request to write a period's reflection.",
+        "properties": {
+          "automatic": {
+            "default": false,
+            "description": "The page asked by itself, on opening a month with nothing written,\nrather than the reader asking.",
+            "type": "boolean"
+          },
+          "end": {
+            "description": "Exclusive end, RFC 3339 with an offset.",
+            "type": "string"
+          },
+          "start": {
+            "description": "Inclusive start, RFC 3339 with an offset.",
+            "type": "string"
+          },
+          "tz": {
+            "description": "The IANA time zone local days and hours are counted in.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "tz"
+        ],
+        "type": "object"
+      },
       "ReflectionWriting": {
         "description": "A month's writing, as the page is told about it.",
         "oneOf": [
@@ -14674,11 +14703,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReflectionPeriodRequest"
+                "$ref": "#/components/schemas/ReflectionWriteRequest"
               }
             }
           },
-          "description": "The period a reflection covers, as the page names it.",
+          "description": "A request to write a period's reflection.",
           "required": true
         },
         "responses": {
@@ -14733,7 +14762,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction, never retried. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on."
+        "summary": "Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction. It is not retried, except that a writing the page asked for by itself (automatic) whose reply after the correction was still not a reflection draft gets one fresh conversation, without scoring friction again. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on."
       }
     },
     "/api/insights/reports": {

@@ -69,7 +69,11 @@ month's own chats, and together the topics must hold all but a tenth of the
 month's chats (Mashy places each chat in one or two topics by number, so none
 is lost copying long lists). A writeup that fails goes back to Mashy once, with every
 failing field named; if it fails again nothing is saved and the page says why,
-with **Try again**. Nothing is retried without you. Without Mashy set up, the
+with **Try again**. One exception: when the page started the writing by itself
+and Mashy's reply was still not a reflection at all after that correction (no
+JSON object, or one missing fields), Mashy gets one fresh attempt. It reuses the
+friction already counted, so nothing is scored again. A writing you start with
+**Try again** is never retried. Without Mashy set up, the
 page shows the facts and a link to set it up in Settings.
 
 Agents read a month's facts with `analyze_history` (`action: "reflection"`),

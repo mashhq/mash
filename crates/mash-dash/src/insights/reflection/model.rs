@@ -130,6 +130,8 @@ impl Draft {
 pub(super) struct Turn {
     pub(super) text: Option<String>,
     pub(super) calls: Vec<Call>,
+    /// Why the service says the reply ended, for the log.
+    pub(super) finish_reason: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -222,6 +224,7 @@ fn turn(bytes: &[u8]) -> Result<Turn, AppError> {
     if choice.finish_reason.as_deref() == Some("length") {
         return Err(AppError::configuration(CUT_OFF));
     }
+    let finish_reason = choice.finish_reason;
     let calls = choice
         .message
         .tool_calls
@@ -239,21 +242,9 @@ fn turn(bytes: &[u8]) -> Result<Turn, AppError> {
         .message
         .content
         .filter(|text| !text.trim().is_empty());
-    Ok(Turn { text, calls })
-}
-
-/// The model's reply as a draft, or a typed refusal. A reply wrapped in a
-/// Markdown code fence is read inside it.
-pub(super) fn read(reply: &str) -> Result<Draft, AppError> {
-    let trimmed = reply.trim();
-    let body = trimmed
-        .strip_prefix("```json")
-        .or_else(|| trimmed.strip_prefix("```"))
-        .and_then(|inner| inner.strip_suffix("```"))
-        .unwrap_or(trimmed);
-    serde_json::from_str(body).map_err(|_| {
-        AppError::configuration(
-            "Mashy did not return a reflection in the expected form. Nothing was saved, and it was not retried.",
-        )
+    Ok(Turn {
+        text,
+        calls,
+        finish_reason,
     })
 }
