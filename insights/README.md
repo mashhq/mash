@@ -166,7 +166,9 @@ retains the ordinary query-result format.
 ## Analytical contract
 
 Version 1 exposes `sources`, `chats`, `messages`, `turns`, `tool_calls`, `memories`,
-`evidence`, and the service's log of history reads, `usage` and `usage_results`. Discover their columns with `describe`. Join conversation and message
+`evidence`, `memory_records`, `memory_events` and `memory_links` (the last
+three through the service), and the service's log of history reads, `usage`
+and `usage_results`. Discover their columns with `describe`. Join conversation and message
 identities using **both `source_id` and the relevant ID**. Timestamp columns are
 UTC `TIMESTAMP WITH TIME ZONE`; missing timestamps remain SQL nulls. Counts
 describe indexed history and carry each source's coverage status.
@@ -195,6 +197,22 @@ let counts and verbosity queries avoid reading and decompressing transcript text
 content: it changes exactly when the content does, so a query can tell whether
 messages changed without reading their text. For example, `SELECT avg(dialogue_characters) FROM messages WHERE role =
 'assistant' AND has_dialogue` computes average response length.
+
+`memories` lists the current revision of each memory record whose quoted
+evidence still matches, with the saving chat's `agent`, the `machine` that
+saved it, its `state` and its `review`. `memory_records` lists every record
+that has not been forgotten, whatever its state or evidence: `evidence_current`
+is the condition `memories` applies, `conflicted` marks an active
+contradiction, `ended_at` is when a superseded or withdrawn record stopped
+applying (a successor's effective time, else its first save; a withdrawal's
+revision time), and `chat_id` and `agent` name the chat whose message the
+first revision cites, its first endorsement before other evidence. Text
+columns (`body`, `rationale`, `project`) are masked as stored. `memory_events`
+has one row per change: `saved`, `revised`, `accepted`, `superseded`,
+`withdrawn`, `confirmed` and `linked`, with `related_id` naming the other record
+of a supersession or a link's target. `memory_links` lists supersedes, supports
+and contradicts links; `linked_at` is null for support and contradiction links
+made before schema 28. A selection keeps the records saved in its chats.
 
 `tool_calls` contains source-qualified tool activities, their call/result message
 IDs, names and native kinds, pairing status, and explicit runtime evidence.

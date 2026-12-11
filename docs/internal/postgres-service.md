@@ -708,6 +708,15 @@ lack a joined chat retain the sources join. Existing dialogue predicates and
 saved SQL are preserved. This change uses the contract's additive-column policy
 and requires no storage or authorization migration.
 
+Schema 28 adds `memory_records`, `memory_events` and `memory_links` to version 1
+under the same policy: new views, security-barrier, scoped by
+`authorized_scope()` and readable only by `mash_analytics_reader`, and four
+columns appended to `memories` (`agent`, `machine`, `state`, `review`), which
+is now the evidence-current subset of `memory_records` with the same rows as
+before. The only stored change is the nullable `record_links.linked_at`. Every
+record write bumps the node's `record_revision`, so saved reports over these
+views are invalidated by the existing provenance.
+
 A subsequent SDK checkpoint ran all nine catalogue queries over week, month and
 full-history scopes twice, through the real HTTP service. All 54 requests matched
 the preceding schema-17 answers, column types, source revisions, scope, coverage,

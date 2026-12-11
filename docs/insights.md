@@ -489,9 +489,20 @@ Results and CSV files may include sensitive history. Choose what to share.
 Add the package's `dataframes` extra to use `activity.to_pandas()`.
 
 Use `mash.tables()` and `mash.describe("messages")` to discover the analytical
-views. They cover sources, chats, messages, turns, tool calls, memories and evidence.
-Joins use both `source_id` and the row's ID to keep machines distinct. Timestamp
-columns include their time zone. Missing timestamps remain null.
+views. They cover sources, chats, messages, turns, tool calls, memories and evidence,
+and the history of saved memory in `memory_records`, `memory_events` and
+`memory_links`. Joins use both `source_id` and the row's ID to keep machines
+distinct. Timestamp columns include their time zone. Missing timestamps remain null.
+
+`memories` holds the records whose quoted evidence still matches.
+`memory_records` holds every saved record, with its state, review and whether
+its evidence is current, so stale, superseded and withdrawn ones can be
+counted too. Each record's `agent` is the agent of the chat it was saved from
+and its `machine` the machine that saved it, whatever name the agent signed
+it with. `memory_events` lists every save, revision, acceptance, supersession,
+withdrawal, confirmation and link with its time. For example,
+`SELECT agent, count(*) FROM memory_events WHERE event = 'saved' GROUP BY agent`
+counts the records each agent saved.
 
 Use `chats.node` or `messages.node` to group or filter by machine. For example,
 `SELECT node, count(*) FROM chats GROUP BY node` counts conversations on each
