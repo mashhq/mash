@@ -79,7 +79,10 @@ impl HistoryStore {
             entries.push((key, entry));
         }
         found.append(&mut changed);
-        found.extend(unasked());
+        let (mut unasked, limited) = unasked(&mut transaction, identity, timestamp).await?;
+        scan_limited |= limited;
+        unasked.retain(|item| item.records.iter().all(|key| !queued.contains(key)));
+        found.append(&mut unasked);
         let total = found.len();
         let queue_revision = revision(&mut transaction, identity, &found).await?;
         let mut items = Vec::new();
@@ -151,12 +154,52 @@ async fn suspects(
     Ok((found, limited))
 }
 
-/// Established, current records no agent asked for in 90 days. Telling them
-/// needs the read signal over the usage log (the `memory_reads` view), which
-/// this schema does not have, so the queue gives none: a record is never
-/// called unasked for on a guess.
-fn unasked() -> Vec<Found> {
-    Vec::new()
+/// How long a record goes unasked for before the queue says so.
+const UNASKED_MS: i64 = 90 * DAY_MS;
+/// How far short of that the usage log may start and still cover it: the
+/// log's hourly pruning at a 90-day retention leaves its first event just
+/// inside the window.
+const COVER_SLACK_MS: i64 = DAY_MS;
+const DAY_MS: i64 = 24 * 60 * 60 * 1000;
+
+/// Established records in force whose current revision is at least 90 days
+/// old, that the person has not confirmed since and no agent asked for in
+/// that time, newest first. What counts as asked is the read signal's rule
+/// (`reads.rs`): a list, lookup or recall the service answered, other than a
+/// hook's injection and the dashboard's own reads, from a chat not forgotten.
+/// The usage log must reach back that far: a log that is off, was cleared or
+/// began later, or is kept for less than 90 days, cannot tell, so the queue
+/// gives none rather than guess.
+async fn unasked(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    timestamp: i64,
+) -> Result<(Vec<Found>, bool), AppError> {
+    let since = timestamp - UNASKED_MS;
+    let began: Option<i64> = sqlx::query_scalar(
+        "SELECT occurred_at FROM mash.usage_events WHERE group_id=$1 ORDER BY occurred_at LIMIT 1",
+    )
+    .bind(&identity.group_id)
+    .fetch_optional(&mut *connection)
+    .await
+    .map_err(database)?;
+    if began.is_none_or(|began| began > since + COVER_SLACK_MS) {
+        return Ok((Vec::new(), false));
+    }
+    let rows: Vec<(String,String,i64)> = sqlx::query_as("SELECT r.node_id,r.id,v.recorded_at FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND v.display_body->>'review'='established' AND v.display_body->'details'->>'state' IN ('accepted','active') AND coalesce((v.display_body->>'effective_at')::bigint,$2)<=$2 AND v.recorded_at<=$3 AND NOT EXISTS(SELECT 1 FROM mash.record_confirmations c WHERE c.group_id=r.group_id AND c.node_id=r.node_id AND c.record_id=r.id AND c.confirmed_at>$3) AND NOT EXISTS(SELECT 1 FROM mash.usage_events e WHERE e.group_id=r.group_id AND e.occurred_at>$3 AND e.outcome='ok' AND e.operation IN ('recall_records','list_records','get_record') AND e.results @> jsonb_build_array(jsonb_build_object('node',r.node_id,'record',r.id)) AND NOT (COALESCE(e.caller='hook',false) OR COALESCE(e.client ~ '^mash-.*-hook$',false)) AND NOT COALESCE(e.caller IN ('dashboard','desktop'),false) AND NOT EXISTS(SELECT 1 FROM mash.tombstones t WHERE t.group_id=e.group_id AND t.node_id=e.node_id AND t.chat_id=e.caller_session)) ORDER BY v.recorded_at DESC,r.node_id,r.id LIMIT $4")
+        .bind(&identity.group_id).bind(timestamp).bind(since).bind(i64::try_from(SCAN + 1).unwrap_or(i64::MAX))
+        .fetch_all(connection).await.map_err(database)?;
+    let limited = rows.len() > SCAN;
+    let found = rows
+        .into_iter()
+        .take(SCAN)
+        .map(|(node, id, since)| Found {
+            reason: Reason::Unasked90Days,
+            records: vec![(node, id)],
+            since,
+        })
+        .collect();
+    Ok((found, limited))
 }
 
 async fn entry(

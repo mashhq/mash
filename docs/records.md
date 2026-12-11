@@ -101,8 +101,11 @@ page lists them under the reason each one waits:
   longer see it. Cite it again or withdraw it.
 - **Not asked for in 90 days:** an established memory that no agent has asked
   for in 90 days and you have not confirmed since. It still reaches agents;
-  say whether it still holds. Mash gives this reason only once it keeps the
-  record of which memories agents ask for.
+  say whether it still holds. Mash gives this reason only when its usage log
+  reaches back the 90 days: not while the log is off, newly started or
+  cleared, or kept for less than 90 days. A memory an agent was only shown
+  at the start of a session, or that you opened in the dashboard, was not
+  asked for.
 
 A memory appears once, under the first reason that applies. When nothing
 waits, the Memory page says nothing and the queue is one line.

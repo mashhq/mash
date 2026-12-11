@@ -139,13 +139,24 @@ writes it: a record leaves when its owner changes it.
   `source_changed` is an established record that has not ended and whose
   `evidence_current` is false, as `get_record` computes it. A record is queued
   once, under the first reason that applies; newest first within a reason.
-- **Reasons defined but not given.** `Reason` is an answer's enum, which
+- **`unasked_90_days`** is an established record in force whose current
+  revision is at least 90 days old, that has no confirmation since and that
+  no agent asked for in those 90 days (`unasked` in `queue.rs`). Asked is the
+  read signal's rule (`reads.rs`, the `memory_reads` view): an answered
+  `recall_records`, `list_records` or `get_record` naming the record, from
+  any machine of the group, other than a hook's injection, the dashboard's
+  own reads and reads from a forgotten chat. The queue itself is not logged,
+  so reading it never takes a record out. The usage log must cover the
+  window: when the group has no event, or its earliest is less than 89 days
+  old (the log is off, was cleared, began recently, or `[usage]
+  retention_days` is under 90), the queue gives none rather than guess. The
+  day of slack is for the hourly pruning, which at the default 90-day
+  retention leaves the first event just inside the window.
+- **A reason defined but not given.** `Reason` is an answer's enum, which
   cannot gain a value inside the protocol window, so it already lists
-  `may_conflict` (suggested pairs) and `unasked_90_days`. The latter needs the
-  read signal over the usage log (`memory_reads`); until that view exists
-  `unasked` in `queue.rs` returns nothing, and
-  `postgres_queue_gives_no_reason_it_cannot_tell` holds that.
-- **Bounds.** At most 256 links and 256 candidate or suspect records are
+  `may_conflict` (suggested pairs), which no step gives yet.
+- **Bounds.** At most 256 links, 256 candidate or suspect records and 256
+  unasked records are
   examined (`scan_limited` says when more exist) and 50 items returned;
   `total` counts all that were examined. `count_only` answers without records.
 - **`queue_revision`** is the blake3 of the sorted items, each its reason and

@@ -208,29 +208,6 @@ async fn postgres_queue_names_each_reason_across_the_groups_machines() {
     assert_ne!(left.queue_revision, revised.queue_revision);
 }
 
-/// The read signal that tells an unasked record (the `memory_reads` view over
-/// the usage log) is not in this schema, so the queue never gives that reason
-/// or the suggested conflicts of a later step, however old a record is.
-#[tokio::test]
-#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
-async fn postgres_queue_gives_no_reason_it_cannot_tell() {
-    let store = store().await;
-    let group = crate::history::token().unwrap();
-    let laptop = machine(&store, &group, "laptop").await;
-    save(&store, &laptop, "old", body("Use pnpm")).await;
-    sqlx::query("UPDATE mash.record_revisions SET recorded_at=recorded_at-200*86400000::bigint WHERE group_id=$1")
-        .bind(&group)
-        .execute(&store.pool)
-        .await
-        .unwrap();
-    save(&store, &laptop, "unsure", candidate("Retry three times")).await;
-    let found = queue(&store, &laptop).await;
-    assert_eq!(
-        items(&found),
-        [(Reason::Unconfirmed, vec!["Retry three times".to_owned()])]
-    );
-}
-
 #[test]
 fn every_reason_keeps_its_wire_name() {
     let reasons = [
@@ -267,3 +244,5 @@ fn every_reason_keeps_its_wire_name() {
             .all(|(reason, name)| reason.name() == name)
     );
 }
+
+mod unasked;
