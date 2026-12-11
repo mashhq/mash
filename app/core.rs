@@ -13,6 +13,7 @@ pub mod insights;
 mod inspection;
 pub mod installation;
 mod maintenance;
+mod memory;
 mod models;
 mod operation;
 pub mod output;
@@ -258,50 +259,21 @@ async fn dispatch(
     models: &Path,
 ) -> Result<Response, AppError> {
     match command {
-        Operation::RecordCapture(request) => crate::shared::client::records::capture(
-            required_shared(configuration)?,
-            &configuration.records,
-            &request,
-        )
-        .await
-        .map(Response::RecordCapture),
-        Operation::ExtractionCheckpoint(request) => {
-            crate::shared::client::records::extraction(required_shared(configuration)?, &request)
-                .await
-                .map(Response::ExtractionCheckpoint)
-        }
+        read @ (Operation::RecordCapture(_)
+        | Operation::ExtractionCheckpoint(_)
+        | Operation::RecordMatches(_)
+        | Operation::RecallRecords(_)
+        | Operation::RecordQueue(_)
+        | Operation::Records(_)
+        | Operation::Record(_)) => memory::read(read, configuration).await,
         Operation::ExtractRecords(request) => {
             crate::shared::client::records::extract(required_shared(configuration)?, &request)
                 .await
                 .map(Response::ExtractRecords)
         }
-        Operation::RecordMatches(request) => {
-            crate::shared::client::records::matches(required_shared(configuration)?, &request)
-                .await
-                .map(Response::RecordMatches)
-        }
-        Operation::RecallRecords(request) => {
-            crate::shared::client::records::recall(required_shared(configuration)?, &request)
-                .await
-                .map(Response::RecallRecords)
-        }
         Operation::RecordMutation(request) => maintenance::mutate_record(configuration, &request)
             .await
             .map(Response::RecordMutation),
-        Operation::Records(request) => {
-            let mut page =
-                crate::shared::list_records(required_shared(configuration)?, &request).await?;
-            for record in &mut page.records {
-                record.redact(configuration.redaction.output());
-            }
-            Ok(Response::Records(page))
-        }
-        Operation::Record(request) => {
-            let mut record =
-                crate::shared::get_record(required_shared(configuration)?, &request).await?;
-            record.redact(configuration.redaction.output());
-            Ok(Response::Record(record))
-        }
         query @ (Operation::Analytics(_) | Operation::Query { .. }) => {
             query::run(query, configuration, models).await
         }

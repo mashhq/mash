@@ -1,6 +1,6 @@
 //! Shared formatting for textual tool output.
 use serde::Serialize;
-pub(super) fn line(out: &mut String, text: &str) {
+pub(in crate::core::output) fn line(out: &mut String, text: &str) {
     out.push_str(text);
     out.push('\n');
 }
@@ -17,7 +17,7 @@ pub(in crate::core) fn safe(text: &str) -> String {
 }
 
 /// A Unix-millisecond time as a UTC date and minute; the structured result keeps the value.
-pub(super) fn time(value: Option<i64>) -> String {
+pub(in crate::core::output) fn time(value: Option<i64>) -> String {
     value
         .and_then(|milliseconds| jiff::Timestamp::from_millisecond(milliseconds).ok())
         .map_or_else(
@@ -39,7 +39,7 @@ pub(super) fn title(value: Option<&str>) -> String {
 
 /// A value as a reader would write it: text without quotes, a flat object
 /// as `key: value` pairs, anything deeper as JSON.
-pub(super) fn json(
+pub(in crate::core::output) fn json(
     out: &mut String,
     name: &str,
     value: &impl Serialize,

@@ -1,5 +1,5 @@
 //! Human-readable MCP discovery content, rendered from the same typed views as JSON.
-use super::{Chat, Detail, Memories, Response, Search, SearchResults, Status};
+use super::{Chat, Detail, Response, Search, SearchResults, Status};
 use crate::search_results::{ChatMetadata, MessageReference, lookup::Lookup};
 
 mod operations;
@@ -8,7 +8,7 @@ use status::status;
 #[cfg(test)]
 use status::{coverage, freshness};
 
-mod formatting;
+pub(super) mod formatting;
 pub(in crate::core) use formatting::safe;
 use formatting::{exact, json, line, time, title, warning};
 
@@ -192,9 +192,10 @@ pub fn render(
     let mut out = String::new();
     match response {
         Response::RecordMutation(value) => json(&mut out, "Record operation", value)?,
-        Response::Records(value) => records(&mut out, &Memories::from(value))?,
+        Response::Records(value) => super::memory::text(&mut out, value)?,
         Response::Record(value) => json(&mut out, "Record", value)?,
         Response::RecallRecords(value) => json(&mut out, "Record recall", value)?,
+        Response::RecordQueue(_) => json(&mut out, "Records that need the person", structured)?,
         Response::RecordCapture(value) => json(&mut out, "Memory capture", value)?,
         Response::RecordMatches(value) => json(&mut out, "Record suggestions", value)?,
         Response::ExtractionCheckpoint(value) => json(&mut out, "Extraction checkpoint", value)?,
@@ -280,103 +281,6 @@ pub fn error(value: &crate::AppError) -> Result<String, serde_json::Error> {
         json(&mut out, "Next action", action)?;
     }
     Ok(out)
-}
-
-fn scope(value: &crate::records::Scope) -> String {
-    use crate::records::Scope;
-    match value {
-        Scope::Personal => "personal".into(),
-        Scope::Repository { identity } => format!("repository {}", safe(identity)),
-        Scope::LocalProject { path } => format!("project {}", safe(path)),
-        Scope::Chat { id } => format!("chat {}", safe(id)),
-    }
-}
-
-fn records(out: &mut String, value: &Memories<'_>) -> Result<(), serde_json::Error> {
-    line(
-        out,
-        &format!("Mash records — {} results", value.records.len()),
-    );
-    for (index, record) in value.records.iter().enumerate() {
-        line(
-            out,
-            &format!(
-                "\n{}. {} · {} · {}",
-                index + 1,
-                record.kind,
-                safe(&record.state),
-                scope(record.scope)
-            ),
-        );
-        line(out, &format!("  Statement: {}", safe(record.statement)));
-        if !record.rationale.is_empty() {
-            line(out, &format!("  Why: {}", safe(record.rationale)));
-        }
-        line(
-            out,
-            &format!(
-                "  Recorded: {} by {} · revision {} · {}",
-                time(Some(record.recorded_at)),
-                safe(record.recorded_by),
-                record.revision,
-                serde_json::to_string(&record.review)?.trim_matches('"')
-            ),
-        );
-        if record.evidence_stale {
-            line(
-                out,
-                "  Its source messages have changed since it was recorded.",
-            );
-        }
-        if record.conflicted {
-            line(out, "  Conflicts with another record; see get_record.");
-        }
-        if let Some(reads) = record.reads {
-            line(
-                out,
-                &format!(
-                    "  Reads: asked for {} times (last {}) · shown by the hook {} times",
-                    reads.asked,
-                    time(reads.last_asked_at),
-                    reads.injected
-                ),
-            );
-        }
-        line(out, &format!("  Record: {}", safe(record.id)));
-        if let Some(node) = record.node_id {
-            line(out, &format!("  Node: {}", safe(node)));
-        }
-        for source in &record.evidence {
-            line(
-                out,
-                &format!(
-                    "  Source: chat {} · message {}",
-                    safe(source.chat_id),
-                    safe(source.message_id)
-                ),
-            );
-        }
-    }
-    if value.records.is_empty() {
-        line(
-            out,
-            "No records returned; this does not prove that nothing was decided.",
-        );
-    }
-    if let Some(next) = value.next_offset {
-        line(
-            out,
-            &format!("\nNext offset: {next}. Repeat list_records with this offset for more."),
-        );
-    }
-    if let Some(cursor) = value.next_cursor {
-        json(out, "Next cursor", cursor)?;
-    }
-    line(
-        out,
-        "get_record has each record's quotes, history and links.",
-    );
-    Ok(())
 }
 
 fn list(out: &mut String, value: &crate::core::chats::Response) -> Result<(), serde_json::Error> {

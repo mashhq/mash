@@ -57,6 +57,20 @@ impl Store {
             .await
     }
 
+    /// The queue, masked for the reader like every record answer.
+    pub async fn record_queue(
+        &self,
+        identity: &Identity,
+        input: crate::records::queue::Request,
+    ) -> Result<crate::records::queue::Response, AppError> {
+        let mut queue = self.history.record_queue(identity, &input).await?;
+        let entries = queue.items.iter_mut().flat_map(|item| &mut item.records);
+        for entry in entries {
+            entry.record.redact(self.responses);
+        }
+        Ok(queue)
+    }
+
     pub async fn mutate_record(
         &self,
         identity: &Identity,

@@ -17,6 +17,9 @@ mod matches;
 pub(super) mod mutation;
 #[cfg(test)]
 mod nul_tests;
+mod queue;
+#[cfg(test)]
+mod queue_tests;
 mod reading;
 mod reads;
 mod recall;

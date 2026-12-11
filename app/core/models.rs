@@ -51,6 +51,8 @@ pub enum Operation {
     Records(crate::records::List),
     Record(crate::records::Get),
     RecallRecords(crate::records::recall::Request),
+    /// The records that need the person, with why.
+    RecordQueue(crate::records::queue::Request),
     RecordCapture(crate::records::capture::Request),
     RecordMatches(crate::records::matches::Request),
     ExtractionCheckpoint(crate::records::extraction::Inspect),
@@ -170,6 +172,7 @@ pub enum Response {
     Records(crate::records::Page),
     Record(crate::records::Record),
     RecallRecords(crate::records::recall::Response),
+    RecordQueue(crate::records::queue::Response),
     RecordCapture(crate::records::capture::Response),
     RecordMatches(crate::records::matches::Response),
     ExtractionCheckpoint(crate::records::extraction::State),

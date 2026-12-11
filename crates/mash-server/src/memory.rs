@@ -115,3 +115,13 @@ pub(super) async fn recall(
     );
     Ok(Json(answer?))
 }
+
+/// The records that need the person. Not a read in the usage log: nobody
+/// asked for these records, the queue offered them.
+pub(super) async fn queue(
+    State(app): State<App>,
+    Extension(identity): Extension<Identity>,
+    input: Result<Json<records::queue::Request>, JsonRejection>,
+) -> Result<Json<records::queue::Response>, ApiError> {
+    Ok(Json(app.store.record_queue(&identity, json(input)?).await?))
+}
