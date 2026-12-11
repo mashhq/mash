@@ -3478,6 +3478,13 @@
               "null"
             ]
           },
+          "matched": {
+            "description": "With a query: where its words were found.",
+            "items": {
+              "$ref": "#/components/schemas/RecordField"
+            },
+            "type": "array"
+          },
           "node_id": {
             "description": "The machine that saved the record; read it with `get_record` and this\n`node_id`.",
             "type": [
@@ -3695,6 +3702,14 @@
               "null"
             ]
           },
+          "chats": {
+            "description": "Records citing any of these chats, at most 50, like `chat`.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
           "cursor": {
             "anyOf": [
               {
@@ -3746,6 +3761,10 @@
               "string",
               "null"
             ]
+          },
+          "ranked": {
+            "description": "With `query`: find its words in the statement, reason or quotes\ninstead of the exact phrase in the statement, and order by relevance\ninstead of newest first. Each record then says where it `matched`.",
+            "type": "boolean"
           },
           "review": {
             "anyOf": [
@@ -5122,6 +5141,13 @@
             },
             "type": "array"
           },
+          "matched": {
+            "description": "In a ranked list: where the query's words were found.",
+            "items": {
+              "$ref": "#/components/schemas/RecordField"
+            },
+            "type": "array"
+          },
           "next_before_revision": {
             "format": "int64",
             "type": [
@@ -5228,6 +5254,23 @@
           "quote"
         ],
         "type": "object"
+      },
+      "RecordField": {
+        "description": "A part of a record that full-text ranking reads, strongest first.",
+        "oneOf": [
+          {
+            "enum": [
+              "statement",
+              "rationale"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "quote",
+            "description": "A quote the record cites from a chat.",
+            "type": "string"
+          }
+        ]
       },
       "RecordRevision": {
         "properties": {

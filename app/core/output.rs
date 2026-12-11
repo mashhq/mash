@@ -259,6 +259,9 @@ struct Memory<'a> {
     valid_from: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     valid_until: Option<i64>,
+    /// In a ranked list: where the query's words were found.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    matched: &'a [crate::records::Field],
 }
 
 /// The message a record cites.
@@ -304,6 +307,7 @@ impl<'a> Memory<'a> {
             conflicted: record.conflicted,
             valid_from: record.valid_from,
             valid_until: record.valid_until,
+            matched: &record.matched,
         })
     }
 }

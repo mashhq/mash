@@ -31,6 +31,41 @@ pub(super) fn creation() -> Mutation {
     }
 }
 
+/// A ranked list finds the query's words in any field and says where; the
+/// record is also found by the chat it cites, as recall finds it by a word.
+async fn ranked_list(service: &Service) {
+    let ranked = records::List {
+        query: Some("complete histor".into()),
+        ranked: true,
+        chats: vec!["absent".into(), "conversation".into()],
+        ..Default::default()
+    };
+    let page: records::Page = service.json("records", FIRST, &ranked).await;
+    assert_eq!(page.records.len(), 1);
+    assert_eq!(
+        page.records[0].matched,
+        [records::Field::Statement, records::Field::Quote]
+    );
+    let recall = records::recall::Request {
+        scope: Scope::Personal,
+        query: Some("preserve".into()),
+        file: None,
+        include_personal: false,
+        include_review: false,
+        limit: None,
+        byte_budget: None,
+        machines: records::recall::Machines::Group,
+    };
+    let recalled: records::recall::Response = service.json("records/recall", FIRST, &recall).await;
+    assert_eq!(recalled.records[0].matched, page.records[0].matched);
+    let elsewhere = records::List {
+        chats: vec!["absent".into()],
+        ..ranked
+    };
+    let page: records::Page = service.json("records", FIRST, &elsewhere).await;
+    assert!(page.records.is_empty());
+}
+
 #[tokio::test]
 #[ignore = "requires current server binary and disposable PostgreSQL/Qdrant"]
 async fn http_memory_mutation_receipts_citations_and_forget() {
@@ -65,6 +100,7 @@ async fn http_memory_mutation_receipts_citations_and_forget() {
             .status()
             .is_client_error()
     );
+    ranked_list(&service).await;
     let mut conflicting = create.clone();
     conflicting.change = Change::Forget {
         expected: Expected {

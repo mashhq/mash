@@ -72,6 +72,9 @@ pub(crate) fn routes() -> Router {
         .route("/v1/records", post(|Json(input): Json<Value>| async move {
             assert_eq!(input["kind"], "preference");
             assert_eq!(input["chat"], "fixture");
+            assert_eq!(input["ranked"], true);
+            assert_eq!(input["chats"], json!(["first", "second"]));
+            assert_eq!(input["limit"], 100);
             Json(json!({"records":[record()],"next_offset":null,"next_cursor":null}))
         }))
         .route("/v1/record", post(detail))
