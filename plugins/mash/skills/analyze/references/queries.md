@@ -209,7 +209,7 @@ percentiles require more computation than counts or means.
 - Retain the request, generated SQL, parameters and source revision for reproduction.
 - Interpret `timing_ms.queue` as admission wait. `database` includes database
   session acquisition, preparation, provenance, execution and decoding. `total`
-  also includes compilation and excludes HTTP transport and chart rendering.
+  also includes compilation and excludes HTTP transport.
 - Treat `advice` as static guidance. Measured timings establish runtime for the
   completed query. Inspect repeated slow queries before changing their shape.
 - Reconcile the question's meaning with the measure. Recorded event spans,

@@ -136,8 +136,8 @@ with insights.connect() as mash:
         interval="day",
     )
 
-timeline.chart().save("project-timeline.html")
-timeline.chart().save("project-timeline.svg")
+phases = timeline.table()  # one row per phase: start, end and theme
+print(phases.to_csv())
 
 if timeline.phases:
     phase = timeline.phases[0]
@@ -161,8 +161,8 @@ its last dialogue.
 
 The returned timeline retains its sources, coverage and supporting unit
 identities. Its JSON can be saved with `timeline.model_dump_json()` and read
-with `insights.ProjectTimeline.model_validate_json(...)`. HTML chart exports
-work offline and include the displayed data.
+with `insights.ProjectTimeline.model_validate_json(...)`. `timeline.table()`
+returns the phases as rows with a `range_bar` chart hint to draw them from.
 
 ## Refine what Mash finds
 
@@ -293,7 +293,7 @@ Add the SDK to your Python project from a Mash source checkout.
 uv add /path/to/mash/insights
 ```
 
-Find six recurring themes and save a chart of their weekly activity.
+Find six recurring themes and chart their weekly activity.
 
 ```python
 from datetime import UTC, datetime
@@ -303,12 +303,13 @@ scope = insights.AnalysisScope(start=datetime(2026, 11, 1, tzinfo=UTC))
 with insights.connect() as mash:
     themes = mash.topics(scope=scope, topic_count=6, seed=42)
 
-themes.timeline(interval="week").chart(
-    kind="stacked_area", x="period", y="weighted_units", color="label"
-).save("themes.html")
+weekly = themes.timeline(interval="week").to_pandas()
+weekly.pivot_table(
+    index="period", columns="label", values="weighted_units", fill_value=0
+).plot.area()
 
 examples = themes.members(themes.topics[0].id, limit=20)
-themes.wordcloud(themes.topics[0].id).save("theme.svg")
+words = themes.wordcloud(themes.topics[0].id)  # the theme's weighted terms
 ```
 
 ### Curate topics in Python
@@ -403,14 +404,14 @@ with insights.connect() as mash:
         seed=42,
     )
 
-semantic_themes.timeline().chart(
-    kind="stacked_area", x="period", y="matched_units", color="label"
-).save("semantic-themes.html")
+weekly = semantic_themes.timeline().to_pandas()
+weekly.pivot_table(
+    index="period", columns="label", values="matched_units", fill_value=0
+).plot.area()
 print(len(semantic_themes.unclassified), "unclassified chats")
 if semantic_themes.topics:
     theme = semantic_themes.topics[0]
     print(theme.label, theme.matched_units)
-    semantic_themes.wordcloud(theme.id).save("semantic-theme.svg")
 ```
 
 Automatic discovery needs at least five usable chats or turns. Raising the
@@ -433,8 +434,9 @@ Each theme includes up to 25 weighted words or phrases. The weights measure
 association within that theme and are normalized across its full vocabulary.
 The returned terms can account for only part of that total. Results from older
 versions may have an empty `terms` list. Run the analysis again to obtain
-their weights. Word-cloud placement can vary with fonts and the rendering
-environment. The measured weights and source references remain reproducible.
+their weights. `themes.wordcloud(theme.id)` returns the same terms as rows with
+a `wordcloud` chart hint. Word-cloud placement can vary with fonts and the
+renderer. The measured weights and source references remain reproducible.
 
 Color a cloud and emphasize one of its measured terms.
 
@@ -447,11 +449,11 @@ presentation = insights.AnalysisPresentation(
     ],
 )
 styled = themes.with_presentation(presentation)
-styled.wordcloud(theme.id).save("theme-colored.svg")
 ```
 
 Color overrides match displayed words and phrases exactly, including case.
-Changing colors regenerates the chart from the existing result.
+They travel with the result's provenance as presentation settings, and the
+dashboard draws the cloud with them. Changing colors keeps the existing result.
 
 Use typed controls to clean the input and require meaningful support.
 
@@ -521,9 +523,8 @@ with insights.connect() as mash:
         scope=scope, unit="turn", text="dialogue", group_count="auto", seed=42
     )
 
-groups.map(layout="groups").chart(
-    kind="scatter", x="x", y="y", color="cluster_id"
-).save("related-turns.svg")
+points = groups.map().to_pandas()
+points.plot.scatter(x="x", y="y", c=points["cluster_id"].astype("category").cat.codes)
 ```
 
 Use `insights.connect(nodes=["laptop", "workstation"])` to select machines
@@ -535,6 +536,6 @@ subjects. A chat active in several weeks contributes to each of those weeks.
 
 The SDK records the algorithm, settings, source revisions and software versions
 with each result. Each chart result carries its rows and a `visualization`
-hint that any renderer can draw. The SDK draws it with Altair (word clouds
-with native Vega) and can export PNG, SVG or offline HTML.
+hint that any renderer can draw; the SDK draws nothing itself. For an image
+file, open the result in the dashboard's **Themes** and select **SVG**.
 Continue with the [SQL and chart examples](insights.md#use-python).

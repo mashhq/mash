@@ -13,8 +13,9 @@ projects and machines. Use
 **Explore** to ask a quantitative question with SQL, choose a chart and save
 the query as a report. **Themes** finds recurring subjects and groups related
 chats. SQL executes in the Mash service against PostgreSQL logical views. A
-Python runtime beside the service renders charts and runs numerical analysis
-on bounded selections returned by that service.
+Python runtime beside the service runs numerical analysis on bounded
+selections returned by that service. Results are data with a chart hint; the
+dashboard and your agent draw the charts.
 
 ## Your month
 
@@ -176,9 +177,9 @@ on the computer that runs the Mash service. [Where Insights runs](#where-insight
 ## Where Insights runs
 
 SQL runs in the Mash server, so most of Insights works as soon as the service
-runs. Themes, clusters, the project timeline and chart export also need the
-Insights runtime: a Python program beside the server that draws charts and
-runs the numerical analysis. The runtime is off until you install it, on every
+runs. Themes, clusters, the project timeline and saved reports also need the
+Insights runtime: a Python program beside the server that runs the numerical
+analysis and checks chart hints against their rows. The runtime is off until you install it, on every
 kind of service. [What the runtime can read](privacy.md#the-insights-runtime)
 
 | Feature | Without the runtime | With the runtime |
@@ -190,7 +191,7 @@ kind of service. [What the runtime can read](privacy.md#the-insights-runtime)
 | **Your month** and `analyze_history` reflections | Says to install the runtime | Works |
 | Themes, clusters and related chats (`analyze_history`) | Says the server has no runtime | Works |
 | The [project timeline](themes.md#follow-a-projects-phases) (experimental) | Says the server has no runtime | Works |
-| Chart export and saved reports | Says the server has no runtime | Works |
+| Saved reports | Says the server has no runtime | Works |
 | Python analyses with `from mash import insights` | Run in a [local runtime](#use-a-local-runtime-instead) | Run in a local runtime |
 
 `mash insights install` turns the runtime on for the service on this
@@ -464,17 +465,14 @@ with insights.connect() as mash:
     activity = query.run()
     print(activity.metadata.timing_ms)
 
-chart = activity.chart(kind="bar", x="agent", y="prompts")
-chart.save("activity.svg")
-chart.save("activity.png")
-chart.save("activity.html")
+activity.to_pandas().plot.bar(x="agent", y="prompts")
 activity.save_csv("activity.csv")
 ```
 
 Use `mash.builder_catalog()` for discoverable definitions, fields, units and worked
 examples. Builder methods return independent queries. Connection scope and
 query scope intersect, and dates include the start and exclude the end.
-`query.run()` returns the usual chart/export result with additional
+`query.run()` returns the usual result with additional
 `metadata.timing_ms` and `metadata.advice`. Continue using `mash.sql(sql,
 params=...)` for queries written directly against the logical views.
 
@@ -484,12 +482,11 @@ filters, time buckets, duration bins and arithmetic expressions support addition
 questions. Discover valid fields for the chosen row grain before composing a
 request. The [SDK reference](../insights/README.md) includes more examples.
 
-The SDK draws charts with Altair (word clouds with native Vega); the
-dashboard draws the same `visualization` hint itself. The HTML chart works
-offline. Exports include their
-source provenance and may
-include sensitive history. Choose what to share. Add the package's `dataframes`
-extra to use `activity.to_pandas()`.
+The SDK returns data, not pictures: draw a result with any library, as above
+with pandas (its plotting needs `matplotlib`). For an image file, chart the
+query in the dashboard's **Explore** and use its **SVG** or **PNG** button.
+Results and CSV files may include sensitive history. Choose what to share.
+Add the package's `dataframes` extra to use `activity.to_pandas()`.
 
 Use `mash.tables()` and `mash.describe("messages")` to discover the analytical
 views. They cover sources, chats, messages, turns, tool calls, memories and evidence.
@@ -549,15 +546,12 @@ v = r.visualization
 r.to_pandas().pivot(index=v.x, columns=v.color, values=v.y).plot.bar(stacked=True)
 ```
 
-The `vega_lite` and `vega` fields that may accompany a result are being
-retired; draw from `visualization` instead.
-
 Agents should check truncation, missing measurements and source revisions before
 answering. A request's own `limit` is not truncation: when it leaves rows out,
 the result's advice includes `limit_reached`, and `truncated` reports only the
 row and byte caps. `timing_ms.queue` measures admission wait. `database` includes database
 session acquisition, preparation, provenance, execution and decoding. `total`
-also includes compilation and excludes transport and chart rendering. Static
+also includes compilation and excludes transport. Static
 advice identifies potentially expensive operations such as exact percentiles,
 text filters and session windows. Execution timings measure the completed request.
 
@@ -588,7 +582,7 @@ with insights.connect(scope=scope, exclude_subagents=True) as mash:
         ORDER BY prompts DESC
     """)
 
-prompts.chart(kind="bar", x="agent", y="prompts").save("prompts.html")
+prompts.to_pandas().plot.bar(x="agent", y="prompts")
 ```
 
 Use the project value recorded in `chats.project`. You can also select agents,
@@ -616,26 +610,27 @@ with insights.connect(scope=scope, exclude_subagents=True) as mash:
 sessions.save_csv("working-sessions.csv")
 ```
 
-Show the distribution with explicit duration ranges. `within_color` compares
-the proportion of sessions for each agent, even when their session counts differ.
+Show the distribution with explicit duration ranges. Normalizing each agent's
+column compares the proportion of its sessions, even when their session counts
+differ.
 
 ```python
-sessions.chart(
-    kind="histogram",
-    x="elapsed_minutes",
-    color="agent",
-    bins=[0, 5, 15, 30, 60, 120, 240],
-    overflow=True,
-    normalize="within_color",
-    x_title="Session duration in minutes",
-).save("session-lengths.html")
+import pandas as pd
+
+frame = sessions.to_pandas()
+ranges = pd.cut(
+    frame["elapsed_minutes"], [0, 5, 15, 30, 60, 120, 240, float("inf")], right=False
+)
+pd.crosstab(ranges, frame["agent"], normalize="columns").plot.bar(
+    xlabel="Session duration in minutes", ylabel="Share of sessions"
+)
 ```
 
-Histogram ranges include their lower edge and exclude their upper edge, with the
-last range including its upper edge. `overflow=True` adds ranges below and above
-the supplied edges. Without overflow, out-of-range observations produce an error.
-Tooltips show each range's count, group total, share and missing-value count.
-Truncated query results are labelled on the chart.
+A `histogram` chart hint, in **Explore** or from `query_analytics`, takes the
+raw observations and explicit `bins` edges. Its ranges include their lower edge
+and exclude their upper edge, with the last range including its upper edge.
+`overflow` adds ranges below and above the edges; without it, an observation
+outside them is refused. `normalize: "within_color"` shows each group's share.
 
 Each row contains the source, chat, session number, agent, project, machine label,
 first and last event times, message count and `elapsed_minutes`. A gap greater
@@ -651,24 +646,18 @@ execution measurements from the originating agent.
 
 ### Show shares and rankings
 
-Use the prompting query above to make a donut chart. Each row represents one
-category, and its numeric value determines the share.
+Use the prompting query above to show each agent's share. Each row represents
+one category, and its numeric value determines the share.
 
 ```python
-prompts.chart(
-    kind="donut", x="agent", y="prompts", title="My recorded prompts by agent"
-).save("prompt-share.html")
-
-prompts.chart(
-    kind="bar", x="prompts", y="agent", orientation="horizontal",
-    tooltip=["agent", "prompts"],
-).save("agent-ranking.html")
+counts = prompts.to_pandas().set_index("agent")["prompts"]
+counts.plot.pie(title="My recorded prompts by agent")
+counts.plot.barh()
 ```
 
-`kind="pie"` produces a filled pie. Pie and donut values must be finite,
-nonnegative and have a positive total. Horizontal bars use a numeric x axis and
-a category or date y axis. HTML exports fit phone screens, with values available
-by hover or tap.
+The `pie` and `donut` chart hints draw the same shares; their values must be
+finite, nonnegative and have a positive total, one row per category. A
+horizontal `bar` hint uses a numeric x and a category or date y.
 
 ### Count prompts and automated messages
 
@@ -759,9 +748,7 @@ with insights.connect(scope=scope, exclude_subagents=True) as mash:
     """)
 
 tools.save_csv("tool-runtimes.csv")
-models.chart(kind="bar", x="messages", y="model", orientation="horizontal").save(
-    "model-usage.html"
-)
+models.to_pandas().plot.barh(x="model", y="messages")
 ```
 
 `model_id` identifies the recorded response model. `requested_model_id` preserves
