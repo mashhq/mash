@@ -1,4 +1,5 @@
 use super::{AppError, Identity, PgConnection, database, records};
+use mash_model::message_origin::MessageOrigin;
 
 #[derive(sqlx::FromRow)]
 struct Source {
@@ -7,6 +8,7 @@ struct Source {
     #[sqlx(try_from = "crate::history::value::Utf8")]
     content: String,
     role: String,
+    origin: String,
     #[sqlx(try_from = "crate::history::value::OptionalUtf8")]
     repository: Option<String>,
     #[sqlx(try_from = "crate::history::value::OptionalUtf8")]
@@ -64,7 +66,7 @@ pub(super) async fn verify(
             return Err(AppError::usage("private spans cannot support records"));
         }
         let id = resolve(connection, identity, citation).await?;
-        let source = sqlx::query_as::<_, Source>("SELECT m.id,m.chat_id,m.content,m.role,c.repository,c.project FROM mash.message_details m JOIN mash.chats c ON c.group_id=m.group_id AND c.node_id=m.node_id AND c.id=m.chat_id WHERE m.group_id=$1 AND m.node_id=$2 AND m.id=$3")
+        let source = sqlx::query_as::<_, Source>("SELECT m.id,m.chat_id,m.content,m.role,m.origin,c.repository,c.project FROM mash.message_details m JOIN mash.chats c ON c.group_id=m.group_id AND c.node_id=m.node_id AND c.id=m.chat_id WHERE m.group_id=$1 AND m.node_id=$2 AND m.id=$3")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&id).fetch_optional(&mut *connection).await.map_err(database)?
             .ok_or_else(|| records::conflict("cited message is missing"))?;
         let in_scope = match scope {
@@ -87,7 +89,12 @@ pub(super) async fn verify(
                 "citation no longer matches its source message",
             ));
         }
-        human |= source.role == "user" && citation.purpose == records::EvidenceUse::Endorsement;
+        // Only words the person typed endorse. Hook output, task reports,
+        // other sessions and programs also sit on the user side of a chat;
+        // they can support a record as context but never establish it.
+        human |= source.role == "user"
+            && source.origin == MessageOrigin::Person.as_str()
+            && citation.purpose == records::EvidenceUse::Endorsement;
         sources.push(records::Evidence {
             chat_id: source.chat_id,
             message_id: source.id,
@@ -99,7 +106,7 @@ pub(super) async fn verify(
     }
     if endorsement && !human {
         return Err(AppError::usage(
-            "established decisions, preferences and notes require a user endorsement citation; uncertain interpretations must remain candidates",
+            "established decisions, preferences and notes require an endorsement citation quoting the person's own message, not hook, task, program or another agent's text; uncertain interpretations must remain candidates",
         ));
     }
     Ok(sources)
@@ -131,7 +138,7 @@ async fn resolve(
         .first()
         .ok_or_else(|| records::conflict("cited session has not been indexed"))?;
     let role = (citation.purpose == records::EvidenceUse::Endorsement).then_some("user");
-    sqlx::query_scalar("SELECT id FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND position($4 IN CASE WHEN $5::text IS NULL THEN content ELSE projection END)>0 AND ($5::text IS NULL OR role=$5) ORDER BY ordinal DESC LIMIT 1")
+    sqlx::query_scalar("SELECT id FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND position($4 IN CASE WHEN $5::text IS NULL THEN content ELSE projection END)>0 AND ($5::text IS NULL OR role=$5) ORDER BY ($5::text IS NOT NULL AND origin='person') DESC,ordinal DESC LIMIT 1")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat).bind(citation.quote.as_bytes()).bind(role)
         .fetch_optional(connection).await.map_err(database)?
         .ok_or_else(||records::conflict("quote was not found in that session; copy the exact words from a message"))

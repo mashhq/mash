@@ -95,6 +95,46 @@ pub fn private_text(value: &mut String) {
     }
 }
 
+/// Whether the credential detector behind masking finds anything in `text`.
+pub fn credentials(text: &str) -> bool {
+    !detection::ranges(text).is_empty()
+}
+
+/// Chat-template markers that would let stored text pose as another turn or a
+/// system prompt when an agent reads it back. A short fixed list, matched
+/// without regard to ASCII case.
+const CONTROL_TOKENS: &[&str] = &[
+    "<|im_start|>",
+    "<|im_end|>",
+    "<|endoftext|>",
+    "[INST]",
+    "[/INST]",
+    "</s>",
+    "<system>",
+    "</system>",
+];
+
+/// Transcript speaker labels, which count only at the start of a line.
+const CONTROL_SPEAKERS: &[&str] = &["Human:", "Assistant:"];
+
+/// The first model-control token `text` contains, if any.
+pub fn control_token(text: &str) -> Option<&'static str> {
+    let folded = text.to_ascii_lowercase();
+    CONTROL_TOKENS
+        .iter()
+        .copied()
+        .find(|token| folded.contains(&token.to_ascii_lowercase()))
+        .or_else(|| {
+            text.lines().find_map(|line| {
+                let line = line.trim_start_matches([' ', '\t', '\r']);
+                CONTROL_SPEAKERS
+                    .iter()
+                    .copied()
+                    .find(|speaker| line.starts_with(speaker))
+            })
+        })
+}
+
 pub fn attachments(records: &mut [crate::attachments::Metadata]) {
     for record in records {
         record.name = text(&record.name);

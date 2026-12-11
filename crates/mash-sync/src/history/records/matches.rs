@@ -11,6 +11,7 @@ impl HistoryStore {
     ) -> Result<Response, AppError> {
         super::validate_scope(&request.scope)?;
         request.body.validate()?;
+        request.body.check_text()?;
         let mut transaction = self.pool.begin().await.map_err(database)?;
         sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             .execute(&mut *transaction)

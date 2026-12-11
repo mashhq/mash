@@ -9,6 +9,7 @@ use records::{Body, Change, Expected, Mutation, Receipt, Scope};
 
 mod authorship;
 mod capture;
+mod origin;
 mod pagination;
 
 async fn fixture() -> (HistoryStore, Identity) {

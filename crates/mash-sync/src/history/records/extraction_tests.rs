@@ -78,9 +78,31 @@ async fn postgres_records_capture_extraction_matches_and_recall_use_current_hist
         scope: task.scope.clone(),
         chat_id: task.chat_id,
         source_fingerprint: task.source_fingerprint,
-        records: vec![draft.clone()],
+        records: vec![draft],
     };
-    let mut invalid = draft;
+    // Record text may not carry a credential, so nothing is saved and the
+    // chat stays due; the same draft without the value is accepted below.
+    let refused = store
+        .extract_records(&identity, &request)
+        .await
+        .unwrap_err();
+    assert!(refused.error.message.contains("credentials"));
+    assert!(
+        store
+            .record_matches(
+                &identity,
+                &records::matches::Request {
+                    scope: task.scope.clone(),
+                    body: candidate.clone(),
+                },
+                crate::redaction::Policy::ON,
+            )
+            .await
+            .is_err()
+    );
+    candidate.statement = "Token is configured in Infisical".into();
+    request.records[0].body.clone_from(&candidate);
+    let mut invalid = request.records[0].clone();
     invalid.evidence[0].message_id = "missing".into();
     request.records.push(invalid);
     assert!(store.extract_records(&identity, &request).await.is_err());
@@ -137,7 +159,6 @@ async fn postgres_records_capture_extraction_matches_and_recall_use_current_hist
         .unwrap();
     assert_eq!(matches.suggestions.len(), 1);
     assert!(matches.suggestions[0].exact);
-    assert!(!matches.suggestions[0].statement.contains("ghp_K9n"));
     let mut recall = records::recall::Request {
         scope: task.scope,
         query: None,
@@ -156,7 +177,6 @@ async fn postgres_records_capture_extraction_matches_and_recall_use_current_hist
         remembered.records[0].status,
         records::recall::Status::Candidate
     );
-    assert!(!remembered.records[0].body.statement.contains("ghp_K9n"));
     let mut changed = message("first", 0, Role::User);
     changed.content = "changed source".into();
     changed.projection.clone_from(&changed.content);

@@ -55,7 +55,19 @@ Evidence carries chat/message identity, exact quote and content fingerprint.
 Short approvals cite both the proposal and the approval. Matching a quote proves
 its presence, not semantic endorsement. User-role messages can contain injected
 agent reports; agents must distinguish these and uncertain interpretations remain
-candidates. Decisions/preferences presented as established need human support.
+candidates. Decisions/preferences presented as established need human support:
+an endorsement counts only from a `user` message whose ingested `origin` is
+`person`. A harness, notification, agent, program or schedule message may be
+cited as context but cannot establish a record (`evidence.rs`); a session
+endorsement citation prefers the person's message when both hold the quote.
+Rows written before schema 24 default to `person` until reindexed, so stored
+records keep their state.
+
+Writes (`changes.rs`, `find_record_matches`) refuse record text that the output
+credential detector (`redaction::credentials`) or the fixed model-control token
+list (`redaction::control_token`) matches, in the statement, rationale,
+`recorded_by` and detail lists. Quotes are exempt: they must equal history and
+are masked on output. Archive import restores earlier bodies without this check.
 
 A citation names a retained message, or a session plus a quote. A session
 citation resolves inside the mutation transaction to the latest retained

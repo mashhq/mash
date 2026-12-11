@@ -244,6 +244,8 @@ history.
 <li>A note is anything else the person asks you to keep, such as where something runs; save one only on their request.</li>
 <li>Cite evidence by message_id, or your own session by session_id with an exact quote, which Mash ingests before validating the citation.</li>
 <li>An established record needs a citation of the user endorsing it, and a note is always established, and that is your reading, not proof of approval; keep unclear interpretations as candidates.</li>
+<li>Endorsements must quote the person's own message, not hook, task, program or another agent's text on their side.</li>
+<li>Record text with credentials or chat-template tokens is refused.</li>
 <li>Revise to correct, supersede when the choice changed.</li>
 <li>Pass operation_id so a retry is safe, and the expected revision when editing.</li>
 <li>Link marks two established, current records in one scope as supports or contradicts.</li>

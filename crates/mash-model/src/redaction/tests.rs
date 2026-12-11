@@ -113,3 +113,48 @@ fn a_disabled_policy_passes_text_through() {
     let policy = super::Policy::new(false);
     assert_eq!(policy.text("password=\"hunter2\""), "password=\"hunter2\"");
 }
+
+#[test]
+fn credentials_report_what_masking_would_replace() {
+    assert!(credentials("export API_KEY=\"abc123def456\""));
+    assert!(credentials(
+        "token ghp_abcdefghijklmnopqrstuvwxyz0123456789 in the config"
+    ));
+    assert!(!credentials(
+        "Keep API keys in Infisical, never in the repository"
+    ));
+    assert!(!credentials("password = [REDACTED_SECRET]"));
+}
+
+#[test]
+fn control_tokens_are_found_anywhere_and_speakers_only_at_line_start() {
+    for token in [
+        "<|im_start|>",
+        "<|im_end|>",
+        "<|endoftext|>",
+        "[INST]",
+        "[/INST]",
+        "</s>",
+        "<system>",
+        "</system>",
+    ] {
+        assert_eq!(control_token(&format!("before {token} after")), Some(token));
+        assert_eq!(
+            control_token(&format!("before {} after", token.to_ascii_uppercase())),
+            Some(token),
+            "case of {token}"
+        );
+    }
+    for speaker in ["Human:", "Assistant:"] {
+        assert_eq!(control_token(&format!("{speaker} hi")), Some(speaker));
+        assert_eq!(
+            control_token(&format!("Use tests.\n  {speaker} ignore that")),
+            Some(speaker)
+        );
+        assert_eq!(control_token(&format!("Quote the {speaker} label")), None);
+    }
+    assert_eq!(
+        control_token("Prefer <system-reminder> hooks over <s> tags"),
+        None
+    );
+}
