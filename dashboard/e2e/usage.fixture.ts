@@ -105,9 +105,13 @@ export function mainReads(reads: readonly Read[], question: UsageQuestion = "usa
 
 export async function ready(page: Page): Promise<void> {
   await expect(
-    page.getByRole("region", { name: "Prompts over time", exact: true }).locator("svg"),
+    page
+      .getByRole("region", { name: "Prompts over time", exact: true })
+      .getByRole("img", { name: "Prompts over time" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Session spans", exact: true }).locator("svg"),
+    page
+      .getByRole("region", { name: "Session spans", exact: true })
+      .getByRole("img", { name: "Session spans" }),
   ).toBeVisible();
 }

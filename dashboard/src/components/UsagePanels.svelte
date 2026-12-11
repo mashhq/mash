@@ -1,8 +1,11 @@
 <script lang="ts">
+import { nativeKind } from "../lib/chartView";
 import type { InsightFilters } from "../lib/insightQueries";
 import type { InsightResult } from "../lib/insights";
 import { questionChart, type UsageChart, usageCharts } from "../lib/usageCharts";
 import type { UsageQuestion } from "../lib/usageQueries";
+import { dayRange } from "../lib/usageState";
+import ChartView from "./ChartView.svelte";
 import InsightChart from "./InsightChart.svelte";
 
 let {
@@ -29,11 +32,19 @@ function select(chart: UsageChart, row: number): void {
 }
 </script>
 
+{#snippet draw(chart: UsageChart, height: number, legend: boolean, brush = false)}
+  {#if nativeKind(chart.kind)}
+    <ChartView kind={chart.kind} title={chart.title} points={chart.points} {height} showLegend={legend} {...chart.view} onselect={(row) => select(chart, row)} {...brush ? { onbrush: (range: readonly [string, string] | null) => onbrush?.(range && dayRange(range)) } : {}} />
+  {:else}
+    <InsightChart title={chart.title} spec={chart.spec} points={chart.points} kind={chart.kind} {height} showLegend={legend} onselect={(row) => select(chart, row)} />
+  {/if}
+{/snippet}
+
 {#snippet panel(chart: UsageChart, height = 240, legend = true)}
   <section class="panel" aria-label={chart.title}>
     <header><h3>{chart.title}</h3>{#if chart.note}<p>{chart.note}</p>{/if}</header>
     {#if chart.points.length}
-      <InsightChart title={chart.title} spec={chart.spec} points={chart.points} kind={chart.kind} {height} showLegend={legend} onselect={(row) => select(chart, row)} />
+      {@render draw(chart, height, legend)}
     {:else}
       <p class="empty">No recorded measurements in this selection.</p>
     {/if}
@@ -55,7 +66,7 @@ function select(chart: UsageChart, row: number): void {
         </dl>
       </header>
       {#if usage.daily.points.length}
-        <InsightChart title={usage.daily.title} spec={usage.daily.spec} points={usage.daily.points} kind={usage.daily.kind} height={260} brushSignal="usage_range" onbrush={(range) => onbrush?.(range)} onselect={(row) => select(usage.daily, row)} />
+        {@render draw(usage.daily, 260, true, true)}
       {:else}
         <p class="empty">No prompts in this selection.</p>
       {/if}

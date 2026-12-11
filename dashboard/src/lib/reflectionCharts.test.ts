@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { insightFixture } from "../demo/insights";
 import { themeFixture } from "../demo/themes";
+import { heatmapGrid } from "./chartView";
 import { completeClusterCharts, mapChats } from "./clusterMap";
 import {
   activityPoints,
   activityQuery,
-  activitySpec,
   monthSources,
   monthThemes,
   topicMap,
@@ -53,9 +53,9 @@ describe("the month's weekday and hour heatmap", () => {
     expect(points.find((point) => point.series === "Tue" && point.label === "16")?.value).toBe(9);
     expect(points.at(-1)).toMatchObject({ series: "Sun", label: "23", value: 0 });
     expect(points.find((point) => point.series === "Sun" && point.label === "0")?.value).toBe(1);
-    const encoding = activitySpec(points)?.encoding as Record<string, { sort?: unknown }>;
-    expect(encoding.y?.sort).toBeNull();
-    expect(encoding.x?.sort).toBeNull();
+    const grid = heatmapGrid(points);
+    expect(grid.rows).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
+    expect(grid.columns).toEqual(Array.from({ length: 24 }, (_, hour) => String(hour)));
   });
 });
 

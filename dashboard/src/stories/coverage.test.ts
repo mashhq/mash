@@ -32,6 +32,7 @@ const blocks = [
   "KindIcon",
   "InsightActions",
   "InsightChart",
+  "ChartView",
   "UsagePanels",
   "InsightResult",
   "ThemeCard",

@@ -9,7 +9,6 @@ import type { ReflectionContext, ReflectionWriteup } from "./reflection";
 import type { Period } from "./reflectionPeriod";
 import { defaultThemeOptions, startingThemeQualification, withClusterBudget } from "./themeScope";
 import type { ThemeMember, ThemeOptions, ThemeResult, ThemeSummary } from "./themeTypes";
-import { pointSpec, type VegaChartSpec } from "./vegaChart";
 
 /** The machines a month's charts cover: the sources its reflection read, or all of them. */
 export type MonthSources = readonly { readonly id: string; readonly node: string }[] | null;
@@ -58,25 +57,8 @@ export function activityPoints(result: InsightResult): readonly ChartPoint[] {
   );
 }
 
-/** The Insights heatmap, with its weekdays kept in the week's order. */
-export function activitySpec(points: readonly ChartPoint[]): VegaChartSpec | null {
-  const spec = pointSpec(points, "heatmap");
-  const encoding = spec?.encoding as Record<string, object> | undefined;
-  if (!spec || !encoding) return spec;
-  return {
-    ...spec,
-    encoding: {
-      ...encoding,
-      x: {
-        ...encoding.x,
-        // Every third hour is named, which a phone's width has room for.
-        axis: { title: null, labelAngle: 0, values: ["0", "3", "6", "9", "12", "15", "18", "21"] },
-      },
-      y: { ...encoding.y, sort: null },
-      color: { ...encoding.color, legend: null },
-    },
-  };
-}
+/** Every third hour is named, which a phone's width has room for. */
+export const hourTicks = ["0", "3", "6", "9", "12", "15", "18", "21"];
 
 /** The Themes request for the month's map of related chats. */
 export function monthThemes(period: Period, sources: MonthSources): ThemeOptions {

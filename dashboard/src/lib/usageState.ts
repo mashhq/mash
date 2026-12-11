@@ -18,6 +18,14 @@ export function defaultUsageFilters(): InsightFilters {
 }
 
 /** A chart selection selects whole UTC days within the displayed period. */
+/** The days a chart's brush spans, from the start of the first into the last. */
+export function dayRange(range: readonly [string, string]): readonly [number, number] | null {
+  const [from, through] = range.map((day) => Date.parse(`${day}T00:00:00Z`));
+  return from !== undefined && through !== undefined && from <= through
+    ? [from, through + 1]
+    : null;
+}
+
 export function brushedDays(
   range: readonly [number, number],
   filters: InsightFilters,

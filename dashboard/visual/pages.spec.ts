@@ -64,7 +64,7 @@ const shots: readonly Shot[] = [
     // Each picture loads as it nears the screen; the map is pictured last.
     prepare: async (page) => {
       for (const [chart, drawn] of [
-        [".month-activity", ".month-activity .chart svg"],
+        [".month-activity", ".month-activity .plot svg"],
         [".month-map", ".month-map .stage[data-map-ready]"],
       ] as const) {
         await page.locator(chart).scrollIntoViewIfNeeded();
