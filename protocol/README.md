@@ -512,7 +512,10 @@ transaction boundary. The model's competing-successor bound applies to record
 revisions. Ordinary Rust tests cover additive relationships and duplicate reuse.
 Schema 28 stamps each new link with the mutation's time in the link's own
 insert, inside that transaction, and adds read-only analytical views over the
-committed rows, so it adds no modeled step or state.
+committed rows, so it adds no modeled step or state. Schema 29's full-text key
+is derived from a revision's own stored text and written by the statements that
+insert the revision and its evidence, inside the same transaction, so ranking
+reads committed rows and adds no modeled step or state either.
 
 `RecordsSplitReceipt` must violate `CompleteReceipt`, and
 `RecordsNoRevisionGuard` must violate `SingleSuccessor`. Actual PostgreSQL

@@ -133,7 +133,39 @@ Detail kept out of the user guide (`docs/records.md`):
 
 - Recall ranks established current records first, with bounded boosts for
   distinct confirmations and recent recording dates. It scans at most 256
-  recent records in the scope, as does `find_record_matches`.
+  records in the scope: the most recent ones without a query, as
+  `find_record_matches` does, and with a query the best ranked of those
+  holding any of its words, so an old record that answers the query is not
+  cut off by newer ones that do not.
+- Ranking is PostgreSQL's built-in full-text search over
+  `record_revisions.search_text` (schema 29, GIN index
+  `record_revisions_search`), never Qdrant: records are canonical rows, and
+  chat search still covers dialogue only. The key is a function of stored
+  masked display text alone (`records/search_text.rs`): `display_body`'s
+  statement at weight A, its rationale at B and the revision's
+  `display_quote`s (first 100,000 characters) at C, in the `simple`
+  configuration, which neither stems nor guesses a language, after ASCII
+  punctuation becomes spaces so a path or identifier is found by its parts.
+  A credential masked for display is therefore not matchable, whatever the
+  service's response masking is set to. Every insert of a revision or of
+  evidence renews the key in the same transaction; schema 29's migration
+  filled earlier rows with the same expression, and a test compares the two.
+  A forgotten record's revisions are deleted, and the key with them.
+- A query is its runs of letters and digits, at most sixteen, each once. A
+  word of four characters or more is a prefix term (`deploy:*`), which stands
+  in for stemming. Recall matches any word and the ranked list every word.
+  The score is `ts_rank_cd(…, 32)` raised by at most a tenth for a recent
+  revision in recall's 7, 30 and 90 day steps; recall reports it in
+  thousandths plus the confirmation boost. `matched` on a recall item or a
+  ranked list record names the fields holding any of the words, read per
+  weight with `ts_filter`.
+- `list_records` with `ranked: true` and a `query` orders in-force
+  established records first, then by score; conflicted and stale records
+  keep their place and are labelled by the reader. Without `ranked` a query
+  remains the exact phrase in the statement, newest first, which the CLI and
+  Raycast rely on. `chats` (at most 50) lists records citing any of the
+  named chats in any retained revision, as `chat` does for one; the dashboard
+  uses it once per page of search results for "Saved as".
 - Recall reads every machine in the group for repository and personal scopes
   (`machines: group`, the default, which older clients get by sending nothing)
   and only the caller's machine for local-project and chat scopes, or with

@@ -717,6 +717,12 @@ before. The only stored change is the nullable `record_links.linked_at`. Every
 record write bumps the node's `record_revision`, so saved reports over these
 views are invalidated by the existing provenance.
 
+Schema 29 adds `record_revisions.search_text`, a `tsvector` with a GIN index,
+for ranking memory records ([records](records.md#read-limits-and-paging)). It
+uses only PostgreSQL's built-in text search, so the database stays stock. The
+migration fills the column for existing revisions in one statement, because
+records number hundreds to a few thousand; no view exposes it.
+
 A subsequent SDK checkpoint ran all nine catalogue queries over week, month and
 full-history scopes twice, through the real HTTP service. All 54 requests matched
 the preceding schema-17 answers, column types, source revisions, scope, coverage,
