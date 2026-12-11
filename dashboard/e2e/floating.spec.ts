@@ -81,6 +81,10 @@ async function midChat(page: Page, width: number, height: number) {
   const chat = await longChat(page);
   await page.goto("/#/chat/long");
   await expect(page.locator("#message-m29")).toBeInViewport();
+  // A phone shows each message's buttons, and the circle tucks while it
+  // rests over one (the last tests); these tests are about scrolling, so
+  // nothing pressable is left where the circle rests.
+  await page.addStyleTag({ content: ".cp-buttons, .more { visibility: hidden; }" });
   // A jump this far is the page moving itself, so the controls stay.
   await page.evaluate(() => window.scrollTo({ top: 300, behavior: "instant" }));
   await expect(page.locator("#mashy-fab")).toHaveCSS("opacity", "1");
@@ -171,4 +175,48 @@ test("with reduced motion the circle fades where it is", async ({ page }) => {
   expect((await scrollBy(page, 120)).fab).toBe("none");
   await expect(page.locator("#mashy-fab")).toHaveCSS("opacity", "0");
   await expect(page.locator("#mashy-fab")).toHaveCSS("translate", "0px");
+});
+
+/** Draws a small button where the circle rests, as a page might. */
+async function buttonUnderCircle(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const button = document.createElement("button");
+    button.id = "under";
+    button.textContent = "Copy";
+    Object.assign(button.style, {
+      position: "fixed",
+      right: "0",
+      bottom: "0",
+      width: "100px",
+      height: "90px",
+    });
+    document.body.append(button);
+    window.dispatchEvent(new Event("resize"));
+  });
+}
+
+test("on a phone the circle tucks while it rests over a control, and only then", async ({
+  page,
+}) => {
+  await midChat(page, PHONE, 844);
+  const fab = page.locator("#mashy-fab");
+  await buttonUnderCircle(page);
+  await expect(fab).toHaveCSS("pointer-events", "none");
+  await page.locator("#under").click();
+  // Moved away, the control leaves the circle's place and the circle returns.
+  await page.evaluate(() => {
+    const button = document.getElementById("under");
+    if (button) button.style.bottom = "400px";
+    window.dispatchEvent(new Event("resize"));
+  });
+  await expect(fab).toHaveCSS("pointer-events", "auto");
+  await expect(fab).toHaveCSS("opacity", "1");
+});
+
+test("on a wide screen the circle stays where it is over a control", async ({ page }) => {
+  await midChat(page, 1440, 900);
+  await buttonUnderCircle(page);
+  await page.waitForTimeout(300);
+  await expect(page.locator("#mashy-fab")).toHaveCSS("pointer-events", "auto");
+  await expect(page.locator("#mashy-fab")).toHaveCSS("opacity", "1");
 });
