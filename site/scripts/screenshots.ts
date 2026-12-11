@@ -45,7 +45,7 @@ const shots: readonly Shot[] = [
   {
     name: "search",
     route: "#/search?q=checkout",
-    height: 520,
+    height: 680,
     withoutRail: true,
     prepare: (page) => removeText(page, "Demo search matches"),
   },
