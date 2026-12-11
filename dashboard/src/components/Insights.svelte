@@ -5,6 +5,7 @@ import ChartBarIcon from "phosphor-svelte/lib/ChartBarIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
 import * as Dialog from "$lib/components/ui/dialog";
+import { specFromSettings } from "../lib/chartView";
 import type { InstructionEvidence } from "../lib/insightActions";
 import type { ChartSettings } from "../lib/insightChart";
 import {
@@ -150,13 +151,7 @@ function save(settings: ChartSettings): void {
     sql: displayed.provenance.sql,
     ...(displayed.provenance.scope === undefined ? {} : { selection: displayed.provenance.scope }),
     parameters: displayed.provenance.parameters,
-    chart: settings.chart ?? {
-      type: settings.kind,
-      x: settings.x,
-      y: settings.y,
-      color: settings.series || null,
-      title: displayed.visualization?.title ?? "My analysis",
-    },
+    chart: specFromSettings(settings, displayed.visualization?.title ?? "My analysis"),
   };
 }
 function showEvidence(row: number): void {

@@ -30,7 +30,9 @@ test("builder results from a different revision cannot supply supporting charts 
   });
   await page.goto("/#/insights?tab=usage");
   await expect(
-    page.getByRole("region", { name: "Prompts over time", exact: true }).locator("svg"),
+    page
+      .getByRole("region", { name: "Prompts over time", exact: true })
+      .getByRole("img", { name: "Prompts over time" }),
   ).toBeVisible();
   await expect(
     page.getByText(
@@ -39,7 +41,9 @@ test("builder results from a different revision cannot supply supporting charts 
     ),
   ).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Session spans", exact: true }).locator("svg"),
+    page
+      .getByRole("region", { name: "Session spans", exact: true })
+      .getByRole("img", { name: "Session spans" }),
   ).toHaveCount(0);
   const evidenceRead = page.waitForResponse(
     (response) =>

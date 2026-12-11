@@ -124,7 +124,9 @@ async function fixture(page: Page, vegaSix = false): Promise<void> {
               : rows,
           truncated: false,
           warnings: [],
-          visualization: request.chart ?? null,
+          // Vega-Lite still draws plain bars; stacked bars are the dashboard's own.
+          visualization:
+            vegaSix && request.chart ? { ...request.chart, type: "bar" } : (request.chart ?? null),
           vega_lite:
             vegaSix && !evidence && !repeated
               ? {

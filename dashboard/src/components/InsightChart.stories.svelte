@@ -52,11 +52,9 @@ async function selectBin({ canvasElement }: { canvasElement: HTMLElement }) {
 <Story name="Histogram selected values" args={{ kind: "histogram", spec: distributionResults.histogram.vega_lite ?? null, title: "Recorded chat spans" }} play={selectBin} />
 <Story name="Histogram phone" args={{ kind: "histogram", spec: distributionResults.histogram.vega_lite ?? null, title: "Recorded chat spans" }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Horizontal bars" args={{ kind: "bar", spec: distributionResults.horizontal.vega_lite ?? null, title: "Prompting by agent and machine" }} />
-<Story name="Stacked activity" args={{ kind: "stacked_bar" }} />
 <Story name="Grouped bars" args={{ kind: "bar" }} />
 <Story name="Line" args={{ kind: "line" }} />
 <Story name="Scatter" args={{ kind: "scatter" }} />
-<Story name="Heatmap" args={{ kind: "heatmap" }} />
 <Story name="Empty" args={{ points: [] }} />
 <Story name="Evidence interaction" args={{ onselect: () => {} }} />
 <Story name="Word cloud" args={{ kind: "wordcloud", spec: cloud, title: "Testing themes", accentIndex: 2 }} />

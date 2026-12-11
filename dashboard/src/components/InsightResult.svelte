@@ -3,8 +3,10 @@ import DownloadSimpleIcon from "phosphor-svelte/lib/DownloadSimpleIcon";
 import Icon from "$lib/components/Icon.svelte";
 import * as Select from "$lib/components/ui/select";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
+import { axisTitles, nativeKind, settingsFromSpec } from "../lib/chartView";
 import { type ChartKind, type ChartSettings, chartPoints, csv } from "../lib/insightChart";
 import type { InsightResult } from "../lib/insights";
+import ChartView from "./ChartView.svelte";
 import InsightChart from "./InsightChart.svelte";
 import InsightTable from "./InsightTable.svelte";
 
@@ -29,21 +31,17 @@ let downloadError = $state("");
 let chartHost = $state<HTMLDivElement>();
 const columns = $derived(result.columns.map((column) => column.name));
 const choices = $derived([...new Set(columns)]);
-const sharedSpec = $derived(
-  result.visualization?.type === kind &&
-    result.visualization.x === x &&
-    (result.visualization.y ?? "") === y &&
-    (result.visualization.color ?? "") === series
-    ? (result.vega ?? result.vega_lite)
-    : null,
-);
-const settings = $derived({
-  kind,
-  x,
-  y,
-  series,
-  ...(sharedSpec && result.visualization ? { chart: result.visualization } : {}),
+// The result's own chart hint while the settings still describe it.
+const hint = $derived.by(() => {
+  const chart = result.visualization;
+  if (!chart) return null;
+  const own = settingsFromSpec(chart, result.columns, result.rows);
+  return own.kind === kind && own.x === x && own.y === y && own.series === series ? chart : null;
 });
+const sharedSpec = $derived(
+  hint && !nativeKind(kind) ? (result.vega ?? result.vega_lite ?? null) : null,
+);
+const settings = $derived({ kind, x, y, series, ...(hint ? { chart: hint } : {}) });
 const points = $derived(chartPoints(columns, result.rows, settings));
 const partial = $derived(
   result.provenance.sources.some((source) => source.coverage !== "complete"),
@@ -52,16 +50,7 @@ $effect(() => {
   if (seen === result) return;
   seen = result;
   const chart = result.visualization;
-  kind = chart?.type ?? "bar";
-  x = chart?.x ?? columns[0] ?? "";
-  y =
-    chart?.type === "histogram"
-      ? ""
-      : (chart?.y ??
-        result.columns.find((_, index) => result.rows.some((row) => typeof row[index] === "number"))
-          ?.name ??
-        "");
-  series = chart?.color ?? "";
+  ({ kind, x, y, series } = settingsFromSpec(chart, result.columns, result.rows));
   view = chart ? "chart" : "table";
 });
 
@@ -97,8 +86,9 @@ function svgBlob(): Blob {
   plot.setAttribute("transform", "translate(0 32)");
   plot.append(...Array.from(svg.childNodes));
   svg.append(plot);
-  const width = original.viewBox.baseVal.width;
-  const height = original.viewBox.baseVal.height;
+  // Vega sets a view box; LayerChart draws at the element's own size.
+  const width = original.viewBox.baseVal.width || original.clientWidth;
+  const height = original.viewBox.baseVal.height || original.clientHeight;
   const textColor = getComputedStyle(document.documentElement).getPropertyValue("--text-body");
   const font = getComputedStyle(original).fontFamily;
   function caption(value: string, x: number, y: number): void {
@@ -114,7 +104,7 @@ function svgBlob(): Blob {
   caption(result.visualization?.title ?? "Analysis results", 16, 20);
   let legendX = 16;
   let legendY = height + 54;
-  const legend = chartHost?.querySelectorAll("figcaption span") ?? [];
+  const legend = chartHost?.querySelectorAll(".legend span") ?? [];
   for (const entry of legend) {
     const label = entry.textContent ?? "";
     const labelWidth = label.length * 7 + 34;
@@ -213,7 +203,13 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
       <label>Split by<Select.Root type="single" bind:value={series}><Select.Trigger aria-label="Chart series">{series || "None"}</Select.Trigger><Select.Content><Select.Item value="" label="None" />{#each choices as column (column)}<Select.Item value={column} label={column} />{/each}</Select.Content></Select.Root></label>
     </div></details>
     {/if}
-    <div bind:this={chartHost}><InsightChart {points} {kind} {showLegend} spec={sharedSpec ?? null} title={result.visualization?.title ?? "Analysis results"} {...onevidence ? { onselect: onevidence } : {}} /></div>
+    <div bind:this={chartHost}>
+      {#if nativeKind(kind)}
+        <ChartView {points} {kind} {showLegend} title={result.visualization?.title ?? "Analysis results"} horizontal={hint?.orientation === "horizontal"} valueTitle={axisTitles(hint).value} categoryTitle={axisTitles(hint).category} {...hint?.color_domain ? { seriesOrder: hint.color_domain } : {}} {...onevidence ? { onselect: onevidence } : {}} />
+      {:else}
+        <InsightChart {points} {kind} {showLegend} spec={sharedSpec} title={result.visualization?.title ?? "Analysis results"} {...onevidence ? { onselect: onevidence } : {}} />
+      {/if}
+    </div>
   {:else if view === "table"}<InsightTable {result} {...onevidence ? { onselect: onevidence } : {}} />
   {:else if view === "query"}<pre>{result.provenance.sql}</pre><h3>Bound parameters</h3><pre>{JSON.stringify(result.provenance.parameters, null, 2)}</pre>
   {:else}

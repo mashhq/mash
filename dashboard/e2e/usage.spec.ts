@@ -144,7 +144,7 @@ test("all six questions preserve selected filters and draw their recorded measur
   for (const [label, id, title] of views) {
     await question(page, label);
     await expect(
-      page.getByRole("region", { name: title, exact: true }).locator("svg"),
+      page.getByRole("region", { name: title, exact: true }).getByRole("img", { name: title }),
     ).toBeVisible();
     expect(mainReads(reads, id).at(-1)?.request.selection).toEqual(selection);
   }
@@ -159,7 +159,9 @@ test("a brush submits once at gesture completion and keeps keyboard date selecti
   await ready(page);
   const count = mainReads(reads).length;
   const chart = page.getByRole("region", { name: "Prompts over time", exact: true });
-  const bounds = await chart.locator("svg").boundingBox();
+  // LayerChart attaches the brush just after it draws the bars.
+  await expect(chart.locator(".lc-brush-context")).toBeAttached();
+  const bounds = await chart.getByRole("img", { name: "Prompts over time" }).boundingBox();
   if (!bounds) throw new Error("The daily chart must have a rendered bounding box.");
   const y = bounds.y + bounds.height * 0.4;
   await page.mouse.move(bounds.x + bounds.width * 0.3, y);
@@ -178,6 +180,8 @@ test("a brush submits once at gesture completion and keeps keyboard date selecti
   await expect(page.getByLabel("Current usage filters")).toContainText(`${date} – ${date}`);
   await expect.poll(() => mainReads(reads).length).toBe(count + 2);
   await assertTotals(page, reads);
+  // The selection also rereads session spans; let that read finish.
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("missing models, durations and coverage stay explicit", async ({ page }) => {
@@ -193,7 +197,9 @@ test("missing models, durations and coverage stay explicit", async ({ page }) =>
   await question(page, "Models");
   await expect(page.getByText("7 messages have no recorded model.", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Assistant messages by model", exact: true }).locator("svg"),
+    page
+      .getByRole("region", { name: "Assistant messages by model", exact: true })
+      .getByRole("img", { name: "Assistant messages by model" }),
   ).toContainText("Unknown model");
   await question(page, "Turn duration");
   const turns = page.getByRole("region", { name: "Recorded turn spans", exact: true });
@@ -219,7 +225,9 @@ test("a brush released outside the chart commits the completed selection once", 
   await ready(page);
   const count = mainReads(reads).length;
   const chart = page.getByRole("region", { name: "Prompts over time", exact: true });
-  const bounds = await chart.locator("svg").boundingBox();
+  // LayerChart attaches the brush just after it draws the bars.
+  await expect(chart.locator(".lc-brush-context")).toBeAttached();
+  const bounds = await chart.getByRole("img", { name: "Prompts over time" }).boundingBox();
   if (!bounds) throw new Error("The daily chart must have a rendered bounding box.");
   await page.mouse.move(bounds.x + bounds.width * 0.3, bounds.y + bounds.height * 0.4);
   await page.mouse.down();
@@ -284,7 +292,9 @@ test("cancelled and superseded responses cannot restore stale charts", async ({ 
   await superseded.started;
   await question(page, "Sessions");
   await expect(
-    page.getByRole("region", { name: "Session spans", exact: true }).locator("svg"),
+    page
+      .getByRole("region", { name: "Session spans", exact: true })
+      .getByRole("img", { name: "Session spans" }),
   ).toBeVisible();
   superseded.release();
   await expect(page.getByRole("region", { name: "Recorded turn spans", exact: true })).toHaveCount(
@@ -292,7 +302,9 @@ test("cancelled and superseded responses cannot restore stale charts", async ({ 
   );
   await page.unrouteAll({ behavior: "wait" });
   await expect(
-    page.getByRole("region", { name: "Session spans", exact: true }).locator("svg"),
+    page
+      .getByRole("region", { name: "Session spans", exact: true })
+      .getByRole("img", { name: "Session spans" }),
   ).toBeVisible();
   await expect(page.getByRole("region", { name: "Recorded turn spans", exact: true })).toHaveCount(
     0,

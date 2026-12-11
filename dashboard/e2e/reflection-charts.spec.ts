@@ -93,7 +93,7 @@ test("the month shows its heatmap and map in their sections, for its period", as
   await expect(
     pattern.getByText("Prompts you typed, by weekday and hour, in UTC time"),
   ).toBeVisible();
-  await expect(pattern.locator(".chart svg")).toBeVisible();
+  await expect(pattern.getByRole("img", { name: "Prompts by weekday and hour" })).toBeVisible();
 
   const worked = page.getByRole("region", { name: "What you worked on" });
   await worked.locator(".month-map").scrollIntoViewIfNeeded();
@@ -170,7 +170,7 @@ test("a heatmap cell names its hour, and opens the chats prompted in it", async 
   await page.goto("/#/insights");
   const pattern = page.getByRole("region", { name: "A pattern in your time" });
   await pattern.scrollIntoViewIfNeeded();
-  const cell = pattern.locator('.chart svg path[aria-label^="label: 16; series: Tue;"]');
+  const cell = pattern.locator('rect[aria-label^="16, Tue, "]');
   await expect(cell).toBeAttached();
   await cell.hover({ force: true });
   const tip = pattern.getByRole("tooltip");

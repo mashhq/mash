@@ -16,11 +16,25 @@ interface PlotRow {
   readonly value: number;
   readonly filter: FilterPatch;
 }
+/** How the dashboard draws a native kind (lib/chartView.ts) for Usage. */
+interface UsageView {
+  readonly valueTitle: string;
+  readonly categoryTitle: string;
+  readonly horizontal: boolean;
+  readonly integer: boolean;
+  readonly seriesOrder: readonly string[];
+  readonly seriesLabel: (series: string) => string;
+  readonly categoryLabel: (label: string) => string;
+  /** Every category to show, in order, including those without values. */
+  readonly categories: readonly string[];
+}
 export interface UsageChart {
   readonly title: string;
   readonly note: string;
   readonly kind: ChartKind;
-  readonly spec: VegaChartSpec;
+  /** The Vega-Lite definition, for kinds the dashboard does not draw itself. */
+  readonly spec: VegaChartSpec | null;
+  readonly view: UsageView;
   readonly points: readonly ChartPoint[];
   readonly filters: readonly FilterPatch[];
   readonly unavailable: readonly string[];
@@ -64,15 +78,46 @@ function agentColor(values: readonly PlotRow[], showLegend = true) {
   };
 }
 
+const same = (text: string): string => text;
+const plain: UsageView = {
+  valueTitle: "",
+  categoryTitle: "",
+  horizontal: false,
+  integer: false,
+  seriesOrder: [],
+  seriesLabel: same,
+  categoryLabel: same,
+  categories: [],
+};
+/** Agents keep their colours: the known agents first, by name. */
+const agentColours = { seriesOrder: Object.keys(agents), seriesLabel: agentLabel };
+const DAY = 86_400_000;
+/** Every UTC day from the first to the last, so days without prompts keep their place. */
+function everyDay(labels: readonly string[]): readonly string[] {
+  const times = labels.map((label) => Date.parse(`${label}T00:00:00Z`)).filter(Number.isFinite);
+  if (!times.length) return [];
+  const [first, last] = [Math.min(...times), Math.max(...times)];
+  return Array.from({ length: Math.round((last - first) / DAY) + 1 }, (_, index) =>
+    new Date(first + index * DAY).toISOString().slice(0, 10),
+  );
+}
+const day = (label: string): string =>
+  new Date(`${label}T00:00:00Z`).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
 function chart(
   title: string,
   kind: ChartKind,
   values: readonly PlotRow[],
-  definition: ChartDefinition,
+  display: ChartDefinition | Partial<UsageView>,
   note = "",
   unavailable: readonly string[] = [],
 ): UsageChart {
   const points = values.map(({ label, series, value }, row) => ({ label, series, value, row }));
+  const vega = "mark" in display;
   return {
     title,
     note,
@@ -80,11 +125,14 @@ function chart(
     points,
     filters: values.map((value) => value.filter),
     unavailable,
-    spec: {
-      $schema: "https://vega.github.io/schema/vega-lite/v5.json",
-      data: { values: points },
-      ...definition,
-    },
+    view: vega ? plain : { ...plain, ...display },
+    spec: vega
+      ? {
+          $schema: "https://vega.github.io/schema/vega-lite/v5.json",
+          data: { values: points },
+          ...display,
+        }
+      : null,
   };
 }
 
@@ -186,51 +234,16 @@ export function usageCharts(result: InsightResult) {
     agents: new Set(values.map((row) => row.agent)).size,
     machines: new Set(values.map((row) => row.machine)).size,
     daily: chart("Prompts over time", "stacked_bar", daily, {
-      mark: { type: "bar", tooltip: true },
-      params: [{ name: "usage_range", select: { type: "interval", encodings: ["x"] } }],
-      encoding: {
-        x: {
-          field: "label",
-          type: "temporal",
-          timeUnit: "utcyearmonthdate",
-          title: null,
-          scale: { type: "utc" },
-          axis: { format: "%b %d", tickCount: 6, labelOverlap: "greedy" },
-        },
-        y: {
-          field: "value",
-          type: "quantitative",
-          title: "Prompts",
-          stack: "zero",
-          scale: { zero: true },
-          axis: { tickMinStep: 1, format: ",d" },
-        },
-        color: agentColor(daily),
-        tooltip: [
-          { field: "label", type: "temporal", title: "Day", format: "%Y-%m-%d" },
-          { field: "series", title: "Agent" },
-          { field: "value", type: "quantitative", title: "Prompts", format: "," },
-        ],
-      },
+      ...agentColours,
+      valueTitle: "Prompts",
+      integer: true,
+      categoryLabel: day,
+      categories: everyDay(daily.map((row) => row.label)),
     }),
     byAgent: chart("By agent", "bar", byAgent, horizontal("Prompts", byAgent, false)),
     byMachine: chart("Agents by machine", "heatmap", byMachine, {
-      mark: { type: "rect", tooltip: true, cornerRadius: 3 },
-      encoding: {
-        x: {
-          field: "label",
-          type: "nominal",
-          title: null,
-          axis: { labelAngle: -45, labelLimit: 100, labelPadding: 8 },
-        },
-        y: { field: "series", type: "nominal", title: null, axis: { labelLimit: 110 } },
-        color: { field: "value", type: "quantitative", title: "Prompts", scale: { zero: true } },
-        tooltip: [
-          { field: "label", title: "Machine" },
-          { field: "series", title: "Agent" },
-          { field: "value", type: "quantitative", title: "Prompts", format: "," },
-        ],
-      },
+      valueTitle: "Prompts",
+      integer: true,
     }),
   };
 }
@@ -268,7 +281,7 @@ function modelChart(values: readonly ResultRow[]): UsageChart {
     "Assistant messages by model",
     "stacked_bar",
     displayed,
-    horizontal("Messages", displayed),
+    { ...agentColours, valueTitle: "Messages", horizontal: true, integer: true },
     `${ranking}${unknown.toLocaleString()} messages have no recorded model.`,
   );
 }
@@ -312,32 +325,7 @@ function sessionChart(values: readonly ResultRow[]): UsageChart {
     "Session spans",
     "stacked_bar",
     points,
-    {
-      mark: { type: "bar", tooltip: true, cornerRadiusEnd: 2 },
-      encoding: {
-        x: {
-          field: "label",
-          type: "ordinal",
-          title: "Minutes",
-          sort: null,
-          axis: { labelAngle: -45, labelLimit: 70, labelPadding: 8, labelOverlap: false },
-        },
-        y: {
-          field: "value",
-          type: "quantitative",
-          title: "Sessions",
-          stack: "zero",
-          scale: { zero: true },
-          axis: { tickMinStep: 1, format: ",d" },
-        },
-        color: agentColor(points),
-        tooltip: [
-          { field: "label", title: "Minutes" },
-          { field: "series", title: "Agent" },
-          { field: "value", type: "quantitative", title: "Sessions", format: "," },
-        ],
-      },
-    },
+    { ...agentColours, valueTitle: "Sessions", categoryTitle: "Minutes", integer: true },
     "A gap over 30 minutes starts a new session. Spans run from the first to the last recorded event.",
   );
 }

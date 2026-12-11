@@ -1,19 +1,20 @@
 <script lang="ts">
 import { createQuery } from "@tanstack/svelte-query";
 import { untrack } from "svelte";
+import type { ChartPoint } from "../lib/insightChart";
 import { runInsight } from "../lib/insights";
 import { stableRead } from "../lib/queries";
 import {
   activityPoints,
   activityQuery,
-  activitySpec,
+  hourTicks,
   type MonthSources,
   weekdays,
 } from "../lib/reflectionCharts";
 import { type ChatsSheet, hourChats, hourChatsQuery, hourName } from "../lib/reflectionChats";
 import type { Period } from "../lib/reflectionPeriod";
 import { onSeen } from "../lib/seen";
-import InsightChart from "./InsightChart.svelte";
+import ChartView from "./ChartView.svelte";
 import QueryError from "./QueryError.svelte";
 import ReflectionChats from "./ReflectionChats.svelte";
 
@@ -57,13 +58,12 @@ const activity = createQuery(() => ({
 }));
 const points = $derived(activity.data ? activityPoints(activity.data) : []);
 const total = $derived(points.reduce((sum, point) => sum + point.value, 0));
-const spec = $derived(points.length ? activitySpec(points) : null);
 
 /** The weekday (Monday is 1), hour and prompts of the heatmap's mark. */
-function cellOf(datum: Readonly<Record<string, unknown>> | null): Cell | null {
-  const weekday = weekdays.indexOf(String(datum?.series)) + 1;
-  const hour = Number(datum?.label);
-  const prompts = Number(datum?.value);
+function cellOf(point: ChartPoint | null): Cell | null {
+  const weekday = weekdays.indexOf(String(point?.series)) + 1;
+  const hour = Number(point?.label);
+  const prompts = Number(point?.value);
   return weekday > 0 && Number.isInteger(hour) && Number.isFinite(prompts)
     ? { weekday, hour, prompts }
     : null;
@@ -104,8 +104,8 @@ const sheet = $derived<ChatsSheet | null>(
       }
     : null,
 );
-function pick(datum: Readonly<Record<string, unknown>>): void {
-  const cell = cellOf(datum);
+function pick(point: ChartPoint): void {
+  const cell = cellOf(point);
   if (!cell || cell.prompts === 0) return;
   hovered = null;
   picked = cell;
@@ -131,7 +131,7 @@ function pick(datum: Readonly<Record<string, unknown>>): void {
         }}
         onpointerleave={() => (hovered = null)}
       >
-        <InsightChart title="Prompts by weekday and hour" {spec} {points} kind="heatmap" height={190} showLegend={false} onhover={(datum) => (hovered = cellOf(datum))} onitem={pick} />
+        <ChartView title="Prompts by weekday and hour" {points} kind="heatmap" height={190} showLegend={false} ticks={hourTicks} tooltip={false} onhover={(point) => (hovered = cellOf(point))} onitem={pick} />
         {#if hovered}
           <p class="tip" role="tooltip" bind:clientWidth={tipWidth} style:left="{tipLeft}px" style:top="{pointer.y}px">
             <b>{hourName(hovered.weekday, hovered.hour)} · {hovered.prompts === 0 ? "no prompts" : `${hovered.prompts} ${hovered.prompts === 1 ? "prompt" : "prompts"}`}</b>
@@ -152,7 +152,6 @@ function pick(datum: Readonly<Record<string, unknown>>): void {
   .empty { margin: 0; color: var(--text-faint); font-size: 12.5px; }
   .waiting { min-height: 190px; border-radius: var(--radius-4); background: var(--surface-well); }
   .heat { position: relative; min-width: 0; }
-  .heat :global(path[role="graphics-symbol"]) { cursor: pointer; }
   .tip { position: absolute; z-index: 2; display: grid; gap: 2px; margin: 0; padding: 6px 9px; border-radius: var(--radius-4); background: var(--surface-raised); box-shadow: var(--shadow-float); color: var(--text-muted); font-size: 12px; line-height: 1.35; white-space: nowrap; pointer-events: none; transform: translate(-50%, calc(-100% - 12px)); }
   .tip b { color: var(--text-strong); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 </style>
