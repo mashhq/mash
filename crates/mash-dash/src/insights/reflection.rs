@@ -175,11 +175,16 @@ async fn show(
     };
     let writing = state.reflections.of(&period);
     match read(&state, period).await {
-        Ok(reflection) => Json(Page {
-            reflection,
-            writing,
-        })
-        .into_response(),
+        Ok(mut reflection) => {
+            // The page draws a topic icon on every item: where Mashy chose
+            // none, the nearest of the list by the installed model.
+            reflection::draw_icons(&state.paths, &mut reflection).await;
+            Json(Page {
+                reflection,
+                writing,
+            })
+            .into_response()
+        }
         Err(error) => crate::json_result(Err(error)),
     }
 }

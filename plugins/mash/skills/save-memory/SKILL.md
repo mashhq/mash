@@ -42,7 +42,12 @@ a discussion happened.
    - `evidence`: the person's exact words from this conversation as the
      quote, with purpose `endorsement`. The quote is checked against this
      session's transcript, so copy it exactly, typos included.
-   - review `established`, because the person asked for it directly.
+   - review `established`, because the person asked for it directly;
+   - `icon`: the one name from the tool's list of topic icons that best says
+     what the record is about (`rocket` for a deploy rule, `key` for sign-in,
+     `test-tube` for tests). It only helps the person scan their memory in
+     the dashboard: pick quickly, use a name exactly as listed, and leave it
+     out rather than ask.
 4. If the save fails, say so with the error. Retry once on `index-busy`.
    Never report something as saved that was not.
 

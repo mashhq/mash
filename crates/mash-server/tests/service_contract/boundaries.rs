@@ -65,6 +65,7 @@ async fn http_memory_preserves_nul_text_in_scope_body_evidence_and_receipts() {
         },
         effective_at: None,
         recorded_by: "memory\0test".into(),
+        icon: None,
     };
     let scope = records::Scope::Repository {
         identity: repository.into(),

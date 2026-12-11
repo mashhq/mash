@@ -26,6 +26,7 @@ async fn postgres_analytics_memories_require_all_current_evidence_even_outside_s
                 },
                 effective_at: None,
                 recorded_by: "fixture".into(),
+                icon: None,
             },
             evidence: [0, 1]
                 .into_iter()

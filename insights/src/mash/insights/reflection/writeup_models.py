@@ -48,6 +48,8 @@ class Generator(Record):
 class TopicWriteup(Record):
     name: str
     description: str
+    # One of ``icons.ICONS``, what the item is about; none is drawn by fallback.
+    icon: str | None = None
     chats: list[ChatRef]
     # Mash's count: the topic's chats as a fraction of the period's chats.
     # Any value a writer sends is replaced.
@@ -78,6 +80,8 @@ class Quote(MessageRef):
 class Observation(Record):
     title: str
     detail: str
+    # One of ``icons.ICONS``, what the item is about; none is drawn by fallback.
+    icon: str | None = None
     evidence: list[Quote]
 
 
@@ -113,6 +117,8 @@ Action = Annotated[
 class Fix(Record):
     title: str
     detail: str
+    # One of ``icons.ICONS``, what the item is about; none is drawn by fallback.
+    icon: str | None = None
     actions: list[Action] = Field(default_factory=list)
 
 
@@ -121,6 +127,8 @@ class Friction(Record):
 
     title: str
     detail: str
+    # One of ``icons.ICONS``, what the item is about; none is drawn by fallback.
+    icon: str | None = None
     evidence: list[Quote]
     fix: Fix
 
@@ -146,6 +154,8 @@ class Automation(Record):
     based_on: RepeatSource
     # The writer's paraphrase of what is asked.
     instruction: str
+    # One of ``icons.ICONS``, what the item is about; none is drawn by fallback.
+    icon: str | None = None
     # Mash's counts from the repeat it rests on; a writer's values are replaced.
     times: int = 0
     chats: int = 0
@@ -156,6 +166,8 @@ class Automation(Record):
 class Question(Record):
     text: str
     prompt: str
+    # One of ``icons.ICONS``, what the item is about; none is drawn by fallback.
+    icon: str | None = None
 
 
 class ReflectionWriteup(Record):
@@ -175,6 +187,7 @@ class ReflectionWriteup(Record):
     automations: list[Automation]
     questions: list[Question]
     time_pattern: str | None = None
+    time_pattern_icon: str | None = None
 
 
 # The service's fingerprint of a period's history: opaque, bounded text.

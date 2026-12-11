@@ -24,6 +24,8 @@ pub(super) type Tagging = Vec<Value>;
 pub(super) struct Proposed {
     based_on: RepeatSource,
     instruction: String,
+    #[serde(default)]
+    icon: Option<mash_app::records::TopicIcon>,
     evidence: Vec<Quote>,
     automation: AutomationDraft,
 }
@@ -145,6 +147,7 @@ pub(super) fn automations(
         counted.push(Automation {
             based_on: item.based_on,
             instruction: item.instruction,
+            icon: item.icon,
             times,
             chats,
             evidence: item.evidence,

@@ -100,6 +100,7 @@ pub(super) fn note(statement: &str, state: NoteState) -> Body {
         details: Details::Note { state },
         effective_at: None,
         recorded_by: "Some Agent v2".into(),
+        icon: None,
     }
 }
 

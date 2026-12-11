@@ -18,6 +18,7 @@ pub mod transfer;
 pub use details::{DecidedBy, DecisionState, Details, NoteState, PreferenceState};
 pub use field::Field;
 pub use listing::{Cursor, Get, List, Page};
+pub use mash_model::topic_icon::TopicIcon;
 pub use reads::Reads;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -72,6 +73,9 @@ pub struct Body {
     /// Who is recording, such as the agent's name; in `body`, not in `details`.
     /// Attribution supplied by the caller, not authenticated human identity.
     pub recorded_by: String,
+    /// What it is about, from the fixed list of topic icons; optional.
+    #[serde(default, skip_serializing_if = "TopicIcon::unset")]
+    pub icon: Option<TopicIcon>,
 }
 
 impl Body {
@@ -82,6 +86,7 @@ impl Body {
     pub fn validate(&self) -> Result<(), AppError> {
         bounded_text(&self.statement, 4096, "statement")?;
         bounded_text(&self.recorded_by, 256, "recorded_by")?;
+        TopicIcon::check(self.icon, "icon")?;
         // Notes exist only because the person asked for one, so nothing
         // proposes them for review: a candidate note would be an agent's guess.
         if matches!(self.details, Details::Note { .. }) && self.review != Review::Established {
@@ -265,6 +270,11 @@ pub struct Record {
     /// How often it was read, when the request asked with `reads`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reads: Option<Reads>,
+    /// The topic icon to draw it with, where a reader draws one (the
+    /// dashboard): the one its saver chose, else the nearest of the list by
+    /// the installed embedding model. The service never fills it in.
+    #[serde(default, skip_serializing_if = "TopicIcon::unset")]
+    pub icon: Option<TopicIcon>,
 }
 
 impl Change {

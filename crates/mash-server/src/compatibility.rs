@@ -13,8 +13,11 @@ use std::collections::{BTreeSet, HashSet};
 
 /// Problems the service avoids by answering older clients differently: each
 /// names a field it leaves out for clients below the protocol that added it,
-/// reading their protocol from `window::Client`. None yet.
-const SENT_ONLY_TO_NEWER_CLIENTS: &[&str] = &[];
+/// reading their protocol from `window::Client`.
+const SENT_ONLY_TO_NEWER_CLIENTS: &[&str] = &[
+    // A record's topic icon, from protocol 2 (`window::fit_records`).
+    "POST /v1/record 200.revisions[items].body.icon: added where older clients refuse unknown fields",
+];
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Side {

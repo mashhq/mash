@@ -1,5 +1,6 @@
 //! Native memory operations share the service's canonical transaction boundary.
 use super::usage::{Asking, Read};
+use super::window::{Client, fit_records};
 use super::{ApiError, App, Identity, json, mutations};
 use axum::{
     Json,
@@ -99,6 +100,7 @@ pub(super) async fn recall(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
     asking: Asking,
+    client: Option<Extension<Client>>,
     input: Result<Json<records::recall::Request>, JsonRejection>,
 ) -> Result<Json<records::recall::Response>, ApiError> {
     let input = json(input)?;
@@ -135,7 +137,12 @@ pub(super) async fn recall(
             (super::reads::count(references.len()), references)
         },
     );
-    Ok(Json(answer?))
+    let mut answer = answer?;
+    fit_records(
+        client.as_deref(),
+        answer.records.iter_mut().map(|item| &mut item.body),
+    );
+    Ok(Json(answer))
 }
 
 /// The records that need the person. Not a read in the usage log: nobody
@@ -143,7 +150,15 @@ pub(super) async fn recall(
 pub(super) async fn queue(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
+    client: Option<Extension<Client>>,
     input: Result<Json<records::queue::Request>, JsonRejection>,
 ) -> Result<Json<records::queue::Response>, ApiError> {
-    Ok(Json(app.store.record_queue(&identity, json(input)?).await?))
+    let mut queue = app.store.record_queue(&identity, json(input)?).await?;
+    let entries = queue.items.iter_mut().flat_map(|item| &mut item.records);
+    let revisions = entries.flat_map(|entry| &mut entry.record.revisions);
+    fit_records(
+        client.as_deref(),
+        revisions.map(|revision| &mut revision.body),
+    );
+    Ok(Json(queue))
 }

@@ -1352,3 +1352,44 @@ async fn the_writing_status_says_how_writing_stands_without_reading_history() {
     let (status, _) = writing_status(&fixture.state, backwards).await;
     assert_eq!(status, axum::http::StatusCode::BAD_REQUEST);
 }
+
+#[test]
+fn a_draft_keeps_listed_icons_and_names_every_unlisted_one() {
+    let context = fixture_context();
+    let mut draft = draft();
+    draft["topics"][0]["icon"] = json!("rocket");
+    draft["frictions"][0]["fix"]["icon"] = json!("wrench");
+    draft["questions"][0]["icon"] = json!("question");
+    draft["time_pattern"] = json!("Most chats began after 22:00.");
+    draft["time_pattern_icon"] = json!("moon");
+    let read = super::reply::read(&draft.to_string()).unwrap();
+    let writeup = read
+        .into_writeup(&context, "model", "2026-12-01T00:00:00Z")
+        .unwrap();
+    let saved = serde_json::to_value(&writeup).unwrap();
+    assert_eq!(saved["topics"][0]["icon"], "rocket");
+    assert_eq!(saved["frictions"][0]["fix"]["icon"], "wrench");
+    assert_eq!(saved["time_pattern_icon"], "moon");
+    // An item Mashy gave no icon stays without one, and is drawn by fallback.
+    assert!(saved["topics"][1].get("icon").is_none());
+    assert!(saved["observations"][0].get("icon").is_none());
+
+    draft["topics"][1]["icon"] = json!("sparkle");
+    draft["frictions"][0]["icon"] = json!("fire");
+    draft["time_pattern_icon"] = json!("sunrise");
+    let read = super::reply::read(&draft.to_string()).unwrap();
+    let problems = read
+        .into_writeup(&context, "model", "2026-12-01T00:00:00Z")
+        .unwrap_err();
+    let fields: Vec<&str> = problems
+        .lines()
+        .map(|line| line.split_once(": ").unwrap().0)
+        .collect();
+    assert_eq!(
+        fields,
+        ["topics[1].icon", "frictions[0].icon", "time_pattern_icon"]
+    );
+    assert!(problems.contains("use one of: database, hard-drives"));
+    assert!(super::model::instructions().contains("magnifying-glass, funnel"));
+    assert!(!super::model::instructions().contains("{ICONS}"));
+}

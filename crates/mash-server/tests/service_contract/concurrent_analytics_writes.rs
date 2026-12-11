@@ -148,6 +148,7 @@ fn body(statement: &str) -> Body {
         },
         effective_at: None,
         recorded_by: "concurrent-http-fixture".into(),
+        icon: None,
     }
 }
 

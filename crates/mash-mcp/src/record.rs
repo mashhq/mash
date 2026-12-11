@@ -8,7 +8,7 @@
 //! before.
 use crate::records::{
     AssertionRelation, Citation, DecidedBy, DuplicatePolicy, Expected, Kind, Mutation, Review,
-    Scope, extraction, matches,
+    Scope, TopicIcon, extraction, matches,
 };
 use mash_model::AppError;
 use rmcp::schemars;
@@ -142,6 +142,13 @@ macro_rules! with_record_fields {
                 skip_serializing_if = "Option::is_none"
             )]
             effective_at: Option<i64>,
+            /// What it is about, one of the topic icons; optional, and never a reason to ask.
+            #[serde(
+                default,
+                deserialize_with = "given",
+                skip_serializing_if = "Option::is_none"
+            )]
+            icon: Option<TopicIcon>,
         }
     };
 }
@@ -249,12 +256,13 @@ pub(crate) struct Extract {
 }
 
 /// The fields of a record's body, and of its details within the body.
-const BODY: [&str; 5] = [
+const BODY: [&str; 6] = [
     "statement",
     "rationale",
     "review",
     "recorded_by",
     "effective_at",
+    "icon",
 ];
 const DETAILS: [&str; 6] = [
     "kind",
@@ -435,6 +443,36 @@ mod tests {
             Record::arguments(&forget).unwrap(),
             json!({"operation_id": "two", "action": "forget", "expected": {"id": "r", "revision": 2}})
         );
+    }
+
+    #[test]
+    fn an_icon_is_a_flat_field_of_the_record_from_the_fixed_list() {
+        let create = |icon: serde_json::Value| {
+            change(json!({
+                "operation_id": "one", "action": "create", "scope": {"kind": "personal"},
+                "kind": "decision", "state": "accepted", "statement": "Deploy from main",
+                "recorded_by": "agent", "icon": icon,
+                "evidence": [{"message_id": "m1", "quote": "from main"}]
+            }))
+        };
+        let mutation = create(json!("rocket")).unwrap();
+        let Change::Create { body, .. } = &mutation.change else {
+            panic!("a create")
+        };
+        assert_eq!(body.icon, Some(crate::records::TopicIcon::Rocket));
+        assert_eq!(Record::arguments(&mutation).unwrap()["icon"], "rocket");
+        // Given as nothing, it is not given; a name outside the list is read
+        // here and refused when the body is validated.
+        let Change::Create { body, .. } = create(json!("")).unwrap().change else {
+            panic!("a create")
+        };
+        assert_eq!(body.icon, None);
+        let Change::Create { body, .. } = create(json!("sparkle")).unwrap().change else {
+            panic!("a create")
+        };
+        assert!(body.validate().is_err());
+        let schema = serde_json::to_string(&rmcp::schemars::schema_for!(Record)).unwrap();
+        assert!(schema.contains("\"rocket\"") && !schema.contains("\"unknown\""));
     }
 
     #[test]

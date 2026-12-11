@@ -174,6 +174,7 @@ fn body() -> records::Body {
         },
         effective_at: None,
         recorded_by: "memory\0test".into(),
+        icon: None,
     }
 }
 

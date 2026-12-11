@@ -2,6 +2,7 @@
 //! `insights/src/mash/insights/reflection/writeup_models.py`. Mash Insights
 //! checks citations and counts shares; these types only carry them.
 use super::{ChatRef, Period};
+use crate::records::TopicIcon;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +39,9 @@ pub struct Writeup {
     #[serde(default)]
     #[schemars(length(max = 160))]
     pub time_pattern: Option<String>,
+    /// The topic icon for `time_pattern`.
+    #[serde(default, skip_serializing_if = "TopicIcon::unset")]
+    pub time_pattern_icon: Option<TopicIcon>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -68,6 +72,10 @@ pub enum Via {
 pub struct Topic {
     #[schemars(length(max = 40))]
     pub name: String,
+    /// What it is about, from the fixed list of topic icons. Mashy picks
+    /// it; one written before icons has none and is drawn with a fallback.
+    #[serde(default, skip_serializing_if = "TopicIcon::unset")]
+    pub icon: Option<TopicIcon>,
     #[schemars(length(max = 120))]
     pub description: String,
     #[schemars(length(min = 1, max = 200))]
@@ -91,6 +99,10 @@ pub struct Quote {
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Observation {
+    /// What it is about, from the fixed list of topic icons. Mashy picks
+    /// it; one written before icons has none and is drawn with a fallback.
+    #[serde(default, skip_serializing_if = "TopicIcon::unset")]
+    pub icon: Option<TopicIcon>,
     #[schemars(length(max = 90))]
     pub title: String,
     #[schemars(length(max = 240))]
@@ -111,6 +123,10 @@ pub enum Action {
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Question {
+    /// What it is about, from the fixed list of topic icons. Mashy picks
+    /// it; one written before icons has none and is drawn with a fallback.
+    #[serde(default, skip_serializing_if = "TopicIcon::unset")]
+    pub icon: Option<TopicIcon>,
     #[schemars(length(max = 140))]
     pub text: String,
     /// A prompt to prefill in the person's agent.
@@ -189,6 +205,10 @@ pub struct ProjectHabits {
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Friction {
+    /// What it is about, from the fixed list of topic icons. Mashy picks
+    /// it; one written before icons has none and is drawn with a fallback.
+    #[serde(default, skip_serializing_if = "TopicIcon::unset")]
+    pub icon: Option<TopicIcon>,
     #[schemars(length(max = 90))]
     pub title: String,
     #[schemars(length(max = 240))]
@@ -201,6 +221,10 @@ pub struct Friction {
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Fix {
+    /// What it is about, from the fixed list of topic icons. Mashy picks
+    /// it; one written before icons has none and is drawn with a fallback.
+    #[serde(default, skip_serializing_if = "TopicIcon::unset")]
+    pub icon: Option<TopicIcon>,
     #[schemars(length(max = 120))]
     pub title: String,
     #[schemars(length(max = 240))]
@@ -214,6 +238,10 @@ pub struct Fix {
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Automation {
+    /// What it is about, from the fixed list of topic icons. Mashy picks
+    /// it; one written before icons has none and is drawn with a fallback.
+    #[serde(default, skip_serializing_if = "TopicIcon::unset")]
+    pub icon: Option<TopicIcon>,
     pub based_on: RepeatSource,
     /// The writer's paraphrase of what is asked.
     #[schemars(length(max = 160))]

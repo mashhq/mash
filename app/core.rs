@@ -8,6 +8,7 @@ pub mod archive;
 mod chats;
 pub mod coverage;
 pub mod doctor;
+pub mod icons;
 mod indexing;
 pub mod insights;
 mod inspection;

@@ -64,6 +64,7 @@ async fn populate(store: &HistoryStore, identity: &Identity) -> records::Mutatio
                 },
                 effective_at: None,
                 recorded_by: "test".into(),
+                icon: None,
             },
             evidence: vec![records::Citation {
                 message_id: "prompt".into(),

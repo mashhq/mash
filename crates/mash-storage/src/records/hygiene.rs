@@ -71,7 +71,33 @@ mod tests {
             },
             effective_at: None,
             recorded_by: "test".into(),
+            icon: None,
         }
+    }
+
+    #[test]
+    fn an_icon_is_one_of_the_list_or_left_out() {
+        use crate::records::TopicIcon;
+        let plain = note("Staging resets on Mondays");
+        let encoded = crate::records::encode(&plain).unwrap();
+        assert!(!encoded.contains("icon"));
+        // A record saved before icons reads as one without.
+        assert_eq!(crate::records::decode::<Body>(&encoded).unwrap(), plain);
+        let chosen = Body {
+            icon: Some(TopicIcon::CalendarBlank),
+            ..plain.clone()
+        };
+        let encoded = crate::records::encode(&chosen).unwrap();
+        assert!(encoded.contains(r#""icon":"calendar-blank""#));
+        assert_eq!(crate::records::decode::<Body>(&encoded).unwrap(), chosen);
+        assert!(chosen.validate().is_ok());
+        // A name outside the list is read, refused on write and never sent.
+        let unknown: Body =
+            crate::records::decode(&encoded.replace("calendar-blank", "sparkle")).unwrap();
+        assert_eq!(unknown.icon, Some(TopicIcon::Unknown));
+        let refusal = unknown.validate().unwrap_err().error.message;
+        assert!(refusal.starts_with("icon must be one of the topic icons: database, "));
+        assert!(!crate::records::encode(&unknown).unwrap().contains("icon"));
     }
 
     fn refusal(body: &Body) -> String {

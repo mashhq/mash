@@ -14,6 +14,8 @@ use std::fmt::Write as _;
 pub(super) struct Named {
     name: String,
     description: String,
+    #[serde(default)]
+    icon: Option<mash_app::records::TopicIcon>,
 }
 
 /// One chat's topics: `[n, topic]` or `[n, topic, topic]`, numbered from 1.
@@ -127,6 +129,7 @@ pub(super) fn topics(
         .enumerate()
         .map(|(number, topic)| Topic {
             name: topic.name,
+            icon: topic.icon,
             description: topic.description,
             chats: context
                 .chats

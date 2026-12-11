@@ -23,5 +23,6 @@ pub mod scratch;
 pub mod service_protocol;
 pub mod test_support;
 pub mod tools;
+pub mod topic_icon;
 
 pub use error::{Action, AppError, ErrorBody, ErrorKind, TransactionAbort};

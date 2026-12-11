@@ -1359,6 +1359,17 @@
               "null"
             ]
           },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is about, from the fixed list of topic icons; optional."
+          },
           "rationale": {
             "default": "",
             "description": "Why, when known.",
@@ -5297,6 +5308,17 @@
             "format": "int64",
             "type": "integer"
           },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The topic icon to draw it with, where a reader draws one (the\ndashboard): the one its saver chose, else the nearest of the list by\nthe installed embedding model. The service never fills it in."
+          },
           "id": {
             "type": "string"
           },
@@ -7390,6 +7412,65 @@
           }
         },
         "type": "object"
+      },
+      "TopicIcon": {
+        "description": "What something is about, from the fixed list of topic icons.",
+        "oneOf": [
+          {
+            "enum": [
+              "database",
+              "hard-drives",
+              "table",
+              "cloud-arrow-up",
+              "archive",
+              "lock",
+              "key",
+              "shield-check",
+              "rocket",
+              "git-branch",
+              "git-commit",
+              "terminal-window",
+              "bell",
+              "flag",
+              "arrows-clockwise",
+              "wrench",
+              "paint-brush",
+              "layout",
+              "device-mobile",
+              "chart-bar",
+              "sliders-horizontal",
+              "test-tube",
+              "bug",
+              "check-circle",
+              "lightning",
+              "gauge",
+              "heartbeat",
+              "magnifying-glass",
+              "funnel",
+              "book-open",
+              "pencil-simple",
+              "chat-text",
+              "users",
+              "handshake",
+              "list-checks",
+              "question",
+              "credit-card",
+              "receipt",
+              "clock",
+              "calendar-blank",
+              "hourglass",
+              "moon",
+              "globe",
+              "plugs-connected",
+              "package",
+              "code",
+              "broom",
+              "envelope-simple",
+              "dots-three-circle"
+            ],
+            "type": "string"
+          }
+        ]
       },
       "Turn": {
         "additionalProperties": false,

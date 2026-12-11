@@ -260,6 +260,7 @@
         {
           "name": "Invoices",
           "description": "Rounding.",
+          "icon": null,
           "chats": [
             {
               "source_id": "s-laptop",
@@ -271,6 +272,7 @@
         {
           "name": "Front end",
           "description": "Header.",
+          "icon": null,
           "chats": [
             {
               "source_id": "s-desk",
@@ -282,6 +284,7 @@
         {
           "name": "Everything",
           "description": "All of it.",
+          "icon": null,
           "chats": [
             {
               "source_id": "s-laptop",
@@ -323,6 +326,7 @@
         {
           "title": "Precise asks",
           "detail": "You named the rule.",
+          "icon": null,
           "evidence": [
             {
               "source_id": "s-laptop",
@@ -338,6 +342,7 @@
         {
           "title": "Rounding comes up again",
           "detail": "You state the rule in each chat.",
+          "icon": null,
           "evidence": [
             {
               "source_id": "s-laptop",
@@ -349,6 +354,7 @@
           "fix": {
             "title": "Write the rule down",
             "detail": "Put rounding in AGENTS.md.",
+            "icon": null,
             "actions": [
               {
                 "kind": "memory",
@@ -367,14 +373,17 @@
       "questions": [
         {
           "text": "Why half-even?",
-          "prompt": "Explain the rounding."
+          "prompt": "Explain the rounding.",
+          "icon": null
         },
         {
           "text": "What next?",
-          "prompt": "Plan the next step."
+          "prompt": "Plan the next step.",
+          "icon": null
         }
       ],
-      "time_pattern": null
+      "time_pattern": null,
+      "time_pattern_icon": null
     },
     "writeup_state": "current",
     "stale_reason": null,

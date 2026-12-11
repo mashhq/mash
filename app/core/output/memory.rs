@@ -22,6 +22,9 @@ struct Memory<'a> {
     recorded_by: &'a str,
     recorded_at: i64,
     revision: i64,
+    /// What it is about, when its saver chose one of the topic icons.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    icon: Option<crate::records::TopicIcon>,
     evidence: Vec<Source<'a>>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     evidence_stale: bool,
@@ -70,6 +73,7 @@ impl<'a> Memory<'a> {
             recorded_by: &revision.body.recorded_by,
             recorded_at: revision.recorded_at,
             revision: revision.revision,
+            icon: revision.body.icon.filter(|icon| icon.known()),
             evidence: revision
                 .evidence
                 .iter()

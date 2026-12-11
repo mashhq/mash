@@ -1401,6 +1401,11 @@ export interface components {
             /** Format: uint64 */
             chats: number;
             evidence: components["schemas"]["Quote"][];
+            /**
+             * @description What it is about, from the fixed list of topic icons. Mashy picks
+             *     it; one written before icons has none and is drawn with a fallback.
+             */
+            icon?: components["schemas"]["TopicIcon"] | null;
             /** @description The writer's paraphrase of what is asked. */
             instruction: string;
             /**
@@ -1441,6 +1446,8 @@ export interface components {
              * @description When the choice applied, in Unix milliseconds; unknown stays null.
              */
             effective_at?: number | null;
+            /** @description What it is about, from the fixed list of topic icons; optional. */
+            icon?: components["schemas"]["TopicIcon"] | null;
             /**
              * @description Why, when known.
              * @default
@@ -1847,6 +1854,11 @@ export interface components {
             agent?: string | null;
             /** @description Null when the record's evidence no longer holds. */
             evidence?: components["schemas"]["CitedMessage"] | null;
+            /**
+             * @description The topic icon the dashboard draws it with: the nearest of the list to
+             *     its statement. The Insights runtime sends none.
+             */
+            icon?: components["schemas"]["TopicIcon"] | null;
             /** @description `decision`, `preference` or `note`. */
             kind: string;
             /** @description The machine that saved it. */
@@ -2519,6 +2531,11 @@ export interface components {
             /** @default [] */
             actions: components["schemas"]["Action3"][];
             detail: string;
+            /**
+             * @description What it is about, from the fixed list of topic icons. Mashy picks
+             *     it; one written before icons has none and is drawn with a fallback.
+             */
+            icon?: components["schemas"]["TopicIcon"] | null;
             title: string;
         };
         /** @enum {string} */
@@ -2560,6 +2577,11 @@ export interface components {
             detail: string;
             evidence: components["schemas"]["Quote"][];
             fix: components["schemas"]["Fix"];
+            /**
+             * @description What it is about, from the fixed list of topic icons. Mashy picks
+             *     it; one written before icons has none and is drawn with a fallback.
+             */
+            icon?: components["schemas"]["TopicIcon"] | null;
             title: string;
         };
         /** @description Pushback in chats a person began, as a decision service judged it. */
@@ -3190,6 +3212,11 @@ export interface components {
         Observation: {
             detail: string;
             evidence: components["schemas"]["Quote"][];
+            /**
+             * @description What it is about, from the fixed list of topic icons. Mashy picks
+             *     it; one written before icons has none and is drawn with a fallback.
+             */
+            icon?: components["schemas"]["TopicIcon"] | null;
             title: string;
         };
         /** @description The chat the reader has on screen, so "this chat" means something. */
@@ -3754,6 +3781,11 @@ export interface components {
             turns: components["schemas"]["TurnRef"][] | null;
         };
         Question: {
+            /**
+             * @description What it is about, from the fixed list of topic icons. Mashy picks
+             *     it; one written before icons has none and is drawn with a fallback.
+             */
+            icon?: components["schemas"]["TopicIcon"] | null;
             /** @description A prompt to prefill in the person's agent. */
             prompt: string;
             text: string;
@@ -3851,6 +3883,12 @@ export interface components {
             conflicted: boolean;
             /** Format: int64 */
             current_revision: number;
+            /**
+             * @description The topic icon to draw it with, where a reader draws one (the
+             *     dashboard): the one its saver chose, else the nearest of the list by
+             *     the installed embedding model. The service never fills it in.
+             */
+            icon?: components["schemas"]["TopicIcon"] | null;
             id: string;
             links: components["schemas"]["Link"][];
             /** @description In a ranked list: where the query's words were found. */
@@ -5156,6 +5194,11 @@ export interface components {
         Topic2: {
             chats: components["schemas"]["ChatRef3"][];
             description: string;
+            /**
+             * @description What it is about, from the fixed list of topic icons. Mashy picks
+             *     it; one written before icons has none and is drawn with a fallback.
+             */
+            icon?: components["schemas"]["TopicIcon"] | null;
             name: string;
             /**
              * Format: double
@@ -5166,6 +5209,8 @@ export interface components {
         };
         /** @enum {string} */
         TopicAlgorithm: "nmf" | "lda" | "bertopic";
+        /** @description What something is about, from the fixed list of topic icons. */
+        TopicIcon: "database" | "hard-drives" | "table" | "cloud-arrow-up" | "archive" | "lock" | "key" | "shield-check" | "rocket" | "git-branch" | "git-commit" | "terminal-window" | "bell" | "flag" | "arrows-clockwise" | "wrench" | "paint-brush" | "layout" | "device-mobile" | "chart-bar" | "sliders-horizontal" | "test-tube" | "bug" | "check-circle" | "lightning" | "gauge" | "heartbeat" | "magnifying-glass" | "funnel" | "book-open" | "pencil-simple" | "chat-text" | "users" | "handshake" | "list-checks" | "question" | "credit-card" | "receipt" | "clock" | "calendar-blank" | "hourglass" | "moon" | "globe" | "plugs-connected" | "package" | "code" | "broom" | "envelope-simple" | "dots-three-circle";
         TopicMerge: {
             label: string;
             merged_topic_id: string;
@@ -5316,6 +5361,8 @@ export interface components {
             summary: string;
             /** @default null */
             time_pattern: string | null;
+            /** @description The topic icon for `time_pattern`. */
+            time_pattern_icon?: components["schemas"]["TopicIcon"] | null;
             topics: components["schemas"]["Topic2"][];
         };
         /** @enum {string} */
