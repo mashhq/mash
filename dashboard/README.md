@@ -82,7 +82,10 @@ type, unit-test and production-build checks.
 responses in Chromium: refresh, stable reading, explicit search, source routing,
 sanitization and error recovery. Install the matching Playwright Chromium binary
 explicitly if it is unavailable. On Xenia run browser tests through `agent-test`.
-Browser artifacts go to the sibling `mash-artifacts/dashboard-browser` directory.
+Browser artifacts go to `test-results/` in this directory, and the dev server
+listens on a port derived from the checkout's path, so worktrees can run the
+specs side by side (see "Browser specs in several worktrees" in
+`docs/internal/verification.md`).
 
 ### Actual service acceptance
 

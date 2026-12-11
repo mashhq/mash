@@ -128,6 +128,16 @@ then checked that changing any file a spec had run would select that spec.
 Routes reached only by clicking came from that run, not from reading the
 specs.
 
+### Browser specs in several worktrees
+
+The browser specs of each checkout serve the dashboard (or the site) on a port
+of their own, derived from the checkout's path: 42000 to 42999 for the
+dashboard, 43000 to 43999 for the site. Their results go to the package's own
+`test-results/`. Two worktrees can therefore run their specs at the same time.
+Should two paths come out on the same port, the second run stops with "is
+already used"; set `MASH_DASHBOARD_E2E_PORT` or `MASH_SITE_E2E_PORT` to
+another. `MASH_BROWSER_ARTIFACTS` puts the dashboard's results elsewhere.
+
 ## Replay interruption
 
 `qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repairs`

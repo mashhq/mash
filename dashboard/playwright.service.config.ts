@@ -7,7 +7,7 @@ export default defineConfig({
   workers: 1,
   timeout: 180_000,
   expect: { timeout: 15_000 },
-  outputDir: process.env.MASH_BROWSER_ARTIFACTS ?? "../../mash-artifacts/dashboard-service-browser",
+  outputDir: process.env.MASH_BROWSER_ARTIFACTS ?? "test-results/service",
   use: {
     headless: true,
     actionTimeout: 15_000,

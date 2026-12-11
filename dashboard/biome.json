@@ -11,6 +11,7 @@
       "!openapi.json",
       "!node_modules",
       "!.svelte-check",
+      "!test-results",
       "!visual/results",
       "!visual/report"
     ]

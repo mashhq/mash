@@ -208,7 +208,7 @@ test("plain bars draw without eval and keep SVG evidence identities on phones", 
   page,
 }) => {
   await fixture(page, true);
-  await page.route("http://127.0.0.1:4179/", async (route) => {
+  await page.route("/", async (route) => {
     const response = await route.fetch();
     await route.fulfill({
       response,
@@ -401,7 +401,7 @@ test("source changes clear the displayed result until an explicit refresh", asyn
 test("phone layout exports charts under the dashboard image security policy", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page);
-  await page.route("http://127.0.0.1:4179/", async (route) => {
+  await page.route("/", async (route) => {
     const response = await route.fetch();
     await route.fulfill({
       response,
@@ -431,7 +431,7 @@ test("phone layout exports charts under the dashboard image security policy", as
 
 test("chart image failures produce an actionable export error", async ({ page }) => {
   await fixture(page);
-  await page.route("http://127.0.0.1:4179/", async (route) => {
+  await page.route("/", async (route) => {
     const response = await route.fetch();
     await route.fulfill({
       response,
