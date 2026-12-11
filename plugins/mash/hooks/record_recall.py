@@ -17,6 +17,7 @@ PROTOCOL = "2025-06-18"
 MAX_LINE = 65536
 KINDS = {"decision", "preference", "note"}
 REVIEWS = {"current": "established", "candidate": "candidate"}
+MORE = "- More records may exist; use list_records to inspect them."
 
 
 @dataclass(frozen=True)
@@ -27,9 +28,11 @@ class Hint:
     statement: str
     confirmed: bool
     agent: bool = False
+    # The machine that saved it, when that is not this one.
+    machine: str | None = None
 
     @classmethod
-    def parse(cls, value: Any) -> Hint:
+    def parse(cls, value: Any, local: str | None = None) -> Hint:
         if (
             not isinstance(value, dict)
             or value.get("status") not in REVIEWS
@@ -54,20 +57,52 @@ class Hint:
             or not 0 < len(statement) <= 4096
         ):
             raise ValueError("invalid recall item")
+        # Services before group recall name no machine: the record is local.
+        node, also = value.get("node_id"), value.get("also_on", [])
+        if not (node is None or machine_name(node)) or not (
+            isinstance(also, list) and all(machine_name(other) for other in also)
+        ):
+            raise ValueError("invalid recall machine")
+        elsewhere = node is not None and node != local and local not in also
         # A choice the agent made itself is settled, but not the person's word.
         agent = kind == "decision" and details.get("decided_by") == "agent"
         confirmed = value["status"] == "current"
-        return cls(record_id, revision, kind, statement, confirmed, agent)
+        machine = node if elsewhere else None
+        return cls(record_id, revision, kind, statement, confirmed, agent, machine)
 
     def line(self) -> str:
         statement = " ".join(self.statement.split())
         if len(statement) > 220:
             statement = statement[:219] + "…"
-        lookup = json.dumps({"id": self.record_id}, separators=(",", ":"))
+        record = {"id": self.record_id}
+        if self.machine:
+            record["node_id"] = self.machine
+        lookup = json.dumps(record, separators=(",", ":"))
         label = f"agent {self.kind}" if self.agent else self.kind
         if not self.confirmed:
             label = f"unconfirmed {label}"
-        return f"- {label}: {statement} get_record={lookup}"
+        saved = f" (saved on {self.machine})" if self.machine else ""
+        return f"- {label}: {statement}{saved} get_record={lookup}"
+
+
+def machine_name(value: Any) -> bool:
+    """A machine identity as the service names it: one bounded printable word."""
+    return (
+        isinstance(value, str)
+        and 0 < len(value) <= 128
+        and value.isprintable()
+        and not any(character.isspace() for character in value)
+    )
+
+
+class Unavailable(Exception):
+    """Recall could not answer; the reason is shown to the agent."""
+
+    def line(self) -> str:
+        reason = " ".join(str(self).split())
+        if len(reason) > 160:
+            reason = reason[:159] + "…"
+        return f"Mash memory unavailable: {reason}; run /mash:status"
 
 
 async def reply(process: asyncio.subprocess.Process, expected: int) -> dict[str, Any]:
@@ -127,23 +162,37 @@ async def exchange(
     )
     result = await reply(process, 2)
     if result.get("isError"):
-        raise ValueError("record hook request failed")
+        content = result.get("content")
+        first = content[0] if isinstance(content, list) and content else None
+        text = first.get("text") if isinstance(first, dict) else None
+        raise ValueError(
+            text if isinstance(text, str) else "record hook request failed"
+        )
     packet = result.get("structuredContent")
     if not isinstance(packet, dict):
         raise ValueError("missing structured hook response")
     return packet
 
 
-async def fetch(binary: str, arguments: dict[str, Any], timeout: float) -> list[str]:
+@dataclass(frozen=True)
+class Recalled:
+    lines: list[str]
+    # More records may exist than were returned.
+    more: bool = False
+
+
+async def fetch(binary: str, arguments: dict[str, Any], timeout: float) -> Recalled:
     packet = await fetch_result(binary, "recall_records", arguments, timeout)
     if not isinstance(packet.get("records"), list):
         raise ValueError("missing recall records")
     if len(packet["records"]) > 3 or len(json.dumps(packet).encode()) > 16384:
         raise ValueError("oversized recall packet")
-    hints = [Hint.parse(item).line() for item in packet["records"]]
-    if hints and (packet.get("scan_limited") or packet.get("truncated")):
-        hints.append("- More records may exist; use list_records to inspect them.")
-    return hints
+    local = packet.get("local_node")
+    if not (local is None or machine_name(local)):
+        raise ValueError("invalid recall machine")
+    hints = [Hint.parse(item, local).line() for item in packet["records"]]
+    more = bool(hints) and bool(packet.get("scan_limited") or packet.get("truncated"))
+    return Recalled(hints, more)
 
 
 async def fetch_result(
@@ -176,14 +225,30 @@ def hints(
     file: str | None = None,
 ) -> list[str]:
     """Fail open within a small share of the caller's remaining deadline."""
+    try:
+        recalled = recall(binary, project, repository, timeout, file)
+    except Unavailable:
+        return []
+    return recalled.lines + ([MORE] if recalled.more else [])
+
+
+def recall(
+    binary: str,
+    project: str,
+    repository: str | None,
+    timeout: float,
+    file: str | None = None,
+) -> Recalled:
+    """Record lines within a small share of the caller's remaining deadline,
+    or `Unavailable` naming why there are none."""
     if os.environ.get("MASH_RECORD_RECALL", "").lower().strip() in (
         "0",
         "off",
         "false",
     ):
-        return []
+        return Recalled([])
     if timeout <= 0:
-        return []
+        return Recalled([])
     scope = (
         {"kind": "repository", "identity": repository}
         if repository
@@ -194,5 +259,7 @@ def hints(
         arguments["file"] = file
     try:
         return asyncio.run(fetch(binary, arguments, min(timeout, 0.75)))
-    except (OSError, ValueError, TypeError, KeyError, asyncio.TimeoutError):
-        return []
+    except asyncio.TimeoutError as error:
+        raise Unavailable("it did not answer in time") from error
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise Unavailable(str(error) or type(error).__name__) from error

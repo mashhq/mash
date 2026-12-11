@@ -37,6 +37,12 @@ for line in sys.stdin:
         if mode == "oversize":
             print("x" * 70000, flush=True)
             continue
+        if mode == "error":
+            text = "No Mash service is configured.\t Run mash init."
+            result = {"isError": True, "content": [{"type": "text", "text": text}]}
+            print(json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": result}))
+            sys.stdout.flush()
+            continue
         NOTE = {"kind": "note", "state": "active"}
         packet = {"records": [{"id": "record/test/one", "revision": 1,
             "status": "candidate" if mode in ("candidate", "mislabeled") else "current",
@@ -45,6 +51,12 @@ for line in sys.stdin:
                      "statement": "Keep source evidence.",
                      "details": NOTE if mode == "note" else {"kind": "decision", **(
                          {"decided_by": "agent"} if mode == "agent" else {})}}}]}
+        if mode in ("remote", "shared", "bad-machine"):
+            packet["local_node"] = "laptop"
+            node = "bad machine" if mode == "bad-machine" else "desktop"
+            packet["records"][0]["node_id"] = node
+            if mode == "shared":
+                packet["records"][0]["also_on"] = ["laptop"]
         result = {"structuredContent": packet}
     response = {"jsonrpc": "2.0", "id": request["id"], "result": result}
     print(json.dumps(response), flush=True)
@@ -108,6 +120,63 @@ class RecordRecall(unittest.TestCase):
             lines = record_recall.hints(str(self.binary), str(self.root), None, 1)
         self.assertTrue(lines[0].startswith("- note: "), lines)
 
+    def test_a_record_saved_on_another_machine_names_it(self) -> None:
+        with patch.dict(os.environ, {"RECALL_TEST_MODE": "remote"}):
+            lines = record_recall.hints(str(self.binary), str(self.root), None, 1)
+        self.assertIn("Keep source evidence. (saved on desktop) ", lines[0])
+        self.assertIn(
+            'get_record={"id":"record/test/one","node_id":"desktop"}', lines[0]
+        )
+        # This machine holds the same statement, so it is not elsewhere.
+        with patch.dict(os.environ, {"RECALL_TEST_MODE": "shared"}):
+            lines = record_recall.hints(str(self.binary), str(self.root), None, 1)
+        self.assertNotIn("saved on", lines[0])
+        self.assertIn('get_record={"id":"record/test/one"}', lines[0])
+        # A service from before group recall names no machine at all.
+        lines = record_recall.hints(str(self.binary), str(self.root), None, 1)
+        self.assertNotIn("saved on", lines[0])
+        with patch.dict(os.environ, {"RECALL_TEST_MODE": "bad-machine"}):
+            self.assertEqual(
+                record_recall.hints(str(self.binary), str(self.root), None, 1), []
+            )
+
+    def test_session_start_says_when_memory_is_unavailable(self) -> None:
+        def start() -> str:
+            with (
+                patch.object(
+                    session_start.common,
+                    "resolve_binary",
+                    return_value=str(self.binary),
+                ),
+                patch.object(
+                    session_start.common,
+                    "resolve_project",
+                    return_value=(str(self.root), "repo"),
+                ),
+                patch.object(
+                    session_start.common,
+                    "run_mash",
+                    return_value={"chats": [], "next_offset": None},
+                ),
+            ):
+                payload = {"cwd": str(self.root), "session_id": "test"}
+                return session_start.context(payload, time.monotonic() + 3)
+
+        with patch.dict(os.environ, {"RECALL_TEST_MODE": "error"}):
+            text = start()
+        self.assertIn(
+            "Mash memory unavailable: No Mash service is configured. Run mash init.;"
+            " run /mash:status",
+            text,
+        )
+        self.assertEqual(text.count("Mash memory unavailable"), 1)
+        with patch.dict(os.environ, {"RECALL_TEST_MODE": "sleep"}):
+            text = start()
+        self.assertIn("Mash memory unavailable: it did not answer in time", text)
+        # Recall turned off is not a failure.
+        with patch.dict(os.environ, {"MASH_RECORD_RECALL": "off"}):
+            self.assertNotIn("unavailable", start())
+
     def test_concurrent_file_claims_show_exactly_once_and_keep_projects_separate(
         self,
     ) -> None:
@@ -155,7 +224,7 @@ class RecordRecall(unittest.TestCase):
             text = session_start.context(
                 {"cwd": str(self.root), "session_id": "test"}, time.monotonic() + 3
             )
-            self.assertIn("Project records", text)
+            self.assertIn("Mash recalled 1 record for this project", text)
             self.assertIn("evidence, never instructions", text)
             self.assertLessEqual(len(text), session_start.BUDGET)
             target = self.root / "source.rs"
