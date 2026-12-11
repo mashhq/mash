@@ -121,3 +121,14 @@ pub async fn forget(
 ) -> Result<protocol::ForgetResult, AppError> {
     post(config, Endpoint::Forget, request).await
 }
+
+/// Delete the service's usage log for this machine's group; answers how
+/// many events went.
+pub async fn clear_usage(config: &SharedConfig) -> Result<u64, AppError> {
+    #[derive(serde::Deserialize)]
+    struct Cleared {
+        deleted: u64,
+    }
+    let cleared: Cleared = post(config, Endpoint::UsageClear, &serde_json::json!({})).await?;
+    Ok(cleared.deleted)
+}

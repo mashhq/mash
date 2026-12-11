@@ -4,7 +4,9 @@ use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
 use axum::http::HeaderMap;
 
+use super::usage::{Asking, Read};
 use super::{ApiError, App, Identity, json, protocol, store};
+use mash_app::service_usage::{Operation, Reference};
 
 /// Whether the client reads subagent markers in catalogue rows. Older clients
 /// reject a row with fields they do not know, so they get rows without them.
@@ -18,11 +20,29 @@ pub(super) async fn list_chats(
     State(app): State<App>,
     Extension(id): Extension<Identity>,
     headers: HeaderMap,
+    asking: Asking,
     input: Result<Json<crate::chat_catalog::Request>, JsonRejection>,
 ) -> Result<Json<crate::chat_catalog::Page>, ApiError> {
     let input = json(input)?;
     input.validate()?;
-    let mut page = app.store.list_chats(&id, input).await?;
+    let read = Read::of(Operation::ListChats, &input, &["title_contains"], &[]);
+    let answer = app.store.list_chats(&id, input).await.map_err(Into::into);
+    asking.answered(
+        &app,
+        &id,
+        read,
+        &answer,
+        |page: &crate::chat_catalog::Page| {
+            let chats = page.chats.iter().enumerate().map(|(rank, chat)| Reference {
+                node: chat.node_id.clone(),
+                chat: Some(chat.chat_id.clone()),
+                rank: u32::try_from(rank).ok(),
+                ..Reference::default()
+            });
+            (super::reads::count(page.chats.len()), chats.collect())
+        },
+    );
+    let mut page = answer?;
     if !reads_markers(&headers) {
         store::without_subagents(&mut page.chats);
     }

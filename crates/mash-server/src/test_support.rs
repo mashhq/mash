@@ -103,6 +103,10 @@ impl Service {
             waiters: waiters.clone(),
             presence: presence::Presence::default(),
             insights: None,
+            usage: crate::usage::Recorder::start(
+                store.history().clone(),
+                configuration::Usage::default(),
+            ),
         };
         let task = tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
         Self {

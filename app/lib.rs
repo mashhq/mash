@@ -6,8 +6,11 @@ pub mod openapi;
 pub use mash_model::{message_context, provider, role, tools};
 pub use mash_silver as silver;
 pub use mash_storage::silver_query;
+pub use mash_sync::history::HistoryStore;
 pub use mash_sync::history::analytics;
 pub use mash_sync::history::schema_version as postgres_schema_version;
+/// The service's usage log of history reads (the local one is [`usage`]).
+pub use mash_sync::history::usage as service_usage;
 
 // View materialization, retrieval models, policies and query-oriented views.
 pub use mash_storage::chat_catalog;

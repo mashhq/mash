@@ -1,8 +1,9 @@
 //! The server's route table, and the contract derived from it.
 use super::chats::{catalog, list_chats};
+use super::reads::{chat_page, get_record, list_records, view};
 use super::{
-    App, admin, attachments, chat_page, contexts, events, fingerprints, freshness, get_record,
-    group_status, ingestion, join, list_records, presence, query, search, view,
+    App, admin, attachments, contexts, events, fingerprints, freshness, group_status, ingestion,
+    join, presence, query, search,
 };
 use axum::Router;
 
@@ -48,6 +49,7 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
             }),
         )
         .api_route("/v1/records/recall", post(super::memory::recall))
+        .api_route("/v1/usage/clear", post(super::usage::clear))
         .api_route(
             "/v1/forget",
             post_with(super::mutations::forget, |operation| {

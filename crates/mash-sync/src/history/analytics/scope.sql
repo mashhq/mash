@@ -83,6 +83,22 @@ WITH mash_query_nodes AS MATERIALIZED (
 ), mash_query_data_evidence AS NOT MATERIALIZED (
     SELECT e.* FROM mash_query_evidence e JOIN mash_query_data_memories r
       ON (e.source_id,e.record_id,e.revision)=(r.source_id,r.id,r.revision)
+), mash_query_data_usage AS NOT MATERIALIZED (
+    -- The usage log of the selected machines, by the machine that asked,
+    -- within the selected period; other selections do not apply to it.
+    SELECT u.source_id,u.id,u.occurred_at,u.operation,u.caller,u.client,u.client_version,
+           u.mash_version,u.caller_session,u.query,u.parameters,u.outcome,u.error_kind,
+           u.result_count,u.latency_ms,u.node_id AS node
+    FROM mash_analytics_v1.usage u JOIN mash_query_nodes n USING(group_id,node_id)
+    WHERE ($2->'selection'->>'start' IS NULL
+           OR u.occurred_at>=to_timestamp(($2->'selection'->>'start')::bigint/1000.0))
+      AND ($2->'selection'->>'end' IS NULL
+           OR u.occurred_at<to_timestamp(($2->'selection'->>'end')::bigint/1000.0))
+), mash_query_data_usage_results AS NOT MATERIALIZED (
+    SELECT r.usage_source_id,r.usage_id,r.position,r.source_id,r.node,r.chat_id,r.message_id,
+           r.record_id,r.rank,r.via
+    FROM mash_analytics_v1.usage_results r
+    JOIN mash_query_data_usage u ON (u.source_id,u.id)=(r.usage_source_id,r.usage_id)
 ), mash_query_data_sources AS NOT MATERIALIZED (
     SELECT instance AS id,node_id AS node,revision,record_revision::text,1::bigint AS schema_version,
            CASE head->'source_silver'->>'completeness'

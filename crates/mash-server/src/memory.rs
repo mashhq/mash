@@ -1,9 +1,11 @@
 //! Native memory operations share the service's canonical transaction boundary.
+use super::usage::{Asking, Read};
 use super::{ApiError, App, Identity, json, mutations};
 use axum::{
     Json,
     extract::{Extension, Request, State, rejection::JsonRejection},
 };
+use mash_app::service_usage::Operation;
 use mash_app::{
     records,
     shared::{activity::Kind, client::records::Capture},
@@ -85,9 +87,29 @@ pub(super) async fn extraction(
 pub(super) async fn recall(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
+    asking: Asking,
     input: Result<Json<records::recall::Request>, JsonRejection>,
 ) -> Result<Json<records::recall::Response>, ApiError> {
-    Ok(Json(
-        app.store.recall_records(&identity, json(input)?).await?,
-    ))
+    let input = json(input)?;
+    let read = Read::of(Operation::RecallRecords, &input, &["query"], &[]);
+    let answer = app
+        .store
+        .recall_records(&identity, input)
+        .await
+        .map_err(Into::into);
+    asking.answered(
+        &app,
+        &identity,
+        read,
+        &answer,
+        |found: &records::recall::Response| {
+            // Recall reads only the asking machine's memories, so each item's
+            // node is that machine's. A recall across machines must name each
+            // item's own machine here, as list_records does.
+            let items = found.records.iter().map(|item| (None, &item.id));
+            let references = super::reads::memories(items, &identity.node_id);
+            (super::reads::count(found.records.len()), references)
+        },
+    );
+    Ok(Json(answer?))
 }

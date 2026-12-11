@@ -18,6 +18,7 @@ mod native;
 mod restart;
 mod startup;
 mod subagents;
+mod usage;
 mod window;
 
 use fixture::{FIRST, OTHER, SECOND, Service};

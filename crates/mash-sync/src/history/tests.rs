@@ -164,6 +164,7 @@ mod schema;
 pub(super) mod scratch;
 mod start_upgrade;
 mod transcript;
+mod usage_upgrade;
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]

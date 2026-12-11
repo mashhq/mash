@@ -37,6 +37,16 @@ pub fn schema() -> Schema {
             "Canonical passages supporting current memory revisions.",
             "source_id,record_id,revision,chat_id,message_id,quote",
         ),
+        (
+            "usage",
+            "The usage log: each search, view or list of history the service answered, by the machine that asked.",
+            "source_id,id,occurred_at,operation,caller,client,client_version,mash_version,caller_session,query,parameters,outcome,error_kind,result_count,latency_ms,node",
+        ),
+        (
+            "usage_results",
+            "The chats, messages and memories each usage event named, in answer order; rank is null for one the request named.",
+            "usage_source_id,usage_id,position,source_id,node,chat_id,message_id,record_id,rank,via",
+        ),
     ];
     Schema {
         format_version: 1,
@@ -51,10 +61,18 @@ pub fn schema() -> Schema {
                         name: field.into(),
                         kind: match field {
                             "started_at" | "completed_at" | "updated_at" | "created_at"
-                            | "recorded_at" => "TIMESTAMP WITH TIME ZONE",
-                            "revision" | "ordinal" | "schema_version" | "dialogue_characters" => {
-                                "BIGINT"
-                            }
+                            | "recorded_at" | "occurred_at" => "TIMESTAMP WITH TIME ZONE",
+                            // A usage event's id is a number; every other id is text.
+                            "id" if name == "usage" => "BIGINT",
+                            "revision"
+                            | "ordinal"
+                            | "schema_version"
+                            | "dialogue_characters"
+                            | "usage_id"
+                            | "position"
+                            | "rank"
+                            | "result_count"
+                            | "latency_ms" => "BIGINT",
                             "duration_ms" => "NUMERIC",
                             "closed" | "is_subagent" | "has_dialogue" => "BOOLEAN",
                             _ => "TEXT",
