@@ -1,17 +1,32 @@
-use super::{HistoryStore, Identity, database, now, reading, validate_scope};
+use super::{HistoryStore, Identity, database, now, reading, validate_scope, validity};
 use crate::records::encode;
 use crate::{
     AppError,
     records::{
         Review, Scope, bounded, bounded_text,
-        recall::{Item, Request, Response, Status},
+        recall::{Item, Machines, Request, Response, Status},
     },
 };
 use sqlx::PgConnection;
+use std::collections::HashMap;
 
 const CANDIDATES: usize = 256;
 
+/// A record the scan may recall, with what identifies its statement across
+/// machines: the same kind and the same lowercased statement.
+#[derive(sqlx::FromRow)]
+struct Candidate {
+    node_id: String,
+    id: String,
+    kind: String,
+    statement_lower: Vec<u8>,
+}
+
+type Statement = (String, Vec<u8>);
+
 impl HistoryStore {
+    /// This machine's records first, then the group's other machines', each by
+    /// score; a statement several machines hold is returned once, naming them.
     pub async fn recall_records(
         &self,
         identity: &Identity,
@@ -24,110 +39,201 @@ impl HistoryStore {
             .execute(&mut *transaction)
             .await
             .map_err(database)?;
-        let mut ids = candidates(&mut transaction, identity, request).await?;
-        let scan_limited = ids.len() > CANDIDATES;
-        ids.truncate(CANDIDATES);
-        let scanned = ids.len();
+        let mut found = candidates(&mut transaction, identity, request).await?;
+        let scan_limited = found.len() > CANDIDATES;
+        found.truncate(CANDIDATES);
+        let scanned = found.len();
         let timestamp = now()?;
         let terms = terms(request.query.as_deref().unwrap_or_default());
         let mut items = Vec::new();
-        for id in ids {
-            let mut record = reading::read(
+        for candidate in found {
+            let owner = Identity {
+                node_id: candidate.node_id,
+                ..identity.clone()
+            };
+            let id = candidate.id;
+            let item = assess(
                 &mut transaction,
-                identity,
-                &crate::records::Get {
-                    id: id.clone(),
-                    ..Default::default()
-                },
-            )
-            .await?;
-            record.redact(policy);
-            let Some(revision) = record.revisions.into_iter().next() else {
-                continue;
-            };
-            let status = if !revision.evidence_current {
-                Status::StaleEvidence
-            } else if revision.body.review == Review::Candidate {
-                Status::Candidate
-            } else if !revision.body.applies_at(timestamp) {
-                Status::Inactive
-            } else {
-                Status::Current
-            };
-            // Candidates are labeled and follow current records. Stale, inactive
-            // and contested records need a deliberate review request.
-            let review_only =
-                matches!(status, Status::StaleEvidence | Status::Inactive) || record.conflicted;
-            if review_only && !request.include_review {
-                continue;
-            }
-            let mut text = format!("{}\n{}", revision.body.statement, revision.body.rationale);
-            for evidence in &revision.evidence {
-                text.push('\n');
-                text.push_str(&evidence.quote);
-            }
-            if request
-                .file
-                .as_ref()
-                .is_some_and(|file| !mentions_file(&text, file))
-            {
-                continue;
-            }
-            let text = text.to_lowercase();
-            let matches = terms
-                .iter()
-                .filter(|term| text.contains(term.as_str()))
-                .count();
-            if !terms.is_empty() && matches == 0 {
-                continue;
-            }
-            let last_confirmed_at: Option<i64> = sqlx::query_scalar("SELECT max(confirmed_at) FROM mash.record_confirmations WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4")
-                .bind(&identity.group_id).bind(&identity.node_id).bind(&id).bind(revision.revision).fetch_one(&mut *transaction).await.map_err(database)?;
-            let age_days = timestamp.saturating_sub(revision.recorded_at).max(0) / 86_400_000;
-            let recency = match age_days {
-                0..=7 => 8,
-                8..=30 => 4,
-                31..=90 => 2,
-                _ => 0,
-            };
-            let relevance = u32::try_from(matches).unwrap_or(16) * 16;
-            items.push(Item {
+                &owner,
                 id,
-                owner: record.owner,
-                scope: record.scope,
-                revision: revision.revision,
-                body: revision.body,
-                status,
-                conflicted: record.conflicted,
-                confirmations: revision.confirmations,
-                last_confirmed_at,
-                score: relevance + revision.confirmations.min(8) * 2 + recency,
-            });
+                request,
+                &terms,
+                timestamp,
+                policy,
+            );
+            if let Some(item) = item.await? {
+                items.push(((candidate.kind, candidate.statement_lower), item));
+            }
         }
-        transaction.commit().await.map_err(database)?;
-        items.sort_by(|a, b| {
+        items.sort_by(|(_, a), (_, b)| {
+            let local = |item: &Item| item.node_id.as_deref() != Some(identity.node_id.as_str());
             (a.status != Status::Current || a.conflicted)
                 .cmp(&(b.status != Status::Current || b.conflicted))
+                .then_with(|| local(a).cmp(&local(b)))
                 .then_with(|| b.score.cmp(&a.score))
+                .then_with(|| a.node_id.cmp(&b.node_id))
                 .then_with(|| a.id.cmp(&b.id))
         });
-        fit(
-            items,
+        let limit = request.limit.unwrap_or(8);
+        let mut items = collapse(items);
+        items.truncate(limit + 1);
+        for item in &mut items {
+            let owner = Identity {
+                node_id: item.node_id.clone().unwrap_or_default(),
+                ..identity.clone()
+            };
+            (item.valid_from, item.valid_until) = validity::span(
+                &mut transaction,
+                &owner,
+                &item.id,
+                item.revision,
+                &item.body,
+            )
+            .await?;
+            item.agent = validity::agent(&mut transaction, &owner, &item.id).await?;
+        }
+        transaction.commit().await.map_err(database)?;
+        let response = Response {
+            records: Vec::new(),
             scanned,
             scan_limited,
-            request.limit.unwrap_or(8),
-            request.byte_budget.unwrap_or(6000),
-        )
+            truncated: false,
+            local_node: Some(identity.node_id.clone()),
+        };
+        fit(response, items, limit, request.byte_budget.unwrap_or(6000))
     }
+}
+
+/// The recall item for one candidate, or none when the request leaves it out.
+async fn assess(
+    connection: &mut PgConnection,
+    owner: &Identity,
+    id: String,
+    request: &Request,
+    terms: &[String],
+    timestamp: i64,
+    policy: crate::redaction::Policy,
+) -> Result<Option<Item>, AppError> {
+    let mut record = reading::read(
+        connection,
+        owner,
+        &crate::records::Get {
+            id: id.clone(),
+            ..Default::default()
+        },
+    )
+    .await?;
+    record.redact(policy);
+    let Some(revision) = record.revisions.into_iter().next() else {
+        return Ok(None);
+    };
+    // A superseded or withdrawn candidate no longer proposes anything.
+    let status = if !revision.evidence_current {
+        Status::StaleEvidence
+    } else if validity::ended(&revision.body.details) {
+        Status::Inactive
+    } else if revision.body.review == Review::Candidate {
+        Status::Candidate
+    } else if !revision.body.applies_at(timestamp) {
+        Status::Inactive
+    } else {
+        Status::Current
+    };
+    // Candidates are labeled and follow current records. Stale, inactive
+    // and contested records need a deliberate review request.
+    let review_only =
+        matches!(status, Status::StaleEvidence | Status::Inactive) || record.conflicted;
+    if review_only && !request.include_review {
+        return Ok(None);
+    }
+    let mut text = format!("{}\n{}", revision.body.statement, revision.body.rationale);
+    for evidence in &revision.evidence {
+        text.push('\n');
+        text.push_str(&evidence.quote);
+    }
+    if request
+        .file
+        .as_ref()
+        .is_some_and(|file| !mentions_file(&text, file))
+    {
+        return Ok(None);
+    }
+    let text = text.to_lowercase();
+    let matches = terms
+        .iter()
+        .filter(|term| text.contains(term.as_str()))
+        .count();
+    if !terms.is_empty() && matches == 0 {
+        return Ok(None);
+    }
+    let last_confirmed_at = revision
+        .confirmation_history
+        .iter()
+        .map(|confirmation| confirmation.confirmed_at)
+        .max();
+    let age_days = timestamp.saturating_sub(revision.recorded_at).max(0) / 86_400_000;
+    let recency = match age_days {
+        0..=7 => 8,
+        8..=30 => 4,
+        31..=90 => 2,
+        _ => 0,
+    };
+    let relevance = u32::try_from(matches).unwrap_or(16) * 16;
+    Ok(Some(Item {
+        node_id: Some(owner.node_id.clone()),
+        also_on: Vec::new(),
+        id,
+        owner: record.owner,
+        scope: record.scope,
+        revision: revision.revision,
+        body: revision.body,
+        status,
+        conflicted: record.conflicted,
+        confirmations: revision.confirmations,
+        last_confirmed_at,
+        score: relevance + revision.confirmations.min(8) * 2 + recency,
+        valid_from: None,
+        valid_until: None,
+        agent: None,
+    }))
+}
+
+/// One item per statement, in ranked order: the first machine's record stands
+/// for the others, which it names. Differing statements are never merged.
+fn collapse(items: Vec<(Statement, Item)>) -> Vec<Item> {
+    let mut kept: Vec<Item> = Vec::new();
+    let mut seen: HashMap<Statement, usize> = HashMap::new();
+    for (statement, item) in items {
+        let Some(&at) = seen.get(&statement) else {
+            seen.insert(statement, kept.len());
+            kept.push(item);
+            continue;
+        };
+        let first = &mut kept[at];
+        if let Some(node) = item.node_id
+            && first.node_id.as_ref() != Some(&node)
+            && !first.also_on.contains(&node)
+        {
+            first.also_on.push(node);
+        }
+    }
+    for item in &mut kept {
+        item.also_on.sort();
+    }
+    kept
 }
 
 async fn candidates(
     connection: &mut PgConnection,
     identity: &Identity,
     request: &Request,
-) -> Result<Vec<String>, AppError> {
-    sqlx::query_scalar("SELECT r.id FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND r.node_id=$2 AND NOT r.forgotten AND (r.scope=$3 OR ($4 AND r.scope=$5)) ORDER BY v.recorded_at DESC,r.id LIMIT 257")
+) -> Result<Vec<Candidate>, AppError> {
+    // Paths and chats name one machine; a repository or the person does not.
+    let group = request.machines == Machines::Group;
+    let shared = group && matches!(request.scope, Scope::Repository { .. } | Scope::Personal);
+    sqlx::query_as("SELECT r.node_id,r.id,r.kind,v.statement_lower FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND ((r.scope=$3 AND (r.node_id=$2 OR $6)) OR ($4 AND r.scope=$5 AND (r.node_id=$2 OR $7))) ORDER BY r.node_id<>$2,v.recorded_at DESC,r.node_id,r.id LIMIT 257")
         .bind(&identity.group_id).bind(&identity.node_id).bind(encode(&request.scope)?).bind(request.include_personal).bind(encode(&Scope::Personal)?)
+        .bind(shared).bind(group)
         .fetch_all(connection).await.map_err(database)
 }
 
@@ -187,18 +293,11 @@ fn mentions_file(text: &str, file: &str) -> bool {
 }
 
 fn fit(
+    mut response: Response,
     items: Vec<Item>,
-    scanned: usize,
-    scan_limited: bool,
     limit: usize,
     budget: usize,
 ) -> Result<Response, AppError> {
-    let mut response = Response {
-        records: Vec::new(),
-        scanned,
-        scan_limited,
-        truncated: false,
-    };
     for item in items {
         if response.records.len() == limit {
             response.truncated = true;

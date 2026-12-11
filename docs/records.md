@@ -44,8 +44,10 @@ can also use `/mash:show-memory refresh tokens`.
 original conversations, including decisions that were never saved as memory.
 
 The plugin can bring a few relevant memories into a new session and when the
-agent reads a file. An agent can also search past chats for decisions Mash
-hasn't saved as memory. [Use Mash from an agent](agents.md#try-it)
+agent reads a file. The session starts with a line such as "Mash recalled 3
+records"; if Mash cannot answer, it says so in one line and suggests
+`/mash:status` instead of staying silent. An agent can also search past chats
+for decisions Mash hasn't saved as memory. [Use Mash from an agent](agents.md#try-it)
 
 ## How saving works
 
@@ -104,9 +106,16 @@ Mash skips completed reviews unless the chat changed.
 <span id="shared-records"></span>
 ### Records across machines
 
-The configured service retains each machine's records. Choose a machine in the
-dashboard to inspect its memory and supporting chats. Project paths keep their
-own machine identity. [Read a record's source](dashboard.md#inspect-conversation-records)
+The configured service retains each machine's records. Recall reaches all of
+them: a decision about a repository or a personal preference saved on your
+laptop is recalled on your desktop too, marked with the machine that saved it,
+such as "(saved on laptop)". This machine's records come first. When several
+machines saved the same statement, it is recalled once. Records about a
+project path or a single chat stay with the machine they name, because
+another machine's paths and chats are not this one's.
+
+Choose a machine in the dashboard to inspect its memory and supporting chats.
+[Read a record's source](dashboard.md#inspect-conversation-records)
 
 In the terminal, run `mash memory --all-machines` to include the service group.
 

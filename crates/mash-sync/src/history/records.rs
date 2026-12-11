@@ -18,10 +18,13 @@ pub(super) mod mutation;
 mod nul_tests;
 mod reading;
 mod recall;
+#[cfg(test)]
+mod recall_group_tests;
 mod relations;
 mod revisions;
 #[cfg(test)]
 mod tests;
+mod validity;
 
 pub(super) fn now() -> Result<i64, AppError> {
     std::time::SystemTime::now()
