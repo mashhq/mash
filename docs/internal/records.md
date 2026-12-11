@@ -185,7 +185,15 @@ Detail kept out of the user guide (`docs/records.md`):
   quoted text still matches; such records are reviewed with `include_inactive`
   and revised with verified sources.
 - Links describe record identities, not current wording. Adding or retrying a
-  link never adds confirmations.
+  link never adds confirmations. Links made from schema 28 on store
+  `linked_at`, the mutation's time; earlier ones have none, and portable
+  archives do not carry it.
+- Attribution is derived, not stored: the analytical views give a record's
+  `agent` as the provider of the chat holding revision 1's first endorsement,
+  else its first evidence, and its `machine` as the owning node. `recorded_by`
+  stays the caller's display text and is never parsed, so the typed body (and
+  exact-duplicate matching) does not change. Forgetting a chat purges every
+  record citing it, so the attributed chat is never a forgotten one.
 - Backfill skips completed source versions through extraction checkpoints;
   changed sources become eligible again and nothing is delegated to later
   conversations.

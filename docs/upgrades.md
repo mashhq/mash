@@ -169,6 +169,12 @@ a month changed since it last read it. Building the index holds writes for a
 few seconds on a large history. Until the service is upgraded, Your month
 reads the whole month each time, as before.
 
+Schema 28 changes no stored history and needs no reindex: it adds the views
+`memory_records`, `memory_events` and `memory_links` for analysing saved
+memory, and records when each new link between records is made. Links made
+earlier have no time; a supersession's is read from when its successor was
+saved.
+
 A release can also pin a newer PostgreSQL major version, whose data
 directory the earlier one cannot share:
 [PostgreSQL major upgrades](#postgresql-major-upgrades).
