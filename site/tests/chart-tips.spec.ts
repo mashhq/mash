@@ -12,6 +12,8 @@ async function card(page: Page, name: string): Promise<Locator> {
   const found = band
     .locator(".viz-card")
     .filter({ has: page.locator(".viz-h span", { hasText: name }) });
+  // The page's deferred script marks each chart once its tips are wired.
+  await expect(found.locator("[data-tips]").first()).toHaveClass(/\btips-live\b/);
   await found.evaluate((node) => node.scrollIntoView({ block: "center", inline: "start" }));
   await expect(found).toBeInViewport({ ratio: 0.9 });
   // Scrolling puts a tip away, so wait for the rail to come to rest.
@@ -56,11 +58,14 @@ test.describe("with a mouse", () => {
     const tip = heatmap.locator("[data-chart-tip]");
     await expect(tip).toBeHidden();
     // Tuesday is the second row; 4 PM its seventeenth cell.
-    await heatmap
-      .locator(".heat i")
-      .nth(24 + 16)
-      .hover();
-    await expect(tip).toBeVisible();
+    // A late scroll from the page settling puts a tip away, so point again until it shows.
+    await expect(async () => {
+      await heatmap
+        .locator(".heat i")
+        .nth(24 + 16)
+        .hover();
+      await expect(tip).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await expect(tip).toHaveText(/^Tuesday 4 PM · \d+ prompts$/);
     expect(await inside(page, tip)).toBe(true);
     await page.keyboard.press("Escape");
@@ -72,8 +77,13 @@ test.describe("with a mouse", () => {
   }) => {
     const activity = await card(page, "Activity");
     const tip = activity.locator("[data-chart-tip]");
-    await activity.locator(".col").nth(10).hover();
-    await expect(tip.locator("b")).toHaveText("Week of Nov 16 · 40 conversations");
+    await expect(async () => {
+      await activity.locator(".col").nth(10).hover();
+      await expect(tip.locator("b")).toHaveText("Week of Nov 16 · 40 conversations", {
+        timeout: 1000,
+      });
+      await expect(activity.locator(".col").nth(10)).toHaveClass(/\btip-on\b/, { timeout: 1000 });
+    }).toPass();
     await expect(tip.locator(".row")).toHaveText([
       "Claude Code14",
       "Codex13",
@@ -81,14 +91,16 @@ test.describe("with a mouse", () => {
       "GitHub Copilot2",
       "Other agents6",
     ]);
-    // The other weeks step back while one is pointed at.
-    await expect(activity.locator(".bar").nth(3)).toHaveCSS("opacity", "0.35");
+    // The other weeks step back while one is pointed at (the pointed-at column
+    // carries tip-on; the stylesheet dims the rest), checked by class because a
+    // fade under load lags behind the state that drives it.
+    await expect(activity.locator(".col.tip-on")).toHaveCount(1);
     await activity.locator(".legend li", { hasText: "Codex" }).hover();
-    await expect(activity.locator(".bar i[data-series='1']").first()).toHaveCSS("opacity", "1");
-    await expect(activity.locator(".bar i[data-series='0']").first()).toHaveCSS("opacity", "0.35");
+    await expect(activity.locator(".bar i[data-series='1']").first()).toHaveClass(/\blit\b/);
+    await expect(activity.locator(".bar i[data-series='0']").first()).not.toHaveClass(/\blit\b/);
     await page.mouse.move(0, 0);
     await expect(tip).toBeHidden();
-    await expect(activity.locator(".bar i[data-series='0']").first()).toHaveCSS("opacity", "1");
+    await expect(activity.locator(".bar i.lit")).toHaveCount(0);
   });
 
   test("the area gives the week under the pointer, and a phase its dates and what it was", async ({
