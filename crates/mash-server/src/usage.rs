@@ -183,6 +183,18 @@ impl Read {
 }
 
 impl Asking {
+    /// Whether one of Mash's plugin hooks made the read for an agent, as the
+    /// read signal tells it (`memory_reads`): the caller's kind, or a client
+    /// named like a hook.
+    pub(crate) fn injected(&self) -> bool {
+        self.said.kind == Some(caller::Kind::Hook)
+            || self
+                .said
+                .client
+                .as_deref()
+                .is_some_and(caller::Kind::hook_name)
+    }
+
     /// Record `read` with how `answer` went; `returned` names what a
     /// successful answer held: its item count and references to them.
     pub(crate) fn answered<T>(

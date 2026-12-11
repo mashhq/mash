@@ -103,6 +103,11 @@ pub(super) async fn recall(
 ) -> Result<Json<records::recall::Response>, ApiError> {
     let input = json(input)?;
     let read = Read::of(Operation::RecallRecords, &input, &["query"], &[]);
+    // An index lists a project's records without anyone asking for one of
+    // them. The hook's is what a session was shown; any other (`mash
+    // status`, an agent looking the list over) is recorded without a count
+    // or the records it listed, so it is neither a read of them nor a miss.
+    let listing = input.format == records::recall::Format::Index && !asking.injected();
     let answer = app
         .store
         .recall_records(&identity, input)
@@ -114,6 +119,9 @@ pub(super) async fn recall(
         read,
         &answer,
         |found: &records::recall::Response| {
+            if listing {
+                return (None, Vec::new());
+            }
             // Recall reads the group's machines, so each item names the
             // machine that saved it; one that names none is the asker's.
             let items = found

@@ -125,7 +125,7 @@ fn memory_line(memory: &crate::core::inspection::ProjectMemory) -> String {
     };
     format!(
         "Memory for {}: {} in force · {} to review · session index {} of {} bytes{omitted}",
-        super::scope(&memory.scope),
+        super::super::memory::scope(&memory.scope),
         memory.records,
         memory.needs_review,
         memory.index_bytes,

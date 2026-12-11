@@ -255,6 +255,12 @@ Detail kept out of the user guide (`docs/records.md`):
   MCP) asks for the default index of the checkout it runs in, repository
   scope by its `origin` address as the hooks name it, else the local project,
   and reports `memory`; the dashboard's status asks for none.
+  In the usage log the hook's index is what a session was shown (`injected`
+  in a record's `reads`, `session_start` in `memory_reads`). Any other index,
+  `mash status` included, lists records nobody asked for: `recall` in
+  `mash-server`'s `memory.rs` records the event without a count or the
+  records it listed, so it is not an asked read of them, cannot keep a
+  record out of the queue's `unasked_90_days`, and is not a miss.
 - File recall matches the exact relative path in record text or retained
   quotes: `src/main.rs` does not match `other/src/main.rs` or
   `src/main.rs.bak`. Personal scope expansion is disabled for file requests.

@@ -240,5 +240,36 @@ async fn http_usage_log_names_the_machine_that_saved_a_recalled_record() {
     assert!(reads.last_asked_at.is_some());
     let plain: Value = service.json("record", SECOND, &lookup).await;
     assert_eq!(plain.get("reads"), None);
+
+    // Listing the index, as `mash status` does, is recorded but asks for no
+    // record: it adds no read to the signal and is not a miss.
+    let index = recall::Request {
+        query: None,
+        format: recall::Format::Index,
+        ..request
+    };
+    let listed: recall::Response = service.json("records/recall", SECOND, &index).await;
+    assert_eq!(listed.index.unwrap().lines.len(), 1);
+    let recalls = query("SELECT count(*) FROM usage WHERE operation='recall_records'");
+    for _ in 0..100 {
+        let result: ResultSet = service.json("analytics/query", SECOND, &recalls).await;
+        if result.rows == vec![vec![Scalar::Integer(2)]] {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    let result: ResultSet = service.json("analytics/query", SECOND, &recalls).await;
+    assert_eq!(result.rows, vec![vec![Scalar::Integer(2)]]);
+    let signal: ResultSet = service
+        .json(
+            "analytics/query",
+            FIRST,
+            &query("SELECT count(*) FROM memory_reads WHERE tool='recall' UNION ALL SELECT count(*) FROM memory_misses"),
+        )
+        .await;
+    assert_eq!(
+        signal.rows,
+        vec![vec![Scalar::Integer(1)], vec![Scalar::Integer(0)]]
+    );
     service.cleanup().await;
 }
