@@ -337,6 +337,9 @@ async fn postgres_analytics_memory_worked_queries_run() {
     );
     assert_eq!(answers[1], Vec::<Vec<Scalar>>::new());
     assert_eq!(answers[2].len(), 2);
-    assert_eq!(answers.len(), 3);
+    // Nothing read these records, so every one in force is never asked for.
+    assert_eq!(answers[3].len(), 3);
+    assert!(answers[3].iter().all(|row| row[4] == Scalar::Integer(0)));
+    assert_eq!(answers.len(), 4);
     store.retire(&identity).await.unwrap();
 }

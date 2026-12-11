@@ -37,7 +37,8 @@ Join identities using both `source_id` and the relevant chat, message, turn or
 record ID. Keep the SQL and parameters for reproduction. Saved memory is in
 `memory_records` (every record, whatever its state), `memory_events` (each
 change) and `memory_links`; `memories` holds only records whose evidence still
-matches.
+matches. How often each record is read is in `memory_reads`, and recalls that
+found nothing in `memory_misses`.
 
 Read `result.truncated`, warnings and provenance on builder responses. Read the
 same fields at the top level for SQL responses. Increase a bounded
