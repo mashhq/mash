@@ -30,7 +30,7 @@ test("cluster groups preserve evidence, names and coordinates across views and p
   await expect(map.locator("canvas")).toHaveCount(1);
   const count = Number(await stage.getAttribute("data-points"));
   expect(count).toBeGreaterThan(1);
-  // The map is drawn with WebGL; its SVG export is the whole map drawn by Vega.
+  // The map is drawn with WebGL; its SVG export is the whole map drawn as SVG.
   const downloaded = page.waitForEvent("download");
   await page.getByRole("button", { name: "SVG", exact: true }).click();
   const exported = await (await downloaded).path();

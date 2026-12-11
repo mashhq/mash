@@ -19,7 +19,6 @@ import type {
   ThemeSummary,
   UnitRef,
 } from "./themeTypes";
-import { parseVegaChart } from "./vegaChart";
 
 export type {
   ThemeMember,
@@ -201,8 +200,6 @@ function chart(value: unknown): ThemeChart {
     columns,
     rows,
     visualization: parseChart(row.visualization),
-    vega_lite: parseVegaChart(row.vega_lite),
-    ...(row.vega === undefined ? {} : { vega: parseVegaChart(row.vega) }),
     warnings: list(row.warnings).map(text),
   };
 }

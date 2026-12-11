@@ -22,7 +22,7 @@ const point = (label: string, series: string, value: number, row: number): Chart
 });
 
 describe("which hints the dashboard draws itself", () => {
-  it("draws every kind but word clouds, which Vega still draws", () => {
+  it("draws every kind but word clouds, which have their own layout", () => {
     for (const kind of [
       "bar",
       "stacked_bar",

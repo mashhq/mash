@@ -1,24 +1,16 @@
-import { parse, type Spec, View } from "vega";
-import { expressionInterpreter } from "vega-interpreter";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { clusterScaleFixture } from "../stories/clusterScaleFixture";
 import { clusterSpreadFixture } from "../stories/clusterSpreadFixture";
 import { clusterMapLimit, clusterMapSample, completeClusterCharts, mapChats } from "./clusterMap";
+import { neutralColor } from "./mapLayout";
+import { regionLayout } from "./mapRegions";
 import { defaultThemePresentation } from "./themeControls";
 import { chartRows } from "./themeGroups";
 import { presentThemes } from "./themePresentation";
 import { parseThemeResult, type ThemeResult } from "./themes";
 import type { ThemeChart } from "./themeTypes";
-import { themedSpec } from "./vegaChart";
 
 const now = Date.UTC(2026, 11, 7);
-// Vega reports a failed layout through the console and draws what it has.
-const logged = vi.spyOn(console, "error");
-afterEach(() => {
-  vi.unstubAllGlobals();
-  expect(logged).not.toHaveBeenCalled();
-  logged.mockClear();
-});
 
 function presented(original: ThemeResult, show_ungrouped = true): ThemeResult {
   return presentThemes(completeClusterCharts(original), {
@@ -31,15 +23,6 @@ function chartOf(result: ThemeResult, key: "groups" | "map"): ThemeChart {
   if (!chart) throw new Error(`The result has no ${key} chart.`);
   return chart;
 }
-async function drawn(spec: unknown): Promise<View> {
-  const view = new View(parse(spec as Spec, undefined, { ast: true }), {
-    expr: expressionInterpreter,
-    renderer: "none",
-  });
-  await view.runAsync();
-  return view;
-}
-
 describe("the complete cluster map", () => {
   it("plots every chat of the result where the server's chart holds a sample", () => {
     const original = parseThemeResult(clusterScaleFixture(now, 5000));
@@ -123,31 +106,20 @@ describe("the complete cluster map", () => {
 });
 
 describe("the membership layout", () => {
-  it("lays out five thousand chats without error", async () => {
-    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#777777" }));
+  it("lays out five thousand chats, each in its own place in the frame", () => {
     const original = parseThemeResult(clusterScaleFixture(now, 5000));
-    const chart = presented(original).charts.groups;
-    if (!chart?.vega) throw new Error("Missing groups");
-    const spec = themedSpec(chart.vega, {} as HTMLElement, 1118, 693, false);
-    const view = await drawn(spec);
-    try {
-      const points = view.data("points");
-      expect(points).toHaveLength(5000 - original.ungrouped_count);
-      expect(view.data("ungrouped")).toHaveLength(original.ungrouped_count);
-      // The frame keeps its size whatever the marks reach.
-      expect([view.width(), view.height()]).toEqual([1118, 693]);
-      const groups = view.data("groups");
-      for (const point of points) {
-        const group = groups.find((item) => item.__mash_key === point.__mash_parent);
-        // Every chat is inside its own group's region.
-        expect(
-          Math.hypot(point.point_x - group.region_x, point.point_y - group.display_y),
-        ).toBeLessThanOrEqual(group.display_r);
-      }
-      const places = new Set(points.map((point) => `${point.point_x},${point.point_y}`));
-      expect(places.size).toBe(points.length);
-    } finally {
-      view.finalize();
+    const chart = chartOf(presented(original), "groups");
+    const chats = mapChats(original, chartRows(chart));
+    const layout = regionLayout(chartRows(chart), chats, { width: 1118, height: 693 });
+    expect(layout.rows).toHaveLength(5000);
+    expect(layout.rows.filter((_, index) => layout.color[index] === neutralColor)).toHaveLength(
+      original.ungrouped_count,
+    );
+    const places = new Set(layout.rows.map((_, index) => `${layout.u[index]},${layout.v[index]}`));
+    expect(places.size).toBe(5000);
+    for (const [index] of layout.rows.entries()) {
+      expect(Math.abs(layout.u[index] ?? 2)).toBeLessThanOrEqual(1);
+      expect(Math.abs(layout.v[index] ?? 2)).toBeLessThanOrEqual(1);
     }
   });
 });

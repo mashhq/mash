@@ -11,14 +11,11 @@ export function groupedChart(map: ThemeChart | undefined): ThemeChart | undefine
   };
 }
 
+/** A chart's rows by column name, each with its identity as `__mash_row`. */
 export function chartRows(chart: ThemeChart | undefined): readonly Record<string, unknown>[] {
-  const nativeData = chart?.vega?.data;
-  const data = Array.isArray(nativeData)
-    ? nativeData.find((source) => source?.name === "rows")
-    : chart?.vega_lite?.data;
-  if (!data || typeof data !== "object" || !("values" in data) || !Array.isArray(data.values))
-    return [];
-  return data.values.filter((row: unknown): row is Record<string, unknown> =>
-    Boolean(row && typeof row === "object" && !Array.isArray(row)),
-  );
+  if (!chart) return [];
+  return chart.rows.map((row, index) => ({
+    ...Object.fromEntries(chart.columns.map((column, at) => [column.name, row[at] ?? null])),
+    __mash_row: chart.row_ids?.[index] ?? index,
+  }));
 }

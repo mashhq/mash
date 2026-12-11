@@ -20,7 +20,7 @@ import type TrendChart from "./TrendChart.svelte";
 
 // The charts the dashboard draws from an Insights chart hint, one component
 // per family of kinds, loaded when first drawn so LayerChart stays out of the
-// first page load. InsightChart draws only word clouds, with Vega.
+// first page load. WordCloud draws word clouds.
 let {
   kind,
   points,

@@ -2,7 +2,6 @@ import type { ChartSpec, Scalar } from "./insights";
 import type { ProjectTimeline } from "./projectTimeline";
 import type { ThemeControls, ThemePresentation } from "./themeControls";
 import type { PreparationChanges, ThemeQualification, TopicMerge } from "./themeMetadata";
-import type { VegaChartSpec } from "./vegaChart";
 
 export interface UnitRef {
   readonly source_id: string;
@@ -105,8 +104,11 @@ export interface ThemeChart {
   readonly columns: readonly { readonly name: string; readonly type: string }[];
   readonly rows: readonly (readonly Scalar[])[];
   readonly visualization: ChartSpec | null;
-  readonly vega_lite: VegaChartSpec | null;
-  readonly vega?: VegaChartSpec | null;
+  /**
+   * Each row's identity in the chart the service sent, where the dashboard
+   * has filtered or rebuilt its rows; otherwise a row's index is its identity.
+   */
+  readonly row_ids?: readonly number[];
   readonly warnings: readonly string[];
 }
 export interface ThemeProvenance {

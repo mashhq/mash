@@ -9,7 +9,6 @@ import {
   withClusterBudget,
 } from "./themeScope";
 import { parseThemeResult, runThemes, themeCatalog } from "./themes";
-import { parseVegaChart } from "./vegaChart";
 
 const options = { ...defaultThemeOptions(), selection: {} };
 const now = Date.parse("2026-12-03T12:00:00Z");
@@ -117,7 +116,7 @@ describe("Themes boundary", () => {
         true,
       );
     }
-    expect(result.charts.timeline?.vega_lite?.$schema).toContain("vega-lite/v5");
+    expect(result.charts.timeline?.visualization?.type).toBe("stacked_area");
   });
   it("rejects a truncated or misaligned membership vector", () => {
     const result = themeFixture(options, now);
@@ -234,15 +233,18 @@ describe("Themes boundary", () => {
   });
 });
 
-describe("shared Vega-Lite definition", () => {
-  it("refuses external data and link channels", () => {
-    const base = { $schema: "https://vega.github.io/schema/vega-lite/v5.json" };
-    expect(() => parseVegaChart({ ...base, data: { url: "https://example.com" } })).toThrow(
-      "external",
-    );
-    expect(() =>
-      parseVegaChart({ ...base, encoding: { href: { value: "https://example.com" } } }),
-    ).toThrow("external");
+describe("chart definitions beside the hint", () => {
+  it("are ignored: the dashboard draws from the rows and the hint", () => {
+    const raw = themeFixture(options, now);
+    const charts = object(raw.charts);
+    const timeline = object(charts.timeline);
+    const vega = { $schema: "https://vega.github.io/schema/vega/v5.json", data: [{ url: "x" }] };
+    const parsed = parseThemeResult({
+      ...raw,
+      charts: { ...charts, timeline: { ...timeline, vega_lite: vega, vega } },
+    });
+    expect(parsed.charts.timeline).not.toHaveProperty("vega");
+    expect(parsed.charts.timeline).not.toHaveProperty("vega_lite");
   });
   it("leaves existing SQL responses without a spec readable", () => {
     const result = {

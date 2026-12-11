@@ -8,9 +8,10 @@ import { inlinedSvg } from "../lib/chartSvg";
 import { axisTitles, nativeKind, settingsFromSpec } from "../lib/chartView";
 import { type ChartKind, type ChartSettings, chartPoints, csv } from "../lib/insightChart";
 import type { InsightResult } from "../lib/insights";
+import { cloudWords } from "../lib/wordcloud";
 import ChartView from "./ChartView.svelte";
-import InsightChart from "./InsightChart.svelte";
 import InsightTable from "./InsightTable.svelte";
+import WordCloud from "./WordCloud.svelte";
 
 let {
   result,
@@ -40,9 +41,8 @@ const hint = $derived.by(() => {
   const own = settingsFromSpec(chart, result.columns, result.rows);
   return own.kind === kind && own.x === x && own.y === y && own.series === series ? chart : null;
 });
-// Word clouds are still drawn from the service's Vega definition.
-const sharedSpec = $derived(
-  hint && !nativeKind(kind) ? (result.vega ?? result.vega_lite ?? null) : null,
+const words = $derived(
+  hint && !nativeKind(kind) ? cloudWords(result.columns, result.rows, hint) : [],
 );
 const settings = $derived({ kind, x, y, series, ...(hint ? { chart: hint } : {}) });
 // Histograms count their bins and range bars span two columns; every other
@@ -115,7 +115,7 @@ function svgBlob(): Blob {
   plot.setAttribute("transform", "translate(0 32)");
   plot.append(...Array.from(svg.childNodes));
   svg.append(plot);
-  // Vega sets a view box; LayerChart draws at the element's own size.
+  // A word cloud sets a view box; LayerChart draws at the element's own size.
   const width = original.viewBox.baseVal.width || original.clientWidth;
   const height = original.viewBox.baseVal.height || original.clientHeight;
   const textColor = getComputedStyle(document.documentElement).getPropertyValue("--text-body");
@@ -243,7 +243,7 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
           {/each}
         </div>
       {:else}
-        <InsightChart {points} {kind} {showLegend} spec={sharedSpec} title={result.visualization?.title ?? "Analysis results"} {...onevidence ? { onselect: onevidence } : {}} />
+        <WordCloud {words} title={result.visualization?.title ?? "Analysis results"} {...onevidence ? { onselect: onevidence } : {}} />
       {/if}
     </div>
   {:else if view === "table"}<InsightTable {result} {...onevidence ? { onselect: onevidence } : {}} />
