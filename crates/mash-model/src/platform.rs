@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 #[cfg(unix)]
 pub mod daemon;
 pub mod durable;
+pub mod launcher;
 pub mod process;
 pub mod time_zone;
 

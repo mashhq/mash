@@ -277,7 +277,9 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
         }
     };
     let agents = if request.agents {
-        let exe = std::env::current_exe().map_err(AppError::io)?;
+        // The link an upgrade keeps current, not this build's own file, so
+        // the agents' connections follow the next upgrade.
+        let exe = crate::runtime::stable_executable()?;
         let mut command = vec![exe.into_os_string()];
         for (flag, value) in [
             ("--config", &paths.config),

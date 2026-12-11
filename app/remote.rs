@@ -230,7 +230,7 @@ async fn setup(
         shared.as_ref().map(|shared| shared.token_env.as_str()),
         shared.as_ref().is_some_and(SharedConfig::has_saved_token),
     )?;
-    let exe = std::env::current_exe().map_err(AppError::io)?;
+    let exe = crate::runtime::stable_executable()?;
     let arguments = arguments(&exe, paths, (port, host))?;
     write_definition(layout, &arguments, &token.environment)?;
     start(layout).await?;

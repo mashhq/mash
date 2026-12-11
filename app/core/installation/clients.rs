@@ -7,6 +7,10 @@ use super::{
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::PathBuf};
 
+mod registration;
+pub(in crate::core) use registration::Registration;
+pub(super) use registration::registration;
+
 #[derive(Debug, Clone, Default, Deserialize)]
 pub(super) struct Server {
     pub command: Option<String>,
@@ -331,56 +335,6 @@ pub(super) fn connection(environment: &Environment, agent: Agent) -> (bool, bool
     }
 }
 
-/// The user-level Mash registration `mash init` would leave in place, or
-/// the command of one it must replace.
-pub(super) fn registration(environment: &Environment, agent: Agent) -> super::Registration {
-    let server = match agent {
-        Agent::Codex => read::<Codex>(&environment.codex.join("config.toml"))
-            .ok()
-            .flatten()
-            .and_then(|config| config.mcp_servers.get("mash").cloned()),
-        Agent::ClaudeCode => read::<ClaudeMcp>(&claude_mcp_path(environment))
-            .ok()
-            .flatten()
-            .and_then(|config| config.mcp_servers.get("mash").cloned()),
-        Agent::Copilot => copilot::server(environment),
-        Agent::Opencode => opencode::server(environment),
-        Agent::Antigravity => antigravity::server(environment),
-        Agent::Cursor => cursor::server(environment),
-    };
-    let Some(server) = server else {
-        return super::Registration::Unknown;
-    };
-    if !is_stdio(agent, &server)
-        || server.cwd.is_some()
-        || server
-            .command
-            .as_deref()
-            .is_some_and(|command| command.contains('$'))
-    {
-        return super::Registration::Unknown;
-    }
-    let command = server.command.clone().unwrap_or_default();
-    let launch_environment = Environment {
-        path: server
-            .env
-            .get("PATH")
-            .map_or_else(|| environment.path.clone(), Into::into),
-        ..environment.clone()
-    };
-    let current = std::env::current_exe().and_then(std::fs::canonicalize).ok();
-    let registered = (!command.is_empty())
-        .then(|| executable(&command, &launch_environment))
-        .flatten()
-        .and_then(|path| std::fs::canonicalize(path).ok());
-    match (registered, current) {
-        (Some(registered), Some(current)) if registered == current => super::Registration::Current,
-        // This binary's own path is unknown, so any working command stays.
-        (Some(_), None) => super::Registration::Unknown,
-        _ => super::Registration::Stale { command },
-    }
-}
-
 fn claude(client: &mut Client, environment: &Environment) {
     let path = environment.claude.join("settings.json");
     let config: Claude = settings(client, &path);
@@ -469,7 +423,7 @@ pub(super) fn inspect_server(
     path: &std::path::Path,
     environment: &Environment,
 ) {
-    let current = std::env::current_exe()
+    let current = crate::runtime::stable_executable()
         .map_or_else(|_| "mash".to_owned(), |path| path.display().to_string());
     let register = client.agent.add_mcp(&current);
     let Some(server) = server else {

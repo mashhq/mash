@@ -93,15 +93,17 @@ pub(super) async fn register_by_adding(
     add.extend(command.iter().cloned());
     match registration {
         // `mcp add` replaces the entry, so there is nothing to remove first.
-        Registration::Stale { command: stale } => match step_in(program, &add, home).await {
-            Step::Done { command } => Step::Replaced { stale, command },
-            Step::Failed { command, message } => Step::Stale {
-                stale,
-                command,
-                message,
-            },
-            other => other,
-        },
+        Registration::Stale { command: stale } | Registration::Pinned { command: stale } => {
+            match step_in(program, &add, home).await {
+                Step::Done { command } => Step::Replaced { stale, command },
+                Step::Failed { command, message } => Step::Stale {
+                    stale,
+                    command,
+                    message,
+                },
+                other => other,
+            }
+        }
         Registration::Current | Registration::Unknown if registered => Step::AlreadyPresent,
         Registration::Current | Registration::Unknown => step_in(program, &add, home).await,
     }

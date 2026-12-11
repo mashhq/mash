@@ -31,7 +31,9 @@ pub(super) async fn connect(
             .await
             .unwrap_or(Registration::Unknown);
         match registration {
-            Registration::Stale { command: stale } => replace(program, kind, stale, &add).await,
+            Registration::Stale { command: stale } | Registration::Pinned { command: stale } => {
+                replace(program, kind, stale, &add).await
+            }
             Registration::Current | Registration::Unknown => Step::AlreadyPresent,
         }
     } else {
@@ -76,8 +78,8 @@ pub(super) async fn connect(
     (mcp, plugin)
 }
 
-/// Remove a registration whose executable is missing or another binary,
-/// then add this one through the agent's own CLI.
+/// Remove a registration whose executable is missing, another binary or
+/// this build by its own folder, then add this one through the agent's own CLI.
 async fn replace(program: &Path, agent: Agent, stale: String, add: &[OsString]) -> Step {
     let mut remove: Vec<OsString> = ["mcp", "remove"].map(OsString::from).to_vec();
     if agent == Agent::ClaudeCode {

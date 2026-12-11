@@ -57,17 +57,19 @@ pub(super) async fn connect(
     };
     let entry = format!("write the \"mash\" server in {}", places.mcp.display());
     let mcp = match registration {
-        Registration::Stale { command: stale } => match flat(crate::blocking(write).await) {
-            Ok(()) => Step::Replaced {
-                stale,
-                command: entry,
-            },
-            Err(message) => Step::Stale {
-                stale,
-                command: retry(),
-                message,
-            },
-        },
+        Registration::Stale { command: stale } | Registration::Pinned { command: stale } => {
+            match flat(crate::blocking(write).await) {
+                Ok(()) => Step::Replaced {
+                    stale,
+                    command: entry,
+                },
+                Err(message) => Step::Stale {
+                    stale,
+                    command: retry(),
+                    message,
+                },
+            }
+        }
         // An entry Mash cannot judge (a URL, a variable in its command) is
         // someone's own and stays.
         Registration::Current | Registration::Unknown if registered => Step::AlreadyPresent,
