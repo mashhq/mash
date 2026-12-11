@@ -10,6 +10,7 @@ import { lifecycleTone, standingTone } from "../lib/tone";
 import type { ChatSummary } from "../lib/types";
 import EvidenceCard from "./EvidenceCard.svelte";
 import StatusBadge from "./StatusBadge.svelte";
+import ValiditySpan from "./ValiditySpan.svelte";
 
 // The memory the reader is pointing at in the list, beside it: what it says
 // and pv-why, the first message behind it, and its revisions, with the way to
@@ -39,6 +40,12 @@ const EVIDENCE = 2;
     </div>
     <p class="pv-st">{current.statement}</p>
     {#if current.rationale}<p class="pv-why">{current.rationale}</p>{/if}
+    {#if record.validFrom !== null || record.validUntil !== null}
+      <div class="pv-s">
+        <span class="lbl">{record.validUntil === null ? "Holds" : "Held"}</span>
+        <span class="pv-v"><ValiditySpan from={record.validFrom} until={record.validUntil} {now} icon={false} /></span>
+      </div>
+    {/if}
     {#if current.evidence.length}
       <div class="pv-s">
         <span class="lbl">Evidence</span>
@@ -121,6 +128,10 @@ const EVIDENCE = 2;
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+  .pv-v {
+    font-size: 14px;
+    color: var(--text-strong);
   }
   .lbl {
     font-size: 12px;

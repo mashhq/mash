@@ -29,6 +29,9 @@ function record(id: string, recordedAt: number): NativeRecord {
     links: [],
     nextBeforeRevision: null,
     nextLinkOffset: null,
+    validFrom: null,
+    validUntil: null,
+    agent: null,
   };
 }
 

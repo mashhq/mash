@@ -3671,6 +3671,8 @@ export interface components {
         Recipe: "configured";
         RecommendedAction: ("init" | "index" | "models install") | "start-qdrant" | "insights install";
         Record: {
+            /** @description The agent whose chat first supports the record. */
+            agent?: components["schemas"]["Provider"] | null;
             conflicted: boolean;
             /** Format: int64 */
             current_revision: number;
@@ -3684,6 +3686,18 @@ export interface components {
             owner: string;
             revisions: components["schemas"]["RecordRevision"][];
             scope: components["schemas"]["Scope"];
+            /**
+             * Format: int64
+             * @description Since when the current statement holds (Unix ms): its effective time,
+             *     else its earliest cited message.
+             */
+            valid_from?: number | null;
+            /**
+             * Format: int64
+             * @description When it stopped holding: its successor's effective time, or when it was
+             *     superseded or withdrawn. Only such records have one.
+             */
+            valid_until?: number | null;
         };
         RecordDetailParams: {
             /** Format: int64 */
@@ -3710,6 +3724,17 @@ export interface components {
             source_role: components["schemas"]["Role"] | null;
         };
         RecordParams: {
+            /**
+             * @description The agent whose chat first supports the record.
+             * @default null
+             */
+            agent: components["schemas"]["Provider"] | null;
+            /**
+             * Format: int64
+             * @description Records that held at this time (Unix ms), replaced ones included.
+             * @default null
+             */
+            as_of: number | null;
             /** @default null */
             chat: string | null;
             /** @default null */
@@ -6184,6 +6209,10 @@ export interface operations {
     getApiRecords: {
         parameters: {
             query?: {
+                /** @description The agent whose chat first supports the record. */
+                agent?: components["schemas"]["Provider"];
+                /** @description Records that held at this time (Unix ms), replaced ones included. */
+                as_of?: number;
                 chat?: string;
                 kind?: components["schemas"]["Kind"];
                 node?: string;

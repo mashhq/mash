@@ -2,10 +2,6 @@
 import { createQuery } from "@tanstack/svelte-query";
 import CaretDoubleLeftIcon from "phosphor-svelte/lib/CaretDoubleLeftIcon";
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
-import CircleDashedIcon from "phosphor-svelte/lib/CircleDashedIcon";
-import ListChecksIcon from "phosphor-svelte/lib/ListChecksIcon";
-import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
-import SealCheckIcon from "phosphor-svelte/lib/SealCheckIcon";
 import { untrack } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
 import { slideIndicator } from "$lib/components/ui/toggle-group/slide";
@@ -14,14 +10,14 @@ import { groupByWeek, recordKey } from "../lib/memoryView";
 import { navigate } from "../lib/navigation";
 import { stableRead } from "../lib/queries";
 import { kindIcons } from "../lib/recordIcons";
-import { kinds, label, scopedRecordPage, states } from "../lib/records";
+import { kinds, label, scopedRecordPage } from "../lib/records";
 import { recordHref, recordsHref } from "../lib/route.svelte";
 import { scope, scopeText } from "../lib/scope.svelte";
 import { createScoped } from "../lib/scoped.svelte";
-import FilterMenu from "./FilterMenu.svelte";
 import MemoryItem from "./MemoryItem.svelte";
 import MemoryPreview from "./MemoryPreview.svelte";
 import QueryError from "./QueryError.svelte";
+import RecordFilters from "./RecordFilters.svelte";
 import ScopeNote from "./ScopeNote.svelte";
 import Skeleton from "./Skeleton.svelte";
 
@@ -29,10 +25,7 @@ const now = Date.now();
 
 let { params }: { params: string } = $props();
 const initial = untrack(() => new URLSearchParams(params));
-let query = $state(initial.get("q") ?? "");
-let kind = $state(initial.get("kind") ?? "");
-let lifecycle = $state(initial.get("state") ?? "");
-let review = $state(initial.get("review") ?? "");
+const kind = initial.get("kind") ?? "";
 const chat = initial.get("chat") ?? "";
 // Whose memories: the viewing scope chosen in the sidebar, the same as every page.
 const scoped = createScoped();
@@ -55,16 +48,6 @@ const page = $derived({
   isPending: result.isPending,
 });
 const hasNext = $derived(page.data && page.data.nextOffset !== null);
-function submit(event: SubmitEvent): void {
-  event.preventDefault();
-  const next = new URLSearchParams();
-  if (query.trim()) next.set("q", query.trim());
-  if (kind) next.set("kind", kind);
-  if (lifecycle) next.set("state", lifecycle);
-  if (review) next.set("review", review);
-  if (chat) next.set("chat", chat);
-  navigate(recordsHref(next));
-}
 function nextPage(): void {
   if (!page.data) return;
   const next = new URLSearchParams(own);
@@ -84,12 +67,6 @@ function kindHref(value: string): string {
   else next.delete("kind");
   return recordsHref(next);
 }
-// The chips are a draft until the form is submitted.
-const dirty = $derived(
-  query.trim() !== (initial.get("q") ?? "") ||
-    lifecycle !== (initial.get("state") ?? "") ||
-    review !== (initial.get("review") ?? ""),
-);
 const back = $derived(recordsHref(new URLSearchParams(params)));
 const groups = $derived(page.data ? groupByWeek(page.data.records, now) : []);
 // The preview shows the row last pointed at or reached by keyboard, and the
@@ -127,17 +104,7 @@ $effect(() => {
       {@const KindGlyph = kindIcons[value]}<a href={kindHref(value)} aria-current={kind === value ? "page" : undefined}><span class="ink-{value} seg-i"><Icon icon={KindGlyph} size={13} state={kind === value ? "on" : "rest"} /></span>{label(value)}s</a>
     {/each}
   </nav>
-  <form onsubmit={submit} class="mem-f" aria-label="Memory filters">
-    <label class="find mem-q"><Icon icon={MagnifyingGlassIcon} size={15} /><span class="sr-only">Search statements</span><input id="memory-q" type="search" bind:value={query} placeholder="Find a statement" /></label>
-    <FilterMenu label={lifecycle ? label(lifecycle).toLowerCase() : "any status"} active={!!lifecycle} draft={lifecycle !== (initial.get("state") ?? "")} options={[{ value: "", label: "any status" }, ...states.map((value) => ({ value, label: label(value).toLowerCase() }))]} selected={[lifecycle]} choose={(value) => (lifecycle = value)}>
-      {#snippet icon()}<Icon icon={ListChecksIcon} size={15} />{/snippet}
-    </FilterMenu>
-    <FilterMenu label={review || "any review"} active={!!review} draft={review !== (initial.get("review") ?? "")} options={[{ value: "", label: "any review" }, { value: "established", label: "established" }, { value: "candidate", label: "candidate (unconfirmed)" }]} selected={[review]} choose={(value) => (review = value)}>
-      {#snippet icon()}<Icon icon={SealCheckIcon} size={15} />{/snippet}
-      {#snippet optionIcon(value: string)}{#if value === "candidate"}<Icon icon={CircleDashedIcon} size={15} />{:else}<Icon icon={SealCheckIcon} size={15} />{/if}{/snippet}
-    </FilterMenu>
-    {#if dirty}<button class="a" id="applyf" type="submit" style:min-height="30px" style:padding="0 6px" style:font-size="12.5px">Apply filters</button>{/if}
-  </form>
+  <RecordFilters {params} />
 </div>
 {#if chat}<p class="card tight cream meta">Memory citing chat <code style:overflow-wrap="anywhere">{chat}</code>. <a class="a" href="#/records?">Show all memory</a></p>{/if}
 {#if page.isPending}<Skeleton rows={5} />{/if}
@@ -295,20 +262,6 @@ $effect(() => {
   .seg-i {
     display: inline-flex;
   }
-  .mem-f {
-    display: flex;
-    flex: 1 1 320px;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-  .mem-q {
-    flex: 1 1 200px;
-    min-height: 34px;
-    border: var(--border-outline);
-    border-radius: var(--radius-5);
-  }
   .mem-split {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -365,12 +318,6 @@ $effect(() => {
     }
     .mem-c > :global(article + article) {
       border-top: var(--border-divider);
-    }
-    .mem-f {
-      flex-basis: 100%;
-    }
-    .mem-q {
-      flex-basis: 100%;
     }
   }
 </style>

@@ -416,3 +416,52 @@ test("the memory kinds' highlight slides from the last kind to the one chosen", 
   });
   expect(await left(highlight)).toBeCloseTo(await left(kind("Preferences")), 1);
 });
+
+test("memory can be listed as it stood on an earlier day, by agent, with when each record held", async ({
+  page,
+}) => {
+  const asked: URLSearchParams[] = [];
+  const held = {
+    ...recordFixture(),
+    node_id: "local",
+    valid_from: Date.UTC(2023, 2, 4, 12),
+    valid_until: Date.UTC(2023, 10, 18, 12),
+    agent: "codex",
+  };
+  await page.route("**/api/chats**", (route) =>
+    route.fulfill({ json: { local_node: "local", truncated: false, chats: [] } }),
+  );
+  await page.route("**/api/insights/time-zone**", (route) =>
+    route.fulfill({ json: { time_zone: "UTC", source: "configured" } }),
+  );
+  await page.route("**/api/records?**", (route) => {
+    asked.push(new URL(route.request().url()).searchParams);
+    return route.fulfill({ json: { records: [held], next_offset: null } });
+  });
+  await page.route("**/api/record?**", (route) => route.fulfill({ json: held }));
+  await page.goto("/#/records?");
+  const filters = page.getByRole("form", { name: "Memory filters" });
+  await filters.getByRole("button", { name: "any agent" }).click();
+  await page.getByRole("menuitemradio", { name: "Codex" }).click();
+  await filters.getByRole("button", { name: "as it stands today" }).click();
+  // The first day offered is the end of last month in the home time zone.
+  const day = page.getByRole("menuitemradio").nth(1);
+  const name = (await day.textContent())?.trim() ?? "";
+  await day.click();
+  // A past day shows what held then whatever its status now, so status goes.
+  await expect(filters.getByRole("button", { name: "any status" })).toHaveCount(0);
+  await filters.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByRole("note")).toContainText(`Showing what held on ${name}`);
+  const last = asked.at(-1);
+  expect(last?.get("agent")).toBe("codex");
+  const at = new Date(Number(last?.get("as_of")));
+  // The last millisecond of a month, in UTC here.
+  expect(new Date(at.getTime() + 1).getUTCDate()).toBe(1);
+  expect(new Date(at.getTime() + 1).getUTCHours()).toBe(0);
+  await expect(page.getByRole("complementary", { name: "Selected memory" })).toContainText(
+    "Mar 4 to Nov 18, 2023",
+  );
+  await records(page).getByRole("link").first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText("Mar 4 to Nov 18, 2023")).toBeVisible();
+});

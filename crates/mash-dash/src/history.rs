@@ -128,6 +128,10 @@ struct RecordParams {
     review: Option<crate::records::Review>,
     chat: Option<String>,
     node: Option<String>,
+    /// The agent whose chat first supports the record.
+    agent: Option<crate::provider::Provider>,
+    /// Records that held at this time (Unix ms), replaced ones included.
+    as_of: Option<i64>,
     offset: usize,
 }
 
@@ -142,6 +146,8 @@ async fn list_records(
         review: params.review,
         chat: params.chat,
         node_id: params.node,
+        agent: params.agent,
+        as_of: params.as_of,
         offset: params.offset,
         include_inactive: true,
         limit: Some(20),

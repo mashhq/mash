@@ -66,6 +66,12 @@ export interface NativeRecord {
   }[];
   nextBeforeRevision: number | null;
   nextLinkOffset: number | null;
+  /** Since when the current statement holds, when Mash can tell. */
+  validFrom: number | null;
+  /** When it was replaced or withdrawn; null while it holds. */
+  validUntil: number | null;
+  /** The agent whose chat first supports it. */
+  agent: Wire["Provider"] | null;
 }
 export function timingLabel(revision: Revision, now: number): string | null {
   if (revision.effectiveAt !== null && revision.effectiveAt > now) return "Not yet effective";
@@ -126,6 +132,9 @@ export function parseRecord(row: Wire["Record"]): NativeRecord {
     conflicted: row.conflicted,
     nextBeforeRevision: row.next_before_revision ?? null,
     nextLinkOffset: row.next_link_offset ?? null,
+    validFrom: row.valid_from ?? null,
+    validUntil: row.valid_until ?? null,
+    agent: row.agent ?? null,
     links: row.links.map((link) => ({
       sourceId: link.source_id,
       targetId: link.target_id,
