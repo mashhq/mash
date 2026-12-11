@@ -216,6 +216,58 @@ else
     echo 'pre-push: skipped the history skill case; cargo is not installed'
 fi
 
+# The shared server's contract test builds Rust the same way. A stand-in
+# cargo on PATH records how it was run and fails while the committed contract
+# is marked stale; it runs for a server change and for a typed file elsewhere
+# that derives a JSON schema, and not for other Rust files.
+if command -v cargo > /dev/null; then
+    mkdir -p "$scratch/bin" "$work/docs/internal" "$work/crates/mash-server/src" "$work/crates/mash-model/src"
+    cat > "$scratch/bin/cargo" <<'CARGO'
+#!/usr/bin/env bash
+[[ $1 == test-clif ]] || exec "$REAL_CARGO" "$@"
+printf '%s %s\n' "$CARGO_TARGET_DIR" "$*" > "$CONTRACT_CALLS"
+! grep -q STALE docs/internal/shared-server-openapi.json
+CARGO
+    chmod +x "$scratch/bin/cargo"
+    export REAL_CARGO=$(command -v cargo) CONTRACT_CALLS=$scratch/contract-calls
+    printf '{}\n' > "$work/docs/internal/shared-server-openapi.json"
+    printf '[package]\nname = "mash-server"\n' > "$work/crates/mash-server/Cargo.toml"
+    printf 'pub struct Plain;\n' > "$work/crates/mash-model/src/plain.rs"
+    printf '#[derive(JsonSchema)]\npub struct Typed;\n' > "$work/crates/mash-model/src/typed.rs"
+    commit contract
+    git -C "$work" push -q --no-verify origin main
+    run_contract() { PATH=$scratch/bin:$PATH HOME=$scratch/home CARGO_TARGET_DIR=$scratch/target expect "$@"; }
+    printf '{"stale": "STALE"}\n' > "$work/docs/internal/shared-server-openapi.json"
+    commit stale-contract
+    run_contract 1 'a stale server contract' 'pre-push FAILED +server contract .*MASH_WRITE_CONTRACT=1'
+    grep -q "^$scratch/target test-clif --locked -p mash-server --lib -E test(committed_server_contract_matches_the_routes) --no-tests fail$" "$CONTRACT_CALLS" ||
+        fail "the contract check ran as: $(cat "$CONTRACT_CALLS")"
+    reset_work
+    rm -f "$CONTRACT_CALLS"
+    printf '[package]\nname = "mash-server"\nversion = "1.0.0"\n' > "$work/crates/mash-server/Cargo.toml"
+    commit server
+    run_contract 0 'a server change' 'ok +server contract'
+    reset_work
+    printf '#[derive(JsonSchema)]\npub struct Typed(u8);\n' > "$work/crates/mash-model/src/typed.rs"
+    commit typed
+    run_contract 0 'a typed model change' 'ok +server contract'
+    reset_work
+    rm -f "$CONTRACT_CALLS"
+    printf 'pub struct Plain(u8);\n' > "$work/crates/mash-model/src/plain.rs"
+    commit plain
+    run_contract 0 'an untyped Rust change' ''
+    [[ ! -e $CONTRACT_CALLS ]] || fail 'the contract check ran for a file without a JSON schema'
+    printf '{"stale": "STALE"}\n' > "$work/docs/internal/shared-server-openapi.json"
+    commit stale-again
+    printf 'scratch\n' > "$work/notes.md"
+    run_contract 0 'a checkout that differs from the commit' 'skip +server contract: this checkout differs'
+    [[ ! -e $CONTRACT_CALLS ]] || fail 'the contract check built in a temporary checkout'
+    rm "$work/notes.md"
+    reset_work
+else
+    echo 'pre-push: skipped the server contract case; cargo is not installed'
+fi
+
 # main of the real repository takes changes through the merge queue: the hook
 # refuses any other push there, unless `land --direct` vouches for the commit.
 head=$(git -C "$work" rev-parse HEAD)

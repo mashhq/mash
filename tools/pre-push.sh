@@ -2,12 +2,12 @@
 # The cheap checks CI would fail a push on, for the files that push changes:
 # the line limit, the global CSS budget, the dashboard theme test, Biome,
 # svelte-check, the browser-spec mapping, the Insights package list, rustfmt,
-# the Raycast lint's Prettier and ESLint, and the history skill's currency.
-# No test suites, so a typical change takes a few seconds; svelte-check adds
-# about six for a dashboard change, and the history skill, the one Rust
-# build, twenty or so warm (two minutes cold) for a change to the MCP
-# surface. A missing tool, node_modules or Cargo target directory skips its
-# check with a note; CI still runs everything.
+# the Raycast lint's Prettier and ESLint, the history skill's currency and the
+# shared server's contract. No test suites, so a typical change takes a few
+# seconds; svelte-check adds about six for a dashboard change, and the two
+# Rust builds twenty or so each warm (minutes cold) for a change to the MCP
+# surface or the server's typed routes. A missing tool, node_modules or Cargo
+# target directory skips its check with a note; CI still runs everything.
 #
 #   tools/pre-push.sh [BASE [HEAD]]   the commit HEAD, for changes in BASE...HEAD
 #                                     (BASE defaults to origin/main)
@@ -254,30 +254,63 @@ else
         in_dir . cargo fmt --check --manifest-path desktop/src-tauri/Cargo.toml
 fi
 
-# The history skill and its stamp are generated from the MCP definitions; a
-# changed contract also needs the plugins' version raised. This is the one
-# check that builds Rust, so it builds only in this checkout, never a
-# temporary one, and only into the shared Cargo target directory the
-# justfile names (DEV_TARGET_DIR), never into the checkout.
-if any '^(crates/mash-mcp/|app/core/|plugins/mash/|docs/tools\.md$|tools/generate-history-skill\.sh$)'; then
-    target_dir=${CARGO_TARGET_DIR:-${DEV_TARGET_DIR:-$(sed -n "s/^DEV_TARGET_DIR := env('DEV_TARGET_DIR', '\(.*\)')$/\1/p" justfile 2> /dev/null)}}
-    temporary_dir=${DEV_TMPDIR:-$(sed -n "s/^DEV_TMPDIR := env('DEV_TMPDIR', '\(.*\)')$/\1/p" justfile 2> /dev/null)}
-    launcher=()
-    [[ ! -x $HOME/.local/bin/agent-test ]] || launcher=("$HOME/.local/bin/agent-test")
+# Two checks build Rust: the history skill and the shared server's contract.
+# They build only in this checkout, never a temporary one, and only into the
+# shared Cargo target directory the justfile names (DEV_TARGET_DIR), never into
+# the checkout, so a warm cache makes them take seconds.
+target_dir=${CARGO_TARGET_DIR:-${DEV_TARGET_DIR:-$(sed -n "s/^DEV_TARGET_DIR := env('DEV_TARGET_DIR', '\(.*\)')$/\1/p" justfile 2> /dev/null)}}
+temporary_dir=${DEV_TMPDIR:-$(sed -n "s/^DEV_TMPDIR := env('DEV_TMPDIR', '\(.*\)')$/\1/p" justfile 2> /dev/null)}
+[[ -d $temporary_dir ]] || temporary_dir=${TMPDIR:-/tmp}
+launcher=()
+[[ ! -x $HOME/.local/bin/agent-test ]] || launcher=("$HOME/.local/bin/agent-test")
+# rust_skip NAME FIX: why a Rust check cannot run here, if it cannot.
+rust_skip() {
     if [[ $root_holds_files == no ]]; then
-        skip 'history skill: this checkout differs from the commit; commit, then run just check-skills'
+        skip "$1: this checkout differs from the commit; commit, then $2"
+    elif [[ -z $target_dir || ! -d $target_dir ]]; then
+        skip "$1: no shared Cargo target directory (${target_dir:-unset}); set CARGO_TARGET_DIR or $2"
+    elif ! command -v cargo >/dev/null; then
+        skip "$1: cargo is not installed"
+    else
+        return 1
+    fi
+}
+
+# The history skill and its stamp are generated from the MCP definitions; a
+# changed contract also needs the plugins' version raised.
+if any '^(crates/mash-mcp/|app/core/|plugins/mash/|docs/tools\.md$|tools/generate-history-skill\.sh$)'; then
+    if rust_skip 'history skill' 'run just check-skills'; then
+        :
     elif [[ $fork == "$empty_tree" ]]; then
         skip 'history skill: no base commit to compare the plugin version with'
-    elif [[ -z $target_dir || ! -d $target_dir ]]; then
-        skip "history skill: no shared Cargo target directory (${target_dir:-unset}); set CARGO_TARGET_DIR or run just check-skills"
-    elif ! command -v cargo >/dev/null; then
-        skip 'history skill: cargo is not installed'
     else
-        [[ -d $temporary_dir ]] || temporary_dir=${TMPDIR:-/tmp}
         check 'history skill' 'bash tools/generate-history-skill.sh (raise the plugins version when the contract changed), then commit plugins/' \
             env CARGO_TARGET_DIR="$target_dir" TMPDIR="$temporary_dir" CARGO_INCREMENTAL=1 RUSTC_WRAPPER= MASH_CONTRACT_BASE="$fork" \
             "${launcher[@]}" bash tools/generate-history-skill.sh --check
     fi
+fi
+
+# docs/internal/shared-server-openapi.json is generated from mash-server's
+# routes and the typed requests and answers they use, which live in the
+# application and the crates under it (mash-model, -silver, -search, -sync,
+# -storage, -query) too. A change to the server, or to a Rust file under them
+# that derives a JSON schema, runs the one test that compares them.
+server_contract=no
+if any '^(crates/mash-server/(src/|Cargo\.toml$)|docs/internal/shared-server-openapi\.json$)'; then
+    server_contract=yes
+else
+    while IFS= read -r file; do
+        [[ -n $file && -f $tree/$file ]] || continue
+        if grep -q JsonSchema "$tree/$file"; then server_contract=yes; break; fi
+    done < <(printf '%s\n' "$files" | grep -E '^(app|crates/mash-(model|silver|search|sync|storage|query))/.*\.rs$')
+fi
+if [[ $server_contract == yes ]]; then
+    linker=()
+    ! command -v mold >/dev/null || linker=(CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-arg=-fuse-ld=mold")
+    rust_skip 'server contract' 'run cargo test-clif -p mash-server --lib -E "test(committed_server_contract_matches_the_routes)"' ||
+        check 'server contract' 'rerun cargo test-clif -p mash-server --lib -E "test(committed_server_contract_matches_the_routes)" with MASH_WRITE_CONTRACT=1, then commit docs/internal/shared-server-openapi.json' \
+            env CARGO_TARGET_DIR="$target_dir" TMPDIR="$temporary_dir" CARGO_INCREMENTAL=1 RUSTC_WRAPPER= "${linker[@]}" \
+            "${launcher[@]}" cargo test-clif --locked -p mash-server --lib -E 'test(committed_server_contract_matches_the_routes)' --no-tests fail
 fi
 
 mapfile -t changed < <(under 'raycast/' '^src/.*\.(ts|tsx|js|jsx|json)$')
