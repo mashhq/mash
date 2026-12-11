@@ -112,8 +112,8 @@ completed milestone to a marker. Explain exclusions and periods with no
 analysed conversations. Keep edited labels with the saved presentation.
 
 The Python SDK also supports `mash.project_timeline(...)` and
-`themes.project_timeline(...)`, with source-linked evidence and an exportable
-chart. Include the interval and support thresholds with reproducible results.
+`themes.project_timeline(...)`, with source-linked evidence; its `table()`
+returns the phases with a `range_bar` hint. Include the interval and support thresholds with reproducible results.
 
 Use a chart when it makes the answer easier to understand. Specify the chart's
 type and result-column names through `query_analytics_builder` or `query_analytics`.
@@ -121,8 +121,9 @@ The result's `visualization` is a renderer-neutral hint: `type`, `x`, `y`,
 `color` (the series; a heatmap's cell value), `title` and axis titles with
 units. Draw it from the returned rows with the host's own charting, keeping
 row order and stacking each `color` group for stacked kinds; the dashboard
-draws the same hint. Do not rely on the `vega_lite` or `vega` fields, which
-are being retired. Without a way to draw, give a small table of the rows.
+draws the same hint. Mash returns no drawing or image; for an image file the
+person can use the dashboard's chart export. Without a way to draw, give a
+small table of the rows.
 
 Give a concise answer, the period and scope, and links to supporting messages
 when reporting an interpretation. Counts measure recorded activity. Claims

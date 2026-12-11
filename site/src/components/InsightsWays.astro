@@ -31,9 +31,9 @@ with insights.connect() as mash:
         FROM chats GROUP BY agent
     """)
 
-chart = activity.chart(
-    kind="bar", x="agent", y="chats")
-chart.save("activity.html")`;
+frame = activity.to_pandas()
+frame.plot.bar(x="agent", y="chats")
+activity.save_csv("activity.csv")`;
 ---
 
 <section class="band" id="welcome-ask" aria-labelledby="welcome-ask-title">
@@ -72,7 +72,7 @@ chart.save("activity.html")`;
         <div class="way-screen">
           <Code code={python} lang="python" wrap={false} />
         </div>
-        <p class="way-says">The same queries from a script or a notebook, saved as HTML, SVG, PNG or CSV.</p>
+        <p class="way-says">The same queries from a script or a notebook, as data to chart or save as CSV.</p>
         <a class="more" href="/insights/#use-python">Use Python ›</a>
       </li>
     </ul>

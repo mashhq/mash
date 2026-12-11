@@ -38,7 +38,9 @@ with insights.connect() as mash:
     print(report.inspect().query.sql)
     activity = report.run()
 
-activity.chart(kind="bar", x="agent", y="prompts", color="machine").save("prompts.svg")
+activity.to_pandas().pivot(
+    index="agent", columns="machine", values="prompts"
+).plot.bar()
 activity.save_csv("prompts.csv")
 print(activity.metadata.timing_ms)
 ```
@@ -68,21 +70,15 @@ with insights.connect() as mash:
         params={"since": "2026-01-01T00:00:00Z"},
     )
 
-chart = activity.chart(kind="bar", x="agent", y="conversations")
-chart.save("activity.svg")
-chart.save("activity.png")
-chart.save("activity.html")
+activity.to_pandas().plot.bar(x="agent", y="conversations")
 activity.save_csv("activity.csv")
 ```
 
-Charts display in notebooks, and HTML exports bundle their JavaScript for offline
-use. Data and SQL provenance are embedded in chart exports. Exported files may
-therefore contain sensitive history. Install the `dataframes` extra to use
+The SDK returns data, not pictures: draw a result with any library (pandas
+plotting needs `matplotlib`). For an image file, chart the query in the
+dashboard's **Explore** and use its **SVG** or **PNG** button. Results and CSV
+files may contain sensitive history. Install the `dataframes` extra to use
 `activity.to_pandas()`.
-
-Bar and stacked-bar charts give each date or timestamp group a discrete position
-in query order. Weekly aggregates display their actual week-start dates. Line
-charts use elapsed time for spacing. Timestamp groups retain their full precision.
 
 ### Custom aggregations and filters
 
@@ -159,13 +155,13 @@ with a limit from 1 to 1,000.
 Compare its result revision with the original result before treating it as
 supporting evidence. Each request reads its own committed service state.
 
-Builder results support the same charts, CSV exports and data frames as SQL
-results. `result.metadata` provides separate builder advice and server timings
+Builder results support the same chart hints, CSV exports and data frames as
+SQL results. `result.metadata` provides separate builder advice and server timings
 in milliseconds. Queue time measures analytical admission. Database time includes
 connection acquisition, query preparation, decoding and transaction cleanup.
 Total time includes compilation. Static advice identifies potentially costly
-operations. These timings describe the completed request. Charts and report
-serialization retain the ordinary query-result format.
+operations. These timings describe the completed request. Report serialization
+retains the ordinary query-result format.
 
 ## Analytical contract
 
@@ -315,12 +311,12 @@ with insights.connect() as mash:
     print(preview.coverage)
     themes = mash.topics(scope=scope, topic_count=6, seed=42)
 
-themes.timeline(interval="week").chart(
-    kind="stacked_area", x="period", y="weighted_units", color="label"
-).save("themes.html")
+weekly = themes.timeline(interval="week").to_pandas()
+weekly.pivot_table(
+    index="period", columns="label", values="weighted_units", fill_value=0
+).plot.area()
 examples = themes.members(themes.topics[0].id, limit=20)
-cloud = themes.wordcloud(themes.topics[0].id)
-cloud.save("theme.svg")  # Also .png and self-contained .html
+cloud = themes.wordcloud(themes.topics[0].id)  # terms, weights and a hint
 ```
 
 ### Semantic themes with BERTopic
@@ -343,11 +339,10 @@ with insights.connect() as mash:
 
 print(semantic_themes.score_kind)  # assignment
 print(len(semantic_themes.unclassified))
-semantic_themes.timeline().chart(
-    kind="stacked_area", x="period", y="matched_units", color="label"
-).save("semantic-themes.html")
-if semantic_themes.topics:
-    semantic_themes.wordcloud(semantic_themes.topics[0].id).save("semantic-theme.svg")
+weekly = semantic_themes.timeline().to_pandas()
+weekly.pivot_table(
+    index="period", columns="label", values="matched_units", fill_value=0
+).plot.area()
 ```
 
 BERTopic receives canonical local embeddings from Mash's installed model.
@@ -399,9 +394,8 @@ with insights.connect() as mash:
         seed=42,
     )
 
-groups.map(layout="groups").chart(
-    kind="scatter", x="x", y="y", color="cluster_id"
-).save("groups.svg")
+points = groups.map().to_pandas()
+points.plot.scatter(x="x", y="y", c=points["cluster_id"].astype("category").cat.codes)
 ungrouped = groups.members(None, limit=20)
 ```
 
@@ -452,13 +446,10 @@ within-theme association weights, ordered from strongest to weakest. Each weight
 is normalized across the full theme vocabulary, so
 the retained terms can sum to less than one. Older materialized results have an
 empty `terms` list until the analysis is rerun.
-`wordcloud(topic_id)` returns a normal `Chart` using these measured associations.
-Font sizes use square-root scaling and adapt together to the available space.
-Word placement can vary between renders and font environments. If packing omits
-any term, the chart displays a labelled, weight-ordered alternative with all
-terms. Long labels may be shortened there, with full text and weights available
-in tooltips and `cloud.result.rows`. Older results with missing term weights ask
-you to rerun the analysis when requesting a word cloud.
+`wordcloud(topic_id)` returns these measured associations as a normal result:
+`term`, `weight` and `topic_id` rows with a `wordcloud` hint. Word placement is
+the renderer's and can vary with fonts. Older results with missing term weights
+ask you to rerun the analysis when requesting a word cloud.
 
 `AnalysisLimits` defaults to 10,000 units, 8 MB of selected text, 120 seconds and
 1 MB of response data. Budget overflow asks you to narrow the selection or set
@@ -471,8 +462,8 @@ The installed-model boundary caps combined analytical units and guidance texts
 at 10,000 texts and 8 MB even when a caller raises general analytical limits.
 Focus descriptions and category descriptions/examples consume this budget too.
 
-`members(..., cursor=...)` pages evidence. `table()` returns a normal chartable
-result. Topic timelines count each unit in every UTC period containing selected
+`members(..., cursor=...)` pages evidence. `table()` returns a normal result
+with a chart hint. Topic timelines count each unit in every UTC period containing selected
 dialogue, so timeline totals can exceed summary totals. Results include exclusion
 counts and source coverage. Analysis provenance records the operation directly.
 
@@ -480,7 +471,8 @@ Saved definitions can use `analysis=insights.AnalysisOptions(action="topics", ..
 in place of `sql`. `refresh_report` runs either
 kind through the SDK. Rolling periods resolve when refreshed. Saved files contain
 definitions only, and refresh recomputes from current silver. A caller-owned
-dataset or exported chart remains a copy after source history is forgotten.
+dataset, CSV file or exported chart remains a copy after source history is
+forgotten.
 
 ### Typed analysis controls
 
@@ -572,14 +564,15 @@ qualification counts and result signatures.
 `AnalysisPresentation(show_ungrouped=True, show_excluded=False, labels=...)`
 controls charts. A `DisplayLabel(signature=..., label=...)` applies only to the
 matching result signature. `result.with_presentation(presentation)` returns a
-copy with regenerated charts and preserved measured summaries and memberships.
-Its chart helpers retain that styling after serialization. Pass an explicit
+copy with regenerated chart results and preserved measured summaries and
+memberships. Its chart helpers retain that styling after serialization. Pass an explicit
 `presentation=AnalysisPresentation()` to a helper to restore default styling.
 Discovered-result signatures round weights to ten decimal places to tolerate
 numerical serialization noise. Reported scores retain full precision.
 Save presentation in `Definition.analysis_presentation` to retain it on refresh.
-Each rendered chart records its display settings in `provenance.presentation`,
-including signature-bound names and visibility choices.
+Each chart result records its display settings in `provenance.presentation`,
+including signature-bound names, visibility choices and word colors, for the
+renderer to apply.
 Set `wordcloud_color_mode="multicolor"` to cycle through the chart palette.
 Use `word_colors=[WordColor(term="search", color="#85b8cc")]` to assign a
 color to an exact displayed word or phrase. Overrides take precedence in both
@@ -588,44 +581,34 @@ to show measured association. Overrides accept up to 100 unique, case-sensitive
 terms of 1–200 characters and six-digit hexadecimal colors.
 The [Themes guide](../docs/themes.md#analyse-with-python) has worked examples.
 
-## Chart hints and rendering
+## Chart hints
 
 A result's `visualization` (`ChartSpec`) is the renderer-neutral chart
 contract, the same in the SDK and over MCP: the chart type and which columns
 are `x`, `y` and `color` (the series, or a heatmap's cell value), with an
 optional title and axis titles carrying units. Renderers draw rows in their
 returned order and stack each color group for stacked kinds; the dashboard
-draws every kind from it natively, word clouds included. The
-`vega_lite` and `vega` fields below are being retired.
-
-`Chart.to_dict()` produces the inline definition used for SVG, PNG and HTML
-exports. Word clouds use native Vega 5 and appear in the result's `vega` field.
-Other charts are constructed and schema-validated through Altair 6, use
-Vega-Lite 6 and appear in `vega_lite`. Each topic's word-cloud
+draws every kind from it, and the SDK draws none. Each topic's word-cloud
 result is also available in `themes.charts[f"wordcloud:{topic_id}"]`.
-Each datum includes `__mash_row`
-for source-linked interactions. Very small SQL response budgets can omit this
-optional rendering object while retaining the chart settings and bounded rows.
-Supported marks include bars, stacked bars, lines, scatter plots, heatmaps,
-stacked areas and word clouds. Generic word clouds accept up to 25 rows with
-nonempty text and positive finite numeric weights. Exported files contain their
-source provenance and inline data.
 
-The SDK's `Chart` interface is shared across these charts. `to_dict()` includes
-Altair's schema version, inline rows and provenance. Mash applies its own theme
-and keeps caller-configured Altair themes and data transformers unchanged.
+```python
+v = result.visualization
+result.to_pandas().pivot(index=v.x, columns=v.color, values=v.y).plot.bar(stacked=True)
+```
 
-Native word-cloud exports require the pinned `vl-convert-python==2.0.0rc7`
-prerelease, whose Canvas 2D support provides the layout engine. SVG and PNG
-rendering runs in a separate process with a 30-second deadline, 32 MiB input
-and 64 MiB output limits. That worker disables external data, plugins and font
-downloads. HTML exports bundle the renderer for offline use.
+Kinds are bars, stacked bars, lines, stacked areas, scatter plots, heatmaps,
+range bars, pies, donuts, histograms and word clouds. Mash checks a hint
+against its rows before returning it: every named column exists, numeric axes
+hold finite numbers, histogram bins are increasing edges that hold every
+observation, pie weights are nonnegative with one row per category, and word
+clouds have at most 25 rows of nonempty text with positive weights.
 
 ## Process integration
 
 The `mash-insights` executable and `python -m mash.insights` read one JSON request from
 stdin and emit one JSON response. A schema request is `{"operation":"schema"}`.
-The worker accepts chart requests containing a materialized `result` and `chart`,
+The worker accepts chart requests containing a materialized `result` and a
+`chart` hint, which it checks against the rows and attaches,
 and numerical requests containing `dataset` and analysis `request`. Errors use
 `{"ok":false,"error":{"code":...,"message":...}}`. The Python Pydantic models own
 this process schema.
@@ -634,7 +617,7 @@ The SDK sends typed requests through `mash query --insights-request`. SQL, schem
 source selection and revision requests reach the service. Report requests resolve
 saved definitions before the host obtains their query result or numerical dataset.
 The worker receives those results with the resolved definition revision, checks
-that they match, and renders them. The host supplies report storage through
+that they match, and returns them. The host supplies report storage through
 `--reports-dir PATH`.
 
 ## Development

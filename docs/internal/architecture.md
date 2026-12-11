@@ -55,7 +55,8 @@ Arbitrary SQL cannot grant itself access by changing session variables.
 Implementation lives in `crates/mash-sync/src/history/analytics/`.
 
 The Python package in `insights/` calls this service contract. It handles
-bounded numerical datasets, topic analysis and rendering. NMF and LDA use word
+bounded numerical datasets and topic analysis, and checks each chart hint
+against its rows; it draws nothing. NMF and LDA use word
 statistics, while optional BERTopic uses canonical embedding batches.
 Each chart result carries a renderer-neutral hint (`ChartSpec`, returned as
 `visualization`) that each surface draws itself: the dashboard draws every
@@ -65,7 +66,7 @@ clouds, which it lays out and draws as SVG itself (`dashboard/src/lib/wordcloud.
 and it places the cluster map's regions itself (`dashboard/src/lib/mapRegions.ts`).
 It reads no Vega or Vega-Lite definition. Source identities,
 revisions and coverage remain attached to analyses and exports. The
-[SDK reference](../../insights/README.md) owns the analytical and rendering
+[SDK reference](../../insights/README.md) owns the analytical and chart-hint
 contracts.
 
 ## Code organization
