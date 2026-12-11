@@ -64,6 +64,7 @@ pub(crate) fn examples() -> Result<Vec<Example>, serde_json::Error> {
         },
         effective_at: None,
         recorded_by: "YOUR_AGENT_NAME".into(),
+        icon: None,
     };
     let citation = |purpose| crate::records::Citation {
         message_id: "RETURNED_USER_MESSAGE_ID".into(),

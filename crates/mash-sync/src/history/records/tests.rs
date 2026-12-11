@@ -13,6 +13,7 @@ pub(super) fn body(statement: &str) -> Body {
         },
         effective_at: None,
         recorded_by: "test".into(),
+        icon: None,
     }
 }
 

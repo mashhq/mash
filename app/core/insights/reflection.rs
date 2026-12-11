@@ -7,6 +7,9 @@
 //! asked for them first: while the fingerprint is unchanged, nothing is read.
 #[path = "reflection_fingerprint.rs"]
 mod fingerprint;
+#[path = "reflection_icons.rs"]
+mod icons;
+pub use icons::draw as draw_icons;
 #[path = "reflection_memory.rs"]
 mod memory;
 #[path = "reflection_scores.rs"]

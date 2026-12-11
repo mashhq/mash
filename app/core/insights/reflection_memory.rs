@@ -289,6 +289,10 @@ pub struct CitedRecord {
     pub saved_at: String,
     /// Null when the record's evidence no longer holds.
     pub evidence: Option<CitedMessage>,
+    /// The topic icon the dashboard draws it with: the nearest of the list to
+    /// its statement. The Insights runtime sends none.
+    #[serde(default, skip_serializing_if = "crate::records::TopicIcon::unset")]
+    pub icon: Option<crate::records::TopicIcon>,
 }
 
 /// A message a record rests on: where to open it, and its quoted words.

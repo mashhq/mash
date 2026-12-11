@@ -2,6 +2,7 @@
 //! a page of a chat, a page of memories and one memory. Each read is masked
 //! for the reader and recorded in the usage log.
 use super::usage::{Asking, Read};
+use super::window::{Client, fit_records};
 use super::{ApiError, App, Identity, json, protocol};
 use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
@@ -12,6 +13,7 @@ pub(super) async fn list_records(
     State(app): State<App>,
     Extension(id): Extension<Identity>,
     asking: Asking,
+    client: Option<Extension<Client>>,
     input: Result<Json<crate::records::List>, JsonRejection>,
 ) -> Result<Json<crate::records::Page>, ApiError> {
     let input = json(input)?;
@@ -42,6 +44,14 @@ pub(super) async fn list_records(
         record.redact(app.store.responses());
         app.usage.mark(record);
     }
+    let revisions = page
+        .records
+        .iter_mut()
+        .flat_map(|record| &mut record.revisions);
+    fit_records(
+        client.as_deref(),
+        revisions.map(|revision| &mut revision.body),
+    );
     Ok(Json(page))
 }
 
@@ -49,6 +59,7 @@ pub(super) async fn get_record(
     State(app): State<App>,
     Extension(id): Extension<Identity>,
     asking: Asking,
+    client: Option<Extension<Client>>,
     input: Result<Json<crate::records::Get>, JsonRejection>,
 ) -> Result<Json<crate::records::Record>, ApiError> {
     let input = json(input)?;
@@ -70,6 +81,11 @@ pub(super) async fn get_record(
     let mut record = answer?;
     record.redact(app.store.responses());
     app.usage.mark(&mut record);
+    let revisions = record.revisions.iter_mut();
+    fit_records(
+        client.as_deref(),
+        revisions.map(|revision| &mut revision.body),
+    );
     Ok(Json(record))
 }
 

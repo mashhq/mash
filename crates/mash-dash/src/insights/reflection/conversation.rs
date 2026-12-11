@@ -59,7 +59,7 @@ pub(super) async fn write(
     }
     let tools = Lookups::tools();
     let mut messages = vec![
-        Message::text("system", model::INSTRUCTIONS.to_owned()),
+        Message::text("system", model::instructions()),
         Message::text("user", input),
     ];
     let (reply, finish_reason) = draft(writer, &mut messages, &tools).await?;

@@ -33,6 +33,23 @@ pub struct Client {
     pub version: Option<String>,
 }
 
+/// The first protocol whose clients read a record body's `icon`. An older
+/// client refuses a body field it does not know, so it is sent none.
+const RECORD_ICONS: u32 = 2;
+
+/// Leave a record's topic icon out of an answer to a client too old to read
+/// it. A request that named no client is served as this build's own.
+pub(crate) fn fit_records<'a>(
+    client: Option<&Client>,
+    bodies: impl IntoIterator<Item = &'a mut mash_app::records::Body>,
+) {
+    if client.is_some_and(|client| client.protocol < RECORD_ICONS) {
+        for body in bodies {
+            body.icon = None;
+        }
+    }
+}
+
 pub(crate) async fn negotiate(mut request: Request, next: Next) -> Response {
     let headers = request.headers();
     let protocol = headers
@@ -75,6 +92,44 @@ mod tests {
     use mash_model::service_protocol::{
         OLDEST_CLIENT, OLDEST_HEADER, PROTOCOL, PROTOCOL_HEADER, VERSION_HEADER,
     };
+
+    #[test]
+    fn a_records_icon_is_left_out_for_clients_that_would_refuse_it() {
+        let body = || -> mash_app::records::Body {
+            serde_json::from_value(serde_json::json!({
+                "statement": "Deploy from main", "review": "established",
+                "details": {"kind": "note", "state": "active"}, "effective_at": null,
+                "recorded_by": "agent", "icon": "rocket"
+            }))
+            .unwrap()
+        };
+        let sent = |client: Option<u32>| {
+            let client = client.map(|protocol| Client {
+                protocol,
+                version: None,
+            });
+            let mut bodies = [body()];
+            super::fit_records(client.as_ref(), &mut bodies);
+            bodies[0].icon
+        };
+        assert_eq!(sent(Some(1)), None);
+        assert!(sent(Some(2)).is_some());
+        assert!(sent(None).is_some());
+        // Everything else of the body is sent as it is.
+        let mut old = [body()];
+        let client = Client {
+            protocol: 1,
+            version: None,
+        };
+        super::fit_records(Some(&client), &mut old);
+        assert_eq!(
+            mash_app::records::Body {
+                icon: body().icon,
+                ..old[0].clone()
+            },
+            body()
+        );
+    }
 
     async fn serve() -> String {
         let router = axum::Router::new()

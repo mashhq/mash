@@ -2034,6 +2034,17 @@
             "minItems": 1,
             "type": "array"
           },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is about, from the fixed list of topic icons. Mashy picks\nit; one written before icons has none and is drawn with a fallback."
+          },
           "instruction": {
             "description": "The writer's paraphrase of what is asked.",
             "maxLength": 160,
@@ -2170,6 +2181,17 @@
               "integer",
               "null"
             ]
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is about, from the fixed list of topic icons; optional."
           },
           "rationale": {
             "default": "",
@@ -3498,6 +3520,17 @@
               }
             ],
             "description": "Null when the record's evidence no longer holds."
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The topic icon the dashboard draws it with: the nearest of the list to\nits statement. The Insights runtime sends none."
           },
           "kind": {
             "description": "`decision`, `preference` or `note`.",
@@ -5649,6 +5682,17 @@
             "maxLength": 240,
             "type": "string"
           },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is about, from the fixed list of topic icons. Mashy picks\nit; one written before icons has none and is drawn with a fallback."
+          },
           "title": {
             "maxLength": 120,
             "type": "string"
@@ -5829,6 +5873,17 @@
           },
           "fix": {
             "$ref": "#/components/schemas/Fix"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is about, from the fixed list of topic icons. Mashy picks\nit; one written before icons has none and is drawn with a fallback."
           },
           "title": {
             "maxLength": 90,
@@ -7910,6 +7965,17 @@
             "minItems": 1,
             "type": "array"
           },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is about, from the fixed list of topic icons. Mashy picks\nit; one written before icons has none and is drawn with a fallback."
+          },
           "title": {
             "maxLength": 90,
             "type": "string"
@@ -9543,6 +9609,17 @@
       "Question": {
         "additionalProperties": false,
         "properties": {
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is about, from the fixed list of topic icons. Mashy picks\nit; one written before icons has none and is drawn with a fallback."
+          },
           "prompt": {
             "description": "A prompt to prefill in the person's agent.",
             "maxLength": 600,
@@ -9795,6 +9872,17 @@
           "current_revision": {
             "format": "int64",
             "type": "integer"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The topic icon to draw it with, where a reader draws one (the\ndashboard): the one its saver chose, else the nearest of the list by\nthe installed embedding model. The service never fills it in."
           },
           "id": {
             "type": "string"
@@ -13901,6 +13989,17 @@
             "maxLength": 120,
             "type": "string"
           },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is about, from the fixed list of topic icons. Mashy picks\nit; one written before icons has none and is drawn with a fallback."
+          },
           "name": {
             "maxLength": 40,
             "type": "string"
@@ -13929,6 +14028,65 @@
           "bertopic"
         ],
         "type": "string"
+      },
+      "TopicIcon": {
+        "description": "What something is about, from the fixed list of topic icons.",
+        "oneOf": [
+          {
+            "enum": [
+              "database",
+              "hard-drives",
+              "table",
+              "cloud-arrow-up",
+              "archive",
+              "lock",
+              "key",
+              "shield-check",
+              "rocket",
+              "git-branch",
+              "git-commit",
+              "terminal-window",
+              "bell",
+              "flag",
+              "arrows-clockwise",
+              "wrench",
+              "paint-brush",
+              "layout",
+              "device-mobile",
+              "chart-bar",
+              "sliders-horizontal",
+              "test-tube",
+              "bug",
+              "check-circle",
+              "lightning",
+              "gauge",
+              "heartbeat",
+              "magnifying-glass",
+              "funnel",
+              "book-open",
+              "pencil-simple",
+              "chat-text",
+              "users",
+              "handshake",
+              "list-checks",
+              "question",
+              "credit-card",
+              "receipt",
+              "clock",
+              "calendar-blank",
+              "hourglass",
+              "moon",
+              "globe",
+              "plugs-connected",
+              "package",
+              "code",
+              "broom",
+              "envelope-simple",
+              "dots-three-circle"
+            ],
+            "type": "string"
+          }
+        ]
       },
       "TopicMerge": {
         "additionalProperties": false,
@@ -14402,6 +14560,17 @@
               "string",
               "null"
             ]
+          },
+          "time_pattern_icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The topic icon for `time_pattern`."
           },
           "topics": {
             "items": {

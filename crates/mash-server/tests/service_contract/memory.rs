@@ -18,6 +18,7 @@ pub(super) fn creation() -> Mutation {
                 },
                 effective_at: None,
                 recorded_by: "http-contract".into(),
+                icon: None,
             },
             evidence: vec![Citation {
                 message_id: String::new(),

@@ -248,6 +248,7 @@ async fn postgres_record_evidence_tracks_canonical_content_quote_and_role() {
         },
         effective_at: None,
         recorded_by: "test".into(),
+        icon: None,
     };
     sqlx::query("INSERT INTO mash.records(group_id,node_id,id,owner,kind,scope,revision) SELECT group_id,node_id,'record',record_owner,'note',$3,1 FROM mash.machines WHERE group_id=$1 AND node_id=$2")
         .bind(&identity.group_id).bind(&identity.node_id).bind(crate::records::encode(&crate::records::Scope::Personal).unwrap()).execute(&mut *transaction).await.unwrap();

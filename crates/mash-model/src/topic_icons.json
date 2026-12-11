@@ -1,0 +1,298 @@
+{
+  "icons": [
+    {
+      "name": "database",
+      "label": "Database",
+      "group": "Data and storage",
+      "hint": "databases, SQL, tables of data, queries, schemas, migrations, PostgreSQL"
+    },
+    {
+      "name": "hard-drives",
+      "label": "Storage",
+      "group": "Data and storage",
+      "hint": "storage, disks, volumes, object storage, where data is kept"
+    },
+    {
+      "name": "table",
+      "label": "Table",
+      "group": "Data and storage",
+      "hint": "tables, lists, rows and columns, sorting, grids, spreadsheets"
+    },
+    {
+      "name": "cloud-arrow-up",
+      "label": "Upload",
+      "group": "Data and storage",
+      "hint": "uploads, sending files, imports, sync to the cloud, backups"
+    },
+    {
+      "name": "archive",
+      "label": "Retention",
+      "group": "Data and storage",
+      "hint": "retention, how long data is kept, archives, logs kept for days"
+    },
+    {
+      "name": "lock",
+      "label": "Access",
+      "group": "Security",
+      "hint": "access, permissions, who may see or change something, private"
+    },
+    {
+      "name": "key",
+      "label": "Sign-in",
+      "group": "Security",
+      "hint": "sign-in, login, authentication, tokens, passwords, API keys, sessions"
+    },
+    {
+      "name": "shield-check",
+      "label": "Protection",
+      "group": "Security",
+      "hint": "security, protection, privacy, masking secrets, safety rules"
+    },
+    {
+      "name": "rocket",
+      "label": "Deploy",
+      "group": "Deploy and ops",
+      "hint": "deploys, releases, rollouts, shipping to production, launches"
+    },
+    {
+      "name": "git-branch",
+      "label": "Branch",
+      "group": "Deploy and ops",
+      "hint": "branches, git workflow, merging, pull requests, worktrees"
+    },
+    {
+      "name": "git-commit",
+      "label": "Commit",
+      "group": "Deploy and ops",
+      "hint": "commits, commit messages, version history"
+    },
+    {
+      "name": "terminal-window",
+      "label": "Command line",
+      "group": "Deploy and ops",
+      "hint": "command line, shell commands, scripts, CLI tools"
+    },
+    {
+      "name": "bell",
+      "label": "Alert",
+      "group": "Deploy and ops",
+      "hint": "alerts, notifications, monitoring, paging, warnings sent to people"
+    },
+    {
+      "name": "flag",
+      "label": "Feature flag",
+      "group": "Deploy and ops",
+      "hint": "feature flags, toggles, staged or gated features"
+    },
+    {
+      "name": "arrows-clockwise",
+      "label": "Job or retry",
+      "group": "Deploy and ops",
+      "hint": "background jobs, retries, scheduled tasks, cron, sync loops, queues"
+    },
+    {
+      "name": "wrench",
+      "label": "Fix",
+      "group": "Deploy and ops",
+      "hint": "fixes, repairs, workarounds, getting past a problem"
+    },
+    {
+      "name": "paint-brush",
+      "label": "Style",
+      "group": "UI and design",
+      "hint": "visual style, colours, themes, design tokens, CSS"
+    },
+    {
+      "name": "layout",
+      "label": "Layout",
+      "group": "UI and design",
+      "hint": "layout, pages, screens, interface structure, UI and UX"
+    },
+    {
+      "name": "device-mobile",
+      "label": "Mobile",
+      "group": "UI and design",
+      "hint": "mobile, phones, small screens, responsive, apps"
+    },
+    {
+      "name": "chart-bar",
+      "label": "Chart",
+      "group": "UI and design",
+      "hint": "charts, graphs, dashboards, analytics, metrics shown"
+    },
+    {
+      "name": "sliders-horizontal",
+      "label": "Setting",
+      "group": "UI and design",
+      "hint": "settings, configuration, options, defaults, preferences"
+    },
+    {
+      "name": "test-tube",
+      "label": "Test",
+      "group": "Testing",
+      "hint": "tests, testing, fixtures, test databases, CI checks"
+    },
+    {
+      "name": "bug",
+      "label": "Bug",
+      "group": "Testing",
+      "hint": "bugs, errors, crashes, debugging, failures"
+    },
+    {
+      "name": "check-circle",
+      "label": "Check",
+      "group": "Testing",
+      "hint": "checks, validation, review, approval, done criteria"
+    },
+    {
+      "name": "lightning",
+      "label": "Speed",
+      "group": "Performance",
+      "hint": "speed, performance, caching, latency, fast responses"
+    },
+    {
+      "name": "gauge",
+      "label": "Limit",
+      "group": "Performance",
+      "hint": "limits, rate limits, quotas, budgets, thresholds"
+    },
+    {
+      "name": "heartbeat",
+      "label": "Reliability",
+      "group": "Performance",
+      "hint": "reliability, uptime, health, recovery, stability"
+    },
+    {
+      "name": "magnifying-glass",
+      "label": "Search",
+      "group": "Search",
+      "hint": "search, finding things, ranking, indexing, lookups"
+    },
+    {
+      "name": "funnel",
+      "label": "Filter",
+      "group": "Search",
+      "hint": "filters, filtering, narrowing results, queries by field"
+    },
+    {
+      "name": "book-open",
+      "label": "Docs",
+      "group": "Docs and writing",
+      "hint": "documentation, guides, READMEs, references"
+    },
+    {
+      "name": "pencil-simple",
+      "label": "Wording",
+      "group": "Docs and writing",
+      "hint": "wording, naming, copy, error messages, text people read"
+    },
+    {
+      "name": "chat-text",
+      "label": "Reply style",
+      "group": "Docs and writing",
+      "hint": "reply style, how agents answer, tone, length of answers, conversation"
+    },
+    {
+      "name": "users",
+      "label": "People",
+      "group": "People and process",
+      "hint": "people, teams, teammates, customers, roles"
+    },
+    {
+      "name": "handshake",
+      "label": "Agreement",
+      "group": "People and process",
+      "hint": "agreements, decisions made together, commitments, contracts"
+    },
+    {
+      "name": "list-checks",
+      "label": "Plan",
+      "group": "People and process",
+      "hint": "plans, steps, checklists, process, how work is approved"
+    },
+    {
+      "name": "question",
+      "label": "Open question",
+      "group": "People and process",
+      "hint": "open questions, unknowns, things to decide or reflect on"
+    },
+    {
+      "name": "credit-card",
+      "label": "Payment",
+      "group": "Money",
+      "hint": "payments, checkout, cards, payment providers"
+    },
+    {
+      "name": "receipt",
+      "label": "Billing",
+      "group": "Money",
+      "hint": "billing, invoices, pricing, costs, subscriptions"
+    },
+    {
+      "name": "clock",
+      "label": "Time of day",
+      "group": "Time",
+      "hint": "time of day, schedules, hours, time zones, when something runs"
+    },
+    {
+      "name": "calendar-blank",
+      "label": "Date",
+      "group": "Time",
+      "hint": "dates, deadlines, days, calendars, date formats"
+    },
+    {
+      "name": "hourglass",
+      "label": "Expiry",
+      "group": "Time",
+      "hint": "expiry, timeouts, durations, how long something lasts"
+    },
+    {
+      "name": "moon",
+      "label": "Late hours",
+      "group": "Time",
+      "hint": "late hours, nights, working late, evenings and weekends"
+    },
+    {
+      "name": "globe",
+      "label": "Web",
+      "group": "Misc",
+      "hint": "web, websites, browsers, URLs, domains, HTTP, internationalisation"
+    },
+    {
+      "name": "plugs-connected",
+      "label": "API",
+      "group": "Misc",
+      "hint": "APIs, endpoints, integrations, connections between services, webhooks"
+    },
+    {
+      "name": "package",
+      "label": "Package",
+      "group": "Misc",
+      "hint": "packages, dependencies, package managers, libraries, versions"
+    },
+    {
+      "name": "code",
+      "label": "Code",
+      "group": "Misc",
+      "hint": "code, programming, code structure, refactoring, languages, types"
+    },
+    {
+      "name": "broom",
+      "label": "Cleanup",
+      "group": "Misc",
+      "hint": "cleanup, removing old code, tidying, technical debt"
+    },
+    {
+      "name": "envelope-simple",
+      "label": "Email",
+      "group": "Misc",
+      "hint": "email, messages sent to people, newsletters, mail"
+    },
+    {
+      "name": "dots-three-circle",
+      "label": "Other",
+      "group": "Misc",
+      "hint": "other, general, anything that fits nothing else"
+    }
+  ]
+}

@@ -8,7 +8,7 @@
 use super::model::Draft;
 
 /// The fields a draft has, in the order the instructions name them.
-const FIELDS: [&str; 11] = [
+const FIELDS: [&str; 12] = [
     "headline",
     "summary",
     "topics",
@@ -20,9 +20,16 @@ const FIELDS: [&str; 11] = [
     "automations",
     "questions",
     "time_pattern",
+    "time_pattern_icon",
 ];
 /// Fields a draft may leave out.
-const OPTIONAL: [&str; 4] = ["areas", "projects", "automations", "time_pattern"];
+const OPTIONAL: [&str; 5] = [
+    "areas",
+    "projects",
+    "automations",
+    "time_pattern",
+    "time_pattern_icon",
+];
 /// Extra keys named in the log, each cut to this many characters.
 const NAMED_EXTRAS: usize = 8;
 const KEY_CHARACTERS: usize = 40;

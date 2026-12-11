@@ -178,13 +178,27 @@ async fn list_records(
         include_inactive: true,
         ..Default::default()
     });
-    json_result(
-        core::execute(Request {
-            paths: state.paths.clone(),
-            operation,
-        })
-        .await,
-    )
+    json_result(with_icons(&state, operation).await)
+}
+
+/// A read of records, each with the topic icon the dashboard draws it with.
+async fn with_icons(state: &Dash, operation: Operation) -> Result<core::Response, crate::AppError> {
+    let request = Request {
+        paths: state.paths.clone(),
+        operation,
+    };
+    let mut response = core::execute(request).await?;
+    let mut records: Vec<&mut crate::records::Record> = match &mut response {
+        core::Response::Records(page) => page.records.iter_mut().collect(),
+        core::Response::Record(record) => vec![record],
+        core::Response::RecordQueue(queue) => {
+            let entries = queue.items.iter_mut().flat_map(|item| &mut item.records);
+            entries.map(|entry| &mut entry.record).collect()
+        }
+        _ => Vec::new(),
+    };
+    core::icons::draw(&state.paths, &mut records).await;
+    Ok(response)
 }
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]
@@ -211,13 +225,7 @@ async fn record(
         reads: true,
         ..Default::default()
     });
-    json_result(
-        core::execute(Request {
-            paths: state.paths.clone(),
-            operation,
-        })
-        .await,
-    )
+    json_result(with_icons(&state, operation).await)
 }
 
 #[derive(serde::Deserialize, Default, schemars::JsonSchema)]
@@ -235,13 +243,7 @@ async fn record_queue(
     let operation = Operation::RecordQueue(crate::records::queue::Request {
         count_only: params.count,
     });
-    json_result(
-        core::execute(Request {
-            paths: state.paths.clone(),
-            operation,
-        })
-        .await,
-    )
+    json_result(with_icons(&state, operation).await)
 }
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]

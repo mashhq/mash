@@ -4,7 +4,8 @@ A writeup may only cite what the period holds: every evidence message must be
 one of the period's dialogue messages and its quote words from that message's
 masked text, as for memory evidence; every topic chat must be one of the
 period's chats, and together the topics must hold nearly all of the chats the
-context listed (`covered`). The sections added in format 2 (areas, habits by
+context listed (`covered`); every icon must be one of the fixed list
+(``icons.py``). The sections added in format 2 (areas, habits by
 project, friction, automations) are checked in ``sections.py``. A rejection
 names every field that fails, one per line, so a writer can correct them all
 at once.
@@ -15,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ..errors import AnalyticsError
-from . import sections
+from . import icons, sections
 from .checks import citation_problem, count, evidence, invalid, text
 from .history import ChatKey, PeriodHistory
 from .models import Period, ReflectionContext, parse_instant
@@ -90,6 +91,7 @@ def validate(
         check(text, f"questions[{index}].prompt", question.prompt, QUESTION_PROMPT)
     if writeup.time_pattern is not None:
         check(text, "time_pattern", writeup.time_pattern or "", TIME_PATTERN)
+    problems.extend(icons.problems(writeup))
     if problems:
         raise AnalyticsError("invalid_writeup", "\n".join(problems))
 
