@@ -26,29 +26,59 @@ export interface Share {
 /** Building a month's context reads its chats in the runtime, which takes a while. */
 const READ_TIMEOUT_MS = 120_000;
 
-/** How often to read a month again while Mashy writes it: soon, then less often. */
+/** How often to ask how a month's writing stands while Mashy writes it: soon, then less often. */
 export function pollEvery(writing: Reflection["writing"], now: number): number | false {
   if (writing?.state !== "writing") return false;
   const elapsed = now - Date.parse(writing.started_at);
   return elapsed < 20_000 ? 2_000 : elapsed < 120_000 ? 5_000 : 15_000;
 }
 
-/** The reflection for a period, as the server has it now, read again while it is written. */
+const params = (period: Period): URLSearchParams =>
+  new URLSearchParams({ start: period.start, end: period.end, tz: period.timeZone });
+
+/**
+ * The reflection for a period, as the server has it now. Reading it builds
+ * the month's facts, which takes seconds, so it is not read again while Mashy
+ * writes: the page follows the writing with `writingOptions` instead.
+ */
 export const reflectionOptions = (period: Period) => ({
   queryKey: ["insights", "reflection", period.start, period.end, period.timeZone],
   queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Reflection> =>
     parseReflection(
-      await read(
-        "/api/insights/reflection",
-        new URLSearchParams({ start: period.start, end: period.end, tz: period.timeZone }),
-        signal,
-        READ_TIMEOUT_MS,
-      ),
+      await read("/api/insights/reflection", params(period), signal, READ_TIMEOUT_MS),
     ),
   retry: false,
-  refetchInterval: (query: { state: { data: Reflection | undefined } }) =>
-    pollEvery(query.state.data?.writing ?? null, Date.now()),
 });
+
+/**
+ * How the month's writing stands, from the dashboard's memory alone, asked
+ * again while Mashy writes. `started` is the writing the page knows of, so
+ * polling begins before the first answer.
+ */
+export const writingOptions = (period: Period, started: Reflection["writing"]) => ({
+  queryKey: ["insights", "reflection-writing", period.start, period.end, period.timeZone],
+  queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Reflection["writing"]> =>
+    (await read("/api/insights/reflection/writing", params(period), signal)).writing ?? null,
+  retry: false,
+  refetchInterval: (query: { state: { data: Reflection["writing"] | undefined } }) =>
+    pollEvery(query.state.data === undefined ? started : query.state.data, Date.now()),
+});
+
+/**
+ * Whether the reflection should be read again: it was read while Mashy was
+ * writing, and a later answer about the writing says it has ended.
+ */
+export function writingEnded(
+  read: { readonly writing: Reflection["writing"]; readonly at: number },
+  latest: { readonly writing: Reflection["writing"] | undefined; readonly at: number },
+): boolean {
+  return (
+    read.writing?.state === "writing" &&
+    latest.writing !== undefined &&
+    latest.writing?.state !== "writing" &&
+    latest.at > read.at
+  );
+}
 
 const asked = new Set<string>();
 const periodKey = (period: Period): string => `${period.start}|${period.end}|${period.timeZone}`;

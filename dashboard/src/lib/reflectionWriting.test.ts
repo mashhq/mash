@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { reflectionDemo } from "../demo/reflection";
 import { parseReflection } from "./api";
-import { pollEvery, writeReflection, writesItself } from "./reflection";
+import { pollEvery, writeReflection, writesItself, writingEnded } from "./reflection";
 import type { Period } from "./reflectionPeriod";
 import { install } from "./transport";
 
@@ -72,6 +72,19 @@ describe("writing a month by itself", () => {
     expect(pollEvery(writing, started + 600_000)).toBe(15_000);
     expect(pollEvery(null, started)).toBe(false);
     expect(pollEvery({ state: "failed", reason: "x", at: "" }, started)).toBe(false);
+  });
+
+  it("reads the month again only once a later answer says the writing ended", () => {
+    const writing = { state: "writing", started_at: "2026-11-20T00:00:00Z" } as const;
+    const failed = { state: "failed", reason: "x", at: "" } as const;
+    const read = { writing, at: 100 };
+    expect(writingEnded(read, { writing: null, at: 200 })).toBe(true);
+    expect(writingEnded(read, { writing: failed, at: 200 })).toBe(true);
+    expect(writingEnded(read, { writing, at: 200 })).toBe(false);
+    // An answer from before the month was read, or none yet, says nothing new.
+    expect(writingEnded(read, { writing: null, at: 50 })).toBe(false);
+    expect(writingEnded(read, { writing: undefined, at: 0 })).toBe(false);
+    expect(writingEnded({ writing: null, at: 100 }, { writing: null, at: 200 })).toBe(false);
   });
 
   it("shows the demo's month in progress being written", () => {

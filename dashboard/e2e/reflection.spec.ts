@@ -11,6 +11,8 @@ interface Served {
   readonly mashy?: boolean;
   /** What the write route answers. */
   readonly write?: () => { status: number; json: unknown };
+  /** What the writing-status route answers; no writing by default. */
+  readonly writing?: () => unknown;
   /** The home time zone the machine's configuration names; the settings page may change it. */
   readonly zone?: { name: string };
 }
@@ -46,7 +48,7 @@ const status = {
 /** Every POST the page sends to the write route, by period start. */
 async function serve(page: Page, served: Served): Promise<string[]> {
   const writes: string[] = [];
-  const { answer, mashy = true, write, zone = { name: "Europe/Berlin" } } = served;
+  const { answer, mashy = true, write, writing, zone = { name: "Europe/Berlin" } } = served;
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/api/insights/time-zone")
@@ -69,6 +71,8 @@ async function serve(page: Page, served: Served): Promise<string[]> {
       const { status, json } = answer(period);
       return route.fulfill({ status, json });
     }
+    if (url.pathname === "/api/insights/reflection/writing")
+      return route.fulfill({ json: { writing: writing?.() ?? null } });
     if (url.pathname === "/api/insights/reflection/generate") {
       writes.push(route.request().postDataJSON().start);
       const { status, json } = write?.() ?? {
@@ -157,14 +161,17 @@ test("Mashy writes an unwritten month by itself, asking once, and the page follo
   page,
 }) => {
   let reads = 0;
+  let asks = 0;
   const writes = await serve(page, {
     answer: (period) => {
       reads += 1;
-      // Unwritten, then being written, then written.
-      if (reads === 1) return month(period, "none");
-      if (reads < 4)
-        return month(period, "none", { state: "writing", started_at: new Date().toISOString() });
-      return month(period, "current");
+      // Unwritten, then written once the writing has ended.
+      return month(period, reads === 1 ? "none" : "current");
+    },
+    // Being written for two answers, then done.
+    writing: () => {
+      asks += 1;
+      return asks <= 2 ? { state: "writing", started_at: new Date().toISOString() } : null;
     },
   });
   await page.goto("/#/insights");
@@ -172,8 +179,10 @@ test("Mashy writes an unwritten month by itself, asking once, and the page follo
   await expect(page.getByRole("heading", { name: /Moving billing to safer ground/ })).toBeVisible({
     timeout: 20_000,
   });
-  // Read four times, drawn as often: asked once.
+  // The month is read once before and once after; only the writing is polled.
   expect(writes).toHaveLength(1);
+  expect(reads).toBe(2);
+  expect(asks).toBeGreaterThanOrEqual(3);
 });
 
 test.describe("whatever zone the browser is in", () => {

@@ -2,7 +2,13 @@
 import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 import { MashError, type Reflection } from "../lib/api";
 import { assistantOptions } from "../lib/assistant";
-import { reflectionOptions, writeReflection, writesItself } from "../lib/reflection";
+import {
+  reflectionOptions,
+  writeReflection,
+  writesItself,
+  writingEnded,
+  writingOptions,
+} from "../lib/reflection";
 import { factsOptions } from "../lib/reflectionFacts";
 import { defaultPeriod, type Period, periodChoices } from "../lib/reflectionPeriod";
 import QueryError from "./QueryError.svelte";
@@ -11,7 +17,8 @@ import Skeleton from "./Skeleton.svelte";
 
 // "Your month" in the home time zone: reads the period's reflection, and
 // when nothing is written yet and Mashy is set up, has Mashy write it
-// without being asked, reading the month again until the writing ends. The
+// without being asked. While Mashy writes, only how the writing stands is
+// asked, which is cheap; the month is read again once the writing ends. The
 // facts are read fresh each time; the written part is the one Mash kept,
 // while it matches.
 let { timeZone }: { timeZone: string } = $props();
@@ -22,6 +29,16 @@ const choices = periodChoices(Date.now(), timeZone);
 let period = $state<Period>(defaultPeriod(choices));
 const reflection = createQuery(() => reflectionOptions(period));
 const assistant = createQuery(() => assistantOptions);
+const writing = createQuery(() => ({
+  ...writingOptions(period, reflection.data?.writing ?? null),
+  enabled: reflection.data?.writing?.state === "writing",
+}));
+$effect(() => {
+  if (!reflection.data || reflection.isFetching) return;
+  const read = { writing: reflection.data.writing, at: reflection.dataUpdatedAt };
+  if (writingEnded(read, { writing: writing.data, at: writing.dataUpdatedAt }))
+    void client.invalidateQueries({ queryKey: reflectionOptions(period).queryKey });
+});
 // The server names the Insights runtime as what is missing with its typed
 // error; then the facts that need only SQL are counted instead.
 const runtimeMissing = $derived(
@@ -39,8 +56,8 @@ async function write(asked: Period, automatic: boolean): Promise<void> {
   const key = reflectionOptions(asked).queryKey;
   try {
     const writing = await writeReflection(asked, automatic);
+    client.setQueryData(writingOptions(asked, writing).queryKey, writing);
     client.setQueryData<Reflection>(key, (old) => (old ? { ...old, writing } : old));
-    await client.invalidateQueries({ queryKey: key });
   } catch (error) {
     if (asked === period)
       refused = error instanceof Error ? error.message : "Mashy could not start.";

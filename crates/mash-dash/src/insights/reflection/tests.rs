@@ -1200,3 +1200,46 @@ fn unread(reply: &str) -> String {
         Err(unread) => unread.problem,
     }
 }
+
+/// The writing-status route's answer for `period`, read from memory only.
+async fn writing_status(state: &Arc<Dash>, period: Period) -> (axum::http::StatusCode, Value) {
+    use axum::extract::{Query, State};
+    let response = super::writing_route(State(state.clone()), Ok(Query(period))).await;
+    let status = response.status();
+    let body = axum::body::to_bytes(response.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    (status, serde_json::from_slice(&body).unwrap())
+}
+
+#[tokio::test]
+async fn the_writing_status_says_how_writing_stands_without_reading_history() {
+    let fixture = fixture(Mode::WritesSlowly, true).await;
+    let (status, answer) = writing_status(&fixture.state, november()).await;
+    assert_eq!(status, axum::http::StatusCode::OK);
+    assert_eq!(answer, json!({"writing": null}));
+    writing::start(fixture.state.clone(), november(), Asked::ByReader)
+        .await
+        .unwrap();
+    let (_, answer) = writing_status(&fixture.state, november()).await;
+    assert_eq!(answer["writing"]["state"], "writing");
+    let reads = fixture.runtime.lock().unwrap().len();
+    writing_status(&fixture.state, november()).await;
+    assert_eq!(fixture.runtime.lock().unwrap().len(), reads);
+    assert_eq!(ended(&fixture).await, None);
+    let (_, answer) = writing_status(&fixture.state, november()).await;
+    assert_eq!(answer, json!({"writing": null}));
+
+    let failing = self::fixture(Mode::Fails, true).await;
+    writing::start(failing.state.clone(), november(), Asked::ByReader)
+        .await
+        .unwrap();
+    assert!(ended(&failing).await.is_some());
+    let (_, answer) = writing_status(&failing.state, november()).await;
+    assert_eq!(answer["writing"]["state"], "failed");
+
+    let mut backwards = november();
+    std::mem::swap(&mut backwards.start, &mut backwards.end);
+    let (status, _) = writing_status(&fixture.state, backwards).await;
+    assert_eq!(status, axum::http::StatusCode::BAD_REQUEST);
+}

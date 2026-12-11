@@ -59,6 +59,16 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
             ),
         )
         .api_route(
+            "/api/insights/reflection/writing",
+            get_with(
+                writing_route,
+                reads::<WritingStatus>(
+                    "/api/insights/reflection/writing",
+                    "Only whether Mashy is writing the period's reflection or failed to, from this dashboard's memory: no history is read, so the page asks this while Mashy writes and reads the reflection again once the writing ends.",
+                ),
+            ),
+        )
+        .api_route(
             "/api/insights/time-zone",
             get_with(
                 home_time_zone,
@@ -74,7 +84,7 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
                 generate_route,
                 changes::<writing::Writing>(
                     "/api/insights/reflection/generate",
-                    "Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction. It is not retried, except that a writing the page asked for by itself (automatic) whose reply after the correction was still not a reflection draft gets one fresh conversation, without scoring friction again. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on.",
+                    "Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction. It is not retried, except that a writing the page asked for by itself (automatic) whose reply after the correction was still not a reflection draft gets one fresh conversation, without scoring friction again. Follow it with /api/insights/reflection/writing. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on.",
                 ),
             ),
         )
@@ -130,6 +140,30 @@ struct Page {
     reflection: reflection::Reflection,
     /// Mashy writing this month, or its last failure; null when neither.
     writing: Option<writing::Writing>,
+}
+
+/// How the month's writing stands, without the reflection.
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[schemars(rename = "ReflectionWritingStatus")]
+struct WritingStatus {
+    /// Mashy writing this month, or its last failure; null when neither.
+    writing: Option<writing::Writing>,
+}
+
+async fn writing_route(
+    State(state): State<Arc<Dash>>,
+    input: Result<Query<Period>, QueryRejection>,
+) -> Response {
+    let Ok(Query(period)) = input else {
+        return crate::json_result(Err(AppError::usage(NEEDS_PERIOD)));
+    };
+    match writing::key(&period) {
+        Ok(_) => Json(WritingStatus {
+            writing: state.reflections.of(&period),
+        })
+        .into_response(),
+        Err(error) => crate::json_result(Err(error)),
+    }
 }
 
 async fn show(
