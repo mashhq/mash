@@ -3,6 +3,8 @@ import DownloadSimpleIcon from "phosphor-svelte/lib/DownloadSimpleIcon";
 import Icon from "$lib/components/Icon.svelte";
 import * as Select from "$lib/components/ui/select";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
+import { histogramPoints, rangePoints, rowDetails } from "../lib/chartData";
+import { inlinedSvg } from "../lib/chartSvg";
 import { axisTitles, nativeKind, settingsFromSpec } from "../lib/chartView";
 import { type ChartKind, type ChartSettings, chartPoints, csv } from "../lib/insightChart";
 import type { InsightResult } from "../lib/insights";
@@ -38,11 +40,47 @@ const hint = $derived.by(() => {
   const own = settingsFromSpec(chart, result.columns, result.rows);
   return own.kind === kind && own.x === x && own.y === y && own.series === series ? chart : null;
 });
+// Word clouds are still drawn from the service's Vega definition.
 const sharedSpec = $derived(
   hint && !nativeKind(kind) ? (result.vega ?? result.vega_lite ?? null) : null,
 );
 const settings = $derived({ kind, x, y, series, ...(hint ? { chart: hint } : {}) });
-const points = $derived(chartPoints(columns, result.rows, settings));
+// Histograms count their bins and range bars span two columns; every other
+// kind draws a row a mark.
+const histogram = $derived(
+  kind === "histogram" && hint ? histogramPoints(columns, result.rows, hint) : null,
+);
+const ranges = $derived(
+  kind === "range_bar" && hint ? rangePoints(columns, result.rows, hint) : null,
+);
+const points = $derived(
+  histogram?.points ?? ranges?.points ?? chartPoints(columns, result.rows, settings),
+);
+const titles = $derived(
+  kind === "histogram"
+    ? {
+        value:
+          hint?.y_title ?? (hint?.normalize === "within_color" ? "Share within group" : "Count"),
+        category: hint?.x_title ?? hint?.x.replaceAll("_", " ") ?? "",
+      }
+    : axisTitles(hint),
+);
+// Scatter facets: one panel per value of the facet column, in the rows' order.
+const facets = $derived.by(() => {
+  const index = hint?.facet ? columns.indexOf(hint.facet) : -1;
+  if (index < 0) return [{ name: "", points }];
+  const panels = new Map<string, typeof points>();
+  for (const point of points) {
+    const name = String(result.rows[point.row]?.[index] ?? "Unknown");
+    panels.set(name, [...(panels.get(name) ?? []), point]);
+  }
+  return [...panels].map(([name, members]) => ({ name, points: members }));
+});
+function details(point: (typeof points)[number]) {
+  return (
+    histogram?.details.get(point.row) ?? rowDetails(columns, result.rows[point.row], hint?.tooltip)
+  );
+}
 const partial = $derived(
   result.provenance.sources.some((source) => source.coverage !== "complete"),
 );
@@ -71,16 +109,7 @@ function exportCsv(): void {
 function svgBlob(): Blob {
   const original = chartHost?.querySelector("svg");
   if (!original) throw new Error("Choose chart columns before exporting a chart.");
-  const svg = original.cloneNode(true) as SVGSVGElement;
-  const sourceNodes = [original, ...original.querySelectorAll("*")];
-  const clonedNodes = [svg, ...svg.querySelectorAll("*")];
-  for (const [index, node] of clonedNodes.entries()) {
-    const source = sourceNodes[index];
-    if (!source) continue;
-    const computed = getComputedStyle(source);
-    for (const name of ["fill", "stroke", "font-family", "font-size"])
-      node.setAttribute(name, computed.getPropertyValue(name));
-  }
+  const svg = inlinedSvg(original);
   const namespace = "http://www.w3.org/2000/svg";
   const plot = document.createElementNS(namespace, "g");
   plot.setAttribute("transform", "translate(0 32)");
@@ -195,7 +224,7 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
   {#if result.rows.length === 0}<div class="empty"><h3>No matching results</h3><p>Try a wider date range or remove a filter.</p></div>
   {:else if view === "chart"}
     <h3>{result.visualization?.title ?? "Analysis results"}</h3>
-    {#if kind !== "pie" && kind !== "donut" && kind !== "histogram"}
+    {#if kind !== "pie" && kind !== "donut" && kind !== "histogram" && kind !== "range_bar"}
     <details class="appearance"><summary>Chart settings</summary><div class="chart-options">
       <label>Chart<Select.Root type="single" value={kind} onValueChange={(value) => { if (value === "bar" || value === "stacked_bar" || value === "line" || value === "scatter" || value === "heatmap") kind = value; }}><Select.Trigger aria-label="Chart type">{kind.replaceAll("_", " ")}</Select.Trigger><Select.Content>{#each ["bar", "stacked_bar", "line", "scatter", "heatmap"] as choice (choice)}<Select.Item value={choice} label={choice.replaceAll("_", " ")} />{/each}</Select.Content></Select.Root></label>
       <label>Horizontal<Select.Root type="single" bind:value={x}><Select.Trigger aria-label="Horizontal axis">{x}</Select.Trigger><Select.Content>{#each choices as column (column)}<Select.Item value={column} label={column} />{/each}</Select.Content></Select.Root></label>
@@ -205,7 +234,14 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
     {/if}
     <div bind:this={chartHost}>
       {#if nativeKind(kind)}
-        <ChartView {points} {kind} {showLegend} title={result.visualization?.title ?? "Analysis results"} horizontal={hint?.orientation === "horizontal"} valueTitle={axisTitles(hint).value} categoryTitle={axisTitles(hint).category} {...hint?.color_domain ? { seriesOrder: hint.color_domain } : {}} {...onevidence ? { onselect: onevidence } : {}} />
+        <div class:facets={facets.length > 1}>
+          {#each facets as facet (facet.name)}
+            <div>
+              {#if facet.name}<h4>{facet.name}</h4>{/if}
+              <ChartView points={facet.points} {kind} showLegend={showLegend && (series !== "" || kind === "pie" || kind === "donut")} title={facet.name || (result.visualization?.title ?? "Analysis results")} horizontal={hint?.orientation === "horizontal"} valueTitle={titles.value} categoryTitle={titles.category} percent={hint?.normalize === "within_color"} time={ranges?.time ?? false} {...ranges?.names.size ? { categoryLabel: (label: string) => ranges?.names.get(label) ?? label } : {}} {...hint?.color_domain ? { seriesOrder: hint.color_domain } : {}} {details} {...onevidence && kind !== "histogram" ? { onselect: onevidence } : {}} />
+            </div>
+          {/each}
+        </div>
       {:else}
         <InsightChart {points} {kind} {showLegend} spec={sharedSpec} title={result.visualization?.title ?? "Analysis results"} {...onevidence ? { onselect: onevidence } : {}} />
       {/if}
@@ -238,5 +274,7 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
   ul { list-style: none; padding: 0; }
   li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: var(--border-divider); }
   .revision { overflow-wrap: anywhere; }
+  .facets { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
+  h4 { margin: 0 0 8px; color: var(--text-strong); font-size: 13px; font-weight: var(--weight-strong); }
   @media (max-width: 600px) { .result { padding: 12px; } .chart-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

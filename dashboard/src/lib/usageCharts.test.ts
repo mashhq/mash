@@ -1,12 +1,8 @@
-import { parse, View } from "vega";
-import { expressionInterpreter } from "vega-interpreter";
-import { compile } from "vega-lite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { agents } from "./agents";
 import { seriesEntries } from "./chartView";
 import type { InsightResult, Scalar } from "./insights";
 import { questionChart, usageCharts } from "./usageCharts";
-import { themedSpec } from "./vegaChart";
 
 function result(columns: readonly string[], rows: readonly (readonly Scalar[])[]): InsightResult {
   return {
@@ -61,7 +57,6 @@ describe("linked usage chart data", () => {
       agent: "codex",
       machine: "laptop",
     });
-    expect(charts.byMachine.spec).toBeNull();
     expect(charts.byMachine.view).toMatchObject({ valueTitle: "Prompts", integer: true });
   });
 
@@ -103,23 +98,25 @@ describe("linked usage chart data", () => {
       "sessions",
       result(["bin_start", "bin_end", "agent", "sessions"], [[0, 5, "codex", 10]]),
     );
-    for (const chart of [all.byAgent, filtered.byAgent, responses]) {
-      expect(chart.spec).toMatchObject({
-        encoding: { color: { scale: { domain: Object.keys(agents) } } },
-      });
-    }
-    // The charts the dashboard draws itself colour agents in the same order.
+    // Every chart colours agents in the same order, whatever else is present.
     const codex = `var(--chart-${Object.keys(agents).indexOf("codex") + 1})`;
-    for (const chart of [all.daily, filtered.daily, models, sessions]) {
-      expect(chart.spec).toBeNull();
+    for (const chart of [
+      all.daily,
+      filtered.daily,
+      all.byAgent,
+      filtered.byAgent,
+      models,
+      responses,
+      sessions,
+    ]) {
       const entries = seriesEntries(chart.points, chart.view.seriesOrder, chart.view.seriesLabel);
       expect(entries.find((entry) => entry.name === "codex")).toMatchObject({
         color: codex,
         label: "Codex",
       });
     }
-    expect(all.byAgent.spec).toMatchObject({ encoding: { color: { legend: null } } });
-    expect(responses.spec).toMatchObject({ encoding: { color: { legend: null } } });
+    expect(all.byAgent.view).toMatchObject({ horizontal: true, integer: true });
+    expect(responses.view).toMatchObject({ horizontal: true, integer: false });
   });
 
   it("shows readable agent axis labels and retains unknown agents and raw filters", () => {
@@ -272,29 +269,8 @@ describe("linked usage chart data", () => {
     expect(models.view).toMatchObject({ valueTitle: "Messages", horizontal: true, integer: true });
   });
 
-  it("renders small counts with integer ticks and preserves fractional timing axes", async () => {
-    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#777777" }));
-    const byAgent = usageCharts({
-      ...prompts,
-      rows: [["2026-12-01", "codex", "laptop", 1]],
-    }).byAgent;
-    if (!byAgent.spec) throw new Error("Expected a Vega-Lite chart");
-    const themed = themedSpec(byAgent.spec, {} as HTMLElement, 320, 260, true);
-    if (!("mark" in themed)) throw new Error("Expected a Vega-Lite unit chart");
-    const view = new View(parse(compile(themed).spec, undefined, { ast: true }), {
-      expr: expressionInterpreter,
-      renderer: "none",
-    });
-    try {
-      await view.runAsync();
-      const svg = await view.toSVG();
-      expect(svg).toContain(">1<");
-      expect(svg).not.toMatch(/>\d+\.\d+</);
-    } finally {
-      view.finalize();
-    }
-    const counts = { tickMinStep: 1, format: ",d" };
-    expect(usageCharts(prompts).byAgent.spec).toMatchObject({ encoding: { x: { axis: counts } } });
+  it("counts prompts in whole numbers and keeps fractional timings", () => {
+    expect(usageCharts(prompts).byAgent.view.integer).toBe(true);
     const tools = questionChart(
       "tools",
       result(
@@ -302,7 +278,6 @@ describe("linked usage chart data", () => {
         [["mash", "Read", 1, 1, 0.2, 0.2]],
       ),
     );
-    expect(tools.spec).not.toHaveProperty("encoding.x.axis.tickMinStep");
     expect(tools.view.integer).toBe(false);
   });
 });

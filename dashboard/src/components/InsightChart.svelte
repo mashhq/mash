@@ -1,9 +1,11 @@
 <script lang="ts">
+// Vega draws word clouds and the cluster map's fallback here, from the
+// service's own definition; ChartView draws every other kind from the hint.
 import { loader } from "vega";
 import embed, { type Result } from "vega-embed";
 import { expressionInterpreter } from "vega-interpreter";
 import { type ChartKind, type ChartPoint, chartValues } from "../lib/insightChart";
-import { parseVegaChart, pointSpec, themedSpec, type VegaChartSpec } from "../lib/vegaChart";
+import { parseVegaChart, themedSpec, type VegaChartSpec } from "../lib/vegaChart";
 
 let {
   points = [],
@@ -31,11 +33,10 @@ let host = $state<HTMLDivElement>();
 let width = $state(600);
 let error = $state("");
 let selectedValues = $state<readonly { label: string; value: string }[]>([]);
-const definition = $derived(spec ?? pointSpec(points, kind));
 
 $effect(() => {
   const container = host;
-  const chart = definition;
+  const chart = spec;
   const currentWidth = width;
   const currentHeight = height;
   const legend = showLegend;
@@ -43,7 +44,7 @@ $effect(() => {
   const accent = accentIndex;
   const currentKind = kind;
   if (!container) return;
-  if (!chart || (!spec && points.length === 0)) {
+  if (!chart) {
     container.replaceChildren();
     error = "";
     return;
@@ -93,7 +94,6 @@ $effect(() => {
       result.view.addEventListener("click", (_event, item) => {
         selectedValues = chartValues(item && "tooltip" in item ? item.tooltip : null);
         if (item?.datum && typeof item.datum === "object") onitem?.(item.datum);
-        if (currentKind === "histogram") return;
         const row = item?.datum?.row ?? item?.datum?.__mash_row;
         if (typeof row === "number" && Number.isSafeInteger(row) && row >= 0) select?.(row);
       });
@@ -116,8 +116,7 @@ $effect(() => {
 </script>
 
 <figure aria-label={title} bind:clientWidth={width}>
-  {#if !definition}<div class="empty">Run this analysis again to draw its chart.</div>{/if}
-  {#if definition && !spec && points.length === 0}<div class="empty">Choose a numeric column to draw a chart.</div>{/if}
+  {#if !spec}<div class="empty">Run this analysis again to draw its chart.</div>{/if}
   <div bind:this={host} class="chart" role="img" aria-label={title}></div>
   {#if error}<p role="alert">{error}</p>{/if}
   {#if selectedValues.length}

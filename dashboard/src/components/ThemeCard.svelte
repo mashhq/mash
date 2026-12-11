@@ -2,7 +2,7 @@
 import ArrowRightIcon from "phosphor-svelte/lib/ArrowRightIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { themeIllustration } from "../lib/themeIllustrations";
-import InsightChart from "./InsightChart.svelte";
+import ChartView from "./ChartView.svelte";
 
 let {
   kind,
@@ -24,11 +24,11 @@ const title = $derived(
       : "What have I been working on?"
     : `Find related ${unit}s`,
 );
-const spec = $derived(themeIllustration(kind));
+const points = $derived(themeIllustration(kind));
 </script>
 
 <article>
-  <div class="illustration"><span>Illustration</span><InsightChart {spec} title={kind === "topics" ? "Illustration of themes changing over time" : "Illustration of chats grouped by similarity"} height={180} showLegend={false} /></div>
+  <div class="illustration"><span>Illustration</span><ChartView kind={kind === "topics" ? "stacked_area" : "scatter"} {points} axes={false} title={kind === "topics" ? "Illustration of themes changing over time" : "Illustration of chats grouped by similarity"} height={180} showLegend={false} /></div>
   <div class="body"><h2>{title}</h2><p>{kind === "topics" ? categories ? "Find conversations matching the subjects you named." : "Recurring themes and how they’ve changed." : "Conversations about similar work, side by side."}</p><button class:p={kind === "topics"} class="btn" type="button" {disabled} {onclick}>{kind === "topics" ? categories ? "Match my categories" : "See themes" : `Find related ${unit}s`}<Icon icon={ArrowRightIcon} size={16} /></button></div>
 </article>
 

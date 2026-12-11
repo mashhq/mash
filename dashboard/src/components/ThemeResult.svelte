@@ -7,7 +7,8 @@ import Icon from "$lib/components/Icon.svelte";
 import * as Dialog from "$lib/components/ui/dialog";
 import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
-import { chartSvg } from "../lib/chartSvg";
+import { inlinedSvg, vegaSvg } from "../lib/chartSvg";
+import { nativeKind } from "../lib/chartView";
 import { clusterMapSample, completeClusterCharts, mapChats } from "../lib/clusterMap";
 import { chartPoints, csv } from "../lib/insightChart";
 import { chatHref } from "../lib/route.svelte";
@@ -22,6 +23,7 @@ import {
   type ThemeResult,
 } from "../lib/themes";
 import type { VegaChartSpec } from "../lib/vegaChart";
+import ChartView from "./ChartView.svelte";
 import ClusterMap from "./ClusterMap.svelte";
 import InsightChart from "./InsightChart.svelte";
 import ThemeDetails from "./ThemeDetails.svelte";
@@ -210,11 +212,14 @@ function download(blob: Blob, filename: string): void {
 }
 async function exportChart(): Promise<void> {
   const spec = chart?.vega ?? chart?.vega_lite;
-  const svg =
-    host?.querySelector(".chart svg") ??
-    (host && spec && mapped ? await chartSvg(spec, host, host.clientWidth, 520) : null);
+  const drawn = host?.querySelector<SVGSVGElement>(".chart svg, .chart-view .plot svg");
+  const svg = drawn
+    ? inlinedSvg(drawn)
+    : host && spec && mapped
+      ? await vegaSvg(spec, host, host.clientWidth, 520)
+      : null;
   if (svg) {
-    const exported = svg.cloneNode(true);
+    const exported = svg;
     const metadata = document.createElementNS("http://www.w3.org/2000/svg", "metadata");
     metadata.id = "mash-provenance";
     metadata.textContent = JSON.stringify(
@@ -261,6 +266,7 @@ function exportTable(): void {
         {#if cloud && topic}<div class="stage-heading"><h3><i style:background={colors[topicIndex % colors.length]}></i>{topic.label}</h3><p>{amount(topic.value)}</p>{#if topic.qualification}<p>{topic.qualification.chats} supporting chats · {topic.qualification.days} active days · {topic.qualification.projects} projects{topic.qualification.status === "excluded" ? " · below qualification threshold" : ""}</p>{/if}</div>{/if}
         <div class:cloud-plot={cloud} bind:this={host}>
           {#if chart && mapped}{#key `${result.run_id}:${view}`}<ClusterMap {chart} chats={mapChatsByRow} unit={result.unit} title={chart.visualization?.title ?? "Related chats"} ongroup={(id) => selected = id} />{/key}
+          {:else if chart && chart.visualization && nativeKind(chart.visualization.type)}<ChartView {points} kind={chart.visualization.type} title={chart.visualization.title ?? "Themes"} onselect={evidence} height={380} valueTitle={chart.visualization.y_title ?? ""} {...chart.visualization.color_domain ? { seriesOrder: chart.visualization.color_domain } : {}} />
           {:else if chart}<InsightChart {points} spec={chart.vega ?? chart.vega_lite} kind={chart.visualization?.type ?? "bar"} title={chart.visualization?.title ?? "Themes"} onselect={evidence} height={cloud ? 330 : 380} accentIndex={topicIndex} />
           {:else if cloud}<div class="missing-cloud"><p>This saved result has no term weights for a word cloud.</p><button class="btn" type="button" disabled={busy} onclick={() => onrefresh(result.provenance.request)}>Refresh themes</button></div>{/if}
         </div>

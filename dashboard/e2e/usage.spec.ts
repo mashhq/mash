@@ -282,7 +282,10 @@ test("cancelled and superseded responses cannot restore stale charts", async ({ 
   delayed.release();
   await question(page, "Response length");
   await expect(
-    page.getByRole("region", { name: "Average response length", exact: true }).locator("svg"),
+    page
+      .getByRole("region", { name: "Average response length", exact: true })
+      .locator("svg.lc-layout-svg")
+      .first(),
   ).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Assistant messages by model", exact: true }),

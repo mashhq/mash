@@ -1,12 +1,10 @@
 <script lang="ts">
-import { nativeKind } from "../lib/chartView";
 import type { InsightFilters } from "../lib/insightQueries";
 import type { InsightResult } from "../lib/insights";
 import { questionChart, type UsageChart, usageCharts } from "../lib/usageCharts";
 import type { UsageQuestion } from "../lib/usageQueries";
 import { dayRange } from "../lib/usageState";
 import ChartView from "./ChartView.svelte";
-import InsightChart from "./InsightChart.svelte";
 
 let {
   question,
@@ -33,11 +31,7 @@ function select(chart: UsageChart, row: number): void {
 </script>
 
 {#snippet draw(chart: UsageChart, height: number, legend: boolean, brush = false)}
-  {#if nativeKind(chart.kind)}
-    <ChartView kind={chart.kind} title={chart.title} points={chart.points} {height} showLegend={legend} {...chart.view} onselect={(row) => select(chart, row)} {...brush ? { onbrush: (range: readonly [string, string] | null) => onbrush?.(range && dayRange(range)) } : {}} />
-  {:else}
-    <InsightChart title={chart.title} spec={chart.spec} points={chart.points} kind={chart.kind} {height} showLegend={legend} onselect={(row) => select(chart, row)} />
-  {/if}
+  <ChartView kind={chart.kind} title={chart.title} points={chart.points} {height} showLegend={legend} {...chart.view} onselect={(row) => select(chart, row)} {...brush ? { onbrush: (range: readonly [string, string] | null) => onbrush?.(range && dayRange(range)) } : {}} />
 {/snippet}
 
 {#snippet panel(chart: UsageChart, height = 240, legend = true)}

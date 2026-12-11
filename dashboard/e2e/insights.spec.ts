@@ -124,7 +124,7 @@ async function fixture(page: Page, vegaSix = false): Promise<void> {
               : rows,
           truncated: false,
           warnings: [],
-          // Vega-Lite still draws plain bars; stacked bars are the dashboard's own.
+          // Plain bars from the hint; the dashboard ignores the Vega-Lite beside it.
           visualization:
             vegaSix && request.chart ? { ...request.chart, type: "bar" } : (request.chart ?? null),
           vega_lite:
@@ -204,7 +204,7 @@ test("offers server connection recovery when Insights is unavailable", async ({ 
   await expect(page.getByText(/Mashlytics|Powered by/i)).toHaveCount(0);
 });
 
-test("Vega-Lite six renders without eval and keeps SVG evidence identities on phones", async ({
+test("plain bars draw without eval and keep SVG evidence identities on phones", async ({
   page,
 }) => {
   await fixture(page, true);
@@ -221,7 +221,7 @@ test("Vega-Lite six renders without eval and keeps SVG evidence identities on ph
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/#/insights?tab=overview");
-  const bars = page.locator(".chart svg .mark-rect.role-mark path");
+  const bars = page.locator(".chart-view .lc-bar");
   await expect(bars).toHaveCount(4);
   await bars.first().click();
   await expect(page.getByRole("dialog")).toContainText("Ship the release");
@@ -290,13 +290,19 @@ for (const kind of ["pie", "donut", "histogram", "horizontal"] as const) {
     );
     await page.goto("/#/insights?tab=overview");
     const chart = page.getByRole("img", { name: result.visualization.title });
-    await expect(chart.locator("svg")).toBeVisible();
-    await expect(chart.locator('[role="graphics-symbol"]').first()).toBeVisible();
+    await expect(chart.locator("svg.lc-layout-svg").first()).toBeVisible();
+    await expect(chart.locator(".lc-bar, .lc-arc-line").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
+    // The exported picture carries its colours, not the page's variables.
+    const downloaded = page.waitForEvent("download");
+    await page.getByRole("button", { name: "SVG", exact: true }).click();
+    const exported = await readFile(await (await downloaded).path(), "utf8");
+    expect(exported).toMatch(/fill: rgb\(/);
+    expect(exported).not.toMatch(/(fill|stroke): var\(/);
     if (kind === "histogram") {
-      await chart.locator('path[aria-roledescription="bar"]').nth(2).click();
+      await chart.locator(".lc-bar").nth(2).click();
       await expect(page.getByLabel("Selected chart values")).toContainText("Count");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }

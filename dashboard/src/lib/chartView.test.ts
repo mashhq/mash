@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   axisTitles,
   displayName,
+  grouped,
   heatmapGrid,
   heatmapShade,
   nativeKind,
@@ -21,13 +22,31 @@ const point = (label: string, series: string, value: number, row: number): Chart
 });
 
 describe("which hints the dashboard draws itself", () => {
-  it("draws stacked bars, stacked areas and heatmaps, and leaves the rest to Vega-Lite", () => {
-    expect(
-      ["stacked_bar", "stacked_area", "heatmap"].every((kind) => nativeKind(kind as never)),
-    ).toBe(true);
-    for (const kind of ["bar", "line", "scatter", "wordcloud", "range_bar", "pie", "donut"])
-      expect(nativeKind(kind as never)).toBe(false);
-    expect(nativeKind("histogram")).toBe(false);
+  it("draws every kind but word clouds, which Vega still draws", () => {
+    for (const kind of [
+      "bar",
+      "stacked_bar",
+      "stacked_area",
+      "range_bar",
+      "line",
+      "scatter",
+      "heatmap",
+      "pie",
+      "donut",
+      "histogram",
+    ])
+      expect(nativeKind(kind as never)).toBe(true);
+    expect(nativeKind("wordcloud")).toBe(false);
+  });
+
+  it("puts bars side by side only where a category holds several series", () => {
+    expect(grouped([point("a", "a", 1, 0), point("b", "b", 2, 1)])).toBe(false);
+    expect(grouped([point("a", "x", 1, 0), point("a", "y", 2, 1)])).toBe(true);
+  });
+
+  it("reads horizontal bars with the category down the side", () => {
+    const spec: ChartSpec = { type: "bar", x: "messages", y: "agent", orientation: "horizontal" };
+    expect(settingsFromSpec(spec, [], [])).toMatchObject({ x: "agent", y: "messages" });
   });
 });
 

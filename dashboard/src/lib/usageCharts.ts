@@ -1,14 +1,11 @@
-import type { TopLevelSpec } from "vega-lite";
 import { agentNamed, agents } from "./agents";
 import type { ChartKind, ChartPoint } from "./insightChart";
 import type { InsightFilters } from "./insightQueries";
 import type { InsightResult, Scalar } from "./insights";
 import type { UsageQuestion } from "./usageQueries";
-import type { VegaChartSpec } from "./vegaChart";
 
 type FilterPatch = Partial<InsightFilters>;
 type ResultRow = Readonly<Record<string, Scalar>>;
-type ChartDefinition = Omit<Extract<TopLevelSpec, { mark: unknown }>, "$schema" | "data">;
 const rankedGroupLimit = 20;
 interface PlotRow {
   readonly label: string;
@@ -16,7 +13,7 @@ interface PlotRow {
   readonly value: number;
   readonly filter: FilterPatch;
 }
-/** How the dashboard draws a native kind (lib/chartView.ts) for Usage. */
+/** How the dashboard draws each Usage chart (components/ChartView.svelte). */
 interface UsageView {
   readonly valueTitle: string;
   readonly categoryTitle: string;
@@ -31,9 +28,7 @@ interface UsageView {
 export interface UsageChart {
   readonly title: string;
   readonly note: string;
-  readonly kind: ChartKind;
-  /** The Vega-Lite definition, for kinds the dashboard does not draw itself. */
-  readonly spec: VegaChartSpec | null;
+  readonly kind: Exclude<ChartKind, "wordcloud">;
   readonly view: UsageView;
   readonly points: readonly ChartPoint[];
   readonly filters: readonly FilterPatch[];
@@ -59,23 +54,6 @@ function number(row: ResultRow, field: string): number | null {
 function agentLabel(agent: string): string {
   const known = agentNamed(agent);
   return known ? agents[known].name : agent;
-}
-
-const agentLegend = {
-  labelExpr: `${JSON.stringify(Object.fromEntries(Object.entries(agents).map(([id, agent]) => [id, agent.name])))}[datum.label] || datum.label`,
-};
-
-function agentColor(values: readonly PlotRow[], showLegend = true) {
-  const present = [...new Set(values.map((value) => value.series))];
-  const known = Object.keys(agents);
-  const unknown = present.filter((agent) => !known.includes(agent)).sort();
-  return {
-    field: "series",
-    type: "nominal" as const,
-    title: null,
-    scale: { domain: [...known, ...unknown] },
-    legend: showLegend ? { ...agentLegend, values: present } : null,
-  };
 }
 
 const same = (text: string): string => text;
@@ -110,14 +88,13 @@ const day = (label: string): string =>
 
 function chart(
   title: string,
-  kind: ChartKind,
+  kind: Exclude<ChartKind, "wordcloud">,
   values: readonly PlotRow[],
-  display: ChartDefinition | Partial<UsageView>,
+  display: Partial<UsageView>,
   note = "",
   unavailable: readonly string[] = [],
 ): UsageChart {
   const points = values.map(({ label, series, value }, row) => ({ label, series, value, row }));
-  const vega = "mark" in display;
   return {
     title,
     note,
@@ -125,50 +102,18 @@ function chart(
     points,
     filters: values.map((value) => value.filter),
     unavailable,
-    view: vega ? plain : { ...plain, ...display },
-    spec: vega
-      ? {
-          $schema: "https://vega.github.io/schema/vega-lite/v5.json",
-          data: { values: points },
-          ...display,
-        }
-      : null,
+    view: { ...plain, ...display },
   };
 }
 
-function horizontal(
-  axisTitle: string,
-  agentSeries: readonly PlotRow[] | null = null,
-  showLegend = true,
-) {
-  const counts = axisTitle === "Prompts" || axisTitle === "Messages";
+/** Horizontal bars with the value along the bottom; counts are whole numbers. */
+function horizontal(valueTitle: string, agentSeries = false): Partial<UsageView> {
   return {
-    mark: { type: "bar", tooltip: true, cornerRadiusEnd: 3 },
-    encoding: {
-      x: {
-        field: "value",
-        type: "quantitative",
-        title: axisTitle,
-        scale: { zero: true },
-        axis: counts ? { tickMinStep: 1, format: ",d" } : {},
-      },
-      y: {
-        field: "label",
-        type: "nominal",
-        title: null,
-        sort: null,
-        axis: { labelLimit: 160 },
-      },
-      color: agentSeries
-        ? agentColor(agentSeries, showLegend)
-        : { field: "series", type: "nominal", title: null },
-      tooltip: [
-        { field: "label", title: "Group" },
-        { field: "series", title: "Series" },
-        { field: "value", type: "quantitative", title: axisTitle, format: counts ? ",d" : ",.1f" },
-      ],
-    },
-  } satisfies ChartDefinition;
+    valueTitle,
+    horizontal: true,
+    integer: valueTitle === "Prompts" || valueTitle === "Messages",
+    ...(agentSeries ? agentColours : {}),
+  };
 }
 
 interface UsageCount {
@@ -240,7 +185,7 @@ export function usageCharts(result: InsightResult) {
       categoryLabel: day,
       categories: everyDay(daily.map((row) => row.label)),
     }),
-    byAgent: chart("By agent", "bar", byAgent, horizontal("Prompts", byAgent, false)),
+    byAgent: chart("By agent", "bar", byAgent, horizontal("Prompts", true)),
     byMachine: chart("Agents by machine", "heatmap", byMachine, {
       valueTitle: "Prompts",
       integer: true,
@@ -298,7 +243,7 @@ function responseChart(values: readonly ResultRow[]): UsageChart {
     "Average response length",
     "bar",
     points,
-    horizontal("Characters", points, false),
+    horizontal("Characters", true),
     `Mean dialogue characters across ${responses.toLocaleString()} assistant messages.`,
   );
 }
@@ -364,7 +309,6 @@ function durationChart(values: readonly ResultRow[], question: "turns" | "tools"
     }
     if (mean === null && p95 === null) unavailable.push(label);
   }
-  const definition = horizontal(turns ? "Seconds" : "Milliseconds");
   const measuredGroups = ranked.filter((row) => number(row, meanField) !== null).length;
   const ranking =
     !turns && measuredGroups > rankedGroupLimit
@@ -377,10 +321,7 @@ function durationChart(values: readonly ResultRow[], question: "turns" | "tools"
     turns ? "Recorded turn spans" : "Tool durations",
     "bar",
     points,
-    {
-      ...definition,
-      encoding: { ...definition.encoding, yOffset: { field: "series" } },
-    },
+    horizontal(turns ? "Seconds" : "Milliseconds"),
     note,
     unavailable,
   );
