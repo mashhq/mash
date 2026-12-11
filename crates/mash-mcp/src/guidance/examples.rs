@@ -112,6 +112,7 @@ pub(crate) fn examples() -> Result<Vec<Example>, serde_json::Error> {
                 include_review: true,
                 limit: Some(8),
                 byte_budget: None,
+                machines: crate::records::recall::Machines::default(),
             },
         )?,
         example(

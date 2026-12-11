@@ -3439,6 +3439,24 @@
       },
       "Item": {
         "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent whose chat first supports the record."
+          },
+          "also_on": {
+            "description": "Other machines holding a record of the same kind with the same\nstatement, collapsed into this one.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "body": {
             "$ref": "#/components/schemas/Body"
           },
@@ -3460,6 +3478,13 @@
               "null"
             ]
           },
+          "node_id": {
+            "description": "The machine that saved the record; read it with `get_record` and this\n`node_id`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "owner": {
             "type": "string"
           },
@@ -3477,6 +3502,22 @@
           },
           "status": {
             "$ref": "#/components/schemas/Status"
+          },
+          "valid_from": {
+            "description": "Since when the statement holds (Unix ms): its effective time, else its\nearliest cited message.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "valid_until": {
+            "description": "When it stopped holding: its successor's effective time, or when it was\nsuperseded or withdrawn. Only inactive records have one.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3784,6 +3825,14 @@
           "node_id"
         ],
         "type": "object"
+      },
+      "Machines": {
+        "description": "Which machines' records a recall reads.",
+        "enum": [
+          "group",
+          "this"
+        ],
+        "type": "string"
       },
       "Manifest": {
         "additionalProperties": false,
@@ -5332,6 +5381,14 @@
               "null"
             ]
           },
+          "machines": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Machines"
+              }
+            ],
+            "description": "`group` (the default) recalls repository and personal records saved on\nevery machine in the group; `this` only this machine's. Local-project\nand chat records always come from this machine, whose paths and chats\nthey name."
+          },
           "query": {
             "type": [
               "string",
@@ -5444,6 +5501,13 @@
       },
       "Response3": {
         "properties": {
+          "local_node": {
+            "description": "The machine that asked; records with another `node_id` were saved\nelsewhere in the group.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "records": {
             "items": {
               "$ref": "#/components/schemas/Item"

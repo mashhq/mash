@@ -134,11 +134,32 @@ Detail kept out of the user guide (`docs/records.md`):
 - Recall ranks established current records first, with bounded boosts for
   distinct confirmations and recent recording dates. It scans at most 256
   recent records in the scope, as does `find_record_matches`.
+- Recall reads every machine in the group for repository and personal scopes
+  (`machines: group`, the default, which older clients get by sending nothing)
+  and only the caller's machine for local-project and chat scopes, or with
+  `machines: this`. The caller's records come first in the scan and in each
+  status band, then other machines' by score. Records of the same kind with
+  the same lowercased statement (`statement_lower`) collapse into the
+  best-ranked one, whose `node_id` names its machine and `also_on` the others;
+  differing statements are never merged. The candidate scan, result limit and
+  byte budget apply after the collapse as before. There is no owner
+  predicate: `record_owner` is a random token per machine, so filtering on it
+  would make personal recall this machine's again; a group is one person's.
+- Each item carries `valid_from` (its `effective_at`, else its earliest cited
+  message), `valid_until` for a superseded or withdrawn record (the live
+  successor's `effective_at`, else its first `recorded_at`; without one, the
+  first revision after the record last held), and `agent`, the provider of
+  the chat holding revision 1's first endorsement, else its first evidence.
+  They are derived in recall's read transaction (`records/validity.rs`), never
+  stored. A superseded or withdrawn candidate is inactive, not a candidate.
 - File recall matches the exact relative path in record text or retained
   quotes: `src/main.rs` does not match `other/src/main.rs` or
   `src/main.rs.bak`. Personal scope expansion is disabled for file requests.
 - Plugin hooks call the same service recall API with a short deadline and
-  continue without record context if it fails. The safety-net reminder rides
+  continue without record context if it fails; at session start they add one
+  line naming the failure and `/mash:status`. They label a record whose
+  `node_id` is neither the response's `local_node` nor shares its statement
+  with this machine "(saved on NODE)", and pass that `node_id` to `get_record`. The safety-net reminder rides
   on the next prompt; the agent never takes a turn only to report that there
   was nothing to save.
 - `get_record` history returns up to eight revisions per page, newest first
