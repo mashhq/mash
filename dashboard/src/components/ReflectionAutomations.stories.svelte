@@ -20,6 +20,7 @@ const script = automations.map((item) => ({
     draft: "# Lines of code by language\nloc:\n    tokei --sort code\n",
   },
 }));
+const four = [...automations, ...script, ...automations, ...script].slice(0, 4);
 const { Story } = defineMeta({
   title: "Blocks/ReflectionAutomations",
   component: ReflectionAutomations,
@@ -34,6 +35,8 @@ const { Story } = defineMeta({
     <Case label="an AGENTS.md rule"><ReflectionAutomations {automations} {context} /></Case>
     <Case label="messages open"><ReflectionAutomations {automations} {context} opened={[0]} /></Case>
     <Case label="two items, a script among them"><ReflectionAutomations automations={[...automations, ...script]} {context} /></Case>
+    <Case label="four items, two shown"><ReflectionAutomations automations={four} {context} /></Case>
+    <Case label="four items, shown whole"><ReflectionAutomations automations={four} {context} expanded /></Case>
   </Cases>
 </Story>
 

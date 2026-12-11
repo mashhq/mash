@@ -12,6 +12,7 @@ import ReflectionActivity from "./ReflectionActivity.svelte";
 import ReflectionAutomations from "./ReflectionAutomations.svelte";
 import ReflectionFooter from "./ReflectionFooter.svelte";
 import ReflectionFriction from "./ReflectionFriction.svelte";
+import ReflectionIndex from "./ReflectionIndex.svelte";
 import ReflectionMap from "./ReflectionMap.svelte";
 import ReflectionNumbers from "./ReflectionNumbers.svelte";
 import ReflectionObservations from "./ReflectionObservations.svelte";
@@ -72,6 +73,36 @@ const sources = $derived(monthSources(reflection?.context ?? null));
 const mapTopics = $derived(
   writeup ? [...writeup.topics].sort((a, b) => (b.share ?? -1) - (a.share ?? -1)) : null,
 );
+// The sections the page shows, in phone reading order, for the row under
+// the heading. A month with only the counted facts is short and has none.
+const sections = $derived(
+  [
+    { id: "reflection-worked", label: "Worked on", shown: shown !== null },
+    { id: "reflection-priorities", label: "Priorities", shown: Boolean(writeup?.areas.length) },
+    {
+      id: "reflection-well",
+      label: "Where you work well",
+      shown: Boolean(reflection && writeup?.observations.length),
+    },
+    {
+      id: "reflection-habits",
+      label: "Habits",
+      shown: Boolean(reflection && writeup?.projects.length),
+    },
+    {
+      id: "reflection-friction",
+      label: "Friction",
+      shown: Boolean(reflection && writeup?.frictions.length),
+    },
+    {
+      id: "reflection-asks",
+      label: "Keep asking",
+      shown: Boolean(reflection && writeup?.automations.length),
+    },
+    { id: "reflection-questions", label: "Reflect", shown: Boolean(writeup?.questions.length) },
+    { id: "reflection-pattern", label: "Time", shown: shown !== null },
+  ].filter((section) => section.shown),
+);
 </script>
 
 {#snippet pattern()}
@@ -84,6 +115,7 @@ const mapTopics = $derived(
 
 <div class="month">
   <header><h1 class="eyebrow">Your month</h1><ReflectionPeriod {choices} value={period} onchange={onperiod} /></header>
+  {#if writeup && sections.length > 2}<ReflectionIndex {sections} />{/if}
   <div class="m-cols">
     <div class="m-col">
       {#if runtimeMissing}
@@ -139,6 +171,8 @@ const mapTopics = $derived(
   h1 { margin: 0; }
   .m-cols { display: flex; flex-direction: column; gap: 14px; }
   .m-col { display: contents; }
+  /* A section the index scrolls to stops below the sticky top bar. */
+  .month :global(section) { scroll-margin-top: 68px; }
   .hero h2 { margin: 0 0 8px; font-size: 26px; line-height: 1.2; letter-spacing: -0.03em; color: var(--text-strong); text-wrap: balance; }
   .hero p, .runtime p, .pattern p { margin: 0; color: var(--text-muted); font-size: 15px; line-height: 1.6; }
   .runtime { display: grid; gap: 10px; }
