@@ -21,6 +21,16 @@ from pathlib import Path
 
 TOKEN = "mash-disposable-smoke-test-token-only"
 
+# How long a starting server may take to answer. It binds its port only after
+# it has migrated the history database and set up its Qdrant collections, and
+# on a slow CI runner Qdrant alone has taken 16-43 s to create one collection;
+# a minute was not enough. The wait still ends: a server that exits, refuses
+# the token or is still silent after this long fails with its log.
+READY_SECONDS = 180
+# Answers that no amount of waiting changes: the token or the route is wrong.
+REFUSED = (401, 403, 404)
+LOG_TAIL_LINES = 40
+
 
 def environment() -> dict[str, str]:
     return {**os.environ, "MASH_SMOKE_TOKEN": TOKEN, "MASH_USAGE": "0"}
@@ -50,6 +60,48 @@ def command(binary: Path, root: Path, *arguments: str) -> dict:
         )
     lines = [line for line in result.stdout.splitlines() if line.strip()]
     return json.loads(lines[-1])
+
+
+def log_tail(log_path: Path) -> str:
+    lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    return "\n".join(lines[-LOG_TAIL_LINES:])
+
+
+def wait_until_ready(
+    process: subprocess.Popen[bytes], address: str, log_path: Path
+) -> None:
+    """Wait for the server's first answer, failing with its log when it cannot."""
+    started = time.monotonic()
+    deadline = started + READY_SECONDS
+    last = "no attempt yet"
+    while True:
+        if process.poll() is not None:
+            raise RuntimeError(
+                f"Mash smoke service exited ({process.returncode}) before it "
+                f"answered; its log ends:\n{log_tail(log_path)}"
+            )
+        request = urllib.request.Request(
+            f"{address}/v1/freshness",
+            headers={"Authorization": f"Bearer {TOKEN}"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=2):
+                return
+        except urllib.error.HTTPError as error:
+            last = f"HTTP {error.code}"
+            if error.code in REFUSED:
+                raise RuntimeError(
+                    f"Mash smoke service answered {last}; its log ends:\n"
+                    f"{log_tail(log_path)}"
+                ) from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            last = str(getattr(error, "reason", error))
+        if time.monotonic() >= deadline:
+            raise RuntimeError(
+                f"Mash smoke service did not become ready within {READY_SECONDS} s "
+                f"(last answer: {last}); its log ends:\n{log_tail(log_path)}"
+            )
+        time.sleep(0.25)
 
 
 @dataclass(frozen=True)
@@ -108,23 +160,7 @@ def running(binary: Path, root: Path) -> Iterator[Service]:
             env=environment(),
         )
         try:
-            deadline = time.monotonic() + 60
-            while True:
-                if process.poll() is not None:
-                    raise RuntimeError(log_path.read_text(encoding="utf-8"))
-                request = urllib.request.Request(
-                    f"{address}/v1/freshness",
-                    headers={"Authorization": f"Bearer {TOKEN}"},
-                )
-                try:
-                    with urllib.request.urlopen(request, timeout=2):
-                        break
-                except (urllib.error.URLError, TimeoutError):
-                    if time.monotonic() >= deadline:
-                        raise RuntimeError(
-                            "Mash smoke service did not become ready"
-                        ) from None
-                    time.sleep(0.1)
+            wait_until_ready(process, address, log_path)
             yield Service(address, group)
         finally:
             process.terminate()
