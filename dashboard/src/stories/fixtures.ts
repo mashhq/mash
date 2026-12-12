@@ -227,6 +227,12 @@ export function revised(
   };
 }
 
+/** The memories the demo's sign-in chat recalled, with that chat's reads. */
+export function recalledRecords(): readonly NativeRecord[] {
+  const query = "?recalled_in=sign-in-tokens&recalled_node=laptop";
+  return parseRecordPage(demoAnswer("/api/records", query)).records;
+}
+
 /** The demo has no note, so one is made from its first preference. */
 export function note(): NativeRecord {
   const from = recordOf("preference");

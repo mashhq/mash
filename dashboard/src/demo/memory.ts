@@ -110,6 +110,30 @@ export function record(entry: Entry, now: number): Answer<"/api/record"> {
       : {}),
   };
 }
+// What the demo's agents recalled in a chat: each memory with the times it
+// was asked for and given at the chat's start, as that chat's reads count them.
+const recalled: Readonly<Record<string, Readonly<Record<string, readonly [number, number]>>>> = {
+  "sign-in-tokens": {
+    "record-orders-lock": [1, 1],
+    "record-key-rotation": [2, 0],
+    "record-export-queue": [0, 1],
+  },
+};
+function recalledReads(entry: Entry, asked: number, injected: number, now: number): Wire["Reads"] {
+  return { ...recordReads(entry, now), asked, injected, last_injected_at: null };
+}
+/** The memories a chat recalled, with its reads, or none. */
+function recalledList(chat: string, now: number): Answer<"/api/records"> {
+  const reads = recalled[chat] ?? {};
+  return {
+    records: records.flatMap((entry) => {
+      const counted = reads[entry.id];
+      if (!counted) return [];
+      return [{ ...record(entry, now), reads: recalledReads(entry, ...counted, now) }];
+    }),
+    next_offset: null,
+  };
+}
 /** Where a ranked search found its words in a memory, strongest first. */
 function matched(entry: Entry, wanted: readonly string[]): ("statement" | "rationale" | "quote")[] {
   const holds = (text: string) => wanted.some((term) => text.toLowerCase().includes(term));
@@ -120,6 +144,8 @@ function matched(entry: Entry, wanted: readonly string[]): ("statement" | "ratio
   ];
 }
 export function recordList(params: URLSearchParams, now: number): Answer<"/api/records"> {
+  const recalledIn = params.get("recalled_in");
+  if (recalledIn !== null) return recalledList(recalledIn, now);
   const wanted = terms(params.get("q") ?? "");
   // Ranked, the words may be anywhere in the memory, its quote included, and
   // the best field decides the order; otherwise newest first, as saved.

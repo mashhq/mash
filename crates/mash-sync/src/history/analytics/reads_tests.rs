@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 mod generated;
 mod leaned;
+mod recalled;
 mod scope;
 mod served;
 

@@ -666,6 +666,20 @@ Detail kept out of the user guide (`docs/records.md`):
   changes a record or its `record_revision`. The field sits on the lenient
   `Record`, so an older client ignores it, and a client only sends `reads`
   when it is true.
+- `recalled_in: {chat, node_id}` on `list_records` lists the records a chat's
+  agent read: an answered recall, list or lookup whose `caller_session` is
+  the chat's ID or its `source_session`, on the chat's machine (the caller's
+  when `node_id` is absent), and which `memory_reads` would tell against that
+  chat (the chat with that ID, else the first with that session). Records may
+  be on any machine. The dashboard's own reads are none of a chat's, and a
+  forgotten chat or record lists nothing. With `reads`, the counts are that
+  chat's: `injected` is "given at the start" (session start or file hint) and
+  `asked` is the agent's own reads. One SQL condition
+  (`records/reads.rs::in_chat`) serves the filter and the counts; it must keep
+  the same asked/injected rule as `memory_reads`, `reads.rs` and `queue.rs`.
+  The service logs such a list with the chat as a named reference, so
+  forgetting the chat removes it. The dashboard's chat page reads it as
+  **Recalled in this chat**.
 - Link and list offsets describe current data; a traversal restarts if
   concurrent edits change relationships or list order. Pages also have size
   limits, so a short page is not necessarily the last.

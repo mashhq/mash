@@ -11184,6 +11184,22 @@
             "description": "Add each memory's `reads`: how often agents asked for it.",
             "type": "boolean"
           },
+          "recalled_in": {
+            "default": null,
+            "description": "A chat's ID: the memories its agent asked for or was given at its\nstart, on any machine, with that chat's `reads`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recalled_node": {
+            "default": null,
+            "description": "The machine of the `recalled_in` chat.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "review": {
             "anyOf": [
               {
@@ -17601,6 +17617,28 @@
               "default": false,
               "description": "Add each memory's `reads`: how often agents asked for it.",
               "type": "boolean"
+            },
+            "style": "form"
+          },
+          {
+            "description": "A chat's ID: the memories its agent asked for or was given at its\nstart, on any machine, with that chat's `reads`.",
+            "in": "query",
+            "name": "recalled_in",
+            "schema": {
+              "default": null,
+              "description": "A chat's ID: the memories its agent asked for or was given at its\nstart, on any machine, with that chat's `reads`.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "The machine of the `recalled_in` chat.",
+            "in": "query",
+            "name": "recalled_node",
+            "schema": {
+              "default": null,
+              "description": "The machine of the `recalled_in` chat.",
+              "type": "string"
             },
             "style": "form"
           },

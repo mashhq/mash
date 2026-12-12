@@ -18,6 +18,7 @@ const blocks = [
   "AgentSetupList",
   "ChatChapters",
   "ChatPlace",
+  "ChatRecalled",
   "ChatRow",
   "ChatTrace",
   "ChatViewSwitch",

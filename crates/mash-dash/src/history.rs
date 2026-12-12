@@ -156,6 +156,11 @@ struct RecordParams {
     offset: usize,
     /// Add each memory's `reads`: how often agents asked for it.
     reads: bool,
+    /// A chat's ID: the memories its agent asked for or was given at its
+    /// start, on any machine, with that chat's `reads`.
+    recalled_in: Option<String>,
+    /// The machine of the `recalled_in` chat.
+    recalled_node: Option<String>,
 }
 
 async fn list_records(
@@ -170,14 +175,24 @@ async fn list_records(
         review: params.review,
         chat: params.chat,
         ranked: params.ranked,
-        // One call covers a page of search results, whatever each chat saved.
-        limit: Some(if chats.is_empty() { 20 } else { 100 }),
+        // One call covers a page of search results, whatever each chat saved,
+        // or what one chat recalled.
+        limit: Some(if chats.is_empty() && params.recalled_in.is_none() {
+            20
+        } else {
+            100
+        }),
         chats,
         node_id: params.node,
         agent: params.agent,
         as_of: params.as_of,
         offset: params.offset,
-        reads: params.reads,
+        // A chat's recalled memories come with how each reached it.
+        reads: params.reads || params.recalled_in.is_some(),
+        recalled_in: params.recalled_in.map(|chat| crate::records::Recalled {
+            chat,
+            node_id: params.recalled_node,
+        }),
         include_inactive: true,
         scope: params.project.as_deref().and_then(project_scope),
         ..Default::default()

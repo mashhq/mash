@@ -251,6 +251,18 @@ which names only those. If Mashy's answer doesn't pass Mash's checks after
 one correction, nothing is kept and the list says why; pressing again sends
 a new request. [What Summarize sends](mashy.md#what-mashy-sends)
 
+**Recalled in this chat**, below the chapters, lists the memories the chat's
+agent had from Mash: **Given at the start** for those Mash's plugin gave it
+when the session began or when it read a file, **Asked for** for those it
+recalled, listed or looked up itself, and **Given at the start, then asked
+for** for both. It answers "what did the agent know here?", and includes
+memories saved on your other machines. Choose one to open it. The list comes
+from the service's [usage log](privacy.md), so it covers only reads since
+the oldest one the log holds, and says that date when the log began after
+the chat did. A chat that recalled nothing, or one on a server that keeps no
+usage log, shows no list. Forgotten memories never appear, and forgetting
+the chat removes its reads.
+
 A search result from a chat whose chapters were read recently says under its
 passage which chapter the passage is in, for example
 **Dec 9, 14:20 · chapter 3 of 8**, or by its name once Mashy has named it.

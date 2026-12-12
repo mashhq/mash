@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parseReads, type RecordReads, readsLine } from "./recordReads";
+import {
+  parseReads,
+  type RecordReads,
+  readsLine,
+  recalledHow,
+  recalledLine,
+  recalledSince,
+} from "./recordReads";
 
 const day = (instant: number): string => new Date(instant).toISOString().slice(0, 10);
 const reads = (patch: Partial<RecordReads> = {}): RecordReads => ({
@@ -72,5 +79,25 @@ describe("a record's reads", () => {
       recording: null,
       since: null,
     });
+  });
+});
+
+describe("a memory recalled in a chat", () => {
+  it("tells given at the start from asked for, and both", () => {
+    expect(recalledLine(reads({ injected: 1 }))).toBe("Given at the start");
+    expect(recalledLine(reads({ asked: 1 }))).toBe("Asked for");
+    expect(recalledLine(reads({ asked: 3 }))).toBe("Asked for 3 times");
+    expect(recalledLine(reads({ asked: 2, injected: 1 }))).toBe(
+      "Given at the start, then asked for 2 times",
+    );
+    expect(recalledHow(reads({ asked: 1, injected: 2 }))).toBe("both");
+  });
+
+  it("says since when the log holds reads only when it began after the chat", () => {
+    const since = Date.parse("2026-12-11T08:00:00Z");
+    expect(recalledSince(reads(), since - 1)).toBe(since);
+    expect(recalledSince(reads(), since + 1)).toBeNull();
+    expect(recalledSince(reads(), undefined)).toBe(since);
+    expect(recalledSince(reads({ since: null }), undefined)).toBeNull();
   });
 });

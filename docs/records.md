@@ -86,6 +86,13 @@ it needs them. Candidates, records with a stale source and records in
 conflict are never listed; the last line counts them and points to
 `/mash:review-memory`.
 
+To see which memories an agent had in one chat, open the chat in the
+dashboard: **Recalled in this chat** tells the ones it was given at the start
+from the ones it asked for
+([Find and read a chat](dashboard.md#find-and-read-a-chat)). An agent can ask
+the same with `list_records` and `recalled_in` naming the chat; with `reads`,
+the counts are of that chat's reads.
+
 When there are more records than fit, the index shows this project's before
 your personal ones, and within each those agents asked for in the last 90
 days (most asked first), then those you confirmed or reviewed in that time,

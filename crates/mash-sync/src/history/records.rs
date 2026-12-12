@@ -103,6 +103,7 @@ impl HistoryStore {
                 &mut transaction,
                 &identity.group_id,
                 std::slice::from_mut(&mut record),
+                None,
             )
             .await?;
         }

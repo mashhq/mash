@@ -216,6 +216,18 @@ export function parseRecordPage(row: Answer<"/api/records">): RecordPage {
 export async function recordPage(params: string, signal: AbortSignal): Promise<RecordPage> {
   return parseRecordPage(await read("/api/records", new URLSearchParams(params), signal));
 }
+/**
+ * The memories one chat's agent asked for or was given at its start, on any
+ * machine, each with that chat's `reads`.
+ */
+export async function recalledIn(
+  chat: string,
+  machine: string,
+  signal: AbortSignal,
+): Promise<RecordPage> {
+  const params = new URLSearchParams({ recalled_in: chat, recalled_node: machine });
+  return recordPage(params.toString(), signal);
+}
 /** Apply the same machine filter as the rest of the dashboard. */
 export function recordSource(scope: Viewing): Readonly<Record<string, string>> {
   return scope.kind === "node" ? { node: scope.node } : {};

@@ -78,3 +78,33 @@ export function readsLine(reads: RecordReads, day: (instant: number) => string):
     text: "Not asked for yet: the usage log holds no read so far.",
   };
 }
+
+/** How a memory reached one chat, from that chat's reads: "given" at its start by Mash's plugin, "asked" for by its agent, or "both". */
+export type Recalled = "given" | "asked" | "both";
+
+export function recalledHow(reads: RecordReads): Recalled {
+  if (reads.asked > 0) return reads.injected > 0 ? "both" : "asked";
+  return "given";
+}
+
+/** What a chat's list of recalled memories says of one. */
+export function recalledLine(reads: RecordReads): string {
+  const asked = reads.asked === 1 ? "asked for" : `asked for ${times(reads.asked)}`;
+  switch (recalledHow(reads)) {
+    case "given":
+      return "Given at the start";
+    case "asked":
+      return asked.charAt(0).toUpperCase() + asked.slice(1);
+    case "both":
+      return `Given at the start, then ${asked}`;
+  }
+}
+
+/**
+ * Whether a chat's recalled list must say since when the usage log holds
+ * reads: it began after the chat did, or the chat's start is unknown.
+ */
+export function recalledSince(reads: RecordReads, started: number | undefined): number | null {
+  if (reads.since === null) return null;
+  return started === undefined || reads.since > started ? reads.since : null;
+}

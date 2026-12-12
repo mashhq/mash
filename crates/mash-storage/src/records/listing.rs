@@ -52,6 +52,20 @@ pub struct List {
     /// Add each record's `reads`: how often it was asked for or shown.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reads: bool,
+    /// Records the agent in this chat asked for or was given at its start,
+    /// on any machine. With `reads`, the counts are of that chat's reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recalled_in: Option<Recalled>,
+}
+
+/// A chat whose reads of records are wanted, by its ID and machine.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Recalled {
+    pub chat: String,
+    /// The chat's machine; the caller's when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
