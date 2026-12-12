@@ -53,9 +53,9 @@ const chats = $derived((catalogue.data?.chats ?? []).filter((chat) => chat.proje
 const group = $derived(groupChats(chats, (chat) => chat.projectKey)[0]);
 const project = $derived(listing.data?.projects.find((entry) => entry.key === key));
 const name = $derived(project?.name ?? group?.name ?? lastPart(folderOf(key)?.path ?? key));
-const unknown = $derived(
-  catalogue.data !== undefined && listing.data !== undefined && !group && !project,
-);
+// Not found once the chats are read and the projects are read or could not
+// be: a project with no chats can still hold memory.
+const unknown = $derived(catalogue.data !== undefined && !listing.isPending && !group && !project);
 const editable = $derived(listing.data?.editable ?? false);
 const revision = $derived(listing.data?.revision ?? "");
 const memory = createQuery(() => ({
