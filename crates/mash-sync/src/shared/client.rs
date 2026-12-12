@@ -50,6 +50,10 @@ const BUSY: &str = "Mash service mutation capacity is busy; inspect `mash status
 /// What any other 503 says, such as a proxy's for a service that is down.
 const UNAVAILABLE: &str = "Mash service is unavailable or its mutation capacity is busy; inspect `mash status` activity for the active node, phase and progress before retrying";
 
+/// What the service says when its history database cancelled a statement at
+/// its time limit.
+const STATEMENT_LIMIT: &str = "Mash service's history database stopped a statement at its time limit, usually because its disk is busy or another write held this machine's lock; retry later";
+
 /// Whether the service itself answered that it is busy. Only an upload that
 /// the service resolves from its receipt is resent on this answer.
 pub(super) fn busy(error: &AppError) -> bool {
@@ -337,6 +341,7 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
                 }
                 400 | 413 | 422 => "Mash service rejected invalid or oversized data",
                 503 if recognized.busy => BUSY,
+                503 if recognized.timed_out => STATEMENT_LIMIT,
                 503 => UNAVAILABLE,
                 _ => "Mash service is unavailable; retry later",
             };

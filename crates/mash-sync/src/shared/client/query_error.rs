@@ -13,6 +13,10 @@ pub(super) struct Recognized {
     /// taken. A bare 503, such as a proxy's for a service that is down, is
     /// not this. It decides only whether to wait, never what was committed.
     pub(super) busy: bool,
+    /// The service's history database cancelled a statement at its time
+    /// limit (SQLSTATE 57014): the service is up and its capacity free, but
+    /// one statement, or a wait for this machine's lock, ran too long.
+    pub(super) timed_out: bool,
 }
 
 pub(super) async fn recognize(response: &mut reqwest::Response) -> Result<Recognized, AppError> {
@@ -29,9 +33,16 @@ pub(super) async fn recognize(response: &mut reqwest::Response) -> Result<Recogn
             error.error.kind,
             ErrorKind::SharedIndex | ErrorKind::Database
         );
+    let timed_out = unavailable
+        && error.error.kind == ErrorKind::Database
+        && error.error.message.contains("(SQLSTATE 57014)");
     match guidance(&error) {
         Some(error) if error.error.kind == ErrorKind::SchemaIncompatible => Err(error),
-        guidance => Ok(Recognized { guidance, busy }),
+        guidance => Ok(Recognized {
+            guidance,
+            busy,
+            timed_out,
+        }),
     }
 }
 

@@ -293,3 +293,34 @@ async fn a_refused_move_confirm_is_a_conflict_sent_once() {
     assert!(error.error.message.contains("preview it again"));
     server.abort();
 }
+
+#[tokio::test]
+async fn a_statement_stopped_at_its_limit_is_named_apart_from_an_unavailable_service() {
+    for (sqlstate, expected) in [("57014", STATEMENT_LIMIT), ("53300", UNAVAILABLE)] {
+        let body = serde_json::to_string(&AppError::new(
+            5,
+            crate::ErrorKind::Database,
+            format!("history database request failed (SQLSTATE {sqlstate})"),
+            false,
+        ))
+        .unwrap();
+        let app = Router::new().route(
+            "/ingestion",
+            any(move || {
+                let body = body.clone();
+                async move { (StatusCode::SERVICE_UNAVAILABLE, body) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/ingestion", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let error = response::<Reply>(reqwest::Client::new().post(url), Endpoint::Ingestion)
+            .await
+            .unwrap_err();
+        assert_eq!(error.error.kind, crate::ErrorKind::SharedIndex);
+        assert_eq!(error.error.message, expected);
+        // Either way the queued upload is sent again on a later pass.
+        assert!(error.error.retryable);
+        server.abort();
+    }
+}
